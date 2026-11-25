@@ -1,9 +1,9 @@
 ---
 skill: ClaudeCodePluginHooksApi
 domain: claude-code
-topics: [hooks, validator, fs, process.run, tool.list, tool.register, tool.call, env, reload, skills, install, marketplace, permissions, classic-hooks, sec-default, managed-settings]
+topics: [hooks, validator, fs, process.run, tool.list, tool.register, tool.call, env, reload, skills, install, marketplace, permissions, classic-hooks, sec-default, managed-settings, model.fork, model.complete, model.classify, agent.spawn, live-test, dev-mods, turn.step, AskUserQuestion, agent.report, session.send, agent.register, hook-budget]
 source: implementation
-updated: 2026-11-17
+updated: 2026-11-25
 kind: procedural
 promotion: candidate
 written_against: Claude Code 2.1.296
@@ -12,7 +12,7 @@ state: stale
 
 # Моди Claude Code: базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, перезавантаження, підключення
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 9, 11, 12, 14, 28, 31, 32, 34, 39, 42, 45, 56, 58, 68, 76, 80, 83, 84, 87, 88, 90 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» / «навичка, пункт N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 9, 11, 12, 14, 28, 31, 32, 34, 39, 42, 45, 56, 58, 68, 76, 80, 83, 84, 87, 88, 90, 96, 98, 100–103 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» / «навичка, пункт N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
 
 ## Applicability Boundary
 
@@ -84,6 +84,25 @@ state: stale
 <a id="p90"></a>
 90. **Живий зонд, запущений із сесії агента, успадковує її змінні `CLAUDE_CODE_*`** (2.1.325; зонд `.dev_flow/cache/live-test/helper-probe/`, спайк `docs/context_helper.spike.md`, Entry 2). Процес `claude`, який агент запускає з Bash, отримує точку входу `claude-vscode`, сокет повідомлень і `CHILD_SESSION`, яка в терміналі вимикає збереження транскрипту. Для чистого живого тесту ці змінні треба зняти (у зонді — `CLEAN=1` у `drive.py`, `term.sh` знімає їх сам); повтори з чистим оточенням дали ті самі результати, що й без нього. tmux на цій машині немає, термінальний драйвер працює через GNU `screen`. Окремий виклик Bash `sleep 30` хост 2.1.325 у режимі auto не виконує (`Blocked: standalone sleep 30 …`), і модель запускає його у фоні: щоб перервати хід посеред інструмента чи кроку, драйвер шле `interrupt` (stream-json) чи Esc (термінал) за часом від появи виклику, а не чекає довгого `sleep` (PL_HELP фаза 2, `.dev_flow/cache/live-test/help-p2/`).
 
+<a id="p96"></a>
+96. **Мод із теки dev-mods сесії перезавантажується посеред ходу, не пізніше за наступний виклик його інструмента** (2.1.331 VS Code; `render-probe`). Після правки файлу модуля хост виконує `session.start` ще раз (нові інструменти, команди, хуки діють одразу), а пам'ять модуля починається заново (змінні верхнього рівня, журнал у пам'яті). Через 3–5 с після правки без виклику мода перезавантаження ще не було (двічі); виклик інструмента мода його спричинив. Теку dev-mods (`~/.claude/dev-mods/<session_id>/<mod>/`) хост вмикає в сесії без `--plugin-dir`, тож так можна пробувати UI у сесії VS Code поруч із керованим модом.
+
+<a id="p98"></a>
+98. **`turn.step` віддає вхід інструмента шматками ще до `tool.call`** (2.1.331 VS Code; `render-probe`, панель потоку). Для виклику інструмента приходить шматок `tool {index, id, name}`, далі шматки `input {index, json}` з частинами JSON аргументів: SVG 4122 символи — 1368 шматків (4777 символів JSON) за ~23,5 с, усе до `tool.call`. Хук `turn.step` (`async function*`, `yield c`, `return await s.result`) може показувати аргумент наживо, наприклад часткове SVG (рядок JSON декодувати самому, незакриті теги закрити перед показом).
+
+<a id="p100"></a>
+100. **Бюджет хука `tool.call` — 10 с власного часу; повернення з хука, поки `next` у польоті, перериває те, що під ним — так мод відповідає на `AskUserQuestion` не з чату** (VS Code 2.1.331; `ask-probe`, `docs/session_view.spike.md` Entry 4). Хук, що чекає власний проміс (не `next` і не виклик `$`), хост пропускає через 10 с (`HookBudget.ms`; сповіщення «tool.call hook skipped: ran past its 10s budget»), і виклик іде далі — для `AskUserQuestion` відкривається звичайний діалог. Очікування `next(e)` і викликів `$` бюджет не рахує; `$.clock.sleep`, за типами 2.1.331, рахує (наживо не перевірено). Робочий шаблон «перша відповідь закриває діалог»: `const host = next(e)` (діалог відкрито), паралельно чекати відповідь мода; коли вона перша — `return { result: { questions: e.questions, answers: { [питання]: мітка }, annotations: { [питання]: { notes } } } }`; хост перериває запит (`next` резолвиться «Tool permission request aborted»), діалог закривається. `annotations[…].notes` модель бачить у відповіді («… notes: …») — ним мод позначає джерело відповіді. Проба, що перехоплює `AskUserQuestion` з таймером, після гарячого перезавантаження повертається до типового режиму (пам'ять модуля скинуто, p96) і може відповісти замість людини: прибирати її з dev-mods до справжніх питань розробникові.
+
+<a id="p101"></a>
+101. **Звіт субагента, запущеного модом, у VS Code приходить головному агентові; `agent.report` з `{ consumed }` його поглинає** (VS Code 2.1.331; `ask-probe`, `docs/session_view.spike.md` Entry 3). Після `$.agent.spawn` мода кожне завершення субагента доходить до головного агента повідомленням «Subagent hand-back» і сповіщенням про задачу (у простої — новий хід головного агента); у `claude -p` stream-json — не доходить. Хук `on('agent.report', …)`, що повертає `{ consumed: "<причина>" }` без `next`, прибирає звіт і після першого запуску, і після продовження через `$.session.send`. Тоді `turn.complete` субагента має порожній `answer`: текст звіту є лише в `agent.report` (`e.text`). У VS Code субагент пише звіт прозою — вихід удвічі-втричі довший, ніж у `-p`.
+
+<a id="p102"></a>
+102. **`$.session.send({ to: { agentId } })` продовжує субагента, що відпочиває, з його розмовою — лише в сесії з SendMessage; форк агента копіює всю його розмову** (2.1.330 `-p`, 2.1.331 VS Code; `sv-probe`, `ask-probe`, `docs/session_view.spike.md` Entry 2–3). У VS Code `send` → `{ isDelivered: true }`, субагент відповідає новим ходом (читання кешу росте з його розмовою). У `claude -p --tools …` без SendMessage → `{ isDelivered: false, reason: "this session has no SendMessage tool (messaging between sessions and agents is not on here)" }`. `$.agent.spawn({ subagentType: "fork", parentAgentId })` малого агента записав ≈21,8 тис. токенів кешу на один хід. Хук `agent.offer` з `isOffered: false` для типу забороняє й форк агентів цього типу («Agent type '…' is not offered in this session»).
+
+<a id="p103"></a>
+103. **Легкий агент мода стартує за десяті частки секунди; `$.agent.spawn` мода піднімає `tool.call` інструмента `Agent` в основному циклі** (2.1.330 `-p`; `sv-probe`, `docs/session_view.spike.md` Entry 2). Тип із `$.agent.register({ tools: [], model: "sonnet", omitClaudeMd: true, prompt })`: `$.agent.spawn` повертає `agentId` за 0,03–0,4 с, хід — 2,5–3,1 с, запис кешу 2,3–3,1 тис. токенів (агент загального типу з інструментами й CLAUDE.md — 14–24 с, п. 87). Запуск мода проходить через хуки `tool.call` основного циклу як виклик `Agent` ще до того, як мод знає `agentId`: збирач подій, що описує дії агента, має відсіювати власні запуски мода (за описом або `next.origin`).
+
 ## Structural events
 
 - 2026-10-17 — створено поділом `plugin-hooks.md` (7760 слів > `full_read_limit` 4000): пункти перенесено дослівно, номери збережено (audit 2026-10-17, `claude-session-c265a77e`).
+- 2026-11-25 — пункти 93, 94, 95, 97, 99 (поверхні, панелі, сторінка мода) перенесено дослівно в [plugin-hooks-ui.md](plugin-hooks-ui.md): файл виріс до 4164 слів > `full_read_limit` 4000 (рецензія задач render-probe, visual-concept, session-view).
