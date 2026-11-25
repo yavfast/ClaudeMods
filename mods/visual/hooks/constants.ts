@@ -1,0 +1,69 @@
+// [SP_VIS_01_11] Constants of the visual mod: one home for every limit and
+// timing the spec names (rule STRUCT-01). Values follow the table of §01_11;
+// a change here is a change of the spec first.
+
+/** [SP_VIS_01_07] Version of the component vocabulary v1. */
+export const VOCAB_VERSION = '1'
+
+/** Description size; below 65 536, the per-string cut of a tool input in a VS Code card (plugin-hooks 93), so a card can be rebuilt from `props.input` ([SP_VIS_DEC_06]). */
+export const MAX_SOURCE_CHARS = 60_000
+/** Title of a visualization. */
+export const MAX_TITLE = 120
+/** The agent's text alternative. */
+export const MAX_ALT = 2_000
+/** Statements in one description. */
+export const MAX_STATEMENTS = 400
+/** Nodes of one flow. */
+export const MAX_FLOW_NODES = 150
+/** Edges of one flow. */
+export const MAX_FLOW_EDGES = 400
+/** Messages of one sequence. */
+export const MAX_SEQ_MESSAGES = 200
+/** Items of one tree. */
+export const MAX_TREE_ITEMS = 300
+/** Points across all series of one chart. */
+export const MAX_CHART_POINTS = 500
+/** Cells of one table. */
+export const MAX_TABLE_CELLS = 2_000
+/** Pie slices; the rest merge into "other". */
+export const MAX_PIE_SLICES = 8
+/** Errors and warnings in a tool result; the rest become "and N more". */
+export const MAX_REPORTED = 20
+
+/** `source` limit of the host's `Svg` element (types 2.1.331). */
+export const SVG_HOST_LIMIT = 131_072
+/** Drawing width in SVG units (card, pane, export). */
+export const DRAW_WIDTH = 720
+/** Smallest gap between card redraws while a description streams in. */
+export const REDRAW_MIN_MS = 300
+/** Shared time of all external converters of one call ([SP_VIS_DEC_05]). */
+export const CONVERTER_BUDGET_MS = 6_000
+
+/** Value of one form field. */
+export const FORM_VALUE_MAX = 2_000
+/** Records in the session gallery. */
+export const GALLERY_MAX = 200
+
+/** Wait for the page server's ready line. */
+export const PAGE_READY_MS = 5_000
+/** How often the page server checks the snapshot. */
+export const PAGE_POLL_MS = 200
+/** `: ping` comment of the SSE stream. */
+export const PAGE_PING_MS = 15_000
+/** Body of `POST /event`. */
+export const PAGE_EVENT_MAX_BYTES = 16_384
+/** Delay before the page sends a field's input. */
+export const PAGE_INPUT_DELAY_MS = 300
+/** Smallest gap between file writes for an `input` action. */
+export const INPUT_SAVE_MS = 500
+
+/** Lines of a `Code` block in a drawing. */
+export const CODE_MAX_LINES = 60
+/** Characters of the text alternative in the host `Svg` element's `alt`. */
+export const SVG_ALT_CHARS = 200
+/** Nearest vocabulary names in the `unknown-component` hint. */
+export const HINT_NAMES = 5
+/** Error lines in a card of stage `failed`. */
+export const CARD_ERROR_LINES = 5
+/** Latest `vis:<id8>` in the `ref-unknown` hint. */
+export const REF_HINT_IDS = 5

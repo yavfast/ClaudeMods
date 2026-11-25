@@ -5,7 +5,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 ## Resume
 
 - `/dev-flow resume task_20261125_093011_session-view` — `research` — next: рецензія й коміт концепту C_SESS і спайка session_view; далі `/dev-flow spec` SP_SESS — branch `main` — 2026-11-25
-- `/dev-flow resume task_20261124_163414_visual-concept` — `plan` — next: `/dev-flow implement` — фаза 1 PL_VIS (каркас мода й перевірка хоста) — branch `main` — 2026-11-25
+- `/dev-flow resume task_20261124_163414_visual-concept` — `implement` — next: фаза 2 PL_VIS (нотація) — branch `main` — 2026-11-25
 - `/dev-flow resume task_C_CTX` — `plan` — next: вибір роботи з backlog PL_CTX (фази 1–48 закомічені; фаза 48 — заголовок сесії) — branch `main` — 2026-10-21
 - `/dev-flow resume task_20261010_083402_stage-cleanup` — `verify` — next: практика — реальна довга задача з модом (≥150k, opus), потім розбір сесії → P26+ — branch `main` (= `feat/context-editor`) — 2026-10-11
 
@@ -14,7 +14,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 | Task | Phase | Status | Contributors | Updated |
 |------|-------|--------|--------------|---------|
 | [task_20261125_093011_session-view](tasks/task_20261125_093011_session-view.md) — Концепт представлення сесії з фокусом на прогресі завдання | research | in-progress | a8d9cb89 | 2026-11-25 |
-| [task_20261124_163414_visual-concept](tasks/task_20261124_163414_visual-concept.md) — Мод графічного показу: концепт C_VIS, специфікація SP_VIS, план PL_VIS | plan | in-progress | a8d9cb89 | 2026-11-25 |
+| [task_20261124_163414_visual-concept](tasks/task_20261124_163414_visual-concept.md) — Мод графічного показу: концепт C_VIS, специфікація SP_VIS, план PL_VIS | implement | in-progress | a8d9cb89 | 2026-11-25 |
 | [task_C_CTX](tasks/task_C_CTX.md) — Редактор контексту агента | plan (backlog PL_CTX; фази 1–48 закомічені) | in-progress | bd80217a, 8e44a3be, a3902d56, decd4bc6, d5614704, 4118db51, 4cdf50ec, 355660b2, af2d71e6, a477d71d | 2026-10-21 |
 | [task_20261010_083402_stage-cleanup](tasks/task_20261010_083402_stage-cleanup.md) — Динамічна оптимізація частини контексту за етапами | verify (практика) | in-progress | decd4bc6, d5614704, 355660b2 | 2026-10-17 |
 

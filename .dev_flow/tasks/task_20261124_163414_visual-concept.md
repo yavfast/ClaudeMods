@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261124_163414_visual-concept`
 > **Created:** 2026-11-24 16:34
-> **Last updated:** 2026-11-25 17:14
+> **Last updated:** 2026-11-25 20:52
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`
 > **Autonomy:** `checkpoints`
@@ -11,17 +11,17 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `plan` — мод графічного показу, `docs/visual.plan.md` |
-| **Pipeline phase** | `plan` |
-| **Role style** | `deliberate` |
+| **Document** | `implement` — мод `mods/visual`, план `docs/visual.plan.md` |
+| **Pipeline phase** | `implement` |
+| **Role style** | `formal` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
-| **Traceable ID** | `PL_VIS` |
+| **Traceable ID** | `PL_VIS_P1` |
 
 ## Intent
 
 - **Goal (why):** розробник просить (`/dev-flow concept`): «Вивід додаткової інформації у графічному представленні у контексті чату або на додатковій панелі. Додатково проаналізуй концепцію з проєкту https://github.com/thesysdev/openui». Відповіді агента в чаті — лише текст; схеми, SVG, графіки без мода показати не можна (спайк `docs/render_surfaces.spike.md`).
 - **Target state:** концепт `docs/visual.concept.md` (C_VIS) проходить ворота Concept → Specification; рішення розробника записано; аналіз openui — `docs/ext_adoption/openui.{concept.md,md}`.
-- **Expected result:** вхід для специфікації SP_VIS; без коду мода. Фаза spec (розробник: `/dev-flow spec для SP_VIS`, 2026-11-25): специфікація `docs/visual.sp.md` (SP_VIS) проходить ворота Specification → Plan; припущення DEC_01 і DEC_04 концепту перевірено наживо. Фаза plan (розробник: `/dev-flow plan`, 2026-11-25): план `docs/visual.plan.md` (PL_VIS) проходить ворота Plan → Code і погодження дизайну розробником.
+- **Expected result:** вхід для специфікації SP_VIS; без коду мода. Фаза spec (розробник: `/dev-flow spec для SP_VIS`, 2026-11-25): специфікація `docs/visual.sp.md` (SP_VIS) проходить ворота Specification → Plan; припущення DEC_01 і DEC_04 концепту перевірено наживо. Фаза plan (розробник: `/dev-flow plan`, 2026-11-25): план `docs/visual.plan.md` (PL_VIS) проходить ворота Plan → Code і погодження дизайну розробником. Фаза implement (розробник: `/dev-flow implement`, 2026-11-25): мод `mods/visual` за фазами PL_VIS; фаза 1 — каркас мода, константи §01_11, заглушка `show`, ввімкнення за DEC_02 і жива перевірка масштабу `Svg` (пункт навички).
 
 ## Subtasks
 
@@ -102,6 +102,34 @@
 - 16:55 Рецензія, раунд 1: 3 must у специфікації (структури сторінки без типів, ключ форми, відхилення від правил OpenUI для `null` і кореня), 8 should; H1 прийнято як SP_VIS_DEC_10 (`export` на `tool.run`), H2 — у TODO аудиту безпеки. Тертя рецензента: великі виводи Bash обрізав context-editor (зайві Read); у брифі не названо фікстури `entry/`.
 - 17:10 Рецензія, раунд 2: must закрито; виправлено N1–N16 (рядок стану й `seq` сторінки, ключі, шлях вузла, відмови `show`, `.catch` для `export`, сценарій дозволу); `grammar/006` відкинуто; обмежені режими перетворювачів — у TODO аудиту безпеки. Тертя рецензента: дельта 744 рядки понад межу Read, пункти раунду 1 у брифі лише мітками.
 
+### Subtask: implement — PL_VIS, фаза 1
+> Author: `claude-session-a8d9cb89` — Created: 18:45 — Last updated: 2026-11-25 20:52 — Status: `done`
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules structure (STRUCT-01…04), concurrency (CONC-01, CONC-02), error-handling (ERR-01) для `mods/*/hooks/**`; PROC-01 для файлів задачі · skills claude-code/plugin-hooks, plugin-hooks-ui, plugin-hooks-api (current, 2.1.331) · tools — (`.dev_flow/tools/` немає) · stage working
+
+**Goal:** фаза 1 PL_VIS — каркас мода `mods/visual` (маніфест, константи §01_11, заглушка `show`, запис у маркетплейсі, ввімкнення за DEC_02) і жива перевірка, як VS Code вписує широкий `Svg` (§02_11).
+
+**Progress:**
+- [x] Ворота Plan → Code: погодження дизайну — у підзадачі plan; фаза 1 має `Verify:`; Intent перечитано; досяжність — нові файли й один рядок маркетплейсу, викликачів немає; точка відновлення — git (`.claude-plugin/marketplace.json` закомічено).
+- [x] Файли: `mods/visual/.claude-plugin/plugin.json`, `hooks/hooks.json`, `hooks/constants.ts` (усі константи §01_11 і VOCAB_VERSION), `hooks/register.tsx` (заглушка `show`: чотири лінійки 720/1400 одиниць з `width` і без, картка `ToolUse` і панель `visual`), `tsconfig.json`; запис `visual` у `.claude-plugin/marketplace.json`.
+- [x] `claude plugin validate mods/visual`: пройдено, `error TS` — 0 (попередження каталогу: LICENSE, іконка); `tsc` з типами 2.1.331 — без помилок.
+- [x] Ввімкнення `visual@claudemods` на рівні користувача (DEC_02) і `/reload-plugins` у VS Code — розробник: «1, 2 виконав»; `claude plugin list`: `Read from: mods/visual`, `Scope: user`, enabled.
+- [x] Жива перевірка масштабу `Svg` (розширення 2.1.332): малюнок цілий у картці й на панелі; з `width` — не ширше за `width`, без — на всю ширину місця (розробник: «1 - вужче. Інші - на всю ширину»; панель — знімок вікна). Пункт навички plugin-hooks 105 (`plugin-hooks-ui.md#p105`); §02_11 у `docs/visual.draw.sp.md` — факт замість «не перевірено», контракт без змін; рядок у Changelog SP_VIS.
+- [x] Рецензія чистого контексту, раунд 1 (standard, full): PASS, 0 must; should/prefer R1–R10 (усі deferrable за `peripheral`) виправлено до коміту, крім R8 — перенесено в нотатки фази 7 плану (заглушку замінить картка); раунд 2 — confirm у головному контексті.
+- [x] Ввімкнення на рівні користувача поводилось як у reference plugin-authoring (маркетплейс-тека читається на місці, `/reload-plugins` підхопив інструмент) — пункт у `plugin-hooks-commands` не потрібен (умовний пункт Required Knowledge плану).
+- [x] Погодження коміту: розробник — `/dev-flow commit`.
+
+**Deviations:** (1) заглушка малює чотири лінійки замість двох тестових SVG (Verify фази 1) — 720 і 1400 одиниць, кожна з пропом `width` і без: поведінка без пропа відрізнялась від типів; (2) нотатка плану «Вміщення лишається для експорту й сторінки» — «Вміщення» лишається для всіх місць (один SVG, сталий `width`; хост не має межі масштабу), нотатку фази 1 доповнено результатом.
+
+**Next:** — (фазу 1 закомічено; далі — підзадача implement, фаза 2 PL_VIS: нотація)
+
+**Activity:**
+- 18:45 Сесія VS Code працює на розширенні 2.1.332 (`/proc/$PPID/exe`), план писано під 2.1.331; типи для `tsc` — 2.1.331 (теки 2.1.332 у `bundled-skills` немає). Знахідку масштабу записати з версією 2.1.332.
+- 18:45 `claude plugin install visual@claudemods --scope user` заблокував класифікатор автоматичного режиму (зміна `~/.claude/settings.json`); копія налаштувань не знадобилась — команда не виконалась. Ввімкнення — розробником.
+- 19:06 Жива перевірка: знімок вікна VS Code без виведення наперед — `xdotool search --name` + `import -window` (KWin з композитингом знімає закрите вікно); під час ходу агента чат прокручується донизу, тож картку вище в історії оцінив розробник (записано в п. 105). Тестів у фазі 1 немає: логіки немає (константи й заглушка) — Test `unobserved`, причина — фаза без логіки; Verify фази — `validate`, `tsc` і жива перевірка.
+- 19:16 Рецензія, раунд 1: PASS; виправлено R1 (абзац §02_11 і п. 105 — хост стискає без межі, мод межі в картці не задає), R2–R7, R9, R10. Невиконане: проба можливостей context-editor (`claude -p`) тепер теж вантажить `visual` рівня користувача — мод не чіпає `session.compact` і `prompt.attachment`, ризик низький, перевірка — при наступному запуску проби. Тертя рецензента: context-editor обрізав виводи Bash із `reviewer.ai.md` і `visual.plan.md` (перечитував частинами); у брифі не сказано, що `vis-p1` немає в `.dev_flow/cache/_index.yaml`; знімок показує картку частково.
+- 20:52 Після рецензії додано, без окремого раунду (сказано на погодженні коміту; коду мода не змінює): розділ «Working as a subagent» у `CLAUDE.md` — субагент читає файли через `Read`, бо context-editor обрізає великий вивід Bash (усуває тертя рецензента); абзац фактів із коду вебв'ю 2.1.332 у п. 105 (зображення в `Markdown` → текст `alt`, таблиця прокручується вбік, `Box overflowX` обрізає; наживо не перевірено).
+
 ## Coordination Notes
 
 ## Blocking Issues
@@ -125,3 +153,5 @@
 | 1 | `85c310b6d8ebf8f155447b01399d758dff1e56f3` | standard — новий набір специфікації й план, лише документи | full | full | FAIL | M1 must, recurrence 1: знімок сторінки й PageEvent без типів (`visual.places.sp.md` §02_15) — fix: таблиці полів PageSnapshot (з VisView і ControlView: kind, ключ форми, title, fields[{kind,name,label,placeholder?,options?,value}], submit, options) і PageEvent (рядок на варіант, типи полів, формат `key`) у §01 places, ID у `docs/_index.md`; M2 must, recurrence 1: у форми немає ключа, хоча на нього посилаються ViewState.values, ViewState.sent, `pending`, `state.sent`, ключ Input і PageEvent `form`, а роздільники ключів різні — fix: ключ форми з ControlRef.path (§01_08) і ключ Choices, ужиті в ViewState.values (`<ключ>/<поле>`), ViewState.sent, ключі `pending`, Input і PageEvent `form`, одна граматика всіх ключів елементів; M3 must, recurrence 1: §02_05 суперечить фікстурам OpenUI і TOOL_TEXT — fix: (1) явний `null` елементом списку лишається й нічого не малює, без помилки; (2) `null` у необов'язковому аргументі — відсутній, діє типове, без помилки; (3) `root`, чиє значення не компонент, — фатальна `no-root` без запасного кореня, сироти повідомляються; (4) §05_05: `unresolved-reference` і `orphan` порівнюються з множинами `unresolved`/`orphans` і не входять до мультимножини `errors`, план (фаза 2) на це посилається |
 | 2 | `99e30897cd4f00b67c8047cee5daaf6f62328c97` | standard — повтор після must | full | delta ∪ carry-over | WARNINGS | — (M1–M3 закрито; should/prefer N1–N16 виправлено поза циклом, перевірка — раунд 3 confirm) |
 | 3 | робоче дерево після виправлень N1–N16 | — | confirm (головний контекст) | виправлення раунду 2 | PASS | — (кожне виправлення знайдено за його текстом; якорі — 0 зламаних; `<форма>`, `<id8>-` і `/submit` у ключах — 0) |
+| 1 (implement, фаза 1) | `d7b9d67f820d9c50e6af59d41df8e8e7ca462782` | standard — нові сутності: мод `mods/visual`, модуль констант за таблицею §01_11, запис маркетплейсу (фаза 1 PL_VIS) | full | full | PASS | — (R1–R10 should/prefer, deferrable; виправлено до коміту, R8 — у нотатки фази 7) |
+| 2 (implement, фаза 1) | робоче дерево після виправлень R1–R10 | — | confirm (головний контекст) | виправлення раунду 1 | PASS | — (кожне виправлення знайдено в дельті; `validate` — 0 `error TS`; R8 — у нотатках фази 7) |

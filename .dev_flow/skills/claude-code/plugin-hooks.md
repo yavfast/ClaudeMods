@@ -12,7 +12,7 @@ state: stale
 
 # Моди Claude Code: поведінка хоста, яку треба знати
 
-Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (104 пункти) лежать у шести тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
+Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (105 пунктів) лежать у шести тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
 
 ## Contents
 
@@ -20,7 +20,7 @@ state: stale
 - [Context](#context) — звідки взялися пункти
 - [Key Concepts](#key-concepts) — форма хука, валідатор, `.catch`, тести, типи
 - [Usage in This Project](#usage-in-this-project) — де в `context-editor` застосовано компактизацію, команди і живі прогони
-- [Pitfalls](#pitfalls) — покажчик пунктів 1–104 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
+- [Pitfalls](#pitfalls) — покажчик пунктів 1–105 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
   - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, перезавантаження, підключення
   - [plugin-hooks-commands.md](plugin-hooks-commands.md) — Команди, ходи й промпти плагіна: `$.command.run`, неінтерактивний хост, події ходу, `$.prompt.submit`, `$.ui.log`
   - [plugin-hooks-compaction.md](plugin-hooks-compaction.md) — Компактизація від обробника, `handle`, злиття за `message.id`, `--resume` і ремонт
@@ -53,6 +53,7 @@ state: stale
 - Застосування правок контексту через `session.compact`: `mods/context-editor/hooks/compaction.ts`, зв'язування — `mods/context-editor/hooks/register.ts`.
 - Запуск компактизації командою `$.command.run({ command: 'compact', args: MARKER })` з відкладеної дії після `turn.complete` у тому самому плагіні: `mods/context-editor/hooks/flush.ts`; засів очищеної сесії (`/clear`, потім `/compact` з HANDOFF_MARKER): `mods/context-editor/hooks/handoff.ts`.
 - Живий прогін: окремий `claude --debug` під GNU screen (tmux на цій машині немає) і в stream-json. Мод тут — керований плагін, тож `--plugin-dir mods/context-editor` хост відмовляє: поведінку хоста перевіряти окремим малим плагіном-зондом через `--plugin-dir` (пункти 89, 90); драйвери — `.dev_flow/cache/live-test/*-probe/`; журнал — `~/.claude/debug/<session>.txt` або `--debug-file <path>`.
+- Жива перевірка малювання у VS Code: знімок вікна, не виводячи його наперед і не забираючи мишу, — `xdotool search --name '<тека проєкту> - Code - OSS'`, потім `import -window <id> <файл>.png` (X11, KWin з композитингом знімає й закрите іншим вікном; фаза 1 PL_VIS, 2026-11-25). Під час ходу агента чат прокручується донизу: картку вище в історії знімати після кінця ходу (фонова команда з паузою) або питати розробника, що видно.
 
 ## Pitfalls
 
@@ -164,6 +165,7 @@ state: stale
 | 102 | `$.session.send` продовжує субагента лише з SendMessage; форк копіює розмову; `agent.offer` блокує форк | [plugin-hooks-api.md#p102](plugin-hooks-api.md#p102) |
 | 103 | Легкий агент мода — частки секунди на старт; запуск мода видно як `tool.call` `Agent` | [plugin-hooks-api.md#p103](plugin-hooks-api.md#p103) |
 | 104 | Натискання в картці виклику й на панелі: `prompt.submit` — хід за 55–122 мс, `prompt.fill` — чернетка в полі | [plugin-hooks-ui.md#p104](plugin-hooks-ui.md#p104) |
+| 105 | VS Code вписує `Svg` у ширину місця: з `width` — не ширше за `width`, без `width` — на всю ширину | [plugin-hooks-ui.md#p105](plugin-hooks-ui.md#p105) |
 
 ## References
 

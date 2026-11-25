@@ -9,6 +9,11 @@
       "name": "context-editor",
       "source": "./mods/context-editor",
       "description": "Lets the agent replace processed tool outputs and dead-end steps in its own context with compact summaries."
+    },
+    {
+      "name": "visual",
+      "source": "./mods/visual",
+      "description": "Lets the agent show diagrams, charts, tables and forms in the chat: it describes them in a compact notation, the mod lays them out and draws SVG in a card under the call, a pane and a local page."
     }
   ]
 }
