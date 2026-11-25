@@ -1,7 +1,7 @@
 ---
 skill: ClaudeCodePluginHooksUi
 domain: claude-code
-topics: [ui.render, surfaces, vscode, terminal, svg, pane, markdown, mermaid, ui.press, simple-browser, local-server, prompt.submit]
+topics: [ui.render, surfaces, vscode, terminal, svg, pane, markdown, mermaid, ui.press, simple-browser, local-server, prompt.submit, prompt.fill]
 source: implementation
 updated: 2026-11-25
 kind: procedural
@@ -12,7 +12,7 @@ state: current
 
 # Моди Claude Code: поверхні й малювання — VS Code, термінал, панелі, сторінка мода
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 93, 94, 95, 97, 99 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 93, 94, 95, 97, 99, 104 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
 
 ## Applicability Boundary
 
@@ -42,6 +42,9 @@ state: current
 
 <a id="p99"></a>
 99. **Інтерактивна сторінка з локального сервера мода працює у Simple Browser VS Code; посилання з панелі відкривається в системному браузері** (розширення 2.1.331, Code - OSS 1.138.0; `webview-probe`, `docs/render_surfaces.spike.md` Entry 5). Мод запускає сервер через `$.process.spawn` у фоновому циклі (`void serve($)`), сервер живе, поки триває цикл читання, і вмирає з вивантаженням модуля (гаряче перезавантаження теж). Події сторінки (POST → рядок у stdout) доходять у мод за 2–48 мс, мод відповідає файлом стану, який сервер шле сторінці через SSE. Посилання з `Markdown` панелі розширення Claude Code відкриває через `$BROWSER`, інакше `vscode.env.openExternal`; Simple Browser для `localhost` реєструє відкривач лише з пріоритетом `Option`, тож без налаштування `"workbench.externalUriOpeners": {"localhost:*": "simpleBrowser.open"}` відкривається системний браузер (що з ним посилання відкриє Simple Browser — за кодом, наживо не перевірено: розробник налаштування не ставив). `$.prompt.submit` з циклу процесу: у вільній сесії хід починається одразу (0,2 с), під час ходу запит чекає в черзі, а проміс розв'язується лише після кінця ходу.
+
+<a id="p104"></a>
+104. **Натискання в картці виклику й на панелі подає запит агентові й кладе чернетку в поле вводу** (розширення 2.1.331, VS Code; мод-проба `submit-probe`, `.dev_flow/cache/live-test/submit-probe/`, 2026-11-25, фаза spec SP_VIS). Обробник `onPress` кнопки в `ToolUse` (рамка мода під рядком виклику свого інструмента) і в `Pane` викликає `$.prompt.submit({ text })` без очікування в самому обробнику: у вільній сесії хід починається через 55 мс (картка) і 122 мс (панель) після натискання, обіцянка розв'язується тоді ж з `{ text, origin: { kind: 'plugin', name } }`, а модель бачить рядок «The <mod> plugin sent a message: …». `$.prompt.fill({ text, mode: 'append' })` з обох місць розв'язується за 9–15 мс з `{ isFilled: true, text: "", cursor: 0 }` — чернетка з'являється в полі вводу (розробник надіслав її сам; поле `text` результату порожнє, хоча чернетка є). Під час ходу `prompt.submit` чекає на кінець ходу (п. 99). Картка виклику, у якій є лише ця рамка з кнопками, з'явилася на обох викликах проби.
 
 ## Structural events
 

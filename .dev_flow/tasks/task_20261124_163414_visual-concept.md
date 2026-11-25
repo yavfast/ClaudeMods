@@ -1,8 +1,8 @@
-# Task: Концепт мода графічного показу в чаті й на панелі (C_VIS)
+# Task: Мод графічного показу в чаті й на панелі — концепт C_VIS, специфікація SP_VIS і план PL_VIS
 
 > **Task ID:** `task_20261124_163414_visual-concept`
 > **Created:** 2026-11-24 16:34
-> **Last updated:** 2026-11-25 14:46
+> **Last updated:** 2026-11-25 17:14
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`
 > **Autonomy:** `checkpoints`
@@ -11,22 +11,22 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `concept` — мод графічного показу, `docs/visual.concept.md` |
-| **Pipeline phase** | `concept` |
+| **Document** | `plan` — мод графічного показу, `docs/visual.plan.md` |
+| **Pipeline phase** | `plan` |
 | **Role style** | `deliberate` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
-| **Traceable ID** | `C_VIS` |
+| **Traceable ID** | `PL_VIS` |
 
 ## Intent
 
 - **Goal (why):** розробник просить (`/dev-flow concept`): «Вивід додаткової інформації у графічному представленні у контексті чату або на додатковій панелі. Додатково проаналізуй концепцію з проєкту https://github.com/thesysdev/openui». Відповіді агента в чаті — лише текст; схеми, SVG, графіки без мода показати не можна (спайк `docs/render_surfaces.spike.md`).
 - **Target state:** концепт `docs/visual.concept.md` (C_VIS) проходить ворота Concept → Specification; рішення розробника записано; аналіз openui — `docs/ext_adoption/openui.{concept.md,md}`.
-- **Expected result:** вхід для специфікації SP_VIS; без коду мода.
+- **Expected result:** вхід для специфікації SP_VIS; без коду мода. Фаза spec (розробник: `/dev-flow spec для SP_VIS`, 2026-11-25): специфікація `docs/visual.sp.md` (SP_VIS) проходить ворота Specification → Plan; припущення DEC_01 і DEC_04 концепту перевірено наживо. Фаза plan (розробник: `/dev-flow plan`, 2026-11-25): план `docs/visual.plan.md` (PL_VIS) проходить ворота Plan → Code і погодження дизайну розробником.
 
 ## Subtasks
 
 ### Subtask: concept — C_VIS
-> Author: `claude-session-a8d9cb89` — Created: 16:34 — Last updated: 2026-11-25 10:08 — Status: `in-progress`
+> Author: `claude-session-a8d9cb89` — Created: 16:34 — Last updated: 2026-11-25 14:46 — Status: `done`
 
 **Phase start:** ▶ concept · chat uk / docs uk · style deliberate · rules — (правил для `docs/**` у фазі concept немає; PROC-01 — для файлів задачі) · skills claude-code/plugin-hooks* (пункти 93–98 — 2.1.330/2.1.331), plugin-authoring 2.1.331 · tools — (інструменти dev-flow не засіяні) · stage working
 
@@ -42,7 +42,7 @@
 - [x] Звіт розробникові; перевірка mermaid розробником (унікальний блок у звіті): «Блок mermaid відображається як код».
 - [x] Альтернатива «супутнє розширення VS Code» записана як відкрите C_VIS_DEC_11 (розробник: «3»), обмеження хоста в 1.2, `TD_20261125_080243_visual-companion` у реєстрі todos, ID у `docs/_index.md`.
 
-**Next:** погодження коміту (спільна рецензія, Review Rounds у task_20261125_093011_session-view); далі `/dev-flow spec` для C_VIS — почати з живої проби припущень DEC_01 і DEC_04 — `phases/specification.md`
+**Next:** — (концепт закомічено `36108e1`; далі — підзадача spec)
 
 **Activity:**
 - 16:34 Аналіз openui делеговано субагенту (`adopt`, режим CREATE); головний контекст тим часом робить перевірку повторного використання.
@@ -53,6 +53,54 @@
 - 2026-11-25 08:34 Проба `webview-probe` (варіант без розширення для DEC_11): мод + локальний сервер python3 + Simple Browser — розробник: «Відкрився зовнішній браузер. Все працює добре.», «У Simple Browser теж все працює нормально»; події сторінки → мод 2–48 мс, мод → сторінка через SSE, `prompt.submit` зі сторінки став ходом агента. Записано: спайк Entry 5, DEC_11 варіант D, пастка 99, todo.
 - 2026-11-25 10:08 C_VIS_DEC_11 закрито варіантом D (розробник: «так»): сторінка з локального сервера мода — третє місце показу; концепт оновлено (огляд, 1.2, межі, 2.1, 2.2, 3.1, 3.2, 4.1–4.3, DEC_02, варіант C у DEC_03); `TD_20261125_080243_visual-companion` → dropped; мод-пробу `webview-probe` видалено (розробник: «так»); налаштування `workbench.externalUriOpeners` не додаємо (розробник: «ні»).
 - 2026-11-25 14:46 Спільна рецензія з task_20261125_093011_session-view: раунд 1 standard FAIL (should), виправлено; раунд 2 confirm PASS.
+
+### Subtask: spec — SP_VIS
+> Author: `claude-session-a8d9cb89` — Created: 15:06 — Last updated: 2026-11-25 16:32 — Status: `done`
+
+**Phase start:** ▶ spec · chat uk / docs uk · style deliberate · rules — (правил для `docs/**` у фазі spec немає; PROC-01 — для файлів задачі) · skills claude-code/plugin-hooks* (93–103, current 2.1.331), session-view/progress-view-evidence · tools — (`.dev_flow/tools/` немає) · stage working
+
+**Goal:** специфікація SP_VIS за концептом C_VIS; спершу жива перевірка припущень DEC_01 (нотація проти SVG: токени, час, частка описів без помилок) і DEC_04 (подання запиту з натискання на панелі).
+
+**Progress:**
+- [x] Ворота Concept → Specification: C_VIS draft, рішення закриті, крім DEC_03 (відкрите з тригером); два припущення з перевіркою на початку spec.
+- [x] Чернетка словника компонентів для проби (`.dev_flow/cache/live-test/vis-notation-probe/vocab.py`): без значень переліку в сигнатурах модель вигадувала `LR`, `dotted` — значення додано.
+- [x] Проба DEC_01 (28 запусків, opus 5.5 і sonnet 5.5, п'ять видів): нотація — у 3–12 разів менше видимих токенів, ніж SVG, у opus з міркуванням — у 7–14 разів, час — у 3–7 разів коротший; 0 помилок перевірки в 20 описах, 1 із 20 — загублене ребро (сирота). Припущення підтверджено.
+- [x] Проба DEC_04 (`submit-probe`, VS Code 2.1.331): кнопка в картці виклику — хід через 55 мс, на панелі — 122 мс; `prompt.fill` — чернетка в полі (розробник надіслав обидві). Пастка хоста 104. Проба видалена з dev-mods, копія в кеші.
+- [x] Специфікація — набір з чотирьох файлів: `docs/visual.sp.md` (парасолька), `visual.notation.sp.md`, `visual.draw.sp.md`, `visual.places.sp.md`; рядки в `docs/_index.md` (документ і префікси ID), глосарій (Інструкція, Малюнок, Текстова альтернатива, Запит форми); концепт: DEC_01 і DEC_04 — «Verified».
+- [x] Самоперевірка й ворота Specification → Plan: пройдено; рішення DEC_01–DEC_09 агента; відкрите DEC_03 концепту (термінал) успадковано з тригером.
+- [x] Звіт розробникові; розробник обрав `/dev-flow plan` (рецензія специфікації — разом із планом).
+
+**Next:** — (підзадача plan)
+
+**Activity:**
+- 15:13 Проба DEC_01: 28 прогонів `claude -p` (без інструментів, `--strict-mcp-config`); перші 2 описи потоку з вигаданими значеннями переліку (`LR`, `dotted`) — у сигнатури додано значення, далі 0 помилок.
+- 15:20 Проба DEC_04: розробник натиснув кнопки на панелі й у картці; «те саме в картці під викликом — це де?» — картку довелося пояснити й викликати інструмент ще раз (картка першого виклику була вище в розмові).
+- 15:34 Специфікація SP_VIS написана одразу набором із чотирьох файлів (парасолька 4,8 тис. слів, дочірні 1,9–2,6 тис.); перевірка посилань-якорів — 0 зламаних.
+
+### Subtask: plan — PL_VIS
+> Author: `claude-session-a8d9cb89` — Created: 16:32 — Last updated: 2026-11-25 17:14 — Status: `done`
+
+**Phase start:** ▶ plan · chat uk / docs uk · style deliberate · rules structure (STRUCT-01, STRUCT-02, STRUCT-03), concurrency (CONC-01, CONC-02), error-handling (ERR-01) — для `mods/*/hooks/**` у фазах коду, план їх називає; PROC-01 — для файлів задачі · skills claude-code/plugin-hooks, plugin-hooks-ui, plugin-hooks-api (current, 2.1.331) · tools — (`.dev_flow/tools/` немає) · stage working
+
+**Goal:** план PL_VIS за набором SP_VIS: фази з технологіями, шляхами й переліком перевірок; погодження дизайну розробником перед кодом.
+
+**Progress:**
+- [x] Ворота Specification → Plan: пройдено наприкінці spec, специфікація відтоді не змінювалась.
+- [x] Факти хоста для технологій (типи 2.1.331, reference plugin-authoring): модуль імпортує файли плагіна `.ts`/`.js`/`.mjs` як ES-модулі; `crypto.subtle`, `crypto.getRandomValues`; `$.process.run` з `timeoutMs`; `$.fs` — лише read, write, list, exists, stat (тека й перейменування — через `sh`); тести без fs; маркетплейс-тека читається на місці, `/reload-plugins` бере зміни.
+- [x] Відбір фікстур OpenUI 1.0 за підмножиною: 15 кандидатів (grammar 5, streaming 2, errors 8), остаточно — генератор у фазі 2.
+- [x] План `docs/visual.plan.md` (draft, 10 фаз, 4,5 тис. слів): рішення DEC_01, DEC_03, DEC_04 агента, DEC_02 — питання розробникові; рядки в `docs/_index.md`; посилання-якорі — 0 зламаних, усі розділи SP_VIS мають фазу.
+- [x] Ворота Plan → Code: покриття, технології з обґрунтуванням, залежності фаз, поле Verify у кожній фазі; DEC_02 `proposed`.
+- [x] Design sign-off — DEC_02 «Рівень користувача (Recommended)»; план PL_VIS погоджено («Так, спершу рецензія (Recommended)»): рішення агента DEC_01, DEC_03, DEC_04 без заперечень.
+- [x] Рецензія, раунд 1 (standard, full): FAIL — must M1 (PageSnapshot і PageEvent без таблиць полів), M2 (ключ форми), M3 (правила `null`, кореня й порівняння фікстур проти OpenUI); виправлено разом із should S1–S8 і частиною prefer.
+- [x] Рецензія, раунд 2 (standard, full, delta): WARNINGS — M1–M3 закрито; 11 should і 5 prefer виправлено, перевірка застосування — раунд 3 confirm у головному контексті.
+- [x] Погодження коміту: розробник — «Ок».
+
+**Next:** — (специфікацію й план закомічено; далі — підзадача implement, фаза 1 PL_VIS)
+
+**Activity:**
+- 16:32 План: розкладку графів пишемо самі за §02_08 (DEC_01), бо збірки dagre/elkjs під ES-модуль хоста не перевірено; повернення — тригер у беклозі.
+- 16:55 Рецензія, раунд 1: 3 must у специфікації (структури сторінки без типів, ключ форми, відхилення від правил OpenUI для `null` і кореня), 8 should; H1 прийнято як SP_VIS_DEC_10 (`export` на `tool.run`), H2 — у TODO аудиту безпеки. Тертя рецензента: великі виводи Bash обрізав context-editor (зайві Read); у брифі не названо фікстури `entry/`.
+- 17:10 Рецензія, раунд 2: must закрито; виправлено N1–N16 (рядок стану й `seq` сторінки, ключі, шлях вузла, відмови `show`, `.catch` для `export`, сценарій дозволу); `grammar/006` відкинуто; обмежені режими перетворювачів — у TODO аудиту безпеки. Тертя рецензента: дельта 744 рядки понад межу Read, пункти раунду 1 у брифі лише мітками.
 
 ## Coordination Notes
 
@@ -69,3 +117,11 @@
 | Task | `task_20261124_141842_render-probe` | спайк, з якого виходить концепт (рецензія й коміт ще попереду) — `claude-session-a8d9cb89` |
 
 ## Shared Activity Log
+
+## Review Rounds
+
+| Round | Snapshot (baseline) | Level | Mode | Scope | Result | Carry-over |
+|-------|---------------------|-------|------|-------|--------|------------|
+| 1 | `85c310b6d8ebf8f155447b01399d758dff1e56f3` | standard — новий набір специфікації й план, лише документи | full | full | FAIL | M1 must, recurrence 1: знімок сторінки й PageEvent без типів (`visual.places.sp.md` §02_15) — fix: таблиці полів PageSnapshot (з VisView і ControlView: kind, ключ форми, title, fields[{kind,name,label,placeholder?,options?,value}], submit, options) і PageEvent (рядок на варіант, типи полів, формат `key`) у §01 places, ID у `docs/_index.md`; M2 must, recurrence 1: у форми немає ключа, хоча на нього посилаються ViewState.values, ViewState.sent, `pending`, `state.sent`, ключ Input і PageEvent `form`, а роздільники ключів різні — fix: ключ форми з ControlRef.path (§01_08) і ключ Choices, ужиті в ViewState.values (`<ключ>/<поле>`), ViewState.sent, ключі `pending`, Input і PageEvent `form`, одна граматика всіх ключів елементів; M3 must, recurrence 1: §02_05 суперечить фікстурам OpenUI і TOOL_TEXT — fix: (1) явний `null` елементом списку лишається й нічого не малює, без помилки; (2) `null` у необов'язковому аргументі — відсутній, діє типове, без помилки; (3) `root`, чиє значення не компонент, — фатальна `no-root` без запасного кореня, сироти повідомляються; (4) §05_05: `unresolved-reference` і `orphan` порівнюються з множинами `unresolved`/`orphans` і не входять до мультимножини `errors`, план (фаза 2) на це посилається |
+| 2 | `99e30897cd4f00b67c8047cee5daaf6f62328c97` | standard — повтор після must | full | delta ∪ carry-over | WARNINGS | — (M1–M3 закрито; should/prefer N1–N16 виправлено поза циклом, перевірка — раунд 3 confirm) |
+| 3 | робоче дерево після виправлень N1–N16 | — | confirm (головний контекст) | виправлення раунду 2 | PASS | — (кожне виправлення знайдено за його текстом; якорі — 0 зламаних; `<форма>`, `<id8>-` і `/submit` у ключах — 0) |
