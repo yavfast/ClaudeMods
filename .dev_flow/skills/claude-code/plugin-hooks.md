@@ -12,7 +12,7 @@ state: stale
 
 # Моди Claude Code: поведінка хоста, яку треба знати
 
-Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (107 пунктів) лежать у шести тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
+Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (115 пунктів) лежать у семи тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
 
 ## Contents
 
@@ -20,13 +20,14 @@ state: stale
 - [Context](#context) — звідки взялися пункти
 - [Key Concepts](#key-concepts) — форма хука, валідатор, `.catch`, тести, типи
 - [Usage in This Project](#usage-in-this-project) — де в `context-editor` застосовано компактизацію, команди і живі прогони
-- [Pitfalls](#pitfalls) — покажчик пунктів 1–107 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
+- [Pitfalls](#pitfalls) — покажчик пунктів 1–115 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
   - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, перезавантаження, підключення
   - [plugin-hooks-commands.md](plugin-hooks-commands.md) — Команди, ходи й промпти плагіна: `$.command.run`, неінтерактивний хост, події ходу, `$.prompt.submit`, `$.ui.log`
   - [plugin-hooks-compaction.md](plugin-hooks-compaction.md) — Компактизація від обробника, `handle`, злиття за `message.id`, `--resume` і ремонт
   - [plugin-hooks-views.md](plugin-hooks-views.md) — Подання розмови: `$.session.messages()`, `{ as: 'api' }`, `e.messages`, вікна, медіа, вкладення, доставки, рядки `isMeta`
   - [plugin-hooks-context.md](plugin-hooks-context.md) — Розмір контексту, кеш промпту, thinking, субагенти й класифікатор авто-режиму
   - [plugin-hooks-ui.md](plugin-hooks-ui.md) — Поверхні й малювання: VS Code, термінал, панелі, сторінка мода
+  - [plugin-hooks-messaging.md](plugin-hooks-messaging.md) — Повідомлення між сесіями: `$.session.send`, `session.receive`, реєстр сесій, утримання, ліміт
 - [References](#references) — типи хоста, задача з раундами рев'ю
 
 ## Applicability Boundary
@@ -168,6 +169,14 @@ state: stale
 | 105 | VS Code вписує `Svg` у ширину місця: з `width` — не ширше за `width`, без `width` — на всю ширину | [plugin-hooks-ui.md#p105](plugin-hooks-ui.md#p105) |
 | 106 | Розкладка `Box` у VS Code: ширший за місце `Box` прокручує вбік усю картку чи панель, `overflowX="scroll"` стискає, рядковий `Box` переносить — мозаїка | [plugin-hooks-ui.md#p106](plugin-hooks-ui.md#p106) |
 | 107 | Змінна `h` чи `Fragment` у `.tsx` ламає JSX; хост мовчки малює свій рядок — причину дає `$.ui.mount` у тесті | [plugin-hooks-ui.md#p107](plugin-hooks-ui.md#p107) |
+| 108 | Адреси сесій — реєстр `~/.claude/sessions/<pid>.json` або `$.tool.call` ListAgents; API переліку немає; похідне ім'я нове з кожним процесом, стале — `/rename` | [plugin-hooks-messaging.md#p108](plugin-hooks-messaging.md#p108) |
+| 109 | `$.session.send` живій сесії: у простої — окремий хід, у ході — на раунді інструментів; `session.receive` бачить конверт з `from` у `text` | [plugin-hooks-messaging.md#p109](plugin-hooks-messaging.md#p109) |
+| 110 | `$.session.send` = `$.tool.call` SendMessage: без нього в `--tools` не надсилає, але приймає (уточнює 102) | [plugin-hooks-messaging.md#p110](plugin-hooks-messaging.md#p110) |
+| 111 | `isDelivered: true` — лише «в черзі»; утримання, відмова, прострочка — пізніше ходом моделі відправника; відсутньому — відмова одразу, черги немає | [plugin-hooks-messaging.md#p111](plugin-hooks-messaging.md#p111) |
+| 112 | Лист від іншого класу режиму (`prompting`/`bypass`) утримується: термінал — діалог, headless — 5 хв і скидання | [plugin-hooks-messaging.md#p112](plugin-hooks-messaging.md#p112) |
+| 113 | `session.receive` раніше за утримання: `{ consumed }` без ходу, діалогу й сповіщення відправникові | [plugin-hooks-messaging.md#p113](plugin-hooks-messaging.md#p113) |
+| 114 | Ліміт 31 лист до сесії; петлю автовідповідей хост зупиняє лише ним | [plugin-hooks-messaging.md#p114](plugin-hooks-messaging.md#p114) |
+| 115 | `session.append` без матчера на рядку піра — `task-notification` про пропуск sec-default у розмові одержувача; сирий сокет без `from` | [plugin-hooks-messaging.md#p115](plugin-hooks-messaging.md#p115) |
 
 ## References
 

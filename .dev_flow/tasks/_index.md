@@ -23,6 +23,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Active Tasks
 
+- [task_20261126_113903_agent-messaging](task_20261126_113903_agent-messaging.md) — `a8d9cb89` — `concept` — Обмін повідомленнями між агентами різних проєктів (спайк agent_messaging concluded; концепт мода «пошта агентів», C_MAIL)
 - [task_20261125_093011_session-view](task_20261125_093011_session-view.md) — `a8d9cb89` — `research` — Концепт представлення сесії з фокусом на прогресі завдання (на основі C_VIS); DEC_02 закрито спайком session_view
 - [task_20261124_163414_visual-concept](task_20261124_163414_visual-concept.md) — `a8d9cb89` — `implement` — Мод графічного показу: концепт C_VIS, специфікація SP_VIS і план PL_VIS (`docs/visual.concept.md`, `docs/visual.sp.md`, `docs/visual.plan.md`)
 - [task_C_CTX](task_C_CTX.md) — `bd80217a, 8e44a3be, a3902d56, decd4bc6, d5614704, 4118db51, 4cdf50ec, 355660b2, af2d71e6, a477d71d` — `plan` — Редактор контексту агента: фази PL_CTX 1–48 закомічені, відкрите — backlog PL_CTX
