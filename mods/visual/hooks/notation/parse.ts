@@ -1,6 +1,6 @@
 // [SP_VIS_01_05] Program, Statement and Expr; [SP_VIS_02_04] parsing of the prepared text.
 
-import { MAX_STATEMENTS } from '../constants'
+import { MAX_NESTING, MAX_STATEMENTS } from '../constants'
 import { clip, type VisError } from '../errors'
 import { lex, prepare, type Token } from './lex'
 import { RESERVED_CALLS } from './vocab'
@@ -15,6 +15,8 @@ export type Expr =
   | { kind: 'call'; component: string; args: Expr[] }
   | { kind: 'ref'; name: string }
   | { kind: 'unsupported'; what: string }
+  /** Nested deeper than MAX_NESTING (§02_04): left out by the validation without an error of its own. */
+  | { kind: 'cut' }
 
 /** [SP_VIS_01_05] One statement `name = expr`. */
 export type Statement = {
@@ -113,6 +115,10 @@ function parseStatement(tokens: Token[], problems: VisError[]): Statement | null
 /** Recursive descent over the tokens of one statement. */
 class Reader {
   private i: number
+  /** Elements open around the current one: the statement value is read at 1. */
+  private depth = 0
+  /** `limit-exceeded` for nesting is reported once per statement. */
+  private cutReported = false
 
   constructor(
     private readonly tokens: Token[],
@@ -126,18 +132,27 @@ class Reader {
   /**
    * One element: an argument, a list item or a statement value. An element that holds syntax outside
    * the subset (an operator, member access, an object, `$`, `@`, grouping, a reserved call, a named
-   * argument) becomes `unsupported` up to the next `,`, `)` or `]`, with `unsupported-syntax`.
+   * argument) becomes `unsupported` up to the next `,`, `)` or `]`, with `unsupported-syntax`. An
+   * element deeper than MAX_NESTING is skipped the same way and becomes `cut`: the recursion of the
+   * parse, the validation and the drawing stays within the stack.
    */
   element(): Expr {
     const start = this.peek()
     if (!start) return this.unsupported('end of text')
+    if (this.depth >= MAX_NESTING) {
+      this.skipElement()
+      return this.tooDeep()
+    }
+    this.depth++
     const primary = this.primary()
     const next = this.peek()
+    let value = primary
     if (primary.kind !== 'unsupported' && next && isForeign(next)) {
       this.skipElement()
-      return this.unsupported(tokenText(next))
+      value = this.unsupported(tokenText(next))
     }
-    return primary
+    this.depth--
+    return value
   }
 
   private primary(): Expr {
@@ -221,6 +236,15 @@ class Reader {
     this.problems.push(parserError('unsupported-syntax', 'error', this.statement,
       `${what} is outside the notation; the expression is read as null`))
     return { kind: 'unsupported', what }
+  }
+
+  private tooDeep(): Expr {
+    if (!this.cutReported) {
+      this.cutReported = true
+      this.problems.push(parserError('limit-exceeded', 'warning', this.statement,
+        `lists and calls nested deeper than ${MAX_NESTING} levels are left out`))
+    }
+    return { kind: 'cut' }
   }
 }
 

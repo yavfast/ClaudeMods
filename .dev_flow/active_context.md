@@ -5,7 +5,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 ## Resume
 
 - `/dev-flow resume task_20261125_093011_session-view` — `research` — next: рецензія й коміт концепту C_SESS і спайка session_view; далі `/dev-flow spec` SP_SESS — branch `main` — 2026-11-25
-- `/dev-flow resume task_20261124_163414_visual-concept` — `implement` — next: фаза 3 PL_VIS (потоковий розбір); спершу рішення щодо W3 (межа розгорнутого дерева) — branch `main` — 2026-11-26
+- `/dev-flow resume task_20261124_163414_visual-concept` — `implement` — next: фаза 3 PL_VIS (потоковий розбір) — branch `main` — 2026-11-26
 - `/dev-flow resume task_C_CTX` — `plan` — next: вибір роботи з backlog PL_CTX (фази 1–48 закомічені; фаза 48 — заголовок сесії) — branch `main` — 2026-10-21
 - `/dev-flow resume task_20261010_083402_stage-cleanup` — `verify` — next: практика — реальна довга задача з модом (≥150k, opus), потім розбір сесії → P26+ — branch `main` (= `feat/context-editor`) — 2026-10-11
 

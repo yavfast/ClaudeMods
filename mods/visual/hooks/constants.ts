@@ -13,6 +13,14 @@ export const MAX_TITLE = 120
 export const MAX_ALT = 2_000
 /** Statements in one description. */
 export const MAX_STATEMENTS = 400
+/**
+ * Expressions the validation reads after references are expanded, references included (a statement
+ * used in several places counts at each). Not below MAX_SOURCE_CHARS: every expression starts at a
+ * character of its own, so only a description that uses a statement more than once reaches it.
+ */
+export const MAX_EXPANDED_VALUES = 60_000
+/** Nesting of lists and calls: in a statement (the parse) and in the expanded tree (the validation). */
+export const MAX_NESTING = 64
 /** Nodes of one flow. */
 export const MAX_FLOW_NODES = 150
 /** Edges of one flow. */

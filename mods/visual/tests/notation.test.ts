@@ -4,7 +4,8 @@
 
 import { expect, test } from 'claude-code/testing'
 import { fenceLine, prepare } from '../hooks/notation/lex'
-import { parse } from '../hooks/notation/parse'
+import { MAX_NESTING, MAX_SOURCE_CHARS, MAX_EXPANDED_VALUES } from '../hooks/constants'
+import { parse, type Expr } from '../hooks/notation/parse'
 import { EXPORT_TEXT, TOOL_TEXT_HEAD, TOOL_TEXT_TAIL, toolText } from '../hooks/notation/tooltext'
 import { validate, type TreeNode, type Validated, type Value } from '../hooks/notation/validate'
 import { makeVocabulary, V1_ROWS, VOCAB_V1 } from '../hooks/notation/vocab'
@@ -175,6 +176,101 @@ test('past the node limit the first nodes stay', () => {
   expect((child(result.tree, 'nodes') as TreeNode[]).length).toBe(150)
   expect(summary(child(result.tree, 'edges'))).toEqual([{ type: 'Edge', props: { from: 'n0', to: 'n1', style: 'solid' } }])
   expect(codes(result)).toEqual(['limit-exceeded:warning'])
+})
+
+/** Deepest nesting of lists and component nodes in a value (a node or a list is one level, as in §02_04). */
+function depthOf(value: Value): number {
+  if (value === null || typeof value !== 'object') return 1
+  const inner = Array.isArray(value) ? value : Object.values(value.args)
+  return 1 + inner.reduce<number>((deepest, v) => Math.max(deepest, depthOf(v)), 0)
+}
+
+test('statements referenced twice down a chain keep the first MAX_EXPANDED_VALUES values, with one warning, in bounded time [SP_VIS_05_04]', () => {
+  const lines = ['root = Card("x", [s0])']
+  for (let i = 0; i < 20; i++) lines.push(`s${i} = Column([s${i + 1}, s${i + 1}])`)
+  lines.push('s20 = Text("leaf")')
+  const started = Date.now()
+  const result = run(lines.join('\n'))
+  expect(Date.now() - started).toBeLessThan(2_000)
+  expect(result.problems.map(p => `${p.source}:${p.code}`)).toEqual(['validator:limit-exceeded'])
+  expect(result.problems[0]!.message).toContain(String(MAX_EXPANDED_VALUES))
+  const first = child(result.tree, ...Array.from({ length: 20 }, () => ['children', 0]).flat(), 'children', 0, 'text')
+  expect(first).toBe('leaf')
+})
+
+test('past MAX_EXPANDED_VALUES the first values in description order stay [SP_VIS_02_05]', () => {
+  const row = Array.from({ length: 1000 }, () => 'c').join(',')
+  const rows = Array.from({ length: 1000 }, () => 'r').join(',')
+  const result = run(`root = Table(["a"], [${rows}])\nr = [${row}]\nc = "x"`)
+  // Table, its columns list, "a" and the rows list are 4 reads; a row is its reference, its list and
+  // 1000 cells, each a reference and its string.
+  const perRow = 2 + 2 * 1000
+  const rest = MAX_EXPANDED_VALUES - 4
+  const kept = child(result.tree, 'rows') as Value[][]
+  expect(kept.length).toBe(Math.floor(rest / perRow) + 1)
+  expect(kept[kept.length - 1]!.length).toBe(((rest % perRow) - 2) / 2)
+  expect(result.problems.map(p => `${p.code}:${p.path}`)).toEqual([`limit-exceeded:/rows/${kept.length - 1}/${kept[kept.length - 1]!.length}`])
+})
+
+test('reads that place nothing count too, and a copied component costs its reads: unresolved references, depth cuts, a repeated unknown component and a copied Sequence take bounded time [SP_VIS_02_05]', () => {
+  const doubling = (leaf: string, head: string[] = ['root = Column([s0])']): string => {
+    const lines = [...head]
+    for (let i = 0; i < 15; i++) lines.push(`s${i} = Column([s${i + 1}, s${i + 1}])`)
+    lines.push(`s15 = ${leaf}`)
+    return lines.join('\n')
+  }
+  const items = (n: number, item: string): string => Array.from({ length: n }, () => item).join(',')
+  // Fifteen single Columns put the doubling chain's leaf list at MAX_NESTING: its items are cut by depth.
+  const deep = ['root = Column([p0])', ...Array.from({ length: 15 }, (_, j) => `p${j} = Column([${j === 14 ? 's0' : `p${j + 1}`}])`)]
+  const cases: [string, string[]][] = [
+    [doubling(`Column([${items(4_000, 'z')}])`), ['limit-exceeded:warning', 'unresolved-reference:warning']],
+    [doubling(`Column([${items(5_000, '1')}])`, deep), ['limit-exceeded:warning', 'limit-exceeded:warning']],
+    [doubling(`X${'a'.repeat(400)}()`), ['unknown-component:error', 'limit-exceeded:warning']],
+    // 10 000 distinct participants: a membership scan per item made each copy quadratic (2.7 s in all).
+    [doubling(`Sequence([${Array.from({ length: 10_000 }, (_, i) => `"${i.toString(36)}"`).join(',')}], [])`), ['limit-exceeded:warning']],
+  ]
+  for (const [source, expected] of cases) {
+    expect(source.length).toBeLessThanOrEqual(MAX_SOURCE_CHARS)
+    const started = Date.now()
+    const result = run(source)
+    expect(Date.now() - started).toBeLessThan(1_000)
+    expect(codes(result)).toEqual(expected)
+  }
+})
+
+test('a description of MAX_SOURCE_CHARS that uses each statement once stays under MAX_EXPANDED_VALUES [SP_VIS_01_11]', () => {
+  // About two values per three characters: denser than any description the agent writes.
+  const head = 'root = Table(["a"], [['
+  const cells = '1""'.repeat(Math.floor((MAX_SOURCE_CHARS - head.length - 2) / 3))
+  const source = `${head}${cells}]]`
+  expect(source.length).toBeLessThanOrEqual(MAX_SOURCE_CHARS)
+  expect(codes(run(source))).not.toContain('limit-exceeded:warning')
+})
+
+test('nesting deeper than MAX_NESTING is cut by the parse, once per statement, with no stack overflow [SP_VIS_02_04][SP_VIS_05_04]', () => {
+  const nested = (n: number): string => `x = ${'['.repeat(n)}1${']'.repeat(n)}`
+  let value = parse(nested(MAX_NESTING - 1)).statements[0]!.value
+  for (let i = 1; i < MAX_NESTING; i++) value = (value as Extract<Expr, { kind: 'list' }>).items[0]!
+  expect(value).toEqual({ kind: 'num', value: 1 })
+  const deeper = parse(nested(MAX_NESTING))
+  expect(deeper.problems.map(p => `${p.code}:${p.severity}`)).toEqual(['limit-exceeded:warning'])
+  const huge = run(`root = Card("x", [${'Column(['.repeat(5_000)}${'])'.repeat(5_000)}])`)
+  expect(huge.problems.map(p => `${p.source}:${p.code}`)).toEqual(['parser:limit-exceeded'])
+  expect(depthOf(huge.tree)).toBeLessThanOrEqual(MAX_NESTING)
+})
+
+test('references nesting past MAX_NESTING are cut by the validation; a cut required argument removes its component without an error of its own [SP_VIS_02_05]', () => {
+  const lines = ['root = Tree(i0)']
+  for (let i = 0; i < 40; i++) lines.push(`i${i} = Item("${i}", [i${i + 1}])`)
+  lines.push('i40 = Item("40")')
+  const result = run(lines.join('\n'))
+  expect(result.problems.map(p => `${p.source}:${p.code}:${p.severity}`)).toEqual(['validator:limit-exceeded:warning'])
+  expect(depthOf(result.tree)).toBeLessThanOrEqual(MAX_NESTING)
+  // Item k sits at depth 2 + 2k; the label of the Item at MAX_NESTING is one level deeper, so that Item goes.
+  const last = (MAX_NESTING - 2) / 2 - 1
+  const deepest = child(result.tree, 'root', ...Array.from({ length: last }, () => ['children', 0]).flat())
+  expect(child(deepest as TreeNode, 'label')).toBe(String(last))
+  expect(child(deepest as TreeNode, 'children')).toEqual([])
 })
 
 test('a stray closing brace inside a call or a list ends its element; the parse finishes [OpenUI 1.0 §8.1]', () => {

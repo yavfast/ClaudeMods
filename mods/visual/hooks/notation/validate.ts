@@ -4,10 +4,12 @@
 import {
   HINT_NAMES,
   MAX_CHART_POINTS,
+  MAX_NESTING,
   MAX_FLOW_EDGES,
   MAX_FLOW_NODES,
   MAX_SEQ_MESSAGES,
   MAX_TREE_ITEMS,
+  MAX_EXPANDED_VALUES,
 } from '../constants'
 import { clip, isFatal, type VisError } from '../errors'
 import type { Expr, Program, Statement } from './parse'
@@ -52,10 +54,13 @@ type Checked =
   | { kind: 'dropped' }
   /** The value does not fit the type; `type-mismatch` is reported. */
   | { kind: 'mismatch' }
+  /** Past a limit of the tree (MAX_EXPANDED_VALUES, MAX_NESTING) or `cut` by the parse: left out, its one warning reported. */
+  | { kind: 'cut' }
 
 const MISSING: Checked = { kind: 'missing' }
 const DROPPED: Checked = { kind: 'dropped' }
 const MISMATCH: Checked = { kind: 'mismatch' }
+const CUT: Checked = { kind: 'cut' }
 
 /** The position an expression fills. */
 type At = {
@@ -67,6 +72,8 @@ type At = {
   treePath: string
   /** Statements being resolved down to here (cycles). */
   stack: readonly string[]
+  /** Nesting of the value in this position: the root's value is 1; a reference adds no level. */
+  depth: number
 }
 
 type Ctx = {
@@ -79,6 +86,11 @@ type Ctx = {
   reported: WeakMap<object, Set<string>>
   /** The call each component node was validated from, the origin of the problems of its own checks. */
   origins: WeakMap<TreeNode, object>
+  /** Expressions the validation may still read (MAX_EXPANDED_VALUES). */
+  left: number
+  /** Whether a value was cut past MAX_EXPANDED_VALUES; past MAX_NESTING. Each limit is reported once. */
+  cutValues: boolean
+  cutDepth: boolean
 }
 
 /**
@@ -93,7 +105,17 @@ export function validate(program: Program, vocab: Vocabulary): Validated {
   const byName = new Map<string, Statement>()
   for (const statement of program.statements) byName.set(statement.name, statement)
   const effective = program.statements.filter(s => byName.get(s.name) === s)
-  const ctx: Ctx = { vocab, byName, problems, indexes: new WeakMap(), reported: new WeakMap(), origins: new WeakMap() }
+  const ctx: Ctx = {
+    vocab,
+    byName,
+    problems,
+    indexes: new WeakMap(),
+    reported: new WeakMap(),
+    origins: new WeakMap(),
+    left: MAX_EXPANDED_VALUES,
+    cutValues: false,
+    cutDepth: false,
+  }
   let entry = program.entry
   if (entry === null) {
     const fallback = fallbackEntry(effective, vocab)
@@ -186,6 +208,8 @@ function checkRoot(ctx: Ctx, statement: Statement): TreeNode | string {
     }
     const target = ctx.byName.get(name)
     if (!target) return `"${name}" is not defined`
+    // Each step is a read (§02_05); the chain is at most MAX_STATEMENTS long, the budget still full.
+    ctx.left--
     stack.push(name)
     holder = name
     expr = target.value
@@ -197,14 +221,19 @@ function checkRoot(ctx: Ctx, statement: Statement): TreeNode | string {
     return `unknown component "${expr.component}"`
   }
   if (spec.class === 'part') return `${spec.name} is a part of another component, not a root`
-  return validateCall(ctx, expr, spec, holder, '/', stack) ?? `${spec.name} was removed`
+  ctx.left--
+  return validateCall(ctx, expr, spec, holder, '/', stack, 1) ?? `${spec.name} was removed`
 }
 
 /**
  * One expression in a position of a type. A reference resolves by name anywhere in the text; one that
- * closes a cycle is unresolved there (`cycle`). `null` and an unsupported expression are null.
+ * closes a cycle is unresolved there (`cycle`). `null` and an unsupported expression are null. Every
+ * expression read here, a reference too, is one value of MAX_EXPANDED_VALUES: the work of a validation
+ * is bounded by the budget, whatever the reads give.
  */
 function check(ctx: Ctx, expr: Expr, type: TypeSpec, at: At, holder: string): Checked {
+  // A `cut` of the parse is charged, but its depth was reported by the parse.
+  if (!charge(ctx, at, holder) || expr.kind === 'cut' || tooDeep(ctx, at, holder)) return CUT
   if (expr.kind === 'ref') {
     if (at.stack.includes(expr.name)) {
       report(ctx, expr, validatorError('cycle', 'error', holder, at.component?.name ?? null, at.argPath || null,
@@ -231,27 +260,70 @@ function checkCall(ctx: Ctx, call: Extract<Expr, { kind: 'call' }>, type: TypeSp
     return DROPPED
   }
   if (!accepts(type, spec)) return mismatch(ctx, type, call, at, holder)
-  const node = validateCall(ctx, call, spec, holder, at.treePath, at.stack)
+  const node = validateCall(ctx, call, spec, holder, at.treePath, at.stack, at.depth)
   return node ? { kind: 'value', value: node } : DROPPED
 }
 
-/** Items of a list: explicit nulls stay; unresolved, removed and mismatching items are left out. */
+/**
+ * Items of a list: explicit nulls stay; unresolved, removed, mismatching and cut items are left out.
+ * Once MAX_EXPANDED_VALUES cut a value, every later item would be cut too: the list stops there.
+ */
 function checkList(ctx: Ctx, list: Extract<Expr, { kind: 'list' }>, item: TypeSpec, at: At, holder: string): Checked {
   const out: Value[] = []
   const kept: number[] = []
-  list.items.forEach((element, index) => {
-    const r = check(ctx, element, item, { ...at, argPath: `${at.argPath}/${index}`, treePath: join(at.treePath, String(index)) }, holder)
-    if (r.kind !== 'value') return
-    out.push(r.value)
-    kept.push(index)
-  })
+  for (const [index, element] of list.items.entries()) {
+    const r = check(ctx, element, item, {
+      ...at,
+      argPath: `${at.argPath}/${index}`,
+      treePath: join(at.treePath, String(index)),
+      depth: at.depth + 1,
+    }, holder)
+    if (r.kind === 'value') {
+      out.push(r.value)
+      kept.push(index)
+    }
+    if (ctx.cutValues) break
+  }
   ctx.indexes.set(out, kept)
   return { kind: 'value', value: out }
 }
 
 /**
+ * [SP_VIS_02_05] The limits of the tree for one expression about to be read: past MAX_EXPANDED_VALUES
+ * reads in description order (depth first), or deeper than MAX_NESTING, it is cut. The budget is
+ * charged first, so a read the depth cuts still counts. Each limit reports one `limit-exceeded` per
+ * validation, at the first expression it cuts. False: the budget is spent.
+ */
+function charge(ctx: Ctx, at: At, holder: string): boolean {
+  if (ctx.left <= 0) {
+    if (!ctx.cutValues) {
+      ctx.cutValues = true
+      ctx.problems.push(validatorError('limit-exceeded', 'warning', holder, at.component?.name ?? null, at.argPath || null,
+        `the description expands to more than ${MAX_EXPANDED_VALUES} values (a statement used in several places is expanded at each); the rest is left out`,
+        hintOf(at.component)))
+    }
+    return false
+  }
+  ctx.left--
+  return true
+}
+
+/** [SP_VIS_02_05] True: the position is deeper than MAX_NESTING (see `charge`). */
+function tooDeep(ctx: Ctx, at: At, holder: string): boolean {
+  if (at.depth <= MAX_NESTING) return false
+  if (!ctx.cutDepth) {
+    ctx.cutDepth = true
+    ctx.problems.push(validatorError('limit-exceeded', 'warning', holder, at.component?.name ?? null, at.argPath || null,
+      `lists and calls nested deeper than ${MAX_NESTING} levels (references included) are left out`, hintOf(at.component)))
+  }
+  return true
+}
+
+/**
  * [SP_VIS_02_05] Arguments of a call matched by position, each checked by type, with the recoveries of
- * the table; then the component's own checks. Null when the component is removed.
+ * the table; then the component's own checks. Null when the component is removed. An argument cut by
+ * a limit of the tree is absent: its default, or a required one removes the component without an
+ * error of its own (the limit's warning tells).
  */
 function validateCall(
   ctx: Ctx,
@@ -260,6 +332,7 @@ function validateCall(
   statement: string,
   path: string,
   stack: readonly string[],
+  depth: number,
 ): TreeNode | null {
   const hint = signatureOf(spec)
   if (call.args.length > spec.args.length) {
@@ -279,12 +352,12 @@ function validateCall(
       if (arg.default !== null) args[arg.name] = arg.default
       continue
     }
-    const r = check(ctx, expr, arg.type, { component: spec, argPath, treePath: join(path, arg.name), stack }, statement)
+    const r = check(ctx, expr, arg.type, { component: spec, argPath, treePath: join(path, arg.name), stack, depth: depth + 1 }, statement)
     if (r.kind === 'value' && r.value !== null) {
       args[arg.name] = r.value
       continue
     }
-    if (r.kind === 'mismatch') {
+    if (r.kind === 'mismatch' || r.kind === 'cut') {
       if (arg.default !== null) args[arg.name] = arg.default
       else if (arg.required) return null
       continue
@@ -393,8 +466,11 @@ function flowChecks(ctx: Ctx, flow: TreeNode, spec: ComponentSpec): TreeNode {
       if (value === null) return
       const group = value as TreeNode
       const members: string[] = []
+      // A set beside the list: membership is checked per item, and a copied Flow is checked per copy.
+      const seen = new Set<string>()
       for (const member of listOf(group.args.members)) {
-        if (typeof member !== 'string' || members.includes(member)) continue
+        if (typeof member !== 'string' || seen.has(member)) continue
+        seen.add(member)
         implicit(member, `/groups/${groupAt[k]}`)
         const first = owner.get(member)
         if (first !== undefined) {
@@ -432,14 +508,17 @@ function sequenceChecks(ctx: Ctx, seq: TreeNode, spec: ComponentSpec): TreeNode 
   const msgSpec = ctx.vocab.byName.get('Msg')
   if (!msgSpec) return seq
   const participants: string[] = []
+  // A set beside the list: membership is checked per item, and a copied Sequence is checked per copy.
+  const known = new Set<string>()
   const rawParticipants = listOf(seq.args.participants)
   const participantAt = indexesOf(ctx, rawParticipants)
   rawParticipants.forEach((value, k) => {
     if (typeof value !== 'string') return
-    if (participants.includes(value)) {
+    if (known.has(value)) {
       warn(ctx, 'duplicate-node', seq, spec, `/participants/${participantAt[k]}`, `participant "${value}" is listed again; the first one is kept`)
       return
     }
+    known.add(value)
     participants.push(value)
   })
   const rawMessages = listOf(seq.args.messages)
@@ -465,7 +544,8 @@ function sequenceChecks(ctx: Ctx, seq: TreeNode, spec: ComponentSpec): TreeNode 
   }
   for (const message of messages) {
     for (const end of [message.args.from as string, message.args.to as string]) {
-      if (participants.includes(end)) continue
+      if (known.has(end)) continue
+      known.add(end)
       participants.push(end)
       warn(ctx, 'implicit-node', seq, spec, relative(message, seq),
         `participant "${end}" is not among the participants; added`)
@@ -600,6 +680,8 @@ function shorthandMismatch(ctx: Ctx, owner: TreeNode, spec: ComponentSpec, path:
 }
 
 function unknownComponent(ctx: Ctx, call: Extract<Expr, { kind: 'call' }>, holder: string, at: At | null): void {
+  // The hint is an edit distance against every name of the vocabulary: built once per call, not per expansion.
+  if (ctx.reported.get(call)?.has('unknown-component')) return
   const name = call.component
   const where = at?.component ? ` in ${at.component.name}${at.argPath}` : ''
   // The message names the place, so the key leaves it out: a call reached from two places reports once.
