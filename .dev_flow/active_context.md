@@ -14,7 +14,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 | Task | Phase | Status | Contributors | Updated |
 |------|-------|--------|--------------|---------|
 | [task_20261125_093011_session-view](tasks/task_20261125_093011_session-view.md) — Концепт представлення сесії з фокусом на прогресі завдання | research | in-progress | a8d9cb89 | 2026-11-25 |
-| [task_20261124_163414_visual-concept](tasks/task_20261124_163414_visual-concept.md) — Мод графічного показу: концепт C_VIS, специфікація SP_VIS, план PL_VIS | implement | in-progress | a8d9cb89 | 2026-11-25 |
+| [task_20261124_163414_visual-concept](tasks/task_20261124_163414_visual-concept.md) — Мод графічного показу: концепт C_VIS, специфікація SP_VIS, план PL_VIS | implement | in-progress | a8d9cb89 | 2026-11-26 |
 | [task_C_CTX](tasks/task_C_CTX.md) — Редактор контексту агента | plan (backlog PL_CTX; фази 1–48 закомічені) | in-progress | bd80217a, 8e44a3be, a3902d56, decd4bc6, d5614704, 4118db51, 4cdf50ec, 355660b2, af2d71e6, a477d71d | 2026-10-21 |
 | [task_20261010_083402_stage-cleanup](tasks/task_20261010_083402_stage-cleanup.md) — Динамічна оптимізація частини контексту за етапами | verify (практика) | in-progress | decd4bc6, d5614704, 355660b2 | 2026-10-17 |
 
@@ -31,7 +31,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 ## Deferred (todos)
 
-_[Реєстр todos](todos/_index.md): 3 candidate · 0 queued · 0 contested_
+_[Реєстр todos](todos/_index.md): 4 candidate · 0 queued · 0 contested_
 _7 candidate · 1 queued · 0 contested — у [backlog PL_CTX](../docs/context_editor.plan.md#PL_CTX_BACKLOG)_
 - ⚠ backlog CF-28…CF-53 ([план PL_AUD_CTX](audit/context-editor_20261011_182951.plan.md#PL_AUD_CTX_BACKLOG), кожен пункт з тригером) прив'язаний до **закритої** task_PL_AUD_CTX — бере `/dev-flow resume task_C_CTX`
 
