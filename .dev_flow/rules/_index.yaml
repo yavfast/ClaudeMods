@@ -1,4 +1,4 @@
-# Derived router — regenerated from the rule headings (audit 2026-10-17; headings in the canonical `## {id} — {directive} ({severity})  {#id}` form; STRUCT-02 and ERR-01 harvested by audit code 20261017_101904; STRUCT-03 by PL_CTX phase 47, 2026-10-21; STRUCT-04 by PL_FOLD phase 3, 2026-11-14; PERF-01 by PL_VIS phase 2, 2026-11-26).
+# Derived router — regenerated from the rule headings (audit 2026-10-17; headings in the canonical `## {id} — {directive} ({severity})  {#id}` form; STRUCT-02 and ERR-01 harvested by audit code 20261017_101904; STRUCT-03 by PL_CTX phase 47, 2026-10-21; STRUCT-04 by PL_FOLD phase 3, 2026-11-14; PERF-01 by PL_VIS phase 2, 2026-11-26; PERF-02 by the tree limits of PL_VIS, harvested at the start of phase 3, 2026-11-26; PERF-03 split from PERF-02 by the review of PL_VIS phase 3, 2026-11-26).
 categories:
   - category: concurrency
     file: concurrency.md
@@ -52,6 +52,12 @@ categories:
       - name: PERF-01
         severity: should
         summary: Decide text the model or a person writes by an index scan, not by a regex with adjacent quantifiers that can match the same character
+      - name: PERF-02
+        severity: should
+        summary: Let a limit meant to bound time count the work done, every read included, not the result kept
+      - name: PERF-03
+        severity: should
+        summary: Test membership inside a loop over such input with a set, not a list scan
   - category: process
     file: process.md
     summary: How task files and session history in .dev_flow record times.

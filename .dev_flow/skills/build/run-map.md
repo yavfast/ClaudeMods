@@ -25,7 +25,7 @@ state: current
 
 | module | check | build | test | full | off | time |
 |--------|-------|-------|------|------|-----|------|
-| `mods/visual` | `npx -y -p typescript@5.6.3 tsc -p <tsconfig>` (тимчасовий, нижче) | — (хост вантажить `.ts`/`.tsx` сам) | `claude plugin test mods/visual` (усі `tests/*.test.ts`; фільтра немає) | `claude plugin validate mods/visual` + test + check | — | check 9,2 с; test 3,0 с (43 тести); validate 8,8 с — 2026-11-26 |
+| `mods/visual` | `npx -y -p typescript@5.6.3 tsc -p <tsconfig>` (тимчасовий, нижче) | — (хост вантажить `.ts`/`.tsx` сам) | `claude plugin test mods/visual` (усі `tests/*.test.ts`; фільтра немає) | `claude plugin validate mods/visual` + test + check | — | check 9,2 с; test ~10 с (76 тестів; з них ~6 с — перебір усіх меж поділу в `stream.test.ts`); validate 8,8 с — 2026-11-26 |
 
 ## Як
 

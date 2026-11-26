@@ -46,22 +46,35 @@ export type Program = {
 export function parse(source: string): Program {
   const prepared = prepare(source)
   const problems: VisError[] = []
+  return assemble(parseFrom(prepared, 0, problems), problems, prepared.length === 0)
+}
+
+/**
+ * [SP_VIS_02_04] The statements of a prepared text from offset `from` (a statement boundary) to its end,
+ * the last one closed implicitly; their problems go to `problems`. The batch parse reads from 0, the end
+ * of a stream (§02_06) from its last complete statement.
+ */
+export function parseFrom(prepared: string, from: number, problems: VisError[]): Statement[] {
   const statements: Statement[] = []
-  let kept = 0
-  let dropped = 0
-  for (const range of statementRanges(lex(prepared))) {
-    const statement = parseStatement(range, problems)
-    if (!statement) continue
-    if (kept >= MAX_STATEMENTS) {
-      dropped++
-      continue
-    }
-    kept++
-    statements.push(statement)
+  for (const range of statementRanges(lex(prepared, from))) {
+    const statement = parseStatement(range.tokens, true, problems)
+    if (statement) statements.push(statement)
   }
+  return statements
+}
+
+/**
+ * [SP_VIS_02_04] Program of parsed statements in text order and the problems their parse reported: the
+ * first MAX_STATEMENTS are read, a repeated name is reported, no statement in a non-empty text fails.
+ * The batch and the streaming parse (§02_06) share it, so their results agree.
+ */
+export function assemble(parsed: readonly Statement[], parseProblems: readonly VisError[], empty: boolean): Program {
+  const problems = [...parseProblems]
+  const statements = parsed.slice(0, MAX_STATEMENTS)
+  const dropped = parsed.length - statements.length
   if (dropped > 0) {
     problems.push(parserError('limit-exceeded', 'warning', null,
-      `${kept + dropped} statements; the first ${MAX_STATEMENTS} are read, ${dropped} dropped`))
+      `${parsed.length} statements; the first ${MAX_STATEMENTS} are read, ${dropped} dropped`))
   }
   const seen = new Set<string>()
   for (const statement of statements) {
@@ -71,24 +84,30 @@ export function parse(source: string): Program {
     }
     seen.add(statement.name)
   }
-  if (prepared.length > 0 && statements.length === 0) {
+  if (!empty && statements.length === 0) {
     problems.push(parserError('parse-failed', 'error', null, 'no statements of the form name = Component(...)'))
   }
   return { statements, entry: seen.has('root') ? 'root' : null, problems }
 }
 
 /**
- * Token ranges of the statements: a newline ends one at bracket depth 0 (strings are single tokens).
- * A closing bracket that does not match the open one is skipped and leaves the stack alone.
+ * Tokens of one statement. `end` is the offset after the newline that ended it, or null when the end of
+ * the tokens did; `open`: the tokens ended inside a string or brackets (only the last range can).
  */
-function statementRanges(tokens: Token[]): Token[][] {
-  const ranges: Token[][] = []
+export type Range = { tokens: Token[]; end: number | null; open: boolean }
+
+/**
+ * [SP_VIS_02_04] Ranges of the statements: a newline ends one at bracket depth 0 (strings are single
+ * tokens). A closing bracket that does not match the open one is skipped and leaves the stack alone.
+ */
+export function statementRanges(tokens: Token[]): Range[] {
+  const ranges: Range[] = []
   let current: Token[] = []
   const open: string[] = []
   for (const token of tokens) {
     if (token.kind === 'newline') {
       if (open.length === 0) {
-        if (current.length > 0) ranges.push(current)
+        if (current.length > 0) ranges.push({ tokens: current, end: token.offset + 1, open: false })
         current = []
       }
       continue
@@ -98,18 +117,24 @@ function statementRanges(tokens: Token[]): Token[][] {
     if (token.text === '(' || token.text === '[') open.push(token.text)
     else if ((token.text === ')' && open[open.length - 1] === '(') || (token.text === ']' && open[open.length - 1] === '[')) open.pop()
   }
-  if (current.length > 0) ranges.push(current)
+  if (current.length > 0) {
+    const last = current[current.length - 1]!
+    ranges.push({ tokens: current, end: null, open: open.length > 0 || (last.kind === 'str' && !last.closed) })
+  }
   return ranges
 }
 
-/** A statement from its tokens, or null when they lack the form `name = expr`. */
-function parseStatement(tokens: Token[], problems: VisError[]): Statement | null {
+/**
+ * [SP_VIS_02_04] A statement from its tokens, or null when they lack the form `name = expr`; its parse
+ * problems go to `problems`. `complete` is false only for the unfinished tail of a stream (§02_06).
+ */
+export function parseStatement(tokens: Token[], complete: boolean, problems: VisError[]): Statement | null {
   const [head, eq] = tokens
   if (!head || head.kind !== 'name' || !eq || eq.kind !== 'punct' || eq.text !== '=' || tokens.length < 3) return null
   const reader = new Reader(tokens, 2, head.text, problems)
   const value = reader.element()
   // Tokens after a complete value are left unread (OpenUI 1.0 §1.6: implementation-defined).
-  return { name: head.text, value, complete: true, offset: head.offset }
+  return { name: head.text, value, complete, offset: head.offset }
 }
 
 /** Recursive descent over the tokens of one statement. */

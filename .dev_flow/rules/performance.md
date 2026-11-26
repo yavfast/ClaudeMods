@@ -29,3 +29,56 @@ const FENCE_LINE = /^[ \t]*```[ \t]*([\w.+-]*)[ \t]*(.*?)[ \t]*\r?$/   // backtr
 ```
 
 **Provenance:** [task_20261124_163414_visual-concept](../tasks/task_20261124_163414_visual-concept.md), subtask «implement — PL_VIS, фаза 2», Review Rounds row «2 (implement, фаза 2)» (B2).
+
+## PERF-02 — Let a limit meant to bound time count the work done, every read included, not the result kept (should)  {#PERF-02}
+
+**Applies to:** `mods/*/hooks/**` — limits over input the model or a person writes (a description, tool input, a transcript), where the same piece of input can be visited many times (references expanded in place, copies, retries).
+
+A limit that counts only what ends up in the result leaves the rest of the work unbounded: a reference that resolves to nothing, an expression cut by depth or a repeated error yields nothing, yet each costs a visit, and copies multiply the visits. Count every visit before deciding what it yields, and build what a visit computes for its error (a hint, a suggestion) once per site.
+
+### Why
+The tree limits of the visual mod first counted only values placed in the tree: unresolved references, depth cuts and a rebuilt hint stayed outside the limit, and 8–11 thousand characters took 11–12 s to validate, 776 characters with an unknown component 32 s. The mod validates in a `tool.call` hook under the host's 10 s budget (plugin-hooks 100).
+
+### Examples
+
+**Correct:**
+```ts
+// mods/visual/hooks/notation/validate.ts (check)
+function check(ctx: Ctx, expr: Expr, type: TypeSpec, at: At, holder: string): Checked {
+  // every read counts, references and cuts too
+  if (!charge(ctx, at, holder) || expr.kind === 'cut' || tooDeep(ctx, at, holder)) return CUT
+  ...
+}
+```
+
+**Incorrect:**
+```ts
+if (ctx.placed >= MAX_EXPANDED_VALUES) return CUT   // counts only what the tree keeps
+```
+
+**Provenance:** [task_20261124_163414_visual-concept](../tasks/task_20261124_163414_visual-concept.md), subtask «implement — межі дерева (беклог W3, перед фазою 3)», Review Rounds rows «1 (implement, межі дерева)» (B1, B2) and «2 (implement, межі дерева)» (N1).
+
+## PERF-03 — Test membership inside a loop over such input with a set, not a list scan (should)  {#PERF-03}
+
+**Applies to:** `mods/*/hooks/**` — loops over input the model or a person writes, where each element is checked against what the loop has collected so far (duplicates, participants, seen names).
+
+A membership test against a list (`includes`, `find`, `some`) costs the list's length per element: the loop turns quadratic, and copies of the input multiply it. Keep a `Set` (or a `Map` by key) beside the list and test against it.
+
+### Why
+`Sequence` participants of the visual mod were checked by list lookup and cost 2.7 s per 10 000 copied participants; the mod validates in a `tool.call` hook under the host's 10 s budget (plugin-hooks 100).
+
+### Examples
+
+**Correct:**
+```ts
+// mods/visual/hooks/notation/validate.ts (Sequence participants)
+const seen = new Set<string>()           // beside the participants list
+if (seen.has(id)) duplicate(...) else { seen.add(id); kept.push(id) }
+```
+
+**Incorrect:**
+```ts
+if (kept.includes(id)) duplicate(...)    // a list scan per element, per copy
+```
+
+**Provenance:** split from PERF-02 by the review of PL_VIS phase 3 (P6); first seen in [task_20261124_163414_visual-concept](../tasks/task_20261124_163414_visual-concept.md), subtask «implement — межі дерева (беклог W3, перед фазою 3)», Review Rounds rows «1 (implement, межі дерева)» (B1, B2) and «2 (implement, межі дерева)» (N1).

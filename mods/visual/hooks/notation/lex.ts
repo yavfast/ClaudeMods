@@ -80,7 +80,15 @@ function isBlank(c: string): boolean {
  * whitespace trimmed from both ends.
  */
 export function prepare(source: string): string {
-  return stripComments(extractFences(source)).trim()
+  return prepareStart(source).trimEnd()
+}
+
+/**
+ * [SP_VIS_02_06] Prepared text of a description still being written: as `prepare`, trimmed at the start
+ * only, so offsets in it are offsets in the prepared text of the whole description.
+ */
+export function prepareStart(source: string): string {
+  return stripComments(extractFences(source)).trimStart()
 }
 
 /**
@@ -192,10 +200,13 @@ const OTHER_PAIRS = new Set(['==', '!=', '<=', '>=', '&&', '||'])
 const OTHER_CHARS = '{}.?!+-*/%&|<>$@'
 const NUMBER = /-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y
 
-/** [SP_VIS_02_03] Tokens of the prepared text. */
-export function lex(text: string): Token[] {
+/**
+ * [SP_VIS_02_03] Tokens of the prepared text from `from` on, which must be a token boundary; offsets
+ * are offsets in `text`.
+ */
+export function lex(text: string, from = 0): Token[] {
   const tokens: Token[] = []
-  let i = 0
+  let i = from
   while (i < text.length) {
     const c = text.charAt(i)
     if (c === '\n') {
@@ -242,10 +253,15 @@ export function lex(text: string): Token[] {
   return tokens
 }
 
-/** Escapes of a double-quoted string (JSON) and of a single-quoted one, besides `\uXXXX`. */
-const DOUBLE_ESCAPES: Record<string, string> = { n: '\n', t: '\t', '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', r: '\r' }
+/**
+ * Escapes of a double-quoted string, which are those of JSON (§02_03), besides `\uXXXX`; the partial
+ * reading of the tool's JSON input (`jsonprefix.ts`, §02_06) decodes with them too.
+ */
+export const JSON_ESCAPES: Record<string, string> = { n: '\n', t: '\t', '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', r: '\r' }
+/** Escapes of a single-quoted string, besides `\uXXXX`. */
 const SINGLE_ESCAPES: Record<string, string> = { "'": "'", '\\': '\\', n: '\n', t: '\t' }
-const HEX4 = /^[0-9a-fA-F]{4}$/
+/** The four hex digits of a `\uXXXX` escape. */
+export const HEX4 = /^[0-9a-fA-F]{4}$/
 
 /**
  * One quoted string from `start`. A string may hold raw newlines. An unterminated one ends at the end
@@ -283,7 +299,7 @@ function readString(text: string, start: number): { token: Token; end: number } 
         }
         continue
       }
-      value += DOUBLE_ESCAPES[e] ?? '\\' + e
+      value += JSON_ESCAPES[e] ?? '\\' + e
     } else {
       value += SINGLE_ESCAPES[e] ?? e
     }
