@@ -1,6 +1,10 @@
-updated: 2026-11-25
+updated: 2026-11-26
 
 domains:
+  - path: build/
+    description: Команди перевірки типів, тестів і валідації модів — що запускати й скільки це триває (run map)
+    topics: [build, test, run]
+    applies_to: { phases: [implement, test, fix, verify] }
   - path: claude-code/
     description: API function hooks Claude Code для модів — події, сервіси `$`, обмеження хоста
     topics: [claude-code, plugin, hooks, mod, session.compact, session.append, tool.call, prompt.submit, command.run, prompt-cache, install, model.fork, agent.spawn, ui.render, surfaces, pane, svg, vscode]

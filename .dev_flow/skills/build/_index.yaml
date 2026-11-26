@@ -1,0 +1,13 @@
+domain: build
+description: Команди перевірки, тестів і запуску модів цього репозиторію — що запускати для кожного мода і скільки це триває
+updated: 2026-11-26
+
+skills:
+  - file: run-map.md
+    skill: RunMap
+    topics: [build, test, run, tsc, plugin-test, plugin-validate, fixtures]
+    source: task_20261124_163414_visual-concept
+    updated: 2026-11-26
+    written_against: 'Claude Code 2.1.332 (CLI і розширення VS Code OSS), typescript 5.6.3 через npx'
+    state: current
+    promotion: candidate

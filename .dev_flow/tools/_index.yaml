@@ -1,0 +1,24 @@
+tools:
+- name: phase-start
+  when_to_use: Print the project facts of phase start checklist items 1, 2, 4, 6, 7 and the fields of the start record in
+    one run
+  applies_to:
+    paths: []
+    phases: []
+  run:
+  - python3
+  - .dev_flow/tools/phase-start.py
+  - '{root}'
+  - '{skill}'
+  - --phase={phase}
+  - --key={key}
+  - --paths={paths}
+  - --task={task}
+  - --git-dir={git_dir}
+  - --upstream={upstream}
+  regime: contract
+  state: unverified
+  card: cards/phase-start.yaml
+  seeded_from:
+    name: phase-start
+    version: 2

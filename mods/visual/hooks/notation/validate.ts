@@ -1,0 +1,726 @@
+// [SP_VIS_02_05] Validation: Tree and problems from a Program by the vocabulary (OpenUI 1.0 §2.2–2.4,
+// §8.1–8.4 within the subset). A mistake removes the smallest part; the rest is drawn.
+
+import {
+  HINT_NAMES,
+  MAX_CHART_POINTS,
+  MAX_FLOW_EDGES,
+  MAX_FLOW_NODES,
+  MAX_SEQ_MESSAGES,
+  MAX_TREE_ITEMS,
+} from '../constants'
+import { clip, isFatal, type VisError } from '../errors'
+import type { Expr, Program, Statement } from './parse'
+import { defaultsOf, signatureOf, type ComponentSpec, type TypeSpec, type Vocabulary } from './vocab'
+
+/** [SP_VIS_01_05] A value in the tree. */
+export type Value = string | number | boolean | null | Value[] | TreeNode
+
+/**
+ * [SP_VIS_01_05] A node of the tree. `path`: `/` is the root, then `/<argument>[/<index>]` per step
+ * down, the index being the position in the written list; a statement referenced twice gives two nodes.
+ */
+export type TreeNode = {
+  component: string
+  args: Record<string, Value>
+  /** The statement whose text holds the call. */
+  statement: string
+  path: string
+}
+
+/** Result of Validate. */
+export type Validated = {
+  /** Null when nothing can be drawn (a fatal problem). */
+  tree: TreeNode | null
+  /** Parse and validation problems, each once. */
+  problems: VisError[]
+  /** The entry statement: `root` or the fallback (§02_05). */
+  entry: string | null
+  /** Names referenced from the entry's reach but not defined. */
+  unresolved: string[]
+  /** Statements the entry does not reach. */
+  orphans: string[]
+}
+
+/** Outcome of checking one expression against a type. */
+type Checked =
+  /** A value (null for an explicit `null` or an unsupported expression). */
+  | { kind: 'value'; value: Value }
+  /** An unresolved reference or one that closes a cycle: left out of a list, null in an argument. */
+  | { kind: 'missing' }
+  /** A component removed; its own error is reported. */
+  | { kind: 'dropped' }
+  /** The value does not fit the type; `type-mismatch` is reported. */
+  | { kind: 'mismatch' }
+
+const MISSING: Checked = { kind: 'missing' }
+const DROPPED: Checked = { kind: 'dropped' }
+const MISMATCH: Checked = { kind: 'mismatch' }
+
+/** The position an expression fills. */
+type At = {
+  /** Component whose argument this is; null at the root. */
+  component: ComponentSpec | null
+  /** Argument path inside that component (`/children/2`). */
+  argPath: string
+  /** Absolute tree path of the position. */
+  treePath: string
+  /** Statements being resolved down to here (cycles). */
+  stack: readonly string[]
+}
+
+type Ctx = {
+  vocab: Vocabulary
+  byName: ReadonlyMap<string, Statement>
+  problems: VisError[]
+  /** Positions in the written list of the items each validated list kept. */
+  indexes: WeakMap<Value[], number[]>
+  /** Problems each expression reported: a statement referenced twice is checked twice and reports once. */
+  reported: WeakMap<object, Set<string>>
+  /** The call each component node was validated from, the origin of the problems of its own checks. */
+  origins: WeakMap<TreeNode, object>
+}
+
+/**
+ * [SP_VIS_02_05] Tree and problems of a program. The entry is `root`; without it, the first statement
+ * whose value calls a component of a class other than `part` and that no other statement references
+ * (warning `no-root`); with neither, a fatal `no-root` and no orphans (OpenUI 1.0 §2.3). A `root` that
+ * gives no component — after its references, or because validation removed it — is a fatal `no-root`.
+ */
+export function validate(program: Program, vocab: Vocabulary): Validated {
+  const problems: VisError[] = [...program.problems]
+  if (problems.some(isFatal)) return { tree: null, problems, entry: null, unresolved: [], orphans: [] }
+  const byName = new Map<string, Statement>()
+  for (const statement of program.statements) byName.set(statement.name, statement)
+  const effective = program.statements.filter(s => byName.get(s.name) === s)
+  const ctx: Ctx = { vocab, byName, problems, indexes: new WeakMap(), reported: new WeakMap(), origins: new WeakMap() }
+  let entry = program.entry
+  if (entry === null) {
+    const fallback = fallbackEntry(effective, vocab)
+    if (!fallback) {
+      problems.push(validatorError('no-root', 'error', null, null, null,
+        'nothing to draw: no "root" statement and no component statement to start from', null))
+      return { tree: null, problems, entry: null, unresolved: [], orphans: [] }
+    }
+    entry = fallback
+    problems.push(validatorError('no-root', 'warning', null, null, null, `no "root" statement; drawing "${entry}"`, null))
+  }
+  const { reached, unresolved } = reach(entry, byName)
+  const root = checkRoot(ctx, byName.get(entry)!)
+  if (typeof root === 'string') problems.push(validatorError('no-root', 'error', entry, null, null, `nothing to draw: ${root}`, null))
+  for (const [name, statement] of unresolved) {
+    problems.push(validatorError('unresolved-reference', 'warning', statement, null, null, `"${name}" is not defined`, null))
+  }
+  const orphans = effective.filter(s => !reached.has(s.name)).map(s => s.name)
+  if (orphans.length > 0) {
+    problems.push(validatorError('orphan', 'warning', null, null, null, `not reachable from "${entry}", not drawn: ${orphans.join(', ')}`, null))
+  }
+  return {
+    tree: typeof root === 'string' ? null : root,
+    problems,
+    entry,
+    unresolved: [...unresolved.keys()],
+    orphans,
+  }
+}
+
+/** The fallback entry: the first statement calling a non-part component that no other statement references. */
+function fallbackEntry(effective: readonly Statement[], vocab: Vocabulary): string | null {
+  const referenced = new Set<string>()
+  for (const statement of effective) {
+    for (const name of refsOf(statement.value)) if (name !== statement.name) referenced.add(name)
+  }
+  const found = effective.find(s => {
+    if (s.value.kind !== 'call' || referenced.has(s.name)) return false
+    const spec = vocab.byName.get(s.value.component)
+    return spec !== undefined && spec.class !== 'part'
+  })
+  return found ? found.name : null
+}
+
+/** Statements the entry reaches by references, and the undefined names it references (with the first statement that does). */
+function reach(entry: string, byName: ReadonlyMap<string, Statement>): { reached: Set<string>; unresolved: Map<string, string> } {
+  const reached = new Set<string>([entry])
+  const unresolved = new Map<string, string>()
+  const queue = [entry]
+  while (queue.length > 0) {
+    const name = queue.shift()!
+    const statement = byName.get(name)
+    if (!statement) continue
+    for (const ref of refsOf(statement.value)) {
+      if (!byName.has(ref)) {
+        if (!unresolved.has(ref)) unresolved.set(ref, name)
+      } else if (!reached.has(ref)) {
+        reached.add(ref)
+        queue.push(ref)
+      }
+    }
+  }
+  return { reached, unresolved }
+}
+
+/** Reference names in an expression, in text order. */
+function refsOf(expr: Expr): string[] {
+  switch (expr.kind) {
+    case 'ref':
+      return [expr.name]
+    case 'list':
+      return expr.items.flatMap(refsOf)
+    case 'call':
+      return expr.args.flatMap(refsOf)
+    default:
+      return []
+  }
+}
+
+/** The root node, or why there is none. */
+function checkRoot(ctx: Ctx, statement: Statement): TreeNode | string {
+  let expr = statement.value
+  let holder = statement.name
+  const stack = [statement.name]
+  while (expr.kind === 'ref') {
+    const name = expr.name
+    if (stack.includes(name)) {
+      report(ctx, expr, validatorError('cycle', 'error', holder, null, null, `reference "${name}" closes a cycle`, null))
+      return `"${statement.name}" refers to itself`
+    }
+    const target = ctx.byName.get(name)
+    if (!target) return `"${name}" is not defined`
+    stack.push(name)
+    holder = name
+    expr = target.value
+  }
+  if (expr.kind !== 'call') return `"${statement.name}" is not a component`
+  const spec = ctx.vocab.byName.get(expr.component)
+  if (!spec) {
+    unknownComponent(ctx, expr, holder, null)
+    return `unknown component "${expr.component}"`
+  }
+  if (spec.class === 'part') return `${spec.name} is a part of another component, not a root`
+  return validateCall(ctx, expr, spec, holder, '/', stack) ?? `${spec.name} was removed`
+}
+
+/**
+ * One expression in a position of a type. A reference resolves by name anywhere in the text; one that
+ * closes a cycle is unresolved there (`cycle`). `null` and an unsupported expression are null.
+ */
+function check(ctx: Ctx, expr: Expr, type: TypeSpec, at: At, holder: string): Checked {
+  if (expr.kind === 'ref') {
+    if (at.stack.includes(expr.name)) {
+      report(ctx, expr, validatorError('cycle', 'error', holder, at.component?.name ?? null, at.argPath || null,
+        `reference "${expr.name}" closes a cycle; left out`, hintOf(at.component)))
+      return MISSING
+    }
+    const target = ctx.byName.get(expr.name)
+    if (!target) return MISSING
+    return check(ctx, target.value, type, { ...at, stack: [...at.stack, expr.name] }, expr.name)
+  }
+  if (expr.kind === 'null' || expr.kind === 'unsupported') return { kind: 'value', value: null }
+  if (expr.kind === 'call') return checkCall(ctx, expr, type, at, holder)
+  const fit = fits(type, expr)
+  if (!fit) return mismatch(ctx, type, expr, at, holder)
+  if (fit.kind !== 'list') return { kind: 'value', value: (expr as { value: string | number | boolean }).value }
+  return checkList(ctx, expr as Extract<Expr, { kind: 'list' }>, fit.item, at, holder)
+}
+
+/** A component call in a position: unknown → `unknown-component`; not allowed there → `type-mismatch`. */
+function checkCall(ctx: Ctx, call: Extract<Expr, { kind: 'call' }>, type: TypeSpec, at: At, holder: string): Checked {
+  const spec = ctx.vocab.byName.get(call.component)
+  if (!spec) {
+    unknownComponent(ctx, call, holder, at)
+    return DROPPED
+  }
+  if (!accepts(type, spec)) return mismatch(ctx, type, call, at, holder)
+  const node = validateCall(ctx, call, spec, holder, at.treePath, at.stack)
+  return node ? { kind: 'value', value: node } : DROPPED
+}
+
+/** Items of a list: explicit nulls stay; unresolved, removed and mismatching items are left out. */
+function checkList(ctx: Ctx, list: Extract<Expr, { kind: 'list' }>, item: TypeSpec, at: At, holder: string): Checked {
+  const out: Value[] = []
+  const kept: number[] = []
+  list.items.forEach((element, index) => {
+    const r = check(ctx, element, item, { ...at, argPath: `${at.argPath}/${index}`, treePath: join(at.treePath, String(index)) }, holder)
+    if (r.kind !== 'value') return
+    out.push(r.value)
+    kept.push(index)
+  })
+  ctx.indexes.set(out, kept)
+  return { kind: 'value', value: out }
+}
+
+/**
+ * [SP_VIS_02_05] Arguments of a call matched by position, each checked by type, with the recoveries of
+ * the table; then the component's own checks. Null when the component is removed.
+ */
+function validateCall(
+  ctx: Ctx,
+  call: Extract<Expr, { kind: 'call' }>,
+  spec: ComponentSpec,
+  statement: string,
+  path: string,
+  stack: readonly string[],
+): TreeNode | null {
+  const hint = signatureOf(spec)
+  if (call.args.length > spec.args.length) {
+    report(ctx, call, validatorError('excess-args', 'warning', statement, spec.name, null,
+      `${spec.name} takes ${spec.args.length} arguments, got ${call.args.length}; the extra ones are dropped`, hint))
+  }
+  const args: Record<string, Value> = {}
+  for (const [i, arg] of spec.args.entries()) {
+    const argPath = `/${arg.name}`
+    const expr = call.args[i]
+    if (expr === undefined) {
+      if (arg.required) {
+        report(ctx, call, validatorError('missing-required', 'error', statement, spec.name, argPath,
+          `${spec.name} needs "${arg.name}"; ${arg.default === null ? `${spec.name} is dropped` : 'its default is used'}`, hint))
+        if (arg.default === null) return null
+      }
+      if (arg.default !== null) args[arg.name] = arg.default
+      continue
+    }
+    const r = check(ctx, expr, arg.type, { component: spec, argPath, treePath: join(path, arg.name), stack }, statement)
+    if (r.kind === 'value' && r.value !== null) {
+      args[arg.name] = r.value
+      continue
+    }
+    if (r.kind === 'mismatch') {
+      if (arg.default !== null) args[arg.name] = arg.default
+      else if (arg.required) return null
+      continue
+    }
+    if (arg.required) {
+      report(ctx, call, validatorError('null-required', 'error', statement, spec.name, argPath,
+        `"${arg.name}" of ${spec.name} is null; ${arg.default === null ? `${spec.name} is dropped` : 'its default is used'}`, hint))
+      if (arg.default === null) return null
+    }
+    if (arg.default !== null) args[arg.name] = arg.default
+  }
+  const node: TreeNode = { component: spec.name, args, statement, path }
+  ctx.origins.set(node, call)
+  return componentChecks(ctx, node, spec)
+}
+
+/** [SP_VIS_02_05] The checks of one component past its arguments: shorthands, implicit nodes, repeats, limits, `empty`. */
+function componentChecks(ctx: Ctx, node: TreeNode, spec: ComponentSpec): TreeNode {
+  switch (spec.name) {
+    case 'Flow':
+      return flowChecks(ctx, node, spec)
+    case 'Sequence':
+      return sequenceChecks(ctx, node, spec)
+    case 'Tree':
+      return treeChecks(ctx, node, spec)
+    case 'BarChart':
+    case 'LineChart':
+      return seriesChecks(ctx, node, spec)
+    case 'PieChart':
+      if (listOf(node.args.values).length === 0) warn(ctx, 'empty', node, spec, '/values', 'PieChart has no values')
+      return node
+    case 'Form':
+      return formChecks(ctx, node, spec)
+    default:
+      return node
+  }
+}
+
+/**
+ * Flow: a string node is `Node(string)`; a list edge is `Edge(first, second[, third as label])`, another
+ * length is `type-mismatch`; a repeated node id (`duplicate-node`) keeps the first; an edge end or a
+ * group member that is not a node adds an implicit node (`implicit-node`, DEC_04); a node in two groups
+ * stays in the first (`group-overlap`); past MAX_FLOW_EDGES / MAX_FLOW_NODES the first ones in
+ * description order stay (`limit-exceeded`). Explicit nulls in these lists draw nothing and are left out.
+ */
+function flowChecks(ctx: Ctx, flow: TreeNode, spec: ComponentSpec): TreeNode {
+  const nodeSpec = ctx.vocab.byName.get('Node')
+  const edgeSpec = ctx.vocab.byName.get('Edge')
+  if (!nodeSpec || !edgeSpec) return flow
+  const nodes: TreeNode[] = []
+  const ids = new Set<string>()
+  const rawNodes = listOf(flow.args.nodes)
+  const nodeAt = indexesOf(ctx, rawNodes)
+  let next = (nodeAt[nodeAt.length - 1] ?? -1) + 1
+  rawNodes.forEach((value, k) => {
+    if (value === null) return
+    const node = typeof value === 'string' ? partNode(nodeSpec, { id: value }, flow, `nodes/${nodeAt[k]}`) : (value as TreeNode)
+    const id = node.args.id as string
+    if (ids.has(id)) {
+      warn(ctx, 'duplicate-node', flow, spec, `/nodes/${nodeAt[k]}`, `node "${id}" is listed again; the first one is kept`)
+      return
+    }
+    ids.add(id)
+    nodes.push(node)
+  })
+  const rawEdges = listOf(flow.args.edges)
+  const edgeAt = indexesOf(ctx, rawEdges)
+  let edges: TreeNode[] = []
+  rawEdges.forEach((value, k) => {
+    if (value === null) return
+    if (!Array.isArray(value)) {
+      edges.push(value as TreeNode)
+      return
+    }
+    const ends = value.filter((v): v is string => typeof v === 'string')
+    if (ends.length !== value.length || (ends.length !== 2 && ends.length !== 3)) {
+      shorthandMismatch(ctx, flow, spec, `/edges/${edgeAt[k]}`, 'an edge shorthand is ["from", "to"] or ["from", "to", "label"]')
+      return
+    }
+    const [from, to, label] = ends as [string, string, string?]
+    const args: Record<string, Value> = { from, to }
+    if (label !== undefined) args.label = label
+    edges.push(partNode(edgeSpec, args, flow, `edges/${edgeAt[k]}`))
+  })
+  if (edges.length > MAX_FLOW_EDGES) {
+    warn(ctx, 'limit-exceeded', flow, spec, '/edges', `Flow has ${edges.length} edges; the first ${MAX_FLOW_EDGES} are drawn`)
+    edges = edges.slice(0, MAX_FLOW_EDGES)
+  }
+  const implicit = (id: string, path: string): void => {
+    if (ids.has(id)) return
+    ids.add(id)
+    nodes.push(partNode(nodeSpec, { id }, flow, `nodes/${next++}`))
+    warn(ctx, 'implicit-node', flow, spec, path, `node "${id}" is not among the nodes; added with its id as the label`)
+  }
+  edges.forEach(edge => {
+    implicit(edge.args.from as string, relative(edge, flow))
+    implicit(edge.args.to as string, relative(edge, flow))
+  })
+  let groups: TreeNode[] | null = null
+  if (flow.args.groups !== undefined) {
+    const owner = new Map<string, string>()
+    const rawGroups = listOf(flow.args.groups)
+    const groupAt = indexesOf(ctx, rawGroups)
+    groups = []
+    rawGroups.forEach((value, k) => {
+      if (value === null) return
+      const group = value as TreeNode
+      const members: string[] = []
+      for (const member of listOf(group.args.members)) {
+        if (typeof member !== 'string' || members.includes(member)) continue
+        implicit(member, `/groups/${groupAt[k]}`)
+        const first = owner.get(member)
+        if (first !== undefined) {
+          warn(ctx, 'group-overlap', flow, spec, `/groups/${groupAt[k]}`, `node "${member}" is already in group "${first}"; it stays there`)
+          continue
+        }
+        owner.set(member, group.args.label as string)
+        members.push(member)
+      }
+      groups!.push({ ...group, args: { ...group.args, members } })
+    })
+  }
+  let finalNodes = nodes
+  if (nodes.length > MAX_FLOW_NODES) {
+    finalNodes = nodes.slice(0, MAX_FLOW_NODES)
+    const kept = new Set(finalNodes.map(n => n.args.id as string))
+    const before = edges.length
+    edges = edges.filter(e => kept.has(e.args.from as string) && kept.has(e.args.to as string))
+    if (groups) groups = groups.map(g => ({ ...g, args: { ...g.args, members: listOf(g.args.members).filter(m => kept.has(m as string)) } }))
+    warn(ctx, 'limit-exceeded', flow, spec, '/nodes',
+      `Flow has ${nodes.length} nodes; the first ${MAX_FLOW_NODES} are drawn, with ${before - edges.length} edges to the others dropped`)
+  }
+  if (finalNodes.length === 0) warn(ctx, 'empty', flow, spec, '/nodes', 'Flow has no nodes')
+  const args: Record<string, Value> = { ...flow.args, nodes: finalNodes, edges }
+  if (groups) args.groups = groups
+  return { ...flow, args }
+}
+
+/**
+ * Sequence: a repeated participant keeps the first (`duplicate-node`); a list message is
+ * `Msg(first, second, third)`, another length is `type-mismatch`; past MAX_SEQ_MESSAGES the first stay;
+ * a message end that is not a participant adds an implicit participant (`implicit-node`).
+ */
+function sequenceChecks(ctx: Ctx, seq: TreeNode, spec: ComponentSpec): TreeNode {
+  const msgSpec = ctx.vocab.byName.get('Msg')
+  if (!msgSpec) return seq
+  const participants: string[] = []
+  const rawParticipants = listOf(seq.args.participants)
+  const participantAt = indexesOf(ctx, rawParticipants)
+  rawParticipants.forEach((value, k) => {
+    if (typeof value !== 'string') return
+    if (participants.includes(value)) {
+      warn(ctx, 'duplicate-node', seq, spec, `/participants/${participantAt[k]}`, `participant "${value}" is listed again; the first one is kept`)
+      return
+    }
+    participants.push(value)
+  })
+  const rawMessages = listOf(seq.args.messages)
+  const messageAt = indexesOf(ctx, rawMessages)
+  let messages: TreeNode[] = []
+  rawMessages.forEach((value, k) => {
+    if (value === null) return
+    if (!Array.isArray(value)) {
+      messages.push(value as TreeNode)
+      return
+    }
+    const parts = value.filter((v): v is string => typeof v === 'string')
+    if (parts.length !== value.length || parts.length !== 3) {
+      shorthandMismatch(ctx, seq, spec, `/messages/${messageAt[k]}`, 'a message shorthand is ["from", "to", "text"]')
+      return
+    }
+    const [from, to, text] = parts as [string, string, string]
+    messages.push(partNode(msgSpec, { from, to, text }, seq, `messages/${messageAt[k]}`))
+  })
+  if (messages.length > MAX_SEQ_MESSAGES) {
+    warn(ctx, 'limit-exceeded', seq, spec, '/messages', `Sequence has ${messages.length} messages; the first ${MAX_SEQ_MESSAGES} are drawn`)
+    messages = messages.slice(0, MAX_SEQ_MESSAGES)
+  }
+  for (const message of messages) {
+    for (const end of [message.args.from as string, message.args.to as string]) {
+      if (participants.includes(end)) continue
+      participants.push(end)
+      warn(ctx, 'implicit-node', seq, spec, relative(message, seq),
+        `participant "${end}" is not among the participants; added`)
+    }
+  }
+  if (participants.length === 0) warn(ctx, 'empty', seq, spec, '/messages', 'Sequence has no participants and no messages')
+  return { ...seq, args: { ...seq.args, participants, messages } }
+}
+
+/** Tree: past MAX_TREE_ITEMS items the first ones in description order (depth first) stay. */
+function treeChecks(ctx: Ctx, tree: TreeNode, spec: ComponentSpec): TreeNode {
+  const root = tree.args.root as TreeNode
+  const total = countItems(root)
+  if (total <= MAX_TREE_ITEMS) return tree
+  warn(ctx, 'limit-exceeded', tree, spec, '/root', `Tree has ${total} items; the first ${MAX_TREE_ITEMS} are drawn`)
+  let left = MAX_TREE_ITEMS
+  const prune = (item: TreeNode): TreeNode | null => {
+    if (left <= 0) return null
+    left--
+    if (item.args.children === undefined) return item
+    const children: TreeNode[] = []
+    for (const child of listOf(item.args.children)) {
+      if (child === null) continue
+      const kept = prune(child as TreeNode)
+      if (kept) children.push(kept)
+    }
+    return { ...item, args: { ...item.args, children } }
+  }
+  return { ...tree, args: { ...tree.args, root: prune(root)! } }
+}
+
+function countItems(item: TreeNode): number {
+  let n = 1
+  for (const child of listOf(item.args.children)) if (child !== null) n += countItems(child as TreeNode)
+  return n
+}
+
+/**
+ * BarChart, LineChart: past MAX_CHART_POINTS values over all series the first ones in description order
+ * stay; no labels or no values is `empty`.
+ */
+function seriesChecks(ctx: Ctx, chart: TreeNode, spec: ComponentSpec): TreeNode {
+  const series = listOf(chart.args.series).filter((s): s is TreeNode => s !== null)
+  const total = series.reduce((n, s) => n + listOf(s.args.values).length, 0)
+  if (listOf(chart.args.labels).length === 0 || total === 0) {
+    warn(ctx, 'empty', chart, spec, listOf(chart.args.labels).length === 0 ? '/labels' : '/series', `${spec.name} has no labels or no values`)
+  }
+  if (total <= MAX_CHART_POINTS) return chart
+  warn(ctx, 'limit-exceeded', chart, spec, '/series', `${spec.name} has ${total} points; the first ${MAX_CHART_POINTS} are drawn`)
+  let left = MAX_CHART_POINTS
+  const kept = listOf(chart.args.series).map(value => {
+    if (value === null) return null
+    const s = value as TreeNode
+    const values = listOf(s.args.values).slice(0, Math.max(0, left))
+    left -= values.length
+    return { ...s, args: { ...s.args, values } }
+  })
+  return { ...chart, args: { ...chart.args, series: kept } }
+}
+
+/** Form: a Field or Select named again in the same form is removed (`duplicate-field`). */
+function formChecks(ctx: Ctx, form: TreeNode, spec: ComponentSpec): TreeNode {
+  const names = new Set<string>()
+  const raw = listOf(form.args.fields)
+  const at = indexesOf(ctx, raw)
+  const fields: Value[] = []
+  raw.forEach((value, k) => {
+    if (value === null) return
+    const name = (value as TreeNode).args.name as string
+    if (names.has(name)) {
+      warn(ctx, 'duplicate-field', form, spec, `/fields/${at[k]}`, `field "${name}" repeats in this form; the first one is kept`)
+      return
+    }
+    names.add(name)
+    fields.push(value)
+  })
+  return { ...form, args: { ...form.args, fields } }
+}
+
+/** A part made by a shorthand or implicitly: the given args over the part's defaults. */
+function partNode(spec: ComponentSpec, args: Record<string, Value>, owner: TreeNode, step: string): TreeNode {
+  return { component: spec.name, args: { ...defaultsOf(spec), ...args }, statement: owner.statement, path: join(owner.path, step) }
+}
+
+/** Does the type take this component? */
+function accepts(type: TypeSpec, spec: ComponentSpec): boolean {
+  switch (type.kind) {
+    case 'comp':
+      return type.names.includes(spec.name)
+    case 'block':
+      return spec.class !== 'part'
+    case 'union':
+      return type.options.some(option => accepts(option, spec))
+    default:
+      return false
+  }
+}
+
+/** The option of a type a literal or a list fits (the first one in a union), or null. */
+function fits(type: TypeSpec, expr: Expr): TypeSpec | null {
+  switch (type.kind) {
+    case 'string':
+      return expr.kind === 'str' ? type : null
+    case 'number':
+      return expr.kind === 'num' ? type : null
+    case 'bool':
+      return expr.kind === 'bool' ? type : null
+    case 'enum':
+      return expr.kind === 'str' && type.values.includes(expr.value) ? type : null
+    case 'list':
+      return expr.kind === 'list' ? type : null
+    case 'union':
+      for (const option of type.options) {
+        const fit = fits(option, expr)
+        if (fit) return fit
+      }
+      return null
+    default:
+      return null
+  }
+}
+
+function mismatch(ctx: Ctx, type: TypeSpec, expr: Expr, at: At, holder: string): Checked {
+  const where = at.component ? `${at.component.name}${at.argPath}` : holder
+  report(ctx, expr, validatorError('type-mismatch', 'error', holder, at.component?.name ?? null, at.argPath || null,
+    `${where}: expected ${describeType(type)}, got ${describeExpr(expr)}`, hintOf(at.component)))
+  return MISMATCH
+}
+
+function shorthandMismatch(ctx: Ctx, owner: TreeNode, spec: ComponentSpec, path: string, rule: string): void {
+  report(ctx, originOf(ctx, owner), validatorError('type-mismatch', 'error', owner.statement, spec.name, path, `${spec.name}${path}: ${rule}`, signatureOf(spec)))
+}
+
+function unknownComponent(ctx: Ctx, call: Extract<Expr, { kind: 'call' }>, holder: string, at: At | null): void {
+  const name = call.component
+  const where = at?.component ? ` in ${at.component.name}${at.argPath}` : ''
+  // The message names the place, so the key leaves it out: a call reached from two places reports once.
+  report(ctx, call, validatorError('unknown-component', 'error', holder, name, null,
+    `unknown component "${name}"${where}; dropped`, `components: ${nearestNames(name, ctx.vocab).join(', ')}`), 'unknown-component')
+}
+
+function warn(ctx: Ctx, code: string, owner: TreeNode, spec: ComponentSpec, path: string, message: string): void {
+  report(ctx, originOf(ctx, owner), validatorError(code, 'warning', owner.statement, spec.name, path, message, signatureOf(spec)))
+}
+
+/**
+ * [SP_VIS_02_05] A problem of the validator, once per expression that reports it: a statement referenced
+ * twice is checked at each place and reports once, while two sibling calls report one each. `same` is
+ * the key when the problem's own fields differ by place.
+ */
+function report(ctx: Ctx, origin: object, problem: VisError, same?: string): void {
+  const key = same ?? JSON.stringify([problem.code, problem.severity, problem.statement, problem.component, problem.path, problem.message])
+  let seen = ctx.reported.get(origin)
+  if (!seen) ctx.reported.set(origin, (seen = new Set()))
+  if (seen.has(key)) return
+  seen.add(key)
+  ctx.problems.push(problem)
+}
+
+/** The call a component node was validated from, or the node itself. */
+function originOf(ctx: Ctx, node: TreeNode): object {
+  return ctx.origins.get(node) ?? node
+}
+
+function validatorError(
+  code: string,
+  severity: 'error' | 'warning',
+  statement: string | null,
+  component: string | null,
+  path: string | null,
+  message: string,
+  hint: string | null,
+): VisError {
+  return { source: 'validator', code, severity, statement, component, path, message: clip(message), hint: hint === null ? null : clip(hint) }
+}
+
+function hintOf(spec: ComponentSpec | null): string | null {
+  return spec ? signatureOf(spec) : null
+}
+
+/** [SP_VIS_02_05] HINT_NAMES vocabulary names nearest to a name by edit distance (ties: vocabulary order). */
+export function nearestNames(name: string, vocab: Vocabulary): string[] {
+  const lower = name.toLowerCase()
+  return vocab.components
+    .map((spec, index) => ({ name: spec.name, d: distance(lower, spec.name.toLowerCase()), index }))
+    .sort((a, b) => a.d - b.d || a.index - b.index)
+    .slice(0, HINT_NAMES)
+    .map(x => x.name)
+}
+
+function distance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i]
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1
+      row[j] = Math.min(prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + cost)
+    }
+    prev = row
+  }
+  return prev[b.length]!
+}
+
+function describeType(type: TypeSpec): string {
+  switch (type.kind) {
+    case 'string':
+      return 'a string'
+    case 'number':
+      return 'a number'
+    case 'bool':
+      return 'true or false'
+    case 'block':
+      return 'a component'
+    case 'enum':
+      return `one of ${type.values.join('|')}`
+    case 'list':
+      return `a list [ … ] of ${describeType(type.item)}`
+    case 'comp':
+      return type.names.join(' or ')
+    case 'union':
+      return type.options.map(describeType).join(' or ')
+  }
+}
+
+function describeExpr(expr: Expr): string {
+  switch (expr.kind) {
+    case 'str':
+      return JSON.stringify(expr.value.length > 40 ? `${expr.value.slice(0, 39)}…` : expr.value)
+    case 'num':
+      return String(expr.value)
+    case 'bool':
+      return String(expr.value)
+    case 'list':
+      return 'a list'
+    case 'call':
+      return expr.component
+    default:
+      return expr.kind
+  }
+}
+
+function listOf(value: Value | undefined): Value[] {
+  return Array.isArray(value) ? value : []
+}
+
+/** Positions in the written list of a validated list's items (their own positions when the list is not one). */
+function indexesOf(ctx: Ctx, list: Value[]): number[] {
+  return ctx.indexes.get(list) ?? list.map((_, k) => k)
+}
+
+/** Path of a part relative to the component that holds it (`/edges/3`). */
+function relative(part: TreeNode, owner: TreeNode): string {
+  return owner.path === '/' ? part.path : part.path.slice(owner.path.length)
+}
+
+function join(path: string, step: string): string {
+  return path === '/' ? `/${step}` : `${path}/${step}`
+}

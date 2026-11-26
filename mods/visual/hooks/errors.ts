@@ -1,0 +1,37 @@
+// [SP_VIS_01_02] VisError: how the mod tells the agent and the person what went wrong (OpenUI 1.0 §8.3).
+// Built by the parser and the validator (§02_04–02_05), and later by drawing, converters and the tools.
+
+export type ErrorSource = 'parser' | 'validator' | 'draw' | 'converter' | 'tool'
+
+/** [SP_VIS_01_02] An error (`error`) or a warning (`warning`: the picture is whole, something was dropped or added implicitly). */
+export type VisError = {
+  source: ErrorSource
+  code: string
+  severity: 'error' | 'warning'
+  /** Statement name. */
+  statement: string | null
+  /** Component name. */
+  component: string | null
+  /** Argument inside the component: `/<argument>[/<index>]…`. */
+  path: string | null
+  /** One phrase, ≤ MAX_MESSAGE characters. */
+  message: string
+  /** Short component signature or the available names, ≤ MAX_MESSAGE characters. */
+  hint: string | null
+}
+
+/** [SP_VIS_01_02] Limit of `message` and `hint`. */
+export const MAX_MESSAGE = 200
+
+/** Codes after which nothing is drawn (§02_01): with severity `error`. */
+export const FATAL_CODES: readonly string[] = ['parse-failed', 'no-root']
+
+/** A text cut to MAX_MESSAGE characters, with `…` when cut. */
+export function clip(text: string): string {
+  return text.length <= MAX_MESSAGE ? text : `${text.slice(0, MAX_MESSAGE - 1)}…`
+}
+
+/** True when the error leaves nothing to draw. */
+export function isFatal(error: VisError): boolean {
+  return error.severity === 'error' && FATAL_CODES.includes(error.code)
+}

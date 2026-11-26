@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-11-25
+updated: 2026-11-26
 kind: procedural
 promotion: candidate
 written_against: Claude Code 2.1.296
@@ -12,7 +12,7 @@ state: stale
 
 # Моди Claude Code: поведінка хоста, яку треба знати
 
-Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (105 пунктів) лежать у шести тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
+Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (107 пунктів) лежать у шести тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
 
 ## Contents
 
@@ -20,7 +20,7 @@ state: stale
 - [Context](#context) — звідки взялися пункти
 - [Key Concepts](#key-concepts) — форма хука, валідатор, `.catch`, тести, типи
 - [Usage in This Project](#usage-in-this-project) — де в `context-editor` застосовано компактизацію, команди і живі прогони
-- [Pitfalls](#pitfalls) — покажчик пунктів 1–105 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
+- [Pitfalls](#pitfalls) — покажчик пунктів 1–107 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
   - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, перезавантаження, підключення
   - [plugin-hooks-commands.md](plugin-hooks-commands.md) — Команди, ходи й промпти плагіна: `$.command.run`, неінтерактивний хост, події ходу, `$.prompt.submit`, `$.ui.log`
   - [plugin-hooks-compaction.md](plugin-hooks-compaction.md) — Компактизація від обробника, `handle`, злиття за `message.id`, `--resume` і ремонт
@@ -166,6 +166,8 @@ state: stale
 | 103 | Легкий агент мода — частки секунди на старт; запуск мода видно як `tool.call` `Agent` | [plugin-hooks-api.md#p103](plugin-hooks-api.md#p103) |
 | 104 | Натискання в картці виклику й на панелі: `prompt.submit` — хід за 55–122 мс, `prompt.fill` — чернетка в полі | [plugin-hooks-ui.md#p104](plugin-hooks-ui.md#p104) |
 | 105 | VS Code вписує `Svg` у ширину місця: з `width` — не ширше за `width`, без `width` — на всю ширину | [plugin-hooks-ui.md#p105](plugin-hooks-ui.md#p105) |
+| 106 | Розкладка `Box` у VS Code: ширший за місце `Box` прокручує вбік усю картку чи панель, `overflowX="scroll"` стискає, рядковий `Box` переносить — мозаїка | [plugin-hooks-ui.md#p106](plugin-hooks-ui.md#p106) |
+| 107 | Змінна `h` чи `Fragment` у `.tsx` ламає JSX; хост мовчки малює свій рядок — причину дає `$.ui.mount` у тесті | [plugin-hooks-ui.md#p107](plugin-hooks-ui.md#p107) |
 
 ## References
 

@@ -1,0 +1,55 @@
+---
+skill: RunMap
+domain: build
+topics: [build, test, run, tsc, plugin-test, plugin-validate, fixtures]
+source: task_20261124_163414_visual-concept
+updated: 2026-11-26
+kind: procedural
+promotion: candidate
+written_against: 'Claude Code 2.1.332 (CLI і розширення VS Code OSS), typescript 5.6.3 через npx'
+state: current
+---
+
+# Run Map
+
+Команди перевірки й тестів кожного мода: що запускати і скільки це триває. Запускати з кореня репозиторію.
+
+## Applicability Boundary
+
+- **when_to_use:** перед першим запуском тестів чи перевірки типів у фазі implement, test, fix, verify мода з `mods/`.
+- **when_not:** живі сценарії хоста (окремий `claude --debug`, GNU screen, stream-json) — `CLAUDE.md` § Live testing; пастки хоста — `claude-code/plugin-hooks.md`.
+- **version_or_context_scope:** Claude Code 2.1.332; мод працює як керований плагін (маркетплейс `claudemods`), тож `--plugin-dir` хост відкидає і тека типів `.claude-plugin/types/` не з'являється.
+- **promotion scope:** `candidate` — один мод (`mods/visual`, фази 1–2 PL_VIS); рядок `mods/context-editor` у цій задачі не запускався, його команди — у `CLAUDE.md` § Commands.
+
+## Карта
+
+| module | check | build | test | full | off | time |
+|--------|-------|-------|------|------|-----|------|
+| `mods/visual` | `npx -y -p typescript@5.6.3 tsc -p <tsconfig>` (тимчасовий, нижче) | — (хост вантажить `.ts`/`.tsx` сам) | `claude plugin test mods/visual` (усі `tests/*.test.ts`; фільтра немає) | `claude plugin validate mods/visual` + test + check | — | check 9,2 с; test 3,0 с (43 тести); validate 8,8 с — 2026-11-26 |
+
+## Як
+
+- **tsconfig для перевірки типів.** Глобального `tsc` немає, тека типів мода не з'являється (керований плагін). Покласти в робочу теку сесії `tsconfig.json`:
+  ```json
+  {
+    "compilerOptions": {
+      "target": "es2023", "lib": ["es2023"], "types": [],
+      "module": "esnext", "moduleResolution": "bundler",
+      "strict": true, "noUncheckedIndexedAccess": true,
+      "noEmit": true, "skipLibCheck": true,
+      "jsx": "react", "jsxFactory": "h", "jsxFragmentFactory": "Fragment"
+    },
+    "files": ["<типи хоста>"],
+    "include": ["<repo>/mods/visual/hooks", "<repo>/mods/visual/tests"]
+  }
+  ```
+  Типи хоста: `ls -d /tmp/claude-$(id -u)/bundled-skills/*/*/plugin-authoring/types/claude-code.d.ts` — найновіша версія. `jsx*` потрібні для `.tsx` (класична фабрика `h`): ім'я змінної `h` чи `Fragment` у модулі `.tsx` затіняє фабрику, і `tsc` цього не ловить (plugin-hooks 107).
+- **Один тестовий файл.** `claude plugin test` бере лише теку: тимчасова тека з `.claude-plugin/plugin.json`, `hooks/` мода і `tests/` з одним файлом.
+- **Нове дерево `ui.render`.** Перш ніж просити `/reload-plugins`, змонтувати його тестом `$.ui.mount({ plugin, surface: 'vscode', component, requestId, props: {}, viewport })` у тимчасовій теці — тест друкує причину відмови хоста (plugin-hooks 107).
+- **Фікстури OpenUI.** `python3 -I mods/visual/tests/fixtures/make_fixtures.py` перегенеровує `tests/fixtures/openui.ts` з клону `ext_repos/openui` (git його ігнорує; коміт `bb01b38f`); вихід має бути байт-у-байт тим самим, доки клон не оновлено.
+- **Модуль поза хостом.** `node --experimental-strip-types` відкидає параметри-властивості TypeScript (`parse.ts`), тож модулі мода запускати через `claude plugin test`, не через `node`.
+- **Підвішений тест.** Прогін без кінця обриває лише таймаут виконавця (120 с); для пошуку зациклення — `timeout 30 claude plugin test <тимчасова тека>`.
+
+## Check
+
+Команда з карти завершилась з кодом 0 на поточному дереві; час у колонці `time` — з останнього такого запуску.

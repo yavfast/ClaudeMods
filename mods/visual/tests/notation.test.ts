@@ -1,0 +1,314 @@
+// [PL_VIS_P2] Notation: parse (§02_03–02_04) and validate (§02_05) against the OpenUI 1.0 fixtures of the
+// subset and own cases (§05_01, §05_04, §05_05); the probe descriptions; TOOL_TEXT (§02_06); the v1
+// signatures (§03_04).
+
+import { expect, test } from 'claude-code/testing'
+import { fenceLine, prepare } from '../hooks/notation/lex'
+import { parse } from '../hooks/notation/parse'
+import { EXPORT_TEXT, TOOL_TEXT_HEAD, TOOL_TEXT_TAIL, toolText } from '../hooks/notation/tooltext'
+import { validate, type TreeNode, type Validated, type Value } from '../hooks/notation/validate'
+import { makeVocabulary, V1_ROWS, VOCAB_V1 } from '../hooks/notation/vocab'
+import { CASES, LIBRARY_ROWS, type OpenUiError } from './fixtures/openui'
+import { PROBE } from './fixtures/probe'
+
+const FIXTURE_VOCAB = makeVocabulary('fixtures', LIBRARY_ROWS)
+
+/** The tree as OpenUI summarizes it: `{ type, props }`, null and absent props left out, list items as they are. */
+function summary(value: Value): unknown {
+  if (value === null) return null
+  if (Array.isArray(value)) return value.map(summary)
+  if (typeof value !== 'object') return value
+  const props: Record<string, unknown> = {}
+  for (const [name, arg] of Object.entries(value.args)) if (arg !== null) props[name] = summary(arg)
+  return { type: value.component, props }
+}
+
+/** Expected errors not matched and actual errors left over; an expected error without `statementId` matches any statement. */
+function errorDiff(actual: OpenUiError[], expected: OpenUiError[]): { missing: OpenUiError[]; extra: OpenUiError[] } {
+  const left = [...actual]
+  const missing: OpenUiError[] = []
+  const ordered = [...expected].sort((a, b) => Number(b.statementId !== undefined) - Number(a.statementId !== undefined))
+  for (const want of ordered) {
+    const at = left.findIndex(got => got.code === want.code && (want.statementId === undefined || got.statementId === want.statementId))
+    if (at < 0) missing.push(want)
+    else left.splice(at, 1)
+  }
+  return { missing, extra: left }
+}
+
+for (const fixture of CASES) {
+  test(`OpenUI fixture ${fixture.name} [SP_VIS_05_01]`, () => {
+    const text = fixture.chunks ? fixture.chunks.join('') : fixture.input ?? ''
+    const result = validate(parse(text), FIXTURE_VOCAB)
+    expect(result.tree === null ? null : summary(result.tree)).toEqual(fixture.expected.root)
+    const errors = result.problems
+      .filter(p => p.code !== 'unresolved-reference' && p.code !== 'orphan')
+      .map(p => (p.statement === null ? { code: p.code } : { code: p.code, statementId: p.statement }))
+    expect(errorDiff(errors, fixture.expected.errors)).toEqual({ missing: [], extra: [] })
+    expect([...result.unresolved].sort()).toEqual([...fixture.expected.unresolved].sort())
+    expect([...result.orphans].sort()).toEqual([...fixture.expected.orphans].sort())
+    for (const object of fixture.expected.errorObjects ?? []) {
+      const found = result.problems.find(p => p.code === object.code && p.statement === object.statementId)
+      expect(found ? { component: found.component, path: found.path } : null)
+        .toEqual({ component: object.component, path: object.path })
+    }
+  })
+}
+
+function run(source: string): Validated {
+  return validate(parse(source), VOCAB_V1)
+}
+
+function codes(result: Validated): string[] {
+  return result.problems.map(p => `${p.code}:${p.severity}`)
+}
+
+function child(node: TreeNode | null, ...steps: (string | number)[]): Value {
+  let value: Value = node
+  for (const step of steps) {
+    if (value === null || typeof value !== 'object') return null
+    value = Array.isArray(value) ? (value[step as number] ?? null) : (value.args[step as string] ?? null)
+  }
+  return value
+}
+
+function ids(nodes: Value): unknown[] {
+  return (nodes as TreeNode[]).map(n => n.args.id)
+}
+
+test('an unknown component is dropped, with the nearest names as the hint [SP_VIS_05_01]', () => {
+  const result = run('root = Card("T", [Txt("a"), Text("b")])')
+  expect(summary(child(result.tree, 'children'))).toEqual([{ type: 'Text', props: { text: 'b', tone: 'normal' } }])
+  expect(codes(result)).toEqual(['unknown-component:error'])
+  const hint = result.problems[0]!.hint ?? ''
+  expect(hint).toStartWith('components: Text')
+  expect(hint.split(', ')).toHaveLength(5)
+})
+
+test('a missing required argument drops the component; path and hint name it [SP_VIS_05_01]', () => {
+  const result = run('root = Card("T", [m, Text("b")])\nm = Metric("Users")')
+  expect((child(result.tree, 'children') as TreeNode[]).map(n => n.component)).toEqual(['Text'])
+  expect(result.problems).toHaveLength(1)
+  expect(result.problems[0]).toMatchObject({ code: 'missing-required', statement: 'm', component: 'Metric', path: '/value',
+    hint: 'Metric(label, value, delta?, unit?)' })
+})
+
+test('a value outside an enum takes the default; a required argument of the wrong type drops the component [SP_VIS_05_01]', () => {
+  const result = run('root = Card("T", [Text("a", "loud"), Progress("p", "half")])')
+  expect(summary(child(result.tree, 'children'))).toEqual([{ type: 'Text', props: { text: 'a', tone: 'normal' } }])
+  expect(result.problems.map(p => [p.code, p.component, p.path])).toEqual([['type-mismatch', 'Text', '/tone'], ['type-mismatch', 'Progress', '/value']])
+})
+
+test('excess arguments are dropped with a warning [SP_VIS_05_01]', () => {
+  const result = run('root = Card("T", [Text("a", "muted", 3)])')
+  expect(summary(child(result.tree, 'children', 0))).toEqual({ type: 'Text', props: { text: 'a', tone: 'muted' } })
+  expect(codes(result)).toEqual(['excess-args:warning'])
+})
+
+test('an explicit null stays in a list and means absent in an optional argument [SP_VIS_05_01]', () => {
+  const result = run('root = Card("T", [Text("a"), null], null)')
+  expect(child(result.tree, 'children', 1)).toBeNull()
+  expect(Object.keys(result.tree!.args)).toEqual(['title', 'children'])
+  expect(result.problems).toEqual([])
+})
+
+test('an edge to an unknown node adds an implicit node with its id as the label [SP_VIS_05_01] [SP_VIS_05_04]', () => {
+  const result = run('root = Flow(["a"], [["a", "z"]])')
+  expect(ids(child(result.tree, 'nodes'))).toEqual(['a', 'z'])
+  expect(summary(child(result.tree, 'nodes', 1))).toEqual({ type: 'Node', props: { id: 'z', shape: 'box', tone: 'normal' } })
+  expect(summary(child(result.tree, 'edges', 0))).toEqual({ type: 'Edge', props: { from: 'a', to: 'z', style: 'solid' } })
+  expect(result.problems.map(p => [p.code, p.severity, p.path])).toEqual([['implicit-node', 'warning', '/edges/0']])
+})
+
+test('a group member outside the nodes adds an implicit node; a node in two groups stays in the first', () => {
+  const result = run('root = Flow(["a", "b"], [], null, [Group("G1", ["a"]), Group("G2", ["a", "c"])])')
+  expect(ids(child(result.tree, 'nodes'))).toEqual(['a', 'b', 'c'])
+  expect(child(result.tree, 'groups', 1, 'members')).toEqual(['c'])
+  expect(codes(result)).toEqual(['group-overlap:warning', 'implicit-node:warning'])
+})
+
+test('a repeated node or participant keeps the first; a shorthand of another length is a type mismatch', () => {
+  const flow = run('root = Flow(["a", "b", "a"], [["a"], ["a", "b", "x", "y"], ["a", "b", "go"]])')
+  expect(ids(child(flow.tree, 'nodes'))).toEqual(['a', 'b'])
+  expect(summary(child(flow.tree, 'edges'))).toEqual([{ type: 'Edge', props: { from: 'a', to: 'b', label: 'go', style: 'solid' } }])
+  expect(flow.problems.map(p => [p.code, p.path])).toEqual([['duplicate-node', '/nodes/2'], ['type-mismatch', '/edges/0'], ['type-mismatch', '/edges/1']])
+  const seq = run('root = Sequence(["A", "B", "A"], [["A", "C", "hi"]])')
+  expect(child(seq.tree, 'participants')).toEqual(['A', 'B', 'C'])
+  expect(summary(child(seq.tree, 'messages', 0))).toEqual({ type: 'Msg', props: { from: 'A', to: 'C', text: 'hi', kind: 'call' } })
+  expect(codes(seq)).toEqual(['duplicate-node:warning', 'implicit-node:warning'])
+})
+
+test('syntax outside the subset is reported once by the parser and read as null', () => {
+  const result = run('root = Card("T", [Text(a + b), Text("ok")])')
+  expect(summary(child(result.tree, 'children'))).toEqual([{ type: 'Text', props: { text: 'ok', tone: 'normal' } }])
+  expect(result.problems.map(p => [p.source, p.code])).toEqual([['parser', 'unsupported-syntax'], ['validator', 'null-required']])
+})
+
+test('statements the root does not reach give one orphan warning; a cycle is left out [SP_VIS_05_01]', () => {
+  const result = run('root = Card("T", [a])\na = Column([b])\nb = Column([a, Text("x")])\nx = Text("1")\ny = Text("2")')
+  expect(summary(child(result.tree, 'children', 0, 'children', 0, 'children'))).toEqual([{ type: 'Text', props: { text: 'x', tone: 'normal' } }])
+  expect(result.orphans).toEqual(['x', 'y'])
+  expect(codes(result)).toEqual(['cycle:error', 'orphan:warning'])
+})
+
+test('the entry: root, the fallback with a warning, or a fatal no-root', () => {
+  const fallback = run('t = Text("a")\npage = Card("T", [t])')
+  expect(fallback.entry).toBe('page')
+  expect(codes(fallback)).toEqual(['no-root:warning'])
+  for (const source of ['root = "x"', 'n = Node("x")', 'root = Card(null, [])', 'root = Node("x")']) {
+    const result = run(source)
+    expect(result.tree).toBeNull()
+    expect(result.problems.some(p => p.code === 'no-root' && p.severity === 'error')).toBe(true)
+  }
+  expect(codes(run('hello'))).toEqual(['parse-failed:error'])
+})
+
+test('a repeated name keeps the later statement', () => {
+  const result = run('root = Card("T", [t])\nt = Text("a")\nt = Text("b")')
+  expect(child(result.tree, 'children', 0, 'text')).toBe('b')
+  expect(codes(result)).toEqual(['duplicate-name:warning'])
+})
+
+test('past the node limit the first nodes stay', () => {
+  const names = Array.from({ length: 151 }, (_, i) => `"n${i}"`).join(', ')
+  const result = run(`root = Flow([${names}], [["n0", "n150"], ["n0", "n1"]])`)
+  expect((child(result.tree, 'nodes') as TreeNode[]).length).toBe(150)
+  expect(summary(child(result.tree, 'edges'))).toEqual([{ type: 'Edge', props: { from: 'n0', to: 'n1', style: 'solid' } }])
+  expect(codes(result)).toEqual(['limit-exceeded:warning'])
+})
+
+test('a stray closing brace inside a call or a list ends its element; the parse finishes [OpenUI 1.0 §8.1]', () => {
+  for (const source of ['x = [a }]', 'x = Card(})', 'b = Text("x" })', 'x = [}}, 1]']) {
+    expect(parse(source).problems.map(p => p.code)).toEqual(['unsupported-syntax'])
+  }
+  const result = run('root = Card("T", [Text("a") }, Text("b")])')
+  expect(child(result.tree, 'children', 1, 'text')).toBe('b')
+})
+
+test('sibling calls that fail alike report one problem each; a statement referenced twice reports once', () => {
+  const siblings = run('root = Card("t", [Metric("a"), Metric("b"), Text("ok")])')
+  expect(codes(siblings)).toEqual(['missing-required:error', 'missing-required:error'])
+  const shared = run('root = Card("t", [m, m, Text("ok")])\nm = Metric("a")')
+  expect(codes(shared)).toEqual(['missing-required:error'])
+  const parser = run('root = Card("T", [Text(a.b), Text(c.d)])')
+  expect(parser.problems.map(p => p.code)).toEqual(['unsupported-syntax', 'unsupported-syntax', 'null-required', 'null-required'])
+  const unknown = run('root = Card("t", [u, u])\nu = Txt("a")')
+  expect(codes(unknown)).toEqual(['unknown-component:error'])
+})
+
+/** Pieces of random descriptions: brackets, operators, names, literals, comments, fences. */
+const PIECES = ['(', ')', '[', ']', '{', '}', ',', '=', ':', '.', '+', '$', '@', '?', 'a', 'b', 'root', '"s"', '"', '1', '-2',
+  'Card', 'Text', 'Flow', 'Node', 'Each', 'null', 'true', '\n', ' ', '#', '//', '```', '\\', '\r', '\u2028', ' '.repeat(300)]
+
+/** mulberry32: the same sequence on every run. */
+function random(seed: number): (n: number) => number {
+  let state = seed
+  return n => {
+    state = (state + 0x6d2b79f5) | 0
+    let t = Math.imul(state ^ (state >>> 15), 1 | state)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n)
+  }
+}
+
+test('random descriptions parse and validate to an end [SP_VIS_02_04] [OpenUI 1.0 §8.1]', () => {
+  // 2000 inputs already reach the stray `}` that looped without end before the review of phase 2.
+  const rnd = random(12345)
+  let done = 0
+  for (let k = 0; k < 5000; k++) {
+    let source = rnd(3) === 0 ? 'root = ' : ''
+    for (let j = 1 + rnd(16); j > 0; j--) source += PIECES[rnd(PIECES.length)]
+    validate(parse(source), VOCAB_V1)
+    done++
+  }
+  expect(done).toBe(5000)
+})
+
+test('fences follow OpenUI 1.0 §1.2: opener code, inline code, openui-js, the program outside the blocks', () => {
+  expect(prepare('```openui root = Card("T", [])\n```')).toBe('root = Card("T", [])')
+  expect(prepare('```x``` is inline code\nroot = Text("a")')).toBe('root = Text("a")')
+  expect(prepare('```openui-js\nroot = Text("js")\n```\n```openui\nroot = Text("ui")\n```')).toBe('root = Text("ui")')
+  expect(prepare('root = Text("a")\n```')).toBe('root = Text("a")')
+  expect(prepare('```js\nconst x = 1\n```\nroot = Text("a")')).toBe('root = Text("a")')
+  expect(prepare('root = Text("a\n```\nb")')).toBe('root = Text("a\n```\nb")')
+})
+
+/** The reference's fence-line regex, for parity on short lines only: it backtracks for ages on long ones. */
+const REFERENCE_FENCE = /^[ \t]*```[ \t]*([\w.+-]*)[ \t]*(.*?)[ \t]*\r?$/
+
+test('a fence line is decided in one pass, as the reference regex decides it [SP_VIS_02_03]', () => {
+  for (const sep of ['\r', '\u2028', '\u2029']) {
+    const source = '```' + ' '.repeat(20000) + sep + 'x'
+    const start = Date.now()
+    expect(fenceLine(source)).toBeNull()
+    expect(prepare(source)).toBe(source)
+    validate(parse(source), VOCAB_V1)
+    expect(Date.now() - start).toBeLessThan(2000)
+  }
+  const pieces = [' ', '\t', '`', '```', 'openui', 'a.b', '-', '=', 'x y', '\r', '\u2028', '\n', '"']
+  const rnd = random(777)
+  for (let k = 0; k < 3000; k++) {
+    let line = rnd(2) === 0 ? '```' : ''
+    for (let j = rnd(8); j > 0; j--) line += pieces[rnd(pieces.length)]
+    const match = REFERENCE_FENCE.exec(line)
+    expect(fenceLine(line)).toEqual(match ? { tag: match[1] ?? '', rest: match[2] ?? '' } : null)
+  }
+})
+
+for (const [name, source] of Object.entries(PROBE)) {
+  test(`probe description ${name} validates with no problems`, () => {
+    const result = run(source)
+    expect(result.tree).not.toBeNull()
+    expect(result.problems).toEqual([])
+  })
+}
+
+test('TOOL_TEXT is the same bytes for the same vocabulary and follows §02_06', () => {
+  const text = toolText(VOCAB_V1)
+  expect(toolText(makeVocabulary('1', V1_ROWS))).toBe(text)
+  expect(text).toStartWith('Show a picture under this call and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms.')
+  expect(text.startsWith(`${TOOL_TEXT_HEAD}\n- Card(title, children, note?) — framed block with a title; usual root\n`)).toBe(true)
+  expect(text).toEndWith(`\n${TOOL_TEXT_TAIL}`)
+  const lines = text.split('\n')
+  expect(lines).toHaveLength(3 + V1_ROWS.length + 1)
+  expect(lines).toContain('- Text(text, tone?: normal|muted|strong|warn) — a paragraph')
+  expect(lines).toContain('- Flow(nodes, edges, direction?: right|down, groups?) — graph: steps, architecture, dependencies; the mod lays it out')
+  expect(EXPORT_TEXT).toStartWith('Write a picture to an SVG file in the project, for documents.')
+})
+
+/** [SP_VIS_03_04] Argument names and order of v1: an argument is only added at the end, never moved, removed or renamed. */
+const V1_ARGS: Record<string, string> = {
+  Card: 'title, children, note?',
+  Row: 'children',
+  Column: 'children',
+  Text: 'text, tone?',
+  Table: 'columns, rows',
+  Metric: 'label, value, delta?, unit?',
+  Progress: 'label, value, max?',
+  Code: 'source, language?',
+  Flow: 'nodes, edges, direction?, groups?',
+  Node: 'id, label?, shape?, tone?',
+  Edge: 'from, to, label?, style?',
+  Group: 'label, members',
+  Sequence: 'participants, messages',
+  Msg: 'from, to, text, kind?',
+  Tree: 'root',
+  Item: 'label, children?, tone?',
+  BarChart: 'labels, series, unit?',
+  LineChart: 'labels, series, unit?',
+  PieChart: 'labels, values',
+  Series: 'name, values',
+  Svg: 'source, alt',
+  Diagram: 'format, source',
+  Form: 'title, fields, submit?',
+  Field: 'name, label, placeholder?',
+  Select: 'name, label, options, value?',
+  Choices: 'name, options',
+}
+
+test('the v1 signatures keep their argument names and order [SP_VIS_03_04]', () => {
+  const actual: Record<string, string> = {}
+  for (const spec of VOCAB_V1.components) actual[spec.name] = spec.args.map(a => (a.required ? a.name : `${a.name}?`)).join(', ')
+  expect(actual).toEqual(V1_ARGS)
+  expect(VOCAB_V1.components.map(c => c.name)).toEqual(Object.keys(V1_ARGS))
+})

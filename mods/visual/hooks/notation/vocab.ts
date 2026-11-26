@@ -1,0 +1,221 @@
+// [SP_VIS_01_06] VocabularyModel: ComponentSpec, ArgSpec, TypeSpec; [SP_VIS_01_07] Vocabulary v1.
+// The vocabulary is the one source of TOOL_TEXT (§02_06), validation (§02_05), error hints and drawing.
+
+import { VOCAB_VERSION } from '../constants'
+
+/** [SP_VIS_01_06] Type of an argument. */
+export type TypeSpec =
+  | { kind: 'string' }
+  | { kind: 'number' }
+  | { kind: 'bool' }
+  /** Any component of a class other than `part`. */
+  | { kind: 'block' }
+  | { kind: 'enum'; values: readonly string[] }
+  | { kind: 'list'; item: TypeSpec }
+  /** Components named in the list. */
+  | { kind: 'comp'; names: readonly string[] }
+  /** Checked in turn; the first match wins. */
+  | { kind: 'union'; options: readonly TypeSpec[] }
+
+/** A literal default value of an argument. */
+export type Literal = string | number | boolean
+
+/** [SP_VIS_01_06] One positional argument. */
+export type ArgSpec = {
+  name: string
+  type: TypeSpec
+  required: boolean
+  /** Only for optional arguments and for required ones added later (§03_04). */
+  default: Literal | null
+}
+
+export type ComponentClass = 'layout' | 'data' | 'diagram' | 'chart' | 'ready' | 'control' | 'part'
+
+/** [SP_VIS_01_06] One component of the vocabulary. */
+export type ComponentSpec = {
+  name: string
+  class: ComponentClass
+  /** Positional order; changes only by §03_04. */
+  args: readonly ArgSpec[]
+  /** For the agent in TOOL_TEXT: ≤ 90 characters of English, one line. */
+  description: string
+}
+
+/** A vocabulary: its components in table order and by name. */
+export type Vocabulary = {
+  version: string
+  components: readonly ComponentSpec[]
+  byName: ReadonlyMap<string, ComponentSpec>
+}
+
+/** One row of a vocabulary table: name, class, signature with types, description. */
+export type VocabRow = readonly [name: string, cls: ComponentClass, signature: string, description: string]
+
+/** Call forms OpenUI reserves (`Query`, `Mutation`, `Action`): no component takes them, the parser reads them as outside the subset. */
+export const RESERVED_CALLS: readonly string[] = ['Query', 'Mutation', 'Action']
+
+const MAX_DESCRIPTION = 90
+const ARG_NAME = /^[a-z][a-zA-Z]*$/
+const COMPONENT_NAME = /^[A-Z][a-zA-Z0-9_]*$/
+
+/**
+ * [SP_VIS_01_07] Vocabulary v1. Signature: `?` optional, `= x` default; the description column is
+ * TOOL_TEXT word for word.
+ */
+export const V1_ROWS: readonly VocabRow[] = [
+  ['Card', 'layout', 'title: string, children: list<block>, note?: string', 'framed block with a title; usual root'],
+  ['Row', 'layout', 'children: list<block>', 'children side by side'],
+  ['Column', 'layout', 'children: list<block>', 'children stacked'],
+  ['Text', 'data', 'text: string, tone?: enum(normal|muted|strong|warn) = normal', 'a paragraph'],
+  ['Table', 'data', 'columns: list<string>, rows: list<list<string | number>>', 'table; rows are lists of cells'],
+  ['Metric', 'data', 'label: string, value: string | number, delta?: string | number, unit?: string', 'one big number'],
+  ['Progress', 'data', 'label: string, value: number, max?: number = 100', 'progress bar'],
+  ['Code', 'data', 'source: string, language?: string', 'code block'],
+  ['Flow', 'diagram', 'nodes: list<string | comp<Node>>, edges: list<comp<Edge> | list<string>>, direction?: enum(right|down) = right, groups?: list<comp<Group>>', 'graph: steps, architecture, dependencies; the mod lays it out'],
+  ['Node', 'part', 'id: string, label?: string, shape?: enum(box|round|diamond|cylinder|cloud) = box, tone?: enum(normal|active|done|muted|error) = normal', 'a Flow node; a plain string node is Node(id)'],
+  ['Edge', 'part', 'from: string, to: string, label?: string, style?: enum(solid|dashed) = solid', 'a Flow edge; shorthand ["a","b"] or ["a","b","label"]'],
+  ['Group', 'part', 'label: string, members: list<string>', 'a frame around Flow nodes'],
+  ['Sequence', 'diagram', 'participants: list<string>, messages: list<comp<Msg> | list<string>>', 'message exchange over time'],
+  ['Msg', 'part', 'from: string, to: string, text: string, kind?: enum(call|reply|note) = call', 'a Sequence message; shorthand ["a","b","text"]'],
+  ['Tree', 'diagram', 'root: comp<Item>', 'hierarchy'],
+  ['Item', 'part', 'label: string, children?: list<comp<Item>>, tone?: enum(normal|active|done|muted|error) = normal', 'a Tree item'],
+  ['BarChart', 'chart', 'labels: list<string>, series: list<comp<Series>>, unit?: string', 'bars per label'],
+  ['LineChart', 'chart', 'labels: list<string>, series: list<comp<Series>>, unit?: string', 'lines over labels'],
+  ['PieChart', 'chart', 'labels: list<string>, values: list<number>', 'shares of a whole'],
+  ['Series', 'part', 'name: string, values: list<number>', 'one data series of a chart'],
+  ['Svg', 'ready', 'source: string, alt: string', 'raw SVG, only for a free drawing no other component gives'],
+  ['Diagram', 'ready', 'format: enum(mermaid|dot|d2|plantuml), source: string', 'a ready format drawn by an installed program'],
+  ['Form', 'control', 'title: string, fields: list<comp<Field|Select>>, submit?: string = "Send"', 'form; its values come back to you as a new request'],
+  ['Field', 'part', 'name: string, label: string, placeholder?: string', 'text input of a Form'],
+  ['Select', 'part', 'name: string, label: string, options: list<string>, value?: string', 'pick one of options in a Form'],
+  ['Choices', 'control', 'name: string, options: list<string>', 'buttons; a press sends the chosen option to you at once'],
+]
+
+/** [SP_VIS_01_07] The vocabulary the mod uses, version VOCAB_VERSION. */
+export const VOCAB_V1: Vocabulary = makeVocabulary(VOCAB_VERSION, V1_ROWS)
+
+/**
+ * A vocabulary from its table, checked against the invariants of §01_06; a violation throws, since a
+ * vocabulary is code, not input.
+ */
+export function makeVocabulary(version: string, rows: readonly VocabRow[]): Vocabulary {
+  const components = rows.map(([name, cls, signature, description]): ComponentSpec => ({
+    name,
+    class: cls,
+    args: parseSignature(signature),
+    description,
+  }))
+  const byName = new Map<string, ComponentSpec>()
+  for (const spec of components) {
+    if (!COMPONENT_NAME.test(spec.name) || RESERVED_CALLS.includes(spec.name)) throw new Error(`vocabulary: bad component name ${spec.name}`)
+    if (byName.has(spec.name)) throw new Error(`vocabulary: ${spec.name} twice`)
+    if (spec.description.length > MAX_DESCRIPTION || spec.description.includes('\n')) throw new Error(`vocabulary: description of ${spec.name}`)
+    for (const arg of spec.args) {
+      if (!ARG_NAME.test(arg.name)) throw new Error(`vocabulary: bad argument name ${spec.name}.${arg.name}`)
+    }
+    byName.set(spec.name, spec)
+  }
+  for (const spec of components) {
+    for (const arg of spec.args) {
+      for (const name of componentNames(arg.type)) {
+        if (!byName.has(name)) throw new Error(`vocabulary: ${spec.name}.${arg.name} names unknown ${name}`)
+      }
+    }
+  }
+  return { version, components, byName }
+}
+
+/** Arguments of a signature `name: type, opt?: type = default, …`. */
+export function parseSignature(signature: string): ArgSpec[] {
+  return splitTop(signature, ',').map(part => {
+    const colon = part.indexOf(':')
+    if (colon < 0) throw new Error(`vocabulary: argument without a type: ${part}`)
+    const head = part.slice(0, colon).trim()
+    const required = !head.endsWith('?')
+    const name = required ? head : head.slice(0, -1)
+    const [typeText, defaultText] = splitDefault(part.slice(colon + 1))
+    return { name, type: parseType(typeText), required, default: defaultText === null ? null : literalOf(defaultText) }
+  })
+}
+
+/** [SP_VIS_01_06] TypeSpec of a type string. */
+export function parseType(text: string): TypeSpec {
+  const options = splitTop(text, '|')
+  if (options.length > 1) return { kind: 'union', options: options.map(parseType) }
+  const t = text.trim()
+  if (t === 'string' || t === 'number' || t === 'bool' || t === 'block') return { kind: t }
+  const enumMatch = /^enum\((.*)\)$/.exec(t)
+  if (enumMatch) return { kind: 'enum', values: enumMatch[1]!.split('|').map(v => v.trim()) }
+  const listMatch = /^list<(.*)>$/.exec(t)
+  if (listMatch) return { kind: 'list', item: parseType(listMatch[1]!) }
+  const compMatch = /^comp<(.*)>$/.exec(t)
+  if (compMatch) return { kind: 'comp', names: compMatch[1]!.split('|').map(v => v.trim()) }
+  throw new Error(`vocabulary: unknown type ${t}`)
+}
+
+/** [SP_VIS_02_06] Signature as TOOL_TEXT and error hints show it: `Name(arg, opt?, en?: a|b)`. */
+export function signatureOf(spec: ComponentSpec): string {
+  const args = spec.args.map(arg => {
+    const name = arg.required ? arg.name : `${arg.name}?`
+    return arg.type.kind === 'enum' ? `${name}: ${arg.type.values.join('|')}` : name
+  })
+  return `${spec.name}(${args.join(', ')})`
+}
+
+/**
+ * Defaults of the arguments that have one, required ones included (§03_04: a later version may give a
+ * required argument a default): the args of a part made by a shorthand or implicitly, under its own.
+ */
+export function defaultsOf(spec: ComponentSpec): Record<string, Literal> {
+  const out: Record<string, Literal> = {}
+  for (const arg of spec.args) if (arg.default !== null) out[arg.name] = arg.default
+  return out
+}
+
+/** Component names a type refers to by `comp<…>`. */
+function componentNames(type: TypeSpec): string[] {
+  switch (type.kind) {
+    case 'comp':
+      return [...type.names]
+    case 'list':
+      return componentNames(type.item)
+    case 'union':
+      return type.options.flatMap(componentNames)
+    default:
+      return []
+  }
+}
+
+/** Splits at `sep` outside `<…>`, `(…)` and quotes. */
+function splitTop(text: string, sep: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let quoted = false
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (c === '"') quoted = !quoted
+    else if (quoted) continue
+    else if (c === '<' || c === '(') depth++
+    else if (c === '>' || c === ')') depth--
+    else if (c === sep && depth === 0) {
+      parts.push(text.slice(start, i))
+      start = i + 1
+    }
+  }
+  parts.push(text.slice(start))
+  return parts.map(p => p.trim()).filter(p => p.length > 0)
+}
+
+/** `type = default` into the type and the default text (null when absent). */
+function splitDefault(text: string): [string, string | null] {
+  const parts = splitTop(text, '=')
+  return parts.length > 1 ? [parts[0]!, parts.slice(1).join('=').trim()] : [text, null]
+}
+
+function literalOf(text: string): Literal {
+  if (text.startsWith('"') && text.endsWith('"')) return text.slice(1, -1)
+  if (text === 'true' || text === 'false') return text === 'true'
+  const n = Number(text)
+  return Number.isNaN(n) ? text : n
+}

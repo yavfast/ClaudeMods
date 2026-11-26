@@ -1,0 +1,739 @@
+samples:
+- id: continuing-task
+  case: continuing-task
+  kind: good
+  inputs:
+    root: proj
+    skill: skill
+    phase: implement
+    task: task_DEMO
+    git_dir: repo.git
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'tasks: task_DEMO · implement → Phase 2 · in-progress · session-a · 2026-01-01 10:00; task_SPIKE · research · paused
+      · session-b · 2025-12-30 16:20'
+    - 'task: task_DEMO · status in-progress · phase implement · stage prototype · style formal · autonomy checkpoints · next
+      Phase 2 — tokenizer'
+    - 'upstream: skipped (continuing task)'
+    - 'rules: NoBareExcept · must · Catch a named exception, never a bare except · style.md#NoBareExcept; ShortFunctions ·
+      should · Keep a function under forty lines · style.md#ShortFunctions; SmallCommits · prefer · Commit one change at a
+      time · process.md#SmallCommits'
+    - 'skills: build/cache.md · DemoCache · no stamp · topics cache, speed'
+    - 'tools: —'
+    - 'budget: 3 of 6'
+    - 'start: rules style: NoBareExcept, ShortFunctions; process: SmallCommits · skills — · tools — · stage prototype'
+    writes: []
+  source: constructed — the dashboard has two active rows; the task file's last subtask block is done, so Next comes from
+    the block before it; the rule category process has no selector (always-on)
+- id: new-task-upstream
+  case: new-task
+  kind: good
+  inputs:
+    root: proj
+    skill: skill
+    phase: concept
+    paths: docs/
+    git_dir: repo.git
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'task: —'
+    - 'upstream: 2 incoming (2 touch the task: docs/_glossary.md, docs/файл.md) · 1 unpushed (oldest '
+    - 'rules: GlossaryFirst · prefer · Define a new term in the glossary before using it · docs.md#GlossaryFirst; SmallCommits
+      · prefer ·'
+    - 'tools: link-check · Report the broken links of the demo documents · python3 .dev_flow/tools/link-check.py {root} ·
+      active'
+    - 'start: rules docs: GlossaryFirst; process: SmallCommits · skills — · tools link-check (active) · stage —'
+    writes:
+    - repo.git/logs/refs/remotes/origin/main
+    - repo.git/objects/26/48d552f0a8fbaa71225ccd3f45cc6fa03807dc
+    - repo.git/objects/7f/f741351d547f842135904eefc20e5617adf8d0
+    - repo.git/objects/c5/18dc412894d735569ba68a4283a26913284bf0
+    - repo.git/objects/e5/a079bfe1975d107758eddd177717ed9763d1ef
+    - repo.git/refs/remotes/origin/main
+  source: constructed — origin.git holds two commits the branch lacks (README.md and docs/_glossary.md; then docs/файл.md,
+    tagged by the annotated v1) and the branch one commit origin.git lacks; repo.git keeps reflogs, unpacks a small fetch
+    into loose objects whatever the machine's transfer.unpackLimit, turns fetch.prune and fetch.pruneTags on over a packed
+    stale remote-tracking ref origin/gone and a local tag localtag, and holds a reference-transaction hook file that would
+    write hook-ran.txt and config-based ones (hook.marker, and hook.a=b whose name holds '=') that would write config-hook-ran.txt
+    and eq-hook-ran.txt; the writes are the remote-tracking ref (loose beside the packed one), its reflog and the four objects
+    of the second commit (fixed identity and dates make their ids fixed) — no tag, no FETCH_HEAD, no pruned ref, no packed-refs
+    rewrite, no marker of either hook; docs/файл.md lies under docs/ outside ASCII; the directory path docs/ is covered by
+    the glob docs/*.md
+- id: no-upstream
+  case: no-upstream
+  kind: good
+  inputs:
+    root: proj
+    skill: skill
+    phase: concept
+    git_dir: origin.git
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'upstream: none (no upstream)'
+    - 'profile: environment.md · ignored yes · tools/runtime present, tools/builder exercised'
+    writes: []
+  source: constructed — origin.git's branch main tracks nothing; the work tree's .gitignore ignores .dev_flow/
+- id: detached-head
+  case: detached-head
+  kind: good
+  inputs:
+    root: proj-bare
+    skill: skill
+    phase: fix
+    key: analysis
+    git_dir: det.git
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'upstream: none (detached HEAD)'
+    - 'start: phase fix:analysis · rules — · skills — · tools — · stage —'
+    writes: []
+  source: constructed — det.git's HEAD holds a commit id, not a branch; the key input opens the start value
+- id: linked-worktree
+  case: linked-worktree
+  kind: good
+  inputs:
+    root: wt
+    skill: skill
+    phase: concept
+    git_dir: wt/.git
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'upstream: 2 incoming (task files unknown: '
+    - ' 1 files, '
+    - ' 2 files) · 1 unpushed (oldest '
+    - 'docs: _index yes · _glossary no · _framework no'
+    writes:
+    - repo.git/logs/refs/remotes/origin/main
+    - repo.git/objects/26/48d552f0a8fbaa71225ccd3f45cc6fa03807dc
+    - repo.git/objects/7f/f741351d547f842135904eefc20e5617adf8d0
+    - repo.git/objects/c5/18dc412894d735569ba68a4283a26913284bf0
+    - repo.git/objects/e5/a079bfe1975d107758eddd177717ed9763d1ef
+    - repo.git/refs/remotes/origin/main
+  source: constructed — wt is a linked worktree of repo.git on branch feat, which tracks origin's main; its .git file points
+    into repo.git, so the fetch's writes land in repo.git and none under wt/; without paths each incoming commit is listed
+    newest first with its file count
+- id: fetch-failed
+  case: fetch-failed
+  kind: good
+  inputs:
+    root: proj
+    skill: skill
+    phase: concept
+    paths: docs/
+    git_dir: repo.git
+    upstream: nowhere.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'upstream: ? fetch failed: fatal: '
+    - ' — last fetched state: 1 incoming (1 touch the task: docs/_glossary.md) · 1 unpushed (oldest '
+    writes: []
+  source: constructed — the stand-in upstream nowhere.git does not exist, so the fetch fails; git's message is untranslated
+    (fatal:) whatever the caller's locale; the last fetched state is the remote-tracking ref the material's own fetch left
+- id: path-and-phase
+  case: relevant-set
+  kind: good
+  inputs:
+    root: proj
+    skill: skill
+    phase: ask
+    paths: docs/guide.md,src/
+    task: task_DEMO
+    git_dir: repo.git
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'rules: NoBareExcept · must · Catch a named exception, never a bare except · style.md#NoBareExcept; ShortFunctions ·
+      should · Keep a function under forty lines · style.md#ShortFunctions; GlossaryFirst · prefer · Define a new term in
+      the glossary before using it · docs.md#GlossaryFirst; SmallCommits · prefer ·'
+    - 'skills: build/release.md · DemoRelease · current demo-build 2.0; build/cache.md · DemoCache · no stamp · topics cache,
+      speed'
+    - 'tools: link-check · Report the broken links of the demo documents · python3 .dev_flow/tools/link-check.py {root} ·
+      active; unit-run · Run the demo unit tests · python3 .dev_flow/tools/unit-run.py {root} --filter={filter} · unverified'
+    - 'budget: over — knowledge-overload phase=ask n=7'
+    - ' · skills build/release.md (current) · tools link-check (active), unit-run (unverified) · stage prototype'
+    writes: []
+  source: 'constructed — no selector lists the phase ask, so besides the always-on category every match comes from a path:
+    docs/guide.md by docs/*.md and docs/**, the directory src/ by src/**; ReviewChecklist''s own selector replaces its category''s;
+    seven items over a budget of six'
+- id: phase-review
+  case: phase-only
+  kind: good
+  inputs:
+    root: proj
+    skill: skill
+    phase: review
+    task: task_DEMO
+    git_dir: repo.git
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'rules: NoBareExcept · must · Catch a named exception, never a bare except · style.md#NoBareExcept; ReviewChecklist
+      · should · Run the review checklist on a changed document · docs.md#ReviewChecklist; ShortFunctions · should ·'
+    - 'tools: link-check · Report the broken links of the demo documents · python3 .dev_flow/tools/link-check.py {root} ·
+      active'
+    - 'budget: 5 of 6'
+    - ' · skills — · tools link-check (active) · stage prototype'
+    writes: []
+  source: constructed — matches by the phase review and by the always-on category; the retired line-length lists review and
+    is skipped; the moved rule OldNaming is skipped
+- id: bare-project
+  case: no-catalogue
+  kind: good
+  inputs:
+    root: proj-bare
+    skill: skill
+    phase: ask
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'tasks: —'
+    - 'task: —'
+    - 'upstream: none (not a git repository)'
+    - 'rules: —'
+    - 'skills: —'
+    - 'tools: —'
+    - 'budget: 0 of 6'
+    - 'styles: absent'
+    - 'profile: absent'
+    - 'docs: _index no · _glossary no · _framework no'
+    - 'start: rules — · skills — · tools — · stage —'
+    writes: []
+  source: 'constructed — a project before dev-flow''s first write: one README.md, no git directory'
+- id: rules-index-cut
+  case: unparsable-index
+  kind: good
+  inputs:
+    root: proj-cut
+    skill: skill
+    phase: implement
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'rules: ? unparsable .dev_flow/rules/_index.yaml'
+    - 'skills: —'
+    - 'upstream: none (not a git repository)'
+    - 'start: rules ? · skills — · tools — · stage —'
+    writes: []
+  source: constructed — a rules index cut inside a rule entry, the shape an interrupted write leaves
+- id: profile-tracked
+  case: profile-unprotected
+  kind: good
+  inputs:
+    root: proj-open
+    skill: skill
+    phase: ask
+    git_dir: origin.git
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'profile: user.md · ignored no · language consent granted, language/chat confirmed'
+    writes: []
+  source: constructed — a work tree with no .gitignore; origin.git's empty core.excludesFile keeps the machine's global excludes
+    out
+- id: shipped-not-seeded
+  case: seeds
+  kind: good
+  inputs:
+    root: proj
+    skill: skill
+    phase: status
+    task: task_DEMO
+    git_dir: repo.git
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'seeds: alpha-facts unverified seeded v1 / shipped v2; beta-facts absent seeded v— / shipped v1'
+    - 'profile: environment.md · ignored yes'
+    - 'docs: _index yes · _glossary yes · _framework no'
+    - 'styles: absent'
+    writes: []
+  source: constructed — the skill ships alpha-facts v2 and beta-facts v1; the router holds alpha-facts seeded from v1 and
+    no beta-facts
+- id: edge-inputs
+  case: continuing-task
+  kind: good
+  inputs:
+    root: proj-edge
+    skill: skill
+    phase: fix
+    key: analysis
+    task: ../../docs/x
+    upstream: origin.git
+  expect:
+    exit: 0
+    output_contains:
+    - 'tasks: —'
+    - 'task: ? not a task id ../../docs/x'
+    - 'upstream: skipped (continuing task)'
+    - 'rules: Terse · must · Keep it short - · style.md#Terse; Plain · should · Use plain words, · style.md#Plain'
+    - 'skills: kb/notes.md · DemoNotes · current demo-api 3.1, docs - v2 second line; ? kb/../../../secret.md outside .dev_flow/skills/;
+      c:ops/run.md · DemoOps · no stamp · topics ops; ? ../outside/ outside .dev_flow/skills/'
+    - 'budget: 3 of 6'
+    - 'styles: present · documentation English · chat Ukrainian · narrower Review chat, Incident chat'
+    - 'docs: _index no · _glossary no · _framework yes'
+    - 'start: phase fix:analysis · rules style: Terse, Plain · skills kb/notes.md (current) · tools — · stage ?'
+    writes: []
+  source: constructed — a task id holding a path whose file exists (docs/x.md) is refused unread; a skill entry file and a
+    domain path leave .dev_flow/skills/ toward files that exist and are not read, while the domain path c:ops/ (relative on
+    POSIX) lies inside; a written_against holding both separators and a line break; rule summaries ending in ' ·' and in ';'
+    stay one field each; a phase-scoped profile placed before the chat base profile and a condition-scoped one after it
+- id: no-skill-md
+  case: continuing-task
+  kind: error
+  inputs:
+    root: proj
+    skill: proj
+    phase: implement
+    task: task_DEMO
+    upstream: origin.git
+  expect:
+    exit: 2
+    output_contains:
+    - 'cannot-decide: skill root holds no SKILL.md'
+    writes: []
+  source: 'constructed — the project root passed as the skill root: a directory with no SKILL.md'
+material:
+  files:
+    skill/SKILL.md: |
+      # Demo skill
+    skill/references/docs-scaling.md: |
+      ## Thresholds
+
+      | Constant | Value |
+      |----------|-------|
+      | `activation_budget` | 6 items |
+    skill/tools/_index.yaml: |
+      shipped_cards:
+        - {name: alpha-facts, version: 2, card: cards/alpha-facts.yaml, purpose: Print the demo facts}
+        - {name: beta-facts, version: 1, card: cards/beta-facts.yaml, purpose: Print the other demo facts}
+    proj/.gitignore: |
+      .dev_flow/
+    proj/README.md: |
+      # Demo
+    proj/docs/_index.md: |
+      # Index
+    proj/docs/_glossary.md: |
+      # Glossary
+    proj/.dev_flow/active_context.md: |
+      # Active Context
+
+      ## Active Tasks
+
+      | Task | Phase | Status | Contributors | Updated |
+      |------|-------|--------|--------------|---------|
+      | [task_DEMO](tasks/task_DEMO.md) — demo parser | implement → Phase 2 | in-progress | session-a | 2026-01-01 10:00 |
+      | [task_SPIKE](tasks/task_SPIKE.md) — input formats | research | paused | session-b | 2025-12-30 16:20 |
+    proj/.dev_flow/tasks/task_DEMO.md: |
+      # Task: Demo parser
+      > **Task ID:** `task_DEMO`
+      > **Status:** `in-progress`
+      > **Autonomy:** `checkpoints`
+
+      ## Current Work Item
+
+      | Field | Value |
+      |-------|-------|
+      | **Pipeline phase** | `implement` — Phase 2 |
+      | **Stage** | `prototype` — no users yet |
+      | **Role style** | `formal` |
+
+      ### Subtask: implement the parser
+      > Author: `session-a` — Status: `in-progress`
+
+      - [ ] **Next:** Phase 2 — tokenizer
+
+      ### Subtask: spike on input formats
+      > Author: `session-b` — Status: `done`
+
+      - [x] **Next:** nothing left
+    proj/.dev_flow/rules/_index.yaml: |
+      categories:
+        - category: docs
+          file: docs.md
+          applies_to: {paths: ["docs/*.md"], phases: [propagate]}
+          rules:
+            - {name: GlossaryFirst, severity: prefer, summary: Define a new term in the glossary before using it}
+            - {name: ReviewChecklist, severity: should, summary: Run the review checklist on a changed document, applies_to: {phases: [review]}}
+        - category: style
+          file: style.md
+          applies_to: {paths: ["src/**"], phases: [implement, review]}
+          rules:
+            - {name: NoBareExcept, severity: must, summary: "Catch a named exception, never a bare except"}
+            - {name: OldNaming, severity: must, summary: Name modules in snake case, moved_to: naming.md}
+            - {name: ShortFunctions, severity: should, summary: Keep a function under forty lines}
+        - category: process
+          file: process.md
+          rules:
+            - {name: SmallCommits, severity: prefer, summary: Commit one change at a time}
+    proj/.dev_flow/skills/_index.yaml: |
+      domains:
+        - {path: build/, description: How the demo builds, topics: [build, release, cache]}
+    proj/.dev_flow/skills/build/_index.yaml: |
+      domain: build
+      skills:
+        - {file: release.md, skill: DemoRelease, topics: [release], applies_to: {paths: ["src/**"]}}
+        - {file: cache.md, skill: DemoCache, topics: [cache, speed]}
+    proj/.dev_flow/skills/build/release.md: |
+      ---
+      skill: DemoRelease
+      freshness: {state: current, written_against: demo-build 2.0}
+      ---
+      # Release
+    proj/.dev_flow/skills/build/cache.md: |
+      ---
+      skill: DemoCache
+      ---
+      # Cache
+    proj/.dev_flow/tools/_index.yaml: |
+      tools:
+        - name: alpha-facts
+          when_to_use: Print the demo facts
+          applies_to: {paths: [], phases: []}
+          run: [python3, .dev_flow/tools/alpha-facts.py, "{root}"]
+          regime: contract
+          state: unverified
+          seeded_from: {name: alpha-facts, version: 1}
+        - name: line-length
+          when_to_use: Report the long lines of the demo sources
+          applies_to: {paths: [], phases: [review]}
+          run: [python3, .dev_flow/tools/line-length.py, "{root}"]
+          regime: contract
+          state: retired
+        - name: link-check
+          when_to_use: Report the broken links of the demo documents
+          applies_to: {paths: ["docs/**"], phases: [concept, review]}
+          run: [python3, .dev_flow/tools/link-check.py, "{root}"]
+          regime: contract
+          state: active
+        - name: unit-run
+          when_to_use: Run the demo unit tests
+          applies_to: {paths: ["src/**"], phases: []}
+          run: [python3, .dev_flow/tools/unit-run.py, "{root}", "--filter={filter}"]
+          regime: contract
+          state: unverified
+    proj/.dev_flow/profile/environment.md: |
+      ## tools
+
+      - `runtime` — demo-runtime 1.0 · source: observed · state: present
+      - `builder` — demo-make 4.4 · source: observed · state: exercised
+    proj-open/.dev_flow/profile/user.md: |
+      ## language
+
+      > **Consent:** granted — asked once
+
+      - `chat` — demo-tongue · source: stated · state: confirmed
+    proj-cut/.dev_flow/rules/_index.yaml: |
+      categories:
+        - category: style
+          file: style.md
+          rules:
+            - name: [NoBareExcept
+    proj-bare/README.md: |
+      # Demo
+    up/docs/файл.md: |
+      # Файл
+    hooksrc/reference-transaction: |
+      #!/bin/sh
+      echo ran >> "$(dirname "$0")/../../hook-ran.txt"
+    proj-edge/docs/_framework.md: |
+      # Framework
+    proj-edge/docs/x.md: |
+      # Not a task
+      > **Status:** `leaked`
+    proj-edge/secret.md: |
+      ---
+      skill: Secret
+      freshness: {state: leaked, written_against: outside}
+      ---
+      # Secret
+    proj-edge/.dev_flow/outside/_index.yaml: |
+      domain: outside
+      skills:
+        - {file: leak.md, skill: Leak, topics: [leak]}
+    proj-edge/.dev_flow/rules/_index.yaml: |
+      categories:
+        - category: style
+          file: style.md
+          rules:
+            - {name: Terse, severity: must, summary: "Keep it short ·"}
+            - {name: Plain, severity: should, summary: "Use plain words;"}
+    proj-edge/.dev_flow/skills/_index.yaml: |
+      domains:
+        - {path: kb/, description: Demo notes, topics: [notes]}
+        - {path: "c:ops/", description: Demo operations, topics: [ops]}
+        - {path: ../outside/, description: A domain outside the skills directory, topics: [leak]}
+    proj-edge/.dev_flow/skills/c:ops/_index.yaml: |
+      domain: ops
+      skills:
+        - {file: run.md, skill: DemoOps, topics: [ops]}
+    proj-edge/.dev_flow/skills/c:ops/run.md: |
+      # Run
+    proj-edge/.dev_flow/skills/kb/_index.yaml: |
+      domain: kb
+      skills:
+        - {file: notes.md, skill: DemoNotes, topics: [notes], applies_to: {phases: [fix]}}
+        - {file: ../../../secret.md, skill: Secret, topics: [leak], applies_to: {phases: [fix]}}
+    proj-edge/.dev_flow/skills/kb/notes.md: |
+      ---
+      skill: DemoNotes
+      freshness: {state: current, written_against: "demo-api 3.1; docs · v2\nsecond line"}
+      ---
+      # Notes
+    proj-edge/.dev_flow/output_styles.md: |
+      # Output styles
+
+      ## Profile: Review chat
+
+      **Applies to:** chat · phases: review
+
+      - Chat language: English, short answers.
+
+      ## Profile: Team docs
+
+      **Applies to:** documentation
+
+      - Documentation language: English.
+
+      ## Profile: Chat default
+
+      **Applies to:** chat
+
+      - Chat language: Ukrainian.
+
+      ## Profile: Incident chat
+
+      **Applies to:** chat · when: an incident is open
+
+      - Chat language: English.
+  git:
+  - - init
+    - -q
+    - --bare
+    - --template=
+    - -b
+    - main
+    - --object-format=sha1
+    - repo.git
+  - - init
+    - -q
+    - --bare
+    - --template=
+    - -b
+    - main
+    - --object-format=sha1
+    - origin.git
+  - - --git-dir=repo.git
+    - config
+    - core.logAllRefUpdates
+    - 'true'
+  - - --git-dir=repo.git
+    - config
+    - fetch.unpackLimit
+    - '100'
+  - - --git-dir=repo.git
+    - --work-tree=proj
+    - add
+    - -f
+    - .gitignore
+  - - --git-dir=repo.git
+    - --work-tree=proj
+    - commit
+    - -q
+    - -m
+    - base
+  - - --git-dir=repo.git
+    - --work-tree=proj
+    - add
+    - -f
+    - README.md
+    - docs/_glossary.md
+  - - --git-dir=repo.git
+    - --work-tree=proj
+    - commit
+    - -q
+    - -m
+    - upstream work
+  - - --git-dir=repo.git
+    - push
+    - -q
+    - origin.git
+    - main
+  - - --git-dir=repo.git
+    - --work-tree=proj
+    - reset
+    - -q
+    - HEAD~1
+  - - --git-dir=repo.git
+    - --work-tree=proj
+    - add
+    - -f
+    - docs/_index.md
+  - - --git-dir=repo.git
+    - --work-tree=proj
+    - commit
+    - -q
+    - -m
+    - local work
+  - - --git-dir=repo.git
+    - remote
+    - add
+    - origin
+    - /nonexistent/demo.git
+  - - --git-dir=repo.git
+    - config
+    - branch.main.remote
+    - origin
+  - - --git-dir=repo.git
+    - config
+    - branch.main.merge
+    - refs/heads/main
+  - - --git-dir=repo.git
+    - fetch
+    - -q
+    - --no-write-fetch-head
+    - origin.git
+    - +refs/heads/*:refs/remotes/origin/*
+  - - --git-dir=repo.git
+    - config
+    - core.excludesFile
+    - ''
+  - - --git-dir=repo.git
+    - worktree
+    - add
+    - -q
+    - -b
+    - feat
+    - wt
+    - main
+  - - --git-dir=repo.git
+    - config
+    - branch.feat.remote
+    - origin
+  - - --git-dir=repo.git
+    - config
+    - branch.feat.merge
+    - refs/heads/main
+  - - --git-dir=repo.git
+    - config
+    - fetch.prune
+    - 'true'
+  - - --git-dir=repo.git
+    - config
+    - fetch.pruneTags
+    - 'true'
+  - - --git-dir=repo.git
+    - tag
+    - localtag
+    - main
+  - - --git-dir=repo.git
+    - update-ref
+    - refs/remotes/origin/gone
+    - refs/remotes/origin/main
+  - - --git-dir=repo.git
+    - pack-refs
+    - --all
+  - - --git-dir=origin.git
+    - read-tree
+    - main
+  - - --git-dir=origin.git
+    - --work-tree=up
+    - add
+    - -f
+    - docs/файл.md
+  - - --git-dir=origin.git
+    - --work-tree=up
+    - commit
+    - -q
+    - -m
+    - upstream utf-8
+  - - --git-dir=origin.git
+    - tag
+    - -a
+    - -m
+    - release one
+    - v1
+    - main
+  - - --git-dir=origin.git
+    - config
+    - core.excludesFile
+    - ''
+  - - init
+    - -q
+    - --bare
+    - --template=
+    - -b
+    - main
+    - --object-format=sha1
+    - det.git
+  - - --git-dir=det.git
+    - --work-tree=proj-bare
+    - add
+    - -f
+    - README.md
+  - - --git-dir=det.git
+    - --work-tree=proj-bare
+    - commit
+    - -q
+    - -m
+    - one
+  - - --git-dir=det.git
+    - update-ref
+    - --no-deref
+    - HEAD
+    - HEAD
+  - - init
+    - -q
+    - --bare
+    - --template=
+    - -b
+    - main
+    - --object-format=sha1
+    - hook.git
+  - - --git-dir=hook.git
+    - --work-tree=hooksrc
+    - add
+    - -f
+    - reference-transaction
+  - - --git-dir=hook.git
+    - --work-tree=hooksrc
+    - update-index
+    - --chmod=+x
+    - reference-transaction
+  - - --git-dir=hook.git
+    - --work-tree=hooksrc
+    - checkout-index
+    - --prefix=../repo.git/hooks/
+    - reference-transaction
+  - - --git-dir=repo.git
+    - config
+    - hook.marker.event
+    - reference-transaction
+  - - --git-dir=repo.git
+    - config
+    - hook.marker.command
+    - echo ran >> ../config-hook-ran.txt
+  - - --git-dir=repo.git
+    - config
+    - hook.a=b.event
+    - reference-transaction
+  - - --git-dir=repo.git
+    - config
+    - hook.a=b.command
+    - echo ran >> ../eq-hook-ran.txt
