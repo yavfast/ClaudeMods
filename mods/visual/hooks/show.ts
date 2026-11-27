@@ -3,13 +3,13 @@
 // (§01_03); the result text tells the agent what was drawn and what went wrong. [SP_VIS_04_01] A call
 // takes a visualization to `shown` or `failed`; a refusal leaves no record.
 
-import { DRAW_WIDTH, MAX_ALT, MAX_SOURCE_CHARS, MAX_TITLE, VOCAB_VERSION } from './constants'
+import { DRAW_WIDTH, MAX_ALT, MAX_SOURCE_CHARS, MAX_TITLE, SVG_HOST_LIMIT, VOCAB_VERSION } from './constants'
 import { convert, diagramsOf, type Programs } from './converters'
 import { draw, type Drawing } from './draw/draw'
 import { classOf, isNode } from './draw/nodes'
 import { THEME } from './draw/theme'
 import { cutText, isFatal, type VisError } from './errors'
-import { defaultView, id8, type VisRecord } from './model'
+import { defaultView, id8, type View, type VisRecord } from './model'
 import { parse } from './notation/parse'
 import { validate, type TreeNode, type Value } from './notation/validate'
 import { VOCAB_V1 } from './notation/vocab'
@@ -27,11 +27,14 @@ export type ToolContext = {
   aborted(): boolean
 }
 
-/** A call of `show`: its `tool_use_id`, its arguments, and when its input began (phase 7: first chunk). */
-export type ShowCall = { id: string; input: Record<string, unknown>; startedAt?: number }
+/**
+ * A call of `show`: its `tool_use_id`, its arguments, when its input began (the stream's first chunk,
+ * §02_06) and the view the person picked while it was written (§02_14).
+ */
+export type ShowCall = { id: string; input: Record<string, unknown>; startedAt?: number; view?: View }
 
-/** What `show` gave: the result text, the record it saved (none for a refusal), the drawing. */
-export type ShowOutcome = { text: string; record: VisRecord | null; drawing: Drawing | null }
+/** What `show` gave: the result text, the record it saved (none for a refusal), the drawing and its tree. */
+export type ShowOutcome = { text: string; record: VisRecord | null; drawing: Drawing | null; tree: TreeNode | null }
 
 /** [SP_VIS_03_01] The input after its checks, or the refusal. */
 export type ShowInput =
@@ -43,7 +46,7 @@ export type ShowInput =
  * spaces, edges trimmed) and `source` refuse; a too long `title` or `alt` is cut with `limit-exceeded`.
  */
 export function checkShowInput(input: Record<string, unknown>): ShowInput {
-  const rawTitle = typeof input.title === 'string' ? input.title.replace(/\r\n|[\r\n\u2028\u2029]/g, ' ').trim() : ''
+  const rawTitle = typeof input.title === 'string' ? cleanTitle(input.title) : ''
   if (rawTitle === '') return { refusal: toolError('title-missing', 'error', 'title is missing or empty', '/title') }
   const source = input.source
   if (typeof source !== 'string' || source === '') return { refusal: toolError('bad-args', 'error', 'source is missing or empty', '/source') }
@@ -60,6 +63,21 @@ export function checkShowInput(input: Record<string, unknown>): ShowInput {
   const alt = rawAlt === '' ? null : cutText(rawAlt, MAX_ALT)
   if (alt !== null && alt !== rawAlt) problems.push(toolError('limit-exceeded', 'warning', `alt has ${rawAlt.length} characters; cut to ${MAX_ALT}`, '/alt'))
   return { title, source, alt, problems }
+}
+
+/** [SP_VIS_02_01] A title as `show` reads it: newlines become spaces, the edges trimmed (the stream too, §02_06). */
+export function cleanTitle(text: string): string {
+  return text.replace(/\r\n|[\r\n\u2028\u2029]/g, ' ').trim()
+}
+
+/** [SP_VIS_02_01] [SP_VIS_03_02] The warning of a drawing the card and the pane cannot take (SVG_HOST_LIMIT). */
+export function tooLarge(drawing: Drawing): VisError | null {
+  if (drawing.svg.length <= SVG_HOST_LIMIT) return null
+  return {
+    ...toolError('drawing-too-large', 'warning',
+      `the drawing has ${drawing.svg.length} characters, over the limit of ${SVG_HOST_LIMIT} of the card and the pane; they show the text alternative`),
+    source: 'draw',
+  }
 }
 
 /** [SP_VIS_02_01] `<N>`: nodes of the tree whose class is not `part` (a statement used twice counts twice). */
@@ -86,9 +104,10 @@ function runName(id: string): string {
 /**
  * [SP_VIS_02_07] [SP_VIS_02_09] The drawing of a tree: its `Diagram`s through the converters first (the
  * budget counts from `startedAt`), then Draw at DRAW_WIDTH with the theme. Shared by `show` and `export`,
- * so both give the same bytes for the same description.
+ * so both give the same bytes for the same description. `cacheOnly`: a card's restore, which takes the
+ * converted copies from the cache and runs no program (§02_09).
  */
-export async function drawPicture(ctx: ToolContext, folder: Folder, callId: string, tree: TreeNode, startedAt: number): Promise<{ drawing: Drawing; problems: VisError[] }> {
+export async function drawPicture(ctx: ToolContext, folder: Folder, callId: string, tree: TreeNode, startedAt: number, options: { cacheOnly?: boolean } = {}): Promise<{ drawing: Drawing; problems: VisError[] }> {
   const diagrams = diagramsOf(tree)
   const conversion = diagrams.length === 0
     ? { converted: new Map(), problems: [] }
@@ -98,6 +117,7 @@ export async function drawPicture(ctx: ToolContext, folder: Folder, callId: stri
       callId: runName(callId),
       startedAt,
       programs: ctx.programs,
+      cacheOnly: options.cacheOnly,
     })
   const drawing = draw(tree, THEME, DRAW_WIDTH, conversion.converted)
   return { drawing, problems: [...conversion.problems, ...drawing.problems] }
@@ -120,11 +140,22 @@ async function save(ctx: ToolContext, folder: Folder, rec: VisRecord): Promise<V
   }
 }
 
+/**
+ * [SP_VIS_04_01] The codes of a `show` refusal that leaves no record: the input's checks and the hook's
+ * own failure. Any other refusal line belongs to a `failed` record.
+ */
+export const NO_RECORD_CODES: ReadonlySet<string> = new Set(['title-missing', 'bad-args', 'source-too-large', 'internal'])
+
+/** [SP_VIS_02_01] The problem a call that drew nothing reports first: a fatal one, else the first error, else `no-root`. */
+export function fatalOf(problems: readonly VisError[]): VisError {
+  return problems.find(isFatal) ?? problems.find(p => p.severity === 'error') ?? toolError('no-root', 'error', 'nothing to draw')
+}
+
 /** [SP_VIS_02_01] Show(call): the result text, the saved record and the drawing. */
 export async function show(call: ShowCall, ctx: ToolContext): Promise<ShowOutcome> {
   const startedAt = ctx.io.now()
   const input = checkShowInput(call.input)
-  if ('refusal' in input) return { text: refusalLine('drawn', input.refusal), record: null, drawing: null }
+  if ('refusal' in input) return { text: refusalLine('drawn', input.refusal), record: null, drawing: null, tree: null }
 
   const validated = validate(parse(input.source), VOCAB_V1)
   const problems = [...input.problems, ...validated.problems]
@@ -134,6 +165,8 @@ export async function show(call: ShowCall, ctx: ToolContext): Promise<ShowOutcom
     const pictured = await drawPicture(ctx, folder, call.id, validated.tree, startedAt)
     drawing = pictured.drawing
     problems.push(...pictured.problems)
+    const large = tooLarge(drawing)
+    if (large) problems.push(large)
   }
   const createdAt = call.startedAt ?? startedAt
   const rec: VisRecord = {
@@ -144,7 +177,7 @@ export async function show(call: ShowCall, ctx: ToolContext): Promise<ShowOutcom
     stage: drawing ? 'shown' : 'failed',
     errors: problems.filter(p => p.severity === 'error'),
     warnings: problems.filter(p => p.severity === 'warning'),
-    state: defaultView(),
+    state: { ...defaultView(), view: call.view ?? 'picture' },
     vocab: VOCAB_VERSION,
     createdAt,
     updatedAt: Math.max(createdAt, ctx.io.now()),
@@ -152,9 +185,9 @@ export async function show(call: ShowCall, ctx: ToolContext): Promise<ShowOutcom
   const unsaved = await save(ctx, folder, rec)
   const reported = unsaved ? [...problems, unsaved] : problems
   if (!drawing || !validated.tree) {
-    const fatal = reported.find(isFatal) ?? reported.find(p => p.severity === 'error') ?? toolError('no-root', 'error', 'nothing to draw')
-    return { text: fatalText('drawn', fatal, reported), record: rec, drawing: null }
+    const fatal = fatalOf(reported)
+    return { text: fatalText('drawn', fatal, reported), record: rec, drawing: null, tree: null }
   }
   const head = `visual: shown vis:${id8(call.id)} «${rec.title}» — ${componentCount(validated.tree)} components${rec.alt === null ? '; alt generated' : ''}`
-  return { text: [head, ...sections(reported)].join('\n'), record: rec, drawing }
+  return { text: [head, ...sections(reported)].join('\n'), record: rec, drawing, tree: validated.tree }
 }

@@ -9,9 +9,12 @@ import type { VisError } from './errors'
 /** [SP_VIS_04_01] The stage of a visualization. */
 export type Stage = 'writing' | 'shown' | 'failed' | 'interrupted'
 
+/** [SP_VIS_01_01] What a card or the pane shows: the picture or one of the views. */
+export type View = 'picture' | 'source' | 'data'
+
 /** [SP_VIS_01_01] What the card and the pane show, and the values of the controls. */
 export type ViewState = {
-  view: 'picture' | 'source' | 'data'
+  view: View
   /** `<control key>/<field name>` → the value the person typed. */
   values: Record<string, string>
   /** Control key → requests sent from that form or choice. */
@@ -73,7 +76,7 @@ const SEVERITIES: ReadonlySet<string> = new Set(['error', 'warning'])
 
 type Obj = Record<string, unknown>
 
-function isObj(value: unknown): value is Obj {
+export function isObj(value: unknown): value is Obj {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 

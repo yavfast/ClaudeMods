@@ -4,9 +4,10 @@
 
 import { expect, test } from 'claude-code/testing'
 import { GALLERY_MAX, MAX_REPORTED, MAX_SOURCE_CHARS } from '../hooks/constants'
-import { Programs, sha256Hex } from '../hooks/converters'
+import { CACHE_MISS_REASON, Programs, sha256Hex } from '../hooks/converters'
 import { exportPicture, type ExportContext } from '../hooks/export'
 import { withShown } from '../hooks/model'
+import { loadCard } from '../hooks/places/cards'
 import { show } from '../hooks/show'
 import { Chains, type HostIO, openFolder, type ProcResult, type RunOptions } from '../hooks/store'
 import { PROBE, PROBE_RUNS } from './fixtures/probe'
@@ -226,7 +227,7 @@ test('export by ref writes the card\'s drawing byte for byte; outside the root, 
   expect([...host.files.keys()].some(p => p.startsWith('/x') || p === `${ROOT}/x.svg`)).toBe(false)
 })
 
-test('converters: the output is cached and reused, a missing program and a failure leave the source as code, a slow one stops at the budget [SP_VIS_02_09]', async () => {
+test('converters: the output is cached and reused, a card\'s restore takes the cache alone, a missing program and a failure leave the source as code, a slow one stops at the budget [SP_VIS_02_09] [SP_VIS_02_18]', async () => {
   const host = new FakeHost()
   const ctx = contextOf(host)
   host.installed.add('dot').add('d2')
@@ -248,6 +249,13 @@ test('converters: the output is cached and reused, a missing program and a failu
   const failed = await show({ id: 'toolu_0BAD', input: { title: 'T', source: 'root = Diagram("dot", "digraph {")' } }, ctx)
   expect(failed.text.split('\n').slice(1)).toEqual(['errors (1):', '- converter-failed root.Diagram: dot failed: Error: syntax error in line 1'])
   expect(failed.record?.stage).toBe('shown')
+
+  // A card's restore takes the cache alone: the cached copy is drawn, a missing one stays code; no program runs.
+  const runs = host.count('dot')
+  const restored = await loadCard(ctx, 'toolu_0DOT1', {}, false)
+  const uncached = await loadCard(ctx, 'toolu_0BAD', {}, false)
+  expect([restored.picture?.drawing.svg === first.drawing!.svg, uncached.picture?.drawing.svg.includes(`dot needs dot: ${CACHE_MISS_REASON}`), host.count('dot')])
+    .toEqual([true, true, runs])
 
   host.behaviour.d2 = { output: SMALL_SVG, takesMs: 7_000 }
   const startedAt = host.clock

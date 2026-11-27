@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksUi
 domain: claude-code
 topics: [ui.render, surfaces, vscode, terminal, svg, pane, markdown, mermaid, ui.press, simple-browser, local-server, prompt.submit, prompt.fill]
 source: implementation
-updated: 2026-11-26
+updated: 2026-11-27
 kind: procedural
 promotion: candidate
 written_against: Claude Code 2.1.331
@@ -12,7 +12,7 @@ state: current
 
 # Моди Claude Code: поверхні й малювання — VS Code, термінал, панелі, сторінка мода
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 93, 94, 95, 97, 99, 104–107 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 93, 94, 95, 97, 99, 104–107, 116–119 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
 
 ## Applicability Boundary
 
@@ -61,6 +61,18 @@ state: current
 
 <a id="p107"></a>
 107. **Змінна `h` чи `Fragment` у модулі `.tsx` ламає кожен елемент, а хост мовчки малює свій рядок** (2.1.332; мод `visual`, проба розкладки, 2026-11-26). Хост компілює JSX класично, у `h(...)` і `Fragment` (`claude-code.d.ts`, «what JSX compiles against»), тож локальна змінна з такою назвою — тут параметр висоти `h` — затінює фабрику: `TypeError: h is not a function` під час малювання. `tsc` з `jsxFactory: "h"` помилки не дав. За типами «An invalid tree, or a throw while drawn, draws the engine's; `--plugin-dir` is told»: плагін рівня користувача чи керований нічого не чує — у журналі розширення лише `ui.render settled in N ms`, картка — звичайний рядок, панель — порожня. Причину показує `$.ui.mount({ plugin, surface: 'vscode', component, requestId, props })` у `claude plugin test` (тимчасова тека з `hooks/` і тестом): тест падає з текстом винятку чи відмови валідатора. Тож кожне нове дерево перевіряти так до `/reload-plugins`.
+
+<a id="p116"></a>
+116. **Рядок виклику, поки пишеться його вхід: термінал малює, VS Code — ні; вхід приходить пізнім пакетом** (2.1.332, фаза 7 PL_VIS, 2026-11-27; кадри вікна VS Code `.dev_flow/cache/live-test/vis-card/out/vs2/`, термінал під screen — `vc.py`, `out/s1.sc1.*`). Розширення VS Code показує рядок виклику інструмента — і `ui.render` `ToolUse` мода під ним — лише після завершення входу: сім секунд потоку `show` у вікні тільки «Accomplishing…», далі одразу готова картка. Термінал малює рядок від шматка `tool` (`turn.step`), тож картка мода може показувати вхід наживо. Але в терміналі (sonnet) шматки `input` приходять пізнім пакетом: виклик на 15 вузлів — 2,3 с без шматків, потім усе за ~0,6 с; на 40 вузлів — 9,2 с, потім 1,3 с; до пакета картка бачить лише `tool`. Показ «під час запису» в терміналі триває частки секунди; у VS Code його немає.
+
+<a id="p117"></a>
+117. **`ToolUse` без `output`, що не виконується, — не завжди «ще виконується»; Escape до входу відкочує хід** (термінал 2.1.332, фаза 7 PL_VIS, 2026-11-27; `.dev_flow/cache/live-test/vis-card/out/s2.*`, `s6.*`). Після `--resume` сесії, де мод context-editor застосовував правки, рядки викликів, що повернулися зі стиснень, приходять у `ToolUse` з `output: undefined` і `isRunning: false`, а хост не малює під ними рядка результату (у чистій сесії після `--resume` `output` є). Картка, що вважала такий рядок виконуваним, висіла на «малюю» назавжди — стан треба брати з власного запису мода. Escape до першого шматка `input` (після `tool`) хост відкочує: запит повертається в поле вводу, рядка виклику немає, а `turn.complete` приходить — запис «перервано» з порожнім входом мод лишати не повинен.
+
+<a id="p118"></a>
+118. **VS Code: `variant="primary"` як `secondary`; `/reload-plugins` перечитує модуль плагіна з теки; кнопки в терміналі — мишею** (2.1.332, фаза 7 PL_VIS, 2026-11-27). (а) Розширення VS Code малює `Button` з `variant="primary"` так само, як `secondary`, тож вибрану кнопку серед кількох не видно. (б) Розширення VS Code не перезавантажує модуль мода на льоту (пункт 31): сеанс тримає модуль зі свого старту; `/reload-plugins` у чаті перечитує плагін маркетплейсу з теки («`visual@claudemods` re-read from its folder: `mods/visual`»), і старі рядки розмови одразу малюються новим `ui.render`; зміни MCP-сервера — з наступної сесії. (в) У терміналі кнопки рядків розмови не беруть фокус клавіатури, але натискання мишею (послідовність SGR, у пробі — `screen -X stuff`) доходить: `ui.press visual/<id>-view-source in ToolUse from terminal`.
+
+<a id="p119"></a>
+119. **`$.ui.mount` у тесті: `key` лише на `Box`, `Button`, `Markdown`; хук, що питає `$.env.get`, без відповіді пропускається** (`claude-code/testing` 2.1.331, фаза 7 PL_VIS, 2026-11-27; `mods/visual/tests/card.test.tsx`). `TextProps` не має `key`, і `find({ key })` такого `Text` не знаходить; `Svg` і `Code` ключа теж не беруть — роль з ключем ставлять на обгортковий `Box`; `FoundElement.text` у `Box` містить текст вкладених елементів. Тест не відповідає на `$.env.get` («no implementation for env.get»): хук `ui.render`, який кидає через це, хост пропускає і малює свій рядок — читання середовища треба загорнути (`.catch` → «теки немає»). Пам'ять модуля між монтуваннями в одному файлі тестів зберігається: id викликів у тестах — різні.
 
 ## Structural events
 

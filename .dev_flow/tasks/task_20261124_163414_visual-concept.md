@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261124_163414_visual-concept`
 > **Created:** 2026-11-24 16:34
-> **Last updated:** 2026-11-27 11:06
+> **Last updated:** 2026-11-27 16:40
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`
 > **Autonomy:** `checkpoints`
@@ -334,6 +334,37 @@
 
 **Activity:**
 
+### Subtask: implement — PL_VIS, фаза 7
+> Author: `claude-session-a8d9cb89` — Created: 2026-11-27 13:10 — Last updated: 2026-11-27 16:40 — Status: `done`
+
+**Phase start:** ▶ implement:implement · chat uk / docs uk · style formal · rules concurrency (CONC-01, CONC-02), structure (STRUCT-01…04), error-handling (ERR-01), performance (PERF-01…03) для `mods/visual/hooks/` · skills build/run-map, claude-code/plugin-hooks (ui: 93–95, 97, 99, 104–107; api: 98, 100) · tools phase-start — `read-first` (unverified) · stage working
+
+**Goal:** фаза 7 PL_VIS — картка під викликом `show` (`ui.render` `ToolUse`) на `vscode` і `terminal`, показ під час запису (`turn.step` основного агента, потоковий режим перевірки), `interrupted` на `turn.complete`, відновлення картки без запису (§02_11, §02_12, §02_06, §04_01, §02_18).
+
+**Progress:**
+- [x] Уточнення документів: DEC_13 (рішення розробника, «Прокрутка для ширших»), CELL_PX, CARD_MEMORY, `drawing-too-large` у `show`, бюджети (§01_11, §02_01, §04_01, Changelog — `visual.sp.md`); потоковий режим перевірки й потоковий малюнок у рендері (§02_05, §02_06 — `visual.notation.sp.md`); `Box` широкого малюнка (§02_11 — `visual.draw.sp.md`); рядок заголовка, вміст за стадією, ключі, пам'ять карток, вид у `writing`, малюнок з файлу (§02_12, §02_14, §02_18 — `visual.places.sp.md`); план — фаза 7 [IN PROGRESS], нотатка «Старт фази», `cards.ts`, пункт беклогу «Межа роботи розкладки потоків» — до фази 10.
+- [x] Design sign-off — рішення розробника: DEC_13 («Прокрутка для ширших»); погоджено (діалог 2026-11-27: «Так, до коду (Recommended)») 14 рішень агента: потоковий режим перевірки; малює рендер картки, `turn.step` лише записує й кличе `invalidate`; потік понад MAX_SOURCE_CHARS не читається; рядок заголовка; UI_PROBLEMS і для попереджень; CARD_MEMORY; `drawing-too-large` у `show`; `view` під'єднано (і в `writing`), решта кнопок — рядок журналу до фази 8; ключі; `interrupted` пише `turn.complete`; рядки `failed`; `Diagram` у потоці; межа розкладки — до фази 10; запис з файлу — `drawPicture` з кешем. Файли: `hooks/places/{texts,surface,cards}.ts`, `card.tsx`, `hooks/streams.ts`, `notation/validate.ts`, `show.ts`, `constants.ts`, `register.tsx`, `tests/card.test.tsx`, `tests/streams.test.ts`.
+- [x] Код і тести — `validate` з `{ streaming }`; `hooks/places/{texts,surface,cards}.ts`, `card.tsx`; `hooks/streams.ts`; `register.tsx` (`turn.step`, `turn.complete`, `ui.render` `ToolUse`, вид, заглушка решти дій); `show.ts` (`cleanTitle`, `tooLarge`, вид потоку, `tree` у результаті); тести `tests/streams.test.ts` (4), `tests/card.test.tsx` (3, `$.ui.mount` на `vscode` і `terminal`); `claude plugin test mods/visual` — 103 pass, 0 fail; `tsc` 5.6.3 — 0; `validate` — пройдено. Синхронізація: §02_12 (ключ на `Box` навколо `Text`/`Svg`/`Code`), §02_18 (перерваний вхід — як потік; невідома тека — як її немає).
+- [x] Рецензія, раунд 1 (чистий субагент, standard, знімок `53a39f78`) — FAIL: F1 must (перетворювачі на відновленні картки), F2 must (потік не скидався, коли `show` кидає); should/prefer F3, F4, F6, F8–F18 виправлено разом; F5, F7 — у беклог плану (повернення — старт фази 8; правило розробника про першу версію); Q1–Q4 вирішено в документах. Після правок: 103 pass, `tsc` 0, `validate` пройдено.
+- [x] Рецензія, раунд 2 (чистий субагент, standard, delta `53a39f78`→`68259bc6` ∪ F1, F2) — WARNINGS: F1, F2 закрито за приписами; N1 should (рядок UI_FAILED таблиці текстів §02_12), P1 prefer (`drawPicture` — об'єкт параметрів замість голого `true`) — виправлено за приписами; формулювання §04_01 «після переривання файлу не пише» (зауваження поза межами).
+- [x] Рецензія, раунд 3 (confirm, головний контекст): N1 і P1 — за приписами; 103 pass, `tsc` 0, `validate` пройдено — PASS.
+- [ ] Verify — регресія: прогони раунду 3 чинні до виправлень Verify; наживо VS Code (2.1.332, після `/reload-plugins`): картка `shown` (заголовок, SVG, примітка, кнопки), виглядів Source/Data/Picture з записом у файл, відновлення з файлу — так; потоку у VS Code не видно (рядок виклику з'являється лише після входу; §02_06, §05_03 оновлено); термінал (субагент-тестувальник, sonnet, 2.1.332): потік — частково (вхід приходить пізнім пакетом), переривання, три `show` в одному ході, стиснута пара + export за ref, Source/Data мишею — так; відновлення сесії із застосуваннями context-editor — FAIL (картки на `Drawing…`, рядки без `output`), рання Escape — порожній запис `interrupted`. Виправлено: `fileCard` (рядок без `output`, що не виконується, — лише файл запису), `interruptedRecord` → null без `source`; §02_18 (`visual.places.sp.md`), §04_01 (`visual.sp.md`); тест потоків доповнено; 103 pass, `tsc` 0. Повторна перевірка наживо (субагент): відновлення сесії `f8086b42` — усі картки з малюнками (вигляд Data збережено), перерваний — частковий малюнок і UI_INTERRUPTED; рання Escape — нового запису немає — так.
+- [x] Verify — підсумок: регресія 103 pass / 0 fail, `tsc` 0, `validate` пройдено; інтеграція — немає; наживо — VS Code і термінал за §05_03, §05_04 (крім «у VS Code під час запису» — хост не показує рядка до кінця входу).
+- [x] Рецензія, раунд 4 (confirm, головний контекст): виправлення A і B Verify — обмежені (одна гілка `cardState`, `fileCard`, `interruptedRecord` → null), не `must` безпеки; тести, `tsc`, `validate` і повторна перевірка наживо — PASS.
+- [x] План: фаза 7 [DONE], нотатки «Результат», «Відхилення», беклог «Дрібниці Verify фази 7 наживо», Changelog; специфікація — Changelog (Verify фази 7); беклог PL_CTX — «Відновлений термінальний сеанс після застосувань: рядки інструментів і ремонт».
+- [x] Harvest: навичка `plugin-hooks-ui` — пункти 116–119 (рядок виклику під час входу й пізній пакет входу; `ToolUse` без `output` після `--resume` зі стисненнями, Escape до входу; VS Code `primary`, `/reload-plugins`, кнопки терміналу мишею; `$.ui.mount` і `key`, `env.get`), рядки покажчика `plugin-hooks.md`, `_index.yaml`.
+- [x] Погодження коміту — розробник: «Ok» (2026-11-27); коміт без змін `.dev_flow/todos/`, що були до сеансу; push не пропонувався (фази 8–10 [TODO]).
+
+**Next:** фаза 8 PL_VIS — `/dev-flow implement Фаза 8` (на старті — пункти беклогу з поверненням «старт фази 8»)
+
+**Activity:**
+- 16:30 Повторна перевірка наживо A і B — так; тертя субагента: zsh не ділить `$var` на слова (`for i in $id`) — хибне «cannot access»; вікно `screen -X eval 'width -w 160'` не діє на від'єднаний сеанс — потрібен дисплей `screen -x` у pty (`attach.py`); Escape за шаблоном тексту картки ловив старі картки.
+- 16:05 Verify наживо: дві знахідки (відновлення після застосувань context-editor — картки на `Drawing…`; порожній `interrupted` після ранньої Escape) — виправлено; дрібниці (кнопка `primary` у VS Code, «1 components», відмова без `output` після відновлення) — у беклог плану (повернення — старт фази 8). Сеанс VS Code тримав модуль фази 6 до `/reload-plugins` розробника (p31).
+- 15:40 Рецензія, раунд 2 — WARNINGS (N1, P1), раунд 3 confirm — PASS. Тертя рецензента: три `git diff` групою файлів обрізано різаком (довгі рядки документів) — читав з архівів.
+- 15:19 Рецензія, раунд 1 — FAIL (F1, F2 must). Тип хоста: `ToolUse.output` — «undefined while it runs», тож рядок без виходу — UI_DRAWING без читання входу (F6). Тертя рецензента: `git diff` трьох документів (37,6 КБ) збережено осторонь — читав з файлу; два `grep --include=*.ts` без лапок упали в zsh.
+- 2026-11-27 — типи хоста 2.1.331 (HookBudget): бюджет `turn.step` — сума за відповідь, `ui.render` — 10 с на малювання, власний `tool.call` — без бюджету; тому потік малює рендер картки, а не `turn.step` (§02_06).
+- 2026-11-27 — `$.ui.mount` (2.1.331): `key` на `Text` хост відкидає (у `TextProps` його немає), тож ролі з `Text`/`Svg`/`Code` — на `Box`; без відповіді на `env.get` у тесті хук `ui.render` пропускається («no implementation for env.get») — тека сесії, якої не вдалося визначити, тепер причина, а не збій (кандидат у навичку plugin-hooks-ui на harvest).
+
 ## Coordination Notes
 
 ## Blocking Issues
@@ -380,3 +411,6 @@
 | 3 (implement, фаза 5) | робоче дерево після виправлень раунду 2 | — | confirm (головний контекст) | виправлення раунду 2 | PASS | — |
 | 1 (implement, фаза 6) | `b72f5021ea1412c1e67bf72aa2235a84da79c23b` (`8c9cfca`) | standard — нові модулі, контракти інструментів | full | уся зміна (14 файлів) | WARNINGS | F1–F4, F6 should, P1–P4, P9 prefer — виправлено; F5, P5–P7 — беклог; W1 — пункт аудиту безпеки; P8 — відхилено |
 | 2 (implement, фаза 6) | робоче дерево після виправлень раунду 1 | — | confirm (головний контекст) | виправлення раунду 1 | PASS | — |
+| 1 (implement, фаза 7) | `53a39f78b51d35ca3442fe1e1e7c26f36f425384` (`fd0fbc9`) | standard — складна логіка (потоковий режим перевірки, потоки з частотою перемальовування, стани картки, хуки рендера), нові модулі `hooks/places/`, `hooks/streams.ts`; критичність `peripheral` | full | full | FAIL | F1 must, recurrence 1: `loadCard`/`recordPicture` (`places/cards.ts`) через `drawPicture`→`convert` запускають програму перетворювача в `ui.render` на промаху кешу, а §02_09 — відновлення лише з кешу — fix: режим лише кешу в `convert`/`drawPicture` (промах → `{ reason }` без `available`/`run`), з `loadCard` і `recordPicture`, причина — у §02_09. F2 must, recurrence 1: `show` кидає → `.catch` дає `internal`, але `streams.delete` не виконується, картка лишається UI_DRAWING до кінця ходу (§04_01) — fix: `try { … } finally { streams.delete(id); invalidate }`. (should/prefer F3, F4, F6, F8–F18 виправлено разом; F5, F7 — беклог) |
+| 2 (implement, фаза 7) | `68259bc659311a66cdd4fbc627b36565fb0cbdea` (`53a39f78`) | standard — з раунду 1, без підвищення | full (після must F1, F2) | delta ∪ carry-over | WARNINGS | — (F1, F2 закрито; N1 should — рядок UI_FAILED таблиці текстів §02_12, P1 prefer — об'єкт параметрів `drawPicture`; виправлено поза циклом, перевірка — раунд 3 confirm) |
+| 3 (implement, фаза 7) | робоче дерево після виправлень N1, P1 | — | confirm (головний контекст) | виправлення раунду 2 | PASS | — (кожне виправлення — за приписом; 103 pass, `tsc` 0, `validate` пройдено) |

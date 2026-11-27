@@ -74,6 +74,8 @@ type At = {
   stack: readonly string[]
   /** Nesting of the value in this position: the root's value is 1; a reference adds no level. */
   depth: number
+  /** Inside a call of a `diagram` or `chart` component (the streaming mode reads no incomplete statement there). */
+  sealed: boolean
 }
 
 type Ctx = {
@@ -91,6 +93,28 @@ type Ctx = {
   /** Whether a value was cut past MAX_EXPANDED_VALUES; past MAX_NESTING. Each limit is reported once. */
   cutValues: boolean
   cutDepth: boolean
+  /** [SP_VIS_02_05] The streaming mode: a partial result of the stream, its problems not shown. */
+  streaming: boolean
+}
+
+/** [SP_VIS_02_05] Options of Validate. */
+export type ValidateOptions = {
+  /**
+   * The streaming mode (§02_06): an enum value is accepted as written, no `unresolved-reference`; a
+   * `diagram` or `chart` call of an incomplete statement is left out without an error, and inside such a
+   * call a reference to an incomplete statement is unresolved.
+   */
+  streaming?: boolean
+}
+
+/** [SP_VIS_02_05] Classes the streaming mode draws only from complete statements. */
+function sealedClass(spec: ComponentSpec): boolean {
+  return spec.class === 'diagram' || spec.class === 'chart'
+}
+
+/** [SP_VIS_02_05] True: in the streaming mode, the statement is still being written. */
+function incomplete(ctx: Ctx, name: string): boolean {
+  return ctx.streaming && ctx.byName.get(name)?.complete === false
 }
 
 /**
@@ -99,7 +123,7 @@ type Ctx = {
  * (warning `no-root`); with neither, a fatal `no-root` and no orphans (OpenUI 1.0 §2.3). A `root` that
  * gives no component — after its references, or because validation removed it — is a fatal `no-root`.
  */
-export function validate(program: Program, vocab: Vocabulary): Validated {
+export function validate(program: Program, vocab: Vocabulary, options: ValidateOptions = {}): Validated {
   const problems: VisError[] = [...program.problems]
   if (problems.some(isFatal)) return { tree: null, problems, entry: null, unresolved: [], orphans: [] }
   const byName = new Map<string, Statement>()
@@ -115,6 +139,7 @@ export function validate(program: Program, vocab: Vocabulary): Validated {
     left: MAX_EXPANDED_VALUES,
     cutValues: false,
     cutDepth: false,
+    streaming: options.streaming === true,
   }
   let entry = program.entry
   if (entry === null) {
@@ -130,7 +155,7 @@ export function validate(program: Program, vocab: Vocabulary): Validated {
   const { reached, unresolved } = reach(entry, byName)
   const root = checkRoot(ctx, byName.get(entry)!)
   if (typeof root === 'string') problems.push(validatorError('no-root', 'error', entry, null, null, `nothing to draw: ${root}`, null))
-  for (const [name, statement] of unresolved) {
+  for (const [name, statement] of ctx.streaming ? [] : unresolved) {
     problems.push(validatorError('unresolved-reference', 'warning', statement, null, null, `"${name}" is not defined`, null))
   }
   const orphans = effective.filter(s => !reached.has(s.name)).map(s => s.name)
@@ -221,8 +246,9 @@ function checkRoot(ctx: Ctx, statement: Statement): TreeNode | string {
     return `unknown component "${expr.component}"`
   }
   if (spec.class === 'part') return `${spec.name} is a part of another component, not a root`
+  if (sealedClass(spec) && incomplete(ctx, holder)) return `${spec.name} is still being written`
   ctx.left--
-  return validateCall(ctx, expr, spec, holder, '/', stack, 1) ?? `${spec.name} was removed`
+  return validateCall(ctx, expr, spec, holder, '/', stack, 1, sealedClass(spec)) ?? `${spec.name} was removed`
 }
 
 /**
@@ -241,12 +267,12 @@ function check(ctx: Ctx, expr: Expr, type: TypeSpec, at: At, holder: string): Ch
       return MISSING
     }
     const target = ctx.byName.get(expr.name)
-    if (!target) return MISSING
+    if (!target || (at.sealed && incomplete(ctx, expr.name))) return MISSING
     return check(ctx, target.value, type, { ...at, stack: [...at.stack, expr.name] }, expr.name)
   }
   if (expr.kind === 'null' || expr.kind === 'unsupported') return { kind: 'value', value: null }
   if (expr.kind === 'call') return checkCall(ctx, expr, type, at, holder)
-  const fit = fits(type, expr)
+  const fit = fits(type, expr, ctx.streaming)
   if (!fit) return mismatch(ctx, type, expr, at, holder)
   if (fit.kind !== 'list') return { kind: 'value', value: (expr as { value: string | number | boolean }).value }
   return checkList(ctx, expr as Extract<Expr, { kind: 'list' }>, fit, at, holder)
@@ -260,7 +286,9 @@ function checkCall(ctx: Ctx, call: Extract<Expr, { kind: 'call' }>, type: TypeSp
     return DROPPED
   }
   if (!accepts(type, spec)) return mismatch(ctx, type, call, at, holder)
-  const node = validateCall(ctx, call, spec, holder, at.treePath, at.stack, at.depth)
+  // [SP_VIS_02_05] Streaming: a diagram or chart still being written is left out without an error.
+  if (sealedClass(spec) && incomplete(ctx, holder)) return CUT
+  const node = validateCall(ctx, call, spec, holder, at.treePath, at.stack, at.depth, at.sealed || sealedClass(spec))
   return node ? { kind: 'value', value: node } : DROPPED
 }
 
@@ -341,6 +369,7 @@ function validateCall(
   path: string,
   stack: readonly string[],
   depth: number,
+  sealed: boolean,
 ): TreeNode | null {
   const hint = signatureOf(spec)
   if (call.args.length > spec.args.length) {
@@ -360,7 +389,7 @@ function validateCall(
       if (arg.default !== null) args[arg.name] = arg.default
       continue
     }
-    const r = check(ctx, expr, arg.type, { component: spec, argPath, treePath: join(path, arg.name), stack, depth: depth + 1 }, statement)
+    const r = check(ctx, expr, arg.type, { component: spec, argPath, treePath: join(path, arg.name), stack, depth: depth + 1, sealed }, statement)
     if (r.kind === 'value' && r.value !== null) {
       args[arg.name] = r.value
       continue
@@ -642,8 +671,12 @@ function accepts(type: TypeSpec, spec: ComponentSpec): boolean {
   }
 }
 
-/** The option of a type a literal or a list fits (the first one in a union), or null. */
-function fits(type: TypeSpec, expr: Expr): TypeSpec | null {
+/**
+ * The option of a type a literal or a list fits (the first one in a union), or null. `streaming`: an enum
+ * takes any string as written, since its tail may be unfinished (§02_05); the drawers read an unknown
+ * value as the default.
+ */
+function fits(type: TypeSpec, expr: Expr, streaming: boolean): TypeSpec | null {
   switch (type.kind) {
     case 'string':
       return expr.kind === 'str' ? type : null
@@ -652,12 +685,12 @@ function fits(type: TypeSpec, expr: Expr): TypeSpec | null {
     case 'bool':
       return expr.kind === 'bool' ? type : null
     case 'enum':
-      return expr.kind === 'str' && type.values.includes(expr.value) ? type : null
+      return expr.kind === 'str' && (streaming || type.values.includes(expr.value)) ? type : null
     case 'list':
       return expr.kind === 'list' ? type : null
     case 'union':
       for (const option of type.options) {
-        const fit = fits(option, expr)
+        const fit = fits(option, expr, streaming)
         if (fit) return fit
       }
       return null

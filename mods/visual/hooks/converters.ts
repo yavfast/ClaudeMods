@@ -88,7 +88,12 @@ export type ConvertJob = {
   startedAt: number
   programs: Programs
   budgetMs?: number
+  /** A redraw or a restore (a card's load): the cache only, the program never runs. */
+  cacheOnly?: boolean
 }
+
+/** [SP_VIS_02_09] Why a `Diagram` of a redraw or a restore stays code: its converted copy is not in the cache. */
+export const CACHE_MISS_REASON = 'no converted copy in the cache'
 
 /**
  * [SP_VIS_02_09] Converts every `Diagram` of a call in parallel: the cache first, then the program within
@@ -129,6 +134,7 @@ async function convertOne(io: HostIO, d: DiagramCall, n: number, job: ConvertJob
   const cachePath = `${job.dir}/conv/${hash}.svg`
   const cached = await io.read(cachePath)
   if (cached !== null && svgSize(cached)) return { outcome: { svg: cached }, problem: null }
+  if (job.cacheOnly) return { outcome: { reason: CACHE_MISS_REASON }, problem: null }
 
   if (!(await job.programs.available(program, io))) {
     return { outcome: { reason: 'not installed' }, problem: problem('converter-missing', 'warning', `${program} is not installed; the source is shown as code`) }

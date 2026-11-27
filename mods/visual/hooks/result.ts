@@ -39,9 +39,14 @@ export function sections(problems: readonly VisError[]): string[] {
   return out
 }
 
+/** [SP_VIS_02_01] The head of a refusal line, before `<code>: <message>`; a card reads its tail (§02_18). */
+export function refusalPrefix(verb: 'drawn' | 'exported'): string {
+  return `visual: nothing ${verb} — `
+}
+
 /** [SP_VIS_02_01] A refusal: `visual: nothing <drawn|exported> — <code>: <message>[ — <hint>]`. */
 export function refusalLine(verb: 'drawn' | 'exported', p: VisError): string {
-  return `visual: nothing ${verb} — ${p.code}: ${said(p)}`
+  return `${refusalPrefix(verb)}${p.code}: ${said(p)}`
 }
 
 /** [SP_VIS_02_01] A refusal for a fatal problem, then the sections of the other problems. */
