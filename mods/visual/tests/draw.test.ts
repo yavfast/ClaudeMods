@@ -36,8 +36,7 @@ test('the probe descriptions draw the same SVG twice, a document with numbers of
     expect(a.svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true)
     expect(a.svg.includes(`viewBox="0 0 720 ${a.height}"`)).toBe(true)
     expect(/\d\.\d\d/.test(a.svg) || a.svg.includes('NaN') || a.svg.includes('undefined')).toBe(false)
-    // Flow, Sequence and Tree get their layout in phase 5; chart and form draw without problems now.
-    if (name === 'chart' || name === 'form') expect(a.problems).toEqual([])
+    expect([name, a.problems]).toEqual([name, []])
   }
 })
 

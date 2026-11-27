@@ -65,6 +65,9 @@ export function translate(x: number, y: number, body: string): string {
   return num(x) === '0' && num(y) === '0' ? body : `<g transform="translate(${num(x)},${num(y)})">${body}</g>`
 }
 
+/** [SP_VIS_02_07] The smallest scale of the content; wider still makes the drawing wider. */
+export const MIN_SCALE = 0.6
+
 /** [SP_VIS_02_07] Markup scaled by s (one decimal); no group at scale 1. */
 export function scale(s: number, body: string): string {
   return s === 1 || body === '' ? body : `<g transform="scale(${num(s)})">${body}</g>`

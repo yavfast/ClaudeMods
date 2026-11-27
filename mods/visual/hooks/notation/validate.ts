@@ -405,8 +405,8 @@ function componentChecks(ctx: Ctx, node: TreeNode, spec: ComponentSpec): TreeNod
 }
 
 /**
- * Flow: a string node is `Node(string)`; a list edge is `Edge(first, second[, third as label])`, another
- * length is `type-mismatch`; a repeated node id (`duplicate-node`) keeps the first; an edge end or a
+ * Flow: a string node is `Node(string)`; a list edge is the call `Edge(from, to[, label])` by position
+ * (`shorthand`), another length is `type-mismatch`; a repeated node id (`duplicate-node`) keeps the first; an edge end or a
  * group member that is not a node adds an implicit node (`implicit-node`, DEC_04); a node in two groups
  * stays in the first (`group-overlap`); past MAX_FLOW_EDGES / MAX_FLOW_NODES the first ones in
  * description order stay (`limit-exceeded`). Explicit nulls in these lists draw nothing and are left out.
@@ -440,15 +440,9 @@ function flowChecks(ctx: Ctx, flow: TreeNode, spec: ComponentSpec): TreeNode {
       edges.push(value as TreeNode)
       return
     }
-    const ends = value.filter((v): v is string => typeof v === 'string')
-    if (ends.length !== value.length || (ends.length !== 2 && ends.length !== 3)) {
-      shorthandMismatch(ctx, flow, spec, `/edges/${edgeAt[k]}`, 'an edge shorthand is ["from", "to"] or ["from", "to", "label"]')
-      return
-    }
-    const [from, to, label] = ends as [string, string, string?]
-    const args: Record<string, Value> = { from, to }
-    if (label !== undefined) args.label = label
-    edges.push(partNode(edgeSpec, args, flow, `edges/${edgeAt[k]}`))
+    const args = shorthand(ctx, flow, spec, `/edges/${edgeAt[k]}`, value, ['from', 'to', 'label?'],
+      'an edge shorthand is ["from", "to"] or ["from", "to", "label"]')
+    if (args) edges.push(partNode(edgeSpec, args, flow, `edges/${edgeAt[k]}`))
   })
   if (edges.length > MAX_FLOW_EDGES) {
     warn(ctx, 'limit-exceeded', flow, spec, '/edges', `Flow has ${edges.length} edges; the first ${MAX_FLOW_EDGES} are drawn`)
@@ -508,8 +502,8 @@ function flowChecks(ctx: Ctx, flow: TreeNode, spec: ComponentSpec): TreeNode {
 }
 
 /**
- * Sequence: a repeated participant keeps the first (`duplicate-node`); a list message is
- * `Msg(first, second, third)`, another length is `type-mismatch`; past MAX_SEQ_MESSAGES the first stay;
+ * Sequence: a repeated participant keeps the first (`duplicate-node`); a list message is the call
+ * `Msg(from, to, text)` by position (`shorthand`), another length is `type-mismatch`; past MAX_SEQ_MESSAGES the first stay;
  * a message end that is not a participant adds an implicit participant (`implicit-node`).
  */
 function sequenceChecks(ctx: Ctx, seq: TreeNode, spec: ComponentSpec): TreeNode {
@@ -538,13 +532,9 @@ function sequenceChecks(ctx: Ctx, seq: TreeNode, spec: ComponentSpec): TreeNode 
       messages.push(value as TreeNode)
       return
     }
-    const parts = value.filter((v): v is string => typeof v === 'string')
-    if (parts.length !== value.length || parts.length !== 3) {
-      shorthandMismatch(ctx, seq, spec, `/messages/${messageAt[k]}`, 'a message shorthand is ["from", "to", "text"]')
-      return
-    }
-    const [from, to, text] = parts as [string, string, string]
-    messages.push(partNode(msgSpec, { from, to, text }, seq, `messages/${messageAt[k]}`))
+    const args = shorthand(ctx, seq, spec, `/messages/${messageAt[k]}`, value, ['from', 'to', 'text'],
+      'a message shorthand is ["from", "to", "text"]')
+    if (args) messages.push(partNode(msgSpec, args, seq, `messages/${messageAt[k]}`))
   })
   if (messages.length > MAX_SEQ_MESSAGES) {
     warn(ctx, 'limit-exceeded', seq, spec, '/messages', `Sequence has ${messages.length} messages; the first ${MAX_SEQ_MESSAGES} are drawn`)
@@ -683,8 +673,40 @@ function mismatch(ctx: Ctx, type: TypeSpec, expr: Expr, at: At, holder: string):
   return MISMATCH
 }
 
-function shorthandMismatch(ctx: Ctx, owner: TreeNode, spec: ComponentSpec, path: string, rule: string): void {
-  report(ctx, originOf(ctx, owner), validatorError('type-mismatch', 'error', owner.statement, spec.name, path, `${spec.name}${path}: ${rule}`, signatureOf(spec)))
+/**
+ * [SP_VIS_01_07] [SP_VIS_DEC_12] A shorthand read as its call by position: `names` are the arguments
+ * in order, `?` marks an optional one. The list is positional (`slots<string>`), so an item the
+ * validator did not accept is null in its place, its error already given; the length counts those
+ * places. An empty required position removes the shorthand with `null-required` on it, as a component
+ * removed in a required argument does; an empty optional one is absent. Null: removed.
+ */
+function shorthand(
+  ctx: Ctx,
+  owner: TreeNode,
+  spec: ComponentSpec,
+  path: string,
+  items: readonly Value[],
+  names: readonly string[],
+  rule: string,
+): Record<string, Value> | null {
+  const required = names.filter(name => !name.endsWith('?')).length
+  if (items.length < required || items.length > names.length) {
+    report(ctx, originOf(ctx, owner), validatorError('type-mismatch', 'error', owner.statement, spec.name, path, `${spec.name}${path}: ${rule}`, signatureOf(spec)))
+    return null
+  }
+  const args: Record<string, Value> = {}
+  for (const [i, item] of items.entries()) {
+    const name = names[i]!.replace('?', '')
+    if (typeof item === 'string') {
+      args[name] = item
+      continue
+    }
+    if (names[i]!.endsWith('?')) continue
+    report(ctx, originOf(ctx, owner), validatorError('null-required', 'error', owner.statement, spec.name, path,
+      `${spec.name}${path}: the shorthand has no "${name}" (position ${i + 1}); it is dropped`, signatureOf(spec)))
+    return null
+  }
+  return args
 }
 
 function unknownComponent(ctx: Ctx, call: Extract<Expr, { kind: 'call' }>, holder: string, at: At | null): void {

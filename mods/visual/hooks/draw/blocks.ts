@@ -4,7 +4,7 @@
 
 import { CODE_MAX_LINES, MAX_TABLE_CELLS } from '../constants'
 import type { TreeNode, Value } from '../notation/validate'
-import type { Block, DrawCtx, Drawer } from './draw'
+import type { Block, DrawCtx, Drawer, NodeBox } from './draw'
 import { classOf, listOf, optText, picturedChildren, textOf } from './nodes'
 import { el, num, translate } from './svg'
 import { ellipsize, lineHeight, textLines, textWidth, wrap } from './text'
@@ -47,18 +47,25 @@ function minWidth(node: TreeNode): number {
   return cls === 'diagram' || cls === 'chart' ? 240 : 120
 }
 
+/** The node rectangles of a block moved by (x, y): a parent moves them with the child. */
+function movedNodes(block: Block, x: number, y: number): NodeBox[] {
+  return (block.nodes ?? []).map(n => ({ ...n, x: n.x + x, y: n.y + y }))
+}
+
 /** Blocks one under another with a gap; the width is the widest. */
 function stack(blocks: readonly Block[], gap: number, width: number): Block {
   let y = 0
   let w = width
   let svg = ''
+  const nodes: NodeBox[] = []
   blocks.forEach((b, k) => {
     if (k > 0) y += gap
     svg += translate(0, y, b.svg)
+    nodes.push(...movedNodes(b, 0, y))
     y += b.h
     w = Math.max(w, b.w)
   })
-  return { w, h: y, svg }
+  return { w, h: y, svg, nodes }
 }
 
 /** A text block wrapped at a width. */
@@ -106,7 +113,7 @@ const drawCard: Drawer = (node, width, ctx) => {
   const w = Math.max(width, body.w + 2 * CARD_PADDING)
   const h = body.h + 2 * CARD_PADDING
   const frame = el('rect', { x: 0.5, y: 0.5, width: w - 1, height: h - 1, rx: CARD_RADIUS, fill: t.card, stroke: t.border })
-  return { w, h, svg: frame + translate(CARD_PADDING, CARD_PADDING, body.svg) }
+  return { w, h, svg: frame + translate(CARD_PADDING, CARD_PADDING, body.svg), nodes: movedNodes(body, CARD_PADDING, CARD_PADDING) }
 }
 
 /** [SP_VIS_02_08] Column: children in a column with gap 12. */
@@ -124,14 +131,16 @@ const drawRow: Drawer = (node, width, ctx) => {
   let x = 0
   let h = 0
   let svg = ''
+  const nodes: NodeBox[] = []
   for (const kid of kids) {
     const b = ctx.child(kid, share)
     if (!b) continue
     svg += translate(x, 0, b.svg)
+    nodes.push(...movedNodes(b, x, 0))
     x += Math.max(share, b.w) + ROW_GAP
     h = Math.max(h, b.h)
   }
-  return { w: Math.max(width, x - ROW_GAP), h, svg }
+  return { w: Math.max(width, x - ROW_GAP), h, svg, nodes }
 }
 
 /** [SP_VIS_02_08] Text: wrapped at the width; `muted` in the muted colour, `strong` bold, `warn` in the `warn` tone. */

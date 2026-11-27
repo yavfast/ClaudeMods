@@ -10,7 +10,10 @@ import { BLOCK_DRAWERS, noticeBlock } from './blocks'
 import { CHART_DRAWERS } from './charts'
 import { classOf, isNode, pictured } from './nodes'
 import { READY_DRAWERS } from './ready'
-import { scale, svgDocument } from './svg'
+import { drawFlow } from './flow'
+import { drawSequence } from './sequence'
+import { drawTree } from './tree'
+import { MIN_SCALE, scale, svgDocument } from './svg'
 import { THEME, type Theme } from './theme'
 
 /** [SP_VIS_01_08] A node of a flow on the page: its rectangle in the drawing, `key` = `<Flow path>#<node id>`. */
@@ -32,8 +35,12 @@ export type Drawing = {
   problems: VisError[]
 }
 
-/** A drawn component: its size and its markup from the origin (0, 0). `w` may exceed the width given. */
-export type Block = { w: number; h: number; svg: string }
+/**
+ * A drawn component: its size and its markup from the origin (0, 0). `w` may exceed the width given.
+ * `nodes`: the rectangles of Flow nodes inside it, from the same origin; a parent moves them with the
+ * child, since only the parents know the offsets.
+ */
+export type Block = { w: number; h: number; svg: string; nodes?: readonly NodeBox[] }
 
 /** [SP_VIS_02_09] What a converter gave for one `Diagram`: its SVG, or why there is none. */
 export type DiagramOutcome = { svg: string } | { reason: string }
@@ -54,11 +61,13 @@ export type DrawCtx = {
 /** Draws one component at a width; null removes it (after reporting why). May throw: see `draw-failed`. */
 export type Drawer = (node: TreeNode, width: number, ctx: DrawCtx) => Block | null
 
-/** [SP_VIS_02_07] The smallest scale of the content; wider still makes the drawing wider. */
-export const MIN_SCALE = 0.6
+/** [SP_VIS_02_07] The smallest scale of the content (its home: `svg.ts`, free of import cycles). */
+export { MIN_SCALE }
 
-/** Drawers by component name. Flow, Sequence and Tree come with their layout (PL_VIS phase 5). */
-const DRAWERS: Readonly<Record<string, Drawer>> = { ...BLOCK_DRAWERS, ...CHART_DRAWERS, ...READY_DRAWERS }
+/** Drawers by component name. */
+const DRAWERS: Readonly<Record<string, Drawer>> = {
+  ...BLOCK_DRAWERS, ...CHART_DRAWERS, ...READY_DRAWERS, Flow: drawFlow, Sequence: drawSequence, Tree: drawTree,
+}
 
 /**
  * [SP_VIS_02_07] Draw(tree, theme, width) → Drawing. A component that throws is replaced by a frame
@@ -93,7 +102,10 @@ export function draw(tree: TreeNode, theme: Theme = THEME, width: number = DRAW_
   const w = Math.round(Math.max(width, root.w * s) * 10) / 10
   const h = Math.round(root.h * s * 10) / 10
   const svg = svgDocument(w, h, scale(s, root.svg), { background: theme.background, fontFamily: theme.font.family, fontSize: theme.font.size })
-  return { svg, width: w, height: h, controls, nodes: [], problems }
+  // [SP_VIS_01_08] Node rectangles in the drawing's units: scaled as the content, one decimal.
+  const at = (v: number): number => Math.round(v * s * 10) / 10
+  const nodes = (root.nodes ?? []).map(n => ({ ...n, x: at(n.x), y: at(n.y), w: at(n.w), h: at(n.h) }))
+  return { svg, width: w, height: h, controls, nodes, problems }
 }
 
 /** One component, its failure contained: a throw becomes the `draw failed` frame and `draw-failed`. */

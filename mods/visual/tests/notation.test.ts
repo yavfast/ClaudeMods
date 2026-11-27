@@ -151,15 +151,25 @@ test('a group member outside the nodes adds an implicit node; a node in two grou
   expect(codes(result)).toEqual(['group-overlap:warning', 'implicit-node:warning'])
 })
 
-test('a repeated node or participant keeps the first; a shorthand of another length is a type mismatch', () => {
-  const flow = run('root = Flow(["a", "b", "a"], [["a"], ["a", "b", "x", "y"], ["a", "b", "go"]])')
+test('a repeated node or participant keeps the first; a shorthand is its call by position, no item shifts the others [SP_VIS_05_01] [SP_VIS_DEC_12]', () => {
+  const flow = run('root = Flow(["a", "b", "a"], [["a"], ["a", "b", "x", "y"], ["a", "b", "go"], ["a", 1, "b"], ["a", "b", 2], ["b", null]])')
   expect(ids(child(flow.tree, 'nodes'))).toEqual(['a', 'b'])
-  expect(summary(child(flow.tree, 'edges'))).toEqual([{ type: 'Edge', props: { from: 'a', to: 'b', label: 'go', style: 'solid' } }])
-  expect(flow.problems.map(p => [p.code, p.path])).toEqual([['duplicate-node', '/nodes/2'], ['type-mismatch', '/edges/0'], ['type-mismatch', '/edges/1']])
-  const seq = run('root = Sequence(["A", "B", "A"], [["A", "C", "hi"]])')
+  expect(summary(child(flow.tree, 'edges'))).toEqual([
+    { type: 'Edge', props: { from: 'a', to: 'b', label: 'go', style: 'solid' } },
+    { type: 'Edge', props: { from: 'a', to: 'b', style: 'solid' } },
+  ])
+  expect(flow.problems.map(p => [p.code, p.path])).toEqual([
+    // Item errors come with the arguments, the shorthand's with the component's checks.
+    ['type-mismatch', '/edges/3/1'], ['type-mismatch', '/edges/4/2'],
+    ['duplicate-node', '/nodes/2'], ['type-mismatch', '/edges/0'], ['type-mismatch', '/edges/1'], ['null-required', '/edges/3'], ['null-required', '/edges/5'],
+  ])
+  const seq = run('root = Sequence(["A", "B", "A"], [["A", "C", "hi"], ["A", 1, "B", "hi"], ["A", "B", 3]])')
   expect(child(seq.tree, 'participants')).toEqual(['A', 'B', 'C'])
-  expect(summary(child(seq.tree, 'messages', 0))).toEqual({ type: 'Msg', props: { from: 'A', to: 'C', text: 'hi', kind: 'call' } })
-  expect(codes(seq)).toEqual(['duplicate-node:warning', 'implicit-node:warning'])
+  expect(summary(child(seq.tree, 'messages'))).toEqual([{ type: 'Msg', props: { from: 'A', to: 'C', text: 'hi', kind: 'call' } }])
+  expect(seq.problems.map(p => [p.code, p.path])).toEqual([
+    ['type-mismatch', '/messages/1/1'], ['type-mismatch', '/messages/2/2'],
+    ['duplicate-node', '/participants/2'], ['type-mismatch', '/messages/1'], ['null-required', '/messages/2'], ['implicit-node', '/messages/0'],
+  ])
 })
 
 test('syntax outside the subset is reported once by the parser and read as null', () => {

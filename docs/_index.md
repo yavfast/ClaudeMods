@@ -101,7 +101,7 @@
 | `SP_HELP_01_06`–`01_07`, `SP_HELP_02_09`–`02_12` | [context_helper.batches.sp.md](context_helper.batches.sp.md) |
 | `PL_HELP`, `PL_HELP_P1`–`P9`, `PL_HELP_DEC_01`–`04` | [context_helper.plan.md](context_helper.plan.md) |
 | `C_VIS`, `C_VIS_01`–`C_VIS_04`, `C_VIS_DEC_01`–`11` | [visual.concept.md](visual.concept.md) |
-| `SP_VIS`, `SP_VIS_01`, `SP_VIS_01_01`–`01_04`, `SP_VIS_01_11`, `SP_VIS_02`, `SP_VIS_02_01`–`02_02`, `SP_VIS_03`–`SP_VIS_06`, `SP_VIS_DEC_01`–`11` | [visual.sp.md](visual.sp.md) (парасолька) |
+| `SP_VIS`, `SP_VIS_01`, `SP_VIS_01_01`–`01_04`, `SP_VIS_01_11`, `SP_VIS_02`, `SP_VIS_02_01`–`02_02`, `SP_VIS_03`–`SP_VIS_06`, `SP_VIS_DEC_01`–`12` | [visual.sp.md](visual.sp.md) (парасолька) |
 | `SP_VIS_01_05`–`01_07`, `SP_VIS_02_03`–`02_06` | [visual.notation.sp.md](visual.notation.sp.md) |
 | `SP_VIS_01_08`, `SP_VIS_02_07`–`02_11` | [visual.draw.sp.md](visual.draw.sp.md) |
 | `SP_VIS_01_09`–`01_10`, `SP_VIS_01_12`–`01_13`, `SP_VIS_02_12`–`02_18` | [visual.places.sp.md](visual.places.sp.md) |

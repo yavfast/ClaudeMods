@@ -125,6 +125,8 @@ export type TextStyle = {
   anchor?: 'start' | 'middle' | 'end'
   /** Keep runs of spaces (code). */
   preserve?: boolean
+  /** Distance between lines; default `lineHeight(size)`. */
+  lineHeight?: number
 }
 
 /**
@@ -132,7 +134,7 @@ export type TextStyle = {
  * that lines of one block and blocks of one size stack by `lineHeight`.
  */
 export function textLines(x: number, top: number, lines: readonly string[], style: TextStyle): string {
-  const lh = lineHeight(style.size)
+  const lh = style.lineHeight ?? lineHeight(style.size)
   let out = ''
   lines.forEach((line, k) => {
     const list: Record<string, AttrValue> = {

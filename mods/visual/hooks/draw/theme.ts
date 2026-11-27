@@ -39,6 +39,18 @@ export const THEME: Theme = {
 /** [SP_VIS_01_08] Line height in font sizes. */
 export const LINE_HEIGHT = 1.4
 
+/** [SP_VIS_02_08] The background of a Sequence note. */
+export const NOTE_FILL = '#fff8db'
+
+/** A light fill of a colour: `share` of it over white (`#rrggbb` in and out). */
+export function tint(color: string, share: number): string {
+  const channel = (k: number): string => {
+    const c = parseInt(color.slice(1 + 2 * k, 3 + 2 * k), 16)
+    return Math.round(255 - (255 - c) * share).toString(16).padStart(2, '0')
+  }
+  return `#${channel(0)}${channel(1)}${channel(2)}`
+}
+
 /** A colour of the palette by position, in turn. */
 export function paletteColor(theme: Theme, index: number): string {
   return theme.palette[index % theme.palette.length]!
