@@ -26,9 +26,18 @@ export const MAX_MESSAGE = 200
 /** Codes after which nothing is drawn (§02_01): with severity `error`. */
 export const FATAL_CODES: readonly string[] = ['parse-failed', 'no-root']
 
+/** A text cut to `max` characters with `…`, never inside a surrogate pair. */
+export function cutText(text: string, max: number): string {
+  if (text.length <= max) return text
+  let end = max - 1
+  const last = text.charCodeAt(end - 1)
+  if (last >= 0xd800 && last <= 0xdbff) end--
+  return `${text.slice(0, end)}…`
+}
+
 /** A text cut to MAX_MESSAGE characters, with `…` when cut. */
 export function clip(text: string): string {
-  return text.length <= MAX_MESSAGE ? text : `${text.slice(0, MAX_MESSAGE - 1)}…`
+  return cutText(text, MAX_MESSAGE)
 }
 
 /** True when the error leaves nothing to draw. */

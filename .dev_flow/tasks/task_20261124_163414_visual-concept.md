@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261124_163414_visual-concept`
 > **Created:** 2026-11-24 16:34
-> **Last updated:** 2026-11-27 10:17
+> **Last updated:** 2026-11-27 11:06
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`
 > **Autonomy:** `checkpoints`
@@ -11,11 +11,11 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `implement` — фаза 5 PL_VIS (розкладка `Flow`, `Sequence`, `Tree`, `hooks/draw/`); на старті — пункт беклогу «Позиції скорочень» (SP_VIS_DEC_12) |
+| **Document** | `implement` — фаза 7 PL_VIS (наступна; фазу 6 закомічено) |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
-| **Traceable ID** | `PL_VIS_P5`, `SP_VIS_02_08`, `SP_VIS_DEC_12` |
+| **Traceable ID** | `PL_VIS_P6`, `SP_VIS_01_01`–`01_04`, `SP_VIS_02_01`, `SP_VIS_02_02`, `SP_VIS_02_09`, `SP_VIS_04_01` |
 
 ## Intent
 
@@ -312,6 +312,28 @@
 - 10:44 Рецензія, раунд 1 — FAIL (M1 must). Рішення розробника (діалог): «Не фіксуйся зараз на вторинному функціоналі та обмеженнях. Всі додаткові зауваження додавай у беклог, щоб не затягувати початковий варіант.» і S4/O1/O2 — «На фазу 10»; must закрито зміною контракту (§02_01 називає відкладену межу, пункт беклогу), а не кодом — тому раунд 2 веде чистий субагент. Заміри агента до діалогу: 40 копій послідовності на 200 повідомлень — 0,6 с, потоку 150/400 з короткими ребрами — 1,2 с (межа потрібна лише довгим ребрам). Тертя рецензента: два виводи `git diff` обрізав різак субагента (читав з архіву); для проб довелося самому компілювати знімок у CJS — `claude plugin test` без фільтра.
 - 09:55 Рішення розробника (діалог): скорочення `Flow`/`Sequence` — «Виклик за позиціями (Recommended)» → SP_VIS_DEC_12. Рішення агента: вилучене скорочення дає `null-required` на собі (`/edges/<k>`) — правило батька з §02_05 (компонент, вилучений в обов'язковому аргументі), тож `["a", 1, "b"]` дає дві помилки, як показано в діалозі; довжина рахує порожні позиції.
 
+### Subtask: implement — PL_VIS, фаза 6
+> Author: `claude-session-a8d9cb89` — Created: 2026-11-27 11:06 — Last updated: 2026-11-27 12:23 — Status: `done`
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules concurrency (CONC-01, CONC-02), structure (STRUCT-01…04), error-handling (ERR-01), performance (PERF-01…03) для `mods/visual/hooks/` · skills build/run-map, claude-code/plugin-hooks (api: p14 — межа опису інструмента застаріла: типи 2.1.331 — 4 096 символів; p100 — бюджет 10 с) · tools phase-start — `read-first` (unverified, засіяно v2 / у навичці v3) · stage working
+
+**Goal:** фаза 6 PL_VIS — запис візуалізації й галерея в теці сесії мода, інструменти `show` (`tool.call`) і `export` (`tool.run`, DEC_10), перетворювачі `Diagram` з бюджетом і кешем (§01_01–01_04, §02_01–02_02, §02_09, §04_01 до `shown`/`failed`); тести над фейковими портами `tests/tools.test.ts`.
+
+**Progress:**
+- [x] Уточнення специфікації (рішення агента): §01_03, §01_04, §02_01, §02_02, Changelog (`visual.sp.md`), §02_09 (`visual.draw.sp.md`); план — фаза 6 [IN PROGRESS], нотатка «Старт фази».
+- [x] Design sign-off — рішень розробника немає; погоджено (діалог 2026-11-27: «Так, до коду (Recommended)») 10 рішень агента: відмови як `result`; рядок відмови з підказкою й розділи решти проблем; вхід не рядком, обрізання `title`/`alt` з `limit-exceeded`; `write-failed` як попередження `show`; місце id у галереї; атомарний JSON і `.bad`; порядок перевірок `export`, `.svg` без регістру, пошук `ref`; файли запуску й кеш перетворювачів; заглушку фази 1 знято до фази 7; тека, `mv`, `rm` через `$.process.run`, sha256 — `crypto.subtle`. Файли: `hooks/{model,store,converters,show,export,tools}.ts`, `register.tsx`, `tests/tools.test.ts`.
+- [x] Код: `hooks/model.ts`, `store.ts`, `converters.ts`, `result.ts`, `show.ts`, `export.ts`, `tools.ts`; `register.tsx` — заглушку фази 1 знято, `show` на `tool.call`, `export` на `tool.run`; тести `tests/tools.test.ts` (6). `tsc` 5.6.3 — 0; `claude plugin test mods/visual` — 95 pass, 0 fail (~7 с); `validate` — пройдено. Мутації (зайвий байт в експорті, кеш вимкнено, перевірка кореня вимкнена) тести ловлять. Docs sync: §02_09 і Changelog (`visual.draw.sp.md`, `visual.sp.md`), нотатки плану «Результат»/«Відхилення», пункт беклогу «Експорт опису без малюнка», run map.
+- Permanent tests added: `tests/tools.test.ts` — «show answers by the format of §02_01…» — keep: spec (§02_01 формат результату, §05_02 «Запис ніколи не містить малюнка»); «a refusal leaves no record…» — keep: spec (§02_01 відмови, §05_04 «Опис рівно MAX_SOURCE_CHARS» / «більший»); «a broken file of the session folder goes to .bad…» — keep: spec (§05_04 «Тека сесії пошкоджена», §01_03); «export by ref writes the card's drawing byte for byte…» — keep: spec (§05_01 «За посиланням» keep, «Поза коренем»); «converters: …» — keep: spec (§02_09, без `mmdc` — `converter-missing`); «the handler of show takes under a second…» — keep: spec (Verify фази 6, §02_01 бюджет 10 с); «parallel show calls lose no gallery entry…» — keep: spec (§01_03, §05_04 «Кілька `show` в одному ході»).
+- [x] Рецензія: раунд 1 (чистий субагент, standard) — WARNINGS без `must`: F1–F4, F6, P1–P4, P9 виправлено за приписами (мутації бюджету, ланцюга галереї, незаписаного входу й покинутого виклику тести ловлять); F5, P5–P7 — у беклог плану, W1 — до пункту аудиту безпеки (рішення розробника про першу версію); P8 — відхилено (економія тестів: рідкісні випадки чекають інциденту); раунд 2 (підтвердження, головний контекст) — PASS.
+- [x] Verify: регресія — 96 pass, 0 fail (~8 с); `tsc` 5.6.3 — 0; `claude plugin validate mods/visual` — пройдено; інтеграція — немає; наживо — `unobserved` (дозвіл `export` на `tool.run`, §05_03; виклик `show` новим хостом; справжні `mmdc`/`dot`/`d2`/`plantuml` на машині не встановлено).
+- [x] Harvest: пункт 14 підказок хоста (`plugin-hooks.md`, `plugin-hooks-api.md#p14`) — 4096/16384 замість 2048.
+
+- [x] Погодження коміту («Так, комітимо», 2026-11-27; з `Keep-Test` трейлерами для 7 тестів `tests/tools.test.ts`)
+
+**Next:** — (фазу 6 закомічено; далі — фаза 7 PL_VIS: картка під викликом і показ під час запису (`hooks/places/`); на її старті — пункт беклогу «Межа роботи розкладки потоків»)
+
+**Activity:**
+
 ## Coordination Notes
 
 ## Blocking Issues
@@ -356,3 +378,5 @@
 | 1 (implement, фаза 5) | `e4755efcfa94fe9e09cb91aea02072a337de5a31` (`850da65`) | standard — складна логіка розкладки, нові модулі | full | уся зміна (25 файлів) | FAIL | M1 must, recurrence 1: сумарна робота розкладки потоків без межі (§02_01, PERF-02) — рішення розробника: у беклог, контракт §02_01 називає відкладену межу; S1–S5, P1–P3, O1–O2 — у беклог («Читабельність розкладки потоку»), S3 — §02_08 крок 8 як у коді; приписи — у пунктах беклогу «Межа роботи розкладки потоків» і «Читабельність розкладки потоку» |
 | 2 (implement, фаза 5) | `7cc63406f6f00526f3028984b99e3441e6aa8be6` (`e4755efcfa94fe9e09cb91aea02072a337de5a31`) | standard — повтор після must | full (must у перенесеному) | delta ∪ carry-over (5 файлів, лише документи) | WARNINGS | M1 — перенесено рішенням розробника (§02_01 називає відкладену межу; PERF-02 — відхилення записане); N1–N4 should, 5 prefer — виправлено за приписами |
 | 3 (implement, фаза 5) | робоче дерево після виправлень раунду 2 | — | confirm (головний контекст) | виправлення раунду 2 | PASS | — |
+| 1 (implement, фаза 6) | `b72f5021ea1412c1e67bf72aa2235a84da79c23b` (`8c9cfca`) | standard — нові модулі, контракти інструментів | full | уся зміна (14 файлів) | WARNINGS | F1–F4, F6 should, P1–P4, P9 prefer — виправлено; F5, P5–P7 — беклог; W1 — пункт аудиту безпеки; P8 — відхилено |
+| 2 (implement, фаза 6) | робоче дерево після виправлень раунду 1 | — | confirm (головний контекст) | виправлення раунду 1 | PASS | — |

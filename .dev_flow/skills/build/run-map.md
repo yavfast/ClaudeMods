@@ -3,7 +3,7 @@ skill: RunMap
 domain: build
 topics: [build, test, run, tsc, plugin-test, plugin-validate, fixtures]
 source: task_20261124_163414_visual-concept
-updated: 2026-11-26
+updated: 2026-11-27
 kind: procedural
 promotion: candidate
 written_against: 'Claude Code 2.1.332 (CLI і розширення VS Code OSS), typescript 5.6.3 через npx'
@@ -25,7 +25,7 @@ state: current
 
 | module | check | build | test | full | off | time |
 |--------|-------|-------|------|------|-----|------|
-| `mods/visual` | `npx -y -p typescript@5.6.3 tsc -p <tsconfig>` (тимчасовий, нижче) | — (хост вантажить `.ts`/`.tsx` сам) | `claude plugin test mods/visual` (усі `tests/*.test.ts`; фільтра немає) | `claude plugin validate mods/visual` + test + check | — | check 10 с; test ~4 с (89 тестів, 4 файли; `layout.test.ts` ~0,7 с, з них випадкові потоки ~0,5 с); validate 10 с — 2026-11-27 |
+| `mods/visual` | `npx -y -p typescript@5.6.3 tsc -p <tsconfig>` (тимчасовий, нижче) | — (хост вантажить `.ts`/`.tsx` сам) | `claude plugin test mods/visual` (усі `tests/*.test.ts`; фільтра немає) | `claude plugin validate mods/visual` + test + check | — | check 10 с; test ~8 с (96 тестів, 5 файлів; `layout.test.ts` ~2 с, з них випадкові потоки ~1,5 с; `tools.test.ts` ~0,3 с); validate 10 с — 2026-11-27 |
 
 ## Як
 

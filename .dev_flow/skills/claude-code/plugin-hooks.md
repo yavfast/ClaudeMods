@@ -75,7 +75,7 @@ state: stale
 | 11 | `$.tool.list()` | [plugin-hooks-api.md#p11](plugin-hooks-api.md#p11) |
 | 12 | `.catch` має бюджет ~1 с | [plugin-hooks-api.md#p12](plugin-hooks-api.md#p12) |
 | 13 | `$.session.messages()` повертає весь транскрипт, разом з рядками до межі компактизації | [plugin-hooks-views.md#p13](plugin-hooks-views.md#p13) |
-| 14 | `$.tool.register` обрізає `description` до 2048 символів | [plugin-hooks-api.md#p14](plugin-hooks-api.md#p14) |
+| 14 | Модель читає перші 4096 символів `description` з `$.tool.register` (16384 через ToolSearch; на старих хостах — 2048) | [plugin-hooks-api.md#p14](plugin-hooks-api.md#p14) |
 | 15 | Медіа від вбудованого Read не буває великим | [plugin-hooks-views.md#p15](plugin-hooks-views.md#p15) |
 | 16 | `$.command.run` запускає вбудовані `/resume <id>` і `/clear` | [plugin-hooks-commands.md#p16](plugin-hooks-commands.md#p16) |
 | 17 | Транскрипт сесії — `~/.claude/projects/<cwd з не-буквено-цифровими символами → '-'>/<id>.jsonl`, API для шляху немає. | [plugin-hooks-views.md#p17](plugin-hooks-views.md#p17) |

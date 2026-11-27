@@ -1,0 +1,282 @@
+// [PL_VIS_P6] The tools over a fake host (§02_01, §02_02, §02_09, §01_03, §01_04): the result text, the
+// record and the gallery, refusals, the session folder's broken files, export by reference byte for byte,
+// the converters' cache, missing programs, failures and budget, the handler's own time.
+
+import { expect, test } from 'claude-code/testing'
+import { GALLERY_MAX, MAX_REPORTED, MAX_SOURCE_CHARS } from '../hooks/constants'
+import { Programs, sha256Hex } from '../hooks/converters'
+import { exportPicture, type ExportContext } from '../hooks/export'
+import { withShown } from '../hooks/model'
+import { show } from '../hooks/show'
+import { Chains, type HostIO, openFolder, type ProcResult, type RunOptions } from '../hooks/store'
+import { PROBE, PROBE_RUNS } from './fixtures/probe'
+
+const HOME = '/home/u'
+const DIR = `${HOME}/.claude/visual/sess1`
+const ROOT = '/proj'
+const SMALL_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>'
+
+/** How a fake converter program behaves: its exit, its output file or standard output, its run time. */
+type Behaviour = { exitCode?: number; stdout?: string; stderr?: string; output?: string; takesMs?: number }
+
+/** The host in memory: files by path, a clock, installed programs and their behaviour. */
+class FakeHost implements HostIO {
+  files = new Map<string, string>()
+  clock = 1_000_000
+  installed = new Set<string>()
+  behaviour: Record<string, Behaviour> = {}
+  runs: string[][] = []
+  /** `timeoutMs` of each converter run. */
+  limits: number[] = []
+  debugs: string[] = []
+  /** Time the session folder's mkdir takes. */
+  folderMs = 0
+  /** Writes under this prefix reject. */
+  refuseWrites: string | null = null
+
+  async read(path: string): Promise<string | null> {
+    return this.files.get(path) ?? null
+  }
+
+  async write(path: string, text: string): Promise<void> {
+    if (this.refuseWrites !== null && path.startsWith(this.refuseWrites)) throw new Error(`EACCES: permission denied, open '${path}'`)
+    this.files.set(path, text)
+  }
+
+  async list(dir: string): Promise<string[]> {
+    const prefix = `${dir}/`
+    return [...this.files.keys()].filter(p => p.startsWith(prefix) && !p.slice(prefix.length).includes('/')).map(p => p.slice(prefix.length))
+  }
+
+  async run(argv: readonly string[], options?: RunOptions): Promise<ProcResult> {
+    this.runs.push([...argv])
+    const ok = { exitCode: 0, stdout: '', stderr: '' }
+    const [cmd] = argv
+    if (cmd === 'sh' && argv[2]!.startsWith('umask')) {
+      this.clock += this.folderMs
+      return ok
+    }
+    if (cmd === 'sh' && argv[2]!.startsWith('command -v')) return { ...ok, exitCode: this.installed.has(argv[4]!) ? 0 : 1 }
+    if (cmd === 'mv') {
+      const text = this.files.get(argv[2]!)
+      if (text === undefined) return { exitCode: 1, stdout: '', stderr: 'mv: cannot stat' }
+      this.files.delete(argv[2]!)
+      this.files.set(argv[3]!, text)
+      return ok
+    }
+    if (cmd === 'rm') {
+      for (const p of argv.slice(2)) this.files.delete(p)
+      return ok
+    }
+    const b = this.behaviour[cmd!]
+    if (!b) throw new Error(`cannot start ${cmd}`)
+    const limit = options?.timeoutMs ?? 30_000
+    this.limits.push(limit)
+    this.clock += Math.min(b.takesMs ?? 10, limit)
+    if ((b.takesMs ?? 10) > limit) throw new Error('the command timed out')
+    const o = argv.indexOf('-o')
+    const out = o > 0 ? argv[o + 1] : cmd === 'd2' ? argv[2] : cmd === 'mmdc' ? argv[4] : undefined
+    if (b.output !== undefined && out) this.files.set(out, b.output)
+    return { exitCode: b.exitCode ?? 0, stdout: b.stdout ?? '', stderr: b.stderr ?? '' }
+  }
+
+  now(): number {
+    return this.clock
+  }
+
+  debug(text: string): void {
+    this.debugs.push(text)
+  }
+
+  count(program: string): number {
+    return this.runs.filter(r => r[0] === program).length
+  }
+}
+
+function contextOf(host: FakeHost, aborted = false): ExportContext {
+  const prepared = new Set<string>()
+  let folder: ReturnType<ExportContext['folder']> | null = null
+  return {
+    io: host,
+    folder: () => (folder ??= openFolder(host, HOME, 'sess1', prepared)),
+    programs: new Programs(),
+    chains: new Chains(),
+    aborted: () => aborted,
+    root: async () => ROOT,
+  }
+}
+
+function gallery(host: FakeHost): string[] {
+  const text = host.files.get(`${DIR}/gallery.json`)
+  return text ? (JSON.parse(text) as { order: string[] }).order : []
+}
+
+test('show answers by the format of §02_01, saves a record without a drawing and adds it to the gallery [SP_VIS_02_01] [SP_VIS_05_02]', async () => {
+  const host = new FakeHost()
+  const ctx = contextOf(host)
+  const id = 'toolu_01ABCDEFGHIJ'
+  const out = await show({ id, input: { title: 'A\nsmall  card ', source: 'root = Card("T", [Text("a"), Metric("m", 1)])', alt: 'three parts' } }, ctx)
+  expect(out.text).toBe('visual: shown vis:01ABCDEF «A small  card» — 3 components')
+  const saved = JSON.parse(host.files.get(`${DIR}/vis/${id}.json`)!) as Record<string, unknown>
+  expect(Object.keys(saved).sort()).toEqual(['alt', 'createdAt', 'errors', 'id', 'source', 'stage', 'state', 'title', 'updatedAt', 'vocab', 'warnings'])
+  expect(JSON.stringify(saved).includes('<svg')).toBe(false)
+  expect([saved.stage, saved.alt, saved.vocab]).toEqual(['shown', 'three parts', '1'])
+  expect(gallery(host)).toEqual([id])
+
+  // Over MAX_REPORTED errors: the first ones and `… and <n> more`; a tool's warning has no statement or component.
+  const names = Array.from({ length: MAX_REPORTED + 5 }, (_, i) => `a${i}`)
+  const source = [`root = Column([t, ${names.join(', ')}])`, 't = Text("ok")', ...names.map(n => `${n} = Foo("x")`)].join('\n')
+  const many = await show({ id: 'toolu_02MANY', input: { title: 'x'.repeat(130), source } }, ctx)
+  const lines = many.text.split('\n')
+  expect(lines[0]).toBe(`visual: shown vis:02MANY «${'x'.repeat(119)}…» — 2 components; alt generated`)
+  expect(lines[1]).toBe(`errors (${MAX_REPORTED + 5}):`)
+  expect(lines[2]!.startsWith('- unknown-component a0.Foo: ')).toBe(true)
+  expect(lines[MAX_REPORTED + 2]).toBe('- … and 5 more')
+  expect(lines.slice(MAX_REPORTED + 3)).toEqual(['warnings (1):', '- limit-exceeded /title: title has 130 characters; cut to 120'])
+  expect((JSON.parse(host.files.get(`${DIR}/vis/toolu_02MANY.json`)!) as { errors: unknown[] }).errors.length).toBe(MAX_REPORTED + 5)
+  expect(gallery(host)).toEqual([id, 'toolu_02MANY'])
+})
+
+test('a refusal leaves no record; a fatal description is a failed record outside the gallery; MAX_SOURCE_CHARS is the last size shown [SP_VIS_02_01] [SP_VIS_05_04]', async () => {
+  const host = new FakeHost()
+  const ctx = contextOf(host)
+  const refused = [
+    [{ title: ' \n ', source: 'root = Text("a")' }, 'visual: nothing drawn — title-missing: title is missing or empty'],
+    [{ title: 'T', source: '' }, 'visual: nothing drawn — bad-args: source is missing or empty'],
+    [{ title: 'T', source: 7 }, 'visual: nothing drawn — bad-args: source is missing or empty'],
+    [{ title: 'T', source: 'x'.repeat(MAX_SOURCE_CHARS + 1) },
+      `visual: nothing drawn — source-too-large: source has ${MAX_SOURCE_CHARS + 1} characters, over the limit of ${MAX_SOURCE_CHARS} — split the picture into several visualizations`],
+  ] as const
+  for (const [input, text] of refused) {
+    const out = await show({ id: 'toolu_0REFUSED', input }, ctx)
+    expect([out.text, out.record]).toEqual([text, null])
+  }
+  expect(await host.list(`${DIR}/vis`)).toEqual([])
+
+  const fatal = await show({ id: 'toolu_0FATAL', input: { title: 'T', source: 'hello' } }, ctx)
+  expect(/^visual: nothing drawn — (parse-failed|no-root): /.test(fatal.text)).toBe(true)
+  expect(fatal.record?.stage).toBe('failed')
+  expect(host.files.has(`${DIR}/vis/toolu_0FATAL.json`)).toBe(true)
+  expect(gallery(host)).toEqual([])
+
+  const head = 'root = Text("'
+  const exact = `${head}${'a'.repeat(MAX_SOURCE_CHARS - head.length - 2)}")`
+  expect(exact.length).toBe(MAX_SOURCE_CHARS)
+  const shown = await show({ id: 'toolu_0EXACT', input: { title: 'T', source: exact } }, ctx)
+  expect(shown.record?.stage).toBe('shown')
+  expect(gallery(host)).toEqual(['toolu_0EXACT'])
+
+  // An abandoned call writes neither its record nor the gallery (rule CONC-02).
+  await show({ id: 'toolu_0ABANDONED', input: { title: 'T', source: 'root = Text("a")' } }, contextOf(host, true))
+  expect([host.files.has(`${DIR}/vis/toolu_0ABANDONED.json`), gallery(host)]).toEqual([false, ['toolu_0EXACT']])
+})
+
+test('parallel show calls lose no gallery entry: the gallery is one read-modify-write chain [SP_VIS_01_03] [SP_VIS_05_04]', async () => {
+  const host = new FakeHost()
+  const ctx = contextOf(host)
+  const ids = ['toolu_0P1', 'toolu_0P2', 'toolu_0P3']
+  await Promise.all(ids.map(id => show({ id, input: { title: 'T', source: 'root = Text("a")' } }, ctx)))
+  expect(gallery(host)).toEqual(ids)
+})
+
+test('a broken file of the session folder goes to .bad and a new one is written; the gallery evicts its oldest [SP_VIS_01_04] [SP_VIS_01_03] [SP_VIS_05_04]', async () => {
+  const host = new FakeHost()
+  host.files.set(`${DIR}/gallery.json`, '{broken')
+  await show({ id: 'toolu_0ONE', input: { title: 'T', source: 'root = Text("a")' } }, contextOf(host))
+  expect(host.files.get(`${DIR}/gallery.json.bad`)).toBe('{broken')
+  expect(gallery(host)).toEqual(['toolu_0ONE'])
+  expect([...host.files.keys()].some(p => p.endsWith('.tmp'))).toBe(false)
+
+  const full = Array.from({ length: GALLERY_MAX }, (_, i) => `id${i}`)
+  expect(withShown({ order: full, selected: 'id0' }, 'new')).toEqual({ order: [...full.slice(1), 'new'], selected: null })
+  expect(withShown({ order: ['a', 'b'], selected: 'a' }, 'a')).toEqual({ order: ['a', 'b'], selected: 'a' })
+})
+
+test('export by ref writes the card\'s drawing byte for byte; outside the root, not svg and unknown refs are refused [SP_VIS_02_02] [SP_VIS_05_01]', async () => {
+  const host = new FakeHost()
+  const ctx = contextOf(host)
+  const id = 'toolu_01CHARTxyz'
+  const card = await show({ id, input: { title: 'Chart', source: PROBE.chart! } }, ctx)
+  const svg = card.drawing!.svg
+  const bytes = new TextEncoder().encode(svg).length
+  for (const ref of ['vis:01CHARTx', '01CHARTx', id]) {
+    host.files.delete(`${ROOT}/docs/pic.svg`)
+    const out = await exportPicture({ id: 'toolu_0EXP', input: { path: 'docs/./pic.svg', ref } }, ctx)
+    expect(out.text).toBe(`visual: exported docs/pic.svg (${bytes} bytes)`)
+    expect(host.files.get(`${ROOT}/docs/pic.svg`)).toBe(svg)
+  }
+  const byText = await exportPicture({ id: 'toolu_0EXP', input: { path: `${ROOT}/a/../b.SVG`, source: PROBE.chart! } }, ctx)
+  expect([byText.text, host.files.get(`${ROOT}/b.SVG`)]).toEqual([`visual: exported b.SVG (${bytes} bytes)`, svg])
+
+  const refused = [
+    [{ path: '../x.svg', source: 'root = Text("a")' }, 'visual: nothing exported — path-outside-project: ../x.svg is outside the project root'],
+    [{ path: 'x.png', ref: id }, 'visual: nothing exported — path-not-svg: x.png does not end with .svg'],
+    [{ path: 'x.svg', ref: id, source: 'root = Text("a")' }, 'visual: nothing exported — bad-args: pass exactly one of ref and source'],
+    [{ path: 'x.svg', ref: 'vis:zzzzzzzz' }, 'visual: nothing exported — ref-unknown: no shown visualization vis:zzzzzzzz in this session — latest: vis:01CHARTx'],
+  ] as const
+  for (const [input, text] of refused) {
+    const out = await exportPicture({ id: 'toolu_0EXP', input }, ctx)
+    expect([out.text, out.written]).toEqual([text, null])
+  }
+  await show({ id: 'toolu_0FAILED1', input: { title: 'T', source: 'hello' } }, ctx)
+  const failed = await exportPicture({ id: 'toolu_0EXP', input: { path: 'x.svg', ref: 'toolu_0FAILED1' } }, ctx)
+  expect(failed.text.startsWith('visual: nothing exported — ref-unknown: vis:0FAILED1 was not shown (stage failed)')).toBe(true)
+  // Export makes no record and leaves the gallery as it was.
+  expect([(await host.list(`${DIR}/vis`)).length, gallery(host)]).toEqual([2, [id]])
+  expect([...host.files.keys()].some(p => p.startsWith('/x') || p === `${ROOT}/x.svg`)).toBe(false)
+})
+
+test('converters: the output is cached and reused, a missing program and a failure leave the source as code, a slow one stops at the budget [SP_VIS_02_09]', async () => {
+  const host = new FakeHost()
+  const ctx = contextOf(host)
+  host.installed.add('dot').add('d2')
+  host.behaviour.dot = { output: SMALL_SVG }
+  const dot = 'root = Diagram("dot", "digraph { a -> b }")'
+  const first = await show({ id: 'toolu_0DOT1', input: { title: 'T', source: dot } }, ctx)
+  expect(first.text).toBe('visual: shown vis:0DOT1 «T» — 1 components; alt generated')
+  expect(first.drawing!.svg.includes('data:image/svg+xml;base64,')).toBe(true)
+  expect(host.files.get(`${DIR}/conv/${await sha256Hex('dot\ndigraph { a -> b }')}.svg`)).toBe(SMALL_SVG)
+  expect([...host.files.keys()].filter(p => p.startsWith(`${DIR}/tmp/`))).toEqual([])
+  const again = await show({ id: 'toolu_0DOT2', input: { title: 'T', source: dot } }, ctx)
+  expect([again.drawing!.svg, host.count('dot')]).toEqual([first.drawing!.svg, 1])
+
+  const missing = await show({ id: 'toolu_0MMD', input: { title: 'T', source: 'root = Diagram("mermaid", "graph TD; a-->b")' } }, ctx)
+  expect(missing.text.split('\n').slice(1)).toEqual(['warnings (1):', '- converter-missing root.Diagram: mmdc is not installed; the source is shown as code'])
+  expect(missing.drawing!.svg.includes('mermaid needs mmdc: not installed')).toBe(true)
+
+  host.behaviour.dot = { exitCode: 1, stderr: 'Error: syntax error in line 1\nnear "{"' }
+  const failed = await show({ id: 'toolu_0BAD', input: { title: 'T', source: 'root = Diagram("dot", "digraph {")' } }, ctx)
+  expect(failed.text.split('\n').slice(1)).toEqual(['errors (1):', '- converter-failed root.Diagram: dot failed: Error: syntax error in line 1'])
+  expect(failed.record?.stage).toBe('shown')
+
+  host.behaviour.d2 = { output: SMALL_SVG, takesMs: 7_000 }
+  const startedAt = host.clock
+  const slow = await show({ id: 'toolu_0SLOW', input: { title: 'T', source: 'root = Diagram("d2", "a -> b")' } }, ctx)
+  expect(slow.text.split('\n').slice(1)).toEqual(['warnings (1):', '- converter-timeout root.Diagram: d2 did not finish within 6000 ms; the source is shown as code'])
+  expect(host.clock - startedAt).toBe(6_000)
+  expect([...host.files.keys()].filter(p => p.startsWith(`${DIR}/tmp/`))).toEqual([])
+
+  // The budget counts from the start of the call: 4 s spent on the folder leave 2 s, so a 3 s program times out.
+  const late = new FakeHost()
+  late.installed.add('d2')
+  late.folderMs = 4_000
+  late.behaviour.d2 = { output: SMALL_SVG, takesMs: 3_000 }
+  const lateOut = await show({ id: 'toolu_0LATE', input: { title: 'T', source: 'root = Diagram("d2", "x -> y")' } }, contextOf(late))
+  expect([late.limits, lateOut.text.split('\n')[2]]).toEqual([[2_000], '- converter-timeout root.Diagram: d2 did not finish within 6000 ms; the source is shown as code'])
+
+  // An input file that cannot be written is the converter's failure, not the call's.
+  host.refuseWrites = `${DIR}/tmp/`
+  const unwritable = await show({ id: 'toolu_0NOWRITE', input: { title: 'T', source: 'root = Diagram("dot", "digraph { c -> d }")' } }, ctx)
+  expect(unwritable.record?.stage).toBe('shown')
+  expect(unwritable.text.split('\n')[2]!.startsWith('- converter-failed root.Diagram: dot cannot run: EACCES: permission denied')).toBe(true)
+})
+
+test('the handler of show takes under a second on the largest probe description, with no converter [SP_VIS_02_01]', async () => {
+  const largest = [...Object.values(PROBE), ...Object.values(PROBE_RUNS)].reduce((a, b) => (b.length > a.length ? b : a))
+  const host = new FakeHost()
+  const t0 = performance.now()
+  const out = await show({ id: 'toolu_0LARGEST', input: { title: 'T', source: largest } }, contextOf(host))
+  const ms = performance.now() - t0
+  expect(out.record?.stage).toBe('shown')
+  expect(ms < 1_000).toBe(true)
+})
