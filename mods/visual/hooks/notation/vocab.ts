@@ -11,7 +11,11 @@ export type TypeSpec =
   /** Any component of a class other than `part`. */
   | { kind: 'block' }
   | { kind: 'enum'; values: readonly string[] }
-  | { kind: 'list'; item: TypeSpec }
+  /**
+   * `list<T>`; `slots<T>` sets `slots`: a positional list, whose position pairs with the same position of
+   * another list, so an item the validation does not accept leaves null in its place (§02_05).
+   */
+  | { kind: 'list'; item: TypeSpec; slots?: true }
   /** Components named in the list. */
   | { kind: 'comp'; names: readonly string[] }
   /** Checked in turn; the first match wins. */
@@ -59,15 +63,15 @@ const ARG_NAME = /^[a-z][a-zA-Z]*$/
 const COMPONENT_NAME = /^[A-Z][a-zA-Z0-9_]*$/
 
 /**
- * [SP_VIS_01_07] Vocabulary v1. Signature: `?` optional, `= x` default; the description column is
- * TOOL_TEXT word for word.
+ * [SP_VIS_01_07] Vocabulary v1. Signature: `?` optional, `= x` default, `slots<T>` a positional list; the
+ * description column is TOOL_TEXT word for word.
  */
 export const V1_ROWS: readonly VocabRow[] = [
   ['Card', 'layout', 'title: string, children: list<block>, note?: string', 'framed block with a title; usual root'],
   ['Row', 'layout', 'children: list<block>', 'children side by side'],
   ['Column', 'layout', 'children: list<block>', 'children stacked'],
   ['Text', 'data', 'text: string, tone?: enum(normal|muted|strong|warn) = normal', 'a paragraph'],
-  ['Table', 'data', 'columns: list<string>, rows: list<list<string | number>>', 'table; rows are lists of cells'],
+  ['Table', 'data', 'columns: slots<string>, rows: list<slots<string | number>>', 'table; rows are lists of cells'],
   ['Metric', 'data', 'label: string, value: string | number, delta?: string | number, unit?: string', 'one big number'],
   ['Progress', 'data', 'label: string, value: number, max?: number = 100', 'progress bar'],
   ['Code', 'data', 'source: string, language?: string', 'code block'],
@@ -79,10 +83,10 @@ export const V1_ROWS: readonly VocabRow[] = [
   ['Msg', 'part', 'from: string, to: string, text: string, kind?: enum(call|reply|note) = call', 'a Sequence message; shorthand ["a","b","text"]'],
   ['Tree', 'diagram', 'root: comp<Item>', 'hierarchy'],
   ['Item', 'part', 'label: string, children?: list<comp<Item>>, tone?: enum(normal|active|done|muted|error) = normal', 'a Tree item'],
-  ['BarChart', 'chart', 'labels: list<string>, series: list<comp<Series>>, unit?: string', 'bars per label'],
-  ['LineChart', 'chart', 'labels: list<string>, series: list<comp<Series>>, unit?: string', 'lines over labels'],
-  ['PieChart', 'chart', 'labels: list<string>, values: list<number>', 'shares of a whole'],
-  ['Series', 'part', 'name: string, values: list<number>', 'one data series of a chart'],
+  ['BarChart', 'chart', 'labels: slots<string>, series: list<comp<Series>>, unit?: string', 'bars per label'],
+  ['LineChart', 'chart', 'labels: slots<string>, series: list<comp<Series>>, unit?: string', 'lines over labels'],
+  ['PieChart', 'chart', 'labels: slots<string>, values: slots<number>', 'shares of a whole'],
+  ['Series', 'part', 'name: string, values: slots<number>', 'one data series of a chart'],
   ['Svg', 'ready', 'source: string, alt: string', 'raw SVG, only for a free drawing no other component gives'],
   ['Diagram', 'ready', 'format: enum(mermaid|dot|d2|plantuml), source: string', 'a ready format drawn by an installed program'],
   ['Form', 'control', 'title: string, fields: list<comp<Field|Select>>, submit?: string = "Send"', 'form; its values come back to you as a new request'],
@@ -112,6 +116,7 @@ export function makeVocabulary(version: string, rows: readonly VocabRow[]): Voca
     if (spec.description.length > MAX_DESCRIPTION || spec.description.includes('\n')) throw new Error(`vocabulary: description of ${spec.name}`)
     for (const arg of spec.args) {
       if (!ARG_NAME.test(arg.name)) throw new Error(`vocabulary: bad argument name ${spec.name}.${arg.name}`)
+      if (!slotsOfScalars(arg.type)) throw new Error(`vocabulary: ${spec.name}.${arg.name} has slots of other than string or number`)
     }
     byName.set(spec.name, spec)
   }
@@ -148,6 +153,8 @@ export function parseType(text: string): TypeSpec {
   if (enumMatch) return { kind: 'enum', values: enumMatch[1]!.split('|').map(v => v.trim()) }
   const listMatch = /^list<(.*)>$/.exec(t)
   if (listMatch) return { kind: 'list', item: parseType(listMatch[1]!) }
+  const slotsMatch = /^slots<(.*)>$/.exec(t)
+  if (slotsMatch) return { kind: 'list', item: parseType(slotsMatch[1]!), slots: true }
   const compMatch = /^comp<(.*)>$/.exec(t)
   if (compMatch) return { kind: 'comp', names: compMatch[1]!.split('|').map(v => v.trim()) }
   throw new Error(`vocabulary: unknown type ${t}`)
@@ -170,6 +177,25 @@ export function defaultsOf(spec: ComponentSpec): Record<string, Literal> {
   const out: Record<string, Literal> = {}
   for (const arg of spec.args) if (arg.default !== null) out[arg.name] = arg.default
   return out
+}
+
+/**
+ * [SP_VIS_01_06] True when every `slots<T>` inside the type has `T` of `string`, `number` or their union:
+ * only text and numbers have an empty value.
+ */
+function slotsOfScalars(type: TypeSpec): boolean {
+  switch (type.kind) {
+    case 'list':
+      return type.slots ? isScalar(type.item) : slotsOfScalars(type.item)
+    case 'union':
+      return type.options.every(slotsOfScalars)
+    default:
+      return true
+  }
+}
+
+function isScalar(type: TypeSpec): boolean {
+  return type.kind === 'string' || type.kind === 'number' || (type.kind === 'union' && type.options.every(isScalar))
 }
 
 /** Component names a type refers to by `comp<…>`. */

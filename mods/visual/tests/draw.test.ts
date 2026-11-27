@@ -72,6 +72,8 @@ test('a problem never breaks the drawing: limits, bad values, a removed Svg, a D
     { source: 'root = BarChart(["a", "b"], [Series("s", [-1e308, 1e308])])', problems: [], contains: ['<rect'] },
     { source: 'root = LineChart(["a"], [Series("s", [1.79e308])])', problems: [], contains: ['<circle'] },
     { source: 'root = PieChart(["a", "b", "c"], [1e999, 1, 2])', problems: ['type-mismatch/values/0'], contains: ['b 33.3%', 'c 66.7%'] },
+    // [SP_VIS_DEC_11] A value the validation does not accept is a gap in its place: 3 stays under "c".
+    { source: 'root = PieChart(["a", "b", "c"], [1, "x", 3])', problems: [], contains: ['a 25%', 'c 75%'] },
     { source: 'root = Progress("a", 5, 1e999)', problems: ['type-mismatch/max'], contains: ['5 / 100 (5%)'] },
     { source: 'root = Svg("<svg width=\'1e308\' viewBox=\'0 0 1 10\'/>", "x")', problems: [], contains: ['width="300" height="150"'] },
     // A frame at most 10 × its width high: a huge size stays finite, the picture fits in it whole.

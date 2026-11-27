@@ -113,6 +113,29 @@ test('an explicit null stays in a list and means absent in an optional argument 
   expect(result.problems).toEqual([])
 })
 
+test('an item a positional list does not accept leaves null in its place, with its own error; a plain list leaves it out [SP_VIS_05_01] [SP_VIS_DEC_11]', () => {
+  const result = run([
+    'root = Card("T", [p, t, c])',
+    'p = PieChart(["a", "b", "c", "d"], [1, "x", missing, 3])',
+    't = Table(["k", true, "v", "w"], [["a", [1], Foo(), t], null])',
+    'c = Choices("pick", ["a", 1, "b"])',
+  ].join('\n'))
+  const [pie, table, choices] = child(result.tree, 'children') as TreeNode[]
+  expect(pie!.args).toEqual({ labels: ['a', 'b', 'c', 'd'], values: [1, null, null, 3] })
+  expect(table!.args).toEqual({ columns: ['k', null, 'v', 'w'], rows: [['a', null, null, null], null] })
+  expect(choices!.args.options).toEqual(['a', 'b'])
+  expect(result.problems.map(p => [p.code, p.statement, p.path])).toEqual([
+    ['type-mismatch', 'p', '/values/1'],
+    ['type-mismatch', 't', '/columns/1'],
+    ['type-mismatch', 't', '/rows/0/1'],
+    ['unknown-component', 't', null],
+    ['cycle', 't', '/rows/0/3'],
+    ['type-mismatch', 'c', '/options/1'],
+    ['unresolved-reference', 'p', null],
+  ])
+  expect(result.unresolved).toEqual(['missing'])
+})
+
 test('an edge to an unknown node adds an implicit node with its id as the label [SP_VIS_05_01] [SP_VIS_05_04]', () => {
   const result = run('root = Flow(["a"], [["a", "z"]])')
   expect(ids(child(result.tree, 'nodes'))).toEqual(['a', 'z'])

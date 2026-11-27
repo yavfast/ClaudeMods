@@ -48,13 +48,13 @@ export type Validated = {
 type Checked =
   /** A value (null for an explicit `null` or an unsupported expression). */
   | { kind: 'value'; value: Value }
-  /** An unresolved reference or one that closes a cycle: left out of a list, null in an argument. */
+  /** An unresolved reference or one that closes a cycle: left out of a list (null in a positional one), null in an argument. */
   | { kind: 'missing' }
   /** A component removed; its own error is reported. */
   | { kind: 'dropped' }
   /** The value does not fit the type; `type-mismatch` is reported. */
   | { kind: 'mismatch' }
-  /** Past a limit of the tree (MAX_EXPANDED_VALUES, MAX_NESTING) or `cut` by the parse: left out, its one warning reported. */
+  /** Past a limit of the tree (MAX_EXPANDED_VALUES, MAX_NESTING) or `cut` by the parse: left out of a list (null in a positional one), its one warning reported. */
   | { kind: 'cut' }
 
 const MISSING: Checked = { kind: 'missing' }
@@ -237,7 +237,7 @@ function check(ctx: Ctx, expr: Expr, type: TypeSpec, at: At, holder: string): Ch
   if (expr.kind === 'ref') {
     if (at.stack.includes(expr.name)) {
       report(ctx, expr, validatorError('cycle', 'error', holder, at.component?.name ?? null, at.argPath || null,
-        `reference "${expr.name}" closes a cycle; left out`, hintOf(at.component)))
+        `reference "${expr.name}" closes a cycle; not resolved here`, hintOf(at.component)))
       return MISSING
     }
     const target = ctx.byName.get(expr.name)
@@ -249,7 +249,7 @@ function check(ctx: Ctx, expr: Expr, type: TypeSpec, at: At, holder: string): Ch
   const fit = fits(type, expr)
   if (!fit) return mismatch(ctx, type, expr, at, holder)
   if (fit.kind !== 'list') return { kind: 'value', value: (expr as { value: string | number | boolean }).value }
-  return checkList(ctx, expr as Extract<Expr, { kind: 'list' }>, fit.item, at, holder)
+  return checkList(ctx, expr as Extract<Expr, { kind: 'list' }>, fit, at, holder)
 }
 
 /** A component call in a position: unknown → `unknown-component`; not allowed there → `type-mismatch`. */
@@ -265,24 +265,32 @@ function checkCall(ctx: Ctx, call: Extract<Expr, { kind: 'call' }>, type: TypeSp
 }
 
 /**
- * Items of a list: explicit nulls stay; unresolved, removed, mismatching and cut items are left out.
- * Once MAX_EXPANDED_VALUES cut a value, every later item would be cut too: the list stops there.
+ * [SP_VIS_02_05] Items of a list: explicit nulls stay; unresolved, removed, mismatching and cut items are
+ * left out, and in a positional list (`slots<T>`) leave null, the empty value, in their place, so no
+ * error shifts the positions after it against another list. Once MAX_EXPANDED_VALUES cut a value, every
+ * later item would be cut too: the list stops there, a positional one too.
  */
-function checkList(ctx: Ctx, list: Extract<Expr, { kind: 'list' }>, item: TypeSpec, at: At, holder: string): Checked {
+function checkList(ctx: Ctx, list: Extract<Expr, { kind: 'list' }>, type: Extract<TypeSpec, { kind: 'list' }>, at: At, holder: string): Checked {
   const out: Value[] = []
   const kept: number[] = []
   for (const [index, element] of list.items.entries()) {
-    const r = check(ctx, element, item, {
+    const r = check(ctx, element, type.item, {
       ...at,
       argPath: `${at.argPath}/${index}`,
       treePath: join(at.treePath, String(index)),
       depth: at.depth + 1,
     }, holder)
-    if (r.kind === 'value') {
-      out.push(r.value)
+    if (ctx.cutValues) {
+      if (r.kind === 'value') {
+        out.push(r.value)
+        kept.push(index)
+      }
+      break
+    }
+    if (r.kind === 'value' || type.slots) {
+      out.push(r.kind === 'value' ? r.value : null)
       kept.push(index)
     }
-    if (ctx.cutValues) break
   }
   ctx.indexes.set(out, kept)
   return { kind: 'value', value: out }
@@ -314,7 +322,7 @@ function tooDeep(ctx: Ctx, at: At, holder: string): boolean {
   if (!ctx.cutDepth) {
     ctx.cutDepth = true
     ctx.problems.push(validatorError('limit-exceeded', 'warning', holder, at.component?.name ?? null, at.argPath || null,
-      `lists and calls nested deeper than ${MAX_NESTING} levels (references included) are left out`, hintOf(at.component)))
+      `lists and calls nested deeper than ${MAX_NESTING} levels (references included) are not read`, hintOf(at.component)))
   }
   return true
 }

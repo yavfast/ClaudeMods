@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261124_163414_visual-concept`
 > **Created:** 2026-11-24 16:34
-> **Last updated:** 2026-11-27 08:42
+> **Last updated:** 2026-11-27 09:38
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`
 > **Autonomy:** `checkpoints`
@@ -11,11 +11,11 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `implement` — мод `mods/visual`, план `docs/visual.plan.md` |
+| **Document** | `do` — беклог PL_VIS W14: `docs/visual.notation.sp.md` §02_05, потім мод `mods/visual` |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
-| **Traceable ID** | `PL_VIS_P4` |
+| **Traceable ID** | `SP_VIS_02_05`, `PL_VIS_BACKLOG` (W14) |
 
 ## Intent
 
@@ -263,6 +263,30 @@
 - 15:18 Рецензія, раунд 1 — FAIL: B1 `niceScale` без кінця для `1e999` і значень біля ±1,8e308 (синхронний цикл у майбутньому `tool.call`), B2 порожній графік без рамки «empty» (§02_05). Тертя рецензента: знімок зроблено до правки `Next` у файлі задачі (бриф казав «дерево = знімок»), `dump.sh` пише поза scratchpad, `claude plugin test` без фільтра й тайм-ауту. W14 (поза диффом, §02_05: вилучений елемент списку зсуває позиційні дані `Table`/графіків) — питання розробнику на погодженні коміту.
 - 14:36 Прочитання без окремого питання (стиль formal: поведінку, погоджену розробником, не змінюють): (1) `Flow`, `Sequence`, `Tree` до фази 5 не мають розкладки — `Draw` дає їм рамку `draw failed` (шлях збою §02_07); (2) вид «дані» (§02_10) — похідна альтернатива дерева без `alt` агента, тобто та сама функція; (3) межі таблиці й зведення секторів діють і в альтернативі — текст показує те, що намальовано; (4) рядок таблиці коротший за `columns` — порожні клітинки, довший — зайві відкинуто, без помилки; (5) `Svg` — перевіряється лише корінь (без DOM повний розбір XML дорогий), розмір без одиниць або `px`, інакше `viewBox`, інакше 300 × 150; не збільшується, по центру; (6) «Ряд, довший за labels…» зі «Спільного» графіків діє й для `PieChart.values`; (7) `type-mismatch` малювання — `error`, як у перевірки, крім секторів ≤ 0 («з попередженням»); (8) недійсні для XML 1.0 символи тексту → U+FFFD.
 
+### Subtask: do — беклог PL_VIS W14 (позиційний елемент неправильного типу)
+> Author: `claude-session-a8d9cb89` — Created: 2026-11-27 08:47 — Last updated: 2026-11-27 09:38 — Status: `done`
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules performance (PERF-02, PERF-03) і structure (STRUCT-01) для `mods/visual/hooks/notation/`; PROC-01 для файлів задачі · skills build/run-map (current, 2026-11-27) · tools phase-start — `read-first` (unverified, засіяно v2 / у навичці v3); gate-facts — не засіяно · stage working
+
+**Goal:** розробник (2026-11-27): «Ок. Продовжуй згідно плану» — пункт беклогу PL_VIS W14 перед фазою 5: перевірка вилучає елемент списку неправильного типу, і позиційні дані зсуваються (`PieChart(["a","b","c"], [1, "x", 3])` малює 3 під «b»). Клас зміни — standard (змінено правило відновлення перевірки в описаній області): spec → plan → погодження дизайну → implement → test/review/verify → погодження коміту.
+
+**Progress:**
+- [x] Специфікація: тип `slots<T>` і інваріант (§01_06), словник — `Table`, `BarChart`, `LineChart`, `PieChart`, `Series` (§01_07), відновлення позиційного списку (§02_05), потік (§02_06 п. 5), малювання `null` (§02_08 у `visual.draw.sp.md`), критерій «Перевірка» (§05_01), SP_VIS_DEC_11, Changelog; концепт 3.1 (перевірка, потоковий показ) і Changelog; глосарій — «Позиційний список». Ворота Specification → Plan пройдено.
+- [x] План: нотатка фази 2 «Позиційні списки» з `Verify:`, пункт беклогу W14 вилучено, Changelog. Ворота Plan → Code — пройдено (погодження дизайну — далі).
+- [x] Design sign-off — DEC_11: обсяг «Будь-який неприйнятий (Recommended)», порожнє число «Немає значення (Recommended)», «null сприймати як empty значення відповідного типу»; погоджено (2026-11-27: «Ок. Продовжуй згідно плану») дизайн: `slots<T>` у словнику, `null` на місці неприйнятого елемента, документи spec/plan/concept/glossary, файли `vocab.ts`, `validate.ts`, `tests/notation.test.ts`.
+- [x] Код і тести: `vocab.ts` (`slots<T>`, інваріант `slotsOfScalars`, рядки v1), `validate.ts` (`checkList` — `null` на місці неприйнятого елемента позиційного списку); `tests/notation.test.ts` +1 тест, `tests/draw.test.ts` +1 випадок (`PieChart(["a","b","c"], [1, "x", 3])` → «a 25%», «c 75%»). `tsc` 5.6.3 — 0; `claude plugin test mods/visual` — 84 pass, 0 fail; `validate` — пройдено. На копії без зміни обидва падають. Docs sync: нотатка плану «Результат», run map (84 тести).
+- Permanent tests added (`tests/notation.test.ts`): `an item a positional list does not accept leaves null in its place, with its own error; a plain list leaves it out [SP_VIS_05_01] [SP_VIS_DEC_11]` — keep: spec (§05_01 «Перевірка», DEC_11); випадок `PieChart(["a","b","c"], [1, "x", 3])` доповнює наявний тест `a problem never breaks the drawing…` (`tests/draw.test.ts`), окремої причини не потребує.
+- [x] Рецензія: раунд 1 (чистий субагент, standard) — WARNINGS, S1–S3, P1–P2 і примітка про заголовки таблиці в концепції виправлено за приписами; раунд 2 (підтвердження, головний контекст) — див. Review Rounds.
+- [x] Verify: регресія — 84 pass, 0 fail; `tsc` 5.6.3 — 0 помилок; `claude plugin validate mods/visual` — пройдено; інтеграція — немає; наживо — `unobserved` (модулі під'єднуються до хоста лише у фазі 7).
+- [x] Погодження коміту (з `Keep-Test: spec mods/visual/tests/notation.test.ts::an item a positional list does not accept leaves null in its place, with its own error; a plain list leaves it out [SP_VIS_05_01] [SP_VIS_DEC_11]`).
+
+**Next:** — (W14 закомічено; далі — фаза 5 PL_VIS, на її старті — пункт беклогу «Позиції скорочень `Flow` і `Sequence`»)
+
+**Activity:**
+- 09:20 Рішення розробника (діалог): на питання обсягу — власна відповідь «null сприймати як empty значення відповідного типу»; уточнення — порожнє число «Немає значення (Recommended)», обсяг «Будь-який неприйнятий (Recommended)» → SP_VIS_DEC_11. Рішення агента: позначка `slots<T>` у словнику, а не перелік у перевірці (словник — єдине джерело, §01_07); у дереві порожнє значення — `null` (одне подання для `string | number`); межа MAX_EXPANDED_VALUES зупиняє й позиційний список; малювання не змінюється — `null` уже порожня клітинка й пропуск (фаза 4).
+- 09:32 Рецензія раунду 1 (WARNINGS) знайшла поза зміною наявний дефект: скорочення `Flow` і `Sequence` — звичайний `list<string>`, неприйнятий елемент зсуває позиції (`Flow(["a","b"], [["a", 1, "b"]])` дає ребро a→b, підпис «b» стає ціллю; `Sequence(…, [["A", 1, "B", "hi"]])` → `Msg(A→B,"hi")`). Рішення — за розробником (DEC_11 на скорочення чи пункт беклогу); питання — при погодженні коміту.
+- 09:38 Погодження коміту (діалог): «Так, комітимо»; скорочення `Flow`/`Sequence` — «Пункт беклогу до фази 5 (Recommended)» → беклог PL_VIS (return when: старт фази 5).
+
 ## Coordination Notes
 
 ## Blocking Issues
@@ -302,3 +326,5 @@
 | 2 (implement, фаза 4) | `43d794bd6c9a63abef9f21b8bece22f50abcb1a9` | standard — з раунду 1, без підвищення | full (після must B1, B2) | delta ∪ carry-over | FAIL | B1, B2 закрито. N1 must, recurrence 1: `Svg` з явним `height='1e308'` чи `viewBox='0 0 1 1e308'` дає `height="Infinity"` усього документа (`ready.ts` `imageBlock` → `draw.ts`), `1e30` — понад межу растру; §01_08, §02_07, §05_02 — fix: межа рамки зображення (рішення розробника: ≤ 10 × ширина, `meet`), обидва входи в тест «a problem never breaks the drawing». (W-a should, W-b…W-e prefer — виправлено разом) |
 | 3 (implement, фаза 4) | `d2b28535f1797345c3763f3e7e48b518a5ae5b02` (`43d794bd`) | standard — з раунду 1, без підвищення | full (після must N1) | delta ∪ carry-over | WARNINGS | — (N1, W-a…W-e закрито; W1 should — блок графіка ширшає з віссю, W2–W4 prefer; виправлено поза циклом, перевірка — раунд 4 confirm) |
 | 4 (implement, фаза 4) | робоче дерево після виправлень W1–W4 | — | confirm (головний контекст) | виправлення раунду 3 | PASS | — (кожне виправлення — за приписом; тест падає на мутації без розширення блоку; 83 pass, `tsc` 0, `validate` пройдено) |
+| 1 (do, W14) | `14d7463c015dd622826f69bdc8959e4bd82d9fd2` (`30dd3ad`) | standard | full | уся зміна (13 файлів) | WARNINGS | S1 `_index.md` DEC_11; S2 §02_05 межі дерева vs «Позиційні списки»; S3 причина keep нового тесту; P1 тексти `cycle`/`limit-exceeded`; P2 рядок `active_context.md` |
+| 2 (do, W14) | робоче дерево після виправлень S1–S3, P1–P2 | — | confirm (головний контекст) | виправлення раунду 1 | PASS | — (кожне виправлення — за приписом; примітка рецензента про заголовки таблиці в концепції 3.1 — виправлено; 84 pass, `tsc` 0, `validate` пройдено) |
