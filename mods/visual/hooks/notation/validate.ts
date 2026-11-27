@@ -789,7 +789,8 @@ function describeExpr(expr: Expr): string {
   }
 }
 
-function listOf(value: Value | undefined): Value[] {
+/** The items of a list value; anything else is an empty list. Shared with the drawing (`draw/nodes.ts`). */
+export function listOf(value: Value | undefined): Value[] {
   return Array.isArray(value) ? value : []
 }
 
@@ -798,8 +799,8 @@ function indexesOf(ctx: Ctx, list: Value[]): number[] {
   return ctx.indexes.get(list) ?? list.map((_, k) => k)
 }
 
-/** Path of a part relative to the component that holds it (`/edges/3`). */
-function relative(part: TreeNode, owner: TreeNode): string {
+/** [SP_VIS_01_02] Path of a part relative to the component that holds it (`/edges/3`). Shared with the drawing. */
+export function relative(part: TreeNode, owner: TreeNode): string {
   return owner.path === '/' ? part.path : part.path.slice(owner.path.length)
 }
 

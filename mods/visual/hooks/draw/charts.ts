@@ -1,0 +1,354 @@
+// [SP_VIS_02_08] Charts: the shared scale, axes and legend, BarChart, LineChart, PieChart. The shared
+// readings of the data (series against labels, slices) live here, so the text alternative shows what is
+// drawn; the drawers report their problems, the alternative stays silent.
+
+import { MAX_PIE_SLICES } from '../constants'
+import type { TreeNode } from '../notation/validate'
+import { noticeBlock } from './blocks'
+import type { Block, DrawCtx, Drawer } from './draw'
+import { isInfinite, listOf, nodesOf, numberOf, optText, relativePath, textOf } from './nodes'
+import { el, esc, num } from './svg'
+import { ellipsize, lineHeight, textLines, textWidth } from './text'
+import { paletteColor, type Theme } from './theme'
+
+const AXIS_LEFT = 56
+const AXIS_RIGHT = 24
+const PLOT_HEIGHT = 240
+const SMALL = 12
+const LEGEND_ROW = 18
+const LEGEND_SWATCH = 10
+/** A slanted label is cut to this width, so a long one does not make the chart tall. */
+const SLANT_MAX = 160
+const SLANT = 30
+const BAR_SHARE = 0.8
+const MARKER_RADIUS = 3
+const PIE_RADIUS = 90
+/** Steps of 10^k tried past the first one: two always suffice in the double range, the bound stops an overflow. */
+const SCALE_TRIES = 3
+
+/** A problem a drawer reports for its node; `path` inside the component. */
+export type Issue = { code: string; severity: 'error' | 'warning'; path: string; message: string }
+
+/** One series as drawn: at most as many values as labels; `null`, or no value at a label, is a gap. */
+export type SeriesData = { name: string; values: (number | null)[] }
+
+/** A BarChart or LineChart as drawn. */
+export type ChartData = { labels: string[]; series: SeriesData[]; unit: string | null; issues: Issue[] }
+
+/**
+ * [SP_VIS_02_08] The series of a BarChart or LineChart against its labels: a series longer than the
+ * labels is cut, a shorter one ends in gaps, each with a warning `series-length`. The gaps are not
+ * built: the work is bounded by the values MAX_CHART_POINTS left, not labels × series. A value that is
+ * not finite (`1e999`) is a gap with a warning `type-mismatch`.
+ */
+export function chartOf(node: TreeNode): ChartData {
+  const labels = listOf(node.args.labels).map(textOf)
+  const issues: Issue[] = []
+  const series = nodesOf(node.args.series).map(s => {
+    const name = textOf(s.args.name)
+    const raw = listOf(s.args.values)
+    const path = relativePath(s, node)
+    if (raw.length !== labels.length) {
+      issues.push({
+        code: 'series-length', severity: 'warning', path,
+        message: `series "${name}" has ${raw.length} values for ${labels.length} labels; ${raw.length > labels.length ? 'the extra ones are dropped' : 'the missing ones are gaps'}`,
+      })
+    }
+    const values = raw.slice(0, labels.length).map((v, k) => {
+      if (isInfinite(v)) {
+        issues.push({ code: 'type-mismatch', severity: 'warning', path: `${path}/values/${k}`, message: `series "${name}" value ${k} is not a finite number; drawn as a gap` })
+      }
+      return numberOf(v)
+    })
+    return { name, values }
+  })
+  return { labels, series, unit: optText(node.args.unit), issues }
+}
+
+/** A value axis: from `lo` to `hi` by `step`, with its ticks (`lo + i × step`). */
+export type Scale = { lo: number; hi: number; step: number; ticks: number[] }
+
+/**
+ * [SP_VIS_02_08] The scale from min(0, minimum) to a round maximum: the smallest step of 1, 2 or 5 × 10^k
+ * that gives at most 6 divisions (3 for a scale from 0 to a maximum above 12 and up to 15 × 10^k, where no
+ * such step gives 4–6). No data is 0 to 1. A range whose round ends fall past the double range (values near ±1.8e308)
+ * has no round step: its ends and their middle are the scale. Always returns: the inputs are finite
+ * (`chartOf`), the tries bounded.
+ */
+export function niceScale(min: number, max: number): Scale {
+  const lo0 = Math.min(0, min)
+  let hi0 = Math.max(0, max)
+  if (hi0 === lo0) hi0 = lo0 + 1
+  const range = hi0 - lo0
+  if (Number.isFinite(range)) {
+    const first = Math.floor(Math.log10(range)) - 1
+    for (let k = first; k <= first + SCALE_TRIES; k++) {
+      for (const m of [1, 2, 5]) {
+        const step = m * 10 ** k
+        const lo = Math.floor(lo0 / step + 1e-9) * step
+        const hi = Math.ceil(hi0 / step - 1e-9) * step
+        // A step under the double range (0) or ends past it: the next step.
+        if (step === 0 || !Number.isFinite(lo) || !Number.isFinite(hi)) continue
+        const n = Math.round((hi - lo) / step)
+        if (n <= 6) {
+          const ticks = Array.from({ length: n + 1 }, (_, i) => Number((lo + i * step).toPrecision(12)))
+          return { lo: ticks[0]!, hi: ticks[n]!, step, ticks }
+        }
+      }
+    }
+  }
+  // Halves: neither the middle nor the step leaves the double range.
+  return { lo: lo0, hi: hi0, step: hi0 / 2 - lo0 / 2, ticks: [lo0, lo0 / 2 + hi0 / 2, hi0] }
+}
+
+/** A tick value with as many decimals as its step needs; past 20 decimals, its shortest form (`1e-150`). */
+function tickText(value: number, step: number): string {
+  const decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9))
+  // The ticks carry 12 significant digits (`niceScale`); toFixed takes at most 100 decimals.
+  if (decimals > 20) return String(value)
+  const text = value.toFixed(decimals)
+  return /^-0(\.0+)?$/.test(text) ? text.slice(1) : text
+}
+
+/** The legend: a swatch and a name per series, wrapping into rows. */
+function legend(names: readonly string[], width: number, theme: Theme): Block {
+  let x = 0
+  let row = 0
+  let svg = ''
+  names.forEach((name, j) => {
+    const label = ellipsize(name, width - LEGEND_SWATCH - 6, SMALL)
+    const itemW = LEGEND_SWATCH + 6 + textWidth(label, SMALL) + 16
+    if (x > 0 && x + itemW > width) {
+      x = 0
+      row++
+    }
+    const top = row * LEGEND_ROW
+    svg += el('rect', { x, y: top + (LEGEND_ROW - LEGEND_SWATCH) / 2, width: LEGEND_SWATCH, height: LEGEND_SWATCH, rx: 2, fill: paletteColor(theme, j) })
+    svg += textLines(x + LEGEND_SWATCH + 6, top + (LEGEND_ROW - lineHeight(SMALL)) / 2, [label], { size: SMALL, fill: theme.text })
+    x += itemW
+  })
+  return { w: width, h: (row + 1) * LEGEND_ROW, svg }
+}
+
+/** [SP_VIS_02_08] The values a chart draws: those of every series that are not gaps. None → the `empty` frame. */
+export function drawnValues(data: ChartData): number[] {
+  return data.series.flatMap(s => s.values).filter((v): v is number => v !== null)
+}
+
+/**
+ * [SP_VIS_02_08] The frame shared by BarChart and LineChart: the legend on top when there is more than
+ * one series, the unit as the axis name, the plot 240 high and the rest of W wide after the axes (56 on
+ * the left, wider for a wide tick label; 24 on the right) — at least 1, the block then wider than W —,
+ * the grid and tick labels, the labels under their groups — slanted −30° when one is wider than its
+ * group. `marks` draws the data in the plot.
+ */
+function axes(
+  node: TreeNode,
+  width: number,
+  ctx: DrawCtx,
+  marks: (data: ChartData, x0: number, band: number, yOf: (v: number) => number) => string,
+): Block {
+  const t = ctx.theme
+  const data = chartOf(node)
+  for (const issue of data.issues) ctx.report(node, issue.code, issue.severity, issue.path, issue.message)
+  const values = drawnValues(data)
+  if (values.length === 0) {
+    // [SP_VIS_02_05] Nothing to draw: the `empty` frame. An empty list is the validator's report; values
+    // written yet none drawn (gaps, or all past the labels) are the drawing's.
+    const written = nodesOf(node.args.series).reduce((n, s) => n + listOf(s.args.values).length, 0)
+    if (data.labels.length > 0 && written > 0) ctx.report(node, 'empty', 'warning', '/series', `${node.component} has no value to draw`)
+    return noticeBlock('empty', width, t)
+  }
+  let svg = ''
+  let y = 0
+  if (data.series.length > 1) {
+    const l = legend(data.series.map(s => s.name), width, t)
+    svg += l.svg
+    y += l.h + 8
+  }
+  if (data.unit) {
+    svg += textLines(0, y, [ellipsize(data.unit, width, SMALL)], { size: SMALL, fill: t.muted })
+    y += lineHeight(SMALL) + 4
+  }
+  // Room for the top tick label, centred on the plot's top edge.
+  y += lineHeight(SMALL) / 2
+  const sc = niceScale(Math.min(...values), Math.max(...values))
+  const tickTexts = sc.ticks.map(tick => tickText(tick, sc.step))
+  const top = y
+  // The axis is 56 wide, wider when a tick label needs it (6 between the label and the plot).
+  const x0 = Math.max(AXIS_LEFT, Math.ceil(Math.max(...tickTexts.map(text => textWidth(text, SMALL)))) + 6)
+  const plotW = Math.max(1, width - x0 - AXIS_RIGHT)
+  // Halves keep the difference finite for values near the double range.
+  const yOf = (v: number): number => top + PLOT_HEIGHT - ((v / 2 - sc.lo / 2) / (sc.hi / 2 - sc.lo / 2)) * PLOT_HEIGHT
+  sc.ticks.forEach((tick, i) => {
+    const ty = yOf(tick)
+    svg += el('line', { x1: x0, y1: ty, x2: x0 + plotW, y2: ty, stroke: tick === 0 ? t.muted : t.border })
+    svg += textLines(x0 - 6, ty - lineHeight(SMALL) / 2, [tickTexts[i]!], { size: SMALL, fill: t.muted, anchor: 'end' })
+  })
+  const n = Math.max(1, data.labels.length)
+  const band = plotW / n
+  svg += marks(data, x0, band, yOf)
+  const bottom = top + PLOT_HEIGHT
+  const slant = data.labels.some(label => textWidth(label, SMALL) > band)
+  let labelsH = lineHeight(SMALL) + 6
+  data.labels.forEach((label, i) => {
+    const cx = x0 + (i + 0.5) * band
+    if (!slant) {
+      svg += textLines(cx, bottom + 6, [label], { size: SMALL, fill: t.text, anchor: 'middle' })
+      return
+    }
+    const text = ellipsize(label, SLANT_MAX, SMALL)
+    const ly = bottom + 6 + SMALL * 0.7
+    svg += el('text', { x: cx, y: ly, 'font-size': SMALL, fill: t.text, 'text-anchor': 'end', transform: `rotate(-${SLANT} ${num(cx)} ${num(ly)})` }, esc(text))
+    labelsH = Math.max(labelsH, 6 + SMALL + textWidth(text, SMALL) * Math.sin((SLANT * Math.PI) / 180) + 4)
+  })
+  // A wide axis leaves the plot at least 1: the block grows past W and keeps the plot inside it (§02_07).
+  return { w: Math.max(width, x0 + plotW + AXIS_RIGHT), h: bottom + labelsH, svg }
+}
+
+/** [SP_VIS_02_08] BarChart: bars grouped by label, each 0.8 × the group width / the number of series; negative ones under zero. */
+const drawBarChart: Drawer = (node, width, ctx) =>
+  axes(node, width, ctx, (data, x0, band, yOf) => {
+    const barW = (BAR_SHARE * band) / Math.max(1, data.series.length)
+    const zero = yOf(0)
+    let svg = ''
+    data.series.forEach((s, j) => {
+      s.values.forEach((v, i) => {
+        if (v === null) return
+        const vy = yOf(v)
+        svg += el('rect', { x: x0 + i * band + ((1 - BAR_SHARE) / 2) * band + j * barW, y: Math.min(vy, zero), width: barW, height: Math.abs(zero - vy), fill: paletteColor(ctx.theme, j) })
+      })
+    })
+    return svg
+  })
+
+/** [SP_VIS_02_08] LineChart: lines with markers of radius 3; a gap breaks the line. */
+const drawLineChart: Drawer = (node, width, ctx) =>
+  axes(node, width, ctx, (data, x0, band, yOf) => {
+    let svg = ''
+    data.series.forEach((s, j) => {
+      const color = paletteColor(ctx.theme, j)
+      let d = ''
+      let open = false
+      let markers = ''
+      s.values.forEach((v, i) => {
+        if (v === null) {
+          open = false
+          return
+        }
+        const x = x0 + (i + 0.5) * band
+        const y = yOf(v)
+        d += `${open ? 'L' : 'M'}${num(x)} ${num(y)} `
+        open = true
+        markers += el('circle', { cx: x, cy: y, r: MARKER_RADIUS, fill: color })
+      })
+      if (d !== '') svg += el('path', { d: d.trimEnd(), fill: 'none', stroke: color, 'stroke-width': 2 })
+      svg += markers
+    })
+    return svg
+  })
+
+/** One slice of a PieChart as drawn: `share` of the whole in (0, 1], `percent` to 0.1. */
+export type Slice = { label: string; value: number; share: number; percent: string }
+
+/** A PieChart as drawn. */
+export type PieData = { slices: Slice[]; issues: Issue[] }
+
+/**
+ * [SP_VIS_02_08] The slices of a PieChart in description order: values against labels as for series
+ * (`series-length`); a value ≤ 0 or not finite is left out with a warning `type-mismatch`; past
+ * MAX_PIE_SLICES the smallest merge into `other` at the end (`limit-exceeded`); no slice out of a
+ * written list is `empty` (an empty list is the validator's). Shares are taken against the largest
+ * value, so they stay in the double range; the value of `other`, a plain sum, may not (`Infinity`).
+ */
+export function pieOf(node: TreeNode): PieData {
+  const labels = listOf(node.args.labels).map(textOf)
+  const raw = listOf(node.args.values)
+  const issues: Issue[] = []
+  if (raw.length !== labels.length) {
+    issues.push({
+      code: 'series-length', severity: 'warning', path: '/values',
+      message: `PieChart has ${raw.length} values for ${labels.length} labels; ${raw.length > labels.length ? 'the extra ones are dropped' : 'the missing ones are left out'}`,
+    })
+  }
+  const kept: { label: string; value: number }[] = []
+  labels.forEach((label, k) => {
+    if (isInfinite(raw[k])) {
+      issues.push({ code: 'type-mismatch', severity: 'warning', path: `/values/${k}`, message: `PieChart value of "${label}" is not a finite number; left out` })
+      return
+    }
+    const value = numberOf(raw[k])
+    if (value === null) return
+    if (value <= 0) {
+      issues.push({ code: 'type-mismatch', severity: 'warning', path: `/values/${k}`, message: `PieChart value ${value} of "${label}" is not above 0; left out` })
+      return
+    }
+    kept.push({ label, value })
+  })
+  if (kept.length === 0) {
+    if (raw.length > 0) {
+      const someValue = raw.slice(0, labels.length).some(v => numberOf(v) !== null)
+      issues.push({ code: 'empty', severity: 'warning', path: '/values', message: someValue ? 'PieChart has no value above 0 to draw' : 'PieChart has no slice to draw' })
+    }
+    return { slices: [], issues }
+  }
+  // Each value against the largest one, in (0, 1]: the sums below stay in the double range.
+  const top = kept.reduce((m, s) => Math.max(m, s.value), 0)
+  let parts = kept.map(s => ({ ...s, part: s.value / top }))
+  if (parts.length > MAX_PIE_SLICES) {
+    const order = parts.map((s, k) => ({ s, k })).sort((a, b) => b.s.value - a.s.value || a.k - b.k)
+    const big = new Set(order.slice(0, MAX_PIE_SLICES - 1).map(o => o.k))
+    const rest = parts.filter((_, k) => !big.has(k))
+    issues.push({
+      code: 'limit-exceeded', severity: 'warning', path: '/values',
+      message: `PieChart has ${parts.length} slices; the ${rest.length} smallest are merged into "other"`,
+    })
+    const other = { label: 'other', value: rest.reduce((a, s) => a + s.value, 0), part: rest.reduce((a, s) => a + s.part, 0) }
+    parts = [...parts.filter((_, k) => big.has(k)), other]
+  }
+  const sum = parts.reduce((a, s) => a + s.part, 0)
+  const slices = parts.map(({ label, value, part }) => ({ label, value, share: part / sum, percent: num((part / sum) * 100) }))
+  return { slices, issues }
+}
+
+/** [SP_VIS_02_08] PieChart: slices clockwise from 12 o'clock in description order; labels outside with their percent to 0.1. */
+const drawPieChart: Drawer = (node, width, ctx) => {
+  const t = ctx.theme
+  const pie = pieOf(node)
+  for (const issue of pie.issues) ctx.report(node, issue.code, issue.severity, issue.path, issue.message)
+  const cx = width / 2
+  const cy = PLOT_HEIGHT / 2
+  const r = PIE_RADIUS
+  if (pie.slices.length === 0) return noticeBlock('empty', width, t)
+  const room = Math.max(1, width / 2 - r - 24)
+  let svg = ''
+  let start = -Math.PI / 2
+  pie.slices.forEach((slice, j) => {
+    const angle = slice.share * 2 * Math.PI
+    const end = start + angle
+    const color = paletteColor(t, j)
+    if (pie.slices.length === 1) svg += el('circle', { cx, cy, r, fill: color, stroke: t.background })
+    else {
+      const [x1, y1] = [cx + r * Math.cos(start), cy + r * Math.sin(start)]
+      const [x2, y2] = [cx + r * Math.cos(end), cy + r * Math.sin(end)]
+      const d = `M${num(cx)} ${num(cy)} L${num(x1)} ${num(y1)} A${num(r)} ${num(r)} 0 ${angle > Math.PI ? 1 : 0} 1 ${num(x2)} ${num(y2)} Z`
+      svg += el('path', { d, fill: color, stroke: t.background })
+    }
+    const mid = start + angle / 2
+    const lx = cx + (r + 12) * Math.cos(mid)
+    const ly = cy + (r + 12) * Math.sin(mid)
+    // The percent stays whole; only the name gives way to a narrow room.
+    const percent = ` ${slice.percent}%`
+    const label = ellipsize(slice.label, Math.max(0, room - textWidth(percent, SMALL)), SMALL) + percent
+    svg += textLines(lx, ly - lineHeight(SMALL) / 2, [label], { size: SMALL, fill: t.text, anchor: Math.cos(mid) >= 0 ? 'start' : 'end' })
+    start = end
+  })
+  return { w: width, h: PLOT_HEIGHT, svg }
+}
+
+/** Drawers of the charts. */
+export const CHART_DRAWERS: Readonly<Record<string, Drawer>> = {
+  BarChart: drawBarChart,
+  LineChart: drawLineChart,
+  PieChart: drawPieChart,
+}

@@ -1,0 +1,180 @@
+// [PL_VIS_P4] Drawing (§02_07, §02_08, §02_10, §03_02): determinism of the probe descriptions, problems
+// that never break the drawing, the `draw failed` frame, the text alternative of every class, controls
+// outside the SVG, ready formats as images from data, the chart scale.
+
+import { expect, test } from 'claude-code/testing'
+import { MAX_TABLE_CELLS } from '../hooks/constants'
+import { alternative, textAlternative } from '../hooks/draw/alt'
+import { CHART_DRAWERS, niceScale } from '../hooks/draw/charts'
+import { draw, type DrawCtx, type Drawing } from '../hooks/draw/draw'
+import { base64, svgDataUri } from '../hooks/draw/svg'
+import { THEME } from '../hooks/draw/theme'
+import { parse } from '../hooks/notation/parse'
+import { validate, type TreeNode } from '../hooks/notation/validate'
+import { VOCAB_V1 } from '../hooks/notation/vocab'
+import { PROBE } from './fixtures/probe'
+
+function treeOf(source: string): TreeNode {
+  const { tree, problems } = validate(parse(source), VOCAB_V1)
+  if (!tree) throw new Error(`no tree: ${JSON.stringify(problems)}`)
+  return tree
+}
+
+function drawn(source: string): Drawing {
+  return draw(treeOf(source))
+}
+
+function codes(d: Drawing): string[] {
+  return d.problems.map(p => `${p.code}${p.path ?? ''}`)
+}
+
+test('the probe descriptions draw the same SVG twice, a document with numbers of one decimal [SP_VIS_05_02]', () => {
+  for (const [name, source] of Object.entries(PROBE)) {
+    const a = drawn(source)
+    const b = drawn(source)
+    expect(a.svg).toBe(b.svg)
+    expect(a.svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true)
+    expect(a.svg.includes(`viewBox="0 0 720 ${a.height}"`)).toBe(true)
+    expect(/\d\.\d\d/.test(a.svg) || a.svg.includes('NaN') || a.svg.includes('undefined')).toBe(false)
+    // Flow, Sequence and Tree get their layout in phase 5; chart and form draw without problems now.
+    if (name === 'chart' || name === 'form') expect(a.problems).toEqual([])
+  }
+})
+
+test('a problem never breaks the drawing: limits, bad values, a removed Svg, a Diagram without converter [SP_VIS_05_02] [SP_VIS_03_02]', () => {
+  const cases: { source: string; problems: string[]; contains: string[] }[] = [
+    { source: 'root = Card("t", [Text("a"), Foo("x")])', problems: [], contains: ['>a</text>'] },
+    { source: 'root = Progress("p", 5, 0)', problems: ['type-mismatch/max'], contains: ['5 / 100 (5%)'] },
+    {
+      source: 'root = PieChart(["a","b","c","d","e","f","g","h","i","j"], [1, -1, 3, 4, 5, 6, 7, 8, 9, 10])',
+      problems: ['type-mismatch/values/1', 'limit-exceeded/values'],
+      // Nine slices above 0 (sum 53): the two smallest (1 and 3) merge into "other", 4 of 53.
+      contains: ['other 7.5%'],
+    },
+    { source: 'root = BarChart(["a","b","c"], [Series("s", [1, 2])])', problems: ['series-length/series/0'], contains: ['<rect'] },
+    {
+      source: 'root = Card("t", [Svg("<html/>", "x"), Text("after")])',
+      problems: ['type-mismatch/source'],
+      contains: ['>after</text>'],
+    },
+    { source: 'root = Diagram("mermaid", "graph TD; a-->b")', problems: [], contains: ['mermaid needs mmdc: not converted', 'graph TD; a--&gt;b'] },
+    {
+      source: `root = Table(["n", "v"], [${Array.from({ length: MAX_TABLE_CELLS / 2 + 1 }, (_, k) => `["r${k}", ${k}]`).join(', ')}])`,
+      problems: ['limit-exceeded/rows'],
+      contains: ['… 1 more rows', `>r${MAX_TABLE_CELLS / 2 - 1}</text>`],
+    },
+    // [SP_VIS_02_05] Nothing to draw is the `empty` frame; an empty list is the validator's report.
+    { source: 'root = BarChart([], [Series("s", [1])])', problems: ['series-length/series/0'], contains: ['>empty</text>'] },
+    { source: 'root = LineChart(["a"], [Series("s", [null])])', problems: ['empty/series'], contains: ['>empty</text>'] },
+    { source: 'root = PieChart(["a", "b"], [0, -1])', problems: ['type-mismatch/values/0', 'type-mismatch/values/1', 'empty/values'], contains: ['>empty</text>'] },
+    // Numbers past the double range (`1e999` is Infinity) and near its ends: drawn, never a hang or NaN.
+    { source: 'root = BarChart(["a", "b"], [Series("s", [1e999, 2])])', problems: ['type-mismatch/series/0/values/0'], contains: ['<rect'] },
+    { source: 'root = BarChart(["a", "b"], [Series("s", [-1e308, 1e308])])', problems: [], contains: ['<rect'] },
+    { source: 'root = LineChart(["a"], [Series("s", [1.79e308])])', problems: [], contains: ['<circle'] },
+    { source: 'root = PieChart(["a", "b", "c"], [1e999, 1, 2])', problems: ['type-mismatch/values/0'], contains: ['b 33.3%', 'c 66.7%'] },
+    { source: 'root = Progress("a", 5, 1e999)', problems: ['type-mismatch/max'], contains: ['5 / 100 (5%)'] },
+    { source: 'root = Svg("<svg width=\'1e308\' viewBox=\'0 0 1 10\'/>", "x")', problems: [], contains: ['width="300" height="150"'] },
+    // A frame at most 10 × its width high: a huge size stays finite, the picture fits in it whole.
+    { source: 'root = Svg("<svg width=\'1\' height=\'1e308\'/>", "x")', problems: [], contains: ['width="1" height="10"'] },
+    { source: 'root = Svg("<svg viewBox=\'0 0 1 1e308\'/>", "x")', problems: [], contains: ['width="1" height="10"'] },
+    { source: 'root = LineChart(["a"], [Series("s", [1e-150])])', problems: [], contains: ['>1e-150</text>'] },
+  ]
+  for (const c of cases) {
+    const d = drawn(c.source)
+    expect(d.svg.length > 0).toBe(true)
+    expect(codes(d)).toEqual(c.problems)
+    for (const text of c.contains) expect(d.svg.includes(text)).toBe(true)
+    expect(/NaN|Infinity|undefined/.test(d.svg)).toBe(false)
+  }
+})
+
+test('a component whose drawing throws becomes the frame `draw failed` and `draw-failed`; the rest is drawn [SP_VIS_02_07]', () => {
+  const bogus: TreeNode = { component: 'Bogus', args: {}, statement: 'b', path: '/children/0' }
+  const text: TreeNode = { component: 'Text', args: { text: 'still here', tone: 'normal' }, statement: 'root', path: '/children/1' }
+  const d = draw({ component: 'Card', args: { title: 'T', children: [bogus, text] }, statement: 'root', path: '/' })
+  expect(d.svg.includes('draw failed: Bogus')).toBe(true)
+  expect(d.svg.includes('>still here</text>')).toBe(true)
+  expect(d.problems.map(p => [p.source, p.code, p.severity, p.statement, p.component])).toEqual([['draw', 'draw-failed', 'error', 'b', 'Bogus']])
+})
+
+test('the text alternative of every class follows §02_10; the agent alt replaces it [SP_VIS_05_01]', () => {
+  const source = [
+    'root = Card("Report", [row, table, code, flow, seq, tree, bars, pie, svg, gone, dia, form, pick], "end")',
+    'row = Row([Metric("Applies", 42, "+5", "x"), Progress("Done", 150, 200), Text("plain")])',
+    'table = Table(["Name", "Count"], [["a|b", 1], ["c", 2]])',
+    'code = Code("let x = 1", "ts")',
+    'flow = Flow(["a", Node("b", "Bee", "box", "active"), "c"], [["a", "b", "go"], ["b", "a"]], "right", [Group("G", ["a", "b"])])',
+    'seq = Sequence(["A", "B"], [["A", "B", "hi"], Msg("B", "A", "ok", "reply"), Msg("A", "A", "think", "note")])',
+    'tree = Tree(Item("top", [Item("x"), Item("y", [Item("z")])]))',
+    'bars = BarChart(["Mon", "Tue"], [Series("s1", [1, 2]), Series("s2", [3])], "k")',
+    'pie = PieChart(["p", "q"], [1, 3])',
+    'svg = Svg("<svg width=\'10\' height=\'10\'/>", "a dot")',
+    'gone = Svg("<html/>", "removed, so not in the text")',
+    'dia = Diagram("dot", "digraph { a -> b }")',
+    'form = Form("Send", [Field("comment", "Comment"), Select("pick", "Pick", ["x", "y"])])',
+    'pick = Choices("c", ["A", "B", "C"])',
+  ].join('\n')
+  const tree = treeOf(source)
+  const expected = [
+    '**Report**',
+    'Applies: 42 x (+5)',
+    'Done: 150/200 (75%)',
+    'plain',
+    '| Name | Count |\n| --- | --- |\n| a\\|b | 1 |\n| c | 2 |',
+    '```ts\nlet x = 1\n```',
+    'Flow (3 nodes, 2 edges):\n- a → Bee (go)\n- Bee → a\n- c\nGroups: G: a, Bee\nNow: Bee',
+    '1. A → B: hi\n2. B ⇢ A: ok\n3. note over A: think',
+    '- top\n  - x\n  - y\n    - z',
+    '| k | s1 | s2 |\n| --- | --- | --- |\n| Mon | 1 | 3 |\n| Tue | 2 |  |',
+    '| label | value | percent |\n| --- | --- | --- |\n| p | 1 | 25% |\n| q | 3 | 75% |',
+    'a dot',
+    'dot diagram:\n\n```dot\ndigraph { a -> b }\n```',
+    'Form «Send»: Comment, Pick',
+    'Choices: A | B | C',
+    '_end_',
+  ].join('\n\n')
+  expect(alternative(tree)).toBe(expected)
+  expect(textAlternative(tree, null)).toBe(expected)
+  expect(textAlternative(tree, 'the agent says')).toBe('the agent says')
+  // A chart drawn as the `empty` frame says so.
+  expect(alternative(treeOf('root = LineChart(["a"], [Series("s", [null])])'))).toBe('LineChart: empty')
+  expect(alternative(treeOf('root = PieChart(["a", "b"], [0, -1])'))).toBe('PieChart: empty')
+})
+
+test('controls go to `controls` in tree order, not into the SVG; only controls draw nothing [SP_VIS_01_08] [SP_VIS_DEC_02]', () => {
+  const only = drawn('root = Column([Form("Ask", [Field("q", "Question")]), Choices("c", ["A", "B"])])')
+  expect(only.svg).toBe('')
+  expect(only.controls.map(c => [c.component, c.key])).toEqual([['Form', 'form:/children/0'], ['Choices', 'choices:/children/1']])
+  const mixed = drawn(PROBE.form!)
+  expect(mixed.controls.map(c => c.key)).toEqual(['choices:/children/2', 'form:/children/3'])
+  expect(mixed.svg.includes('Send a remark')).toBe(false)
+})
+
+test('Svg and Diagram are images from data: base64 of UTF-8, no markup of theirs in the drawing [SP_VIS_DEC_08]', () => {
+  expect(base64(new TextEncoder().encode('✓'))).toBe('4pyT')
+  expect(base64(new TextEncoder().encode('ab'))).toBe('YWI=')
+  expect(svgDataUri('<svg/>')).toBe('data:image/svg+xml;base64,PHN2Zy8+')
+  const raw = '<?xml version="1.0"?><!-- c --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1000"><script>alert(1)</script></svg>'
+  const d = draw(treeOf(`root = Svg(${JSON.stringify(raw)}, "x")`))
+  expect(d.svg.includes('<script')).toBe(false)
+  // 2000 × 1000 fitted into 720: 720 × 360, never wider than the drawing.
+  expect(d.svg.includes('<image x="0" y="0" width="720" height="360"')).toBe(true)
+  const converted = new Map([['dot\na -> b', { svg: '<svg width="100" height="50"/>' }]])
+  const diagram = draw(treeOf('root = Diagram("dot", "a -> b")'), undefined, undefined, converted)
+  expect(diagram.svg.includes(`xlink:href="${svgDataUri('<svg width="100" height="50"/>')}"`)).toBe(true)
+})
+
+test('the chart scale runs from min(0, minimum) to a round maximum in at most 6 steps of 1, 2 or 5 × 10^k; past the double range, its ends and their middle; a wide axis widens the chart block [SP_VIS_02_08]', () => {
+  expect(niceScale(30, 200)).toEqual({ lo: 0, hi: 200, step: 50, ticks: [0, 50, 100, 150, 200] })
+  expect(niceScale(-30, 80)).toEqual({ lo: -40, hi: 80, step: 20, ticks: [-40, -20, 0, 20, 40, 60, 80] })
+  expect(niceScale(0, 0).ticks).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1])
+  // From 0 to above 12 and up to 15 × 10^k: no step of 1, 2 or 5 gives 4–6 divisions; 5 gives 3.
+  expect(niceScale(0, 13).ticks).toEqual([0, 5, 10, 15])
+  expect(niceScale(-1e308, 1e308).ticks).toEqual([-1e308, 0, 1e308])
+  expect(niceScale(0, 1.79e308).ticks).toEqual([0, 1.79e308 / 2, 1.79e308])
+  // A tick label wider than the narrow width: the plot stays inside the chart block, which grows past it.
+  const ctx: DrawCtx = { theme: THEME, converted: new Map(), child: () => null, report: () => {} }
+  const block = CHART_DRAWERS.BarChart!(treeOf('root = BarChart(["x", "y"], [Series("s", [1e20, 2e20])])'), 99.2, ctx)!
+  const right = Math.max(...[...block.svg.matchAll(/ x2="([\d.]+)"/g)].map(m => Number(m[1])))
+  expect(block.w > 99.2 && right <= block.w).toBe(true)
+})
