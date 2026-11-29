@@ -5,13 +5,13 @@
 import type { GalleryIndex } from '../model'
 import { id8 } from '../model'
 import type { ToolContext } from '../show'
-import { galleryPath, readGallery, readRecord, writeJson } from '../store'
-import { type CardState, fileCard, recordState } from './cards'
+import { readGallery, readRecord } from '../store'
+import { type CardEntry, type CardState, fileCard, recordState } from './cards'
 import { pendingKey } from './forms'
 import type { GalleryItem, PlacesIO, PlacesMemory } from './port'
 import { uiPage } from './texts'
 
-/** [SP_VIS_02_13] The visualization the pane shows: `selected` when it is in `order`, else the newest. */
+/** [SP_VIS_02_13] The visualization the pane shows: `selected` when it is in `order`, else the newest (paneState skips one whose record does not read). */
 export function shownOf(gallery: GalleryIndex): string | null {
   const { order, selected } = gallery
   return selected !== null && order.includes(selected) ? selected : order[order.length - 1] ?? null
@@ -31,21 +31,6 @@ export function stepped(gallery: GalleryIndex, step: 'previous' | 'next'): Galle
   if (shown === null) return gallery
   const to = gallery.order[gallery.order.indexOf(shown) + (step === 'next' ? 1 : -1)]
   return to === undefined ? gallery : { ...gallery, selected: to }
-}
-
-/**
- * [SP_VIS_01_03] One change of the gallery on its chain: read, change, write when it changed. True when
- * it was written; the change returns the same object for none.
- */
-export async function changeGallery(ctx: ToolContext, dir: string, change: (gallery: GalleryIndex) => GalleryIndex): Promise<boolean> {
-  const path = galleryPath(dir)
-  return ctx.chains.run(path, async () => {
-    const before = await readGallery(ctx.io, dir)
-    const after = change(before)
-    if (after === before) return false
-    await writeJson(ctx.io, path, after)
-    return true
-  })
 }
 
 /** [SP_VIS_02_13] The label of a gallery item: `<title> · <HH:MM>` in local time; an unread record's, `vis:<id8>` alone. */
@@ -80,7 +65,7 @@ function unread(id: string): GalleryItem {
 /** [SP_VIS_02_15] The page line of the session folder `dir`: this module's server there, else `stopped`. */
 function pageLine(mem: PlacesMemory, dir: string | null): PaneState['page'] {
   const run = mem.page.run
-  if (!run || run.dir !== dir) return { line: uiPage('stopped'), address: null }
+  if (!run || run.dir !== dir) return { line: mem.page.failed !== null ? uiPage('failed', null, mem.page.failed) : uiPage('stopped'), address: null }
   const { status, reason } = run.record
   return { line: uiPage(status, run.address, reason), address: status === 'running' ? run.address : null }
 }
@@ -95,7 +80,7 @@ export async function paneState(io: PlacesIO, mem: PlacesMemory, ctx: ToolContex
   const empty: PaneState = { items: [], shown: null, oldest: true, newest: true, card: null, page }
   if ('reason' in folder) return empty
   const gallery = await readGallery(ctx.io, folder.dir)
-  const shown = shownOf(gallery)
+  let shown = shownOf(gallery)
   if (shown === null) return empty
   const items = await Promise.all([...gallery.order].reverse().map(async id => {
     const known = mem.items.get(id)
@@ -106,7 +91,15 @@ export async function paneState(io: PlacesIO, mem: PlacesMemory, ctx: ToolContex
     mem.items.set(id, item)
     return item
   }))
-  const entry = await mem.cards.load(shown, () => fileCard(ctx, folder, shown))
+  const load = (id: string): Promise<CardEntry | null> => mem.cards.load(id, () => fileCard(ctx, folder, id))
+  let entry = await load(shown)
+  // [SP_VIS_02_13] A shown id whose record does not read (renamed to `.bad`, review of phase 8, Q2): the newest that reads.
+  for (const id of [...gallery.order].reverse()) {
+    if (entry) break
+    if (id === shown) continue
+    const other = await load(id)
+    if (other) [shown, entry] = [id, other]
+  }
   const at = gallery.order.indexOf(shown)
   return {
     items,

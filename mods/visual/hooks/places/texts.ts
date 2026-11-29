@@ -2,6 +2,7 @@
 // one home for every line and label the card, the pane and the command `/visual` show (rule STRUCT-01).
 
 import type { View } from '../model'
+import { counted } from '../result'
 
 /** [SP_VIS_02_12] Status of a card while the description is being written. */
 export const UI_DRAWING = 'Drawing…'
@@ -17,6 +18,8 @@ export const TEXT_SURFACE_NOTE = 'Picture: open interactively, or view in VS Cod
 export const STREAM_DIAGRAM_REASON = 'converted when the description is complete'
 /** [SP_VIS_02_16] In place of the controls while the description is written. */
 export const UI_FORM_WAIT = 'Form available when the description is complete'
+/** [SP_VIS_04_03] The first press, until the host takes the request (during a turn: until its end). */
+export const UI_SENDING = 'Sending… the session takes it when idle'
 /** [SP_VIS_04_03] The request entered. */
 export const UI_SENT = 'Sent'
 /** [SP_VIS_04_03] A press while the request of the same control waits. */
@@ -25,15 +28,19 @@ export const UI_PENDING = 'Already sent, waiting for the session'
 export const UI_ON_PANE = 'Shown on the pane'
 /** [SP_VIS_02_13] The pane of a session with no visualization. */
 export const UI_EMPTY_GALLERY = 'No visualizations in this session yet'
+/** [SP_VIS_02_16] The empty first option of a form's `Select` with no value. */
+export const UI_NOT_CHOSEN = '—'
+/** [SP_VIS_02_16] Under the title of a form with a field, in the terminal (no `Input` focus there, p120). */
+export const UI_FORM_TERMINAL = 'Fields cannot be typed in this terminal — send the values in the prompt'
+
+/** [SP_VIS_02_13] UI_GALLERY_LINE: the pane's gallery in the terminal, `<n> of <m> · <label>`. */
+export function uiGalleryLine(n: number, m: number, label: string): string {
+  return `${n} of ${m} · ${label}`
+}
 
 /** [SP_VIS_02_12] UI_FAILED: `Nothing drawn: <code>: <message>`; `what` is `<code>: <message>`. */
 export function uiFailed(what: string): string {
   return `Nothing drawn: ${what}`
-}
-
-/** `1 error`, `2 errors`: a count with its noun, singular for one. */
-export function counted(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? '' : 's'}`
 }
 
 /** [SP_VIS_02_12] UI_PROBLEMS: `<k> errors, <m> warnings — see the tool result`, singular for one. */
@@ -71,6 +78,9 @@ export function viewLabel(view: View, current: View): string {
 export const ACTION_LABELS = { 'to-pane': 'To pane', 'open-page': 'Open interactively', save: 'Save', ask: 'Ask about it' } as const
 
 export type ActionRole = keyof typeof ACTION_LABELS
+
+/** [SP_VIS_02_12] The terminal's short labels of the button row, so it fits beside the pane (~88 columns). */
+export const TERMINAL_LABELS: Record<ActionRole, string> = { 'to-pane': 'Pane', 'open-page': 'Page', save: 'Save', ask: 'Ask' }
 
 /** [SP_VIS_02_13] The pane: its id (`$.ui.open`, `requestId`), title and buttons. */
 export const PANE_ID = 'visual'

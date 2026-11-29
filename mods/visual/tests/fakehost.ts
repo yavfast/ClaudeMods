@@ -31,9 +31,17 @@ export class FakeHost implements HostIO {
   folderMs = 0
   /** Writes under this prefix reject. */
   refuseWrites: string | null = null
+  /** Paths that are there but cannot be read (not `ENOENT`). */
+  unreadable = new Set<string>()
+  /** The session id contexts take their folder from (a `/clear` changes it). */
+  session = 'sess1'
+  /** The session folder's mkdir fails with this stderr. */
+  mkdirFails: string | null = null
 
-  async read(path: string): Promise<string | null> {
-    return this.files.get(path) ?? null
+  async read(path: string, head?: number): Promise<string | null> {
+    if (this.unreadable.has(path)) throw new Error(`EACCES: permission denied, open '${path}'`)
+    const text = this.files.get(path)
+    return text === undefined ? null : head === undefined ? text : text.slice(0, head)
   }
 
   async write(path: string, text: string): Promise<void> {
@@ -52,7 +60,7 @@ export class FakeHost implements HostIO {
     const [cmd] = argv
     if (cmd === 'sh' && argv[2]!.startsWith('umask')) {
       this.clock += this.folderMs
-      return ok
+      return this.mkdirFails === null ? ok : { exitCode: 1, stdout: '', stderr: this.mkdirFails }
     }
     if (cmd === 'sh' && argv[2]!.startsWith('command -v')) return { ...ok, exitCode: this.installed.has(argv[4]!) ? 0 : 1 }
     if (cmd === 'mv') {
@@ -99,7 +107,7 @@ export function contextOf(host: FakeHost, aborted = false, shared: Shared = new 
   let folder: ReturnType<ExportContext['folder']> | null = null
   return {
     io: host,
-    folder: () => (folder ??= openFolder(host, HOME, 'sess1', shared.prepared)),
+    folder: () => (folder ??= openFolder(host, HOME, host.session, shared.prepared)),
     programs: shared.programs,
     chains: shared.chains,
     aborted: () => aborted,

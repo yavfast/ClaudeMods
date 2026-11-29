@@ -46,6 +46,10 @@ export const DRAW_WIDTH = 720
 export const REDRAW_MIN_MS = 300
 /** Shared time of all external converters of one call ([SP_VIS_DEC_05]). */
 export const CONVERTER_BUDGET_MS = 6_000
+/** Converter programs running at once in a module instance; the rest wait in a queue on their call's budget. */
+export const CONVERTER_PARALLEL = 2
+/** Bytes of a file the mod writes through `$.fs.write` (the host's cap); a larger one goes by a command (§01_04). */
+export const FS_WRITE_MAX = 4_194_304
 
 /** Value of one form field. */
 export const FORM_VALUE_MAX = 2_000

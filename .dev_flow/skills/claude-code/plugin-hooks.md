@@ -183,6 +183,7 @@ state: stale
 | 119 | `$.ui.mount`: `key` лише на `Box`/`Button`/`Markdown`; без відповіді `$.env.get` хук пропускається | [plugin-hooks-ui.md#p119](plugin-hooks-ui.md#p119) |
 | 120 | VS Code: `Input`/`Select` працюють; термінал: `Select` мишею не вибирає й забирає клавіатуру; відповідь `command.run` — з назвою плагіна; запити під час ходу — одним промптом | [plugin-hooks-ui.md#p120](plugin-hooks-ui.md#p120) |
 | 121 | Дочірній процес на всю сесію — через `$` `session.start`, навіть із натискання (`ui.render`: 30 с `$`; `turn.start`: `next.signal` ходу); теми IDE не прочитати | [plugin-hooks-ui.md#p121](plugin-hooks-ui.md#p121) |
+| 122 | `Svg` у VS Code іде за темою редактора: вебв'ю переписує `prefers-color-scheme` у `<style>` SVG за класом теми (`(grid: 0|1)`), для `light-dark()` — `color-scheme`; `color`/`font-family` кореня — від місця | [plugin-hooks-ui.md#p122](plugin-hooks-ui.md#p122) |
 
 ## References
 

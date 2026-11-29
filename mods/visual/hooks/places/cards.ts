@@ -304,21 +304,25 @@ export function setLast(mem: PlacesMemory, id: string, line: string): void {
 }
 
 /**
- * [SP_VIS_01_04] Writes a record to the current session's folder; a failure leaves one debug line (rule
+ * [SP_VIS_01_04] Writes a record to the session folder of `ctx` (the current operation's by default: a
+ * deferred write passes the one its press took, rule CONC-01); a failure leaves one debug line (rule
  * ERR-01). Only a card whose record is the file's (`saved`) is written.
  */
-export async function writeRecord(io: PlacesIO, record: VisRecord): Promise<void> {
-  const ctx = io.context()
-  try {
-    const folder = await ctx.folder()
-    if ('reason' in folder) {
-      io.debug(`visual: vis:${id8(record.id)} not saved: ${folder.reason}`)
-      return
+export async function writeRecord(io: PlacesIO, record: VisRecord, ctx: ToolContext = io.context()): Promise<void> {
+  // Queued at the call, before the folder is known: the writes of one record land in the order of the calls,
+  // even when a deferred write's folder was taken earlier (rule CONC-01).
+  await ctx.chains.run(`record-write:${record.id}`, async () => {
+    try {
+      const folder = await ctx.folder()
+      if ('reason' in folder) {
+        io.debug(`visual: vis:${id8(record.id)} not saved: ${folder.reason}`)
+        return
+      }
+      await saveRecord(ctx.io, folder.dir, record, ctx.chains)
+    } catch (err) {
+      io.debug(`visual: vis:${id8(record.id)} not saved: ${err instanceof Error ? err.message : String(err)}`)
     }
-    await saveRecord(ctx.io, folder.dir, record, ctx.chains)
-  } catch (err) {
-    io.debug(`visual: vis:${id8(record.id)} not saved: ${err instanceof Error ? err.message : String(err)}`)
-  }
+  })
 }
 
 /** The props of a `show` row the card reads (ToolUse, structurally). */
@@ -354,7 +358,12 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
     if (filed) return asCard(recordState(filed, false, enabled), filed.record.target)
     const input = isObj(props.input) ? props.input : {}
     const checked = typeof input.source === 'string' && input.source !== '' ? checkShowInput(input) : null
-    if (checked && 'refusal' in checked) return recordState(refusedCard(id, refusalOf(refusalLine('drawn', checked.refusal)) ?? '', props.input, io.now()), false)
+    if (checked && 'refusal' in checked) {
+      // Kept in memory, so its view buttons act on it (review of phase 8, F11): `show` refuses this input alike.
+      const refused = refusedCard(id, refusalOf(refusalLine('drawn', checked.refusal)) ?? '', props.input, io.now())
+      mem.cards.set(id, refused)
+      return recordState(refused, false)
+    }
     return runningState(id)
   }
   const loaded = await mem.cards.load(id, () => loadCard(io.context(signal), id, props.input, props.isInterrupted))

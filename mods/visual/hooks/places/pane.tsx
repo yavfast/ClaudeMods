@@ -7,7 +7,7 @@
 import type { RenderElement } from 'claude-code'
 import { type CardHandlers, type CardKit, visBody } from './card'
 import { itemLabel, type PaneState } from './gallery'
-import { PANE_LABELS, UI_EMPTY_GALLERY, uiPageLink } from './texts'
+import { PANE_LABELS, UI_EMPTY_GALLERY, uiGalleryLine, uiPageLink } from './texts'
 
 /** [SP_VIS_02_15] The page line: a link and the address as code while the server runs, else UI_PAGE as text. */
 function pageBody(kit: CardKit, page: PaneState['page']): RenderElement {
@@ -19,6 +19,14 @@ function pageBody(kit: CardKit, page: PaneState['page']): RenderElement {
       <Box key="page-address"><Code source={page.address} /></Box>
     </Box>
   )
+}
+
+/** [SP_VIS_02_13] The gallery in the terminal (no pick in a `Select` there, p120): UI_GALLERY_LINE, `n` from the oldest. */
+function galleryLine(kit: CardKit, state: PaneState): RenderElement {
+  const { Box, Text } = kit
+  const at = state.items.findIndex(item => item.id === state.shown)
+  const item = state.items[at]
+  return <Box key="gallery"><Text>{uiGalleryLine(state.items.length - at, state.items.length, item ? itemLabel(item) : '')}</Text></Box>
 }
 
 /** [SP_VIS_02_13] The pane's body. */
@@ -34,8 +42,10 @@ export function paneBody(kit: CardKit, state: PaneState, on: CardHandlers): Rend
   }
   return (
     <Box flexDirection="column" paddingX={1}>
-      <Select key="gallery" options={state.items.map(item => ({ value: item.id, label: itemLabel(item) }))} value={state.shown}
-        onSelect={id => on.act({ kind: 'select', id })} />
+      {kit.terminal ? galleryLine(kit, state) : (
+        <Select key="gallery" options={state.items.map(item => ({ value: item.id, label: itemLabel(item) }))} value={state.shown}
+          onSelect={id => on.act({ kind: 'select', id })} />
+      )}
       <Box flexDirection="row" gap={1}>
         <Button key="previous" label={PANE_LABELS.previous} variant="secondary" dimColor={state.oldest} onPress={() => on.act({ kind: 'previous' })} />
         <Button key="next" label={PANE_LABELS.next} variant="secondary" dimColor={state.newest} onPress={() => on.act({ kind: 'next' })} />

@@ -81,7 +81,7 @@ export function controlViews(controls: readonly ControlRef[], state: ViewState, 
     })
     return {
       key: ref.key, kind: 'form', title: textOf(args.title), name: null, fields,
-      submit: optText(args.submit) ?? 'Send', options: [], enabled: enabled(ref.key),
+      submit: textOf(args.submit), options: [], enabled: enabled(ref.key),
     }
   })
 }

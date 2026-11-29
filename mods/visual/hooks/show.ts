@@ -14,9 +14,8 @@ import { defaultView, id8, type Target, type View, type VisRecord } from './mode
 import { parse } from './notation/parse'
 import { validate, type TreeNode, type Value } from './notation/validate'
 import { VOCAB_V1 } from './notation/vocab'
-import { counted } from './places/texts'
-import { fatalText, refusalLine, sections, toolError } from './result'
-import { addShown, type Chains, firstLine, type Folder, type HostIO, saveRecord } from './store'
+import { counted, fatalText, refusalLine, sections, toolError } from './result'
+import { addShown, type Chains, firstLine, type Folder, galleryPlace, type GalleryPlace, type HostIO, saveRecord } from './store'
 
 /** What the tools need: the host, the session folder (taken once per call: CONC-01), the module's memory. */
 export type ToolContext = {
@@ -134,19 +133,30 @@ export async function drawPicture(ctx: ToolContext, folder: Folder, callId: stri
 }
 
 /**
- * Saves the record and, when shown, adds it to the gallery; a failure becomes the warning `write-failed`.
- * An abandoned call writes nothing: the host already answered it (§02_01: `internal` makes no record).
+ * Saves the record and, when shown and given its call's gallery place, adds it to the gallery in that place
+ * (§02_01); a failure becomes the warning `write-failed`. An abandoned call writes nothing: the host
+ * already answered it (§02_01: `internal` makes no record).
  */
-async function save(ctx: ToolContext, folder: Folder, rec: VisRecord, gallery: boolean = true): Promise<VisError | null> {
+async function save(ctx: ToolContext, folder: Folder, rec: VisRecord, place: GalleryPlace | null): Promise<VisError | null> {
   const failed = (why: string): VisError => toolError('write-failed', 'warning', `the visualization was not saved: ${why}`)
   if (!('dir' in folder)) return failed(folder.reason)
+  const why = (e: unknown): string => firstLine(e instanceof Error ? e.message : String(e)) || 'the file system refused'
   try {
     if (ctx.aborted()) return null
     await saveRecord(ctx.io, folder.dir, rec, ctx.chains)
-    if (gallery && rec.stage === 'shown' && !ctx.aborted()) await addShown(ctx.io, folder.dir, rec.id, ctx.chains, rec.target === 'pane')
+  } catch (e) {
+    return failed(why(e))
+  }
+  if (!place || rec.stage !== 'shown' || ctx.aborted()) return null
+  try {
+    // The place may come up after the host abandoned the call: it then adds nothing (rule CONC-02).
+    await place.add(async () => {
+      if (!ctx.aborted()) await addShown(ctx.io, folder.dir, rec.id, ctx.chains, rec.target === 'pane')
+    })
     return null
   } catch (e) {
-    return failed(firstLine(e instanceof Error ? e.message : String(e)) || 'the file system refused')
+    // [SP_VIS_01_04] The record is saved; a gallery that cannot be read is not written over.
+    return toolError('write-failed', 'warning', `the visualization was not added to the gallery: ${why(e)}`)
   }
 }
 
@@ -163,6 +173,16 @@ export function fatalOf(problems: readonly VisError[]): VisError {
 
 /** [SP_VIS_02_01] Show(call): the result text, the saved record and the drawing. */
 export async function show(call: ShowCall, ctx: ToolContext): Promise<ShowOutcome> {
+  // [SP_VIS_02_01] The place in the gallery's order is taken before the first wait (review of phase 6, F5).
+  const place = galleryPlace(ctx.chains)
+  try {
+    return await showIn(call, ctx, place)
+  } finally {
+    place.release()
+  }
+}
+
+async function showIn(call: ShowCall, ctx: ToolContext, slot: GalleryPlace): Promise<ShowOutcome> {
   const startedAt = ctx.io.now()
   const input = checkShowInput(call.input)
   if ('refusal' in input) return { text: refusalLine('drawn', input.refusal), record: null, drawing: null, tree: null }
@@ -193,7 +213,7 @@ export async function show(call: ShowCall, ctx: ToolContext): Promise<ShowOutcom
     createdAt,
     updatedAt: Math.max(createdAt, ctx.io.now()),
   }
-  const unsaved = await save(ctx, folder, rec)
+  const unsaved = await save(ctx, folder, rec, slot)
   const reported = unsaved ? [...problems, unsaved] : problems
   if (!drawing || !validated.tree) {
     const fatal = fatalOf(reported)
@@ -220,6 +240,6 @@ async function placeOnPane(ctx: ToolContext, folder: Folder, rec: VisRecord, uns
       : { placed: false, reason: 'no pane here' }
   if (opened.placed) return { record: rec, note: '; on the pane', problem: null }
   const record: VisRecord = { ...rec, target: 'chat' }
-  const problem = unsaved ? null : await save(ctx, folder, record, false)
+  const problem = unsaved ? null : await save(ctx, folder, record, null)
   return { record, note: `; pane not placed: ${opened.reason}; shown in the chat`, problem }
 }

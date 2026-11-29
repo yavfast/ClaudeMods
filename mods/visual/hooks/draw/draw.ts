@@ -101,7 +101,7 @@ export function draw(tree: TreeNode, theme: Theme = THEME, width: number = DRAW_
   // The size as the document's viewBox gives it: one decimal.
   const w = Math.round(Math.max(width, root.w * s) * 10) / 10
   const h = Math.round(root.h * s * 10) / 10
-  const svg = svgDocument(w, h, scale(s, root.svg), { background: theme.background, fontFamily: theme.font.family, fontSize: theme.font.size })
+  const svg = svgDocument(w, h, scale(s, root.svg), { background: theme.background, fontFamily: theme.font.family, fontSize: theme.font.size, dark: theme.dark })
   // [SP_VIS_01_08] Node rectangles in the drawing's units: scaled as the content, one decimal.
   const at = (v: number): number => Math.round(v * s * 10) / 10
   const nodes = (root.nodes ?? []).map(n => ({ ...n, x: at(n.x), y: at(n.y), w: at(n.w), h: at(n.h) }))

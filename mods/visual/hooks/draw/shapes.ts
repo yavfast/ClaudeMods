@@ -4,7 +4,7 @@
 
 import { el, num } from './svg'
 import { textLines, textWidth, wrap } from './text'
-import { tint, type Theme } from './theme'
+import { ACTIVE_FILL, tint, type Theme } from './theme'
 
 export type Point = { x: number; y: number }
 export type Rect = { x: number; y: number; w: number; h: number }
@@ -69,7 +69,7 @@ export function nodeSvg(r: Rect, look: NodeLook, theme: Theme): string {
   const tones = theme.tones
   const stroke = look.tone === 'normal' ? theme.muted : tones[look.tone]
   const paint = {
-    fill: look.tone === 'active' ? tint(tones.active, 0.12) : theme.background,
+    fill: look.tone === 'active' ? tint(tones.active, ACTIVE_FILL) : theme.background,
     stroke,
     'stroke-width': look.tone === 'active' ? 2.5 : 1.5,
     'stroke-dasharray': look.tone === 'muted' ? '5 3' : null,

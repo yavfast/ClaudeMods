@@ -16,7 +16,7 @@ export type PlacesIO = {
   root(): Promise<string | undefined>
   /** Redraws every card and the pane (`$.ui.invalidate('ui.render')`). */
   invalidate(): void
-  /** [SP_VIS_02_13] Opens the pane; `placed: false` with the host's reason when it stays undrawn. */
+  /** [SP_VIS_02_13] Opens the pane; `placed: false` with the host's reason when it stays undrawn or the host refused (never rejects). */
   openPane(): Promise<PaneOpen>
   /** [SP_VIS_02_16] Submits a request to the agent; `drop` when the host did not take it. */
   submit(text: string): Promise<{ drop?: string }>

@@ -12,7 +12,7 @@ import { validate } from './notation/validate'
 import { VOCAB_V1 } from './notation/vocab'
 import { fatalText, refusalLine, sections, toolError } from './result'
 import { drawPicture, type ToolContext } from './show'
-import { firstLine, type Folder, type HostIO, readGallery, readRecord, recordIds } from './store'
+import { firstLine, type Folder, type HostIO, readGallery, readRecord, recordIds, writeText } from './store'
 
 /** What `export` needs besides `show`'s context: the project root (`$.session.root()`). */
 export type ExportContext = ToolContext & { root(): Promise<string | undefined> }
@@ -109,10 +109,12 @@ export async function exportPicture(call: ExportCall, ctx: ExportContext): Promi
   const pictured = await drawPicture(ctx, folder, call.id, validated.tree, startedAt)
   problems.push(...pictured.problems)
   const svg = pictured.drawing.svg
+  // [SP_VIS_02_02] A description of controls only draws nothing: no empty file.
+  if (svg === '') return refuse(toolError('empty-picture', 'error', 'the description draws no picture, only controls', null, 'show it with show: the description has only controls'))
   // An abandoned call writes nothing into the project: the host already answered it (rule CONC-02).
   if (ctx.aborted()) return refuse(toolError('internal', 'error', 'the call was abandoned'))
   try {
-    await ctx.io.write(target.abs, svg)
+    await writeText(ctx.io, target.abs, svg)
   } catch (e) {
     return refuse(toolError('write-failed', 'error', firstLine(e instanceof Error ? e.message : String(e)) || 'the file system refused', '/path'))
   }

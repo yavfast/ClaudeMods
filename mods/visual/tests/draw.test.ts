@@ -8,7 +8,7 @@ import { alternative, textAlternative } from '../hooks/draw/alt'
 import { CHART_DRAWERS, niceScale } from '../hooks/draw/charts'
 import { draw, type DrawCtx, type Drawing } from '../hooks/draw/draw'
 import { base64, svgDataUri } from '../hooks/draw/svg'
-import { THEME } from '../hooks/draw/theme'
+import { DARK, darkPairs, IMAGE_BACKING, THEME } from '../hooks/draw/theme'
 import { parse } from '../hooks/notation/parse'
 import { validate, type TreeNode } from '../hooks/notation/validate'
 import { VOCAB_V1 } from '../hooks/notation/vocab'
@@ -178,4 +178,26 @@ test('the chart scale runs from min(0, minimum) to a round maximum in at most 6 
   const block = CHART_DRAWERS.BarChart!(treeOf('root = BarChart(["x", "y"], [Series("s", [1e20, 2e20])])'), 99.2, ctx)!
   const right = Math.max(...[...block.svg.matchAll(/ x2="([\d.]+)"/g)].map(m => Number(m[1])))
   expect(block.w > 99.2 && right <= block.w).toBe(true)
+})
+
+test('the dark palette: one dark pair per light colour; the drawing maps each colour it uses under prefers-color-scheme: dark, fill then stroke by value, right after the root tag [SP_VIS_01_08] [SP_VIS_DEC_03]', () => {
+  expect(darkPairs(THEME, DARK).conflicts).toEqual([])
+  // [SP_VIS_01_08] The backing under an embedded image has no dark pair: it stays light in a dark theme.
+  expect(THEME.dark!.has(IMAGE_BACKING)).toBe(false)
+  expect(drawn('root = Svg("<svg width=\'40\' height=\'20\'/>", "x")').svg).toContain(`fill="${IMAGE_BACKING}"/><image`)
+  const source = 'root = Flow([Node("a", "A", "box", "active"), Node("b", "B", "round", "done")], [["a", "b", "go"]], "right", [Group("G", ["a", "b"])])'
+  const d = drawn(source)
+  const svg = d.svg
+  expect(svg).toBe(drawn(source).svg)
+  const head = svg.indexOf('>') + 1
+  const style = /^<style>@media \(prefers-color-scheme: dark\)\{(.*)\}<\/style>/.exec(svg.slice(head))
+  expect(style).not.toBeNull()
+  const rules = [...style![1]!.matchAll(/\[(fill|stroke)="(#[0-9a-f]{6})"\]\{\1:(#[0-9a-f]{6})\}/g)].map(m => [m[1]!, m[2]!, m[3]!])
+  // Every light colour of a `fill` or `stroke` with a pair has its rule, with the table's dark pair; fill first, then by value.
+  const used = new Set([...svg.slice(head + style![0].length).matchAll(/ (fill|stroke)="(#[0-9a-f]{6})"/g)].map(m => `${m[1]} ${m[2]}`))
+  expect(rules.map(([a, l]) => `${a} ${l}`)).toEqual([...used].filter(u => THEME.dark!.has(u.split(' ')[1]!)).sort((x, y) => (x.split(' ')[0] === y.split(' ')[0] ? (x < y ? -1 : 1) : x.startsWith('fill') ? -1 : 1)))
+  expect(rules.every(([, l, dk]) => THEME.dark!.get(l!) === dk)).toBe(true)
+  expect(rules.some(([a, l]) => a === 'fill' && l === THEME.background)).toBe(true)
+  // A theme without dark pairs draws no style.
+  expect(draw(treeOf(source), { ...THEME, dark: undefined }).svg.includes('<style>')).toBe(false)
 })

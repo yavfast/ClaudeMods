@@ -73,12 +73,33 @@ export function scale(s: number, body: string): string {
   return s === 1 || body === '' ? body : `<g transform="scale(${num(s)})">${body}</g>`
 }
 
-/** Fonts and background of the document. */
-export type DocumentStyle = { background: string; fontFamily: string; fontSize: number }
+/** Fonts and background of the document, and the dark pairs of its colours (none: no dark style). */
+export type DocumentStyle = { background: string; fontFamily: string; fontSize: number; dark?: ReadonlyMap<string, string> }
+
+/** A colour attribute as the drawers write it: `fill="#rrggbb"` or `stroke="#rrggbb"` (escaped text never matches: `"` is `&quot;`). */
+const COLOUR_ATTR = / (fill|stroke)="(#[0-9a-f]{6})"/g
 
 /**
- * [SP_VIS_02_07] An SVG 1.1 document of W × H with the theme's background and fonts in attributes.
- * `xlink` is declared for the embedded SVG images ([SP_VIS_DEC_08]).
+ * [SP_VIS_01_08] The dark style of a drawing's markup: one `@media (prefers-color-scheme: dark)` rule that
+ * gives each light colour used in a `fill` or `stroke` its dark pair; `fill` first, then `stroke`, each by
+ * the light value. '' when no colour of the markup has a pair.
+ */
+export function darkStyle(markup: string, pairs: ReadonlyMap<string, string>): string {
+  const used = { fill: new Set<string>(), stroke: new Set<string>() }
+  for (const m of markup.matchAll(COLOUR_ATTR)) {
+    if (pairs.has(m[2]!)) used[m[1] as 'fill' | 'stroke'].add(m[2]!)
+  }
+  let rules = ''
+  for (const attr of ['fill', 'stroke'] as const) {
+    for (const light of [...used[attr]].sort()) rules += `[${attr}="${light}"]{${attr}:${pairs.get(light)!}}`
+  }
+  return rules === '' ? '' : `<style>@media (prefers-color-scheme: dark){${rules}}</style>`
+}
+
+/**
+ * [SP_VIS_02_07] An SVG 1.1 document of W × H with the theme's background and fonts in attributes and,
+ * right after the root tag, the dark style of its colours (§01_08). `xlink` is declared for the embedded
+ * SVG images ([SP_VIS_DEC_08]).
  */
 export function svgDocument(width: number, height: number, body: string, style: DocumentStyle): string {
   const root = attrs({
@@ -91,7 +112,8 @@ export function svgDocument(width: number, height: number, body: string, style: 
     'font-family': style.fontFamily,
     'font-size': style.fontSize,
   })
-  return `<svg${root}>${el('rect', { width, height, fill: style.background })}${body}</svg>`
+  const markup = `${el('rect', { width, height, fill: style.background })}${body}`
+  return `<svg${root}>${style.dark ? darkStyle(markup, style.dark) : ''}${markup}</svg>`
 }
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'

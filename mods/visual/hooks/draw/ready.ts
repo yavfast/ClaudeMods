@@ -8,6 +8,7 @@ import type { Block, DrawCtx, Drawer } from './draw'
 import { textOf } from './nodes'
 import { el, svgDataUri, translate } from './svg'
 import { lineHeight, textLines, wrap } from './text'
+import { IMAGE_BACKING } from './theme'
 
 /** [SP_VIS_02_09] The program that draws each format of `Diagram`. */
 export const PROGRAMS: Readonly<Record<string, string>> = { mermaid: 'mmdc', dot: 'dot', d2: 'd2', plantuml: 'plantuml' }
@@ -138,14 +139,16 @@ function viewBox(value: string | undefined): SvgSize | null {
 /**
  * [SP_VIS_DEC_08] [SP_VIS_02_08] An SVG as an image from data, fitted into the width keeping its
  * proportions, never enlarged, centred; the frame at most IMAGE_MAX_RATIO × its width high, where `meet`
- * fits the whole picture, narrower.
+ * fits the whole picture, narrower; on a light backing that the dark style leaves light (§01_08).
  */
 function imageBlock(svg: string, size: SvgSize, width: number): Block {
   const s = Math.min(1, width / size.width)
   const w = size.width * s
   const h = Math.min(size.height * s, IMAGE_MAX_RATIO * w)
-  const image = el('image', { x: (width - w) / 2, y: 0, width: w, height: h, preserveAspectRatio: 'xMidYMid meet', 'xlink:href': svgDataUri(svg) })
-  return { w: width, h, svg: image }
+  const x = (width - w) / 2
+  const backing = el('rect', { x, y: 0, width: w, height: h, fill: IMAGE_BACKING })
+  const image = el('image', { x, y: 0, width: w, height: h, preserveAspectRatio: 'xMidYMid meet', 'xlink:href': svgDataUri(svg) })
+  return { w: width, h, svg: backing + image }
 }
 
 /** [SP_VIS_02_08] Svg: `source` read as SVG; a root other than `svg` is `type-mismatch` on `/source` and the component is removed. */

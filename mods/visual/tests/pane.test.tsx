@@ -6,7 +6,7 @@
 // the pane and of the controls, and that a press reaches the host's prompt.
 
 import { expect, mock, test } from 'claude-code/testing'
-import { PANE_ID, UI_EMPTY_GALLERY, UI_PENDING, UI_SENT } from '../hooks/places/texts'
+import { PANE_ID, UI_EMPTY_GALLERY, UI_FORM_TERMINAL, UI_NOT_CHOSEN, UI_PENDING, UI_SENT } from '../hooks/places/texts'
 
 const SURFACES = ['vscode', 'terminal'] as const
 
@@ -47,21 +47,34 @@ test('a form in a card: fields, the button, the request with the place card, UI_
     const form = 'form:/children/0'
     expect((await ui.find({ key: `${id}-${form}` }))?.text).toBe('Q')
     const field = await ui.find({ key: `${id}-${form}/name` })
-    expect([field?.type, field?.props.label, field?.props.placeholder]).toEqual(['Input', 'Name', 'who'])
-    expect((await ui.find({ key: `${id}-${form}/seat` }))?.type).toBe('Select')
+    if (surface === 'vscode') {
+      expect([field?.type, field?.props.label, field?.props.placeholder]).toEqual(['Input', 'Name', 'who'])
+      // [SP_VIS_02_16] A list with no value has an empty first option, so VS Code shows nothing chosen.
+      const seat = await ui.find({ key: `${id}-${form}/seat` })
+      expect([seat?.type, (seat?.props.options as Array<{ value: string; label?: string }>)[0], seat?.props.value]).toEqual(['Select', { value: '', label: UI_NOT_CHOSEN }, ''])
+    } else {
+      // [SP_VIS_02_16] The terminal: a value line, the note, a button per option (no `Input` focus, no pick in a `Select`, p120).
+      expect([field?.type, field?.text, (await ui.find({ key: `${id}-${form}#note` }))?.text]).toEqual(['Box', 'Name: (empty)', UI_FORM_TERMINAL])
+      expect((await ui.find({ key: `${id}-${form}/seat/1` }))?.text).toBe('w')
+    }
     expect((await ui.find({ key: `${id}-${form}#submit` }))?.text).toBe('Go')
     expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toContain(`${id}-choices:/children/1/1`)
     expect((await ui.find({ key: `${id}-view-picture` }))?.text).toBe('• Picture')
 
-    await ui.input({ key: `${id}-${form}/name`, text: 'Ann', kind: 'change' })
-    await ui.select({ key: `${id}-${form}/seat`, value: 'w' })
+    if (surface === 'vscode') {
+      await ui.input({ key: `${id}-${form}/name`, text: 'Ann', kind: 'change' })
+      await ui.select({ key: `${id}-${form}/seat`, value: 'w' })
+    } else {
+      await ui.press({ key: `${id}-${form}/seat/1` })
+      expect((await ui.find({ key: `${id}-${form}/seat/1` }))?.text).toBe('• w')
+    }
     await ui.press({ key: `${id}-${form}#submit` })
     await ui.press({ key: `${id}-${form}#submit` })
     expect((await ui.find({ key: `${id}-last` }))?.text).toBe(UI_PENDING)
     await clock.advance(1000)
     await clock.settle()
     expect((await ui.find({ key: `${id}-last` }))?.text).toBe(UI_SENT)
-    expect(submitted.at(-1)).toBe(`[visual] Form «Q» in «Ask» (vis:form_${surface.slice(0, 3)}; place: card):\n- Name: Ann\n- Seat: w`)
+    expect(submitted.at(-1)).toBe(`[visual] Form «Q» in «Ask» (vis:form_${surface.slice(0, 3)}; place: card):\n- Name: ${surface === 'vscode' ? 'Ann' : '(empty)'}\n- Seat: w`)
 
     await ui.press({ key: `${id}-ask` })
     expect(filled.at(-1)).toBe(`[vis:form_${surface.slice(0, 3)} «Ask»] `)

@@ -14,7 +14,7 @@ import type { Action } from './actions'
 import type { CardState } from './cards'
 import { type ControlView, fieldKey, type Place } from './forms'
 import { pictureSlot } from './surface'
-import { ACTION_LABELS, type ActionRole, UI_FORM_WAIT, UI_ON_PANE, viewLabel } from './texts'
+import { ACTION_LABELS, type ActionRole, TERMINAL_LABELS, UI_FORM_TERMINAL, UI_FORM_WAIT, UI_NOT_CHOSEN, UI_ON_PANE, viewLabel } from './texts'
 
 /** [SP_VIS_02_11] The elements a card draws with; `Svg` only where the surface draws it. */
 export type CardKit = {
@@ -26,6 +26,11 @@ export type CardKit = {
   Input: ElementConstructor<InputProps>
   Select: ElementConstructor<SelectProps>
   Svg?: ElementConstructor<SvgProps>
+  /**
+   * [SP_VIS_02_12] [SP_VIS_02_16] The terminal: no title row (the host's call row has it), short labels, and
+   * no `Input` or `Select` (no focus, no pick by mouse there, p120): a value line and option buttons instead.
+   */
+  terminal?: boolean
 }
 
 /** [SP_VIS_02_14] What a press does (`void act(…)` of actions.ts), and where the body stands. */
@@ -46,8 +51,9 @@ export function visBody(kit: CardKit, state: CardState, on: CardHandlers): Rende
   if (state.onPane) return onPaneBody(kit, state, on, key)
   const [status, ...lines] = state.status
   const roles = (Object.keys(ACTION_LABELS) as ActionRole[]).filter(role => on.place !== 'pane' || role !== 'to-pane')
+  const labels = kit.terminal ? TERMINAL_LABELS : ACTION_LABELS
   const body: (RenderElement | null)[] = [
-    <Box key={key('title')}><Text bold>{state.title}</Text></Box>,
+    titleRow(kit, state, key),
     viewBody(kit, state, key),
     ...controlsBody(kit, state, on, key),
     <Box key={key('actions')} flexDirection="row" flexWrap="wrap" gap={1}>
@@ -56,7 +62,7 @@ export function visBody(kit: CardKit, state: CardState, on: CardHandlers): Rende
           onPress={() => on.act({ kind: 'view', id: state.id, view })} />
       ))}
       {roles.map(role => (
-        <Button key={key(role)} label={ACTION_LABELS[role]} variant="secondary" onPress={() => on.act({ kind: role, id: state.id })} />
+        <Button key={key(role)} label={labels[role]} variant="secondary" onPress={() => on.act({ kind: role, id: state.id })} />
       ))}
     </Box>,
     status === undefined ? null : <Box key={key('status')}><Text>{status}</Text></Box>,
@@ -64,6 +70,12 @@ export function visBody(kit: CardKit, state: CardState, on: CardHandlers): Rende
     state.last === null ? null : <Box key={key('last')}><Text>{state.last}</Text></Box>,
   ]
   return body.filter((el): el is RenderElement => el !== null)
+}
+
+/** [SP_VIS_02_12] The title row; none in the terminal, where the host's call row carries the title. */
+function titleRow(kit: CardKit, state: CardState, key: (role: string) => string): RenderElement | null {
+  const { Box, Text } = kit
+  return kit.terminal ? null : <Box key={key('title')}><Text bold>{state.title}</Text></Box>
 }
 
 /**
@@ -76,12 +88,13 @@ function onPaneBody(kit: CardKit, state: CardState, on: CardHandlers, key: (role
     ? (
       <Box key={key('actions')} flexDirection="row" flexWrap="wrap" gap={1}>
         <Box key={key('status')}><Text>{UI_ON_PANE}</Text></Box>
-        <Button key={key('to-pane')} label={ACTION_LABELS['to-pane']} variant="secondary" onPress={() => on.act({ kind: 'to-pane', id: state.id })} />
+        <Button key={key('to-pane')} label={(kit.terminal ? TERMINAL_LABELS : ACTION_LABELS)['to-pane']} variant="secondary"
+          onPress={() => on.act({ kind: 'to-pane', id: state.id })} />
       </Box>
     )
     : <Box key={key('status')}><Text>{state.status[0] ?? ''}</Text></Box>
   const body: (RenderElement | null)[] = [
-    <Box key={key('title')}><Text bold>{state.title}</Text></Box>,
+    titleRow(kit, state, key),
     line,
     state.last === null ? null : <Box key={key('last')}><Text>{state.last}</Text></Box>,
   ]
@@ -123,6 +136,7 @@ function controlsBody(kit: CardKit, state: CardState, on: CardHandlers, key: (ro
 function formBody(kit: CardKit, id: string, form: ControlView, on: CardHandlers, key: (role: string) => string): RenderElement {
   const { Box, Text, Button, Input, Select } = kit
   const submit = (field?: { key: string; value: string }): void => on.act({ kind: 'submit', id, control: form.key, place: on.place, field })
+  if (kit.terminal) return terminalForm(kit, id, form, on, key, submit)
   return (
     <Box flexDirection="column">
       <Box key={key(form.key)}><Text bold>{form.title ?? ''}</Text></Box>
@@ -130,9 +144,11 @@ function formBody(kit: CardKit, id: string, form: ControlView, on: CardHandlers,
         const valueKey = fieldKey(form.key, field.name)
         if (field.kind === 'select') {
           if (field.options.length === 0) return null
+          // No value yet: an empty first option, so VS Code does not show the first real one as chosen.
+          const options = [...(field.value === '' ? [{ value: '', label: UI_NOT_CHOSEN }] : []), ...field.options.map(value => ({ value }))]
           return (
-            <Select key={key(valueKey)} label={field.label} options={field.options.map(value => ({ value }))}
-              value={field.options.includes(field.value) ? field.value : undefined}
+            <Select key={key(valueKey)} label={field.label} options={options}
+              value={field.value === '' || field.options.includes(field.value) ? field.value : undefined}
               onSelect={value => on.act({ kind: 'input', id, key: valueKey, value })} />
           )
         }
@@ -140,6 +156,34 @@ function formBody(kit: CardKit, id: string, form: ControlView, on: CardHandlers,
           <Input key={key(valueKey)} label={field.label} placeholder={field.placeholder ?? undefined} value={field.value}
             onInput={value => on.act({ kind: 'input', id, key: valueKey, value })}
             onSubmit={value => submit({ key: valueKey, value })} />
+        )
+      })}
+      <Button key={key(`${form.key}#submit`)} label={form.submit ?? ''} variant="primary" onPress={() => submit()} />
+    </Box>
+  )
+}
+
+/**
+ * [SP_VIS_02_16] A form in the terminal: its title, UI_FORM_TERMINAL when it has a field, a value line per
+ * field, a button per option of a list (the chosen one marked), its button.
+ */
+function terminalForm(kit: CardKit, id: string, form: ControlView, on: CardHandlers, key: (role: string) => string, submit: () => void): RenderElement {
+  const { Box, Text, Button } = kit
+  return (
+    <Box flexDirection="column">
+      <Box key={key(form.key)}><Text bold>{form.title ?? ''}</Text></Box>
+      {form.fields.some(field => field.kind === 'field') ? <Box key={key(`${form.key}#note`)}><Text dimColor>{UI_FORM_TERMINAL}</Text></Box> : null}
+      {form.fields.map(field => {
+        const valueKey = fieldKey(form.key, field.name)
+        if (field.kind === 'field') return <Box key={key(valueKey)}><Text>{`${field.label}: ${field.value === '' ? '(empty)' : field.value}`}</Text></Box>
+        return (
+          <Box key={key(valueKey)} flexDirection="row" flexWrap="wrap" gap={1}>
+            <Text>{`${field.label}:`}</Text>
+            {field.options.map((option, i) => (
+              <Button key={key(`${valueKey}/${i}`)} label={option === field.value ? `• ${option}` : option} variant="secondary"
+                onPress={() => on.act({ kind: 'input', id, key: valueKey, value: option, redraw: true })} />
+            ))}
+          </Box>
         )
       })}
       <Button key={key(`${form.key}#submit`)} label={form.submit ?? ''} variant="primary" onPress={() => submit()} />

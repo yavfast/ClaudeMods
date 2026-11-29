@@ -25,16 +25,18 @@ const HELLO = 'root = Card("Hello", [Text("one"), Text("two")])'
 
 test('a shown card: the title, the picture by surface, the button row, no status; the views show the source and the data; target pane: the short card [SP_VIS_02_12] [SP_VIS_02_11] [SP_VIS_05_03]', async $ => {
   for (const surface of SURFACES) {
-    // [SP_VIS_02_12] `target: pane`: the title and UI_ON_PANE with `To pane`, no picture and no views.
+    // [SP_VIS_02_12] `target: pane`: the title and UI_ON_PANE with `To pane`, no picture and no views. The
+    // terminal has no title row: the host's call row carries the title.
+    const title = (text: string): string | undefined => (surface === 'terminal' ? undefined : text)
     const onPane = `toolu_pane_${surface}`
     const short = await $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: onPane, props: row(onPane, { title: 'Hello', target: 'pane', source: HELLO }) })
-    expect([(await short.find({ key: `${onPane}-title` }))?.text, (await short.find({ key: `${onPane}-status` }))?.text]).toEqual(['Hello', UI_ON_PANE])
+    expect([(await short.find({ key: `${onPane}-title` }))?.text, (await short.find({ key: `${onPane}-status` }))?.text]).toEqual([title('Hello'), UI_ON_PANE])
     expect([await short.find({ key: `${onPane}-to-pane` }) !== undefined, await short.find({ key: `${onPane}-picture` }), await short.find({ key: `${onPane}-view-source` })])
       .toEqual([true, undefined, undefined])
 
     const id = `toolu_shown_${surface}`
     const ui = await $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: id, props: row(id, { title: 'Hello', source: HELLO }) })
-    expect((await ui.find({ key: `${id}-title` }))?.text).toBe('Hello')
+    expect((await ui.find({ key: `${id}-title` }))?.text).toBe(title('Hello'))
     const picture = await ui.find({ key: `${id}-picture` })
     if (surface === 'vscode') {
       const svg = picture?.children[0] as { type: string; props: Record<string, unknown> }
@@ -62,6 +64,7 @@ test('a shown card: the title, the picture by surface, the button row, no status
 
 test('failed, with problems, refused, interrupted and running cards: their status lines [SP_VIS_02_12] [SP_VIS_04_01] [SP_VIS_05_04]', async $ => {
   for (const surface of SURFACES) {
+    const title = (text: string): string | undefined => (surface === 'terminal' ? undefined : text)
     const mount = (id: string, input: unknown, state?: Parameters<typeof row>[2]) =>
       $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: id, props: row(id, input, state) })
 
@@ -88,7 +91,7 @@ test('failed, with problems, refused, interrupted and running cards: their statu
     const refusedId = `toolu_refused_${surface}`
     const refused = await mount(refusedId, { source: HELLO }, { output: 'visual: nothing drawn — title-missing: title is missing or empty' })
     expect((await refused.find({ key: `${refusedId}-status` }))?.text).toBe('Nothing drawn: title-missing: title is missing or empty')
-    expect([(await refused.find({ key: `${refusedId}-title` }))?.text, await refused.find({ key: `${refusedId}-picture` })]).toEqual([NO_TITLE, undefined])
+    expect([(await refused.find({ key: `${refusedId}-title` }))?.text, await refused.find({ key: `${refusedId}-picture` })]).toEqual([title(NO_TITLE), undefined])
 
     // Interrupted mid-description: the partial picture and UI_INTERRUPTED.
     const cutId = `toolu_cut_${surface}`
@@ -98,7 +101,7 @@ test('failed, with problems, refused, interrupted and running cards: their statu
 
     const runId = `toolu_running_${surface}`
     const running = await mount(runId, {}, { isRunning: true })
-    expect([(await running.find({ key: `${runId}-title` }))?.text, (await running.find({ key: `${runId}-status` }))?.text]).toEqual([NO_TITLE, UI_DRAWING])
+    expect([(await running.find({ key: `${runId}-title` }))?.text, (await running.find({ key: `${runId}-status` }))?.text]).toEqual([title(NO_TITLE), UI_DRAWING])
     // No output yet and not running: the input is still written, so the card waits rather than drawing a partial input.
     const writtenId = `toolu_written_${surface}`
     const written = await mount(writtenId, { title: 'Wri' }, { output: null })

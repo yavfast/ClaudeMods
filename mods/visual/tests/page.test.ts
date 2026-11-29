@@ -10,7 +10,7 @@ import { act, resumePage, visualCommand } from '../hooks/places/actions'
 import { paneState } from '../hooks/places/gallery'
 import { pageAction, pagePath, refreshPage, snapshotPath } from '../hooks/places/page'
 import { PlacesMemory } from '../hooks/places/port'
-import { DIR, FakePlaces, FakeServer, settle, shown } from './fakehost'
+import { DIR, FakePlaces, FakeServer, HOME, settle, shown } from './fakehost'
 
 const TOKEN = 'ab'.repeat(16)
 const A = 'toolu_01PAGEAAAA'
@@ -147,4 +147,25 @@ test('page events of the first version; the session check starts a wanted page a
   expect((await paneState(io, mem)).page.address).toBe(`http://127.0.0.1:40999/?t=${token}`)
   await resumePage(io, mem)
   expect(server.argv.length).toBe(1)
+})
+
+test('phase 10: an open with no session folder fails with its reason on the pane and runs no process; the session check stops the server of a session left, its wanted kept [SP_VIS_04_02] [SP_VIS_02_18]', async () => {
+  const { io, server, mem } = pageHost()
+  io.host.mkdirFails = 'mkdir: Permission denied'
+  const reason = 'the session folder cannot be made: mkdir: Permission denied'
+  expect(await visualCommand(io, mem, 'page')).toBe(`page failed: ${reason}`)
+  expect([server.argv.length, (await paneState(io, mem)).page]).toEqual([0, { line: `Page failed: ${reason}`, address: null }])
+
+  // The folder is there now: the page starts in session 1; a switch to session 2 stops it, `wanted` stays in session 1.
+  io.host.mkdirFails = null
+  const started = visualCommand(io, mem, 'page')
+  await settle(400)
+  server.push('stdout', 'READY {"port":40500}\n')
+  await started
+  expect(json(io, pagePath(DIR))).toMatchObject({ wanted: true, status: 'running' })
+  io.host.session = 'sess2'
+  await resumePage(io, mem)
+  await settle(200)
+  expect([server.returned, json(io, pagePath(DIR))]).toMatchObject([1, { wanted: true, status: 'stopped' }])
+  expect(io.host.files.has(pagePath(`${HOME}/.claude/visual/sess2`))).toBe(false)
 })

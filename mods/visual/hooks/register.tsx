@@ -12,7 +12,7 @@ import { PlacesMemory, type PlacesIO } from './places/port'
 import { COMMAND, PANE_ID, PANE_TITLE } from './places/texts'
 import { refusalPrefix } from './result'
 import { show } from './show'
-import { Chains, type HostIO, openFolder } from './store'
+import { Chains, firstLine, type HostIO, messageOf, openFolder, readOrMissing } from './store'
 import { SHOW_NAME, type StreamEntry } from './streams'
 import { EXPORT_TOOL, SHOW_TOOL } from './tools'
 
@@ -35,7 +35,10 @@ let lifePlaces: PlacesIO | null = null
 /** [SP_VIS_01_04] The host's file system and commands as the tools use them. */
 function hostIO($: EngineInterface): HostIO {
   return {
-    read: path => $.fs.read(path).then(text => (typeof text === 'string' ? text : null), () => null),
+    read: (path, head) => readOrMissing(
+      () => (head === undefined ? $.fs.read(path) : $.fs.read(path, { length: head })).then(text => (typeof text === 'string' ? text : null)),
+      () => $.fs.exists(path),
+    ),
     write: (path, text) => $.fs.write(path, text),
     list: dir => $.fs.list(dir).then(entries => entries.map(entry => entry.name), () => []),
     run: async (argv, options) => {
@@ -79,8 +82,13 @@ function placesIO($: EngineInterface): PlacesIO {
       })
     },
     openPane: async () => {
-      const opened = await $.ui.open({ id: PANE_ID, title: PANE_TITLE })
-      return opened.isPlaced ? { placed: true } : { placed: false, reason: opened.reason }
+      // A rejection (the pane held by another mod, review of phase 8, F4) is the port's `placed: false`.
+      try {
+        const opened = await $.ui.open({ id: PANE_ID, title: PANE_TITLE })
+        return opened.isPlaced ? { placed: true } : { placed: false, reason: opened.reason }
+      } catch (err) {
+        return { placed: false, reason: firstLine(messageOf(err)) || 'the host refused' }
+      }
     },
     submit: async text => {
       const r = await $.prompt.submit({ text })
@@ -119,7 +127,7 @@ function kitOf($: EngineInterface, e: ResolveInput): CardKit {
     return { Box, Text, Button, Markdown, Code, Input, Select, Svg }
   }
   const { Box, Text, Button, Markdown, Code, Input, Select } = $.ui.resolve(e)
-  return { Box, Text, Button, Markdown, Code, Input, Select }
+  return { Box, Text, Button, Markdown, Code, Input, Select, terminal: e.surface === 'terminal' }
 }
 
 /** [SP_VIS_02_14] A press: the work starts and the handler returns; a failure leaves one debug line (rule ERR-01). */

@@ -13,7 +13,7 @@ import {
 } from './shapes'
 import { el, num, translate } from './svg'
 import { textLines } from './text'
-import { paletteColor, tint, type Theme } from './theme'
+import { GROUP_FILL, GROUP_STROKE, paletteColor, tint, type Theme } from './theme'
 
 export type Direction = 'right' | 'down'
 
@@ -705,7 +705,7 @@ export const drawFlow: Drawer = (node, width, ctx) => {
   let svg = ''
   for (const frame of layout.frames) {
     frame.rects.forEach((r, k) => {
-      svg += el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 10, fill: tint(frame.color, 0.08), stroke: tint(frame.color, 0.45) })
+      svg += el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 10, fill: tint(frame.color, GROUP_FILL), stroke: tint(frame.color, GROUP_STROKE) })
       if (k === 0 && frame.label !== '') {
         svg += textLines(r.x + 10, r.y + 4, [frame.label], { size: GROUP_LABEL_SIZE, fill: frame.color, bold: true })
       }

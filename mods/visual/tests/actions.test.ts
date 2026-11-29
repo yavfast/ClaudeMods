@@ -12,7 +12,7 @@ import { cardState, settleShow } from '../hooks/places/cards'
 import { fieldKey } from '../hooks/places/forms'
 import { paneState } from '../hooks/places/gallery'
 import { PlacesMemory } from '../hooks/places/port'
-import { CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_USAGE, UI_PENDING, UI_SENT } from '../hooks/places/texts'
+import { CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_USAGE, UI_PENDING, UI_SENDING, UI_SENT } from '../hooks/places/texts'
 import { show } from '../hooks/show'
 import { DIR, FakePlaces, ROOT, settle, shown } from './fakehost'
 
@@ -56,6 +56,11 @@ test('the pane shows the newest by default, steps Previous/Next in the order of 
   io.host.files.delete(`${DIR}/vis/toolu_g1.json`)
   const fresh = new PlacesMemory()
   expect((await paneState(io, fresh)).items.map(i => i.title)).toEqual(['Second', 'vis:g1'])
+  // [SP_VIS_02_13] The selected record does not read (renamed to `.bad`): the newest that reads is shown (review of phase 8, Q2).
+  io.host.files.set(`${DIR}/gallery.json`, JSON.stringify({ order: ['toolu_g1', 'toolu_g2', 'toolu_g3'], selected: 'toolu_g3' }))
+  io.host.files.delete(`${DIR}/vis/toolu_g3.json`)
+  const after = await paneState(io, new PlacesMemory())
+  expect([after.shown, after.card?.title, after.newest]).toEqual(['toolu_g2', 'Second', false])
 })
 
 test('save writes the card picture into exports with a .gitignore of *; the slug; no root and an empty picture fail with a line [SP_VIS_02_14] [SP_VIS_05_01]', async () => {
@@ -121,6 +126,8 @@ test('input keeps the cut value, writes at most every INPUT_SAVE_MS with one def
   io.hold = true
   const first = act(io, mem, { kind: 'submit', id, control, place: 'card', field: { key: keyB, value: 'typed' } })
   await settle()
+  // [SP_VIS_04_03] The first press says at once that the request goes (backlog «Відгук першого натискання форми»).
+  expect(mem.cards.get(id)?.last).toBe(UI_SENDING)
   await act(io, mem, { kind: 'submit', id, control, place: 'card' })
   expect([io.submits.length, mem.cards.get(id)?.last, (await cardState(io, mem, { tool_use_id: id, input: {}, output: 'x', isRunning: false, isInterrupted: false })).controls[0]?.enabled])
     .toEqual([1, UI_PENDING, false])
@@ -132,6 +139,7 @@ test('input keeps the cut value, writes at most every INPUT_SAVE_MS with one def
   io.hold = false
   io.drop = 'a Stop stands'
   await act(io, mem, { kind: 'submit', id, control, place: 'pane' })
+  await settle()
   expect([mem.cards.get(id)?.last, record(io, id).state.sent]).toEqual(['Not sent: a Stop stands', { [control]: 2 }])
 })
 

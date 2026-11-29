@@ -5,14 +5,14 @@
 
 import { INPUT_SAVE_MS } from '../constants'
 import { id8, type View } from '../model'
-import { firstLine } from '../store'
+import { changeGallery, firstLine, messageOf, writeText } from '../store'
 import { setLast, withSent, withValue, withView, writeRecord, type CardEntry } from './cards'
 import { choiceRequest, controlViews, cutValue, formRequest, pendingKey, type Place } from './forms'
-import { changeGallery, stepped, withSelected } from './gallery'
+import { stepped, withSelected } from './gallery'
 import { checkPageSession, type PageEvents, type PageRun, startPage, stopPage } from './page'
 import type { PlacesIO, PlacesMemory } from './port'
 import {
-  CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_USAGE, cmdPage, cmdPageFailed, cmdPaneNotOpened, UI_PENDING, UI_SENT, uiActionFailed, uiNotSent, uiSaved,
+  CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_USAGE, cmdPage, cmdPageFailed, cmdPaneNotOpened, UI_PENDING, UI_SENDING, UI_SENT, uiActionFailed, uiNotSent, uiSaved,
 } from './texts'
 
 /** [SP_VIS_02_14] An action, from a card (`place: 'card'`), the pane or (plan phase 9) the page. */
@@ -25,7 +25,8 @@ export type Action =
   | { kind: 'open-page'; id: string }
   | { kind: 'save'; id: string }
   | { kind: 'ask'; id: string }
-  | { kind: 'input'; id: string; key: string; value: string }
+  /** `redraw`: an option button of the terminal, whose mark must move (a field shows its own text). */
+  | { kind: 'input'; id: string; key: string; value: string; redraw?: boolean }
   /** A form's button, or Enter in its field (`field`: that field's key and text, applied first). */
   | { kind: 'submit'; id: string; control: string; place: Place; field?: { key: string; value: string } }
   | { kind: 'choice'; id: string; control: string; option: string; place: Place }
@@ -63,7 +64,7 @@ export async function act(io: PlacesIO, mem: PlacesMemory, action: Action): Prom
     case 'ask':
       return ask(io, mem, entry)
     case 'input':
-      return input(io, mem, entry, action.key, action.value)
+      return input(io, mem, entry, action.key, action.value, action.redraw === true)
     case 'submit':
     case 'choice':
       return request(io, mem, action.kind === 'submit' && action.field ? enter(io, mem, entry, action.field) : entry, action)
@@ -92,11 +93,14 @@ async function moveSelection(io: PlacesIO, mem: PlacesMemory, action: { kind: 's
   const ctx = io.context()
   try {
     const folder = await ctx.folder()
-    if ('reason' in folder) return
-    const changed = await changeGallery(ctx, folder.dir, g => (action.kind === 'select' ? withSelected(g, action.id) : stepped(g, action.kind)))
+    if ('reason' in folder) {
+      io.debug(`visual: ${action.kind} not saved: ${folder.reason}`)
+      return
+    }
+    const changed = await changeGallery(ctx.io, ctx.chains, folder.dir, g => (action.kind === 'select' ? withSelected(g, action.id) : stepped(g, action.kind)))
     if (changed) io.invalidate()
   } catch (err) {
-    io.debug(`visual: ${action.kind} not saved: ${err instanceof Error ? err.message : String(err)}`)
+    io.debug(`visual: ${action.kind} not saved: ${messageOf(err)}`)
   }
 }
 
@@ -105,10 +109,14 @@ async function selectInGallery(io: PlacesIO, id: string, kind: 'to-pane' | 'open
   const ctx = io.context()
   try {
     const folder = await ctx.folder()
-    const selected = 'dir' in folder && await changeGallery(ctx, folder.dir, g => withSelected(g, id))
-    if (!selected) io.debug(`visual: vis:${id8(id)} is not selected in the gallery (not in it, already selected, or no session folder)`)
+    if ('reason' in folder) {
+      io.debug(`visual: ${kind} of vis:${id8(id)} not saved: ${folder.reason}`)
+      return
+    }
+    const selected = await changeGallery(ctx.io, ctx.chains, folder.dir, g => withSelected(g, id))
+    if (!selected) io.debug(`visual: vis:${id8(id)} is not selected in the gallery (not in it, or already selected)`)
   } catch (err) {
-    io.debug(`visual: ${kind} of vis:${id8(id)} not saved: ${err instanceof Error ? err.message : String(err)}`)
+    io.debug(`visual: ${kind} of vis:${id8(id)} not saved: ${messageOf(err)}`)
   }
 }
 
@@ -140,7 +148,7 @@ async function save(io: PlacesIO, mem: PlacesMemory, entry: CardEntry): Promise<
   try {
     const ignore = `${root}/${EXPORTS_DIR}/.gitignore`
     if ((await ctx.io.read(ignore)) === null) await ctx.io.write(ignore, '*\n')
-    await ctx.io.write(`${root}/${rel}`, svg)
+    await writeText(ctx.io, `${root}/${rel}`, svg)
   } catch (err) {
     return fail(firstLine(err instanceof Error ? err.message : String(err)) || 'the file system refused')
   }
@@ -160,22 +168,28 @@ async function ask(io: PlacesIO, mem: PlacesMemory, entry: CardEntry): Promise<v
 
 /**
  * [SP_VIS_02_14] `input`: the cut value into the card's state, no redraw. A file write at most every
- * INPUT_SAVE_MS: now when the last one is that old, else one write when the gap ends, with the values of then.
+ * INPUT_SAVE_MS: now when the last one is that old, else one write when the gap ends, with the values of
+ * then and the session folder of the press that planned it (a `/clear` in the gap writes nothing into the
+ * new session's folder; review of phase 8, F1).
  */
-function input(io: PlacesIO, mem: PlacesMemory, entry: CardEntry, key: string, value: string): void {
+function input(io: PlacesIO, mem: PlacesMemory, entry: CardEntry, key: string, value: string, redraw: boolean = false): void {
   const id = entry.record.id
   const next = withValue(entry, key, cutValue(value), io.now())
   if (next === entry) return
   mem.cards.set(id, next)
+  if (redraw) io.invalidate()
   if (!next.saved) return
   const save = mem.inputs.get(id) ?? { at: -Infinity, due: false }
   mem.inputs.set(id, save)
   if (save.due) return
+  // The folder is taken now, at the press (the context keeps it), not when the deferred write runs.
+  const ctx = io.context()
+  ctx.folder().catch(() => undefined)
   const write = (): void => {
     save.due = false
     save.at = io.now()
     const current = mem.cards.get(id)
-    if (current?.saved) void writeRecord(io, current.record)
+    if (current?.saved) void writeRecord(io, current.record, ctx)
   }
   const wait = save.at + INPUT_SAVE_MS - io.now()
   if (wait <= 0) return write()
@@ -192,8 +206,8 @@ function enter(io: PlacesIO, mem: PlacesMemory, entry: CardEntry, field: { key: 
 
 /**
  * [SP_VIS_02_16] [SP_VIS_04_03] Submits a form or a choice: one press, one request. A press while the
- * control's request waits shows UI_PENDING; else `sent` + 1, the record written, the request submitted,
- * and UI_SENT or UI_NOT_SENT once the host took it or dropped it.
+ * control's request waits shows UI_PENDING; else `sent` + 1, the record written, UI_SENDING at once, the
+ * request submitted, and UI_SENT or UI_NOT_SENT once the host took it or dropped it.
  */
 async function request(io: PlacesIO, mem: PlacesMemory, entry: CardEntry,
   action: { kind: 'submit' | 'choice'; id: string; control: string; place: Place; option?: string }): Promise<void> {
@@ -215,6 +229,7 @@ async function request(io: PlacesIO, mem: PlacesMemory, entry: CardEntry,
   const text = action.kind === 'submit'
     ? formRequest(sent.record, control, action.place)
     : choiceRequest(sent.record, control, action.option ?? '', action.place)
+  setLast(mem, id, UI_SENDING)
   io.invalidate()
   if (sent.saved) void writeRecord(io, sent.record)
   let drop: string | undefined

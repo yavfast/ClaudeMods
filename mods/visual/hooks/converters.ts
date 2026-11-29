@@ -1,16 +1,17 @@
 // [SP_VIS_02_09] Converters of ready formats: a `Diagram` drawn by a program installed on the machine.
-// Every `Diagram` of one call runs in parallel inside the call's handler, within CONVERTER_BUDGET_MS from
-// the start of the call ([SP_VIS_DEC_05]); runs happen in the session folder's `tmp/`, whose files go after
-// the run; the output is cached in `conv/<sha256(format + "\n" + source)>.svg`, and a cached output is taken
-// without running the program. The drawing itself never runs a program (it reads `Converted`).
+// Every `Diagram` of one call queues at once inside the call's handler, at most CONVERTER_PARALLEL programs
+// run at a time in the module instance, all within CONVERTER_BUDGET_MS from the start of the call
+// ([SP_VIS_DEC_05]); runs happen in the session folder's `tmp/`, whose files go after the run; the output is
+// cached atomically in `conv/<sha256(format + "\n" + source)>.svg`, and a cached output is taken without
+// running the program. The drawing itself never runs a program (it reads `Converted`).
 
-import { CONVERTER_BUDGET_MS } from './constants'
+import { CONVERTER_BUDGET_MS, CONVERTER_PARALLEL } from './constants'
 import type { Converted, DiagramOutcome } from './draw/draw'
 import { classOf, isNode, textOf } from './draw/nodes'
 import { diagramKey, PROGRAMS, svgSize } from './draw/ready'
 import { clip, type VisError } from './errors'
 import type { TreeNode, Value } from './notation/validate'
-import { firstLine, type HostIO, type ProcResult } from './store'
+import { firstLine, type HostIO, messageOf, type ProcResult } from './store'
 
 /** One `Diagram` to convert, with the first node that asks for it (where its problem is reported). */
 export type DiagramCall = { format: string; source: string; node: TreeNode }
@@ -29,6 +30,8 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 /** [SP_VIS_02_09] Which programs are installed: `command -v`, once per module instance and program. */
 export class Programs {
   private readonly known = new Map<string, Promise<boolean>>()
+  /** [SP_VIS_02_09] The module instance's converter slots (CONVERTER_PARALLEL). */
+  readonly slots = new Slots()
 
   available(program: string, io: Pick<HostIO, 'run'>): Promise<boolean> {
     const had = this.known.get(program)
@@ -39,6 +42,36 @@ export class Programs {
     check.catch(() => this.known.delete(program))
     return check.catch(() => false)
   }
+}
+
+/**
+ * [SP_VIS_02_09] The converter programs of a module instance running at once: at most CONVERTER_PARALLEL;
+ * a run waits for a free slot in the order it asked (review of phase 6, P7).
+ */
+export class Slots {
+  private busy = 0
+  private readonly waiting: Array<() => void> = []
+
+  constructor(private readonly size: number = CONVERTER_PARALLEL) {}
+
+  /** Resolves with the slot's release once a slot is free. */
+  async take(): Promise<() => void> {
+    if (this.busy >= this.size) await new Promise<void>(resolve => this.waiting.push(resolve))
+    else this.busy++
+    let freed = false
+    return () => {
+      if (freed) return
+      freed = true
+      const next = this.waiting.shift()
+      if (next) next()
+      else this.busy--
+    }
+  }
+}
+
+/** [SP_VIS_02_09] True for a program's output that ends as an SVG document does (a cut output does not). */
+export function endsAsSvg(text: string): boolean {
+  return /<\/svg>\s*$/.test(text.slice(-64))
 }
 
 /** Every `Diagram` of the tree in tree order, each `<format>\n<source>` once. */
@@ -132,7 +165,11 @@ async function convertOne(io: HostIO, d: DiagramCall, n: number, job: ConvertJob
     return cannotRun(firstLine(e instanceof Error ? e.message : String(e)) || 'no hash of the source')
   }
   const cachePath = `${job.dir}/conv/${hash}.svg`
-  const cached = await io.read(cachePath)
+  // The cache is a convenience: a file that cannot be read is a miss.
+  const cached = await io.read(cachePath).catch((e: unknown) => {
+    io.debug(`visual: converter cache unreadable: ${firstLine(messageOf(e))}`)
+    return null
+  })
   if (cached !== null && svgSize(cached)) return { outcome: { svg: cached }, problem: null }
   if (job.cacheOnly) return { outcome: { reason: CACHE_MISS_REASON }, problem: null }
 
@@ -143,6 +180,27 @@ async function convertOne(io: HostIO, d: DiagramCall, n: number, job: ConvertJob
     outcome: { reason: 'timed out' },
     problem: problem('converter-timeout', 'warning', `${program} did not finish within ${budget} ms; the source is shown as code`),
   })
+  if (budget - (io.now() - job.startedAt) <= 0) return timedOut()
+  const release = await job.programs.slots.take()
+  try {
+    return await runOne(io, d, n, job, budget, { program, command, problem, cannotRun, timedOut, cachePath })
+  } finally {
+    release()
+  }
+}
+
+type RunParts = {
+  program: string
+  command: Command
+  problem: (code: string, severity: 'error' | 'warning', message: string) => VisError
+  cannotRun: (why: string) => One
+  timedOut: () => One
+  cachePath: string
+}
+
+/** One program run in its slot, within what is left of the budget (the wait for the slot counts). */
+async function runOne(io: HostIO, d: DiagramCall, n: number, job: ConvertJob, budget: number, parts: RunParts): Promise<One> {
+  const { program, command, problem, cannotRun, timedOut, cachePath } = parts
   const left = budget - (io.now() - job.startedAt)
   if (left <= 0) return timedOut()
 
@@ -172,16 +230,36 @@ async function convertOne(io: HostIO, d: DiagramCall, n: number, job: ConvertJob
       const why = firstLine(ran.stderr) || `exit code ${ran.exitCode}`
       return { outcome: { reason: why }, problem: problem('converter-failed', 'error', `${program} failed: ${why}`) }
     }
-    const svg = piped ? ran.stdout : await io.read(output)
+    const svg = piped ? ran.stdout : await io.read(output).catch((e: unknown) => {
+      io.debug(`visual: ${program} output unreadable: ${firstLine(messageOf(e))}`)
+      return null
+    })
     if (svg === null || !svgSize(svg)) {
       const why = 'its output is not SVG'
       return { outcome: { reason: why }, problem: problem('converter-failed', 'error', `${program} failed: ${why}`) }
     }
-    // The cache is a convenience: a failed write only means the next draw runs the program again.
-    await io.write(cachePath, svg).catch(() => undefined)
+    // [SP_VIS_02_09] A cut output (the host caps a command's output) is not cached (review of phase 6, P5).
+    if (!endsAsSvg(svg)) {
+      const why = 'its output is cut'
+      return { outcome: { reason: why }, problem: problem('converter-failed', 'error', `${program} failed: ${why}`) }
+    }
+    // The cache is a convenience: a failed write only means the next draw runs the program again. It is
+    // written atomically, so a parallel call never reads a half-written copy.
+    await writeCache(io, cachePath, svg, `${job.callId}-${n}`).catch((e: unknown) => io.debug(`visual: converter cache not written: ${firstLine(messageOf(e))}`))
     return { outcome: { svg }, problem: null }
   } finally {
     const removed = await io.run(['rm', '-f', input, output]).catch((e: unknown) => ({ exitCode: -1, stdout: '', stderr: String(e) }))
     if (removed.exitCode !== 0) io.debug(`visual: run files of ${program} not removed: ${firstLine(removed.stderr) || `exit ${removed.exitCode}`}`)
   }
+}
+
+/**
+ * [SP_VIS_02_09] Writes a cache file atomically: a temporary file of its own run (`<path>.<run>.tmp`, so two
+ * calls converting the same Diagram never write into one file), then a rename over the file.
+ */
+async function writeCache(io: HostIO, path: string, svg: string, run: string): Promise<void> {
+  const tmp = `${path}.${run}.tmp`
+  await io.write(tmp, svg)
+  const moved = await io.run(['mv', '-f', tmp, path])
+  if (moved.exitCode !== 0) throw new Error(firstLine(moved.stderr) || `mv exited with ${moved.exitCode}`)
 }

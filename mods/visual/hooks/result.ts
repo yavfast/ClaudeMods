@@ -53,3 +53,8 @@ export function refusalLine(verb: 'drawn' | 'exported', p: VisError): string {
 export function fatalText(verb: 'drawn' | 'exported', fatal: VisError, problems: readonly VisError[]): string {
   return [refusalLine(verb, fatal), ...sections(problems.filter(p => p !== fatal))].join('\n')
 }
+
+/** `1 error`, `2 errors`: a count with its noun, singular for one (the tool results and the card's lines). */
+export function counted(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? '' : 's'}`
+}

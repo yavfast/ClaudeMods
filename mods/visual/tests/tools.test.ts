@@ -4,13 +4,14 @@
 
 import { expect, test } from 'claude-code/testing'
 import { GALLERY_MAX, MAX_REPORTED, MAX_SOURCE_CHARS } from '../hooks/constants'
-import { CACHE_MISS_REASON, Programs, sha256Hex } from '../hooks/converters'
+import { CACHE_MISS_REASON, Programs, sha256Hex, Slots } from '../hooks/converters'
 import { exportPicture, type ExportContext } from '../hooks/export'
 import { withShown } from '../hooks/model'
 import { loadCard } from '../hooks/places/cards'
 import { show } from '../hooks/show'
+import { Chains, galleryPlace, readOrMissing } from '../hooks/store'
 import { SHOW_TOOL } from '../hooks/tools'
-import { contextOf, DIR, FakeHost, gallery, HOME, ROOT, SMALL_SVG } from './fakehost'
+import { contextOf, DIR, FakeHost, gallery, HOME, ROOT, settle, SMALL_SVG } from './fakehost'
 import { PROBE, PROBE_RUNS } from './fixtures/probe'
 
 test('show answers by the format of §02_01, saves a record without a drawing and adds it to the gallery; target pane, a pane not placed, a bad target [SP_VIS_02_01] [SP_VIS_05_01] [SP_VIS_05_02]', async () => {
@@ -205,4 +206,72 @@ test('the handler of show takes under a second on the largest probe description,
   const ms = performance.now() - t0
   expect(out.record?.stage).toBe('shown')
   expect(ms < 1_000).toBe(true)
+})
+
+test('phase 10: an unreadable gallery is not written over; export of controls only is refused; a cut converter output is not cached; at most CONVERTER_PARALLEL programs run; additions keep the order of the places [SP_VIS_01_04] [SP_VIS_02_01] [SP_VIS_02_02] [SP_VIS_02_09] [SP_VIS_05_04]', async () => {
+  // [SP_VIS_01_04] A gallery there but unreadable (not ENOENT): the record is saved, the gallery stays, `write-failed`.
+  const host = new FakeHost()
+  const ctx = contextOf(host)
+  await show({ id: 'toolu_0G1', input: { title: 'A', source: 'root = Text("a")' } }, ctx)
+  const before = host.files.get(`${DIR}/gallery.json`)
+  host.unreadable.add(`${DIR}/gallery.json`)
+  const out = await show({ id: 'toolu_0G2', input: { title: 'B', source: 'root = Text("b")' } }, ctx)
+  expect([out.record?.stage, host.files.has(`${DIR}/vis/toolu_0G2.json`), host.files.get(`${DIR}/gallery.json`), host.files.has(`${DIR}/gallery.json.bad`)])
+    .toEqual(['shown', true, before, false])
+  expect(out.text.split('\n').slice(1)).toEqual(['warnings (1):', `- write-failed: the visualization was not added to the gallery: EACCES: permission denied, open '${DIR}/gallery.json'`])
+
+  // [SP_VIS_02_02] A description of controls only: refused, no file.
+  const empty = await exportPicture({ id: 'toolu_0EMPTY', input: { path: 'docs/form.svg', source: 'root = Form("F", [Field("a", "A")])' } }, ctx)
+  expect([empty.text, empty.written, host.files.has(`${ROOT}/docs/form.svg`)])
+    .toEqual(['visual: nothing exported — empty-picture: the description draws no picture, only controls — show it with show: the description has only controls', null, false])
+
+  // [SP_VIS_02_09] A cut standard output (the host caps it) is the converter's failure and is not cached.
+  host.installed.add('plantuml')
+  host.behaviour.plantuml = { stdout: SMALL_SVG.slice(0, -'</svg>'.length) }
+  const cut = await show({ id: 'toolu_0CUT', input: { title: 'T', source: 'root = Diagram("plantuml", "a -> b")' } }, ctx)
+  expect(cut.text.split('\n')[2]).toBe('- converter-failed root.Diagram: plantuml failed: its output is cut')
+  expect(host.files.has(`${DIR}/conv/${await sha256Hex('plantuml\na -> b')}.svg`)).toBe(false)
+
+  // [SP_VIS_02_09] Slots: the third run waits until one of two ends, in the order it asked.
+  const slots = new Slots(2)
+  const one = await slots.take()
+  await slots.take()
+  let third = false
+  const waiting = slots.take().then(release => {
+    third = true
+    return release
+  })
+  await settle()
+  expect(third).toBe(false)
+  one()
+  one()
+  await waiting
+  expect(third).toBe(true)
+
+  // [SP_VIS_02_01] The places of the gallery's order: a later call that is ready first waits for the earlier one.
+  const chains = new Chains()
+  const order: string[] = []
+  const first = galleryPlace(chains)
+  const second = galleryPlace(chains)
+  const given = galleryPlace(chains)
+  const after = galleryPlace(chains)
+  const late = second.add(async () => { order.push('second') })
+  const last = after.add(async () => { order.push('after') })
+  await settle()
+  expect(order).toEqual([])
+  await first.add(async () => { order.push('first') })
+  given.release()
+  await Promise.all([late, last])
+  expect(order).toEqual(['first', 'second', 'after'])
+})
+
+test('a read is null only for a missing file: ENOENT by code or by message, else a path that is not there; a file there that cannot be read rejects [SP_VIS_01_04]', async () => {
+  const fail = (e: unknown) => () => Promise.reject(e)
+  const enoentCode = Object.assign(new Error('no such file'), { code: 'ENOENT' })
+  expect(await readOrMissing(fail(enoentCode), async () => true)).toBeNull()
+  expect(await readOrMissing(fail(new Error("ENOENT: no such file or directory, open '/x'")), async () => true)).toBeNull()
+  // A wording the mod does not know: the path decides.
+  expect(await readOrMissing(fail(new Error('File not found')), async () => false)).toBeNull()
+  await expect(readOrMissing(fail(new Error('EACCES: permission denied')), async () => true)).rejects.toThrow('EACCES')
+  expect(await readOrMissing(async () => 'text', async () => true)).toBe('text')
 })

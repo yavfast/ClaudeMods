@@ -99,6 +99,8 @@ export class PageMemory {
   due = false
   /** A start in progress: a second start waits for it instead of spawning another server. */
   starting: Promise<PageRun | { reason: string }> | null = null
+  /** [SP_VIS_04_02] Why the last start ran no process (no session folder); the pane shows it while no run is there. */
+  failed: string | null = null
   readonly checked = new Set<string>()
 }
 
@@ -174,8 +176,10 @@ async function startOnce(caller: PlacesIO, mem: PlacesMemory, onEvent: PageEvent
   const host = io.page ?? caller.page
   const ctx = io.context()
   const folder = await ctx.folder()
-  if ('reason' in folder) return { reason: folder.reason }
   const page = mem.page
+  // [SP_VIS_04_02] No session folder: `failed` with its reason, no process (review of phase 9, P1).
+  page.failed = 'reason' in folder ? folder.reason : null
+  if ('reason' in folder) return { reason: folder.reason }
   const current = page.run
   if (live(current) && current.dir === folder.dir) {
     await current.ready
@@ -375,10 +379,20 @@ export async function checkPageSession(io: PlacesIO, mem: PlacesMemory, start: (
   return true
 }
 
-/** [SP_VIS_01_12] The `seq` of the snapshot on disk; 0 when there is none. */
+/** [SP_VIS_01_12] Bytes of the snapshot's head that hold its `seq`, its first key (`{"seq":<n>,…`). */
+const SEQ_HEAD = 64
+
+/**
+ * [SP_VIS_01_12] The `seq` of the snapshot on disk, read from its head only: a snapshot over FS_WRITE_MAX
+ * is written by a command and `$.fs.read` takes at most 4 MiB (review of phase 10, F2). 0 when there is none
+ * or its head is broken (one debug line); a head that cannot be read rejects.
+ */
 async function readSeq(ctx: ToolContext, dir: string): Promise<number> {
-  const read = await readJson(ctx.io, snapshotPath(dir), v => (isObj(v) && typeof v.seq === 'number' && Number.isInteger(v.seq) && v.seq >= 0 ? v.seq : null))
-  return read ?? 0
+  const head = await ctx.io.read(snapshotPath(dir), SEQ_HEAD)
+  if (head === null) return 0
+  const seq = /^\{"seq":(\d{1,15})[,}]/.exec(head)
+  if (!seq) ctx.io.debug('visual: page snapshot head has no seq; counting from 0')
+  return seq ? Number(seq[1]) : 0
 }
 
 /**
