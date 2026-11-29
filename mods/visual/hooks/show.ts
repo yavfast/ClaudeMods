@@ -13,6 +13,7 @@ import { defaultView, id8, type View, type VisRecord } from './model'
 import { parse } from './notation/parse'
 import { validate, type TreeNode, type Value } from './notation/validate'
 import { VOCAB_V1 } from './notation/vocab'
+import { counted } from './places/texts'
 import { fatalText, refusalLine, sections, toolError } from './result'
 import { addShown, type Chains, firstLine, type Folder, type HostIO, saveRecord } from './store'
 
@@ -188,6 +189,6 @@ export async function show(call: ShowCall, ctx: ToolContext): Promise<ShowOutcom
     const fatal = fatalOf(reported)
     return { text: fatalText('drawn', fatal, reported), record: rec, drawing: null, tree: null }
   }
-  const head = `visual: shown vis:${id8(call.id)} «${rec.title}» — ${componentCount(validated.tree)} components${rec.alt === null ? '; alt generated' : ''}`
+  const head = `visual: shown vis:${id8(call.id)} «${rec.title}» — ${counted(componentCount(validated.tree), 'component')}${rec.alt === null ? '; alt generated' : ''}`
   return { text: [head, ...sections(reported)].join('\n'), record: rec, drawing, tree: validated.tree }
 }

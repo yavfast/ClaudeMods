@@ -6,7 +6,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 - `/dev-flow resume task_20261126_113903_agent-messaging` — `concept` — next: специфікація SP_MAIL за погодженням розробника (концепт C_MAIL готовий) — branch `main` — 2026-11-26
 - `/dev-flow resume task_20261125_093011_session-view` — `research` — next: рецензія й коміт концепту C_SESS і спайка session_view; далі `/dev-flow spec` SP_SESS — branch `main` — 2026-11-25
-- `/dev-flow resume task_20261124_163414_visual-concept` — `implement` — next: фаза 8 PL_VIS (панель-галерея, дії, форми, команда); на старті — пункти беклогу з поверненням «старт фази 8» («Вигляд, обраний під час виклику `show`», «Рішення картки в `register.tsx`», «Дрібниці Verify фази 7 наживо») — branch `main` — 2026-11-27
+- `/dev-flow resume task_20261124_163414_visual-concept` — `implement` — next: фаза 9 PL_VIS (сторінка з локального сервера; фаза 8 закомічена) — branch `main` — 2026-11-29
 - `/dev-flow resume task_C_CTX` — `plan` — next: вибір роботи з backlog PL_CTX (фази 1–48 закомічені; фаза 48 — заголовок сесії) — branch `main` — 2026-10-21
 - `/dev-flow resume task_20261010_083402_stage-cleanup` — `verify` — next: практика — реальна довга задача з модом (≥150k, opus), потім розбір сесії → P26+ — branch `main` (= `feat/context-editor`) — 2026-10-11
 
@@ -35,7 +35,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 _[Реєстр todos](todos/_index.md): 4 candidate · 0 queued · 0 contested_
 _7 candidate · 1 queued · 0 contested — у [backlog PL_CTX](../docs/context_editor.plan.md#PL_CTX_BACKLOG)_
-_16 пунктів у [backlog PL_VIS](../docs/visual.plan.md#PL_VIS_BACKLOG); нові 2026-11-27 — 9 candidate (дослідження A2UI 1.0, межа роботи розкладки потоків, читабельність розкладки потоку, порядок галереї за паралельних `show`, надійність теки сесії й перетворювачів, експорт опису без малюнка, вигляд, обраний під час виклику `show`, рішення картки в `register.tsx`, дрібниці Verify фази 7 наживо)_
+_19 пунктів у [backlog PL_VIS](../docs/visual.plan.md#PL_VIS_BACKLOG) (3 узяті у фазу 8 — «Вигляд, обраний під час виклику `show`», «Рішення картки в `register.tsx`», «Дрібниці Verify фази 7 наживо»; 16 відкриті); нові 2026-11-27 після фази 8 — «Рецензія фази 8: відкладені знахідки», «Керування форм і галереї в терміналі», «Відгук першого натискання форми» (повернення — фаза 10)_
 - ⚠ backlog CF-28…CF-53 ([план PL_AUD_CTX](audit/context-editor_20261011_182951.plan.md#PL_AUD_CTX_BACKLOG), кожен пункт з тригером) прив'язаний до **закритої** task_PL_AUD_CTX — бере `/dev-flow resume task_C_CTX`
 
 ## Notes

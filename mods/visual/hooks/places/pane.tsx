@@ -1,0 +1,34 @@
+// [SP_VIS_02_13] The pane `Visualizations`: the gallery as a list (newest first), `Previous`/`Next`, the
+// visualization it shows (the card's body, controls with the place `pane`, no `To pane`), the page line.
+// Keys of its own: `gallery`, `previous`, `next`, `page`, `empty`; the visualization's are `<id>-<role>`
+// as in the card (§02_12). Elements come from the surface's table as a kit: this module never sees `$`.
+
+import type { RenderElement } from 'claude-code'
+import { type CardHandlers, type CardKit, visBody } from './card'
+import { itemLabel, type PaneState } from './gallery'
+import { PANE_LABELS, UI_EMPTY_GALLERY } from './texts'
+
+/** [SP_VIS_02_13] The pane's body. */
+export function paneBody(kit: CardKit, state: PaneState, on: CardHandlers): RenderElement {
+  const { Box, Text, Button, Select } = kit
+  if (state.shown === null) {
+    return (
+      <Box flexDirection="column" paddingX={1}>
+        <Box key="empty"><Text>{UI_EMPTY_GALLERY}</Text></Box>
+        <Box key="page"><Text dimColor>{state.page}</Text></Box>
+      </Box>
+    )
+  }
+  return (
+    <Box flexDirection="column" paddingX={1}>
+      <Select key="gallery" options={state.items.map(item => ({ value: item.id, label: itemLabel(item) }))} value={state.shown}
+        onSelect={id => on.act({ kind: 'select', id })} />
+      <Box flexDirection="row" gap={1}>
+        <Button key="previous" label={PANE_LABELS.previous} variant="secondary" dimColor={state.oldest} onPress={() => on.act({ kind: 'previous' })} />
+        <Button key="next" label={PANE_LABELS.next} variant="secondary" dimColor={state.newest} onPress={() => on.act({ kind: 'next' })} />
+      </Box>
+      {state.card ? <Box flexDirection="column">{visBody(kit, state.card, on)}</Box> : null}
+      <Box key="page"><Text dimColor>{state.page}</Text></Box>
+    </Box>
+  )
+}

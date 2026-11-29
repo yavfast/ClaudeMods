@@ -1,15 +1,20 @@
 // [SP_VIS_02_12] The elements of a card under the row of a `show` call: in a round frame the title line,
-// the picture by surface or a view, the button row and the status lines. Keys are `<id>-<role>` with the
-// full id, the same between redraws; `Text`, `Svg` and `Code` take no `key` (the host drops it), so a keyed
-// `Box` holds them. Elements come from the surface's table (`$.ui.resolve(e)`), passed in as a kit: this
-// module never sees `$`.
+// the picture by surface or a view, the controls, the button row, the status lines and the last action's
+// line. The pane (pane.tsx) draws the visualization it shows with the same body. Keys are `<id>-<role>`
+// with the full id, the same between redraws; `Text`, `Svg` and `Code` take no `key` (the host drops it),
+// so a keyed `Box` holds them. Elements come from the surface's table (`$.ui.resolve(e)`), passed in as a
+// kit: this module never sees `$`.
 
-import type { BoxProps, ButtonProps, CodeProps, ElementConstructor, MarkdownProps, RenderElement, SvgProps, TextProps } from 'claude-code'
+import type {
+  BoxProps, ButtonProps, CodeProps, ElementConstructor, InputProps, MarkdownProps, RenderElement, SelectProps, SvgProps, TextProps,
+} from 'claude-code'
 import { textAlternative, alternative } from '../draw/alt'
 import type { View } from '../model'
+import type { Action } from './actions'
 import type { CardState } from './cards'
+import { type ControlView, fieldKey, type Place } from './forms'
 import { pictureSlot } from './surface'
-import { ACTION_LABELS, VIEW_LABELS, type ActionRole } from './texts'
+import { ACTION_LABELS, type ActionRole, UI_FORM_WAIT, viewLabel } from './texts'
 
 /** [SP_VIS_02_11] The elements a card draws with; `Svg` only where the surface draws it. */
 export type CardKit = {
@@ -18,39 +23,46 @@ export type CardKit = {
   Button: ElementConstructor<ButtonProps>
   Markdown: ElementConstructor<MarkdownProps>
   Code: ElementConstructor<CodeProps>
+  Input: ElementConstructor<InputProps>
+  Select: ElementConstructor<SelectProps>
   Svg?: ElementConstructor<SvgProps>
 }
 
-/** [SP_VIS_02_14] What a press does: a view, or another action (phase 8). */
-export type CardHandlers = {
-  view: (view: View) => void | Promise<unknown>
-  action: (role: ActionRole) => void | Promise<unknown>
-}
+/** [SP_VIS_02_14] What a press does (`void act(…)` of actions.ts), and where the body stands. */
+export type CardHandlers = { act: (action: Action) => void; place: Place }
 
 const VIEWS: readonly View[] = ['picture', 'source', 'data']
 
-/** [SP_VIS_02_12] The card of a `show` call. */
+/** [SP_VIS_02_12] The card of a `show` call: the body in a round frame. */
 export function cardBody(kit: CardKit, state: CardState, on: CardHandlers): RenderElement {
+  const { Box } = kit
+  return <Box flexDirection="column" borderStyle="round" paddingX={1}>{visBody(kit, state, on)}</Box>
+}
+
+/** [SP_VIS_02_12] [SP_VIS_02_13] The body of a visualization; the pane's has no `To pane`. */
+export function visBody(kit: CardKit, state: CardState, on: CardHandlers): RenderElement[] {
   const { Box, Text, Button } = kit
   const key = (role: string): string => `${state.id}-${role}`
   const [status, ...lines] = state.status
-  return (
-    <Box flexDirection="column" borderStyle="round" paddingX={1}>
-      <Box key={key('title')}><Text bold>{state.title}</Text></Box>
-      {viewBody(kit, state, key)}
-      <Box key={key('actions')} flexDirection="row" flexWrap="wrap" gap={1}>
-        {VIEWS.map(view => (
-          <Button key={key(`view-${view}`)} label={VIEW_LABELS[view]} variant={view === state.view ? 'primary' : 'secondary'}
-            onPress={() => on.view(view)} />
-        ))}
-        {(Object.keys(ACTION_LABELS) as ActionRole[]).map(role => (
-          <Button key={key(role)} label={ACTION_LABELS[role]} variant="secondary" onPress={() => on.action(role)} />
-        ))}
-      </Box>
-      {status === undefined ? null : <Box key={key('status')}><Text>{status}</Text></Box>}
-      {lines.map((line, i) => <Box key={key(`status/${i + 1}`)}><Text dimColor>{line}</Text></Box>)}
-    </Box>
-  )
+  const roles = (Object.keys(ACTION_LABELS) as ActionRole[]).filter(role => on.place !== 'pane' || role !== 'to-pane')
+  const body: (RenderElement | null)[] = [
+    <Box key={key('title')}><Text bold>{state.title}</Text></Box>,
+    viewBody(kit, state, key),
+    ...controlsBody(kit, state, on, key),
+    <Box key={key('actions')} flexDirection="row" flexWrap="wrap" gap={1}>
+      {VIEWS.map(view => (
+        <Button key={key(`view-${view}`)} label={viewLabel(view, state.view)} variant={view === state.view ? 'primary' : 'secondary'}
+          onPress={() => on.act({ kind: 'view', id: state.id, view })} />
+      ))}
+      {roles.map(role => (
+        <Button key={key(role)} label={ACTION_LABELS[role]} variant="secondary" onPress={() => on.act({ kind: role, id: state.id })} />
+      ))}
+    </Box>,
+    status === undefined ? null : <Box key={key('status')}><Text>{status}</Text></Box>,
+    ...lines.map((line, i) => <Box key={key(`status/${i + 1}`)}><Text dimColor>{line}</Text></Box>),
+    state.last === null ? null : <Box key={key('last')}><Text>{state.last}</Text></Box>,
+  ]
+  return body.filter((el): el is RenderElement => el !== null)
 }
 
 /** [SP_VIS_02_11] [SP_VIS_02_12] The picture slot or the view, with the note line under the picture. */
@@ -73,6 +85,54 @@ function viewBody(kit: CardKit, state: CardState, key: (role: string) => string)
     <Box flexDirection="column">
       <Markdown key={key('picture')} text={slot.text} />
       <Box key={key('note')}><Text dimColor>{slot.note}</Text></Box>
+    </Box>
+  )
+}
+
+/** [SP_VIS_02_16] The controls of a `shown` visualization, or UI_FORM_WAIT while its description is written. */
+function controlsBody(kit: CardKit, state: CardState, on: CardHandlers, key: (role: string) => string): RenderElement[] {
+  const { Box, Text } = kit
+  if (state.formWait) return [<Box key={key('controls')}><Text dimColor>{UI_FORM_WAIT}</Text></Box>]
+  return state.controls.map(control => (control.kind === 'form' ? formBody(kit, state.id, control, on, key) : choicesBody(kit, state.id, control, on, key)))
+}
+
+/** [SP_VIS_02_16] A form: its title in bold, a field or a list per field, its button. */
+function formBody(kit: CardKit, id: string, form: ControlView, on: CardHandlers, key: (role: string) => string): RenderElement {
+  const { Box, Text, Button, Input, Select } = kit
+  const submit = (field?: { key: string; value: string }): void => on.act({ kind: 'submit', id, control: form.key, place: on.place, field })
+  return (
+    <Box flexDirection="column">
+      <Box key={key(form.key)}><Text bold>{form.title ?? ''}</Text></Box>
+      {form.fields.map(field => {
+        const valueKey = fieldKey(form.key, field.name)
+        if (field.kind === 'select') {
+          if (field.options.length === 0) return null
+          return (
+            <Select key={key(valueKey)} label={field.label} options={field.options.map(value => ({ value }))}
+              value={field.options.includes(field.value) ? field.value : undefined}
+              onSelect={value => on.act({ kind: 'input', id, key: valueKey, value })} />
+          )
+        }
+        return (
+          <Input key={key(valueKey)} label={field.label} placeholder={field.placeholder ?? undefined} value={field.value}
+            onInput={value => on.act({ kind: 'input', id, key: valueKey, value })}
+            onSubmit={value => submit({ key: valueKey, value })} />
+        )
+      })}
+      <Button key={key(`${form.key}#submit`)} label={form.submit ?? ''} variant="primary" onPress={() => submit()} />
+    </Box>
+  )
+}
+
+/** [SP_VIS_02_16] A choice: a button per option. */
+function choicesBody(kit: CardKit, id: string, choices: ControlView, on: CardHandlers, key: (role: string) => string): RenderElement {
+  const { Box, Button } = kit
+  return (
+    <Box flexDirection="row" flexWrap="wrap" gap={1}>
+      {choices.options.map((option, i) => (
+        <Button key={key(`${choices.key}/${i}`)} label={option} variant="secondary"
+          onPress={() => on.act({ kind: 'choice', id, control: choices.key, option, place: on.place })} />
+      ))}
     </Box>
   )
 }

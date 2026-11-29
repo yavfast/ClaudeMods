@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261124_163414_visual-concept`
 > **Created:** 2026-11-24 16:34
-> **Last updated:** 2026-11-27 16:40
+> **Last updated:** 2026-11-27 16:05
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`
 > **Autonomy:** `checkpoints`
@@ -11,11 +11,11 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `implement` — фаза 7 PL_VIS (наступна; фазу 6 закомічено) |
+| **Document** | `implement` — фаза 8 PL_VIS (фазу 7 закомічено) |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
-| **Traceable ID** | `PL_VIS_P6`, `SP_VIS_01_01`–`01_04`, `SP_VIS_02_01`, `SP_VIS_02_02`, `SP_VIS_02_09`, `SP_VIS_04_01` |
+| **Traceable ID** | `PL_VIS_P8`, `SP_VIS_01_10`, `SP_VIS_02_13`, `SP_VIS_02_14`, `SP_VIS_02_16`, `SP_VIS_02_17`, `SP_VIS_04_03` |
 
 ## Intent
 
@@ -365,6 +365,31 @@
 - 2026-11-27 — типи хоста 2.1.331 (HookBudget): бюджет `turn.step` — сума за відповідь, `ui.render` — 10 с на малювання, власний `tool.call` — без бюджету; тому потік малює рендер картки, а не `turn.step` (§02_06).
 - 2026-11-27 — `$.ui.mount` (2.1.331): `key` на `Text` хост відкидає (у `TextProps` його немає), тож ролі з `Text`/`Svg`/`Code` — на `Box`; без відповіді на `env.get` у тесті хук `ui.render` пропускається («no implementation for env.get») — тека сесії, якої не вдалося визначити, тепер причина, а не збій (кандидат у навичку plugin-hooks-ui на harvest).
 
+### Subtask: implement — PL_VIS, фаза 8
+> Author: `claude-session-a8d9cb89` — Created: 2026-11-27 16:02 — Last updated: 2026-11-29 — Status: `done`
+
+**Phase start:** ▶ implement:implement · chat uk / docs uk · style formal · rules concurrency (CONC-01, CONC-02), structure (STRUCT-01…04), error-handling (ERR-01), performance (PERF-01…03) для `mods/visual/hooks/` · skills build/run-map, claude-code/plugin-hooks (ui: 93–95, 97, 99, 104–107, 116–119) · tools phase-start — `read-first` (unverified) · stage working
+
+**Goal:** фаза 8 PL_VIS — панель-галерея (`Pane`), дії (`to-pane`, `select`, `previous`, `next`, `save`, `ask`, `input`, `submit`, `choice`), форми й запити агентові (FormRequest, `pending`), команда `/visual` (§01_10, §02_13, §02_14, §02_16, §02_17, §04_03); на старті — пункти беклогу F5, F7 і дрібниці Verify фази 7.
+
+**Progress:**
+- [x] Уточнення документів: рішення агента фази 8 — `visual.places.sp.md` (§01_10, §02_12, §02_13, §02_14, §02_16, §02_17, §02_18), `visual.sp.md` (§01_01, §02_01, журнал змін); план — фаза 8 [IN PROGRESS], нотатки старту, рядок «Рішення картки», тести; беклог — три пункти «взято у фазу 8».
+- [x] Design sign-off — рішення розробника: «Дослідження A2UI 1.0» — «Після фази 10 (Recommended)»; погоджено (діалог 2026-11-27: «Так, до коду (Recommended)») 15 рішень агента: F5 (вид під час виклику), F7 (рішення картки в `places/` за портом), позначка `• ` поточного виду, однина (`1 component`, UI_PROBLEMS), відмова за входом у рядку без `output`, рядок останньої дії й UI_ACTION_FAILED, керування лише в `shown`, одне правило обрізання значення, запис `input` з відкладеним записом, `Previous`/`Next` у порядку створення й показана візуалізація, `to-pane` лише з галереї, `slug` і `.gitignore`, збій `ask`, підписи галереї, `/visual` і заглушки фази 9. Файли: `hooks/places/{forms,actions,cards,texts}.ts`, `card.tsx`, `pane.tsx`, `register.tsx`, `show.ts`, `tests/{forms,actions}.test.ts`, `tests/pane.test.tsx`, `tests/fakehost.ts`, `tests/{card,tools}.test.ts*`.
+- [x] Код і тести — `hooks/places/{port,forms,gallery,actions}.ts`, `pane.tsx` (нові); `cards.ts` (рішення картки з `register.tsx`: `cardState`, `settleShow` з видом потоку, `endTurn`; рядок останньої дії, керування), `card.tsx` (`visBody`, керування, `• ` поточного виду), `texts.ts`, `register.tsx` (лише прив'язка: `Pane`, `/visual`, порт `PlacesIO`), `show.ts` (`1 component`); тести `tests/{forms,actions}.test.ts`, `tests/pane.test.tsx`, спільний `tests/fakehost.ts` (з `tools.test.ts`); `claude plugin test` — 114 pass, 0 fail; `tsc` 5.6.3 — 0; `validate` — пройдено. Уточнення з реалізації: відмова за входом у рядку без `output` — лише коли `source` уже непорожній рядок (тест «рядок, чий вхід ще пишеться» ловив `bad-args`), §02_18; план — `_framework.md` у синхронізації фази 10.
+- [x] Рецензія — раунд 1 PASS (без `must`, 11 знахідок should/prefer, усі відкладні за `peripheral`); правки документів F3, F5, F7 (§02_13, §02_14), F6 (нотатка відхилення плану); решта — беклог «Рецензія фази 8: відкладені знахідки» (за правилом розробника «додаткові зауваження — у беклог»)
+- [x] Verify — термінал (субагент) і VS Code (знімки, `vbtn.py`): «Галерея», «Форма з картки» (значення — лише VS Code), «Choices», `Save`, `Ask`, `/visual`; вада подвійного префікса `/visual` виправлена (confirm: 114 pass, `tsc` 0, наживо `pane opened`)
+- [x] План [DONE], нотатки, беклог (2 пункти Verify), навичка plugin-hooks 120, кеш `vis-card` у `_index.yaml`
+- [x] Погодження коміту (2026-11-29: «do commit & продовжуй реалізацію наступних фаз»)
+
+**Next:** — (фаза 8 закомічена; далі — новий підзадачний блок «implement — PL_VIS, фаза 9»)
+
+**Activity:**
+- 2026-11-27 16:30 — рецензія, раунд 1: CONC-01 (F1) і ERR-01 (F2) — відхилення `should` записані в беклозі плану з обґрунтуванням (рішення розробника 2026-11-27); Friction рецензента: у вбудованих типах хоста немає tsconfig — тимчасовий у scratchpad; дифф 2224 рядки — п'ять часткових читань
+- 2026-11-27 16:45 — Verify, термінал (субагент, 2.1.332, `.dev_flow/cache/live-test/vis-card/out/p8.*`, новий помічник `click.py`): галерея (`/visual`, `To pane`, `Next`/`Previous`, край), `/visual foo|page|stop`, `Choices`, подання форми (`(empty)`, `(not chosen)` точно за §01_10), `Save` (файл і `.gitignore`; порожній малюнок — `Save failed: the picture is empty`), `Ask`, позначка `• ` — pass. Вада D1: відповіді `/visual` з подвійним `visual: visual:` (хост сам пише назву плагіна, plugin-hooks 60) — виправлено (тексти без префікса, §02_17), confirm: 114 pass, `tsc` 0. D2 — не вада (`order` від старших, §01_03 парасольки; `Select` від новіших). Обмеження термінала: `Field` не бере фокуса (p118(c)), клік по варіанту `Select` (галерея, форма) нічого не вибирає, а відкритий `Select` забирає клавіатуру до Escape; вужча картка поруч із панеллю переносить `Ask about it`, заголовок двічі — у беклог
+- 2026-11-27 16:45 — Friction субагента Verify: `vc.py` без миші (написано `click.py`); кнопки картки й панелі однакові — вибір за індексом; бриф казав «повторне натискання не надсилає», а §02_16 блокує лише під час `pending`
+- 2026-11-27 16:58 — Verify, VS Code (2.1.332): `/visual` — `pane opened`; `Previous`/`Next` (край тьмяний), `To pane` з картки; `Input` і `Select` у картці працюють, значення спільні з панеллю; запит форми `place: card` і вибору `place: pane` — точно за §01_10; два запити, подані під час ходу, хост віддав одним промптом; `Save` (кириличний slug) і `Ask` — pass. Знахідки — беклог «Відгук першого натискання форми» (немає рядка стану до кінця ходу; `Select` без `value` показує перший варіант)
+- 2026-11-27 16:58 — Friction (власне): кліки у VS Code — чат зсувається після кожного рядка інструмента, OCR не читає латинські мітки на синіх кнопках; зроблено `vbtn.py` (знімок і клік в одній команді, кнопки за кольором), записано в кеш `vis-card` і в пам'ять
+
 ## Coordination Notes
 
 ## Blocking Issues
@@ -414,3 +439,5 @@
 | 1 (implement, фаза 7) | `53a39f78b51d35ca3442fe1e1e7c26f36f425384` (`fd0fbc9`) | standard — складна логіка (потоковий режим перевірки, потоки з частотою перемальовування, стани картки, хуки рендера), нові модулі `hooks/places/`, `hooks/streams.ts`; критичність `peripheral` | full | full | FAIL | F1 must, recurrence 1: `loadCard`/`recordPicture` (`places/cards.ts`) через `drawPicture`→`convert` запускають програму перетворювача в `ui.render` на промаху кешу, а §02_09 — відновлення лише з кешу — fix: режим лише кешу в `convert`/`drawPicture` (промах → `{ reason }` без `available`/`run`), з `loadCard` і `recordPicture`, причина — у §02_09. F2 must, recurrence 1: `show` кидає → `.catch` дає `internal`, але `streams.delete` не виконується, картка лишається UI_DRAWING до кінця ходу (§04_01) — fix: `try { … } finally { streams.delete(id); invalidate }`. (should/prefer F3, F4, F6, F8–F18 виправлено разом; F5, F7 — беклог) |
 | 2 (implement, фаза 7) | `68259bc659311a66cdd4fbc627b36565fb0cbdea` (`53a39f78`) | standard — з раунду 1, без підвищення | full (після must F1, F2) | delta ∪ carry-over | WARNINGS | — (F1, F2 закрито; N1 should — рядок UI_FAILED таблиці текстів §02_12, P1 prefer — об'єкт параметрів `drawPicture`; виправлено поза циклом, перевірка — раунд 3 confirm) |
 | 3 (implement, фаза 7) | робоче дерево після виправлень N1, P1 | — | confirm (головний контекст) | виправлення раунду 2 | PASS | — (кожне виправлення — за приписом; 103 pass, `tsc` 0, `validate` пройдено) |
+| 1 (implement, фаза 8) | `3b2a6df123d787b4492717ce73bbe095723f1065` (`9e4348d`) | standard — нові модулі (панель, дії, форми, `/visual`), рішення картки за портом | full | уся зміна | PASS | — (F1–F11, Q2 should/prefer, відкладні: F3, F5–F7 — документи; решта — беклог плану) |
+| 2 (implement, фаза 8) | робоче дерево після виправлення Verify (`/visual` без префікса) | — | confirm (головний контекст) | `places/texts.ts`, `tests/actions.test.ts`, §02_17 | PASS | — (за приписом Verify; 114 pass, `tsc` 0, `validate` пройдено, наживо `pane opened`) |

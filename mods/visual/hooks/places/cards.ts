@@ -1,26 +1,30 @@
 // [SP_VIS_02_12] [SP_VIS_02_18] The cards of `show` calls: where a card's picture comes from (the stream,
-// the record in memory or in its file, the call's input), the memory of the last CARD_MEMORY cards, and
-// what a card shows by stage (CardState). The elements are drawn by card.tsx; binding is in register.tsx.
+// the record in memory or in its file, the call's input), the memory of the last CARD_MEMORY cards, what a
+// card shows by stage (CardState), and the card's side of a call and of the turn's end (settleShow,
+// endTurn). The elements are drawn by card.tsx; register.tsx only binds the port (rule STRUCT-02).
 
 import { CARD_ERROR_LINES, CARD_MEMORY, MAX_TITLE, VOCAB_VERSION } from '../constants'
 import { cutText, type VisError } from '../errors'
-import { defaultView, isObj, type Stage, type View, type VisRecord } from '../model'
+import { defaultView, id8, isObj, type Stage, type View, type VisRecord } from '../model'
 import { parse } from '../notation/parse'
 import { validate } from '../notation/validate'
 import { VOCAB_V1 } from '../notation/vocab'
-import { problemLine, refusalPrefix } from '../result'
-import { checkShowInput, cleanTitle, drawPicture, fatalOf, NO_RECORD_CODES, tooLarge, type ToolContext } from '../show'
-import { readRecord, type Folder } from '../store'
-import { partialPicture, readStream, type CardPicture, type StreamEntry } from '../streams'
+import { problemLine, refusalLine, refusalPrefix } from '../result'
+import { checkShowInput, cleanTitle, drawPicture, fatalOf, NO_RECORD_CODES, type ShowOutcome, tooLarge, type ToolContext } from '../show'
+import { readRecord, saveRecord, type Folder } from '../store'
+import { interruptedRecord, partialPicture, readStream, type CardPicture, type StreamEntry } from '../streams'
+import { controlViews, type ControlView, pendingKey } from './forms'
+import type { PlacesIO, PlacesMemory } from './port'
 import { NO_TITLE, UI_DRAWING, UI_INTERRUPTED, uiFailed, uiProblems } from './texts'
 
 /**
  * [SP_VIS_02_12] A card in memory: its record and picture (null: nothing drawn). `saved`: the record is
  * the file's, so a view change is written; false for a card drawn from its call's input (§02_18), whose
  * view lives in memory only. `refusal`: the call was refused with no record (`<code>: <message>`); the
- * record then holds the input's title and source for the views.
+ * record then holds the input's title and source for the views. `last`: the line of the last action
+ * (§02_12), never written to disk.
  */
-export type CardEntry = { record: VisRecord; picture: CardPicture | null; saved: boolean; refusal?: string }
+export type CardEntry = { record: VisRecord; picture: CardPicture | null; saved: boolean; refusal?: string; last?: string }
 
 /**
  * [SP_VIS_02_12] The memory of the last CARD_MEMORY cards, the least recently used going first; a
@@ -162,6 +166,12 @@ export type CardState = {
   source: string
   /** The status line, then the error lines of a failed card; empty: none. */
   status: string[]
+  /** [SP_VIS_02_16] The controls of a `shown` card; empty otherwise. */
+  controls: ControlView[]
+  /** [SP_VIS_02_16] The stream's picture has controls: UI_FORM_WAIT in their place. */
+  formWait: boolean
+  /** [SP_VIS_02_12] The line of the last action; null: none. */
+  last: string | null
 }
 
 /** The text of a tool's output: a string, or the text parts of a content list. */
@@ -196,31 +206,45 @@ export function streamState(entry: StreamEntry, interrupted: boolean): CardState
     picture: entry.picture,
     source: entry.source,
     status: [interrupted ? UI_INTERRUPTED : UI_DRAWING],
+    controls: [],
+    formWait: !interrupted && (entry.picture?.drawing.controls.length ?? 0) > 0,
+    last: null,
   }
 }
 
-/** [SP_VIS_02_12] The state of a card from memory; `interrupted`: the call row says so. */
-export function recordState(entry: CardEntry, interrupted: boolean): CardState {
+/**
+ * [SP_VIS_02_12] The state of a card from memory; `interrupted`: the call row says so. `enabled` says
+ * whether a control may send now (false while its request waits, §04_03).
+ */
+export function recordState(entry: CardEntry, interrupted: boolean, enabled: (control: string) => boolean = () => true): CardState {
   const rec = entry.record
   const title = rec.title === '' ? NO_TITLE : rec.title
+  const last = entry.last ?? null
   if (entry.refusal !== undefined) {
-    return { id: rec.id, title, stage: 'refused', view: rec.state.view, picture: null, source: rec.source, status: [uiFailed(entry.refusal)] }
+    return {
+      id: rec.id, title, stage: 'refused', view: rec.state.view, picture: null, source: rec.source,
+      status: [uiFailed(entry.refusal)], controls: [], formWait: false, last,
+    }
   }
   const stage: Stage = interrupted ? 'interrupted' : rec.stage
+  const picture = stage === 'failed' ? null : entry.picture
   return {
     id: rec.id,
     title,
     stage,
     view: rec.state.view,
-    picture: stage === 'failed' ? null : entry.picture,
+    picture,
     source: rec.source,
     status: statusOf(stage, rec),
+    controls: stage === 'shown' && picture ? controlViews(picture.drawing.controls, rec.state, enabled) : [],
+    formWait: false,
+    last,
   }
 }
 
 /** [SP_VIS_02_12] A call still running with neither stream nor memory (another agent's call, a reloaded module). */
 export function runningState(id: string): CardState {
-  return { id, title: NO_TITLE, stage: 'writing', view: 'picture', picture: null, source: '', status: [UI_DRAWING] }
+  return { id, title: NO_TITLE, stage: 'writing', view: 'picture', picture: null, source: '', status: [UI_DRAWING], controls: [], formWait: false, last: null }
 }
 
 /** [SP_VIS_02_12] The status lines by stage (the table of §02_12). */
@@ -248,4 +272,120 @@ export function withView(entry: CardEntry, view: View, now: number): CardEntry {
   if (entry.record.state.view === view) return entry
   const record: VisRecord = { ...entry.record, state: { ...entry.record.state, view }, updatedAt: Math.max(entry.record.updatedAt, now) }
   return { ...entry, record }
+}
+
+/** [SP_VIS_02_14] A card after a field's value changed (already cut, §01_10). */
+export function withValue(entry: CardEntry, key: string, value: string, now: number): CardEntry {
+  if (entry.record.state.values[key] === value) return entry
+  const state = { ...entry.record.state, values: { ...entry.record.state.values, [key]: value } }
+  return { ...entry, record: { ...entry.record, state, updatedAt: Math.max(entry.record.updatedAt, now) } }
+}
+
+/** [SP_VIS_04_03] A card after a request of a control was submitted: `sent[<control key>]` + 1. */
+export function withSent(entry: CardEntry, control: string, now: number): CardEntry {
+  const sent = { ...entry.record.state.sent, [control]: (entry.record.state.sent[control] ?? 0) + 1 }
+  const state = { ...entry.record.state, sent }
+  return { ...entry, record: { ...entry.record, state, updatedAt: Math.max(entry.record.updatedAt, now) } }
+}
+
+/** [SP_VIS_02_12] Sets the line of the last action of a card in memory (a card no longer there keeps none). */
+export function setLast(mem: PlacesMemory, id: string, line: string): void {
+  const entry = mem.cards.get(id)
+  if (entry) mem.cards.set(id, { ...entry, last: line })
+}
+
+/**
+ * [SP_VIS_01_04] Writes a record to the current session's folder; a failure leaves one debug line (rule
+ * ERR-01). Only a card whose record is the file's (`saved`) is written.
+ */
+export async function writeRecord(io: PlacesIO, record: VisRecord): Promise<void> {
+  const ctx = io.context()
+  try {
+    const folder = await ctx.folder()
+    if ('reason' in folder) {
+      io.debug(`visual: vis:${id8(record.id)} not saved: ${folder.reason}`)
+      return
+    }
+    await saveRecord(ctx.io, folder.dir, record, ctx.chains)
+  } catch (err) {
+    io.debug(`visual: vis:${id8(record.id)} not saved: ${err instanceof Error ? err.message : String(err)}`)
+  }
+}
+
+/** The props of a `show` row the card reads (ToolUse, structurally). */
+export type CardProps = { tool_use_id: string; input: unknown; output?: unknown; isRunning: boolean; isInterrupted: boolean }
+
+/**
+ * [SP_VIS_02_12] [SP_VIS_02_18] What a card shows: memory (the call's outcome, the turn's end, a loaded
+ * record), else the stream, else a refusal with no record in the row's output, else a call not resolved
+ * yet (running; or no output: the record's file, an input `show` would refuse, else waiting), else the
+ * record's file or the call's input (loaded once into memory).
+ */
+export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProps, signal?: AbortSignal): Promise<CardState> {
+  const id = props.tool_use_id
+  const enabled = (control: string): boolean => !mem.pending.has(pendingKey(id, control))
+  const entry = mem.cards.get(id)
+  if (entry) return recordState(entry, props.isInterrupted, enabled)
+  const stream = mem.streams.get(id)
+  if (stream) return streamState(stream, props.isInterrupted)
+  const refusal = refusalOf(props.output)
+  if (refusal !== null) {
+    const refused = refusedCard(id, refusal, props.input, io.now())
+    mem.cards.set(id, refused)
+    return recordState(refused, props.isInterrupted)
+  }
+  if (props.isRunning) return runningState(id)
+  if (props.output === undefined && !props.isInterrupted) {
+    // No output and not running: a queued call, or a row a compaction returned without its result after a
+    // resume. Only its file can tell, or an input `show` refuses with no record; else it waits (an input
+    // drawn into memory would hide a later refusal). The input is judged only once `source` has begun:
+    // the schema puts `title` first, so it is whole by then, while an input still written lacks `source`.
+    const ctx = io.context(signal)
+    const filed = await mem.cards.load(id, async () => fileCard(ctx, await ctx.folder(), id))
+    if (filed) return recordState(filed, false, enabled)
+    const input = isObj(props.input) ? props.input : {}
+    const checked = typeof input.source === 'string' && input.source !== '' ? checkShowInput(input) : null
+    if (checked && 'refusal' in checked) return recordState(refusedCard(id, refusalOf(refusalLine('drawn', checked.refusal)) ?? '', props.input, io.now()), false)
+    return runningState(id)
+  }
+  const loaded = await mem.cards.load(id, () => loadCard(io.context(signal), id, props.input, props.isInterrupted))
+  return loaded ? recordState(loaded, props.isInterrupted, enabled) : runningState(id)
+}
+
+/**
+ * [SP_VIS_02_12] [SP_VIS_02_14] The card of a settled `show` call: its record and picture, or the refusal
+ * with no record. A view the person picked while the call ran (the stream's) wins over the record's and
+ * is written again (review of phase 7, F5). An abandoned call wrote no record (§02_01): its card keeps a
+ * view change in memory only.
+ */
+export function settleShow(io: PlacesIO, mem: PlacesMemory, id: string, input: unknown, out: ShowOutcome, aborted: boolean): void {
+  const view = mem.streams.get(id)?.view
+  if (out.record) {
+    const picture = out.drawing && out.tree ? { drawing: out.drawing, tree: out.tree, alt: out.record.alt } : null
+    let entry: CardEntry = { record: out.record, picture, saved: !aborted }
+    if (view !== undefined && view !== entry.record.state.view) {
+      entry = withView(entry, view, io.now())
+      if (entry.saved) void writeRecord(io, entry.record)
+    }
+    mem.cards.set(id, entry)
+    return
+  }
+  const refusal = refusalOf(out.text)
+  if (refusal !== null) mem.cards.set(id, refusedCard(id, refusal, input, io.now()))
+}
+
+/** [SP_VIS_04_01] The end of the main agent's turn: each stream no call took becomes an `interrupted` record. */
+export async function endTurn(io: PlacesIO, mem: PlacesMemory): Promise<void> {
+  const left = mem.streams.endTurn()
+  if (left.length === 0) return
+  const ctx = io.context()
+  const folder = await ctx.folder()
+  if ('reason' in folder) io.debug(`visual: interrupted records not saved: ${folder.reason}`)
+  for (const entry of left) {
+    const record = interruptedRecord(entry, io.now())
+    if (!record) continue
+    mem.cards.set(entry.id, { record, picture: entry.picture, saved: 'dir' in folder })
+    if ('dir' in folder) await saveRecord(ctx.io, folder.dir, record, ctx.chains)
+  }
+  io.invalidate()
 }

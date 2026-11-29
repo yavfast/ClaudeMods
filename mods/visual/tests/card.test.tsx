@@ -75,7 +75,7 @@ test('failed, with problems, refused, interrupted and running cards: their statu
 
     const problemsId = `toolu_problems_${surface}`
     const problems = await mount(problemsId, { title: 'Partly', source: 'root = Card("Partly", [Text("ok"), Nope()])' })
-    expect((await problems.find({ key: `${problemsId}-status` }))?.text).toBe('1 errors, 0 warnings — see the tool result')
+    expect((await problems.find({ key: `${problemsId}-status` }))?.text).toBe('1 error, 0 warnings — see the tool result')
     expect(await problems.find({ key: `${problemsId}-picture` })).toBeDefined()
 
     const refusedId = `toolu_refused_${surface}`
@@ -108,7 +108,7 @@ test('a drawing over SVG_HOST_LIMIT shows the text alternative and UI_TOO_LARGE;
     props: row(largeId, { title: 'Large', source: `root = Table([${cols}], [${rows}])` }) })
   expect((await large.find({ key: `${largeId}-picture` }))?.type).toBe('Markdown')
   expect((await large.find({ key: `${largeId}-note` }))?.text).toBe(UI_TOO_LARGE)
-  expect((await large.find({ key: `${largeId}-status` }))?.text).toBe('0 errors, 1 warnings — see the tool result')
+  expect((await large.find({ key: `${largeId}-status` }))?.text).toBe('0 errors, 1 warning — see the tool result')
 
   const people = Array.from({ length: 30 }, (_, c) => `"participant ${c}"`).join(', ')
   const wideId = 'toolu_wide'

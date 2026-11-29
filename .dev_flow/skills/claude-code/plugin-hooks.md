@@ -181,6 +181,7 @@ state: stale
 | 117 | `ToolUse` без `output` і не в роботі — після `--resume` зі стисненнями; Escape до входу відкочує хід | [plugin-hooks-ui.md#p117](plugin-hooks-ui.md#p117) |
 | 118 | VS Code: `primary` як `secondary`; `/reload-plugins` перечитує модуль з теки; кнопки терміналу — мишею | [plugin-hooks-ui.md#p118](plugin-hooks-ui.md#p118) |
 | 119 | `$.ui.mount`: `key` лише на `Box`/`Button`/`Markdown`; без відповіді `$.env.get` хук пропускається | [plugin-hooks-ui.md#p119](plugin-hooks-ui.md#p119) |
+| 120 | VS Code: `Input`/`Select` працюють; термінал: `Select` мишею не вибирає й забирає клавіатуру; відповідь `command.run` — з назвою плагіна; запити під час ходу — одним промптом | [plugin-hooks-ui.md#p120](plugin-hooks-ui.md#p120) |
 
 ## References
 
