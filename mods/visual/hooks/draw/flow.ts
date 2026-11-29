@@ -1,18 +1,19 @@
 // [SP_VIS_02_08] Flow: the layered layout of steps 1–11 and its drawing. `layoutFlow` gives the geometry
 // (pure; the tests check the invariants of §05_02 on it), `drawFlow` turns it into SVG. One code serves
 // both directions: the main axis runs along the layers (x for `right`, y for `down`), the cross axis
-// along the order inside a layer.
+// along the order inside a layer. One direction's layout runs as steps over `Steps`, each a function.
 
+import { MAX_LAYOUT_ITEMS } from '../constants'
 import type { TreeNode } from '../notation/validate'
 import { noticeBlock } from './blocks'
-import type { Drawer, NodeBox } from './draw'
+import type { Drawer, LayoutBudget, NodeBox } from './draw'
 import { listOf, nodesOf, optText, textOf } from './nodes'
 import {
-  LABEL_H, arrowSvg, bounds, labelRect, labelSvg, labelWidth, lineSvg, nodeLook, nodeSvg, overlaps, pointAt, roundedPath,
-  shapeOf, toneOf, dist, type NodeLook, type Point, type Rect, type Shape,
+  LABEL_H, arrowSvg, bounds, cornersOf, crosses, dist, inside, labelRect, labelSvg, labelWidth, lineSvg, nodeLook, nodeSvg, overlaps, pointAt,
+  roundedPath, shapeOf, toneOf, type NodeLook, type Point, type Rect, type Shape,
 } from './shapes'
 import { el, num, translate } from './svg'
-import { textLines } from './text'
+import { ellipsize, textLines, textWidth } from './text'
 import { GROUP_FILL, GROUP_STROKE, paletteColor, tint, type Theme } from './theme'
 
 export type Direction = 'right' | 'down'
@@ -34,8 +35,11 @@ export type RoutedEdge = {
   points: Point[]
 }
 
-/** A group frame: one rectangle, or one per layer when a node outside the group falls inside; the label sits on the first. */
-export type GroupFrame = { label: string; color: string; rects: Rect[] }
+/**
+ * A group frame: one rectangle, or one per layer when a node outside the group falls inside; the label
+ * sits on the first, cut to its width − 20 (`labelRect`: where its text goes; null for an empty label).
+ */
+export type GroupFrame = { label: string; color: string; rects: Rect[]; labelRect: Rect | null; members: string[] }
 
 /** [SP_VIS_02_08] The layout of a Flow, from the origin: what `drawFlow` draws and the tests measure. */
 export type FlowLayout = { direction: Direction; w: number; h: number; nodes: PlacedNode[]; edges: RoutedEdge[]; frames: GroupFrame[] }
@@ -47,15 +51,18 @@ const LABEL_MARGIN = 16
 const NODE_GAP = 24
 /** A point of a long edge keeps half the gap of a node from its neighbours. */
 const POINT_GAP = 12
-/** [SP_VIS_02_08] Step 8: lanes of back edges, 16 apart. */
+/** [SP_VIS_02_08] Step 7: the zones of a gap — padding, the free turns 6 apart. */
+const GAP_PAD = 16
+const TURN_STEP = 6
+/** [SP_VIS_02_08] Step 8: lanes of back edges, 16 apart; their legs 8 from the layer, then 6 apart. */
 const LANE_GAP = 16
-/** Where the legs of back edges go down a gap: the first one 8 from the layer, then 6 apart. */
 const LEG_FIRST = 8
 const LEG_STEP = 6
-/** [SP_VIS_02_08] Step 10: the padding of a group frame and its label, 12 bold. */
+/** [SP_VIS_02_08] Step 10: the padding of a group frame and its label, 12 bold, inside by 10. */
 const FRAME_PAD = 12
 const GROUP_LABEL_SIZE = 12
 const GROUP_LABEL_H = GROUP_LABEL_SIZE * 1.4 + 4
+const GROUP_LABEL_INSET = 10
 /** [SP_VIS_02_08] Step 7: below this scale the other direction is tried. */
 const TURN_BELOW = 0.75
 /** [SP_VIS_02_08] Step 5: passes of the barycentre sweep. */
@@ -66,8 +73,11 @@ const MARGIN = 4
 const LOOP = 24
 /** Labels of one track keep this apart across. */
 const LABEL_SPACE = 4
-/** [SP_VIS_02_08] Step 9: shifts along the edge tried when a label covers a node. */
-const LABEL_SHIFTS = [0.25, -0.25, 0.4, -0.4]
+/** [SP_VIS_02_08] Step 9: a label beside a bend stands this far past it; the shifts along the edge tried. */
+const BESIDE = 4
+const LABEL_SHIFTS = [0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4]
+/** The cell of the grid the label search looks things up in. */
+const CELL = 64
 
 type Edge = { from: number; to: number; label: string | null; dashed: boolean }
 type Graph = { ids: string[]; labels: string[]; looks: NodeLook[]; edges: Edge[]; groupOf: number[]; groups: { label: string; members: number[] }[] }
@@ -169,6 +179,15 @@ function layersOf(n: number, edges: readonly Edge[], back: readonly boolean[]): 
   return layer
 }
 
+/** [SP_VIS_02_08] The work of a layout (§02_07): its nodes, its edges and the points step 4 gives the long edges. */
+function itemCount(g: Graph, back: readonly boolean[], layer: readonly number[]): number {
+  let count = g.ids.length + g.edges.length
+  g.edges.forEach((e, k) => {
+    if (e.from !== e.to && !back[k]) count += Math.max(0, layer[e.to]! - layer[e.from]! - 1)
+  })
+  return count
+}
+
 /** The items of the layers: nodes are 0..n−1, the points of long edges follow. */
 type Items = {
   n: number
@@ -214,6 +233,7 @@ function itemsOf(g: Graph, back: readonly boolean[], layer: readonly number[]): 
  * point after the source of its edge — with the members of a group together; then PASSES sweeps down
  * and up by the barycentre of the neighbours in the layer before (after). An item without neighbours
  * keeps its place, a tie keeps the current order, a group moves as one block by its members' mean.
+ * A layer without group members sorts in place, without blocks.
  */
 function orderOf(g: Graph, items: Items, depth: number): number[][] {
   const groupOf = (item: number): number => (item < items.n ? g.groupOf[item]! : -1)
@@ -221,22 +241,31 @@ function orderOf(g: Graph, items: Items, depth: number): number[][] {
   const layers: number[][] = Array.from({ length: depth }, () => [])
   const all = items.layerOf.map((_, item) => item).sort((a, b) => key(a) - key(b) || a - b)
   for (const item of all) layers[items.layerOf[item]!]!.push(item)
-  const position = new Array<number>(items.layerOf.length).fill(0)
+  const position = new Float64Array(items.layerOf.length)
+  const bc = new Float64Array(items.layerOf.length)
   const place = (l: number): void => layers[l]!.forEach((item, k) => (position[item] = k))
+  const grouped = layers.map(layer => layer.some(item => groupOf(item) >= 0))
   for (let l = 0; l < depth; l++) {
-    layers[l] = blocks(layers[l]!, groupOf).flat()
+    if (grouped[l]) layers[l] = blocks(layers[l]!, groupOf).flat()
     place(l)
   }
   const sweep = (l: number, neighbours: number[][]): void => {
     const current = layers[l]!
-    const bc = new Map<number, number>()
-    current.forEach((item, k) => {
+    for (let k = 0; k < current.length; k++) {
+      const item = current[k]!
       const ns = neighbours[item]!
-      bc.set(item, ns.length === 0 ? k : ns.reduce((s, x) => s + position[x]!, 0) / ns.length)
-    })
+      let sum = 0
+      for (const x of ns) sum += position[x]!
+      bc[item] = ns.length === 0 ? k : sum / ns.length
+    }
+    if (!grouped[l]) {
+      current.sort((a, b) => bc[a]! - bc[b]! || position[a]! - position[b]!)
+      place(l)
+      return
+    }
     const units = blocks(current, groupOf).map(unit => {
-      const members = [...unit].sort((a, b) => bc.get(a)! - bc.get(b)! || position[a]! - position[b]!)
-      return { members, key: members.reduce((s, x) => s + bc.get(x)!, 0) / members.length, first: position[unit[0]!]! }
+      const members = [...unit].sort((a, b) => bc[a]! - bc[b]! || position[a]! - position[b]!)
+      return { members, key: members.reduce((s, x) => s + bc[x]!, 0) / members.length, first: position[unit[0]!]! }
     })
     units.sort((a, b) => a.key - b.key || a.first - b.first)
     layers[l] = units.flatMap(u => u.members)
@@ -270,22 +299,150 @@ function blocks(layer: readonly number[], groupOf: (item: number) => number): nu
   return out
 }
 
+/** What every step of one direction's layout reads: the graph, its items and order, the axes. */
+type Steps = {
+  g: Graph
+  items: Items
+  order: number[][]
+  back: readonly boolean[]
+  right: boolean
+  depth: number
+  base: number
+  look(item: number): NodeLook | null
+  mainSize(item: number): number
+  crossSize(item: number): number
+  groupOf(item: number): number
+  /** A point from its main and cross coordinates. */
+  pt(main: number, cross: number): Point
+  /** A label's width with its plate, measured once per text. */
+  labelWidth(text: string): number
+  /** The extent of a label along the main axis (its width for `right`, its height for `down`) and across. */
+  labelMain(text: string): number
+  labelCross(text: string): number
+}
+
+function stepsOf(g: Graph, items: Items, order: number[][], back: readonly boolean[], direction: Direction): Steps {
+  const right = direction === 'right'
+  const look = (item: number): NodeLook | null => (item < items.n ? g.looks[item]! : null)
+  const widths = new Map<string, number>()
+  const width = (text: string): number => {
+    let w = widths.get(text)
+    if (w === undefined) widths.set(text, (w = labelWidth(text)))
+    return w
+  }
+  return {
+    g, items, order, back, right, depth: order.length, base: LAYER_GAP[direction], look,
+    mainSize: item => {
+      const l = look(item)
+      return l ? (right ? l.w : l.h) : 0
+    },
+    crossSize: item => {
+      const l = look(item)
+      return l ? (right ? l.h : l.w) : 0
+    },
+    groupOf: item => (item < items.n ? g.groupOf[item]! : -1),
+    pt: (m, c) => (right ? { x: m, y: c } : { x: c, y: m }),
+    labelWidth: width,
+    labelMain: text => (right ? width(text) : LABEL_H),
+    labelCross: text => (right ? LABEL_H : width(text)),
+  }
+}
+
+/**
+ * [SP_VIS_02_08] Step 7: items along the cross axis, a group's members apart from strangers by the frame
+ * (and, for `right`, its label); every layer centred on the longest.
+ */
+function crossPlaces(s: Steps): number[] {
+  const gapBetween = (a: number, b: number): number => {
+    let gap = a < s.items.n && b < s.items.n ? NODE_GAP : POINT_GAP
+    const ga = s.groupOf(a)
+    const gb = s.groupOf(b)
+    if (ga !== gb) gap += (ga >= 0 ? FRAME_PAD : 0) + (gb >= 0 ? FRAME_PAD + (s.right ? GROUP_LABEL_H : 0) : 0)
+    return gap
+  }
+  const crossAt = new Array<number>(s.items.layerOf.length).fill(0)
+  const length = s.order.map(layer => {
+    let c = 0
+    layer.forEach((item, k) => {
+      if (k > 0) c += gapBetween(layer[k - 1]!, item)
+      crossAt[item] = c
+      c += s.crossSize(item)
+    })
+    return c
+  })
+  const longest = Math.max(0, ...length)
+  s.order.forEach((layer, l) => {
+    const shift = (longest - length[l]!) / 2
+    for (const item of layer) crossAt[item]! += shift
+  })
+  return crossAt
+}
+
+type Ports = { out: Map<number, number>; in: Map<number, number> }
+
+/** [SP_VIS_02_08] Step 8: ports spread evenly on a side in the order of the other end. */
+function portsOf(s: Steps, crossAt: readonly number[]): Ports {
+  type End = { edge: number; other: number }
+  const outs: End[][] = s.g.ids.map(() => [])
+  const ins: End[][] = s.g.ids.map(() => [])
+  const center = (item: number): number => crossAt[item]! + s.crossSize(item) / 2
+  s.g.edges.forEach((e, k) => {
+    if (e.from === e.to) return
+    const chain = s.items.chains[k]
+    outs[e.from]!.push({ edge: k, other: chain ? center(chain[1]!) : Infinity })
+    ins[e.to]!.push({ edge: k, other: chain ? center(chain[chain.length - 2]!) : Infinity })
+  })
+  const ports: Ports = { out: new Map(), in: new Map() }
+  const spread = (ends: End[], node: number, into: Map<number, number>): void => {
+    ends.sort((a, b) => a.other - b.other || a.edge - b.edge)
+    ends.forEach((end, i) => into.set(end.edge, crossAt[node]! + (s.crossSize(node) * (i + 1)) / (ends.length + 1)))
+  }
+  outs.forEach((ends, v) => spread(ends, v, ports.out))
+  ins.forEach((ends, v) => spread(ends, v, ports.in))
+  return ports
+}
+
+/** A forward edge's crossing of one gap (gap l lies after layer l), with its cross ends. */
+type Link = { edge: number; gap: number; a: number; b: number }
+
+/** Links of forward edges in edge order, one per gap they cross; `of` finds one by `<edge>/<gap>`. */
+function linksOf(s: Steps, crossAt: readonly number[], ports: Ports): { list: Link[]; of: Map<string, Link> } {
+  const list: Link[] = []
+  const of = new Map<string, Link>()
+  s.items.chains.forEach((chain, k) => {
+    if (!chain) return
+    const at = (i: number): number => (i === 0 ? ports.out.get(k)! : i === chain.length - 1 ? ports.in.get(k)! : crossAt[chain[i]!]!)
+    for (let i = 1; i < chain.length; i++) {
+      const link = { edge: k, gap: s.items.layerOf[chain[i - 1]!]!, a: at(i - 1), b: at(i) }
+      list.push(link)
+      of.set(`${k}/${link.gap}`, link)
+    }
+  })
+  return { list, of }
+}
+
 /** A label waiting for its place in a gap: its cross interval and its extent along the main axis. */
 type Wanted = { edge: number; lo: number; hi: number; main: number }
+type Tracks = { sizes: number[]; edges: Map<number, number> }
 
 /**
  * [SP_VIS_02_08] Steps 7 and 9: the labels of one gap in tracks — a track holds labels (with the turn of
  * their edge) whose cross intervals do not meet; each track adds the widest label + 16 (`right`) or 24
  * (`down`) to the gap, so no two labels overlap and every label is seen whole (§05_05).
  */
-function tracksOf(wanted: Wanted[], extra: (main: number) => number): { sizes: number[]; edges: Map<number, number> } {
+function tracksOf(wanted: Wanted[], extra: (main: number) => number): Tracks {
   wanted.sort((p, q) => p.lo - q.lo || p.edge - q.edge)
   const ends: number[] = []
   const sizes: number[] = []
   const edges = new Map<number, number>()
+  // Each label takes the lowest-numbered track whose end it starts after: busy tracks wait by their end,
+  // free ones by their number (the lows only grow, so a freed track stays free until taken).
+  const busy = new Heap<number>((a, b) => ends[a]! - ends[b]! || a - b)
+  const free = new Heap<number>((a, b) => a - b)
   for (const w of wanted) {
-    let t = ends.findIndex(end => end <= w.lo)
-    if (t < 0) {
+    while (busy.size > 0 && ends[busy.peek()!]! <= w.lo) free.push(busy.pop()!)
+    let t = free.pop()
+    if (t === undefined) {
       t = ends.length
       ends.push(-Infinity)
       sizes.push(0)
@@ -293,272 +450,511 @@ function tracksOf(wanted: Wanted[], extra: (main: number) => number): { sizes: n
     ends[t] = w.hi + LABEL_SPACE
     sizes[t] = Math.max(sizes[t]!, extra(w.main))
     edges.set(w.edge, t)
+    busy.push(t)
   }
   return { sizes, edges }
 }
 
-/** One direction's layout of a read graph. */
-function place(g: Graph, items: Items, order: number[][], back: readonly boolean[], direction: Direction, theme: Theme): FlowLayout {
-  const right = direction === 'right'
-  const n = items.n
-  const depth = order.length
-  const look = (item: number): NodeLook | null => (item < n ? g.looks[item]! : null)
-  const mainSize = (item: number): number => {
-    const l = look(item)
-    return l ? (right ? l.w : l.h) : 0
+/** A binary heap: the least item by the order first. */
+class Heap<T> {
+  private items: T[] = []
+  constructor(private before: (a: T, b: T) => number) {}
+  get size(): number {
+    return this.items.length
   }
-  const crossSize = (item: number): number => {
-    const l = look(item)
-    return l ? (right ? l.h : l.w) : 0
+  peek(): T | undefined {
+    return this.items[0]
   }
-  /** The extent of a label along the main axis (its width for `right`, its height for `down`) and across. */
-  const labelMain = (text: string): number => (right ? labelWidth(text) : LABEL_H)
-  const labelCross = (text: string): number => (right ? LABEL_H : labelWidth(text))
-  const groupOf = (item: number): number => (item < n ? g.groupOf[item]! : -1)
-
-  // Items along the cross axis, a group's members apart from strangers by the frame and its label;
-  // every layer centred on the longest.
-  const gapBetween = (a: number, b: number): number => {
-    let gap = a < n && b < n ? NODE_GAP : POINT_GAP
-    const ga = groupOf(a)
-    const gb = groupOf(b)
-    if (ga !== gb) gap += (ga >= 0 ? FRAME_PAD : 0) + (gb >= 0 ? FRAME_PAD + (right ? GROUP_LABEL_H : 0) : 0)
-    return gap
-  }
-  const crossAt = new Array<number>(items.layerOf.length).fill(0)
-  const length = order.map(layer => {
-    let c = 0
-    layer.forEach((item, k) => {
-      if (k > 0) c += gapBetween(layer[k - 1]!, item)
-      crossAt[item] = c
-      c += crossSize(item)
-    })
-    return c
-  })
-  const longest = Math.max(0, ...length)
-  order.forEach((layer, l) => {
-    const shift = (longest - length[l]!) / 2
-    for (const item of layer) crossAt[item]! += shift
-  })
-
-  // [SP_VIS_02_08] Step 8: ports spread evenly on a side in the order of the other end.
-  type End = { edge: number; other: number }
-  const outs: End[][] = g.ids.map(() => [])
-  const ins: End[][] = g.ids.map(() => [])
-  const center = (item: number): number => crossAt[item]! + crossSize(item) / 2
-  g.edges.forEach((e, k) => {
-    if (e.from === e.to) return
-    const chain = items.chains[k]
-    outs[e.from]!.push({ edge: k, other: chain ? center(chain[1]!) : Infinity })
-    ins[e.to]!.push({ edge: k, other: chain ? center(chain[chain.length - 2]!) : Infinity })
-  })
-  const portOut = new Map<number, number>()
-  const portIn = new Map<number, number>()
-  const spread = (ends: End[], node: number, into: Map<number, number>): void => {
-    ends.sort((a, b) => a.other - b.other || a.edge - b.edge)
-    ends.forEach((end, i) => into.set(end.edge, crossAt[node]! + (crossSize(node) * (i + 1)) / (ends.length + 1)))
-  }
-  outs.forEach((ends, v) => spread(ends, v, portOut))
-  ins.forEach((ends, v) => spread(ends, v, portIn))
-
-  // Links of forward edges, one per gap they cross (gap l lies after layer l), with their cross ends.
-  type Link = { edge: number; gap: number; a: number; b: number }
-  const links: Link[] = []
-  const linkOf = new Map<string, Link>()
-  items.chains.forEach((chain, k) => {
-    if (!chain) return
-    const at = (i: number): number => (i === 0 ? portOut.get(k)! : i === chain.length - 1 ? portIn.get(k)! : crossAt[chain[i]!]!)
-    for (let i = 1; i < chain.length; i++) {
-      const link = { edge: k, gap: items.layerOf[chain[i - 1]!]!, a: at(i - 1), b: at(i) }
-      links.push(link)
-      linkOf.set(`${k}/${link.gap}`, link)
+  push(item: T): void {
+    const a = this.items
+    a.push(item)
+    for (let i = a.length - 1; i > 0;) {
+      const up = (i - 1) >> 1
+      if (this.before(a[i]!, a[up]!) >= 0) break
+      ;[a[i], a[up]] = [a[up]!, a[i]!]
+      i = up
     }
-  })
+  }
+  pop(): T | undefined {
+    const a = this.items
+    const top = a[0]
+    const last = a.pop()
+    if (a.length > 0 && last !== undefined) {
+      a[0] = last
+      for (let i = 0; ;) {
+        const l = 2 * i + 1
+        const r = l + 1
+        let m = i
+        if (l < a.length && this.before(a[l]!, a[m]!) < 0) m = l
+        if (r < a.length && this.before(a[r]!, a[m]!) < 0) m = r
+        if (m === i) break
+        ;[a[i], a[m]] = [a[m]!, a[i]!]
+        i = m
+      }
+    }
+    return top
+  }
+}
 
-  // Labels by gap: a forward edge's in the middle gap of its span, with the whole turn there; a loop's
-  // after its layer (`right`) or before it (`down`; −1 is before the first layer).
+/** Where a self-loop's label waits across: above its node (`right`) or after it (`down`). */
+function loopCross(s: Steps, crossAt: readonly number[], v: number): number {
+  return s.right ? crossAt[v]! - 2 : crossAt[v]! + s.crossSize(v)
+}
+
+/**
+ * [SP_VIS_02_08] Labels by gap: a forward edge's in the middle gap of its span, with the whole turn there;
+ * a loop's after its layer (`right`) or before it (`down`; −1 is before the first layer).
+ */
+function labelTracks(s: Steps, crossAt: readonly number[], links: Map<string, Link>): Map<number, Tracks> {
   const wanted = new Map<number, Wanted[]>()
   const want = (gap: number, w: Wanted): void => {
-    wanted.set(gap, [...(wanted.get(gap) ?? []), w])
+    const list = wanted.get(gap)
+    if (list) list.push(w)
+    else wanted.set(gap, [w])
   }
-  const loopCross = (v: number): number => (right ? crossAt[v]! - 2 : crossAt[v]! + crossSize(v))
-  g.edges.forEach((e, k) => {
-    if (e.label === null || back[k]) return
-    const main = labelMain(e.label)
-    const half = labelCross(e.label) / 2
+  s.g.edges.forEach((e, k) => {
+    if (e.label === null || s.back[k]) return
+    const main = s.labelMain(e.label)
+    const half = s.labelCross(e.label) / 2
     if (e.from === e.to) {
-      const c = loopCross(e.from)
-      want(items.layerOf[e.from]! - (right ? 0 : 1), { edge: k, lo: c - half, hi: c + half, main })
+      const c = loopCross(s, crossAt, e.from)
+      want(s.items.layerOf[e.from]! - (s.right ? 0 : 1), { edge: k, lo: c - half, hi: c + half, main })
       return
     }
-    const span = items.layerOf[e.to]! - items.layerOf[e.from]!
-    const link = linkOf.get(`${k}/${items.layerOf[e.from]! + Math.floor((span - 1) / 2)}`)!
+    const span = s.items.layerOf[e.to]! - s.items.layerOf[e.from]!
+    const link = links.get(`${k}/${s.items.layerOf[e.from]! + Math.floor((span - 1) / 2)}`)!
     const mid = (link.a + link.b) / 2
     want(link.gap, { edge: k, lo: Math.min(link.a, link.b, mid - half), hi: Math.max(link.a, link.b, mid + half), main })
   })
-  const tracks = new Map<number, { sizes: number[]; edges: Map<number, number> }>()
-  for (const [gap, list] of wanted) tracks.set(gap, tracksOf(list, m => (right ? m + LABEL_MARGIN : LABEL_EXTRA_DOWN)))
-  const trackSum = (gap: number): number => (tracks.get(gap)?.sizes ?? []).reduce((s, x) => s + x, 0)
+  const tracks = new Map<number, Tracks>()
+  for (const [gap, list] of wanted) tracks.set(gap, tracksOf(list, m => (s.right ? m + LABEL_MARGIN : LABEL_EXTRA_DOWN)))
+  return tracks
+}
 
-  // [SP_VIS_02_08] Step 7: layers along the main axis; a gap is the base gap plus its label tracks.
-  const thick = order.map(layer => Math.max(0, ...layer.map(mainSize)))
-  const base = LAYER_GAP[direction]
-  const gapOf = (l: number): number => base + trackSum(l)
+/** Links that turn in the zone of free turns: neither labelled in a track nor straight. */
+function isFree(link: Link, tracks: ReadonlyMap<number, Tracks>): boolean {
+  return !tracks.get(link.gap)?.edges.has(link.edge) && Math.abs(link.a - link.b) >= 0.01
+}
+
+/** [SP_VIS_02_08] Step 7: the layers along the main axis and the zones of each gap. */
+type Gaps = {
+  start: number[]
+  thick: number[]
+  /** Per layer: the band of a group label before it (`down`, the group's top layer); else 0. */
+  band: number[]
+  /** Where a gap begins: after its layer; 0 for the gap before the first layer. */
+  begin(gap: number): number
+  /** The zone of free turns of a gap: from, size. */
+  free(gap: number): [number, number]
+  /** The main coordinate of a label track's middle. */
+  trackAt(gap: number, t: number): number
+}
+
+/**
+ * [SP_VIS_02_08] Step 7: a gap is its zones, each in its own place — the legs of back edges after the
+ * layer (8, then 6 apart, at least 16), the free turns (max(base − 32, 6 × (turns + 1))), the label
+ * tracks, the legs before the next layer, and for `down` the band of a group label before a group's top
+ * layer; with none of these the gap is the base one.
+ */
+function gapsOf(s: Steps, links: readonly Link[], tracks: ReadonlyMap<number, Tracks>): Gaps {
+  const { depth, base } = s
+  const legsA = new Array<number>(depth).fill(0)
+  const legsB = new Array<number>(depth).fill(0)
+  s.g.edges.forEach((e, k) => {
+    if (!s.back[k] || e.from === e.to) return
+    legsA[s.items.layerOf[e.from]!]!++
+    legsB[s.items.layerOf[e.to]!]!++
+  })
+  const band = new Array<number>(depth).fill(0)
+  if (!s.right) for (const group of s.g.groups) band[Math.min(...group.members.map(v => s.items.layerOf[v]!))] = FRAME_PAD + GROUP_LABEL_H
+  const turns = new Map<number, number>()
+  for (const link of links) if (isFree(link, tracks)) turns.set(link.gap, (turns.get(link.gap) ?? 0) + 1)
+  const trackSum = (gap: number): number => (tracks.get(gap)?.sizes ?? []).reduce((a, x) => a + x, 0)
+  const legZone = (count: number): number => Math.max(GAP_PAD, LEG_FIRST + LEG_STEP * count)
+  const padA = (l: number): number => legZone(legsA[l]!)
+  const freeSize = (l: number): number => Math.max(base - 2 * GAP_PAD, TURN_STEP * ((turns.get(l) ?? 0) + 1))
+  const thick = s.order.map(layer => Math.max(0, ...layer.map(s.mainSize)))
   const start: number[] = []
-  let main = trackSum(-1)
+  // Before the first layer: the label tracks of its loops (`down`), the legs into it, the band of a group label.
+  let main = depth === 0 ? 0 : trackSum(-1) + (legsB[0]! > 0 ? legZone(legsB[0]!) : 0) + band[0]!
   for (let l = 0; l < depth; l++) {
     start.push(main)
-    main += thick[l]! + gapOf(l)
+    main += thick[l]!
+    if (l + 1 < depth) main += padA(l) + freeSize(l) + trackSum(l) + legZone(legsB[l + 1]!) + band[l + 1]!
   }
-  const gapStart = (gap: number): number => (gap < 0 ? 0 : start[gap]! + thick[gap]!)
-  /** The main coordinate of a label track's middle: tracks sit in the middle of the gap. */
-  const trackAt = (gap: number, t: number): number => {
-    const sizes = tracks.get(gap)!.sizes
-    const lead = gap < 0 ? 0 : base / 2
-    return gapStart(gap) + lead + sizes.slice(0, t).reduce((s, x) => s + x, 0) + sizes[t]! / 2
+  const begin = (gap: number): number => (gap < 0 ? 0 : start[gap]! + thick[gap]!)
+  // Where each track of a gap begins, from the start of the tracks.
+  const before = new Map<number, number[]>()
+  for (const [gap, t] of tracks) {
+    const sums = [0]
+    for (const size of t.sizes) sums.push(sums[sums.length - 1]! + size)
+    before.set(gap, sums)
   }
-  const mainAt = (item: number): number => {
-    const l = items.layerOf[item]!
-    return start[l]! + (thick[l]! - mainSize(item)) / 2
+  return {
+    start, thick, band, begin,
+    free: gap => [begin(gap) + padA(gap), freeSize(gap)],
+    trackAt: (gap, t) => {
+      const lead = gap < 0 ? 0 : padA(gap) + freeSize(gap)
+      return begin(gap) + lead + before.get(gap)![t]! + tracks.get(gap)!.sizes[t]! / 2
+    },
   }
-  const pt = (m: number, c: number): Point => (right ? { x: m, y: c } : { x: c, y: m })
-  const rects = g.ids.map((_, v) => {
-    const p = pt(mainAt(v), crossAt[v]!)
-    return { x: p.x, y: p.y, w: g.looks[v]!.w, h: g.looks[v]!.h }
-  })
+}
 
-  // Channels: a labelled link turns in its label's track; the others spread over the middle of the gap.
+/** The main coordinate of an item: centred in its layer's thickness. */
+function mainAt(s: Steps, gaps: Gaps, item: number): number {
+  const l = s.items.layerOf[item]!
+  return gaps.start[l]! + (gaps.thick[l]! - s.mainSize(item)) / 2
+}
+
+/** [SP_VIS_02_08] Step 8: where each link turns — a labelled one in its label's track, the others spread over the zone of free turns. */
+function channelsOf(s: Steps, links: readonly Link[], tracks: ReadonlyMap<number, Tracks>, gaps: Gaps): Map<Link, number> {
   const channel = new Map<Link, number>()
   const free = new Map<number, Link[]>()
   for (const link of links) {
     const t = tracks.get(link.gap)?.edges.get(link.edge)
-    if (t !== undefined) {
-      channel.set(link, trackAt(link.gap, t))
-      continue
+    if (t !== undefined) channel.set(link, gaps.trackAt(link.gap, t))
+    else if (isFree(link, tracks)) {
+      const list = free.get(link.gap)
+      if (list) list.push(link)
+      else free.set(link.gap, [link])
     }
-    if (Math.abs(link.a - link.b) < 0.01) continue
-    free.set(link.gap, [...(free.get(link.gap) ?? []), link])
   }
   for (const [gap, list] of free) {
-    const lo = gapStart(gap) + LABEL_MARGIN
-    const hi = start[gap + 1]! - LABEL_MARGIN
+    const [lo, size] = gaps.free(gap)
     list.sort((p, q) => Math.min(p.a, p.b) - Math.min(q.a, q.b) || Math.max(p.a, p.b) - Math.max(q.a, q.b) || p.edge - q.edge)
-    list.forEach((link, i) => channel.set(link, lo + ((hi - lo) * (i + 1)) / (list.length + 1)))
+    list.forEach((link, i) => channel.set(link, lo + (size * (i + 1)) / (list.length + 1)))
   }
+  return channel
+}
 
+/**
+ * A label to place (step 9): its edge, its home in the track, the other places to try in order (made only
+ * when the search reaches them), its own line.
+ */
+type LabelJob = { edge: number; text: string; home: Point; tries: () => Point[]; path: Point[]; loop: boolean }
+
+/**
+ * [SP_VIS_02_08] Step 8: forward edges from the source's far side through the gaps and the points to the
+ * target's near side; a labelled one gets its label job: the middle of its turn, beside its far and near
+ * bend, then shifts along the edge.
+ */
+function forwardRoutes(s: Steps, links: readonly Link[], ports: Ports, tracks: ReadonlyMap<number, Tracks>, gaps: Gaps, channel: ReadonlyMap<Link, number>):
+  { edges: RoutedEdge[]; jobs: LabelJob[] } {
   const edges: RoutedEdge[] = []
-  const anchors: (Point | null)[] = []
-  const pathOf: Point[][] = []
-  // Forward edges: from the source's far side through the gaps and the points to the target's near side.
+  const jobs: LabelJob[] = []
+  const n = s.items.n
   let linkAt = 0
-  g.edges.forEach((e, k) => {
-    const chain = items.chains[k]
+  s.g.edges.forEach((e, k) => {
+    const chain = s.items.chains[k]
     if (!chain) return
-    const pts: Point[] = [pt(mainAt(e.from) + mainSize(e.from), portOut.get(k)!)]
-    let anchor: Point | null = null
+    const pts: Point[] = [s.pt(mainAt(s, gaps, e.from) + s.mainSize(e.from), ports.out.get(k)!)]
+    let home: Point | null = null
+    let beside: Point[] = []
     for (let i = 1; i < chain.length; i++) {
       const link = links[linkAt++]!
       const before = chain[i - 1]!
       const after = chain[i]!
-      const l = items.layerOf[before]!
-      if (before >= n) pts.push(pt(start[l]! + thick[l]!, link.a))
+      const l = s.items.layerOf[before]!
+      if (before >= n) pts.push(s.pt(gaps.start[l]! + gaps.thick[l]!, link.a))
       const ch = channel.get(link)
       if (ch !== undefined) {
-        pts.push(pt(ch, link.a), pt(ch, link.b))
-        if (e.label !== null && tracks.get(l)?.edges.has(k)) anchor = pt(ch, (link.a + link.b) / 2)
-      }
-      pts.push(pt(after >= n ? start[l + 1]! : mainAt(after), link.b))
-    }
-    edges.push(routed(g, e, 'forward', pts))
-    anchors.push(anchor)
-    pathOf.push(pts)
-  })
-
-  // Self-loops: a small arc at the top right corner of the shape; the label beside it, else in its track
-  // after the layer (`right`) or before it (`down`).
-  const loopTrack = new Map<number, Point>()
-  g.edges.forEach((e, k) => {
-    if (e.from !== e.to) return
-    const [s0, s1] = loopEnds(rects[e.from]!, g.looks[e.from]!.shape)
-    const pts = [s0, { x: s0.x, y: s0.y - LOOP }, { x: s1.x + LOOP, y: s1.y }, s1]
-    let anchor: Point | null = null
-    if (e.label !== null) {
-      // Beside the loop when that place is free (step 9 checks it), else in the label's track.
-      const gap = items.layerOf[e.from]! - (right ? 0 : 1)
-      const r = rects[e.from]!
-      const near = { x: Math.max(s1.x + LOOP * 0.75, r.x + r.w) + 4 + labelWidth(e.label) / 2, y: s0.y - LOOP * 0.75 }
-      loopTrack.set(edges.length, pt(trackAt(gap, tracks.get(gap)!.edges.get(k)!), loopCross(e.from)))
-      anchor = near
-    }
-    edges.push(routed(g, e, 'loop', pts))
-    anchors.push(anchor)
-    pathOf.push([])
-  })
-
-  // [SP_VIS_02_08] Step 9: a label at its anchor; over a node or another label — shifted along the edge
-  // by ±25 %, ±40 %, the first free place wins.
-  const placed: Rect[] = []
-  const labelAt = (i: number): void => {
-    const edge = edges[i]!
-    const anchor = anchors[i]
-    if (!anchor || edge.label === null) return
-    const clear = (r: Rect): boolean => !rects.some(n => overlaps(n, r)) && !placed.some(p => overlaps(p, r))
-    let r = labelRect(edge.label, anchor)
-    const path = pathOf[i]!
-    const track = loopTrack.get(i)
-    if (track) {
-      // Beside the loop only clear of every other loop label's track place, so a later fallback never meets it.
-      const reserved = [...loopTrack].some(([j, p]) => j !== i && overlaps(labelRect(edges[j]!.label!, p), r))
-      if (reserved || !clear(r)) r = labelRect(edge.label, track)
-    }
-    if (!clear(r) && path.length > 1) {
-      const share = shareOf(path, anchor)
-      for (const shift of LABEL_SHIFTS) {
-        const s = share + shift
-        if (s < 0 || s > 1) continue
-        const moved = labelRect(edge.label, pointAt(path, s))
-        if (clear(moved)) {
-          r = moved
-          break
+        pts.push(s.pt(ch, link.a), s.pt(ch, link.b))
+        if (e.label !== null && tracks.get(l)?.edges.has(k)) {
+          home = s.pt(ch, (link.a + link.b) / 2)
+          const half = s.labelCross(e.label) / 2
+          beside = [s.pt(ch, Math.max(link.a, link.b) + BESIDE + half), s.pt(ch, Math.min(link.a, link.b) - BESIDE - half)]
         }
       }
+      pts.push(s.pt(after >= n ? gaps.start[l + 1]! : mainAt(s, gaps, after), link.b))
     }
-    edge.labelRect = r
-    placed.push(r)
-  }
-  edges.forEach((_, i) => labelAt(i))
+    if (home && e.label !== null) {
+      const at: Point = home
+      const sides = beside
+      const tries = (): Point[] => {
+        const share = shareOf(pts, at)
+        return [...sides, ...LABEL_SHIFTS.map(d => share + d).filter(x => x >= 0 && x <= 1).map(x => pointAt(pts, x))]
+      }
+      jobs.push({ edge: edges.length, text: e.label, home, tries, path: pts, loop: false })
+    }
+    edges.push(routed(s.g, e, 'forward', pts))
+  })
+  return { edges, jobs }
+}
 
-  // Back edges: down a leg in the gap after the source, along a lane beyond the nodes and labels of the
-  // layers they span (and of any layer their label reaches), up a leg in the gap before the target.
-  const legs = new Map<string, number>()
-  const leg = (key: string, room: number): number => {
-    const k = legs.get(key) ?? 0
-    legs.set(key, k + 1)
-    return Math.min(LEG_FIRST + LEG_STEP * k, room)
-  }
-  const crossEnd = (l: number): number =>
-    Math.max(-Infinity, ...order[l]!.map(item => crossAt[item]! + crossSize(item) + (groupOf(item) >= 0 ? FRAME_PAD : 0)))
-  const mainOfRect = (r: Rect): [number, number] => (right ? [r.x, r.x + r.w] : [r.y, r.y + r.h])
-  const crossOfRect = (r: Rect): number => (right ? r.y + r.h : r.x + r.w)
-  const lanes: { lo: number; hi: number; at: number; half: number }[] = []
-  const backs = g.edges
+/**
+ * [SP_VIS_02_08] Step 8: self-loops — a small arc at the top right corner of the shape, out of the right
+ * side and into the top, the arrowhead pointing down; the label beside it, else in its track after the
+ * layer (`right`) or before it (`down`).
+ */
+function loopRoutes(s: Steps, rects: readonly Rect[], crossAt: readonly number[], tracks: ReadonlyMap<number, Tracks>, gaps: Gaps, edges: RoutedEdge[], jobs: LabelJob[]): void {
+  s.g.edges.forEach((e, k) => {
+    if (e.from !== e.to) return
+    const [top, side] = loopEnds(rects[e.from]!, s.g.looks[e.from]!.shape)
+    const pts = [side, { x: side.x + LOOP, y: side.y }, { x: top.x, y: top.y - LOOP }, top]
+    if (e.label !== null) {
+      const gap = s.items.layerOf[e.from]! - (s.right ? 0 : 1)
+      const r = rects[e.from]!
+      const near = { x: Math.max(side.x + LOOP * 0.75, r.x + r.w) + 4 + s.labelWidth(e.label) / 2, y: top.y - LOOP * 0.75 }
+      const home = s.pt(gaps.trackAt(gap, tracks.get(gap)!.edges.get(k)!), loopCross(s, crossAt, e.from))
+      jobs.push({ edge: edges.length, text: e.label, home, tries: () => [near], path: [], loop: true })
+    }
+    edges.push(routed(s.g, e, 'loop', pts))
+  })
+}
+
+/** The back edges in the order their legs and lanes are given: shorter spans first, then by edge. */
+function backOrder(s: Steps): { e: Edge; k: number }[] {
+  const span = (e: Edge): number => s.items.layerOf[e.from]! - s.items.layerOf[e.to]!
+  return s.g.edges
     .map((e, k) => ({ e, k }))
-    .filter(({ e, k }) => back[k] && e.from !== e.to)
-    .sort((p, q) => items.layerOf[p.e.from]! - items.layerOf[p.e.to]! - (items.layerOf[q.e.from]! - items.layerOf[q.e.to]!) || p.k - q.k)
-  const backRoutes = new Map<number, { pts: Point[]; anchor: Point | null }>()
-  for (const { e, k } of backs) {
-    const lu = items.layerOf[e.from]!
-    const lv = items.layerOf[e.to]!
-    const legA = start[lu]! + thick[lu]! + leg(`a${lu}`, lu + 1 < depth ? gapOf(lu) / 2 - 2 : Infinity)
-    const legB = start[lv]! - leg(`b${lv}`, lv > 0 ? gapOf(lv - 1) / 2 - 2 : Infinity)
-    const half = e.label === null ? 0 : labelCross(e.label) / 2
+    .filter(({ e, k }) => s.back[k] && e.from !== e.to)
+    .sort((p, q) => span(p.e) - span(q.e) || p.k - q.k)
+}
+
+/**
+ * [SP_VIS_02_08] Step 8: the legs of back edges — in the leg zones of the gap after the source and before
+ * the target, 8 from the layer, then 6 apart — known before the labels, which keep off them: each as a
+ * line from the port to the far side of the drawing (`far`), where the lane will lie.
+ */
+function backLegs(s: Steps, ports: Ports, gaps: Gaps, far: number): { at: Map<number, [number, number]>; paths: Point[][] } {
+  const counts = new Map<string, number>()
+  const leg = (key: string): number => {
+    const k = counts.get(key) ?? 0
+    counts.set(key, k + 1)
+    return LEG_FIRST + LEG_STEP * k
+  }
+  const at = new Map<number, [number, number]>()
+  const paths: Point[][] = []
+  for (const { e, k } of backOrder(s)) {
+    const lu = s.items.layerOf[e.from]!
+    const lv = s.items.layerOf[e.to]!
+    const legA = gaps.start[lu]! + gaps.thick[lu]! + leg(`a${lu}`)
+    const legB = gaps.start[lv]! - gaps.band[lv]! - leg(`b${lv}`)
+    at.set(k, [legA, legB])
+    paths.push([s.pt(mainAt(s, gaps, e.from) + s.mainSize(e.from), ports.out.get(k)!), s.pt(legA, ports.out.get(k)!), s.pt(legA, far)])
+    paths.push([s.pt(legB, far), s.pt(legB, ports.in.get(k)!), s.pt(mainAt(s, gaps, e.to), ports.in.get(k)!)])
+  }
+  return { at, paths }
+}
+
+/**
+ * [SP_VIS_02_08] Step 10: a frame around the members, padded 12, room for its label on top; a node from
+ * outside inside it (a node of another group with its own frame's padding and label) splits the frame by layer. The label sits on the first rectangle, inside by 10,
+ * cut to its width − 20.
+ */
+function framesOf(s: Steps, rects: readonly Rect[], gaps: Gaps, theme: Theme): GroupFrame[] {
+  return s.g.groups.map((group, gi) => {
+    const color = paletteColor(theme, gi)
+    const frameOf = (members: readonly number[], labelled: boolean): Rect => {
+      const b = bounds(members.map(v => rects[v]!))!
+      const top = FRAME_PAD + (labelled ? GROUP_LABEL_H : 0)
+      return { x: b.x - FRAME_PAD, y: b.y - top, w: b.w + 2 * FRAME_PAD, h: b.h + FRAME_PAD + top }
+    }
+    const members = group.members.map(v => s.g.ids[v]!)
+    const whole = frameOf(group.members, true)
+    const member = new Set(group.members)
+    // A node of another group counts with its frame's padding and label.
+    const stranger = (v: number): Rect => (s.g.groupOf[v]! >= 0 ? frameOf([v], true) : rects[v]!)
+    let parts = [whole]
+    if (rects.some((_, v) => !member.has(v) && overlaps(stranger(v), whole))) {
+      const byLayer = new Map<number, number[]>()
+      for (const v of group.members) {
+        const l = s.items.layerOf[v]!
+        byLayer.set(l, [...(byLayer.get(l) ?? []), v])
+      }
+      parts = [...byLayer.entries()].sort((a, b) => a[0] - b[0]).map(([, vs], k) => frameOf(vs, k === 0))
+    }
+    // `right`: the label ends with the column of the group's first layer, so it never reaches a gap.
+    const first = Math.min(...group.members.map(v => s.items.layerOf[v]!))
+    const end = s.right ? gaps.start[first]! + gaps.thick[first]! + FRAME_PAD - GROUP_LABEL_INSET : Infinity
+    return { label: group.label, color, rects: parts, labelRect: groupLabelRect(group.label, parts[0]!, end), members }
+  })
+}
+
+/**
+ * [SP_VIS_02_08] Step 10: where a group's label text goes on its first frame: inside by 10, its width at
+ * most the frame's − 20 and, for `right`, ending by `end`.
+ */
+function groupLabelRect(label: string, r: Rect, end: number): Rect | null {
+  if (label === '') return null
+  const x = r.x + GROUP_LABEL_INSET
+  const w = Math.max(0, Math.min(textWidth(label, GROUP_LABEL_SIZE), r.w - 2 * GROUP_LABEL_INSET, end - x))
+  return { x, y: r.y + 2, w, h: GROUP_LABEL_H - 4 }
+}
+
+/** The cells of the grid a box covers: what putting it in, or looking near it, costs. */
+function cellsOf(box: Rect): number {
+  return (Math.floor((box.x + box.w) / CELL) - Math.floor(box.x / CELL) + 1) * (Math.floor((box.y + box.h) / CELL) - Math.floor(box.y / CELL) + 1)
+}
+
+/** The box of a segment. */
+function boxOf(a: Point, b: Point): Rect {
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) }
+}
+
+/** A uniform grid of what the label search must keep off: rectangles and segments, by cell. */
+class Grid {
+  private cells = new Map<number, number[]>()
+  readonly rects: Rect[] = []
+  readonly segs: [Point, Point][] = []
+  /** Ids ≥ 0 are rectangles, < 0 segments (−1 − index). */
+  private put(box: Rect, id: number): void {
+    const x0 = Math.floor(box.x / CELL)
+    const x1 = Math.floor((box.x + box.w) / CELL)
+    const y0 = Math.floor(box.y / CELL)
+    const y1 = Math.floor((box.y + box.h) / CELL)
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cy = y0; cy <= y1; cy++) {
+        const key = cx * 1_000_003 + cy
+        const list = this.cells.get(key)
+        if (list) list.push(id)
+        else this.cells.set(key, [id])
+      }
+    }
+  }
+  rect(r: Rect): number {
+    this.rects.push(r)
+    this.put(r, this.rects.length - 1)
+    return this.rects.length - 1
+  }
+  seg(a: Point, b: Point): void {
+    this.segs.push([a, b])
+    this.put(boxOf(a, b), -this.segs.length)
+  }
+  /** The ids near a rectangle, each once. */
+  near(r: Rect): Set<number> {
+    const out = new Set<number>()
+    const x0 = Math.floor(r.x / CELL)
+    const x1 = Math.floor((r.x + r.w) / CELL)
+    const y0 = Math.floor(r.y / CELL)
+    const y1 = Math.floor((r.y + r.h) / CELL)
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cy = y0; cy <= y1; cy++) for (const id of this.cells.get(cx * 1_000_003 + cy) ?? []) out.add(id)
+    }
+    return out
+  }
+}
+
+/**
+ * [SP_VIS_02_08] Step 9: each label at the first free place among its home (the middle of its turn, or
+ * for a loop its track place) and its other places; free — over no node, placed label, group label,
+ * foreign segment (an edge or a back edge's leg), the home of a label still to place, and none of its
+ * own bends. None free — its home, which keeps off nodes and other homes by its track. The search pays
+ * from the drawing's budget the cells of its grid (none fit — no search, every label goes home), the
+ * cells it looks near and each test; once spent, the labels left go home without a search.
+ */
+function placeLabels(jobs: readonly LabelJob[], edges: RoutedEdge[], obstacles: { rects: Rect[]; paths: Point[][] }, width: (text: string) => number, budget: LayoutBudget): Rect[] {
+  // Each label measured once: its plate's width, the rectangle centred at a point.
+  const widths = jobs.map(job => width(job.text))
+  const rectAt = (j: number, at: Point): Rect => ({ x: at.x - widths[j]! / 2, y: at.y - LABEL_H / 2, w: widths[j]!, h: LABEL_H })
+  const homeRects = jobs.map((job, j) => rectAt(j, job.home))
+  const placeAll = (rects: readonly Rect[]): Rect[] => {
+    jobs.forEach((job, j) => (edges[job.edge]!.labelRect = rects[j]!))
+    return [...rects]
+  }
+  if (jobs.length === 0) return []
+  const paths = [...obstacles.paths]
+  const pathOfEdge = new Map<number, number>()
+  edges.forEach((e, i) => {
+    if (e.kind !== 'forward') return
+    pathOfEdge.set(i, paths.length)
+    paths.push(e.points)
+  })
+  // The grid costs its cells: when they do not fit in the budget there is no search, every label goes home.
+  let cost = 0
+  for (const r of [...obstacles.rects, ...homeRects]) cost += cellsOf(r)
+  for (const ps of paths) for (let i = 1; i < ps.length; i++) cost += cellsOf(boxOf(ps[i - 1]!, ps[i]!))
+  if (cost > budget.tests) return placeAll(homeRects)
+  budget.tests -= cost
+  const grid = new Grid()
+  for (const r of obstacles.rects) grid.rect(r)
+  const owner: number[] = []
+  paths.forEach((ps, j) => {
+    for (let i = 1; i < ps.length; i++) {
+      grid.seg(ps[i - 1]!, ps[i]!)
+      owner.push(j)
+    }
+  })
+  // Every home is reserved until its label is placed: a label placed elsewhere never takes a later one's home.
+  const homes = homeRects.map(r => grid.rect(r))
+  const released = new Set<number>()
+  const out: Rect[] = []
+  jobs.forEach((job, j) => {
+    const own = pathOfEdge.get(job.edge)
+    const bends = cornersOf(job.path).slice(1, -1)
+    // Looking near a place pays its cells, and each test of what is there.
+    const clear = (r: Rect): boolean | null => {
+      budget.tests -= cellsOf(r)
+      if (budget.tests < 0) return null
+      for (const id of grid.near(r)) {
+        if (--budget.tests < 0) return null
+        if (id === homes[j] || released.has(id)) continue
+        if (id >= 0) {
+          if (overlaps(grid.rects[id]!, r)) return false
+        } else {
+          const [a, b] = grid.segs[-1 - id]!
+          if (owner[-1 - id] !== own && crosses(a, b, r)) return false
+        }
+      }
+      for (const p of bends) {
+        if (--budget.tests < 0) return null
+        if (inside(p, r)) return false
+      }
+      return true
+    }
+    let r = homeRects[j]!
+    // A loop tries beside it first, then home; a forward edge home first, then the other places.
+    const tryAt = (at: Point): boolean | null => {
+      const candidate = rectAt(j, at)
+      const verdict = clear(candidate)
+      if (verdict) r = candidate
+      return verdict
+    }
+    if (budget.tests > 0) {
+      const first = job.loop ? null : tryAt(job.home)
+      if (first === false) {
+        for (const at of job.tries()) if (tryAt(at) !== false) break
+      } else if (job.loop) {
+        let verdict: boolean | null = false
+        for (const at of job.tries()) if ((verdict = tryAt(at)) !== false) break
+        if (verdict === false) tryAt(job.home)
+      }
+    }
+    out.push(r)
+    // Placed at home, the reserved rectangle is the label; placed elsewhere, the home is free again.
+    if (r !== homeRects[j] && (r.x !== homeRects[j]!.x || r.y !== homeRects[j]!.y)) {
+      released.add(homes[j]!)
+      grid.rect(r)
+    }
+    edges[job.edge]!.labelRect = r
+  })
+  return out
+}
+
+/**
+ * [SP_VIS_02_08] Step 8: back edges — down a leg in the gap after the source, along a lane beyond the
+ * nodes and labels of the layers they span (and of any layer their label reaches), up a leg in the gap
+ * before the target; the label in the middle of the lane.
+ */
+function backRoutes(s: Steps, ports: Ports, gaps: Gaps, crossAt: readonly number[], legs: Map<number, [number, number]>, placed: readonly Rect[], edges: RoutedEdge[]): void {
+  const crossEnd = s.order.map(layer =>
+    Math.max(-Infinity, ...layer.map(item => crossAt[item]! + s.crossSize(item) + (s.groupOf(item) >= 0 ? FRAME_PAD : 0))))
+  const mainOfRect = (r: Rect): [number, number] => (s.right ? [r.x, r.x + r.w] : [r.y, r.y + r.h])
+  const crossOfRect = (r: Rect): number => (s.right ? r.y + r.h : r.x + r.w)
+  const lanes: { lo: number; hi: number; at: number; half: number }[] = []
+  const routes = new Map<number, { pts: Point[]; anchor: Point | null }>()
+  for (const { e, k } of backOrder(s)) {
+    const lu = s.items.layerOf[e.from]!
+    const lv = s.items.layerOf[e.to]!
+    const [legA, legB] = legs.get(k)!
+    const half = e.label === null ? 0 : s.labelCross(e.label) / 2
     const mid = (legA + legB) / 2
-    const reach = e.label === null ? 0 : labelMain(e.label) / 2
+    const reach = e.label === null ? 0 : s.labelMain(e.label) / 2
     const lo = Math.min(legA, legB, mid - reach)
     const hi = Math.max(legA, legB, mid + reach)
     let edge = -Infinity
-    for (let l = 0; l < depth; l++) {
-      if ((l >= lv && l <= lu) || (start[l]! < hi && start[l]! + thick[l]! > lo)) edge = Math.max(edge, crossEnd(l))
+    for (let l = 0; l < s.depth; l++) {
+      if ((l >= lv && l <= lu) || (gaps.start[l]! < hi && gaps.start[l]! + gaps.thick[l]! > lo)) edge = Math.max(edge, crossEnd[l]!)
     }
     for (const r of placed) {
       const [a, b] = mainOfRect(r)
@@ -570,48 +966,28 @@ function place(g: Graph, items: Items, order: number[][], back: readonly boolean
     }
     lanes.push({ lo, hi, at, half })
     const pts = [
-      pt(mainAt(e.from) + mainSize(e.from), portOut.get(k)!),
-      pt(legA, portOut.get(k)!),
-      pt(legA, at),
-      pt(legB, at),
-      pt(legB, portIn.get(k)!),
-      pt(mainAt(e.to), portIn.get(k)!),
+      s.pt(mainAt(s, gaps, e.from) + s.mainSize(e.from), ports.out.get(k)!),
+      s.pt(legA, ports.out.get(k)!),
+      s.pt(legA, at),
+      s.pt(legB, at),
+      s.pt(legB, ports.in.get(k)!),
+      s.pt(mainAt(s, gaps, e.to), ports.in.get(k)!),
     ]
-    backRoutes.set(k, { pts, anchor: e.label === null ? null : pt(mid, at) })
+    routes.set(k, { pts, anchor: e.label === null ? null : s.pt(mid, at) })
   }
-  g.edges.forEach((e, k) => {
-    const route = backRoutes.get(k)
+  s.g.edges.forEach((e, k) => {
+    const route = routes.get(k)
     if (!route) return
-    const edge = routed(g, e, 'back', route.pts)
+    const edge = routed(s.g, e, 'back', route.pts)
     if (route.anchor && e.label !== null) edge.labelRect = labelRect(e.label, route.anchor)
     edges.push(edge)
   })
+}
 
-  // [SP_VIS_02_08] Step 10: a frame around the members, padded 12, its label on top; a node from outside
-  // inside it splits the frame by layer.
-  const frames: GroupFrame[] = g.groups.map((group, gi) => {
-    const color = paletteColor(theme, gi)
-    const frameOf = (members: readonly number[], labelled: boolean): Rect => {
-      const b = bounds(members.map(v => rects[v]!))!
-      const top = FRAME_PAD + (labelled ? GROUP_LABEL_H : 0)
-      return { x: b.x - FRAME_PAD, y: b.y - top, w: b.w + 2 * FRAME_PAD, h: b.h + FRAME_PAD + top }
-    }
-    const whole = frameOf(group.members, true)
-    const member = new Set(group.members)
-    if (!rects.some((r, v) => !member.has(v) && overlaps(r, whole))) return { label: group.label, color, rects: [whole] }
-    const byLayer = new Map<number, number[]>()
-    for (const v of group.members) {
-      const l = items.layerOf[v]!
-      byLayer.set(l, [...(byLayer.get(l) ?? []), v])
-    }
-    const parts = [...byLayer.entries()].sort((a, b) => a[0] - b[0]).map(([, vs], k) => frameOf(vs, k === 0))
-    return { label: group.label, color, rects: parts }
-  })
-
-  // Everything moved to start at MARGIN.
-  const nodes: PlacedNode[] = g.ids.map((id, v) => ({ id, label: g.labels[v]!, look: g.looks[v]!, rect: rects[v]!, layer: items.layerOf[v]! }))
+/** The layout moved to start at MARGIN, with its size. */
+function normalized(direction: Direction, nodes: PlacedNode[], edges: RoutedEdge[], frames: GroupFrame[]): FlowLayout {
   const box = bounds(
-    [...rects, ...edges.flatMap(e => (e.labelRect ? [e.labelRect] : [])), ...frames.flatMap(f => f.rects)],
+    [...nodes.map(n => n.rect), ...edges.flatMap(e => (e.labelRect ? [e.labelRect] : [])), ...frames.flatMap(f => f.rects)],
     edges.flatMap(e => e.points),
   )!
   const dx = MARGIN - box.x
@@ -624,14 +1000,41 @@ function place(g: Graph, items: Items, order: number[][], back: readonly boolean
     h: box.h + 2 * MARGIN,
     nodes: nodes.map(node => ({ ...node, rect: moveRect(node.rect) })),
     edges: edges.map(e => ({ ...e, points: e.points.map(move), labelRect: e.labelRect ? moveRect(e.labelRect) : null })),
-    frames: frames.map(f => ({ ...f, rects: f.rects.map(moveRect) })),
+    frames: frames.map(f => ({ ...f, rects: f.rects.map(moveRect), labelRect: f.labelRect ? moveRect(f.labelRect) : null })),
   }
 }
 
+/** [SP_VIS_02_08] Steps 7–10 in one direction: the steps in their order. */
+function place(g: Graph, items: Items, order: number[][], back: readonly boolean[], direction: Direction, theme: Theme, budget: LayoutBudget): FlowLayout {
+  const s = stepsOf(g, items, order, back, direction)
+  const crossAt = crossPlaces(s)
+  const ports = portsOf(s, crossAt)
+  const links = linksOf(s, crossAt, ports)
+  const tracks = labelTracks(s, crossAt, links.of)
+  const gaps = gapsOf(s, links.list, tracks)
+  const rects = g.ids.map((_, v) => {
+    const p = s.pt(mainAt(s, gaps, v), crossAt[v]!)
+    return { x: p.x, y: p.y, w: g.looks[v]!.w, h: g.looks[v]!.h }
+  })
+  const channel = channelsOf(s, links.list, tracks, gaps)
+  const { edges, jobs } = forwardRoutes(s, links.list, ports, tracks, gaps, channel)
+  loopRoutes(s, rects, crossAt, tracks, gaps, edges, jobs)
+  const frames = framesOf(s, rects, gaps, theme)
+  // The far side of the drawing across, beyond any node, loop and label: where the lanes of back edges lie.
+  const crossMax = Math.max(0, ...rects.map(r => (s.right ? r.y + r.h : r.x + r.w)))
+  const far = crossMax + LOOP + Math.max(0, ...jobs.map(job => s.labelWidth(job.text))) + 2 * LANE_GAP
+  const legs = backLegs(s, ports, gaps, far)
+  const groupLabels = frames.flatMap(f => (f.labelRect ? [f.labelRect] : []))
+  const placed = placeLabels(jobs, edges, { rects: [...rects, ...groupLabels], paths: legs.paths }, s.labelWidth, budget)
+  backRoutes(s, ports, gaps, crossAt, legs.at, placed, edges)
+  const nodes: PlacedNode[] = g.ids.map((id, v) => ({ id, label: g.labels[v]!, look: g.looks[v]!, rect: rects[v]!, layer: items.layerOf[v]! }))
+  return normalized(direction, nodes, edges, frames)
+}
+
 /**
- * [SP_VIS_02_08] Step 8: where a self-loop leaves and meets its node — two points of the outline around
- * its top right corner: the corner of a box, the rounded end of `round`, the upper right side of a
- * diamond, the ellipse of a cloud, the top ellipse and the side of a cylinder.
+ * [SP_VIS_02_08] Step 8: where a self-loop meets its node — the top point and the side point of the
+ * outline around its top right corner: the corner of a box, the rounded end of `round`, the upper right
+ * side of a diamond, the ellipse of a cloud, the top ellipse and the side of a cylinder.
  */
 function loopEnds(r: Rect, shape: Shape): [Point, Point] {
   const cx = r.x + r.w / 2
@@ -677,41 +1080,67 @@ function shareOf(points: readonly Point[], p: Point): number {
   return total === 0 ? 0.5 : at / total
 }
 
+/** No limit: what a layout outside a drawing (a test) works with. */
+function unlimited(): LayoutBudget {
+  return { items: Infinity, tests: Infinity, need: 0 }
+}
+
 /**
  * [SP_VIS_02_08] The layout of a Flow at a width: steps 1–10 in the direction asked; when that one
- * needs a scale below 0.75 to fit, the direction whose scale is larger.
+ * needs a scale below 0.75 to fit, the direction whose scale is larger. Each layout pays its nodes and
+ * points from the drawing's budget (§02_07) before step 4; null when the first one does not fit (the
+ * need is left in `budget.need`); the turned one that does not fit is not made.
  */
-export function layoutFlow(flow: TreeNode, width: number, theme: Theme): FlowLayout {
+export function layoutFlow(flow: TreeNode, width: number, theme: Theme, budget: LayoutBudget = unlimited()): FlowLayout | null {
   const g = readFlow(flow)
   const back = backEdges(g.ids.length, g.edges)
   const layer = layersOf(g.ids.length, g.edges, back)
+  const count = itemCount(g, back, layer)
+  if (count > budget.items) {
+    budget.need = count
+    return null
+  }
+  budget.items -= count
   const items = itemsOf(g, back, layer)
   const depth = g.ids.length === 0 ? 0 : Math.max(...layer) + 1
   const order = orderOf(g, items, depth)
   const asked: Direction = flow.args.direction === 'down' ? 'down' : 'right'
-  const first = place(g, items, order, back, asked, theme)
+  const first = place(g, items, order, back, asked, theme, budget)
   const scaleOf = (l: FlowLayout): number => (l.w > width ? width / l.w : 1)
-  if (scaleOf(first) >= TURN_BELOW) return first
-  const other = place(g, items, order, back, asked === 'right' ? 'down' : 'right', theme)
+  if (scaleOf(first) >= TURN_BELOW || count > budget.items) return first
+  budget.items -= count
+  const other = place(g, items, order, back, asked === 'right' ? 'down' : 'right', theme, budget)
   return scaleOf(other) > scaleOf(first) ? other : first
 }
 
-/** [SP_VIS_02_08] Flow drawn: frames under the nodes, edges, nodes, labels; centred when narrower than the width. */
+/**
+ * [SP_VIS_02_08] Flow drawn: frames under the nodes, edges, group labels on their plates, nodes, edge
+ * labels; centred when narrower than the width. Beyond the drawing's budget — the frame `too large to
+ * lay out` and `limit-exceeded`.
+ */
 export const drawFlow: Drawer = (node, width, ctx) => {
   const t = ctx.theme
   if (nodesOf(node.args.nodes).length === 0) return noticeBlock('empty', width, t)
-  const layout = layoutFlow(node, width, t)
+  const layout = layoutFlow(node, width, t, ctx.budget)
+  if (!layout) {
+    ctx.report(node, 'limit-exceeded', 'warning', null,
+      `flow too large to lay out: it needs ${ctx.budget.need} layout items, ${ctx.budget.items} of MAX_LAYOUT_ITEMS ${MAX_LAYOUT_ITEMS} left`)
+    return noticeBlock('too large to lay out', width, t)
+  }
   const dx = layout.w < width ? (width - layout.w) / 2 : 0
   let svg = ''
   for (const frame of layout.frames) {
-    frame.rects.forEach((r, k) => {
+    for (const r of frame.rects) {
       svg += el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 10, fill: tint(frame.color, GROUP_FILL), stroke: tint(frame.color, GROUP_STROKE) })
-      if (k === 0 && frame.label !== '') {
-        svg += textLines(r.x + 10, r.y + 4, [frame.label], { size: GROUP_LABEL_SIZE, fill: frame.color, bold: true })
-      }
-    })
+    }
   }
   for (const edge of layout.edges) svg += edgeSvg(edge, t)
+  for (const frame of layout.frames) {
+    const r = frame.labelRect
+    if (!r) continue
+    svg += el('rect', { x: r.x - 3, y: r.y, width: r.w + 6, height: r.h, rx: 3, fill: tint(frame.color, GROUP_FILL) })
+    svg += textLines(r.x, r.y + 2, [ellipsize(frame.label, r.w, GROUP_LABEL_SIZE)], { size: GROUP_LABEL_SIZE, fill: frame.color, bold: true })
+  }
   for (const placed of layout.nodes) svg += nodeSvg(placed.rect, placed.look, t)
   for (const edge of layout.edges) if (edge.labelRect && edge.label !== null) svg += labelSvg(edge.label, edge.labelRect, t)
   const nodes: NodeBox[] = layout.nodes.map(p => ({

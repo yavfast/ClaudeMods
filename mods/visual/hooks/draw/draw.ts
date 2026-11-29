@@ -3,7 +3,7 @@
 // Controls go to `controls`, not into the SVG ([SP_VIS_DEC_02]). The same input gives the same bytes:
 // no randomness, no clock, no environment, the order of the tree.
 
-import { DRAW_WIDTH } from '../constants'
+import { DRAW_WIDTH, MAX_LABEL_TESTS, MAX_LAYOUT_ITEMS } from '../constants'
 import { clip, type VisError } from '../errors'
 import type { TreeNode, Value } from '../notation/validate'
 import { BLOCK_DRAWERS, noticeBlock } from './blocks'
@@ -48,10 +48,17 @@ export type DiagramOutcome = { svg: string } | { reason: string }
 /** [SP_VIS_02_09] Converter outcomes by `<format>\n<source>`; the drawing never runs a program. */
 export type Converted = ReadonlyMap<string, DiagramOutcome>
 
-/** What a drawer may use: the theme, the converter outcomes, drawing a child, reporting a problem. */
+/**
+ * [SP_VIS_02_07] The work left to the flow layouts of one drawing: items of layouts and tests of the
+ * label search; `need` — what the last layout refused asked for.
+ */
+export type LayoutBudget = { items: number; tests: number; need: number }
+
+/** What a drawer may use: the theme, the converter outcomes, the layout budget, drawing a child, reporting a problem. */
 export type DrawCtx = {
   theme: Theme
   converted: Converted
+  budget: LayoutBudget
   /** A child drawn at a width; null when the child was removed (its problem reported). */
   child(node: TreeNode, width: number): Block | null
   /** A problem of a node: `path` inside the component (`/max`), as in VisError. */
@@ -81,6 +88,7 @@ export function draw(tree: TreeNode, theme: Theme = THEME, width: number = DRAW_
   const ctx: DrawCtx = {
     theme,
     converted,
+    budget: { items: MAX_LAYOUT_ITEMS, tests: MAX_LABEL_TESTS, need: 0 },
     child: (node, w) => drawNode(node, w, ctx),
     report: (node, code, severity, path, message) => {
       const problem: VisError = {

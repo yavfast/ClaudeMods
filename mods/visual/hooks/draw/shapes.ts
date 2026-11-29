@@ -19,6 +19,8 @@ export const NODE_SIZE = 14
 export const NODE_LINE = 20
 const NODE_MIN_W = 96
 const NODE_MIN_H = 40
+/** The least scale of a diamond over the rectangle of its text. */
+const DIAMOND = 1.4
 /** Text size of an edge label, its plate's padding, and the label's height with the plate. */
 export const LABEL_SIZE = 12
 const LABEL_PAD = 3
@@ -34,8 +36,9 @@ export type NodeLook = { lines: string[]; w: number; h: number; shape: Shape; to
 
 /**
  * [SP_VIS_02_08] Flow step 6: the label wrapped at 200 in at most 3 lines (`…` past them), a rectangle
- * `max(96, text + 24)` × `max(40, lines × 20 + 16)`; `diamond` × 1.4 both ways, `cylinder` 10 higher.
- * Step 11: a `done` node shows `✓ ` before its label.
+ * `max(96, text + 24)` × `max(40, lines × 20 + 16)`; `diamond` × max(1.4, tw / w + th / h) both ways, so
+ * the corners of the text lie inside its outline; `cylinder` 10 higher. Step 11: a `done` node shows `✓ `
+ * before its label.
  */
 export function nodeLook(label: string, shape: Shape, tone: Tone): NodeLook {
   const lines = wrap(tone === 'done' ? `✓ ${label}` : label, NODE_TEXT_MAX, NODE_SIZE, NODE_MAX_LINES)
@@ -43,8 +46,9 @@ export function nodeLook(label: string, shape: Shape, tone: Tone): NodeLook {
   let w = Math.max(NODE_MIN_W, text + 24)
   let h = Math.max(NODE_MIN_H, lines.length * NODE_LINE + 16)
   if (shape === 'diamond') {
-    w *= 1.4
-    h *= 1.4
+    const k = Math.max(DIAMOND, text / w + (lines.length * NODE_LINE) / h)
+    w *= k
+    h *= k
   }
   if (shape === 'cylinder') h += 10
   return { lines, w, h, shape, tone }
@@ -105,14 +109,15 @@ export function nodeSvg(r: Rect, look: NodeLook, theme: Theme): string {
   return shape + textLines(cx, textTop, look.lines, { size: NODE_SIZE, fill, anchor: 'middle', lineHeight: NODE_LINE })
 }
 
-/** Points without repeats and without middle points on a straight run. */
-function simplify(points: readonly Point[]): Point[] {
+/** The corners of an orthogonal line: its points without repeats and without middle points on a straight run. */
+export function cornersOf(points: readonly Point[]): Point[] {
+  const same = (a: number, b: number): boolean => Math.abs(a - b) < 0.01
   const out: Point[] = []
   for (const p of points) {
     const last = out[out.length - 1]
-    if (last && Math.abs(last.x - p.x) < 0.01 && Math.abs(last.y - p.y) < 0.01) continue
+    if (last && same(last.x, p.x) && same(last.y, p.y)) continue
     const before = out[out.length - 2]
-    if (last && before && ((before.x === last.x && last.x === p.x) || (before.y === last.y && last.y === p.y))) out.pop()
+    if (last && before && ((same(before.x, last.x) && same(last.x, p.x)) || (same(before.y, last.y) && same(last.y, p.y)))) out.pop()
     out.push(p)
   }
   return out
@@ -120,7 +125,7 @@ function simplify(points: readonly Point[]): Point[] {
 
 /** [SP_VIS_02_08] Flow step 8: a line through the points, its bends rounded. */
 export function roundedPath(points: readonly Point[]): string {
-  const ps = simplify(points)
+  const ps = cornersOf(points)
   if (ps.length === 0) return ''
   let d = `M${num(ps[0]!.x)},${num(ps[0]!.y)}`
   for (let i = 1; i < ps.length - 1; i++) {
@@ -134,6 +139,11 @@ export function roundedPath(points: readonly Point[]): string {
   }
   const end = ps[ps.length - 1]!
   return `${d}L${num(end.x)},${num(end.y)}`
+}
+
+/** A line through the points without rounding (an indented tree's links, a message's arrow). */
+export function straightPath(points: readonly Point[]): string {
+  return points.map((p, i) => `${i === 0 ? 'M' : 'L'}${num(p.x)},${num(p.y)}`).join('')
 }
 
 /** A line of an edge: its colour, a dash when `dashed`. */
@@ -185,6 +195,31 @@ export function toward(a: Point, b: Point, d: number): Point {
 /** True when the interiors of two rectangles overlap (touching edges do not). */
 export function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+/** True when a point lies in a rectangle's interior. */
+export function inside(p: Point, r: Rect): boolean {
+  return p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h
+}
+
+/** True when a segment enters a rectangle's interior (Liang–Barsky); a segment along an edge does not. */
+export function crosses(p: Point, q: Point, r: Rect): boolean {
+  let t0 = 0
+  let t1 = 1
+  const dx = q.x - p.x
+  const dy = q.y - p.y
+  const sides: [number, number][] = [[-dx, p.x - r.x], [dx, r.x + r.w - p.x], [-dy, p.y - r.y], [dy, r.y + r.h - p.y]]
+  for (const [a, b] of sides) {
+    if (a === 0) {
+      if (b <= 0) return false
+      continue
+    }
+    const t = b / a
+    if (a < 0) t0 = Math.max(t0, t)
+    else t1 = Math.min(t1, t)
+    if (t0 >= t1) return false
+  }
+  return true
 }
 
 /** The point at a share (0–1) of a line's length. */

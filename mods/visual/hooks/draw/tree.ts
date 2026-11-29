@@ -5,8 +5,8 @@
 import type { TreeNode } from '../notation/validate'
 import type { Drawer } from './draw'
 import { nodesOf, textOf } from './nodes'
-import { nodeLook, nodeSvg, roundedPath, toneOf, type NodeLook, type Point, type Rect, type Tone } from './shapes'
-import { MIN_SCALE, el, num, translate } from './svg'
+import { nodeLook, nodeSvg, roundedPath, straightPath, toneOf, type NodeLook, type Point, type Rect, type Tone } from './shapes'
+import { MIN_SCALE, el, translate } from './svg'
 import { ellipsize, textLines, textWidth } from './text'
 import type { Theme } from './theme'
 
@@ -19,6 +19,8 @@ const INDENT = 24
 const INDENT_SIZE = 14
 const INDENT_TEXT_H = 20
 const MARGIN = 4
+/** [SP_VIS_02_08] The least room of an indented label: a deep item widens the list rather than lose its text. */
+const INDENT_MIN_TEXT = 60
 
 /** An item placed: its label, look and rectangle, its depth. */
 export type PlacedItem = { label: string; look: NodeLook; rect: Rect; depth: number }
@@ -103,7 +105,7 @@ function indented(root: TreeNode, width: number): TreeLayout {
     const mine = row++
     const tone = toneOf(item.args.tone)
     const x = MARGIN + depth * INDENT + 14
-    const text = ellipsize(indentText(textOf(item.args.label), tone), Math.max(1, width - x - MARGIN), INDENT_SIZE)
+    const text = ellipsize(indentText(textOf(item.args.label), tone), Math.max(INDENT_MIN_TEXT, width - x - MARGIN), INDENT_SIZE)
     const look: NodeLook = { lines: [text], w: textWidth(text, INDENT_SIZE), h: INDENT_TEXT_H, shape: 'box', tone }
     const top = MARGIN + mine * ROW
     items.push({ label: textOf(item.args.label), look, rect: { x, y: top + (ROW - INDENT_TEXT_H) / 2, w: look.w, h: INDENT_TEXT_H }, depth })
@@ -115,7 +117,8 @@ function indented(root: TreeNode, width: number): TreeLayout {
     return mine
   }
   visit(root, 0)
-  return { mode: 'indent', w: width, h: MARGIN * 2 + row * ROW, items, links }
+  const w = Math.max(width, ...items.map(item => item.rect.x + item.rect.w + MARGIN))
+  return { mode: 'indent', w, h: MARGIN * 2 + row * ROW, items, links }
 }
 
 function indentText(label: string, tone: Tone): string {
@@ -127,14 +130,10 @@ export const drawTree: Drawer = (node, width, ctx) => {
   const t = ctx.theme
   const layout = layoutTree(node, width)
   let svg = ''
-  for (const link of layout.links) svg += el('path', { d: layout.mode === 'tree' ? roundedPath(link) : polyline(link), fill: 'none', stroke: t.muted, 'stroke-width': 1.5 })
+  for (const link of layout.links) svg += el('path', { d: layout.mode === 'tree' ? roundedPath(link) : straightPath(link), fill: 'none', stroke: t.muted, 'stroke-width': 1.5 })
   for (const item of layout.items) svg += layout.mode === 'tree' ? nodeSvg(item.rect, item.look, t) : rowSvg(item, t)
   const dx = layout.mode === 'tree' && layout.w < width ? (width - layout.w) / 2 : 0
   return { w: Math.max(width, layout.w), h: layout.h, svg: translate(dx, 0, svg) }
-}
-
-function polyline(points: readonly Point[]): string {
-  return points.map((p, i) => `${i === 0 ? 'M' : 'L'}${num(p.x)},${num(p.y)}`).join('')
 }
 
 /** An indented row: the label in its tone's colour, bold when `active`. */

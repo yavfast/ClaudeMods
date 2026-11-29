@@ -5,8 +5,8 @@ import type { TreeNode } from '../notation/validate'
 import { noticeBlock } from './blocks'
 import type { Drawer } from './draw'
 import { listOf, nodesOf, textOf } from './nodes'
-import { arrowSvg, lineSvg, type Point, type Rect } from './shapes'
-import { el, num } from './svg'
+import { arrowSvg, lineSvg, straightPath, type Point, type Rect } from './shapes'
+import { el } from './svg'
 import { textLines, textWidth, wrap } from './text'
 import { NOTE_FILL, type Theme } from './theme'
 
@@ -143,7 +143,7 @@ function messageSvg(m: PlacedMessage, t: Theme): string {
   }
   const ps = m.points
   const reply = m.kind === 'reply'
-  const d = ps.map((p, i) => `${i === 0 ? 'M' : 'L'}${num(p.x)},${num(p.y)}`).join('')
+  const d = straightPath(ps)
   const tip = ps[ps.length - 1]!
   const line = lineSvg(d, t.text, reply, 1.2) + arrowSvg(tip, ps[ps.length - 2]!, t.text, reply)
   const anchor = ps.length === 2 ? 'middle' : 'start'

@@ -174,7 +174,7 @@ test('the chart scale runs from min(0, minimum) to a round maximum in at most 6 
   expect(niceScale(-1e308, 1e308).ticks).toEqual([-1e308, 0, 1e308])
   expect(niceScale(0, 1.79e308).ticks).toEqual([0, 1.79e308 / 2, 1.79e308])
   // A tick label wider than the narrow width: the plot stays inside the chart block, which grows past it.
-  const ctx: DrawCtx = { theme: THEME, converted: new Map(), child: () => null, report: () => {} }
+  const ctx: DrawCtx = { theme: THEME, converted: new Map(), budget: { items: Infinity, tests: Infinity, need: 0 }, child: () => null, report: () => {} }
   const block = CHART_DRAWERS.BarChart!(treeOf('root = BarChart(["x", "y"], [Series("s", [1e20, 2e20])])'), 99.2, ctx)!
   const right = Math.max(...[...block.svg.matchAll(/ x2="([\d.]+)"/g)].map(m => Number(m[1])))
   expect(block.w > 99.2 && right <= block.w).toBe(true)
