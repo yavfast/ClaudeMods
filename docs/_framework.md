@@ -1,9 +1,9 @@
-# Архітектурна карта: context-editor
+# Архітектурна карта: context-editor і visual
 
 > **Status:** active
-> **Updated:** 2026-10-17 (аудит коду 20261017_101904: граф 27 модулів, цикл L6 з `capabilities`, кандидати абстракцій PL_AUD2_CTX)
+> **Updated:** 2026-11-29 (фаза 12 PL_VIS: розділ «Мод visual»); 2026-10-17 (аудит коду 20261017_101904: граф 27 модулів, цикл L6 з `capabilities`, кандидати абстракцій PL_AUD2_CTX)
 >
-> Жива карта шарів мода `mods/context-editor` — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її лише `onboard` і `audit code`, не фічі.
+> Жива карта шарів модів `mods/context-editor` і `mods/visual` (розділ [Мод visual](#мод-visual)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її лише `onboard` і `audit code`, не фічі.
 
 ## Джерела
 
@@ -72,3 +72,25 @@
 | Поділ `edits.ts` (boundary / listing / apply / report), `stages.ts`, `tags.ts`, `handoff.ts` (`seed.ts`) | backlog | менші хаби, менший радіус змін | CF-29 → CF2-59 |
 
 Після виконання кожного пункту оновлюються список модулів у CLAUDE.md і ця таблиця (стан → «зроблено»).
+
+## Мод visual
+
+Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The visual mod»), концепт [visual.concept.md](./visual.concept.md), специфікація [visual.sp.md](./visual.sp.md) з дочірніми `visual.notation.sp.md`, `visual.draw.sp.md`, `visual.places.sp.md`, план [visual.plan.md](./visual.plan.md), пастки поверхонь — пункти 104–107 і 116–124 [plugin-hooks-ui.md](../.dev_flow/skills/claude-code/plugin-hooks-ui.md).
+
+**Порти.** `HostIO` (`hooks/store.ts`: файли, процеси, годинник, журнал налагодження), `ToolContext` (`hooks/show.ts`: тека сесії однієї операції, перетворювачі, ланцюги, `aborted`), `PlacesIO` (`hooks/places/port.ts`: панель, промпт, перемалювання, таймер; поруч — клас `PlacesMemory`, пам'ять місць: картки, потоки `show`, запити), `PageHost` (`hooks/places/page.ts`: `spawn`, випадковий токен, порт `session.start`). Прив'язка до `$` — лише `hooks/register.tsx`.
+
+**Шари (граф імпорту значень, HEAD e0df425: 41 модуль, 8 978 рядків).** Нижчий шар не імпортує значень вищого, крім відхилень нижче; імпорти типів (`import type`) не враховано.
+
+| Шар | Модулі | Імпортують |
+|-----|--------|-----------|
+| Основа | `constants`, `errors`, `model` (запис візуалізації), `result` (тексти результатів) | `model`, `result` — `constants`, `errors` |
+| Нотація `notation/` | `lex`, `vocab` (словник компонентів), `parse`, `validate`, `jsonprefix` (вхід, що ще пишеться), `stream`, `tooltext` | основа; всередині: lex → parse, vocab → validate |
+| Малювання `draw/` | `svg`, `theme` (палітри), `text`, `shapes`, `nodes` → `blocks` → `flow` (розкладка потоку, 1 164 рядки), `sequence`, `tree`, `charts`, `ready` (перетворені копії) → `draw` (контракт), `alt` (текстова альтернатива) | основа, `notation/validate`, `notation/vocab` |
+| Ядро | `store` (сховище сесії), `converters` (зовнішні програми з кешем), `show` (інструмент), `streams` (потоки `show`), `export`, `tools` (метадані) | основа, нотація, малювання; `streams` і `export` — `show` |
+| Місця `places/` | `texts`, `surface`, `forms`, `cards`, `gallery`, `page`, `actions`, `card.tsx`, `pane.tsx`, `port` | ядро, `draw/nodes`, `draw/alt`, нотація; `cards` → `gallery` → `page` → `actions`, `port` |
+| Зв'язування | `register.tsx` | місця (крім `forms`, `surface`), ядро, `model`, `result` |
+
+Відхилення: `streams` (ядро) бере значення `STREAM_DIAGRAM_REASON` з `places/texts`; `places/port` бере значення з `cards`, `page` і `streams`, бо тримає пам'ять місць (`PlacesMemory`).
+
+**Де живе стан.** Диск, на сесію: `$HOME/.claude/visual/<session_id>/` — `gallery.json` (порядок і вибір), `vis/<tool_use_id>.json` (запис `show`: опис, стадія, стан форми й виду), `page.json` (порт, токен, `wanted`), `page/state.json` (знімок сторінки), `conv/` (кеш перетворювачів), `tmp/`. Пам'ять модуля: картки й намальовані малюнки, потоки `show`, запити, що чекають, рядки останньої дії (на диск не пишуться, [SP_VIS_02_12](./visual.places.sp.md#SP_VIS_02_12)), процес сервера сторінки.
+

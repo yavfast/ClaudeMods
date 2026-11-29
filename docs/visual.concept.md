@@ -1,7 +1,7 @@
 # Мод графічного показу  {#C_VIS}
 
 > **Code:** C_VIS
-> **Status:** draft
+> **Status:** active
 > **Created:** 2026-11-24
 > **Updated:** 2026-11-29
 > **Author:** `claude-session-a8d9cb89`

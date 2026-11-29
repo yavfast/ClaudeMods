@@ -63,12 +63,12 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-ui.md
-    skill: ClaudeCodePluginHooksUi      # пункти 93, 94, 95, 97, 99 (поділ plugin-hooks-api.md 2026-11-25), 104–107, 116–119
+    skill: ClaudeCodePluginHooksUi      # пункти 93, 94, 95, 97, 99 (поділ plugin-hooks-api.md 2026-11-25), 104–107, 116–124
     topics: [ui.render, surfaces, vscode, terminal, svg, pane, markdown, mermaid, ui.press, simple-browser, local-server, prompt.submit, prompt.fill]
     source: implementation
-    updated: 2026-11-27
-    written_against: Claude Code 2.1.331
-    state: current      # наживо на 2.1.330 (термінал) і 2.1.331 (VS Code, Code - OSS 1.138.0), 2026-11-24/25, спайк render_surfaces; пункти 105–107 — 2.1.332, фаза 1 PL_VIS і проба розкладки 2026-11-26; 116–119 — 2.1.331/2.1.332, фаза 7 PL_VIS 2026-11-27
+    updated: 2026-11-29
+    written_against: Claude Code 2.1.332
+    state: current      # наживо на 2.1.330 (термінал) і 2.1.331 (VS Code, Code - OSS 1.138.0), 2026-11-24/25, спайк render_surfaces; пункти 105–107 — 2.1.332, фаза 1 PL_VIS і проба розкладки 2026-11-26; 116–119 — 2.1.331/2.1.332, фаза 7 PL_VIS 2026-11-27; 120–124 — 2.1.332, фази 8–12 PL_VIS 2026-11-27/29
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-messaging.md
