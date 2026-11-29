@@ -3,9 +3,10 @@
 // the requests waiting, the throttled input writes, the gallery's labels. Pure: the logic is in cards.ts,
 // gallery.ts and actions.ts (rule STRUCT-02).
 
-import type { ToolContext } from '../show'
+import type { PaneOpen, ToolContext } from '../show'
 import { Streams } from '../streams'
 import { CardMemory } from './cards'
+import { type PageHost, PageMemory } from './page'
 
 /** [SP_VIS_02_14] The host as the places use it. */
 export type PlacesIO = {
@@ -16,7 +17,7 @@ export type PlacesIO = {
   /** Redraws every card and the pane (`$.ui.invalidate('ui.render')`). */
   invalidate(): void
   /** [SP_VIS_02_13] Opens the pane; `placed: false` with the host's reason when it stays undrawn. */
-  openPane(): Promise<{ placed: true } | { placed: false; reason: string }>
+  openPane(): Promise<PaneOpen>
   /** [SP_VIS_02_16] Submits a request to the agent; `drop` when the host did not take it. */
   submit(text: string): Promise<{ drop?: string }>
   /** [SP_VIS_02_14] Appends a draft to the prompt box. */
@@ -26,6 +27,8 @@ export type PlacesIO = {
   now(): number
   /** One line of the debug log: what failed and why, never content (rule ERR-01). */
   debug(text: string): void
+  /** [SP_VIS_02_15] The page server's host; absent: no page here (the tests' hosts). */
+  page?: PageHost
 }
 
 /** [SP_VIS_02_14] The input writes of one visualization: when the last one ran, and whether one is due. */
@@ -43,4 +46,6 @@ export class PlacesMemory {
   readonly inputs = new Map<string, InputSave>()
   /** [SP_VIS_02_13] The labels of gallery items by id: a record's title and `createdAt` never change. */
   readonly items = new Map<string, GalleryItem>()
+  /** [SP_VIS_02_15] The page server of this module instance and its snapshot writes. */
+  readonly page = new PageMemory()
 }

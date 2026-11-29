@@ -9,7 +9,7 @@ import { galleryPath, readGallery, readRecord, writeJson } from '../store'
 import { type CardState, fileCard, recordState } from './cards'
 import { pendingKey } from './forms'
 import type { GalleryItem, PlacesIO, PlacesMemory } from './port'
-import { type PageStatus, uiPage } from './texts'
+import { uiPage } from './texts'
 
 /** [SP_VIS_02_13] The visualization the pane shows: `selected` when it is in `order`, else the newest. */
 export function shownOf(gallery: GalleryIndex): string | null {
@@ -68,8 +68,8 @@ export type PaneState = {
   newest: boolean
   /** The card of the shown visualization; null when its record does not read. */
   card: CardState | null
-  /** [SP_VIS_02_12] UI_PAGE. */
-  page: string
+  /** [SP_VIS_02_12] [SP_VIS_02_15] UI_PAGE, and the address the pane links while the server runs. */
+  page: { line: string; address: string | null }
 }
 
 /** [SP_VIS_02_13] The label of an item whose record does not read: `vis:<id8>`. */
@@ -77,14 +77,22 @@ function unread(id: string): GalleryItem {
   return { id, id8: id8(id), title: `vis:${id8(id)}`, at: Number.NaN }
 }
 
+/** [SP_VIS_02_15] The page line of the session folder `dir`: this module's server there, else `stopped`. */
+function pageLine(mem: PlacesMemory, dir: string | null): PaneState['page'] {
+  const run = mem.page.run
+  if (!run || run.dir !== dir) return { line: uiPage('stopped'), address: null }
+  const { status, reason } = run.record
+  return { line: uiPage(status, run.address, reason), address: status === 'running' ? run.address : null }
+}
+
 /**
  * [SP_VIS_02_13] The pane of the current session: the gallery's items (labels read once per id), the shown
- * visualization as a card (memory, else its file). `page` is the page server's state (plan phase 9).
+ * visualization as a card (memory, else its file), the page line. `ctx`: the caller's operation (rule CONC-01).
  */
-export async function paneState(io: PlacesIO, mem: PlacesMemory, page: PageStatus = 'stopped'): Promise<PaneState> {
-  const empty: PaneState = { items: [], shown: null, oldest: true, newest: true, card: null, page: uiPage(page) }
-  const ctx = io.context()
+export async function paneState(io: PlacesIO, mem: PlacesMemory, ctx: ToolContext = io.context()): Promise<PaneState> {
   const folder = await ctx.folder()
+  const page = pageLine(mem, 'dir' in folder ? folder.dir : null)
+  const empty: PaneState = { items: [], shown: null, oldest: true, newest: true, card: null, page }
   if ('reason' in folder) return empty
   const gallery = await readGallery(ctx.io, folder.dir)
   const shown = shownOf(gallery)
@@ -106,6 +114,6 @@ export async function paneState(io: PlacesIO, mem: PlacesMemory, page: PageStatu
     oldest: at <= 0,
     newest: at === gallery.order.length - 1,
     card: entry ? recordState(entry, false, control => !mem.pending.has(pendingKey(shown, control))) : null,
-    page: uiPage(page),
+    page,
   }
 }

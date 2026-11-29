@@ -1,7 +1,8 @@
 // [SP_VIS_02_01] The tool `show`: check the input, parse and validate the description (batch), draw it with
 // the converters inside the call's budget, save the record (§01_01) and, when shown, add it to the gallery
 // (§01_03); the result text tells the agent what was drawn and what went wrong. [SP_VIS_04_01] A call
-// takes a visualization to `shown` or `failed`; a refusal leaves no record.
+// takes a visualization to `shown` or `failed`; a refusal leaves no record. `target: pane` selects it in the
+// gallery and opens the pane; a pane the host did not place shows it in the chat (§02_01, C_VIS_DEC_02).
 
 import { DRAW_WIDTH, MAX_ALT, MAX_SOURCE_CHARS, MAX_TITLE, SVG_HOST_LIMIT, VOCAB_VERSION } from './constants'
 import { convert, diagramsOf, type Programs } from './converters'
@@ -9,7 +10,7 @@ import { draw, type Drawing } from './draw/draw'
 import { classOf, isNode } from './draw/nodes'
 import { THEME } from './draw/theme'
 import { cutText, isFatal, type VisError } from './errors'
-import { defaultView, id8, type View, type VisRecord } from './model'
+import { defaultView, id8, type Target, type View, type VisRecord } from './model'
 import { parse } from './notation/parse'
 import { validate, type TreeNode, type Value } from './notation/validate'
 import { VOCAB_V1 } from './notation/vocab'
@@ -28,11 +29,15 @@ export type ToolContext = {
   aborted(): boolean
 }
 
+/** [SP_VIS_02_13] Opening the pane: placed, or the host's reason why not. */
+export type PaneOpen = { placed: true } | { placed: false; reason: string }
+
 /**
  * A call of `show`: its `tool_use_id`, its arguments, when its input began (the stream's first chunk,
- * §02_06) and the view the person picked while it was written (§02_14).
+ * §02_06), the view the person picked while it was written (§02_14), and how to open the pane for
+ * `target: pane` (none: the pane counts as not placed).
  */
-export type ShowCall = { id: string; input: Record<string, unknown>; startedAt?: number; view?: View }
+export type ShowCall = { id: string; input: Record<string, unknown>; startedAt?: number; view?: View; openPane?: () => Promise<PaneOpen> }
 
 /** What `show` gave: the result text, the record it saved (none for a refusal), the drawing and its tree. */
 export type ShowOutcome = { text: string; record: VisRecord | null; drawing: Drawing | null; tree: TreeNode | null }
@@ -40,7 +45,7 @@ export type ShowOutcome = { text: string; record: VisRecord | null; drawing: Dra
 /** [SP_VIS_03_01] The input after its checks, or the refusal. */
 export type ShowInput =
   | { refusal: VisError }
-  | { title: string; source: string; alt: string | null; problems: VisError[] }
+  | { title: string; target: Target; source: string; alt: string | null; problems: VisError[] }
 
 /**
  * [SP_VIS_02_01] [SP_VIS_03_01] The checks of `show`'s input before the parse: `title` (newlines become
@@ -63,7 +68,11 @@ export function checkShowInput(input: Record<string, unknown>): ShowInput {
   const rawAlt = typeof input.alt === 'string' ? input.alt.trim() : ''
   const alt = rawAlt === '' ? null : cutText(rawAlt, MAX_ALT)
   if (alt !== null && alt !== rawAlt) problems.push(toolError('limit-exceeded', 'warning', `alt has ${rawAlt.length} characters; cut to ${MAX_ALT}`, '/alt'))
-  return { title, source, alt, problems }
+  const target: Target = input.target === 'pane' ? 'pane' : 'chat'
+  if (input.target !== undefined && input.target !== 'chat' && input.target !== 'pane') {
+    problems.push(toolError('bad-target', 'warning', 'target is neither chat nor pane; shown in the chat', '/target'))
+  }
+  return { title, target, source, alt, problems }
 }
 
 /** [SP_VIS_02_01] A title as `show` reads it: newlines become spaces, the edges trimmed (the stream too, §02_06). */
@@ -128,13 +137,13 @@ export async function drawPicture(ctx: ToolContext, folder: Folder, callId: stri
  * Saves the record and, when shown, adds it to the gallery; a failure becomes the warning `write-failed`.
  * An abandoned call writes nothing: the host already answered it (§02_01: `internal` makes no record).
  */
-async function save(ctx: ToolContext, folder: Folder, rec: VisRecord): Promise<VisError | null> {
+async function save(ctx: ToolContext, folder: Folder, rec: VisRecord, gallery: boolean = true): Promise<VisError | null> {
   const failed = (why: string): VisError => toolError('write-failed', 'warning', `the visualization was not saved: ${why}`)
   if (!('dir' in folder)) return failed(folder.reason)
   try {
     if (ctx.aborted()) return null
     await saveRecord(ctx.io, folder.dir, rec, ctx.chains)
-    if (rec.stage === 'shown' && !ctx.aborted()) await addShown(ctx.io, folder.dir, rec.id, ctx.chains)
+    if (gallery && rec.stage === 'shown' && !ctx.aborted()) await addShown(ctx.io, folder.dir, rec.id, ctx.chains, rec.target === 'pane')
     return null
   } catch (e) {
     return failed(firstLine(e instanceof Error ? e.message : String(e)) || 'the file system refused')
@@ -179,6 +188,7 @@ export async function show(call: ShowCall, ctx: ToolContext): Promise<ShowOutcom
     errors: problems.filter(p => p.severity === 'error'),
     warnings: problems.filter(p => p.severity === 'warning'),
     state: { ...defaultView(), view: call.view ?? 'picture' },
+    target: input.target,
     vocab: VOCAB_VERSION,
     createdAt,
     updatedAt: Math.max(createdAt, ctx.io.now()),
@@ -189,6 +199,27 @@ export async function show(call: ShowCall, ctx: ToolContext): Promise<ShowOutcom
     const fatal = fatalOf(reported)
     return { text: fatalText('drawn', fatal, reported), record: rec, drawing: null, tree: null }
   }
-  const head = `visual: shown vis:${id8(call.id)} «${rec.title}» — ${counted(componentCount(validated.tree), 'component')}${rec.alt === null ? '; alt generated' : ''}`
-  return { text: [head, ...sections(reported)].join('\n'), record: rec, drawing, tree: validated.tree }
+  const place = rec.target === 'pane' ? await placeOnPane(ctx, folder, rec, unsaved, call.openPane) : { record: rec, note: '', problem: null }
+  const head = `visual: shown vis:${id8(call.id)} «${rec.title}» — ${counted(componentCount(validated.tree), 'component')}${rec.alt === null ? '; alt generated' : ''}${place.note}`
+  const all = place.problem ? [...reported, place.problem] : reported
+  return { text: [head, ...sections(all)].join('\n'), record: place.record, drawing, tree: validated.tree }
+}
+
+/**
+ * [SP_VIS_02_01] `target: pane` of a shown record (already selected in the gallery): the pane opens without
+ * the keyboard. A pane the host did not place, or a record not saved (no gallery entry for the pane to
+ * show), shows the visualization in the chat: the record becomes `chat` and is written again. An
+ * abandoned call opens nothing and writes nothing (rule CONC-02).
+ */
+async function placeOnPane(ctx: ToolContext, folder: Folder, rec: VisRecord, unsaved: VisError | null, openPane: ShowCall['openPane']): Promise<{ record: VisRecord; note: string; problem: VisError | null }> {
+  if (ctx.aborted()) return { record: rec, note: '', problem: null }
+  const opened: PaneOpen = unsaved
+    ? { placed: false, reason: 'the visualization was not saved' }
+    : openPane
+      ? await openPane().catch((e: unknown) => ({ placed: false as const, reason: firstLine(e instanceof Error ? e.message : String(e)) || 'the host refused' }))
+      : { placed: false, reason: 'no pane here' }
+  if (opened.placed) return { record: rec, note: '; on the pane', problem: null }
+  const record: VisRecord = { ...rec, target: 'chat' }
+  const problem = unsaved ? null : await save(ctx, folder, record, false)
+  return { record, note: `; pane not placed: ${opened.reason}; shown in the chat`, problem }
 }

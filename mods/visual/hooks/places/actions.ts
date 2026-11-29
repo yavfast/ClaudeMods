@@ -1,6 +1,6 @@
-// [SP_VIS_02_14] [SP_VIS_02_16] [SP_VIS_02_17] What a press does on a card or the pane, and the command
-// `/visual`. No action but a form's or a choice's starts a model turn. A press handler starts the work and
-// returns (`void act(…)`): the memory changes before the first wait, so a second press sees them; a
+// [SP_VIS_02_14] [SP_VIS_02_16] [SP_VIS_02_17] [SP_VIS_02_18] What a press does on a card, the pane
+// or the page, the command `/visual`, and the page's session check. No action but a form's or a
+// choice's starts a model turn. A press handler starts the work and returns (`void act(…)`): the memory changes before the first wait, so a second press sees them; a
 // failure of the work writes the last action's line and one debug line (rule ERR-01).
 
 import { INPUT_SAVE_MS } from '../constants'
@@ -9,9 +9,10 @@ import { firstLine } from '../store'
 import { setLast, withSent, withValue, withView, writeRecord, type CardEntry } from './cards'
 import { choiceRequest, controlViews, cutValue, formRequest, pendingKey, type Place } from './forms'
 import { changeGallery, stepped, withSelected } from './gallery'
+import { checkPageSession, type PageEvents, type PageRun, startPage, stopPage } from './page'
 import type { PlacesIO, PlacesMemory } from './port'
 import {
-  CMD_PAGE_LATER, CMD_PANE_OPENED, CMD_USAGE, cmdPaneNotOpened, UI_PENDING, UI_SENT, uiActionFailed, uiNotSent, uiSaved,
+  CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_USAGE, cmdPage, cmdPageFailed, cmdPaneNotOpened, UI_PENDING, UI_SENT, uiActionFailed, uiNotSent, uiSaved,
 } from './texts'
 
 /** [SP_VIS_02_14] An action, from a card (`place: 'card'`), the pane or (plan phase 9) the page. */
@@ -49,7 +50,7 @@ export async function act(io: PlacesIO, mem: PlacesMemory, action: Action): Prom
     case 'next':
       return moveSelection(io, mem, action)
     case 'open-page':
-      io.debug(`visual: open-page on vis:${id8(action.id)} comes with the page (plan phase 9)`)
+      await openPage(io, mem, action.id)
       return
   }
   const entry = mem.cards.get(action.id)
@@ -99,16 +100,21 @@ async function moveSelection(io: PlacesIO, mem: PlacesMemory, action: { kind: 's
   }
 }
 
-/** [SP_VIS_02_14] `to-pane`: the gallery selects the visualization when it holds it, then the pane opens. */
-async function toPane(io: PlacesIO, mem: PlacesMemory, id: string): Promise<void> {
+/** [SP_VIS_02_14] The gallery selects the visualization when it holds it; a failure leaves a debug line. */
+async function selectInGallery(io: PlacesIO, id: string, kind: 'to-pane' | 'open-page'): Promise<void> {
   const ctx = io.context()
   try {
     const folder = await ctx.folder()
     const selected = 'dir' in folder && await changeGallery(ctx, folder.dir, g => withSelected(g, id))
     if (!selected) io.debug(`visual: vis:${id8(id)} is not selected in the gallery (not in it, already selected, or no session folder)`)
   } catch (err) {
-    io.debug(`visual: to-pane of vis:${id8(id)} not saved: ${err instanceof Error ? err.message : String(err)}`)
+    io.debug(`visual: ${kind} of vis:${id8(id)} not saved: ${err instanceof Error ? err.message : String(err)}`)
   }
+}
+
+/** [SP_VIS_02_14] `to-pane`: the gallery selects the visualization when it holds it, then the pane opens. */
+async function toPane(io: PlacesIO, mem: PlacesMemory, id: string): Promise<void> {
+  await selectInGallery(io, id, 'to-pane')
   const opened = await io.openPane()
   if (!opened.placed) {
     setLast(mem, id, uiActionFailed('to-pane', opened.reason))
@@ -224,13 +230,50 @@ async function request(io: PlacesIO, mem: PlacesMemory, entry: CardEntry,
   io.invalidate()
 }
 
+/**
+ * [SP_VIS_02_14] `open-page`: the visualization becomes the gallery's selected one (the page shows the one it
+ * was opened from; none for `/visual page`), the server of the session starts unless it runs, the pane opens.
+ * A start that failed shows on the pane's page line, with no last action's line.
+ */
+async function openPage(io: PlacesIO, mem: PlacesMemory, id: string | null): Promise<PageRun | { reason: string }> {
+  if (id !== null) await selectInGallery(io, id, 'open-page')
+  const started = await startPage(io, mem, pageEvents(mem)).catch((err: unknown) => ({ reason: firstLine(err instanceof Error ? err.message : String(err)) || 'the start failed' }))
+  if ('reason' in started) io.debug(`visual: page not started: ${started.reason}`)
+  const opened = await io.openPane()
+  if (!opened.placed) io.debug(`visual: pane not placed: ${opened.reason}`)
+  io.invalidate()
+  return started
+}
+
+/** [SP_VIS_01_13] The actions of the page's events: each runs as a press does, on the port of the server's loop. */
+function pageEvents(mem: PlacesMemory): PageEvents {
+  return (io, action) => {
+    act(io, mem, action).catch((err: unknown) => io.debug(`visual: page ${action.kind} failed: ${err instanceof Error ? err.message : String(err)}`))
+  }
+}
+
+/** [SP_VIS_02_18] The page's session check (`session.start`, `turn.start`): see checkPageSession. */
+export async function resumePage(io: PlacesIO, mem: PlacesMemory): Promise<void> {
+  await checkPageSession(io, mem, () => startPage(io, mem, pageEvents(mem)))
+}
+
 /** [SP_VIS_02_17] `/visual [page | stop]`: the line the command answers. */
-export async function visualCommand(io: PlacesIO, args: string): Promise<string> {
+export async function visualCommand(io: PlacesIO, mem: PlacesMemory, args: string): Promise<string> {
   const arg = args.trim()
   if (arg === '') {
     const opened = await io.openPane()
     return opened.placed ? CMD_PANE_OPENED : cmdPaneNotOpened(opened.reason)
   }
-  if (arg === 'page' || arg === 'stop') return CMD_PAGE_LATER
+  if (arg === 'page') {
+    const run = await openPage(io, mem, null)
+    if ('reason' in run) return cmdPageFailed(run.reason)
+    return run.record.status === 'running' && run.address !== null ? cmdPage(run.address) : cmdPageFailed(run.record.reason ?? run.record.status)
+  }
+  if (arg === 'stop') {
+    // The server stops before any write; a `page.json` the file system refused leaves a debug line.
+    await stopPage(io, mem).catch((err: unknown) => io.debug(`visual: page.json not saved at stop: ${err instanceof Error ? err.message : String(err)}`))
+    io.invalidate()
+    return CMD_PAGE_STOPPED
+  }
   return CMD_USAGE
 }

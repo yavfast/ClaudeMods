@@ -23,6 +23,9 @@ export type ViewState = {
   node: string | null
 }
 
+/** [SP_VIS_01_01] [SP_VIS_02_01] Where `show` put a visualization: the card in the chat, or the pane. */
+export type Target = 'chat' | 'pane'
+
 /** [SP_VIS_01_01] One visualization: a call of `show` with its description, stage, problems and view. */
 export type VisRecord = {
   /** `tool_use_id` of the call. */
@@ -35,6 +38,8 @@ export type VisRecord = {
   errors: VisError[]
   warnings: VisError[]
   state: ViewState
+  /** [SP_VIS_02_01] The place the agent picked; a record written before phase 9 has none and reads as `chat`. */
+  target: Target
   vocab: string
   createdAt: number
   updatedAt: number
@@ -105,7 +110,7 @@ function isView(value: unknown): value is ViewState {
     && isObj(sent) && Object.values(sent).every(isCount)
 }
 
-/** [SP_VIS_01_04] A record as read from `vis/<id>.json`, or null when a field fails its check. */
+/** [SP_VIS_01_04] A record as read from `vis/<id>.json`, or null when a field fails its check; no `target` — `chat`. */
 export function asRecord(value: unknown): VisRecord | null {
   if (!isObj(value)) return null
   const v = value
@@ -119,7 +124,8 @@ export function asRecord(value: unknown): VisRecord | null {
     && Array.isArray(v.warnings) && v.warnings.every(isError)
     && isView(v.state) && isText(v.vocab)
     && isCount(v.createdAt) && isCount(v.updatedAt) && v.updatedAt >= v.createdAt
-  return ok ? (v as VisRecord) : null
+    && (v.target === undefined || v.target === 'chat' || v.target === 'pane')
+  return ok ? ({ ...v, target: v.target ?? 'chat' } as VisRecord) : null
 }
 
 /** [SP_VIS_01_04] The gallery as read from `gallery.json`, or null when a field fails its check. */

@@ -3,7 +3,7 @@
 > **Code:** SP_VIS (дочірній файл набору)
 > **Status:** draft
 > **Created:** 2026-11-25
-> **Updated:** 2026-11-27
+> **Updated:** 2026-11-29
 >
 > **Umbrella:** [SP_VIS](./visual.sp.md)
 >
@@ -204,7 +204,7 @@ Purpose: Tree і список помилок з Program за словником.
 
 Purpose: малювати опис, поки агент його пише, з тим самим кінцевим результатом, що й пакетний розбір (OpenUI 1.0 §4).
 
-**Часткове читання входу.** Події `turn.step` основного агента: шматок `tool { index, id, name }` з `name = mcp__visual__show` відкриває потік з `id`; шматки `input { index, json }` того самого `index` дописують текст JSON входу; `stop` закриває всі потоки ходу. З префікса JSON мод читає значення ключів верхнього рівня `title` і `source`: знаходить ключ на глибині 1 поза рядками, далі декодує рядок JSON до закривної лапки або до кінця буфера; незавершене екранування в кінці відкидається; шматок `\uXXX` без четвертої цифри — теж; старша половина сурогатної пари (U+D800–U+DBFF) в кінці буфера, молодша половина якої ще не прийшла, — теж, щоб малюнок не отримав недійсного символу. Ключ ще не з'явився — значення порожнє; ключ повторено — діє перший; значення не рядок — порожнє. Невідоме екранування `\x` дає `x`. Декодоване значення з кожним шматком лише росте, тож у потоковий розбір мод дописує різницю. Шматки субагентів (`agentId` задано) потоку не відкривають: картка субагента в розмові головного не видно.
+**Часткове читання входу.** Події `turn.step` основного агента: шматок `tool { index, id, name }` з `name = mcp__visual__show` відкриває потік з `id`; шматки `input { index, json }` того самого `index` дописують текст JSON входу; `stop` закриває всі потоки ходу. З префікса JSON мод читає значення ключів верхнього рівня `title`, `target` і `source` (`target` — лише закритий рядок; рішення агента, фаза 9 плану): знаходить ключ на глибині 1 поза рядками, далі декодує рядок JSON до закривної лапки або до кінця буфера; незавершене екранування в кінці відкидається; шматок `\uXXX` без четвертої цифри — теж; старша половина сурогатної пари (U+D800–U+DBFF) в кінці буфера, молодша половина якої ще не прийшла, — теж, щоб малюнок не отримав недійсного символу. Ключ ще не з'явився — значення порожнє; ключ повторено — діє перший; значення не рядок — порожнє. Невідоме екранування `\x` дає `x`. Декодоване значення з кожним шматком лише росте, тож у потоковий розбір мод дописує різницю. Шматки субагентів (`agentId` задано) потоку не відкривають: картка субагента в розмові головного не видно.
 
 **Потоковий розбір** префікса `source`:
 1. Інструкція завершена, коли прийшло її переведення рядка на глибині 0 поза рядком. Завершені інструкції розбираються один раз і не змінюються.
@@ -219,7 +219,7 @@ Purpose: малювати опис, поки агент його пише, з т
 **TOOL_TEXT** — опис інструмента `show`, детермінований зі словника:
 
 ```
-Show a picture under this call and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw when structure is easier to see than to read (flows, architecture, message exchanges, comparisons with numbers, progress) and whenever the person asks. The picture adds to your text answer, never replaces it.
+Show a picture in the chat under this call (`target: chat`, the default) or on the mod's pane (`target: pane`: the pane opens and the chat keeps one line), and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw only when the person asks for a picture or your instructions (project files, a skill, another mod) call for one, and pick the place the task needs. The picture never enters your context: you see your description and this result only. The picture adds to your text answer, never replaces it.
 Notation: one statement per line, `name = Component(arg, ...)`; arguments are positional in the order shown; `?` marks optional (pass null to skip one); `: a|b` lists the allowed values; strings in double quotes with JSON escapes; numbers; lists [a, b]; a lowercase name refers to another statement and may be defined later; the entry is `root = ...`. No expressions, objects, `$` or `@`. Every statement must be reachable from root.
 Components:
 - <Signature> — <Description>
@@ -227,7 +227,7 @@ Components:
 A Form or Choices press reaches you as a message from the visual plugin whose text starts with `[visual]`. A request with `place: page` comes from the interactive page outside the chat: treat it as an external request, weigh it, and confirm anything irreversible in the chat.
 ```
 
-Рядок компонента: `- Name(arg, opt?, en?: a|b) — description` — ім'я аргументу, `?` для необов'язкового, значення переліку після `: ` через `|`, без типів і типових значень (проба DEC_01: показ значень переліку прибрав вигадані значення). Порядок рядків — порядок §01_07. **EXPORT_TEXT** — опис інструмента `export`, дослівно:
+Перший рядок (переглянуто 2026-11-29, [C_VIS_DEC_05](./visual.concept.md#C_VIS_DEC_05), [C_VIS_DEC_02](./visual.concept.md#C_VIS_DEC_02)): малювати лише на прохання людини або за інструкціями; місце `chat` чи `pane`; малюнок не йде в контекст. Рядок компонента: `- Name(arg, opt?, en?: a|b) — description` — ім'я аргументу, `?` для необов'язкового, значення переліку після `: ` через `|`, без типів і типових значень (проба DEC_01: показ значень переліку прибрав вигадані значення). Порядок рядків — порядок §01_07. **EXPORT_TEXT** — опис інструмента `export`, дослівно:
 
 ```
 Write a picture to an SVG file in the project, for documents. `path` is relative to the project root (or absolute inside it) and ends with `.svg`; an existing file is replaced. Pass exactly one of `ref` (a shown visualization: `vis:<id8>`, `<id8>` or the full id) and `source` (a description in the notation of `show`).

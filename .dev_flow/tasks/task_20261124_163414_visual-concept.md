@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261124_163414_visual-concept`
 > **Created:** 2026-11-24 16:34
-> **Last updated:** 2026-11-27 16:05
+> **Last updated:** 2026-11-29 08:04
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`
 > **Autonomy:** `checkpoints`
@@ -11,15 +11,16 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `implement` — фаза 8 PL_VIS (фазу 7 закомічено) |
+| **Document** | `implement` — фаза 9 PL_VIS (фазу 8 закомічено, `0c9cafd`) |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
-| **Traceable ID** | `PL_VIS_P8`, `SP_VIS_01_10`, `SP_VIS_02_13`, `SP_VIS_02_14`, `SP_VIS_02_16`, `SP_VIS_02_17`, `SP_VIS_04_03` |
+| **Traceable ID** | `PL_VIS_P9`, `SP_VIS_01_09`, `SP_VIS_01_12`, `SP_VIS_01_13`, `SP_VIS_02_14`, `SP_VIS_02_15`, `SP_VIS_02_17`, `SP_VIS_02_18`, `SP_VIS_04_02` |
 
 ## Intent
 
 - **Goal (why):** розробник просить (`/dev-flow concept`): «Вивід додаткової інформації у графічному представленні у контексті чату або на додатковій панелі. Додатково проаналізуй концепцію з проєкту https://github.com/thesysdev/openui». Відповіді агента в чаті — лише текст; схеми, SVG, графіки без мода показати не можна (спайк `docs/render_surfaces.spike.md`).
+- **Goal, доповнення (2026-11-29, розробник):** «візуальні представлення формуються при запиті від користувача або при наявності відповідних інструкцій»; «куди виводити, залежить від контексту завдання (чат, панель, файл). Вивід на панель не завжди потрібно дублювати у чат.»; «згенеровані зображення у чаті не повинні потрапляти у контекст. Агент бачить лише опис та код цього зображення. А саме зображення - лише при необхідності.»; «Основна мета цієї задачі - це формальна генерація зображень по відповідному опису, що буде потрібно для реалізації `docs/session_view.concept.md`».
 - **Target state:** концепт `docs/visual.concept.md` (C_VIS) проходить ворота Concept → Specification; рішення розробника записано; аналіз openui — `docs/ext_adoption/openui.{concept.md,md}`.
 - **Expected result:** вхід для специфікації SP_VIS; без коду мода. Фаза spec (розробник: `/dev-flow spec для SP_VIS`, 2026-11-25): специфікація `docs/visual.sp.md` (SP_VIS) проходить ворота Specification → Plan; припущення DEC_01 і DEC_04 концепту перевірено наживо. Фаза plan (розробник: `/dev-flow plan`, 2026-11-25): план `docs/visual.plan.md` (PL_VIS) проходить ворота Plan → Code і погодження дизайну розробником. Фаза implement (розробник: `/dev-flow implement`, 2026-11-25): мод `mods/visual` за фазами PL_VIS; фаза 1 — каркас мода, константи §01_11, заглушка `show`, ввімкнення за DEC_02 і жива перевірка масштабу `Svg` (пункт навички).
 
@@ -389,6 +390,31 @@
 - 2026-11-27 16:45 — Friction субагента Verify: `vc.py` без миші (написано `click.py`); кнопки картки й панелі однакові — вибір за індексом; бриф казав «повторне натискання не надсилає», а §02_16 блокує лише під час `pending`
 - 2026-11-27 16:58 — Verify, VS Code (2.1.332): `/visual` — `pane opened`; `Previous`/`Next` (край тьмяний), `To pane` з картки; `Input` і `Select` у картці працюють, значення спільні з панеллю; запит форми `place: card` і вибору `place: pane` — точно за §01_10; два запити, подані під час ходу, хост віддав одним промптом; `Save` (кириличний slug) і `Ask` — pass. Знахідки — беклог «Відгук першого натискання форми» (немає рядка стану до кінця ходу; `Select` без `value` показує перший варіант)
 - 2026-11-27 16:58 — Friction (власне): кліки у VS Code — чат зсувається після кожного рядка інструмента, OCR не читає латинські мітки на синіх кнопках; зроблено `vbtn.py` (знімок і клік в одній команді, кнопки за кольором), записано в кеш `vis-card` і в пам'ять
+
+### Subtask: implement — PL_VIS, фаза 9
+> Author: `claude-session-a8d9cb89` — Created: 2026-11-29 08:04 — Last updated: 2026-11-29 09:45 — Status: `done`
+
+**Phase start:** ▶ implement:implement · chat uk / docs uk · style formal · rules concurrency (CONC-01, CONC-02), structure (STRUCT-01…04), error-handling (ERR-01), performance (PERF-01…03) для `mods/visual/hooks/` · skills build/run-map, claude-code/plugin-hooks (ui: 97, 99, 104–106, 120; api: 96) · tools phase-start — `read-first` (unverified) · stage working
+
+**Goal:** фаза 9 PL_VIS — місце показу (`target` `chat`/`pane`, TOOL_TEXT «коли малювати») і сторінка з локального сервера першої версії: `page/server.py`, `page/page.xhtml`, `hooks/places/page.ts` (PageRecord, переходи §04_02, PageSnapshot, PageEvent → дія з місцем `page`), прив'язка в `register.tsx`, `/visual page|stop`, відновлення й зміна сесії; димовий тест `page/smoke.py` (§01_09, §01_12, §01_13, §02_14, §02_15, §02_17, §02_18, §04_02).
+
+**Progress:**
+- [x] Уточнення документів: рішення агента фази 9 — `visual.places.sp.md` (§01_12, §02_14, §02_15, §02_17, §02_18), `visual.sp.md` (журнал змін); план — фаза 9 [IN PROGRESS]
+- [x] Доповнення вимог розробником (2026-11-29) у документах: концепт C_VIS (1.1 мета й принцип 6, 1.2 відкладене, 2.2, 3.1, 4.2, DEC_02, DEC_05 → C, DEC_10), специфікація (§01_01 `target`, §01_02 `bad-target`, §02_01, §05_01, §05_03; notation §02_06 TOOL_TEXT; places §01_13, §02_12–02_15), план (фаза 9 — нова назва й обсяг, беклог «Зображення для агента», «Сторінка: форми, вузли й Ask»)
+- [x] Design sign-off — рішення розробника: місце показу — «chat | pane (Recommended)»; зображення для агента — «У беклог»; сторінка — «Мінімум для C_SESS (Recommended)»; порядок — «Разом зі сторінкою у фазі 9»; погоджено (діалог 2026-11-29: «Так, до коду (Recommended)») рішення агента: `target` другим у схемі, `bad-target`, вибір у галереї й панель без `focus` для `pane`, запасний `chat` для нерозміщеної панелі, картка `pane` (UI_ON_PANE + `To pane`), аргументи сервера з константами мода, готовність і причини `failed`, зупинка (кінець циклу + знімок `stopped`), черга запису знімка, перевірка тіла сервером (413/400), SSE, документ першої версії, `open-page` вибирає візуалізацію, рядок сторінки на панелі, `/visual page|stop`, перевірка сесії (`session.start`, `turn.start`, `open-page`). Файли: `hooks/{tools,show,model,streams,store,register}.ts*`, `hooks/notation/{tooltext,jsonprefix}.ts`, `hooks/places/{page,port,actions,gallery,cards,texts}.ts`, `card.tsx`, `pane.tsx`, `page/{server.py,page.xhtml,smoke.py}`, тести `page`, `tools`, `notation`, `card`, `actions`, `pane`, `fakehost`.
+- [x] Код і тести — `target` (`show`, схема, запис, потік, картка `pane`), TOOL_TEXT; `places/page.ts` (запис сервера, переходи, цикл читання, знімок, події), `/visual page|stop`, `open-page`, перевірка сесії; `page/{server.py,page.xhtml,smoke.py}`; тести `page.test.ts` (3), доповнені `tools`, `card`, `stream`, `actions`; `FakePlaces` і `FakeServer` у `fakehost.ts`. Прогони: `claude plugin test` 117 pass, `tsc` 0, `validate` pass, `smoke.py` 17/17
+- [x] Рецензія — раунд 1 FAIL (одна `must`: F1 текст смуги; 11 `should`), виправлено F1–F9, F11, F12, P2–P5; F10, P1, тест другої сесії — беклог «Рецензія фази 9: відкладені знахідки»; раунд 2 (delta) PASS; N1–N3 (`prefer`) виправлено, confirm: 117 pass, `tsc` 0
+- [x] Verify — наживо у VS Code 2.1.332: місце `pane` і `chat`, `Open interactively` з панелі, сторінка (403 без токена, XHTML, SSE, headless Chromium), події `select`/`view`, сервер > 60 с, `/visual stop` → `/visual page` (той самий порт і токен), `/reload-plugins` → повернення за `wanted`; не перевірено: `/clear` зі сторінкою, Simple Browser — фаза 10
+- [x] План [DONE], нотатки; навичка — пастка 121
+- [x] Погодження коміту (2026-11-29: «Ок»)
+
+**Next:** — (фаза 9 закомічена; далі — фаза 10 PL_VIS: живий прогін і планка якості розкладки)
+
+**Activity:**
+- 2026-11-29 — Verify наживо (VS Code 2.1.332): пройдено; `todo` розробника — темна схема малюнків з автоматичним вибором за темою IDE (пункт беклогу PL_VIS оновлено, тригер — планування фази 10); знімок сторінки — `chromium --headless --user-data-dir=<тека> --timeout=4000 --screenshot` (без `--user-data-dir` знімок не пишеться)
+- 2026-11-29 — рецензія: раунд 1 FAIL → виправлення → раунд 2 PASS; поза знахідками — цикл сервера переведено на порт `session.start` (`PageHost.loop`): `$` натискання (`ui.render`, 30 с викликів `$`) чи `turn.start` (`next.signal` ходу) обірвав би сервер. Friction рецензента: раунд 1 без хешу знімка, нові файли без git — delta відновлювали з тексту знахідок; у типах хоста не сказано, чий `next.signal` тримає дочірній процес, запущений пізніше з натискання
+- 2026-11-29 — код: сторож батьківського процесу без аргументу PID (`getppid` на старті, як у пробі) і знімок лише від перемальовування (без дії `input`: сторінка першої версії полів не має) — специфікацію §02_15 уточнено; один прогін тестів дав таймаути 5 с при навантаженні машини 9,95 — повтор і порівняння з деревом без змін (~2,5 с на тест із монтуванням) підтвердили, що не вада
+- 2026-11-29 — погодження дизайну, перший показ: розробник обрав «Змінити рішення» й доповнив вимоги (Intent, Goal-доповнення); відповіді в діалозі: місце — «chat | pane (Recommended)», зображення для агента — «У беклог», сторінка — «Мінімум для C_SESS (Recommended)», порядок — «Разом зі сторінкою у фазі 9»; концепт, специфікацію й план оновлено до коду
 
 ## Coordination Notes
 

@@ -1,0 +1,150 @@
+// [PL_VIS_P9] The page over a fake server (§01_09, §01_12, §01_13, §02_15, §02_17, §02_18, §04_02): the
+// start with the mod's constants, `READY` and the address on the pane, the events as actions, the snapshot
+// of the pane, `/visual stop`, the failures of a start, and the session check after a module load.
+// Keep-Test: the server's process is real only in a live run; these runs are the only check of the
+// transitions of §04_02 and of what the page receives.
+
+import { expect, test } from 'claude-code/testing'
+import { PAGE_READY_MS } from '../hooks/constants'
+import { act, resumePage, visualCommand } from '../hooks/places/actions'
+import { paneState } from '../hooks/places/gallery'
+import { pageAction, pagePath, refreshPage, snapshotPath } from '../hooks/places/page'
+import { PlacesMemory } from '../hooks/places/port'
+import { DIR, FakePlaces, FakeServer, settle, shown } from './fakehost'
+
+const TOKEN = 'ab'.repeat(16)
+const A = 'toolu_01PAGEAAAA'
+const B = 'toolu_01PAGEBBBB'
+
+type Json = Record<string, any>
+
+function json(io: FakePlaces, path: string): Json {
+  return JSON.parse(io.host.files.get(path) ?? 'null') as Json
+}
+
+/** A port with a page server whose redraws queue the snapshot, as register.tsx binds it. */
+function pageHost(): { io: FakePlaces; server: FakeServer; mem: PlacesMemory } {
+  const io = new FakePlaces()
+  const server = new FakeServer()
+  const mem = new PlacesMemory()
+  io.page = server
+  io.onInvalidate = () => void refreshPage(io, mem)
+  return { io, server, mem }
+}
+
+test('the page: /visual page starts the server with the mod constants, READY puts the address on the pane, events act, snapshots carry the pane, /visual stop ends it [SP_VIS_02_15] [SP_VIS_02_17] [SP_VIS_04_02] [SP_VIS_01_12] [SP_VIS_05_03]', async () => {
+  const { io, server, mem } = pageHost()
+  await shown(io, mem, A, 'First', 'root = Text("a")')
+  await shown(io, mem, B, 'Second', 'root = Text("b")')
+  const answer = visualCommand(io, mem, 'page')
+  await settle(400)
+  expect(server.argv).toEqual([['python3', '-u', '/mod/page/server.py', DIR, '0', TOKEN, '200', '15000', '16384']])
+  expect(json(io, pagePath(DIR))).toEqual({ port: 0, token: TOKEN, wanted: true, status: 'starting', reason: null, startedAt: null })
+  expect([json(io, snapshotPath(DIR)).seq, json(io, snapshotPath(DIR)).selected, json(io, snapshotPath(DIR)).status]).toEqual([1, B, 'starting'])
+
+  server.push('stdout', 'READY {"port":')
+  server.push('stdout', '40123}\n')
+  const address = `http://127.0.0.1:40123/?t=${TOKEN}`
+  expect(await answer).toBe(`page ${address}`)
+  await settle(400)
+  expect(json(io, pagePath(DIR))).toEqual({ port: 40123, token: TOKEN, wanted: true, status: 'running', reason: null, startedAt: io.now() })
+  expect((await paneState(io, mem)).page).toEqual({ line: `Page: ${address}`, address })
+  expect(json(io, snapshotPath(DIR)).status).toBe('running')
+
+  // A select acts; an unknown type, a type outside the first version, an id outside the gallery and an extra field are skipped.
+  server.push('stdout', [
+    `EVENT {"type":"select","id":"${A}"}`, `EVENT {"type":"foo","id":"${A}"}`, `EVENT {"type":"form","id":"${A}","control":"c"}`,
+    'EVENT {"type":"select","id":"toolu_NOPE"}', `EVENT {"type":"save","id":"${A}","x":1}`, '',
+  ].join('\n'))
+  await settle(600)
+  const snap = json(io, snapshotPath(DIR))
+  // [SP_VIS_01_12] The fields exactly.
+  expect([Object.keys(snap).sort(), Object.keys(snap.gallery[0]).sort(), Object.keys(snap.vis).sort()]).toEqual([
+    ['gallery', 'selected', 'seq', 'status', 'vis'], ['at', 'id', 'id8', 'title'],
+    ['alt', 'controls', 'data', 'id', 'node', 'nodes', 'source', 'status', 'svg', 'title', 'view'],
+  ])
+  expect([snap.selected, snap.gallery.map((g: Json) => g.id), snap.vis.id, snap.vis.title, snap.vis.view, snap.vis.svg.startsWith('<svg'), snap.vis.source, snap.vis.status])
+    .toEqual([A, [B, A], A, 'First', 'picture', true, 'root = Text("a")', null])
+  expect(io.host.debugs.filter(d => d.startsWith('visual: page event skipped')).length).toBe(4)
+  server.push('stdout', `EVENT {"type":"view","id":"${A}","view":"source"}\n`)
+  await settle(600)
+  const viewed = json(io, snapshotPath(DIR))
+  expect([viewed.vis.view, viewed.seq > snap.seq]).toEqual(['source', true])
+  await refreshPage(io, mem)
+  expect(json(io, snapshotPath(DIR)).seq).toBe(viewed.seq)
+
+  // [SP_VIS_02_14] `Open interactively` on a card while the server runs: the gallery selects it, the pane opens, no second server.
+  const opens = io.opens
+  await act(io, mem, { kind: 'open-page', id: B })
+  await settle(600)
+  expect([json(io, snapshotPath(DIR)).selected, io.opens - opens, server.argv.length]).toEqual([B, 1, 1])
+
+  expect(await visualCommand(io, mem, 'stop')).toBe('page stopped')
+  expect(server.returned).toBe(1)
+  expect(json(io, pagePath(DIR))).toEqual({ port: 40123, token: TOKEN, wanted: false, status: 'stopped', reason: null, startedAt: io.now() })
+  const final = json(io, snapshotPath(DIR))
+  expect([final.status, final.selected]).toEqual(['stopped', B])
+  expect((await paneState(io, mem)).page).toEqual({ line: 'Page: stopped', address: null })
+})
+
+test('a start that fails: the last stderr line of an exit before READY, no READY within PAGE_READY_MS, a program that cannot start; the pane shows the reason; two starts at once give one server, its loop on the port of session.start [SP_VIS_04_02] [SP_VIS_02_15] [SP_VIS_05_04]', async () => {
+  const { io, server, mem } = pageHost()
+  const first = visualCommand(io, mem, 'page')
+  await settle(400)
+  server.push('stderr', '\nTraceback (most recent call last):\n  File "server.py"\nFileNotFoundError: page.xhtml\n')
+  server.end(1)
+  expect(await first).toBe('page failed: FileNotFoundError: page.xhtml')
+  await settle(200)
+  expect(json(io, pagePath(DIR))).toEqual({ port: 0, token: TOKEN, wanted: true, status: 'failed', reason: 'FileNotFoundError: page.xhtml', startedAt: null })
+  expect((await paneState(io, mem)).page).toEqual({ line: 'Page failed: FileNotFoundError: page.xhtml', address: null })
+
+  const second = visualCommand(io, mem, 'page')
+  await settle(400)
+  io.advance(PAGE_READY_MS)
+  expect(await second).toBe(`page failed: no READY in ${PAGE_READY_MS / 1000} s`)
+  expect(server.returned).toBe(1)
+
+  server.failStart = 'spawn python3 ENOENT'
+  expect(await visualCommand(io, mem, 'page')).toBe('page failed: spawn python3 ENOENT')
+
+  // Two starts at once join one start; the loop and the events' actions run on the port PageHost.loop gives.
+  const life = Object.create(io) as FakePlaces
+  const lifeDebugs: string[] = []
+  life.debug = text => {
+    lifeDebugs.push(text)
+  }
+  server.loop = () => life
+  const both = [visualCommand(io, mem, 'page'), visualCommand(io, mem, 'page')]
+  await settle(400)
+  expect(server.argv.length).toBe(4)
+  server.push('stdout', 'READY {"port":40500}\nEVENT {"type":"foo","id":"x"}\n')
+  expect(await Promise.all(both)).toEqual([`page http://127.0.0.1:40500/?t=${TOKEN}`, `page http://127.0.0.1:40500/?t=${TOKEN}`])
+  await settle(200)
+  expect([lifeDebugs.some(d => d.startsWith('visual: page event skipped')), io.host.debugs.some(d => d.includes('event skipped'))]).toEqual([true, false])
+})
+
+test('page events of the first version; the session check starts a wanted page again with its port and token, once per session folder; a busy port gives a new address [SP_VIS_01_13] [SP_VIS_02_18] [SP_VIS_05_04]', async () => {
+  const order = ['toolu_A']
+  expect(pageAction('{"type":"select","id":"toolu_A"}', order)).toEqual({ kind: 'select', id: 'toolu_A' })
+  expect(pageAction('{"type":"view","id":"toolu_A","view":"data"}', order)).toEqual({ kind: 'view', id: 'toolu_A', view: 'data' })
+  expect(pageAction('{"type":"save","id":"toolu_A"}', order)).toEqual({ kind: 'save', id: 'toolu_A' })
+  const skipped = [
+    ['nope', 'the body is no JSON'],
+    ['{"type":"view","id":"toolu_A","view":"svg"}', 'view with a wrong field'],
+    ['{"type":"node","id":"toolu_A","node":"n"}', 'type node is not taken by the page'],
+    ['{"type":"select","id":"toolu_B"}', 'vis:B is not in the gallery'],
+  ] as const
+  for (const [body, skip] of skipped) expect(pageAction(body, order)).toEqual({ skip })
+
+  const { io, server, mem } = pageHost()
+  const token = 'cd'.repeat(16)
+  io.host.files.set(pagePath(DIR), JSON.stringify({ port: 40123, token, wanted: true, status: 'running', reason: null, startedAt: 5 }))
+  const check = resumePage(io, mem)
+  await settle(400)
+  expect(server.argv[0]?.slice(4, 6)).toEqual(['40123', token])
+  server.push('stdout', 'READY {"port":40999}\n')
+  await check
+  expect((await paneState(io, mem)).page.address).toBe(`http://127.0.0.1:40999/?t=${token}`)
+  await resumePage(io, mem)
+  expect(server.argv.length).toBe(1)
+})

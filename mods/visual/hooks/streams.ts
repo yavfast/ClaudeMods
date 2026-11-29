@@ -9,7 +9,7 @@ import { draw, type Drawing } from './draw/draw'
 import { diagramKey } from './draw/ready'
 import { THEME } from './draw/theme'
 import { cutText } from './errors'
-import { defaultView, type View, type VisRecord } from './model'
+import { defaultView, type Target, type View, type VisRecord } from './model'
 import { inputPrefix } from './notation/jsonprefix'
 import { NotationStream } from './notation/stream'
 import { validate, type TreeNode } from './notation/validate'
@@ -39,8 +39,9 @@ export type StreamEntry = {
   called: boolean
   /** `source` grew past MAX_SOURCE_CHARS: no longer read, the last picture stays. */
   tooLarge: boolean
-  /** What the last read gave: the title (cleaned and cut), `source`, and the JSON length it read. */
+  /** What the last read gave: the title (cleaned and cut), the place (§02_01), `source`, and the JSON length it read. */
   title: string
+  target: Target
   source: string
   read: number
   notation: NotationStream
@@ -107,7 +108,7 @@ export class Streams {
 function newStream(id: string, now: number): StreamEntry {
   return {
     id, json: '', startedAt: now, view: 'picture', called: false, tooLarge: false,
-    title: '', source: '', read: 0, notation: new NotationStream(), picture: null,
+    title: '', target: 'chat', source: '', read: 0, notation: new NotationStream(), picture: null,
   }
 }
 
@@ -121,6 +122,7 @@ export function readStream(entry: StreamEntry): void {
   entry.read = entry.json.length
   const prefix = inputPrefix(entry.json)
   entry.title = cutText(cleanTitle(prefix.title), MAX_TITLE)
+  entry.target = prefix.target === 'pane' ? 'pane' : 'chat'
   if (prefix.source.length > MAX_SOURCE_CHARS) {
     entry.tooLarge = true
     return
@@ -165,6 +167,7 @@ export function interruptedRecord(entry: StreamEntry, now: number): VisRecord | 
     errors: [],
     warnings: [],
     state: { ...defaultView(), view: entry.view },
+    target: entry.target,
     vocab: VOCAB_VERSION,
     createdAt: entry.startedAt,
     updatedAt: Math.max(entry.startedAt, now),

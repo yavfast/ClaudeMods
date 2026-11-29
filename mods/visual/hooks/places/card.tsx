@@ -14,7 +14,7 @@ import type { Action } from './actions'
 import type { CardState } from './cards'
 import { type ControlView, fieldKey, type Place } from './forms'
 import { pictureSlot } from './surface'
-import { ACTION_LABELS, type ActionRole, UI_FORM_WAIT, viewLabel } from './texts'
+import { ACTION_LABELS, type ActionRole, UI_FORM_WAIT, UI_ON_PANE, viewLabel } from './texts'
 
 /** [SP_VIS_02_11] The elements a card draws with; `Svg` only where the surface draws it. */
 export type CardKit = {
@@ -43,6 +43,7 @@ export function cardBody(kit: CardKit, state: CardState, on: CardHandlers): Rend
 export function visBody(kit: CardKit, state: CardState, on: CardHandlers): RenderElement[] {
   const { Box, Text, Button } = kit
   const key = (role: string): string => `${state.id}-${role}`
+  if (state.onPane) return onPaneBody(kit, state, on, key)
   const [status, ...lines] = state.status
   const roles = (Object.keys(ACTION_LABELS) as ActionRole[]).filter(role => on.place !== 'pane' || role !== 'to-pane')
   const body: (RenderElement | null)[] = [
@@ -60,6 +61,28 @@ export function visBody(kit: CardKit, state: CardState, on: CardHandlers): Rende
     </Box>,
     status === undefined ? null : <Box key={key('status')}><Text>{status}</Text></Box>,
     ...lines.map((line, i) => <Box key={key(`status/${i + 1}`)}><Text dimColor>{line}</Text></Box>),
+    state.last === null ? null : <Box key={key('last')}><Text>{state.last}</Text></Box>,
+  ]
+  return body.filter((el): el is RenderElement => el !== null)
+}
+
+/**
+ * [SP_VIS_02_12] The card of `target: pane`: the title and one line — UI_DRAWING while written, UI_ON_PANE
+ * with `To pane` once shown — then the last action's line. The picture is on the pane, not in the chat.
+ */
+function onPaneBody(kit: CardKit, state: CardState, on: CardHandlers, key: (role: string) => string): RenderElement[] {
+  const { Box, Text, Button } = kit
+  const line = state.stage === 'shown'
+    ? (
+      <Box key={key('actions')} flexDirection="row" flexWrap="wrap" gap={1}>
+        <Box key={key('status')}><Text>{UI_ON_PANE}</Text></Box>
+        <Button key={key('to-pane')} label={ACTION_LABELS['to-pane']} variant="secondary" onPress={() => on.act({ kind: 'to-pane', id: state.id })} />
+      </Box>
+    )
+    : <Box key={key('status')}><Text>{state.status[0] ?? ''}</Text></Box>
+  const body: (RenderElement | null)[] = [
+    <Box key={key('title')}><Text bold>{state.title}</Text></Box>,
+    line,
     state.last === null ? null : <Box key={key('last')}><Text>{state.last}</Text></Box>,
   ]
   return body.filter((el): el is RenderElement => el !== null)

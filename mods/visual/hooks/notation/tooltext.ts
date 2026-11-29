@@ -5,7 +5,7 @@ import { signatureOf, type Vocabulary } from './vocab'
 
 /** [SP_VIS_02_06] The opening lines of TOOL_TEXT, before the component lines. */
 export const TOOL_TEXT_HEAD = [
-  'Show a picture under this call and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw when structure is easier to see than to read (flows, architecture, message exchanges, comparisons with numbers, progress) and whenever the person asks. The picture adds to your text answer, never replaces it.',
+  "Show a picture in the chat under this call (`target: chat`, the default) or on the mod's pane (`target: pane`: the pane opens and the chat keeps one line), and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw only when the person asks for a picture or your instructions (project files, a skill, another mod) call for one, and pick the place the task needs. The picture never enters your context: you see your description and this result only. The picture adds to your text answer, never replaces it.",
   'Notation: one statement per line, `name = Component(arg, ...)`; arguments are positional in the order shown; `?` marks optional (pass null to skip one); `: a|b` lists the allowed values; strings in double quotes with JSON escapes; numbers; lists [a, b]; a lowercase name refers to another statement and may be defined later; the entry is `root = ...`. No expressions, objects, `$` or `@`. Every statement must be reachable from root.',
   'Components:',
 ].join('\n')

@@ -9,17 +9,18 @@ import { exportPicture, type ExportContext } from '../hooks/export'
 import { withShown } from '../hooks/model'
 import { loadCard } from '../hooks/places/cards'
 import { show } from '../hooks/show'
+import { SHOW_TOOL } from '../hooks/tools'
 import { contextOf, DIR, FakeHost, gallery, HOME, ROOT, SMALL_SVG } from './fakehost'
 import { PROBE, PROBE_RUNS } from './fixtures/probe'
 
-test('show answers by the format of §02_01, saves a record without a drawing and adds it to the gallery [SP_VIS_02_01] [SP_VIS_05_02]', async () => {
+test('show answers by the format of §02_01, saves a record without a drawing and adds it to the gallery; target pane, a pane not placed, a bad target [SP_VIS_02_01] [SP_VIS_05_01] [SP_VIS_05_02]', async () => {
   const host = new FakeHost()
   const ctx = contextOf(host)
   const id = 'toolu_01ABCDEFGHIJ'
   const out = await show({ id, input: { title: 'A\nsmall  card ', source: 'root = Card("T", [Text("a"), Metric("m", 1)])', alt: 'three parts' } }, ctx)
   expect(out.text).toBe('visual: shown vis:01ABCDEF «A small  card» — 3 components')
   const saved = JSON.parse(host.files.get(`${DIR}/vis/${id}.json`)!) as Record<string, unknown>
-  expect(Object.keys(saved).sort()).toEqual(['alt', 'createdAt', 'errors', 'id', 'source', 'stage', 'state', 'title', 'updatedAt', 'vocab', 'warnings'])
+  expect(Object.keys(saved).sort()).toEqual(['alt', 'createdAt', 'errors', 'id', 'source', 'stage', 'state', 'target', 'title', 'updatedAt', 'vocab', 'warnings'])
   expect(JSON.stringify(saved).includes('<svg')).toBe(false)
   expect([saved.stage, saved.alt, saved.vocab]).toEqual(['shown', 'three parts', '1'])
   expect(gallery(host)).toEqual([id])
@@ -36,6 +37,23 @@ test('show answers by the format of §02_01, saves a record without a drawing an
   expect(lines.slice(MAX_REPORTED + 3)).toEqual(['warnings (1):', '- limit-exceeded /title: title has 130 characters; cut to 120'])
   expect((JSON.parse(host.files.get(`${DIR}/vis/toolu_02MANY.json`)!) as { errors: unknown[] }).errors.length).toBe(MAX_REPORTED + 5)
   expect(gallery(host)).toEqual([id, 'toolu_02MANY'])
+
+  // [SP_VIS_02_01] The schema order: the title and the place come before the description (§02_06).
+  expect(Object.keys(SHOW_TOOL.inputSchema.properties as Record<string, unknown>)).toEqual(['title', 'target', 'source', 'alt'])
+  // [SP_VIS_02_01] `target: pane` selects the record in the gallery and opens the pane; a pane the host did
+  // not place shows it in the chat; another target is `chat` with `bad-target`.
+  const pane = await show({ id: 'toolu_03PANE', input: { title: 'P', target: 'pane', source: 'root = Text("p")' }, openPane: async () => ({ placed: true }) }, ctx)
+  expect([pane.text, pane.record?.target]).toEqual(['visual: shown vis:03PANE «P» — 1 component; alt generated; on the pane', 'pane'])
+  expect(JSON.parse(host.files.get(`${DIR}/gallery.json`)!)).toEqual({ order: [id, 'toolu_02MANY', 'toolu_03PANE'], selected: 'toolu_03PANE' })
+  const narrow = await show({
+    id: 'toolu_04NARROW', input: { title: 'N', target: 'pane', source: 'root = Text("n")' },
+    openPane: async () => ({ placed: false, reason: 'unasked below 144 columns' }),
+  }, ctx)
+  expect(narrow.text).toBe('visual: shown vis:04NARROW «N» — 1 component; alt generated; pane not placed: unasked below 144 columns; shown in the chat')
+  expect([narrow.record?.target, (JSON.parse(host.files.get(`${DIR}/vis/toolu_04NARROW.json`)!) as { target: string }).target]).toEqual(['chat', 'chat'])
+  const odd = await show({ id: 'toolu_05ODD', input: { title: 'O', target: 'side', source: 'root = Text("o")' } }, ctx)
+  expect(odd.text.split('\n')).toEqual(['visual: shown vis:05ODD «O» — 1 component; alt generated', 'warnings (1):', '- bad-target /target: target is neither chat nor pane; shown in the chat'])
+  expect(odd.record?.target).toBe('chat')
 })
 
 test('a refusal leaves no record; a fatal description is a failed record outside the gallery; MAX_SOURCE_CHARS is the last size shown [SP_VIS_02_01] [SP_VIS_05_04]', async () => {

@@ -21,6 +21,8 @@ export const UI_FORM_WAIT = 'Form available when the description is complete'
 export const UI_SENT = 'Sent'
 /** [SP_VIS_04_03] A press while the request of the same control waits. */
 export const UI_PENDING = 'Already sent, waiting for the session'
+/** [SP_VIS_02_12] The card of a visualization `show` put on the pane (`target: pane`). */
+export const UI_ON_PANE = 'Shown on the pane'
 /** [SP_VIS_02_13] The pane of a session with no visualization. */
 export const UI_EMPTY_GALLERY = 'No visualizations in this session yet'
 
@@ -92,13 +94,27 @@ export function uiPage(status: PageStatus, address: string | null = null, reason
   }
 }
 
+/** [SP_VIS_02_15] UI_PAGE while the server runs, as Markdown: the address as a link. */
+export function uiPageLink(address: string): string {
+  return `Page: [${address}](${address})`
+}
+
 /** [SP_VIS_02_17] The command `/visual`: its registration and its answers. The host writes an answer
  * after the plugin's name (`visual: <answer>`, plugin-hooks 60), so the answers carry no prefix. */
 export const COMMAND = { name: 'visual', description: 'Show the visualizations of this session in a pane', argumentHint: '[page | stop]' } as const
 export const CMD_PANE_OPENED = 'pane opened'
 export const CMD_USAGE = 'usage: /visual [page | stop]'
-/** [SP_VIS_02_17] `page` and `stop` until plan phase 9. */
-export const CMD_PAGE_LATER = 'page: not available yet'
+export const CMD_PAGE_STOPPED = 'page stopped'
+
+/** [SP_VIS_02_17] `page`: the server runs at its address. */
+export function cmdPage(address: string): string {
+  return `page ${address}`
+}
+
+/** [SP_VIS_02_17] `page`: the server did not start. */
+export function cmdPageFailed(reason: string): string {
+  return `page failed: ${reason}`
+}
 
 /** [SP_VIS_02_17] The pane was opened but not placed. */
 export function cmdPaneNotOpened(reason: string): string {

@@ -1,12 +1,25 @@
 // [SP_VIS_02_13] The pane `Visualizations`: the gallery as a list (newest first), `Previous`/`Next`, the
-// visualization it shows (the card's body, controls with the place `pane`, no `To pane`), the page line.
+// visualization it shows (the card's body, controls with the place `pane`, no `To pane`), the page line
+// (while the server runs: a Markdown link and a `Code` block with the address, §02_15).
 // Keys of its own: `gallery`, `previous`, `next`, `page`, `empty`; the visualization's are `<id>-<role>`
 // as in the card (§02_12). Elements come from the surface's table as a kit: this module never sees `$`.
 
 import type { RenderElement } from 'claude-code'
 import { type CardHandlers, type CardKit, visBody } from './card'
 import { itemLabel, type PaneState } from './gallery'
-import { PANE_LABELS, UI_EMPTY_GALLERY } from './texts'
+import { PANE_LABELS, UI_EMPTY_GALLERY, uiPageLink } from './texts'
+
+/** [SP_VIS_02_15] The page line: a link and the address as code while the server runs, else UI_PAGE as text. */
+function pageBody(kit: CardKit, page: PaneState['page']): RenderElement {
+  const { Box, Text, Markdown, Code } = kit
+  if (page.address === null) return <Box key="page"><Text dimColor>{page.line}</Text></Box>
+  return (
+    <Box key="page" flexDirection="column">
+      <Markdown key="page-link" text={uiPageLink(page.address)} />
+      <Box key="page-address"><Code source={page.address} /></Box>
+    </Box>
+  )
+}
 
 /** [SP_VIS_02_13] The pane's body. */
 export function paneBody(kit: CardKit, state: PaneState, on: CardHandlers): RenderElement {
@@ -15,7 +28,7 @@ export function paneBody(kit: CardKit, state: PaneState, on: CardHandlers): Rend
     return (
       <Box flexDirection="column" paddingX={1}>
         <Box key="empty"><Text>{UI_EMPTY_GALLERY}</Text></Box>
-        <Box key="page"><Text dimColor>{state.page}</Text></Box>
+        {pageBody(kit, state.page)}
       </Box>
     )
   }
@@ -28,7 +41,7 @@ export function paneBody(kit: CardKit, state: PaneState, on: CardHandlers): Rend
         <Button key="next" label={PANE_LABELS.next} variant="secondary" dimColor={state.newest} onPress={() => on.act({ kind: 'next' })} />
       </Box>
       {state.card ? <Box flexDirection="column">{visBody(kit, state.card, on)}</Box> : null}
-      <Box key="page"><Text dimColor>{state.page}</Text></Box>
+      {pageBody(kit, state.page)}
     </Box>
   )
 }

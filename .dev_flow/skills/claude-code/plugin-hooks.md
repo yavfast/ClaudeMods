@@ -182,6 +182,7 @@ state: stale
 | 118 | VS Code: `primary` як `secondary`; `/reload-plugins` перечитує модуль з теки; кнопки терміналу — мишею | [plugin-hooks-ui.md#p118](plugin-hooks-ui.md#p118) |
 | 119 | `$.ui.mount`: `key` лише на `Box`/`Button`/`Markdown`; без відповіді `$.env.get` хук пропускається | [plugin-hooks-ui.md#p119](plugin-hooks-ui.md#p119) |
 | 120 | VS Code: `Input`/`Select` працюють; термінал: `Select` мишею не вибирає й забирає клавіатуру; відповідь `command.run` — з назвою плагіна; запити під час ходу — одним промптом | [plugin-hooks-ui.md#p120](plugin-hooks-ui.md#p120) |
+| 121 | Дочірній процес на всю сесію — через `$` `session.start`, навіть із натискання (`ui.render`: 30 с `$`; `turn.start`: `next.signal` ходу); теми IDE не прочитати | [plugin-hooks-ui.md#p121](plugin-hooks-ui.md#p121) |
 
 ## References
 

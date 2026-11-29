@@ -3,6 +3,10 @@
 
 import { Programs } from '../hooks/converters'
 import type { ExportContext } from '../hooks/export'
+import type { PageHost, ServerChunk, ServerStream } from '../hooks/places/page'
+import { settleShow } from '../hooks/places/cards'
+import type { PlacesIO, PlacesMemory } from '../hooks/places/port'
+import { show, type ToolContext } from '../hooks/show'
 import { Chains, type HostIO, openFolder, type ProcResult, type RunOptions } from '../hooks/store'
 
 export const HOME = '/home/u'
@@ -113,4 +117,147 @@ export class Shared {
 export function gallery(host: FakeHost): string[] {
   const text = host.files.get(`${DIR}/gallery.json`)
   return text ? (JSON.parse(text) as { order: string[] }).order : []
+}
+
+/** The places' port over the fake host: what it opened, submitted and filled, its timers. */
+export class FakePlaces implements PlacesIO {
+  readonly host = new FakeHost()
+  readonly shared = new Shared()
+  root_: string | undefined = ROOT
+  placed: true | string = true
+  submits: string[] = []
+  /** The next submits wait for `release`; else they resolve at once with `drop`. */
+  hold = false
+  drop: string | undefined
+  private held: (() => void)[] = []
+  fills: string[] = []
+  filled: true | string = true
+  opens = 0
+  timers: { at: number; fn: () => void }[] = []
+
+  context(): ToolContext {
+    return contextOf(this.host, false, this.shared)
+  }
+  async root() {
+    return this.root_
+  }
+  /** [SP_VIS_02_15] What a redraw also does (the page's snapshot in register.tsx). */
+  onInvalidate: (() => void) | null = null
+  page: FakeServer | undefined
+  invalidate() {
+    this.onInvalidate?.()
+  }
+  async openPane() {
+    this.opens++
+    return this.placed === true ? { placed: true as const } : { placed: false as const, reason: this.placed }
+  }
+  async submit(text: string) {
+    this.submits.push(text)
+    if (this.hold) await new Promise<void>(resolve => this.held.push(resolve))
+    return this.drop === undefined ? {} : { drop: this.drop }
+  }
+  release() {
+    for (const resolve of this.held.splice(0)) resolve()
+  }
+  async fill(text: string) {
+    this.fills.push(text)
+    return this.filled === true ? { filled: true as const } : { filled: false as const, reason: this.filled }
+  }
+  later(ms: number, fn: () => void) {
+    this.timers.push({ at: this.host.clock + ms, fn })
+  }
+  /** Moves the clock and runs the timers due by then. */
+  advance(ms: number) {
+    this.host.clock += ms
+    const due = this.timers.filter(t => t.at <= this.host.clock)
+    this.timers = this.timers.filter(t => t.at > this.host.clock)
+    for (const t of due) t.fn()
+  }
+  now() {
+    return this.host.clock
+  }
+  debug(text: string) {
+    this.host.debugs.push(text)
+  }
+}
+
+/** A `show` call that settles its card in memory, as the tool's hook does. */
+export async function shown(io: FakePlaces, mem: PlacesMemory, id: string, title: string, source: string) {
+  const input = { title, source }
+  const out = await show({ id, input }, io.context())
+  settleShow(io, mem, id, input, out, false)
+  io.host.clock += 60_000
+  return out
+}
+
+/** Lets the writes started without waiting settle. */
+export async function settle(ticks: number = 20): Promise<void> {
+  for (let i = 0; i < ticks; i++) await Promise.resolve()
+}
+
+/** [SP_VIS_02_15] The page server's host: the argv of each spawn, its output pushed by the test, `return()` counted. */
+export class FakeServer implements PageHost {
+  readonly root = '/mod'
+  argv: string[][] = []
+  returned = 0
+  /** The next spawn rejects its first pull with this message. */
+  failStart: string | null = null
+  /** [SP_VIS_02_15] The port of `session.start` the loop runs on; absent: the caller's. */
+  loop?: () => PlacesIO
+  private queue: ServerChunk[] = []
+  private waiter: ((r: IteratorResult<ServerChunk>) => void) | null = null
+  private code: number | null | undefined = undefined
+  private resolveResult: (r: { code: number | null; signal: string | null }) => void = () => {}
+
+  random(): Uint8Array {
+    return new Uint8Array(16).fill(0xab)
+  }
+
+  spawn(argv: readonly string[]): ServerStream {
+    this.argv.push([...argv])
+    this.queue = []
+    this.code = undefined
+    const failure = this.failStart
+    this.failStart = null
+    const result = new Promise<{ code: number | null; signal: string | null }>(resolve => {
+      this.resolveResult = resolve
+    })
+    const stream = {
+      [Symbol.asyncIterator]: () => stream,
+      next: (): Promise<IteratorResult<ServerChunk>> => {
+        if (failure !== null) return Promise.reject(new Error(failure))
+        const chunk = this.queue.shift()
+        if (chunk) return Promise.resolve({ done: false, value: chunk })
+        if (this.code !== undefined) return Promise.resolve({ done: true, value: undefined })
+        return new Promise(resolve => {
+          this.waiter = resolve
+        })
+      },
+      return: async (): Promise<IteratorResult<ServerChunk>> => {
+        this.returned++
+        this.end(null)
+        return { done: true, value: undefined }
+      },
+      result,
+    }
+    return stream
+  }
+
+  /** The child writes `text` to `stream`. */
+  push(stream: 'stdout' | 'stderr', text: string): void {
+    const waiter = this.waiter
+    this.waiter = null
+    if (waiter) waiter({ done: false, value: { stream, text } })
+    else this.queue.push({ stream, text })
+  }
+
+  /** The child ends: with an exit code, or by a signal (null). */
+  end(code: number | null): void {
+    if (this.code !== undefined) return
+    this.code = code
+    this.resolveResult({ code, signal: code === null ? 'SIGTERM' : null })
+    const waiter = this.waiter
+    this.waiter = null
+    if (waiter) waiter({ done: true, value: undefined })
+  }
 }

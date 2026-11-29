@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<!-- [SP_VIS_02_15] The page of the visual mod, first version (the developer's decision of 2026-11-29):
+     the gallery, the views, the picture, Save and the status line. The snapshot comes over SSE (§01_12);
+     the events go back by POST /event (§01_13: select, view, save). No outside resources. -->
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Visualizations</title>
+<style><![CDATA[
+:root { color-scheme: light dark; --bg: #f6f7f9; --panel: #ffffff; --fg: #1d2330; --muted: #5b6475; --line: #d8dce4; --accent: #297aa0; --warn: #b3261e; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #16181d; --panel: #1f2229; --fg: #e4e7ee; --muted: #9aa3b5; --line: #343944; --accent: #5aa9d0; --warn: #f28b82; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
+#band { display: none; padding: 6px 12px; background: var(--warn); color: #fff; }
+#band.on { display: block; }
+main { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; min-height: 100vh; }
+nav { border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+nav h1 { font-size: 13px; font-weight: 600; margin: 0; padding: 10px 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+nav button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; padding: 8px 12px; cursor: pointer; font: inherit; }
+nav button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+nav button.on { border-left: 3px solid var(--accent); font-weight: 600; }
+nav small { display: block; color: var(--muted); font-weight: 400; }
+section { padding: 12px 16px; min-width: 0; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+header h2 { font-size: 16px; margin: 0 12px 0 0; }
+.tab, #save { border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 4px; padding: 3px 10px; cursor: pointer; font: inherit; }
+.tab.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+#picture { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; padding: 8px; overflow: auto; }
+#picture img { max-width: 100%; height: auto; display: block; }
+pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin: 0; font: 12.5px/1.45 ui-monospace, "Cascadia Code", Menlo, monospace; }
+#status { margin-top: 8px; color: var(--muted); min-height: 1.4em; }
+#empty { color: var(--muted); }
+]]></style>
+</head>
+<body>
+<div id="band">Disconnected — reconnecting…</div>
+<main>
+  <nav><h1>Visualizations</h1><div id="gallery"></div></nav>
+  <section>
+    <p id="empty">No visualizations in this session yet</p>
+    <div id="vis" hidden="hidden">
+      <header>
+        <h2 id="title"></h2>
+        <button class="tab" type="button" data-view="picture">Picture</button>
+        <button class="tab" type="button" data-view="source">Source</button>
+        <button class="tab" type="button" data-view="data">Data</button>
+        <button id="save" type="button">Save</button>
+      </header>
+      <div id="body"></div>
+      <div id="status"></div>
+    </div>
+  </section>
+</main>
+<script><![CDATA[
+(function () {
+  'use strict';
+  var T = new URLSearchParams(location.search).get('t') || '';
+  var seq = -1;
+  var current = null;
+  function $(id) { return document.getElementById(id); }
+  function el(tag, text) { var e = document.createElementNS('http://www.w3.org/1999/xhtml', tag); if (text !== undefined) e.textContent = text; return e; }
+  function send(event) {
+    fetch('/event?t=' + encodeURIComponent(T), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) })
+      .catch(function () { $('band').className = 'on'; });
+  }
+  function base64(text) {
+    var bytes = new TextEncoder().encode(text), out = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(out);
+  }
+  function time(at) {
+    if (!at) return '';
+    var d = new Date(at);
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function render(s) {
+    var list = $('gallery');
+    list.textContent = '';
+    s.gallery.forEach(function (item) {
+      var b = el('button', item.title);
+      b.type = 'button';
+      if (item.id === s.selected) b.className = 'on';
+      b.appendChild(el('small', 'vis:' + item.id8 + (item.at ? ' · ' + time(item.at) : '')));
+      b.addEventListener('click', function () { send({ type: 'select', id: item.id }); });
+      list.appendChild(b);
+    });
+    current = s.vis;
+    $('empty').hidden = current !== null;
+    $('vis').hidden = current === null;
+    if (current === null) return;
+    $('title').textContent = current.title;
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
+      tab.className = tab.getAttribute('data-view') === current.view ? 'tab on' : 'tab';
+    });
+    var body = $('body');
+    body.textContent = '';
+    if (current.view === 'source') body.appendChild(el('pre', current.source));
+    else if (current.view === 'data') body.appendChild(el('pre', current.data));
+    else if (current.svg === '') body.appendChild(el('pre', current.alt));
+    else {
+      var box = el('div'), img = el('img');
+      box.id = 'picture';
+      img.setAttribute('alt', current.alt);
+      img.setAttribute('src', 'data:image/svg+xml;base64,' + base64(current.svg));
+      box.appendChild(img);
+      body.appendChild(box);
+    }
+    $('status').textContent = current.status || '';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
+    tab.addEventListener('click', function () {
+      if (current) send({ type: 'view', id: current.id, view: tab.getAttribute('data-view') });
+    });
+  });
+  $('save').addEventListener('click', function () { if (current) send({ type: 'save', id: current.id }); });
+  function connect() {
+    var es = new EventSource('/events?t=' + encodeURIComponent(T));
+    es.addEventListener('snapshot', function (e) {
+      var s;
+      try { s = JSON.parse(e.data); } catch (err) { return; }
+      $('band').className = s.status === 'stopped' ? 'on' : '';
+      if (typeof s.seq !== 'number' || s.seq < seq) return;
+      seq = s.seq;
+      render(s);
+    });
+    es.onopen = function () { $('band').className = ''; };
+    es.onerror = function () { $('band').className = 'on'; };
+  }
+  connect();
+})();
+]]></script>
+</body>
+</html>

@@ -53,13 +53,13 @@ export function sessionDir(home: string | undefined, sessionId: string): Folder 
 }
 
 /**
- * [SP_VIS_01_04] The session folder, made with mode 700 and its subfolders `vis`, `conv`, `tmp` once per
+ * [SP_VIS_01_04] The session folder, made with mode 700 and its subfolders `vis`, `conv`, `tmp`, `page` once per
  * folder in `prepared` (the module's memory).
  */
 export async function openFolder(io: HostIO, home: string | undefined, sessionId: string, prepared: Set<string>): Promise<Folder> {
   const folder = sessionDir(home, sessionId)
   if (!('dir' in folder) || prepared.has(folder.dir)) return folder
-  const made = await io.run(['sh', '-c', 'umask 077 && mkdir -p "$1/vis" "$1/conv" "$1/tmp"', 'sh', folder.dir])
+  const made = await io.run(['sh', '-c', 'umask 077 && mkdir -p "$1/vis" "$1/conv" "$1/tmp" "$1/page"', 'sh', folder.dir])
     .catch((e: unknown) => ({ exitCode: -1, stdout: '', stderr: e instanceof Error ? e.message : String(e) }))
   if (made.exitCode !== 0) return { reason: `the session folder cannot be made: ${firstLine(made.stderr) || `exit ${made.exitCode}`}` }
   prepared.add(folder.dir)
@@ -151,10 +151,12 @@ export async function readGallery(io: HostIO, dir: string): Promise<GalleryIndex
 }
 
 /** [SP_VIS_01_03] Adds a shown record to the gallery: one read-modify-write on the gallery's chain. */
-export async function addShown(io: HostIO, dir: string, id: string, chains: Chains): Promise<void> {
+export async function addShown(io: HostIO, dir: string, id: string, chains: Chains, select: boolean = false): Promise<void> {
   const path = galleryPath(dir)
   await chains.run(path, async () => {
     const before = (await readJson(io, path, asGallery)) ?? emptyGallery()
-    await writeJson(io, path, withShown(before, id))
+    const after = withShown(before, id)
+    // [SP_VIS_02_01] `target: pane`: the pane shows the gallery's selected visualization.
+    await writeJson(io, path, select ? { ...after, selected: id } : after)
   })
 }

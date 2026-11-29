@@ -395,7 +395,7 @@ for (const [name, source] of Object.entries(PROBE)) {
 test('TOOL_TEXT is the same bytes for the same vocabulary and follows §02_06', () => {
   const text = toolText(VOCAB_V1)
   expect(toolText(makeVocabulary('1', V1_ROWS))).toBe(text)
-  expect(text).toStartWith('Show a picture under this call and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms.')
+  expect(text).toStartWith("Show a picture in the chat under this call (`target: chat`, the default) or on the mod's pane (`target: pane`: the pane opens and the chat keeps one line), and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw only when the person asks")
   expect(text.startsWith(`${TOOL_TEXT_HEAD}\n- Card(title, children, note?) — framed block with a title; usual root\n`)).toBe(true)
   expect(text).toEndWith(`\n${TOOL_TEXT_TAIL}`)
   const lines = text.split('\n')

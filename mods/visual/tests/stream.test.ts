@@ -106,6 +106,9 @@ test('the input read from a JSON prefix cut at every character [SP_VIS_05_01]', 
     previous = read
   }
   expect(failures.slice(0, 5)).toEqual([])
-  expect(inputPrefix(json)).toEqual({ title, source })
-  expect(inputPrefix('{"title": 7, "source": "a", "title": "late", "source": "b"}')).toEqual({ title: '', source: 'a' })
+  expect(inputPrefix(json)).toEqual({ title, target: '', source })
+  expect(inputPrefix('{"title": 7, "source": "a", "title": "late", "source": "b"}')).toEqual({ title: '', target: '', source: 'a' })
+  // [SP_VIS_02_06] `target` reads only once its string closed.
+  expect(inputPrefix('{"title": "t", "target": "pa').target).toBe('')
+  expect(inputPrefix('{"title": "t", "target": "pane", "sou').target).toBe('pane')
 })

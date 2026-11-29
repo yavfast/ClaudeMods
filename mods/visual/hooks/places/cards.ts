@@ -5,7 +5,7 @@
 
 import { CARD_ERROR_LINES, CARD_MEMORY, MAX_TITLE, VOCAB_VERSION } from '../constants'
 import { cutText, type VisError } from '../errors'
-import { defaultView, id8, isObj, type Stage, type View, type VisRecord } from '../model'
+import { defaultView, id8, isObj, type Stage, type Target, type View, type VisRecord } from '../model'
 import { parse } from '../notation/parse'
 import { validate } from '../notation/validate'
 import { VOCAB_V1 } from '../notation/vocab'
@@ -145,7 +145,7 @@ export function inputRecord(id: string, input: unknown, now: number): VisRecord 
     alt: null,
     source: typeof value.source === 'string' ? value.source : '',
     stage: 'failed', errors: [], warnings: [],
-    state: defaultView(), vocab: VOCAB_VERSION, createdAt: now, updatedAt: now,
+    state: defaultView(), target: value.target === 'pane' ? 'pane' : 'chat', vocab: VOCAB_VERSION, createdAt: now, updatedAt: now,
   }
 }
 
@@ -172,6 +172,13 @@ export type CardState = {
   formWait: boolean
   /** [SP_VIS_02_12] The line of the last action; null: none. */
   last: string | null
+  /** [SP_VIS_02_12] A card of `target: pane` while written or shown: the title and one line, no picture. */
+  onPane: boolean
+}
+
+/** [SP_VIS_02_12] The card's form of a state: `target: pane` and `shown` — the short card (the pane draws the full body). */
+function asCard(state: CardState, target: Target): CardState {
+  return target === 'pane' && state.stage === 'shown' ? { ...state, onPane: true } : state
 }
 
 /** The text of a tool's output: a string, or the text parts of a content list. */
@@ -209,6 +216,7 @@ export function streamState(entry: StreamEntry, interrupted: boolean): CardState
     controls: [],
     formWait: !interrupted && (entry.picture?.drawing.controls.length ?? 0) > 0,
     last: null,
+    onPane: !interrupted && entry.target === 'pane',
   }
 }
 
@@ -223,7 +231,7 @@ export function recordState(entry: CardEntry, interrupted: boolean, enabled: (co
   if (entry.refusal !== undefined) {
     return {
       id: rec.id, title, stage: 'refused', view: rec.state.view, picture: null, source: rec.source,
-      status: [uiFailed(entry.refusal)], controls: [], formWait: false, last,
+      status: [uiFailed(entry.refusal)], controls: [], formWait: false, last, onPane: false,
     }
   }
   const stage: Stage = interrupted ? 'interrupted' : rec.stage
@@ -239,12 +247,13 @@ export function recordState(entry: CardEntry, interrupted: boolean, enabled: (co
     controls: stage === 'shown' && picture ? controlViews(picture.drawing.controls, rec.state, enabled) : [],
     formWait: false,
     last,
+    onPane: false,
   }
 }
 
 /** [SP_VIS_02_12] A call still running with neither stream nor memory (another agent's call, a reloaded module). */
 export function runningState(id: string): CardState {
-  return { id, title: NO_TITLE, stage: 'writing', view: 'picture', picture: null, source: '', status: [UI_DRAWING], controls: [], formWait: false, last: null }
+  return { id, title: NO_TITLE, stage: 'writing', view: 'picture', picture: null, source: '', status: [UI_DRAWING], controls: [], formWait: false, last: null, onPane: false }
 }
 
 /** [SP_VIS_02_12] The status lines by stage (the table of §02_12). */
@@ -325,7 +334,7 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
   const id = props.tool_use_id
   const enabled = (control: string): boolean => !mem.pending.has(pendingKey(id, control))
   const entry = mem.cards.get(id)
-  if (entry) return recordState(entry, props.isInterrupted, enabled)
+  if (entry) return asCard(recordState(entry, props.isInterrupted, enabled), entry.record.target)
   const stream = mem.streams.get(id)
   if (stream) return streamState(stream, props.isInterrupted)
   const refusal = refusalOf(props.output)
@@ -342,14 +351,14 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
     // the schema puts `title` first, so it is whole by then, while an input still written lacks `source`.
     const ctx = io.context(signal)
     const filed = await mem.cards.load(id, async () => fileCard(ctx, await ctx.folder(), id))
-    if (filed) return recordState(filed, false, enabled)
+    if (filed) return asCard(recordState(filed, false, enabled), filed.record.target)
     const input = isObj(props.input) ? props.input : {}
     const checked = typeof input.source === 'string' && input.source !== '' ? checkShowInput(input) : null
     if (checked && 'refusal' in checked) return recordState(refusedCard(id, refusalOf(refusalLine('drawn', checked.refusal)) ?? '', props.input, io.now()), false)
     return runningState(id)
   }
   const loaded = await mem.cards.load(id, () => loadCard(io.context(signal), id, props.input, props.isInterrupted))
-  return loaded ? recordState(loaded, props.isInterrupted, enabled) : runningState(id)
+  return loaded ? asCard(recordState(loaded, props.isInterrupted, enabled), loaded.record.target) : runningState(id)
 }
 
 /**

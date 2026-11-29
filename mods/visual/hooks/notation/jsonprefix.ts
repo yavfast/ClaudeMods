@@ -1,10 +1,10 @@
-// [SP_VIS_02_06] Partial reading of the input: `title` and `source` of `show` from a prefix of its JSON
-// input, while the agent writes it.
+// [SP_VIS_02_06] Partial reading of the input: `title`, `target` and `source` of `show` from a prefix of
+// its JSON input, while the agent writes it.
 
 import { HEX4, JSON_ESCAPES } from './lex'
 
-/** Values read from a prefix of the input; a key not seen yet reads as ''. */
-export type InputPrefix = { title: string; source: string }
+/** Values read from a prefix of the input; a key not seen yet reads as ''; `target` only once its string closed. */
+export type InputPrefix = { title: string; target: string; source: string }
 
 type Wanted = keyof InputPrefix
 
@@ -31,7 +31,7 @@ export function inputPrefix(json: string): InputPrefix {
         key = read.value
         slot = 'colon'
       } else if (depth === 1 && slot === 'value') {
-        if (isWanted(key) && found[key] === undefined) found[key] = read.value
+        if (isWanted(key) && found[key] === undefined && (key !== 'target' || read.closed)) found[key] = read.value
         slot = 'after'
       }
       if (!read.closed) break
@@ -53,7 +53,7 @@ export function inputPrefix(json: string): InputPrefix {
     }
     i++
   }
-  return { title: found.title ?? '', source: found.source ?? '' }
+  return { title: found.title ?? '', target: found.target ?? '', source: found.source ?? '' }
 }
 
 /** A value that is no string: a wanted key seen the first time reads as ''. The scan moves past the value. */
@@ -63,7 +63,7 @@ function notString(found: Partial<Record<Wanted, string>>, key: string | null): 
 }
 
 function isWanted(key: string | null): key is Wanted {
-  return key === 'title' || key === 'source'
+  return key === 'title' || key === 'target' || key === 'source'
 }
 
 function isSpace(c: string): boolean {

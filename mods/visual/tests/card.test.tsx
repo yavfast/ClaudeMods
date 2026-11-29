@@ -6,7 +6,7 @@
 
 import { expect, test } from 'claude-code/testing'
 import { CARD_ERROR_LINES, CELL_PX } from '../hooks/constants'
-import { NO_TITLE, TEXT_SURFACE_NOTE, UI_DRAWING, UI_INTERRUPTED, UI_TOO_LARGE } from '../hooks/places/texts'
+import { NO_TITLE, TEXT_SURFACE_NOTE, UI_DRAWING, UI_INTERRUPTED, UI_ON_PANE, UI_TOO_LARGE } from '../hooks/places/texts'
 
 const SURFACES = ['vscode', 'terminal'] as const
 type Surface = (typeof SURFACES)[number]
@@ -23,8 +23,15 @@ function row(id: string, input: unknown, state: { output?: string | null; isRunn
 
 const HELLO = 'root = Card("Hello", [Text("one"), Text("two")])'
 
-test('a shown card: the title, the picture by surface, the button row, no status; the views show the source and the data [SP_VIS_02_12] [SP_VIS_02_11] [SP_VIS_05_03]', async $ => {
+test('a shown card: the title, the picture by surface, the button row, no status; the views show the source and the data; target pane: the short card [SP_VIS_02_12] [SP_VIS_02_11] [SP_VIS_05_03]', async $ => {
   for (const surface of SURFACES) {
+    // [SP_VIS_02_12] `target: pane`: the title and UI_ON_PANE with `To pane`, no picture and no views.
+    const onPane = `toolu_pane_${surface}`
+    const short = await $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: onPane, props: row(onPane, { title: 'Hello', target: 'pane', source: HELLO }) })
+    expect([(await short.find({ key: `${onPane}-title` }))?.text, (await short.find({ key: `${onPane}-status` }))?.text]).toEqual(['Hello', UI_ON_PANE])
+    expect([await short.find({ key: `${onPane}-to-pane` }) !== undefined, await short.find({ key: `${onPane}-picture` }), await short.find({ key: `${onPane}-view-source` })])
+      .toEqual([true, undefined, undefined])
+
     const id = `toolu_shown_${surface}`
     const ui = await $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: id, props: row(id, { title: 'Hello', source: HELLO }) })
     expect((await ui.find({ key: `${id}-title` }))?.text).toBe('Hello')

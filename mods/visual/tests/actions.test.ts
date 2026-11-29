@@ -11,82 +11,10 @@ import { act, EXPORTS_DIR, slugOf, visualCommand } from '../hooks/places/actions
 import { cardState, settleShow } from '../hooks/places/cards'
 import { fieldKey } from '../hooks/places/forms'
 import { paneState } from '../hooks/places/gallery'
-import { type PlacesIO, PlacesMemory } from '../hooks/places/port'
-import { CMD_PAGE_LATER, CMD_PANE_OPENED, CMD_USAGE, UI_PENDING, UI_SENT } from '../hooks/places/texts'
+import { PlacesMemory } from '../hooks/places/port'
+import { CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_USAGE, UI_PENDING, UI_SENT } from '../hooks/places/texts'
 import { show } from '../hooks/show'
-import type { ToolContext } from '../hooks/show'
-import { contextOf, DIR, FakeHost, ROOT, Shared } from './fakehost'
-
-/** The places' port over the fake host: what it opened, submitted and filled, its timers. */
-class FakePlaces implements PlacesIO {
-  readonly host = new FakeHost()
-  readonly shared = new Shared()
-  root_: string | undefined = ROOT
-  placed: true | string = true
-  submits: string[] = []
-  /** The next submits wait for `release`; else they resolve at once with `drop`. */
-  hold = false
-  drop: string | undefined
-  private held: (() => void)[] = []
-  fills: string[] = []
-  filled: true | string = true
-  opens = 0
-  timers: { at: number; fn: () => void }[] = []
-
-  context(): ToolContext {
-    return contextOf(this.host, false, this.shared)
-  }
-  async root() {
-    return this.root_
-  }
-  invalidate() {}
-  async openPane() {
-    this.opens++
-    return this.placed === true ? { placed: true as const } : { placed: false as const, reason: this.placed }
-  }
-  async submit(text: string) {
-    this.submits.push(text)
-    if (this.hold) await new Promise<void>(resolve => this.held.push(resolve))
-    return this.drop === undefined ? {} : { drop: this.drop }
-  }
-  release() {
-    for (const resolve of this.held.splice(0)) resolve()
-  }
-  async fill(text: string) {
-    this.fills.push(text)
-    return this.filled === true ? { filled: true as const } : { filled: false as const, reason: this.filled }
-  }
-  later(ms: number, fn: () => void) {
-    this.timers.push({ at: this.host.clock + ms, fn })
-  }
-  /** Moves the clock and runs the timers due by then. */
-  advance(ms: number) {
-    this.host.clock += ms
-    const due = this.timers.filter(t => t.at <= this.host.clock)
-    this.timers = this.timers.filter(t => t.at > this.host.clock)
-    for (const t of due) t.fn()
-  }
-  now() {
-    return this.host.clock
-  }
-  debug(text: string) {
-    this.host.debugs.push(text)
-  }
-}
-
-/** A `show` call that settles its card in memory, as the tool's hook does. */
-async function shown(io: FakePlaces, mem: PlacesMemory, id: string, title: string, source: string) {
-  const input = { title, source }
-  const out = await show({ id, input }, io.context())
-  settleShow(io, mem, id, input, out, false)
-  io.host.clock += 60_000
-  return out
-}
-
-/** Lets the writes started without waiting settle. */
-async function settle(): Promise<void> {
-  for (let i = 0; i < 20; i++) await Promise.resolve()
-}
+import { DIR, FakePlaces, ROOT, settle, shown } from './fakehost'
 
 function record(io: FakePlaces, id: string) {
   return JSON.parse(io.host.files.get(`${DIR}/vis/${id}.json`) ?? 'null') as { state: { view: string; values: Record<string, string>; sent: Record<string, number> } }
@@ -101,7 +29,7 @@ const CARD = 'root = Card("C", [Text("x")])'
 test('the pane shows the newest by default, steps Previous/Next in the order of creation with no wrap, and a selection that is gone falls back to the newest [SP_VIS_02_13] [SP_VIS_02_14] [SP_VIS_05_03]', async () => {
   const io = new FakePlaces()
   const mem = new PlacesMemory()
-  expect(await paneState(io, mem)).toMatchObject({ items: [], shown: null, page: 'Page: stopped' })
+  expect(await paneState(io, mem)).toMatchObject({ items: [], shown: null, page: { line: 'Page: stopped', address: null } })
   for (const [id, title] of [['toolu_g1', 'First'], ['toolu_g2', 'Second'], ['toolu_g3', 'Third']] as const) await shown(io, mem, id, title, CARD)
 
   const first = await paneState(io, mem)
@@ -245,10 +173,12 @@ test('a view picked while the call runs wins over the record and is written; a r
   expect(waiting.status).toEqual(['Drawing…'])
 })
 
-test('/visual: the pane, page and stop until phase 9, usage for anything else [SP_VIS_02_17] [SP_VIS_05_01]', async () => {
+test('/visual: the pane, page with no server here, stop, usage for anything else [SP_VIS_02_17] [SP_VIS_05_01]', async () => {
   const io = new FakePlaces()
-  expect(await visualCommand(io, '')).toBe(CMD_PANE_OPENED)
-  expect([await visualCommand(io, ' page '), await visualCommand(io, 'stop'), await visualCommand(io, 'foo')]).toEqual([CMD_PAGE_LATER, CMD_PAGE_LATER, CMD_USAGE])
+  const mem = new PlacesMemory()
+  expect(await visualCommand(io, mem, '')).toBe(CMD_PANE_OPENED)
+  expect([await visualCommand(io, mem, ' page '), await visualCommand(io, mem, 'stop'), await visualCommand(io, mem, 'foo')])
+    .toEqual(['page failed: this host runs no page server', CMD_PAGE_STOPPED, CMD_USAGE])
   io.placed = 'unasked below 144 columns'
-  expect(await visualCommand(io, '  ')).toBe('pane not opened: unasked below 144 columns')
+  expect(await visualCommand(io, mem, '  ')).toBe('pane not opened: unasked below 144 columns')
 })
