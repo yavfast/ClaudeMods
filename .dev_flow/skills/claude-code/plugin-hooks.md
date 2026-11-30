@@ -186,6 +186,10 @@ state: stale
 | 122 | `Svg` у VS Code іде за темою редактора: вебв'ю переписує `prefers-color-scheme` у `<style>` SVG за класом теми (`(grid: 0|1)`), для `light-dark()` — `color-scheme`; `color`/`font-family` кореня — від місця | [plugin-hooks-ui.md#p122](plugin-hooks-ui.md#p122) |
 | 123 | VS Code: після перезавантаження вікна чат — від останньої компактизації (рядки обробника не малюються, `ui.render` `ToolUse` старших викликів не викликається); панель сама не відкривається | [plugin-hooks-ui.md#p123](plugin-hooks-ui.md#p123) |
 | 124 | Термінал: виклик вимкненого MCP-плагіна — `Called <server>`; `$.fs.write` нового файлу крізь sec-default — вкладений `fs.stat` дає `[ERROR] hooks chain failed` у журналі, запис вдається | [plugin-hooks-ui.md#p124](plugin-hooks-ui.md#p124) |
+| 125 | Субагент: `tool.call` і `turn.*` з `agentId`, вхід пласкими полями; `agent.spawn` — опис, тип, `parentAgentId`, `background` у вході, `agentId` у результаті, що приходить після `turn.start` субагента; Explore без `run_in_background` іде у фон | [plugin-hooks-api.md#p125](plugin-hooks-api.md#p125) |
+| 126 | `turn.complete.usage` головного — без субагентів; субагента переднього плану після ходу немає в `$.agent.list()`; `usage` запису — після завершення; `tokenCount` — розмір контексту; `$.session.usage().cost` — уся сесія | [plugin-hooks-api.md#p126](plugin-hooks-api.md#p126) |
+| 127 | `$.prompt.submit` під час ходу: злиття в один хід після нього, розв'язується лише останній проміс; повідомлення людини посеред ходу поглинає поточний хід | [plugin-hooks-messaging.md#p127](plugin-hooks-messaging.md#p127) |
+| 128 | Власний `prompt.submit` хук не бачить свого `$.prompt.submit` (відкликати не можна); змінні середовища `claude` не доходять до дочірнього процесу | [plugin-hooks-messaging.md#p128](plugin-hooks-messaging.md#p128) |
 
 ## References
 

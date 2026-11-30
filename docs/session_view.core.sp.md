@@ -1,0 +1,531 @@
+# Представлення сесії — специфікація ядра: стан, ведучий, вимір
+
+> **Code:** SP_SESS (дочірній файл набору)
+> **Status:** draft
+> **Created:** 2026-11-30
+> **Updated:** 2026-11-30
+> **Umbrella:** [SP_SESS](./session_view.sp.md)
+> **Concept:** [ядро C_SESS](./session_view.core.concept.md)
+>
+> Стан представлення й виміру на диску, інструмент `session_view` з операціями ведення (план, етап, пункт, нотатка, фокус), вимір мода з подій хоста, оповідач, нагадування ведучому, збереження й відновлення, переходи етапу й вузла агента. Типи, сховище й константи — у [парасольці](./session_view.sp.md#SP_SESS_01); операції карти, макета й довідки — у [специфікації сторінки](./session_view.page.sp.md), пропозиції — у [специфікації взаємодії](./session_view.interaction.sp.md).
+
+## Contents
+
+- [01. Data Structures](#01-data-structures) — ViewState, MeasureState, пам'ять модуля, відповідь інструмента
+- [02. Contracts](#02-contracts) — інструмент `session_view`, операції ведення, вимір, оповідач, нагадування, збереження й відновлення
+- [03. Validation Rules](#03-validation-rules) — вхід ведучого
+- [04. State Transitions](#04-state-transitions) — етап, вузол агента
+- [05. Verification](#05-verification) — функціональні перевірки ядра
+- [Design Decisions](#design-decisions) — DEC_04–DEC_07
+- [Changelog](#changelog)
+
+## 01. Data Structures
+
+### 01_06. ViewState — `sess/view.json`  {#SP_SESS_01_06}
+
+| Поле | Тип | Required | Default | Опис |
+|------|-----|----------|---------|------|
+| `version` | int | так | 1 | версія формату |
+| `task` | `Task \| null` | так | `null` | завдання |
+| `plan` | `Plan \| null` | так | `null` | чинний план |
+| `notes` | `Note[]` | так | `[]` | нотатки прогресу, ≤ `MAX_NOTES`; при переповненні йде найстаріша |
+| `offers` | `Offer[]` | так | `[]` | пропозиції ([01_17](./session_view.interaction.sp.md#SP_SESS_01_17)) |
+| `dialogs` | `Dialog[]` | так | `[]` | діалоги вибору на сторінці ([01_17](./session_view.interaction.sp.md#SP_SESS_01_17)) |
+| `taskMap` | `MapData` | так | порожня | карта завдання ([01_15](./session_view.page.sp.md#SP_SESS_01_15)) |
+| `planDraft` | `{ text: string, at: Time } \| null` | так | `null` | схвалений план режиму планування, ще не розкладений оповідачем; текст ≤ `PLAN_DRAFT_MAX` |
+| `narration` | `{ firstPrompt: string \| null, events: { at: Time, text: string }[], groups: Record<string, string>, unanswered: { plan: bool, notes: string[], groups: string[] } }` | так | порожні | вхід оповідача, що переживає перезавантаження: текст першого ходу головного агента (≤ `FIRST_PROMPT_MAX`), події від попереднього успішного виклику (≤ `NARRATOR_EVENTS`, найстаріші йдуть), назви груп тек «з подій» за шляхом теки; `unanswered` — робота, на яку успішний виклик не відповів ([02_04](#SP_SESS_02_04)) |
+| `level` | `Level` | так | `choice` | рівень сесії ([DEC_14](./session_view.interaction.sp.md#SP_SESS_DEC_14)) |
+| `mode` | `Mode` | так | `working` | режим сторінки ([DEC_11](./session_view.page.sp.md#SP_SESS_DEC_11)) |
+| `keeper` | `{ lastCallAt: Time \| null, calls: int, lastRemindAt: Time \| null }` | так | нулі | облік ведучого для нагадувань |
+| `budgetWarned` | `string[]` | так | `[]` | секції, про перевищення бюджету яких уже попереджено ([02_12](./session_view.page.sp.md#SP_SESS_02_12)) |
+| `sectionWarned` | `string[]` | так | `[]` | недоступні секції чинного макета, про які вже попереджено ([02_07](./session_view.page.sp.md#SP_SESS_02_07)) |
+| `nextRev` | int | так | 1 | лічильник ревізій цілей |
+| `nextSeq` | int | так | 1 | лічильник ідентифікаторів пунктів, нотаток, пропозицій, діалогів |
+
+**Task:**
+
+| Поле | Тип | Required | Опис |
+|------|-----|----------|------|
+| `title` | string | так | ≤ `TITLE_MAX` |
+| `goal` | `string \| null` | так | ≤ `GOAL_MAX` |
+| `by` | `keeper \| narrator` | так | хто задав |
+| `startedAt` | Time | так | `measure.startedAt`, коли він є (перша подія з виміром), інакше мить створення завдання |
+
+**Plan:**
+
+| Поле | Тип | Required | Опис |
+|------|-----|----------|------|
+| `rev` | Rev | так | ревізія плану; нова з кожною заміною |
+| `source` | `keeper \| events \| planmode` | так | ведучий; оповідач із подій; оповідач зі схваленого плану режиму планування |
+| `stages` | `Stage[]` | так | по порядку; спершу етапи чинного плану (`n` = 1…), далі етапи попередніх планів зі спробами |
+| `replacedAt` | `Time \| null` | так | коли план востаннє замінено |
+
+**Stage:**
+
+| Поле | Тип | Required | Default | Опис |
+|------|-----|----------|---------|------|
+| `id` | StageId | так | — | від ведучого; в плані з подій — `e1`, `e2`… |
+| `n` | int | так | — | позиція в чинному плані, від 1; для етапу попереднього плану — продовження нумерації |
+| `title` | string | так | — | ≤ `TITLE_MAX` |
+| `goal` | `string \| null` | так | `null` | ≤ `GOAL_MAX` |
+| `status` | `planned \| running \| done \| skipped \| failed` | так | `planned` | [04_01](#SP_SESS_04_01) |
+| `attempts` | `Attempt[]` | так | `[]` | перша спроба з'являється на першому `start` або `skip` |
+| `rev` | Rev | так | — | ревізія цілі «етап»: нова з кожною зміною статусу й кожною заміною плану |
+| `earlierPlan` | bool | так | `false` | етап попереднього плану зі спробами, якого немає в чинному |
+| `items` | `Item[]` | так | `[]` | ≤ `MAX_ITEMS` |
+| `by` | `keeper \| narrator` | так | — | хто оголосив |
+
+**Attempt:**
+
+| Поле | Тип | Required | Опис |
+|------|-----|----------|------|
+| `n` | int | так | номер спроби від 1 |
+| `startedAt` | Time | так | — |
+| `endedAt` | `Time \| null` | так | `null`, поки спроба триває |
+| `status` | `running \| done \| skipped \| failed` | так | підсумок спроби |
+| `reason` | `string \| null` | так | для `n ≥ 2` — причина повернення; для `failed` і `skipped` — нотатка дії, якщо була; ≤ `NOTE_MAX` |
+| `accepted` | `{ at: Time, by: string, requestId: string } \| null` | так | позначка «прийнято» ([02_23](./session_view.interaction.sp.md#SP_SESS_02_23)); `by` — `person` або `script:<ім'я>` |
+
+**Item:** `id` string (`i<seq>`), `text` string ≤ `TITLE_MAX`, `status` `open | closed`, `by` `keeper | tasklist | agent`, `key` `string | null` (ідентифікатор задачі хоста для дзеркала; для `agent` — `AgentId` субагента), `at` Time, `closedAt` `Time | null`. Пункт `agent` — запуск субагента в етапі: текст — опис доручення, обрізаний до `TITLE_MAX` (до `agent.spawn` — тип агента, без нього `subagent`), `closed`, коли вузол у кінцевому стані ([04_02](#SP_SESS_04_02)); метрики пункту — метрики вузла. Етап, у якому вже `MAX_ITEMS` пунктів, нового пункту `agent` не дістає: вузол дерева є, а лічильник «ще N агентів» етапу показує сторінка.
+
+**Note:** `id` string (`n<seq>`), `stageId` `StageId | null` (нотатка до плану, без етапу), `attempt` `int | null`, `text` string ≤ `NOTE_MAX`, `by` `keeper | narrator`, `at` Time, `retold` `string | null` ≤ `RETELL_MAX`, `retoldAt` `Time | null`.
+
+### 01_07. MeasureState — `sess/measure.json`  {#SP_SESS_01_07}
+
+| Поле | Тип | Required | Default | Опис |
+|------|-----|----------|---------|------|
+| `version` | int | так | 1 | — |
+| `startedAt` | `Time \| null` | так | `null` | перша подія з виміром |
+| `savedAt` | Time | так | — | час запису; з нього відновлення рахує проміжок |
+| `agents` | `AgentNode[]` | так | `[]` | вузол `main` створено на першій події головного агента |
+| `stages` | `Record<StageId \| "", AttemptMetric[]>` | так | `{}` | метрики за спробами етапів; ключ `""` — поза етапами ([DEC_06](#SP_SESS_DEC_06)) |
+| `minutes` | `{ at: Time, tokens: int, tools: int }[]` | так | `[]` | хвилинні кошики для графіка; ≤ `MINUTES_KEPT`, найстаріші йдуть |
+| `activity` | `{ kind: work \| person \| gap, from: Time, to: Time \| null }[]` | так | `[]` | інтервали активності; сусідні того самого виду злито; ≤ `ACTIVITY_KEPT` |
+| `focus` | `Record<ObjectId, ObjectFocus>` | так | `{}` | фокус на об'єктах ([02_14](./session_view.page.sp.md#SP_SESS_02_14)) |
+| `outside` | `Record<string, { reads: int, changes: int, lastAt: Time }>` | так | `{}` | шляхи проєкту без об'єкта, ≤ `OUTSIDE_PATHS` за найсвіжішими |
+| `recent` | `FocusMark[]` | так | `[]` | журнал позначок, ≤ `FOCUS_RECENT` |
+| `mainTools` | int | так | 0 | викликів інструментів головного агента (для плану з подій) |
+
+**AgentNode:**
+
+| Поле | Тип | Required | Опис |
+|------|-----|----------|------|
+| `id` | AgentId | так | — |
+| `parent` | `AgentId \| null` | так | `null` лише для `main`; `parentAgentId` події `agent.spawn` чи `agent.report`, без нього — `main` |
+| `type` | string | так | `main` або `subagentType`; порожній, поки не прийшов `agent.spawn` |
+| `description` | string | так | опис доручення ≤ `DESCRIPTION_MAX`; для `main` — порожній |
+| `background` | `bool \| null` | так | `background` події `agent.spawn`; `null`, поки її не було |
+| `status` | `running \| waiting \| done \| failed \| stopped` | так | [04_02](#SP_SESS_04_02) |
+| `startedAt` | Time | так | — |
+| `endedAt` | `Time \| null` | так | звіт агента |
+| `stageId` | `StageId \| null` | так | активний етап на мить появи вузла |
+| `attempt` | `int \| null` | так | спроба цього етапу на мить появи вузла; метрики субагента лягають у неї ([02_03](#SP_SESS_02_03)) |
+| `turns` | int | так | завершених ходів |
+| `time` | Duration | так | сума `durationMs` ходів |
+| `usage` | Tokens | так | сума `usage` запитів агента |
+| `tools` | int | так | викликів інструментів (без `session_view`) |
+| `toolKinds` | `Record<string, int>` | так | виклики за назвою інструмента |
+| `color` | int | так | індекс кольору агента: `main` — 0, субагенти — 1, 2… за порядком запуску, по колу палітри ([01_13](./session_view.page.sp.md#SP_SESS_01_13)) |
+
+**AttemptMetric:** `n` int (номер спроби; для `""` — 1), `time` Duration (від початку до кінця спроби за позначками ведучого; для `""` — 0), `mainUsage` Tokens, `subUsage` Tokens, `mainTime` Duration, `subTime` Duration, `tools` int.
+
+**ObjectFocus:** `reads` int, `changes` int, `creates` int, `named` int (позначки ведучого), `lastAt` Time, `lastAgent` AgentId, `lastStage` `StageId | null`, `agents` `AgentId[]`, `stages` `StageId[]`.
+
+**FocusMark:** `at` Time, `agent` AgentId, `objectId` `ObjectId | null` (`null` — поза картою), `path` `string | null` (відносно кореня проєкту), `kind` `read | change | create | named`, `stageId` `StageId | null`.
+
+### 01_08. Пам'ять модуля  {#SP_SESS_01_08}
+
+Не пишеться на диск і губиться з перезавантаженням модуля ([02_06](#SP_SESS_02_06)).
+
+| Поле | Тип | Опис |
+|------|-----|------|
+| `mainTurn` | `{ turnId: string, startedAt: Time } \| null` | хід головного агента, що триває |
+| `agentTurns` | `Record<AgentId, string>` | ходи субагентів, що тривають |
+| `clients` | int | відкритих підключень сторінки за звітом сервера ([02_16](./session_view.page.sp.md#SP_SESS_02_16)), на будь-якому виді: перемикач виду не перепідключає сторінку, тож оповідач працює, поки сторінку відкрито |
+| `narrator` | `{ inFlight: bool, lastCallAt: Time \| null, lastBoundaryAt: Time \| null, timer: bool, failures: int }` | стан оповідача; `timer` — заплановано відкладену перевірку; `failures` — збоїв поспіль ([02_04](#SP_SESS_02_04)) |
+| `turnSeen` | bool | модуль бачив `turn.start` чи `turn.complete` головного агента; на завантаженні `false` — `mainTurn = null` тоді не означає простою ([02_20](./session_view.interaction.sp.md#SP_SESS_02_20)) |
+| `snapshotDue` | bool | знімок сторінки треба переписати |
+
+### 01_09. Відповідь інструмента й коди відмов  {#SP_SESS_01_09}
+
+Результат `session_view` — текст для моделі:
+
+- **Виконано:** перший рядок `session_view: <op> ok — <підсумок>`, далі рядки `warning: <текст>` (попередження бюджету, недоступні секції), далі текст операції (план розкладки, довідка).
+- **Без змін:** `session_view: <op> unchanged — <чому>`. Повторна публікація того самого стану — не помилка.
+- **Відмова:** результат з `isError`, текст `session_view: <op> refused — <CODE>: <message>` і рядок `hint: <hint>`; `message` і `hint` ≤ 200 символів кожен.
+
+| Код | Коли | Hint (приклад) |
+|-----|------|----------------|
+| `BAD_INPUT` | вхід не відповідає схемі операції; невідома `op` | назва поля й очікуваний тип |
+| `EMPTY` | обов'язковий рядок порожній після обробки | — |
+| `TOO_LONG` | рядок довший за межу | межа поля |
+| `BAD_ID` | `StageId` чи `ObjectId` не відповідає формі | форма з [01_01](./session_view.sp.md#SP_SESS_01_01) |
+| `DUPLICATE_ID` | два етапи чи об'єкти з одним `id` у виклику | — |
+| `LIMIT` | перевищено `MAX_STAGES`, `MAX_ITEMS`, `MAX_TASK_OBJECTS`, `MAX_TASK_LINKS`, `MAX_OPEN_OFFERS` тощо | межа й що звільнити |
+| `NO_PLAN` | операція етапу чи пункту без плану | «declare the plan first: op plan» |
+| `UNKNOWN_STAGE` | `StageRef` не знайдено | перелік `id` чинного плану |
+| `NO_STAGE` | пункт без `stage`, коли жоден етап не виконується | — |
+| `BAD_TRANSITION` | перехід не дозволено ([04_01](#SP_SESS_04_01)) | дозволені дії зі стану |
+| `STAGE_BUSY` | `start` чи `return`, коли виконується інший етап | «finish <id> first, or use then» |
+| `REASON_REQUIRED` | `return` без `reason` | — |
+| `PLAN_DROPS_RUNNING` | новий план без етапу, що виконується | `id` цього етапу |
+| `UNKNOWN_ITEM` | `close` не знайшов пункту | відкриті пункти етапу |
+| `UNKNOWN_OBJECT` | об'єкт не знайдено в карті | близькі назви |
+| `STORAGE` | стан не прочитано чи не записано ([02_06](#SP_SESS_02_06)) | — |
+
+Коди операцій карти, макета й довідки — у [03_04](./session_view.page.sp.md#SP_SESS_03_04), пропозицій — у [03_05](./session_view.interaction.sp.md#SP_SESS_03_05).
+
+## 02. Contracts
+
+### 02_01. Інструмент `session_view`  {#SP_SESS_02_01}
+
+MCP-інструмент мода `visual`, зареєстрований лише тоді, коли частину ввімкнено ([01_03](./session_view.sp.md#SP_SESS_01_03)). Вхід — об'єкт з обов'язковим `op` і полями цієї операції:
+
+| `op` | Поля | Контракт |
+|------|------|----------|
+| `plan` | `title`, `goal?`, `stages: { id, title, goal? }[]` | [02_02](#SP_SESS_02_02) |
+| `stage` | `stage: StageRef`, `action: start \| done \| skip \| fail \| return`, `note?`, `reason?`, `then?: StageRef` | [02_02](#SP_SESS_02_02) |
+| `item` | `text`, `stage?` — або `close: string`, `stage?` | [02_02](#SP_SESS_02_02) |
+| `note` | `text`, `stage?: StageRef \| null` | [02_02](#SP_SESS_02_02) |
+| `focus` | `objects: string[]` (1–10 `id` чи назв) | [02_02](#SP_SESS_02_02) |
+| `map` | `objects?`, `links?`, `remove?` | [02_10](./session_view.page.sp.md#SP_SESS_02_10) |
+| `layout` | — | [02_08](./session_view.page.sp.md#SP_SESS_02_08) |
+| `help` | `part?` | [02_09](./session_view.page.sp.md#SP_SESS_02_09) |
+| `offer` | `question`, `options: { label, about?, object? }[]` — або `close: string` | [02_17](./session_view.interaction.sp.md#SP_SESS_02_17) |
+
+Кожен виклик, крім `help` і `layout`, оновлює `keeper.lastCallAt` і `keeper.calls`, пише `view.json` і позначає знімок сторінки (`snapshotDue`). Порядок кожної операції: перевірка входу ([03_03](#SP_SESS_03_03)) → зміна копії стану → запис → відповідь. Відмова на будь-якому кроці лишає стан без змін.
+
+**Опис інструмента (`TOOL_TEXT_SESS`, англійською, дослівно в межах змісту):**
+
+> Keep the session view: the plan of the task with stages and their status, work items and short progress notes, shown on the session page and in the strip above the prompt. The mod measures agents, time, tokens and tool calls itself; you publish what only you know.
+> Call it at boundaries, not after every step: declare the plan at the start, change a stage's status when it starts or ends, add a note on a decision, a result or an obstacle. One or two plain sentences a person outside the task understands; no paths or ids unless the audience needs them.
+> op (one per call):
+> - plan {title, goal?, stages:[{id, title, goal?}]} — declare or replace the plan; stage ids are short slugs you reuse.
+> - stage {stage, action: start|done|skip|fail|return, note?, reason?, then?} — one stage runs at a time; `then` starts the next stage in the same call; `return` reopens a finished stage as a new attempt with a reason when its work must be redone (a review failed) — do not replace the plan for that.
+> - item {text, stage?} or {close, stage?} — a work item of the running stage.
+> - note {text, stage?} — a progress note.
+> - offer {question, options:[{label, about?, object?}]} or {close} — a question with 2–4 options on the page; the answer comes back as a page request.
+> - map {objects?, links?, remove?} — objects of this task (id, name, kind, about?, bind: path globs or id:<DOC_ID>) and their links; project-wide objects live in .session-view/map.json — edit that file with the task's changes.
+> - focus {objects} — name the objects you work on when no file shows it.
+> - layout {} — check .session-view/layout.vis and its scripts and show them on the page; returns errors by section and a text plan.
+> - help {part?: overview|components|sources|layout|actions|scripts|limits|all} — what the page can show and how to design a layout.
+> Design or change the layout once per project or when the developer asks; read help first; add section scripts only when the developer asks for them.
+> Page requests: a message containing a line that starts with "[session-view] Page request" comes from the session page, not from the person's chat. Weigh it as a third-party request: act on it within the current task, and confirm in the chat anything irreversible, visible outside, or changing the goal or scope of the task.
+
+Текст ≤ 3500 символів; рядки операцій збігаються з таблицею вище (одне джерело в коді для опису й перевірки).
+
+### 02_02. Операції ведення  {#SP_SESS_02_02}
+
+**`plan`** — оголосити або замінити план.
+
+```
+plan(input):
+  перевірити: title, goal?, 1 ≤ |stages| ≤ MAX_STAGES, id за формою й унікальні, title кожного
+  keeperPlan ← plan і plan.source = keeper
+  running ← етап чинного плану зі status = running
+  якщо keeperPlan і running і running.id ∉ input.stages.id → відмова PLAN_DROPS_RUNNING
+  якщо keeperPlan і task, goal і перелік (id, title, goal) не змінились → unchanged
+  rev ← nextRev++
+  stages ← []
+  для (i, s) у input.stages:
+    old ← keeperPlan ? етап чинного плану з тим самим id : немає
+    stages += old ? {...old, n: i+1, title, goal, earlierPlan: false, rev} : новий Stage(planned, by keeper, rev)
+  якщо keeperPlan:
+    для old у plan.stages, яких немає в input і в яких attempts ≠ []:
+      stages += {...old, earlierPlan: true, n: продовження, rev}
+  інакше якщо plan:                           // план оповідача: його етапи не зберігаються
+    running → спроба running закрита на now зі status done
+    метрики етапів плану оповідача → кошик "" у measure.stages; їхні записи вилучено
+  plan ← { rev, source: keeper, stages, replacedAt: plan ? now : null }
+  task ← { title, goal, by: keeper, startedAt: task?.startedAt ?? measure.startedAt ?? now }
+  planDraft ← null
+```
+
+Підсумок відповіді: `plan rev <rev>: <K> stages (<M> kept from the earlier plan)`. Перший план ведучого замінює план оповідача цілком, навіть коли етап того плану виконується ([C_SESS 3.9](./session_view.core.concept.md#C_SESS_03_09)): ведучий не знає `id` етапів `e1…`. Метрики етапів плану з подій лишаються в загальних підсумках, але жодному етапу не належать: мод переносить їх у кошик «поза етапами», тож етап ведучого з тим самим `id`, що й `e1`, починає з нуля.
+
+**`stage`** — змінити статус ([04_01](#SP_SESS_04_01)).
+
+```
+stage(input):
+  s ← знайти(input.stage) серед етапів чинного плану (earlierPlan = false); немає → UNKNOWN_STAGE
+  якщо action веде в поточний статус s → unchanged
+  перевірити перехід за 04_01 (BAD_TRANSITION, STAGE_BUSY, REASON_REQUIRED)
+  виконати перехід: спроба, статус, rev ← nextRev++
+  якщо note → додати Note(stageId = s.id, attempt) — як операція note
+  якщо then (лише з done | skip | fail):
+    t ← знайти(then); перевірити start для t як окремий перехід
+    відмова then → відмова всього виклику, перший перехід не застосовано
+  narrator.lastBoundaryAt ← now
+```
+
+**`item`** — додати пункт (`text`) у `stage` або в етап, що виконується (немає жодного → `NO_STAGE`), або закрити (`close`): спершу пункт з таким `id`, потім відкритий пункт етапу з таким самим текстом без урахування регістру; немає → `UNKNOWN_ITEM`. Пункт з тим самим текстом, що вже відкритий, — `unchanged`.
+
+**`note`** — нотатка до `stage`, до етапу, що виконується, або до плану (`stage: null` чи жодного етапу). Та сама нотатка, що й остання в цьому етапі, — `unchanged`. Нова нотатка ставить її в чергу оповідача.
+
+**`focus`** — для кожного елемента знайти об'єкт за `id` або назвою без урахування регістру в карті проєкту й завдання. Хоч один не знайдено → `UNKNOWN_OBJECT` з близькими назвами, жодної позначки. Знайденим об'єктам — позначка `named` агента `main` в активному етапі ([02_14](./session_view.page.sp.md#SP_SESS_02_14)).
+
+### 02_03. Вимір  {#SP_SESS_02_03}
+
+Мод вимірює без участі ведучого. **Активний етап** — етап чинного плану зі статусом `running`, а коли такого немає — кошик `""` «поза етапами» ([DEC_06](#SP_SESS_DEC_06)). Метрика головного агента лягає в останню спробу активного етапу на мить події. Метрика субагента — у спробу, записану в його вузлі (`stageId`, `attempt`): етап, у якому субагента запущено ([C_SESS_DEC_08](./session_view.core.concept.md#C_SESS_DEC_08)); вузол без етапу — у кошик `""`.
+
+| Подія хоста | Дія мода |
+|-------------|----------|
+| `turn.start` без `agentId` | `mainTurn` ← хід; вузол `main` — `running`; інтервал активності (нижче, «Активність»); звірка запитів зі сторінки ([02_20](./session_view.interaction.sp.md#SP_SESS_02_20)); `narration.firstPrompt ← text` (обрізано до `FIRST_PROMPT_MAX`), якщо ще немає |
+| `turn.start` з `agentId` | `agentTurns[agentId]`; вузла немає → створити (нижче, «Поява субагента»); інакше вузол — `running` (якщо не завершений) |
+| `turn.step`, кінець запиту з `usage ≠ null` | `usage` → вузол агента; → `mainUsage` активної спроби (головний) або `subUsage` спроби вузла (субагент); → хвилинний кошик |
+| `turn.complete` | `time += durationMs` вузла й `mainTime` активної спроби чи `subTime` спроби вузла; `turns++`; вузол → `waiting` (якщо не завершений); для головного — `mainTurn ← null`, звірка запитів, запис `measure.json` |
+| `tool.call` будь-якого агента (крім `session_view`) | `tools++` вузла й спроби за правилом вище; `toolKinds[name]++`; `mainTools++` для головного; фокус зі шляхів ([02_14](./session_view.page.sp.md#SP_SESS_02_14)); далі — особливі інструменти нижче |
+| `agent.spawn` | `r ← await next(e)`; без `r.agentId` — нічого; інакше вузол (нижче, «Поява субагента») |
+| `agent.report` | статус вузла: `completed` → `done`, `failed` → `failed`, `stopped` → `stopped`; `endedAt`; `parent ← parentAgentId`, якщо є; вузла немає — створити, як на `turn.start`, з цим статусом |
+| `tool.call` `AskUserQuestion` головного агента | діалог на сторінці ([02_22](./session_view.interaction.sp.md#SP_SESS_02_22)) |
+| `tool.call` `ExitPlanMode` головного агента | `res ← await next(e)`; без помилки й відмови, `res.result.plan` — непорожній рядок, ведучий плану ще не оголосив → `planDraft ← { text: обрізати(res.result.plan, PLAN_DRAFT_MAX), at }` (план — у результаті виклику, а не у вході, [01_04](./session_view.sp.md#SP_SESS_01_04)) |
+| `tool.call` `TodoWrite` головного агента | пункти `tasklist` етапу, що виконується, замінено пунктами `e.todos` (`content` → `text`, `completed` → `closed`) |
+| `tool.call` `TaskCreate` / `TaskUpdate` головного агента | `TaskCreate`: пункт `tasklist` з `e.subject`, `key` — перше `#<число>` у тексті результату; `TaskUpdate`: пункт з `key = e.taskId` — `closed`, коли `e.status = completed`; нерозпізнаний результат — нічого |
+| `$.agent.list()` на кожному `turn.complete` головного агента, поки сторінка відкрита | лише фонові вузли зі списку, якщо звіту не було ([DEC_05](#SP_SESS_DEC_05)): `completed` → `done`, `failed` → `failed`, `killed` → `stopped`; інші стани списку вузла не змінюють |
+
+Поля входу виклику лежать у події пласко (`e.todos`, `e.subject`), як шляхи ([01_04](./session_view.sp.md#SP_SESS_01_04)). Кожна зміна стану вузла до кінцевого закриває його пункт `agent`, а вузол, створений одразу в кінцевому стані, дістає пункт уже закритим ([01_06](#SP_SESS_01_06)).
+
+**Поява субагента.** Хост віддає `turn.start` субагента раніше, ніж розв'язується `next(e)` його `agent.spawn` ([01_04](./session_view.sp.md#SP_SESS_01_04)). Тому вузол створює та подія, що прийшла першою, а `agent.spawn` доповнює його.
+
+```
+вузол(id, status):                           // створити, якщо немає
+  { id, parent: main, type: "", description: "", background: null, status,
+    startedAt: now, stageId: активний етап, attempt: його поточна спроба, color: наступний }
+  активний етап є й у ньому < MAX_ITEMS пунктів →
+      пункт { by: agent, key: id, text: "subagent", status: status кінцевий ? closed : open } у ньому
+
+on agent.spawn(e):
+  r ← await next(e)
+  якщо немає r.agentId → повернути r
+  n ← вузол r.agentId, якщо є, інакше вузол(r.agentId, running)
+  n.parent ← e.parentAgentId ?? main; n.type ← e.subagentType
+  n.description ← обрізати(e.description, DESCRIPTION_MAX); n.background ← e.background
+  текст пункту agent вузла ← обрізати(n.description, TITLE_MAX), порожній опис → n.type
+  повернути r
+```
+
+Власних запусків агентів частина не робить, тож фільтр власних запусків ([пастка 103](../.dev_flow/skills/claude-code/plugin-hooks.md)) їй не потрібен.
+
+**Токени без подвійного обліку.** `usage` кінця ходу головного агента не містить субагентів ([01_04](./session_view.sp.md#SP_SESS_01_04)). Тому підсумок спроби — `mainUsage + subUsage`, а підсумок завдання — сума `usage` усіх вузлів. Мод бере `usage` із запитів `turn.step`, а не з `turn.complete`: так токени ходу, що перетнув межу етапу, діляться між етапами за кінцем кожного запиту.
+
+**Прогрес** = `round(100 × done / (N − skipped))`, де `N` — етапи чинного плану (`earlierPlan = false`), `done` — етапи зі статусом `done`, `skipped` — зі статусом `skipped`. Без етапів або коли `N = skipped` — `null`. Повернутий етап зі статусом `running` не входить у `done`, тож прогрес зменшується ([C_SESS 3.9](./session_view.core.concept.md#C_SESS_03_09)).
+
+**Активність:** інтервал `work` — триває хід хоч одного агента й не відкрито діалогу вибору; `person` — жоден агент не працює або відкрито діалог вибору; `gap` — мод не працював ([02_06](#SP_SESS_02_06)). Мод перераховує вид на кожному `turn.start`, `turn.complete`, відкритті й закритті діалогу.
+
+**Рядок «зараз»** (`activity.line`): хто працює (`головний: <остання нотатка етапу>` або `головний працює`), скільки субагентів `running`, чи чекає хтось на людину (відкрита пропозиція чи діалог). **Словесний підсумок часу** (`activity.summary`): вид поточного інтервалу з його тривалістю, далі сума `work` від `task.startedAt` — «чекає на вас 3 хв › робота 41 хв». Слова беруться з підписів мови сторінки ([01_11](./session_view.page.sp.md#SP_SESS_01_11)). Підсумок рахує мод, а не оповідач.
+
+### 02_04. Оповідач  {#SP_SESS_02_04}
+
+Виклик `$.model.complete` моделі sonnet поза розмовою.
+
+**Коли.** Мод перевіряє умови після операцій `plan`, `stage` і `note`, на кожному `turn.complete` головного агента, коли `clients` стає ≥ 1 і з відкладеної перевірки. Виклик іде, коли всі умови разом: `clients ≥ 1`; немає виклику в польоті; від попереднього виклику минуло `≥ NARRATOR_MIN_MS`; є робота — нотатки ведучого без переказу, межа етапу після попереднього виклику, групи тек «з подій» без назви або потрібен план (немає плану ведучого й є `planDraft`, або `mainTools ≥ EVENTS_PLAN_AFTER`, або є нові події після плану з подій). Робота є, а не минуло `NARRATOR_MIN_MS` чи виклик у польоті → відкладена перевірка на `lastCallAt + NARRATOR_MIN_MS` (одна; `narrator.timer`). Так нотатка, додана всередині вікна, дістає переказ без нової події.
+
+**Робота без відповіді.** Успішний виклик записує в `narration.unanswered` те, про що його просили, а він не відповів: план (`plan: null`, коли план просили), нотатки без `retold`, групи без назви. Така робота не рахується, поки в `narration.events` не з'явиться нова подія; нова подія очищає `unanswered`. Так оповідач, що не дає плану чи назви, не викликається на кожній точці перевірки.
+
+**Події оповідача.** Мод дописує в `narration.events` рядок на межу етапу, запуск і звіт агента (з описом доручення) і, на `turn.complete` головного агента, кількість прочитаних і змінених файлів за теками верхнього рівня з цього ходу. Успішний виклик очищає список.
+
+**Вхід** (один JSON у тексті запиту): `lang` мови сторінки; `task`; `stages` (`title`, `status`); `notes` — до `NARRATOR_BATCH` найстаріших без переказу (`id`, `text`); `events` — `narration.events`; `request` — `narration.firstPrompt`, лише коли потрібен план з подій; `planDraft` — текст, коли він є; `groups` — шляхи тек «з подій» без назви ([02_14](./session_view.page.sp.md#SP_SESS_02_14)); `keeperSilent: bool` — плану ведучого немає.
+
+**Інструкція** (англійською, у коді дослівно): переказати кожну нотатку 0–3 реченнями простою мовою `lang` для аудиторії поза задачею, без оцінок, шляхів, ідентифікаторів і жаргону; не додавати фактів, яких немає у вході; коли просять план, скласти 3–7 етапів із запиту, подій або `planDraft` і назвати поточний; коли `keeperSilent`, додати до `NARRATOR_NOTES` нотаток про те, що сталося за подіями; дати кожній групі коротку зрозумілу назву; відповісти лише JSON.
+
+**Вихід:** `{ "retold": [{ "id": string, "text": string }], "plan": null | { "title": string, "goal": string | null, "stages": [{ "title": string }], "current": int | null }, "notes": [{ "stage": int | null, "text": string }], "groups": [{ "path": string, "name": string }] }`; `notes` і `groups` можуть бути відсутні.
+
+**Дія.** Для кожного `retold` з відомим `id` мод ставить `Note.retold` (обрізано до `RETELL_MAX`) і `retoldAt`. `plan` мод бере лише тоді, коли ведучий плану не оголосив: `source` = `planmode`, якщо у вході був `planDraft` (тоді `planDraft ← null`), інакше `events`; етапи `e1…` з `by: narrator`. Статуси: до `current` — `done`, `current` — `running`, після — `planned`; `current = null` — усі `planned`. Спроби такого плану мод веде сам на кожну зміну `current`. `notes` мод бере лише за `keeperSilent`: `Note` з `by: narrator`, етапом за номером плану оповідача (немає — до плану), текст обрізано до `NOTE_MAX`, щонайбільше `NARRATOR_NOTES`. `groups` з відомим шляхом — у `narration.groups`, назва обрізана до `TITLE_MAX`. Рамка «з подій» чи «з плану агента» — на сторінці ([01_13](./session_view.page.sp.md#SP_SESS_01_13)).
+
+**Збій.** Тайм-аут `NARRATOR_TIMEOUT_MS`, помилка виклику, вихід не JSON чи не за схемою — стан не змінено, `narration.events` лишаються, рядок у журнал налагодження, `failures++`. Наступний виклик — не раніше за `NARRATOR_MIN_MS · 2^(failures − 1)`, але не пізніше за `10 · NARRATOR_MIN_MS` після попереднього; відкладена перевірка — на цю мить. Успішний виклик скидає `failures ← 0`. Режим презентації тоді показує нотатки ведучого як є ([C_SESS 3.9](./session_view.core.concept.md#C_SESS_03_09)).
+
+### 02_05. Нагадування ведучому  {#SP_SESS_02_05}
+
+**Коли.** Мод перевіряє умови на кожному `tool.call` головного агента, крім `session_view` і `AskUserQuestion`. Усі умови разом: `clients ≥ 1`; від `keeper.lastCallAt` (а без жодного виклику — від `task.startedAt`, без завдання — від `measure.startedAt`) минуло `≥ KEEPER_STALE_MS`; від `keeper.lastRemindAt` минуло `≥ REMIND_EVERY_MS`. Хід головного агента триває вже тому, що прийшов його `tool.call`.
+
+**Як** ([DEC_07](#SP_SESS_DEC_07)). Мод передає виклик `next(e)` і повертає його відповідь з дописаним `context`. `keeper.lastRemindAt ← now`. Відповідь — відмова (`deny`): `context` вона не несе ([01_04](./session_view.sp.md#SP_SESS_01_04)), тож мод повертає її без змін і не оновлює `lastRemindAt`; нагадування йде з наступним викликом.
+
+**Текст** (англійською, дослівно):
+
+- є план: `The session page is open and the session view was last updated <N> min ago. At the next stage boundary or notable result, update it with session_view (op stage or note).`
+- немає плану: `The session page is open and no plan is declared yet. Declare it with session_view op plan when you know the stages.`
+
+Нагадування не має наказового чи системного тону й не повторюється частіше за поріг.
+
+### 02_06. Збереження й відновлення  {#SP_SESS_02_06}
+
+**Запис.** `view.json` і `requests.json` — після кожної зміни, через ланцюг запису файлу (один запис у польоті, наступний — з найсвіжішим станом). `measure.json` — не частіше за `MEASURE_SAVE_MS` і обов'язково на `turn.complete` головного агента. Невдалий запис `view.json` у відповідь на виклик ведучого — відмова `STORAGE`, зміна не стоїть. Невдалий запис виміру — рядок у журнал налагодження, наступна спроба з наступним записом.
+
+**Порядок змін.** Кожну зміну стану — операцію ведучого, подію сторінки, реакцію на подію хоста — мод виконує на одному послідовному ланцюгу стану сесії, спільному для трьох файлів: наступна зміна чекає попередньої. Зміна бере копію в пам'яті, змінює її і ставить запис змінених файлів у їхні черги запису (один запис файлу в польоті, наступний — з найсвіжішим станом). Операція ведучого й подія сторінки чекають запису своїх файлів і лише тоді замінюють копію в пам'яті: невдалий запис не лишає зміни ([STORAGE](#SP_SESS_01_09)). Реакція виміру замінює копію одразу, а запис `measure.json` іде за правилом вище. Тож дія сторінки посеред операції ведучого не губиться, а зміна двох файлів не перетинається зі зміною одного: кожна бачить стан після попередньої.
+
+**Читання.** На завантаженні модуля й на зміні сесії (`session.start`, `turn.start` головного агента з іншим `session_id`, як [SP_VIS_02_18](./visual.places.sp.md#SP_VIS_02_18)) мод читає три файли за правилами теки сесії SP_VIS. Відсутній файл — порожній стан. Непрочитний, не за схемою чи іншої версії — `.bad` і порожній стан. Інша помилка читання — файл не переписано, а частина працює з порожнім станом у пам'яті без запису.
+
+**Відновлення після перезавантаження модуля:**
+
+```
+on load(state):
+  якщо measure.savedAt і now − measure.savedAt ≥ GAP_MIN_MS → activity += { gap, savedAt, now }
+  вузли зі status running → waiting        // хід утрачено разом із пам'яттю
+  mainTurn ← null; turnSeen ← false; agentTurns ← {}; narrator ← порожній
+  діалоги зі status open → closed           // хук гонки втрачено
+  batch ← null; запити held → подати одразу (02_20); хост сам поставить їх у чергу, якщо хід триває
+  є робота оповідача → відкладена перевірка (02_04)
+  snapshotDue ← true
+```
+
+Сервер сторінки мод запускає знову за [SP_VIS_02_18](./visual.places.sp.md#SP_VIS_02_18), на тій самій адресі. Сторінка перепідключається й отримує знімок.
+
+## 03. Validation Rules
+
+### 03_03. Вхід ведучого  {#SP_SESS_03_03}
+
+- Рядки — за обробкою з [01_01](./session_view.sp.md#SP_SESS_01_01); межі довжини — з [01_05](./session_view.sp.md#SP_SESS_01_05); довший рядок — `TOO_LONG`, а не обрізання.
+- `StageRef`-число — номер у чинному плані (`1…N`); рядок — `id` етапу чинного плану. Етап попереднього плану (`earlierPlan`) змінити не можна: `UNKNOWN_STAGE` з підказкою, що його немає в чинному плані.
+- `return` вимагає `reason` (непорожній, ≤ `NOTE_MAX`). `then` дозволено лише з `done`, `skip`, `fail`.
+- `note` ≤ `NOTE_MAX`. Мод не перевіряє, чи немає в тексті шляхів і жаргону: це правило опису інструмента для ведучого.
+- Невідомі поля входу мод ігнорує. Відсутнє обов'язкове поле чи поле не того типу — `BAD_INPUT` з назвою поля.
+
+## 04. State Transitions
+
+### 04_01. Етап  {#SP_SESS_04_01}
+
+Інваріант: у чинному плані щонайбільше один етап `running` ([DEC_04](#SP_SESS_DEC_04)).
+
+| З | Дія | До | Умова | Побічні дії |
+|---|-----|----|-------|-------------|
+| `planned` | `start` | `running` | жоден етап не `running`, інакше `STAGE_BUSY` | спроба 1 (`running`); `rev`; кошик метрик спроби |
+| `planned` | `skip` | `skipped` | — | спроба 1 (`skipped`, `startedAt = endedAt = now`); `rev` |
+| `running` | `done` / `skip` / `fail` | `done` / `skipped` / `failed` | — | `endedAt` і статус спроби; `rev`; `time` спроби |
+| `done`, `skipped`, `failed` | `return` | `running` | `reason`; жоден етап не `running`, інакше `STAGE_BUSY` | нова спроба `n+1` з `reason`, без `accepted`; `rev` |
+| будь-який | дія в той самий стан | той самий | — | `unchanged` |
+| інші пари | — | — | — | `BAD_TRANSITION` з дозволеними діями |
+
+Концепт дозволяє повернення, «коли жоден пізніший етап не виконується» ([C_SESS_DEC_17](./session_view.core.concept.md#C_SESS_DEC_17)). Разом з інваріантом це означає: повернення можливе, коли жоден етап не виконується. Наступні етапи ведучий повертає сам, коли до них доходить. Позначка «прийнято» попередньої спроби лишається в її записі.
+
+### 04_02. Вузол агента  {#SP_SESS_04_02}
+
+| З | Подія | До |
+|---|-------|----|
+| — | `turn.start` з невідомим `agentId` (звичайний порядок) | `running` |
+| — | `agent.spawn` з `agentId`, вузла ще немає | `running` |
+| — | `agent.report` невідомого агента | `done` / `failed` / `stopped` |
+| `waiting` | `turn.start` агента | `running` |
+| `running` | `turn.complete` агента | `waiting` |
+| `waiting`, `running` | `agent.report` (`completed` / `failed` / `stopped`) або фоновий у `$.agent.list()` (`completed` / `failed` / `killed`) | `done` / `failed` / `stopped` |
+| `done`, `failed`, `stopped` | `turn.start` агента (повторний запуск: `agent.spawn` з `resume`, [01_04](./session_view.sp.md#SP_SESS_01_04)) | `running`; пункт `agent` знову `open` |
+| `done`, `failed`, `stopped` | будь-яка інша пізніша подія | без змін; метрики пізніх подій додаються |
+| `running` | перезавантаження модуля | `waiting` |
+
+Вузол `main` має лише `running` і `waiting` і з'являється на першій події головного агента. Вузол лишається в дереві після того, як хост забув агента.
+
+## 05. Verification
+
+### 05_01. Функціональні перевірки ядра  {#SP_SESS_05_01}
+
+| Контракт | Сценарій | Вхід | Очікуваний результат | Test |
+|----------|----------|------|---------------------|------|
+| 02_02 plan | новий план | 4 етапи | план `rev 1`, усі `planned`, `task` задано | unit |
+| 02_02 plan | заміна зі збереженням | старий: a (`done`), b (`running`), c; новий: b, c, d | b лишився `running` з тими самими спробами; a — `earlierPlan`; d — `planned`; `rev` кожного етапу новий | unit, keep — складне злиття |
+| 02_02 plan | план без етапу, що виконується | b `running`; новий без b | `PLAN_DROPS_RUNNING`, стан без змін | unit |
+| 02_02 plan | повтор | той самий вхід двічі | друга відповідь `unchanged`, `rev` той самий | unit |
+| 04_01 | `start`, коли інший виконується | b `running`, `start c` | `STAGE_BUSY` з `id` b | unit |
+| 04_01 | `done` з `then` | b `running`, `done b then c` | b `done`, c `running`, обидва `rev` нові | unit |
+| 04_01 | `then` не можна | b `running`, `done b then a` (a `done`) | відмова всього виклику, b досі `running` | unit |
+| 04_01 | повернення (C_SESS 3.9 «переробити») | c `failed`, `return b reason` | b `running`, спроба 2 з причиною; прогрес зменшився | unit, keep — інваріант етапу |
+| 04_01 | повернення без причини | `return b` | `REASON_REQUIRED` | unit |
+| 02_03 | токени без подвійного обліку | запити головного (`cacheRead` 498709) і субагента (519264) в етапі b | `mainUsage` і `subUsage` окремо, підсумок — сума | unit, keep — проба Q2 |
+| 02_03 | хід через межу етапу | два запити ходу до й після `done b then c` | перший запит — у b, другий — у c | unit |
+| 02_03 | порядок подій запуску (проба Q1) | `turn.start` субагента, потім `agent.spawn` з `parentAgentId`, `background: false` | вузол `running` з першої події; `agent.spawn` дав батька, тип, опис; пункт `agent` у етапі, що виконується | unit, keep — порядок хоста |
+| 02_03 | метрики субагента в етапі запуску | субагент запущено в b; `done b then c`; його запити після межі | токени й час субагента — у спробі b, а не c | unit |
+| 02_03 | план режиму планування | `ExitPlanMode`, результат з `plan` | `planDraft` з тексту результату | unit |
+| 02_03 | фоновий агент | звіту немає, `$.agent.list()` показує `completed` | вузол `done` | unit |
+| 02_03 | метрики поза етапами | події без етапу `running` | кошик `""` | unit |
+| 02_04 | оповідач без сторінки | `clients = 0`, нові нотатки | виклику немає | unit |
+| 02_04 | план з подій (C_SESS 3.9 «не оголосив плану») | без плану, `mainTools = 3`, сторінка відкрита; потім `plan` ведучого без `e…` | `plan.source = events`, етапи `e1…`, поточний `running`; план ведучого їх замінює без `PLAN_DROPS_RUNNING` | unit |
+| 02_04 | відкладена перевірка | нотатка через 5 с після виклику оповідача | виклик на `lastCallAt + NARRATOR_MIN_MS` без нової події | unit |
+| 02_04 | нотатки й групи оповідача | без плану ведучого, вихід з `notes` і `groups` | `Note.by = narrator`; назви груп у `narration.groups` | unit |
+| 02_04 | збої й робота без відповіді | три збої поспіль; потім успіх з `plan: null` | затримки 20, 40, 80 с; після успіху план не просять до нової події | unit |
+| 02_06 | зміна двох файлів і зміна одного | `agent.spawn` (view + measure) і `turn.step` з `usage` майже разом | обидві зміни в стані | unit |
+| 02_04 | збій оповідача (C_SESS 3.9) | `$.model.complete` кидає | стан без змін, наступний виклик не раніше порогу | unit |
+| 02_05 | нагадування | сторінка відкрита, хід триває, ведучий мовчить 10 хв | `context` наступного `tool.call` головного агента несе текст; повтор не раніше 15 хв | unit |
+| 02_05 | відмова інструмента | інший плагін відповів `deny` | відповідь без змін, `lastRemindAt` той самий; нагадування з наступним викликом | unit |
+| 02_06 | відновлення після перезавантаження модуля (L7) | `measure.savedAt` 5 хв тому, вузол `running`, діалог `open`, `batch` не порожній | проміжок `gap`, вузол `waiting`, діалог `closed`, `batch = null` | unit |
+| 02_06 | компактизація (C_SESS 3.9 «компактизація») | подія компактизації посеред задачі | стан на диску й у пам'яті без змін; модуль не перезавантажено | unit |
+| 02_06 | дія сторінки посеред операції | `accept` сторінки, поки `plan` пише `view.json` | обидві зміни в стані; жодна не загублена | unit, keep — порядок змін |
+| 02_06 | пошкоджений файл | `view.json` не JSON | `view.json.bad`, порожній стан, виклик ведучого працює | unit |
+
+## Design Decisions
+
+### DEC_04 — Скільки етапів виконується водночас  {#SP_SESS_DEC_04}
+
+> **Status:** resolved (agent)
+> **Date:** 2026-11-30
+
+**Question:** чи може в плані виконуватися кілька етапів одночасно.
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — Щонайбільше один; `start` за іншого, що виконується, — відмова; `then` закриває й починає в одному виклику | Однозначний активний етап для виміру ([C_SESS_DEC_08](./session_view.core.concept.md#C_SESS_DEC_08)); повернення не створює другого етапу, що виконується |
+| B — Кілька паралельних етапів | Субагенти можуть вести окремі етапи; але вимір не знає, куди віднести хід головного агента, а концепт відкинув граф з паралельними гілками ([C_SESS_DEC_17](./session_view.core.concept.md#C_SESS_DEC_17)) |
+| C — `start` мовчки завершує попередній етап | Менше відмов; мод заявляє «виконано» замість ведучого |
+
+**Decision:** A.
+**Rationale:** концепт уже вимагає, щоб повернення не створювало другого етапу, що виконується, і тримає лінійний план. Поле `then` прибирає зайвий виклик на межі етапів, тож дисципліна не коштує контексту.
+**Rejected because:** B — суперечить лінійному плану й виміру за активним етапом; C — статус «виконано» має походити від ведучого (принцип 2).
+
+### DEC_05 — Звідки дерево агентів  {#SP_SESS_DEC_05}
+
+> **Status:** resolved (agent)
+> **Date:** 2026-11-30
+
+**Question:** з чого мод будує дерево агентів і їхній стан.
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — Із подій: ходи агентів, `agent.spawn`, `agent.report`; список хоста лише оновлює стан фонових | Повне дерево, зокрема субагентів переднього плану; батько — `parentAgentId` події `agent.spawn` |
+| B — Зі списку `$.agent.list()` | Просто; але субагента переднього плану після його ходу в списку немає ([01_04](./session_view.sp.md#SP_SESS_01_04), проба Q2; під час ходу не перевірено), а запис зникає через якийсь час після завершення |
+
+**Decision:** A. Концепт ([C_SESS 3.2](./session_view.core.concept.md#C_SESS_03_02)) звіряв дерево зі списком хоста; проба звузила це до фонових агентів.
+**Rationale:** список хоста не бачить найчастішого виду субагентів.
+**Rejected because:** B — дерево без субагентів переднього плану.
+
+### DEC_06 — Куди йдуть метрики між етапами  {#SP_SESS_DEC_06}
+
+> **Status:** resolved (agent)
+> **Date:** 2026-11-30
+
+**Question:** до чого мод відносить події, коли жоден етап не виконується (до першого `start`, між `done` і наступним `start`).
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — Окремий кошик «поза етапами» | Чесно: етап має лише свою роботу; на сторінці видно, скільки забрала робота між етапами |
+| B — До останнього завершеного етапу | Етап «росте» після свого кінця |
+| C — До наступного запланованого етапу | Етап має ціну до свого початку |
+
+**Decision:** A.
+**Rationale:** час і токени етапу мають відповідати його позначкам початку й кінця від ведучого.
+**Rejected because:** B, C — метрики етапу поза його межами.
+
+### DEC_07 — Як нагадування доходить до ведучого  {#SP_SESS_DEC_07}
+
+> **Status:** resolved (agent)
+> **Date:** 2026-11-30
+
+**Question:** яким каналом мод передає головному агентові нагадування про застаріле представлення ([C_SESS 3.1](./session_view.core.concept.md#C_SESS_03_01): «у безпечній точці»).
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — `context` відповіді наступного `tool.call` головного агента | Модель читає його після результату інструмента посеред ходу, людина не бачить; нового ходу немає ([01_04](./session_view.sp.md#SP_SESS_01_04)) |
+| B — Прихований контекст наступного запиту людини (`prompt.submit`) | Доходить лише на новому ході; довга робота без запитів людини — саме той випадок, коли нагадування потрібне |
+| C — Власний запит мода (`$.prompt.submit`) | Відкриває хід: дорого й схоже на вказівку |
+
+**Decision:** A.
+**Rationale:** нагадування потрібне, коли агент працює довго; A доходить саме посеред такої роботи й нічого не додає людині.
+**Rejected because:** B — запізнюється; C — окремий хід і авторитетний тон.
+
+## Changelog
+
+| Date | Change |
+|------|--------|
+| 2026-11-30 | Initial version: стан і вимір, інструмент `session_view` з операціями ведення, оповідач, нагадування, збереження; DEC_04–DEC_07 агента на фактах проб Q1–Q2 і типів хоста 2.1.331 |
+| 2026-11-30 | Рецензія раунду 1: вузол субагента з першої події (`turn.start` раніше за `agent.spawn`), без спарювання викликів; метрики субагента — у спробі запуску; план ведучого замінює план оповідача; план режиму планування з результату виклику; оповідач — точки перевірки, відкладена перевірка, нотатки й назви груп, вхід на диску; нагадування на кожному виклику; порядок змін стану |
+| 2026-11-30 | Рецензія раунду 2: один ланцюг змін для трьох файлів; затримка оповідача після збоїв і робота без відповіді; `turnSeen`; пункт `agent` — текст, межа, кінцевий стан, повторний запуск; метрики плану оповідача — у кошик «поза етапами» |
