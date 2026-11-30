@@ -3,7 +3,7 @@ skill: RunMap
 domain: build
 topics: [build, test, run, tsc, plugin-test, plugin-validate, fixtures]
 source: task_20261124_163414_visual-concept
-updated: 2026-11-27
+updated: 2026-11-30
 kind: procedural
 promotion: candidate
 written_against: 'Claude Code 2.1.332 (CLI і розширення VS Code OSS), typescript 5.6.3 через npx'
@@ -25,7 +25,7 @@ state: current
 
 | module | check | build | test | full | off | time |
 |--------|-------|-------|------|------|-----|------|
-| `mods/visual` | `npx -y -p typescript@5.6.3 tsc -p <tsconfig>` (тимчасовий, нижче) | — (хост вантажить `.ts`/`.tsx` сам) | `claude plugin test mods/visual` (усі `tests/*.test.ts`; фільтра немає) | `claude plugin validate mods/visual` + test + check | — | check 10 с; test ~8 с (96 тестів, 5 файлів; `layout.test.ts` ~2 с, з них випадкові потоки ~1,5 с; `tools.test.ts` ~0,3 с); validate 10 с — 2026-11-27 |
+| `mods/visual` | `npx -y -p typescript@5.6.3 tsc -p <tsconfig>` (тимчасовий, нижче) | — (хост вантажить `.ts`/`.tsx` сам) | `claude plugin test mods/visual` (усі `tests/*.test.ts`; фільтра немає) | `claude plugin validate mods/visual` + test + check | — | check 13 с; test 8–14 с на ненавантаженій машині (126 тестів, 11 файлів; найдовші — `layout.test.ts`, `pane.test.tsx`, `card.test.tsx`, `stream.test.ts`); validate 10 с — 2026-11-30 |
 
 ## Як
 
@@ -51,6 +51,7 @@ state: current
 - **Проби часу й мутацій поза тестами.** Модулі, скомпільовані `dump.sh` у CommonJS (`.dev_flow/cache/live-test/vis-layout/out/js/`), `require` з `node`-скрипта в робочій теці сесії: заміри `process.hrtime.bigint()` навколо `validate(parse(src), VOCAB_V1)` і `draw(tree)`, без `claude plugin test` (фільтра немає, а таймінг тестів містить запуск хоста). Знімок рецензії — та сама компіляція з тимчасовим `tsconfig` (`module: commonjs`, `outDir` у робочій теці).
 - **Модуль поза хостом.** `node --experimental-strip-types` відкидає параметри-властивості TypeScript (`parse.ts`), тож модулі мода запускати через `claude plugin test`, не через `node`.
 - **Вивід тестів у файл.** `claude plugin test` пише `console.log` тестів у stderr: `> файл 2>&1`, не `2>&1 > файл`.
+- **Навантаження машини.** Тести з таймаутом раннера 5 с (картка, панель, «stream equals batch at every split: probe flow») і з межею часу 1 с («reads that place nothing count too…») під load average > 5 на 4 ядрах падають, щоразу різні, а прогін триває 20–30 с замість 8–14 (фаза 13 PL_VIS, 2026-11-30). Перш ніж шукати регресію — `uptime`; якщо навантаження високе, порівняти з базою: `git archive HEAD mods/visual | tar -x -C <тека>` і `claude plugin test <тека>/mods/visual` одразу поруч, або заміряти ту саму роботу поза хостом (модулі в CommonJS, як «Проби часу» вище).
 - **Підвішений тест.** Прогін без кінця обриває лише таймаут виконавця (120 с); для пошуку зациклення — `timeout 30 claude plugin test <тимчасова тека>`.
 
 ## Check

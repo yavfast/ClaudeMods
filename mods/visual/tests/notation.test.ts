@@ -4,11 +4,13 @@
 
 import { expect, test } from 'claude-code/testing'
 import { fenceLine, prepare } from '../hooks/notation/lex'
-import { MAX_NESTING, MAX_SOURCE_CHARS, MAX_EXPANDED_VALUES } from '../hooks/constants'
+import { MAX_NESTING, MAX_REPORTED, MAX_SOURCE_CHARS, MAX_EXPANDED_VALUES } from '../hooks/constants'
+import { draw } from '../hooks/draw/draw'
 import { parse, type Expr } from '../hooks/notation/parse'
-import { EXPORT_TEXT, TOOL_TEXT_HEAD, TOOL_TEXT_TAIL, toolText } from '../hooks/notation/tooltext'
+import { EXPORT_TEXT, TOOL_TEXT_BUDGET, TOOL_TEXT_HEAD, TOOL_TEXT_TAIL, toolText } from '../hooks/notation/tooltext'
 import { validate, type TreeNode, type Validated, type Value } from '../hooks/notation/validate'
-import { makeVocabulary, V1_ROWS, VOCAB_V1 } from '../hooks/notation/vocab'
+import { makeVocabulary, V1_ROWS, VOCAB_V1, type VocabRow } from '../hooks/notation/vocab'
+import { sections } from '../hooks/result'
 import { CASES, LIBRARY_ROWS, type OpenUiError } from './fixtures/openui'
 import { PROBE } from './fixtures/probe'
 
@@ -208,7 +210,9 @@ test('past the node limit the first nodes stay', () => {
   const result = run(`root = Flow([${names}], [["n0", "n150"], ["n0", "n1"]])`)
   expect((child(result.tree, 'nodes') as TreeNode[]).length).toBe(150)
   expect(summary(child(result.tree, 'edges'))).toEqual([{ type: 'Edge', props: { from: 'n0', to: 'n1', style: 'solid' } }])
-  expect(codes(result)).toEqual(['limit-exceeded:warning'])
+  expect(codes(result)).toEqual(['over-budget:warning', 'limit-exceeded:warning'])
+  // The budget counts what is drawn: the nodes and edges left after the limit [SP_VIS_02_05].
+  expect(result.problems[0]!.message).toBe('9 nodes and 12 edges read well; this Flow has 150 nodes and 1 edge')
 })
 
 /** Deepest nesting of lists and component nodes in a value (a node or a list is one level, as in §02_04). */
@@ -260,7 +264,8 @@ test('reads that place nothing count too, and a copied component costs its reads
     [doubling(`Column([${items(5_000, '1')}])`, deep), ['limit-exceeded:warning', 'limit-exceeded:warning']],
     [doubling(`X${'a'.repeat(400)}()`), ['unknown-component:error', 'limit-exceeded:warning']],
     // 10 000 distinct participants: a membership scan per item made each copy quadratic (2.7 s in all).
-    [doubling(`Sequence([${Array.from({ length: 10_000 }, (_, i) => `"${i.toString(36)}"`).join(',')}], [])`), ['limit-exceeded:warning']],
+    // Its copies, cut by MAX_EXPANDED_VALUES at different lengths, give one over-budget: one per call.
+    [doubling(`Sequence([${Array.from({ length: 10_000 }, (_, i) => `"${i.toString(36)}"`).join(',')}], [])`), ['over-budget:warning', 'limit-exceeded:warning']],
   ]
   for (const [source, expected] of cases) {
     expect(source.length).toBeLessThanOrEqual(MAX_SOURCE_CHARS)
@@ -384,24 +389,83 @@ test('a fence line is decided in one pass, as the reference regex decides it [SP
   }
 })
 
+/** Probe descriptions past the complexity budget (C_VIS_DEC_12): `arch` has 11 nodes in groups and 14 edges. */
+const PROBE_OVER_BUDGET: ReadonlySet<string> = new Set(['arch'])
+
 for (const [name, source] of Object.entries(PROBE)) {
-  test(`probe description ${name} validates with no problems`, () => {
+  test(`probe description ${name} validates with no problems${PROBE_OVER_BUDGET.has(name) ? ' but its over-budget' : ''}`, () => {
     const result = run(source)
     expect(result.tree).not.toBeNull()
-    expect(result.problems).toEqual([])
+    expect(result.problems.map(p => p.code)).toEqual(PROBE_OVER_BUDGET.has(name) ? ['over-budget'] : [])
   })
 }
+
+/** Node ids `n0…n<k-1>` as a notation list. */
+function nodeList(k: number, prefix = 'n'): string {
+  return JSON.stringify(Array.from({ length: k }, (_, i) => `${prefix}${i}`))
+}
+
+/** `count` edge shorthands among the nodes `n0…n<k-1>`, none a loop: a ring, then each node to the one after next. */
+function edgeList(count: number, k: number): string {
+  return JSON.stringify(Array.from({ length: count }, (_, i) => [`n${i % k}`, `n${(i + 1 + Math.floor(i / k)) % k}`]))
+}
+
+/** Vocabulary v1 with no budget: what the picture would be without it. */
+const NO_BUDGET = makeVocabulary('1', V1_ROWS.map(([name, cls, signature, description]): VocabRow => [name, cls, signature, description]))
+
+const SPLIT_HINT = 'split it into an overview and a detail: two show calls, or a Card with two diagrams'
+
+test('a diagram at its budget has no over-budget; past it, one per component with the exact message and the split hint, the picture unchanged [SP_VIS_05_01] [C_VIS_DEC_12]', () => {
+  for (const source of [
+    `root = Flow(${nodeList(9)}, ${edgeList(12, 9)})`,
+    // A group with no member is not drawn, so it does not lower the budget to maxGrouped.
+    `root = Flow(${nodeList(9)}, ${edgeList(12, 9)}, null, [Group("G", [])])`,
+    'root = Sequence(["a", "b", "c", "d", "e"], [["a", "e", "hi"]])',
+    `root = Card("T", [f, g])\nf = Flow(${nodeList(8)}, ${edgeList(12, 8)})\ng = Flow(${nodeList(8, 'm')}, [])`,
+  ]) expect(run(source).problems).toEqual([])
+  const cases: [string, string, string[]][] = [
+    [`root = Flow(${nodeList(10)}, ${edgeList(1, 10)})`, '9 nodes and 12 edges read well; this Flow has 10 nodes and 1 edge', ['over-budget']],
+    [`root = Flow(${nodeList(9)}, ${edgeList(12, 9)}, null, [Group("G", ["n0"])])`,
+      '8 nodes with groups and 12 edges read well; this Flow has 9 nodes and 12 edges', ['over-budget']],
+    [`root = Flow(${nodeList(9)}, ${edgeList(12, 9).slice(0, -1)}, ["n0", "x"]])`,
+      '9 nodes and 12 edges read well; this Flow has 10 nodes and 13 edges', ['over-budget', 'implicit-node']],
+    ['root = Sequence(["a", "b", "c", "d", "e", "f"], [["a", "f", "hi"]])', '5 participants read well; this Sequence has 6 participants', ['over-budget']],
+  ]
+  for (const [source, message, problemCodes] of cases) {
+    const result = run(source)
+    expect(result.problems.map(p => p.code)).toEqual(problemCodes)
+    expect(result.problems[0]).toEqual({ source: 'validator', code: 'over-budget', severity: 'warning', statement: 'root',
+      component: source.includes('Sequence') ? 'Sequence' : 'Flow', path: null, message, hint: SPLIT_HINT })
+    expect(draw(result.tree!).svg).toBe(draw(validate(parse(source), NO_BUDGET).tree!).svg)
+  }
+})
+
+test('over-budget comes before the other warnings, so the result never hides it; a streaming result has none [SP_VIS_05_01]', () => {
+  const source = `root = Flow([], ${JSON.stringify(Array.from({ length: 24 }, (_, i) => [`n${i}`, `n${i + 1}`]))})`
+  const result = run(source)
+  expect(result.problems.map(p => p.code)).toEqual(['over-budget', ...Array<string>(25).fill('implicit-node')])
+  expect(result.problems[0]!.message).toBe('9 nodes and 12 edges read well; this Flow has 25 nodes and 24 edges')
+  const lines = sections(result.problems)
+  expect(lines[0]).toBe('warnings (26):')
+  expect(lines[1]).toStartWith('- over-budget')
+  expect(lines[lines.length - 1]).toBe(`- … and ${26 - MAX_REPORTED} more`)
+  expect(validate(parse(source), VOCAB_V1, { streaming: true }).problems.map(p => p.code)).not.toContain('over-budget')
+})
 
 test('TOOL_TEXT is the same bytes for the same vocabulary and follows §02_06', () => {
   const text = toolText(VOCAB_V1)
   expect(toolText(makeVocabulary('1', V1_ROWS))).toBe(text)
   expect(text).toStartWith("Show a picture in the chat under this call (`target: chat`, the default) or on the mod's pane (`target: pane`: the pane opens and the chat keeps one line), and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw only when the person asks")
   expect(text.startsWith(`${TOOL_TEXT_HEAD}\n- Card(title, children, note?) — framed block with a title; usual root\n`)).toBe(true)
-  expect(text).toEndWith(`\n${TOOL_TEXT_TAIL}`)
+  expect(text).toEndWith(`\n${TOOL_TEXT_BUDGET}\n${TOOL_TEXT_TAIL}`)
   const lines = text.split('\n')
-  expect(lines).toHaveLength(3 + V1_ROWS.length + 1)
+  expect(lines).toHaveLength(3 + V1_ROWS.length + 2)
   expect(lines).toContain('- Text(text, tone?: normal|muted|strong|warn) — a paragraph')
-  expect(lines).toContain('- Flow(nodes, edges, direction?: right|down, groups?) — graph: steps, architecture, dependencies; the mod lays it out')
+  expect(lines.filter(line => line.includes('; readable up to '))).toEqual([
+    '- Flow(nodes, edges, direction?: right|down, groups?) — graph: steps, architecture, dependencies; the mod lays it out; readable up to 9 nodes (8 with groups) and 12 edges',
+    '- Sequence(participants, messages) — message exchange over time; readable up to 5 participants',
+  ])
+  expect(toolText(NO_BUDGET)).toBe(text.replace(/; readable up to [^\n]*/g, '').replace(`\n${TOOL_TEXT_BUDGET}`, ''))
   expect(EXPORT_TEXT).toStartWith('Write a picture to an SVG file in the project, for documents.')
 })
 

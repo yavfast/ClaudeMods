@@ -13,7 +13,7 @@ import {
 } from '../constants'
 import { clip, isFatal, type VisError } from '../errors'
 import type { Expr, Program, Statement } from './parse'
-import { defaultsOf, signatureOf, type ComponentSpec, type TypeSpec, type Vocabulary } from './vocab'
+import { defaultsOf, signatureOf, type BudgetCount, type ComponentSpec, type TypeSpec, type Vocabulary } from './vocab'
 
 /** [SP_VIS_01_05] A value in the tree. */
 export type Value = string | number | boolean | null | Value[] | TreeNode
@@ -164,11 +164,23 @@ export function validate(program: Program, vocab: Vocabulary, options: ValidateO
   }
   return {
     tree: typeof root === 'string' ? null : root,
-    problems,
+    problems: budgetFirst(problems),
     entry,
     unresolved: [...unresolved.keys()],
     orphans,
   }
+}
+
+/**
+ * [SP_VIS_02_05] Each `over-budget` before the other warnings of the description (between themselves in
+ * component order), so MAX_REPORTED of the result never hides it; the rest keep their order.
+ */
+function budgetFirst(problems: VisError[]): VisError[] {
+  const budget = problems.filter(p => p.code === 'over-budget')
+  if (budget.length === 0) return problems
+  const rest = problems.filter(p => p.code !== 'over-budget')
+  const at = rest.findIndex(p => p.severity === 'warning')
+  return at < 0 ? [...rest, ...budget] : [...rest.slice(0, at), ...budget, ...rest.slice(at)]
 }
 
 /** The fallback entry: the first statement calling a non-part component that no other statement references. */
@@ -411,8 +423,19 @@ function validateCall(
   return componentChecks(ctx, node, spec)
 }
 
-/** [SP_VIS_02_05] The checks of one component past its arguments: shorthands, implicit nodes, repeats, limits, `empty`. */
+/**
+ * [SP_VIS_02_05] The checks of one component past its arguments: shorthands, implicit nodes, repeats,
+ * limits, `empty`; then its complexity budget on what is left to draw.
+ */
 function componentChecks(ctx: Ctx, node: TreeNode, spec: ComponentSpec): TreeNode {
+  const checked = ownChecks(ctx, node, spec)
+  // The checks return a new node for Flow and Sequence: the origin of its problems is the call of `node`.
+  budgetCheck(ctx, checked, spec, originOf(ctx, node))
+  return checked
+}
+
+/** [SP_VIS_02_05] The checks of one component by its name. */
+function ownChecks(ctx: Ctx, node: TreeNode, spec: ComponentSpec): TreeNode {
   switch (spec.name) {
     case 'Flow':
       return flowChecks(ctx, node, spec)
@@ -580,6 +603,40 @@ function sequenceChecks(ctx: Ctx, seq: TreeNode, spec: ComponentSpec): TreeNode 
   }
   if (participants.length === 0) warn(ctx, 'empty', seq, spec, '/messages', 'Sequence has no participants and no messages')
   return { ...seq, args: { ...seq.args, participants, messages } }
+}
+
+/** [SP_VIS_02_05] The hint of `over-budget`: the advice to split. */
+const OVER_BUDGET_HINT = 'split it into an overview and a detail: two show calls, or a Card with two diagrams'
+
+/** [SP_VIS_02_05] A count of one element, for `this Flow has 1 node`. */
+const ONE: Readonly<Record<BudgetCount, string>> = { nodes: 'node', edges: 'edge', participants: 'participant' }
+
+/**
+ * [SP_VIS_02_05] Complexity budget (C_VIS_DEC_12): the elements of a checked component as drawing gets
+ * them — Flow nodes with the implicit ones, without dropped ones and repeats, after `limit-exceeded`;
+ * Flow edges after drops; Sequence participants with the implicit ones (a count is named as its
+ * component's argument). `maxGrouped` applies when a group with a member is left: drawing leaves out a
+ * group with none. Past any rule, one `over-budget` per component naming every rule in budget order;
+ * nothing is removed. None in the streaming mode, whose problems are not shown.
+ */
+function budgetCheck(ctx: Ctx, node: TreeNode, spec: ComponentSpec, origin: object): void {
+  if (ctx.streaming || spec.budget.length === 0) return
+  const grouped = listOf(node.args.groups).some(g => listOf((g as TreeNode).args.members).length > 0)
+  const limits: string[] = []
+  const counts: string[] = []
+  let over = false
+  for (const rule of spec.budget) {
+    const withGroups = rule.counts === 'nodes' && grouped && rule.maxGrouped !== null
+    const limit = withGroups ? rule.maxGrouped! : rule.max
+    const n = listOf(node.args[rule.counts]).length
+    if (n > limit) over = true
+    limits.push(withGroups ? `${limit} nodes with groups` : `${limit} ${rule.counts}`)
+    counts.push(`${n} ${n === 1 ? ONE[rule.counts] : rule.counts}`)
+  }
+  if (!over) return
+  // One key per call: copies of a statement cut by MAX_EXPANDED_VALUES count differently, and the first one tells.
+  report(ctx, origin, validatorError('over-budget', 'warning', node.statement, spec.name, null,
+    `${limits.join(' and ')} read well; this ${spec.name} has ${counts.join(' and ')}`, OVER_BUDGET_HINT), 'over-budget')
 }
 
 /** Tree: past MAX_TREE_ITEMS items the first ones in description order (depth first) stay. */

@@ -16,7 +16,7 @@ export type VisError = {
   path: string | null
   /** One phrase, ≤ MAX_MESSAGE characters. */
   message: string
-  /** Short component signature or the available names, ≤ MAX_MESSAGE characters. */
+  /** Short component signature or the available names, or for `over-budget` the advice to split; ≤ MAX_MESSAGE characters. */
   hint: string | null
 }
 

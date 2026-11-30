@@ -1,11 +1,11 @@
 # Мод графічного показу — Implementation Plan: фаза 13 — Бюджет складності діаграм
 
 > **Code:** PL_VIS (дочірній файл набору)
-> **Status:** draft
+> **Status:** completed
 > **Updated:** 2026-11-30
 > **Umbrella:** [PL_VIS](./visual.plan.md)
 
-### Phase 13 — Бюджет складності діаграм (`hooks/notation/`) [TODO]  {#PL_VIS_P13}
+### Phase 13 — Бюджет складності діаграм (`hooks/notation/`) [DONE]  {#PL_VIS_P13}
 
 **Depends on:** [Phase 12](./visual.p12.plan.md#PL_VIS_P12)
 **Implements:** [SP_VIS_01_06](./visual.notation.sp.md#SP_VIS_01_06) (поле `budget`, BudgetRule), [SP_VIS_01_07](./visual.notation.sp.md#SP_VIS_01_07) (бюджет v1), [SP_VIS_02_05](./visual.notation.sp.md#SP_VIS_02_05) (попередження `over-budget`), [SP_VIS_02_06](./visual.notation.sp.md#SP_VIS_02_06) (суфікс рядка компонента й рядок про поділ у TOOL_TEXT), [SP_VIS_03_02](./visual.sp.md#SP_VIS_03_02)
@@ -14,7 +14,7 @@
 Мета фази ([C_VIS_DEC_12](./visual.concept.md#C_VIS_DEC_12), аналіз [diagram-design](./ext_adoption/diagram-design.md) H1): агент знає, скільки елементів витримує читабельна діаграма, і ділить більшу на огляд і деталь; понад бюджет — попередження в тому самому ході, малюнок той самий.
 
 What to do:
-- `hooks/notation/vocab.ts`: тип BudgetRule, поле `budget` компонента, бюджет v1 для `Flow` і `Sequence` за §01_07; інваріанти словника (бюджет лише класу `diagram`, `counts` свого компонента не більше одного разу, `maxGrouped` ≤ `max`, `max` менший за межу елементів §01_11, де вона є) — у тесті словника.
+- `hooks/notation/vocab.ts`: тип BudgetRule, поле `budget` компонента, бюджет v1 для `Flow` і `Sequence` за §01_07; інваріанти словника (бюджет лише класу `diagram`, `counts` свого компонента не більше одного разу, `maxGrouped` ≤ `max`, `max` менший за межу елементів §01_11, де вона є) — у `makeVocabulary`: порушення кидає під час завантаження мода, як решта інваріантів §01_06; кожен випадок перевірено одноразовою перевіркою фази (постійного тесту немає: жодна причина зберігання dev-flow — `spec`, `complex`, `regression`, `rule` — не підходить).
 - `hooks/notation/tooltext.ts`: суфікс `; readable up to …` за §02_06 і рядок про поділ після переліку компонентів, коли бюджет має хоч один компонент.
 - `hooks/notation/validate.ts`: після перевірки компонента з `budget` — лічильники за §02_05 (неявні вузли й учасники рахуються, вилучені й повтори — ні, після відкидання `limit-exceeded`), одне `over-budget` на компонент з `message` і `hint` точно за §02_05, перед іншими попередженнями опису; у потоковому режимі — ні.
 - `hooks/errors.ts`: коментар поля `hint` VisError — і порада поділу для `over-budget` (§01_02).
@@ -37,3 +37,4 @@ Risks: TOOL_TEXT змінюється — кеш промпту хоста пе�
 | Date | Change |
 |------|--------|
 | 2026-11-30 | Створено: фаза 13 — бюджет складності діаграм ([C_VIS_DEC_12](./visual.concept.md#C_VIS_DEC_12), аналіз [diagram-design](./ext_adoption/diagram-design.md) H1); рецензія раунд 1 — точний текст `message`, порядок попереджень, коментар `hint` |
+| 2026-11-30 | [IN PROGRESS] → [DONE]: бюджет у словнику, суфікс і рядок поділу в TOOL_TEXT, `over-budget` у перевірці; інваріанти словника — у `makeVocabulary` (одноразова перевірка, без постійного тесту); рецензія раунд 1 — WARNINGS (0 `must`), усе виправлено, доповнення §05_01 — беклог «Поділ парасольки SP_VIS»; живий прогін §05_03 (VS Code і свіжі сесії stream-json): архітектуру агент ділить одразу, потік у межах — без попередження, картка понад бюджет — «0 errors, 1 warning»; розробник: числа — «Підтвердити (Recommended)» |

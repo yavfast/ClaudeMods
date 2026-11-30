@@ -74,7 +74,7 @@ test('a show call opens a stream; input redraws at most every REDRAW_MIN_MS, a s
   expect([entry.tooLarge, entry.picture]).toEqual([true, picture])
 })
 
-test('a 15-node scheme grows on the card while it is written and ends as the batch picture, with no problems [SP_VIS_05_03]', () => {
+test('a 15-node scheme grows on the card while it is written and ends as the batch picture, with no errors and only its over-budget [SP_VIS_05_03]', () => {
   const steps = Array.from({ length: 15 }, (_, i) => `"step ${i}"`)
   const source = [
     'root = Card("Pipeline", [intro, flow, outro])',
@@ -98,7 +98,7 @@ test('a 15-node scheme grows on the card while it is written and ends as the bat
     if (svg !== undefined && svg !== pictures[pictures.length - 1]) pictures.push(svg)
   }
   const batch = validate(parse(source), VOCAB_V1)
-  expect(batch.problems).toEqual([])
+  expect(batch.problems.map(p => p.code)).toEqual(['over-budget'])
   expect(pictures.length).toBeGreaterThan(3)
   expect(pictures[pictures.length - 1]).toBe(draw(batch.tree!).svg)
 })

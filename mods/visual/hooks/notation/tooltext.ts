@@ -1,7 +1,7 @@
 // [SP_VIS_02_06] TOOL_TEXT: the description of the tool `show`, deterministic from the vocabulary;
 // EXPORT_TEXT: the description of the tool `export`, word for word.
 
-import { signatureOf, type Vocabulary } from './vocab'
+import { signatureOf, type ComponentSpec, type Vocabulary } from './vocab'
 
 /** [SP_VIS_02_06] The opening lines of TOOL_TEXT, before the component lines. */
 export const TOOL_TEXT_HEAD = [
@@ -9,6 +9,10 @@ export const TOOL_TEXT_HEAD = [
   'Notation: one statement per line, `name = Component(arg, ...)`; arguments are positional in the order shown; `?` marks optional (pass null to skip one); `: a|b` lists the allowed values; strings in double quotes with JSON escapes; numbers; lists [a, b]; a lowercase name refers to another statement and may be defined later; the entry is `root = ...`. No expressions, objects, `$` or `@`. Every statement must be reachable from root.',
   'Components:',
 ].join('\n')
+
+/** [SP_VIS_02_06] The line after the component lines when a component has a budget (C_VIS_DEC_12). */
+export const TOOL_TEXT_BUDGET =
+  'A diagram bigger than its readable size is drawn anyway, with an `over-budget` warning: split it into an overview and a detail (two show calls, or a Card with two diagrams).'
 
 /** [SP_VIS_02_06] The closing line of TOOL_TEXT, after the component lines. */
 export const TOOL_TEXT_TAIL =
@@ -20,9 +24,21 @@ export const EXPORT_TEXT =
 
 /**
  * [SP_VIS_02_06] TOOL_TEXT of a vocabulary: one line `- Name(arg, opt?, en?: a|b) — description` per
- * component in table order; the same bytes for the same vocabulary.
+ * component in table order, with `; readable up to …` for a component with a budget, then
+ * TOOL_TEXT_BUDGET when one has it; the same bytes for the same vocabulary.
  */
 export function toolText(vocab: Vocabulary): string {
-  const lines = vocab.components.map(spec => `- ${signatureOf(spec)} — ${spec.description}`)
-  return [TOOL_TEXT_HEAD, ...lines, TOOL_TEXT_TAIL].join('\n')
+  const lines = vocab.components.map(spec => `- ${signatureOf(spec)} — ${spec.description}${budgetSuffix(spec)}`)
+  const budget = vocab.components.some(spec => spec.budget.length > 0) ? [TOOL_TEXT_BUDGET] : []
+  return [TOOL_TEXT_HEAD, ...lines, ...budget, TOOL_TEXT_TAIL].join('\n')
+}
+
+/**
+ * [SP_VIS_02_06] `; readable up to <rule> [and <rule>]` in budget order, a rule being `<max> <counts>`
+ * or `<max> <counts> (<maxGrouped> with groups)`; empty without a budget.
+ */
+function budgetSuffix(spec: ComponentSpec): string {
+  if (spec.budget.length === 0) return ''
+  const rules = spec.budget.map(r => (r.maxGrouped === null ? `${r.max} ${r.counts}` : `${r.max} ${r.counts} (${r.maxGrouped} with groups)`))
+  return `; readable up to ${rules.join(' and ')}`
 }

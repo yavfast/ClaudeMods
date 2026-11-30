@@ -1,7 +1,7 @@
 // [SP_VIS_01_06] VocabularyModel: ComponentSpec, ArgSpec, TypeSpec; [SP_VIS_01_07] Vocabulary v1.
 // The vocabulary is the one source of TOOL_TEXT (§02_06), validation (§02_05), error hints and drawing.
 
-import { VOCAB_VERSION } from '../constants'
+import { MAX_FLOW_EDGES, MAX_FLOW_NODES, VOCAB_VERSION } from '../constants'
 
 /** [SP_VIS_01_06] Type of an argument. */
 export type TypeSpec =
@@ -35,6 +35,25 @@ export type ArgSpec = {
 
 export type ComponentClass = 'layout' | 'data' | 'diagram' | 'chart' | 'ready' | 'control' | 'part'
 
+/** [SP_VIS_01_06] What a budget rule counts: nodes or edges of a Flow, participants of a Sequence. */
+export type BudgetCount = 'nodes' | 'edges' | 'participants'
+
+/**
+ * [SP_VIS_01_06] One rule of a complexity budget (C_VIS_DEC_12): advice, never a limit. `maxGrouped`
+ * (only `nodes`) applies when the Flow keeps a group with a member (§02_05).
+ */
+export type BudgetRule = {
+  counts: BudgetCount
+  max: number
+  maxGrouped: number | null
+}
+
+/** [SP_VIS_01_06] The component each count belongs to. */
+const BUDGET_OWNER: Readonly<Record<BudgetCount, string>> = { nodes: 'Flow', edges: 'Flow', participants: 'Sequence' }
+
+/** [SP_VIS_01_06] The element limit of §01_11 a budget stays under, where the list has one. */
+const BUDGET_CEILING: Readonly<Partial<Record<BudgetCount, number>>> = { nodes: MAX_FLOW_NODES, edges: MAX_FLOW_EDGES }
+
 /** [SP_VIS_01_06] One component of the vocabulary. */
 export type ComponentSpec = {
   name: string
@@ -43,6 +62,8 @@ export type ComponentSpec = {
   args: readonly ArgSpec[]
   /** For the agent in TOOL_TEXT: ≤ 90 characters of English, one line. */
   description: string
+  /** Complexity budget, only for the class `diagram`; empty when the component has none. */
+  budget: readonly BudgetRule[]
 }
 
 /** A vocabulary: its components in table order and by name. */
@@ -52,8 +73,8 @@ export type Vocabulary = {
   byName: ReadonlyMap<string, ComponentSpec>
 }
 
-/** One row of a vocabulary table: name, class, signature with types, description. */
-export type VocabRow = readonly [name: string, cls: ComponentClass, signature: string, description: string]
+/** One row of a vocabulary table: name, class, signature with types, description, budget (none when absent). */
+export type VocabRow = readonly [name: string, cls: ComponentClass, signature: string, description: string, budget?: readonly BudgetRule[]]
 
 /** Call forms OpenUI reserves (`Query`, `Mutation`, `Action`): no component takes them, the parser reads them as outside the subset. */
 export const RESERVED_CALLS: readonly string[] = ['Query', 'Mutation', 'Action']
@@ -64,7 +85,9 @@ const COMPONENT_NAME = /^[A-Z][a-zA-Z0-9_]*$/
 
 /**
  * [SP_VIS_01_07] Vocabulary v1. Signature: `?` optional, `= x` default, `slots<T>` a positional list; the
- * description column is TOOL_TEXT word for word.
+ * description column is TOOL_TEXT word for word. Budget v1: the starting numbers of diagram-design's
+ * layout-budget.md (C_VIS_DEC_12), confirmed or changed by the live run of PL_VIS_P13; a change of the
+ * numbers keeps VOCAB_VERSION.
  */
 export const V1_ROWS: readonly VocabRow[] = [
   ['Card', 'layout', 'title: string, children: list<block>, note?: string', 'framed block with a title; usual root'],
@@ -75,11 +98,13 @@ export const V1_ROWS: readonly VocabRow[] = [
   ['Metric', 'data', 'label: string, value: string | number, delta?: string | number, unit?: string', 'one big number'],
   ['Progress', 'data', 'label: string, value: number, max?: number = 100', 'progress bar'],
   ['Code', 'data', 'source: string, language?: string', 'code block'],
-  ['Flow', 'diagram', 'nodes: list<string | comp<Node>>, edges: list<comp<Edge> | slots<string>>, direction?: enum(right|down) = right, groups?: list<comp<Group>>', 'graph: steps, architecture, dependencies; the mod lays it out'],
+  ['Flow', 'diagram', 'nodes: list<string | comp<Node>>, edges: list<comp<Edge> | slots<string>>, direction?: enum(right|down) = right, groups?: list<comp<Group>>', 'graph: steps, architecture, dependencies; the mod lays it out',
+    [{ counts: 'nodes', max: 9, maxGrouped: 8 }, { counts: 'edges', max: 12, maxGrouped: null }]],
   ['Node', 'part', 'id: string, label?: string, shape?: enum(box|round|diamond|cylinder|cloud) = box, tone?: enum(normal|active|done|muted|error) = normal', 'a Flow node; a plain string node is Node(id)'],
   ['Edge', 'part', 'from: string, to: string, label?: string, style?: enum(solid|dashed) = solid', 'a Flow edge; shorthand ["a","b"] or ["a","b","label"]'],
   ['Group', 'part', 'label: string, members: list<string>', 'a frame around Flow nodes'],
-  ['Sequence', 'diagram', 'participants: list<string>, messages: list<comp<Msg> | slots<string>>', 'message exchange over time'],
+  ['Sequence', 'diagram', 'participants: list<string>, messages: list<comp<Msg> | slots<string>>', 'message exchange over time',
+    [{ counts: 'participants', max: 5, maxGrouped: null }]],
   ['Msg', 'part', 'from: string, to: string, text: string, kind?: enum(call|reply|note) = call', 'a Sequence message; shorthand ["a","b","text"]'],
   ['Tree', 'diagram', 'root: comp<Item>', 'hierarchy'],
   ['Item', 'part', 'label: string, children?: list<comp<Item>>, tone?: enum(normal|active|done|muted|error) = normal', 'a Tree item'],
@@ -103,11 +128,12 @@ export const VOCAB_V1: Vocabulary = makeVocabulary(VOCAB_VERSION, V1_ROWS)
  * vocabulary is code, not input.
  */
 export function makeVocabulary(version: string, rows: readonly VocabRow[]): Vocabulary {
-  const components = rows.map(([name, cls, signature, description]): ComponentSpec => ({
+  const components = rows.map(([name, cls, signature, description, budget]): ComponentSpec => ({
     name,
     class: cls,
     args: parseSignature(signature),
     description,
+    budget: budget ?? [],
   }))
   const byName = new Map<string, ComponentSpec>()
   for (const spec of components) {
@@ -118,6 +144,7 @@ export function makeVocabulary(version: string, rows: readonly VocabRow[]): Voca
       if (!ARG_NAME.test(arg.name)) throw new Error(`vocabulary: bad argument name ${spec.name}.${arg.name}`)
       if (!slotsOfScalars(arg.type)) throw new Error(`vocabulary: ${spec.name}.${arg.name} has slots of other than string or number`)
     }
+    checkBudget(spec)
     byName.set(spec.name, spec)
   }
   for (const spec of components) {
@@ -177,6 +204,29 @@ export function defaultsOf(spec: ComponentSpec): Record<string, Literal> {
   const out: Record<string, Literal> = {}
   for (const arg of spec.args) if (arg.default !== null) out[arg.name] = arg.default
   return out
+}
+
+/**
+ * [SP_VIS_01_06] The invariants of a budget: only the class `diagram`; each count once and of its own
+ * component; `max` an integer ≥ 1 under the element limit of §01_11 where the list has one;
+ * `maxGrouped` only for `nodes`, an integer from 1 to `max`.
+ */
+function checkBudget(spec: ComponentSpec): void {
+  if (spec.budget.length === 0) return
+  if (spec.class !== 'diagram') throw new Error(`vocabulary: budget of ${spec.name}, which is not a diagram`)
+  const seen = new Set<BudgetCount>()
+  for (const rule of spec.budget) {
+    const at = `vocabulary: budget ${spec.name}.${rule.counts}`
+    if (BUDGET_OWNER[rule.counts] !== spec.name) throw new Error(`${at} counts another component`)
+    if (seen.has(rule.counts)) throw new Error(`${at} twice`)
+    seen.add(rule.counts)
+    const ceiling = BUDGET_CEILING[rule.counts]
+    if (!Number.isInteger(rule.max) || rule.max < 1 || (ceiling !== undefined && rule.max >= ceiling)) throw new Error(`${at} max ${rule.max}`)
+    if (rule.maxGrouped === null) continue
+    if (rule.counts !== 'nodes' || !Number.isInteger(rule.maxGrouped) || rule.maxGrouped < 1 || rule.maxGrouped > rule.max) {
+      throw new Error(`${at} maxGrouped ${rule.maxGrouped}`)
+    }
+  }
 }
 
 /**

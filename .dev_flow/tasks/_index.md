@@ -30,6 +30,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261130_101053_vis-budget](task_20261130_101053_vis-budget.md) — `9e215f88` — `done` 2026-11-30 — Бюджет складності діаграм мода visual: фаза 13 PL_VIS — бюджет у словнику, TOOL_TEXT і перевірці (`over-budget`); живий прогін, числа підтверджено; PL_VIS completed
 - [task_20261130_083922_adopt-diagram-design](task_20261130_083922_adopt-diagram-design.md) — `9e215f88` — `done` 2026-11-30 — Аналіз запозичень з diagram-design і рекомендації: бюджет складності діаграм (C_VIS_DEC_12, SP_VIS, фаза 13 PL_VIS — TODO), C_SESS 3.3 (D1, M4), беклог M1–M3; поділ PL_VIS по фазах і C_SESS на набір
 - [task_20261124_163414_visual-concept](task_20261124_163414_visual-concept.md) — `a8d9cb89` — `done` 2026-11-29 — Мод графічного показу: концепт C_VIS, специфікація SP_VIS і план PL_VIS (`docs/visual.concept.md`, `docs/visual.sp.md`, `docs/visual.plan.md`)
 - [task_20261124_141842_render-probe](task_20261124_141842_render-probe.md) — `a8d9cb89` — `done` 2026-11-25 — Спайк: що моди можуть малювати в чаті VS Code і терміналу (`docs/render_surfaces.spike.md`, пастки хоста 93–99)
