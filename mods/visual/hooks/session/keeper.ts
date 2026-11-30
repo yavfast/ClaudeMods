@@ -6,7 +6,7 @@
 
 import { counted } from '../result'
 import { GOAL_MAX, MAX_ITEMS, MAX_NOTES, MAX_STAGES, MESSAGE_MAX, NOTE_MAX, TITLE_MAX } from './constants'
-import { metricOf } from './measure'
+import { addEvent, dropStages, metricOf } from './measure'
 import { charCount, cleanText, clipText, isStageId } from './text'
 import {
   type Attempt, lastAttemptOf as lastAttempt, type MeasureState, type Note, type Plan, runningStageOf as runningStage, type SessionState,
@@ -171,12 +171,24 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
       next.push({ ...before, earlierPlan: true, n: next.length + 1, rev })
     }
   }
-  // A narrator's plan (PL_SESS phase 4) is replaced whole; phase 4 adds closing its running attempt and moving
-  // its stages' metrics to the bucket "" (§02_02), with its test.
+  // [SP_SESS_02_02] The narrator's plan is replaced whole, even with a stage running (the keeper does not know the
+  // ids `e1…`): its running attempt closes as done, its stages' metrics go to the bucket "" with their records.
+  let measure: MeasureState | undefined
+  if (old && !keeperPlan) {
+    const running = runningStage(old)
+    const a = running ? lastAttempt(running) : undefined
+    if (running && a) {
+      a.endedAt = now
+      a.status = 'done'
+      stampAttempt(s.measure, running)
+    }
+    dropStages(s.measure, old.stages.map(st => st.id))
+    measure = s.measure
+  }
   view.plan = { rev, source: 'keeper', stages: next, replacedAt: old ? now : null }
   view.task = { title, goal, by: 'keeper', startedAt: view.task?.startedAt ?? s.measure.startedAt ?? now }
   view.planDraft = null
-  return { kind: 'ok', view, summary: `plan rev ${rev}: ${counted(stages.length, 'stage')} (${kept} kept from the earlier plan)` }
+  return { kind: 'ok', view, measure, summary: `plan rev ${rev}: ${counted(stages.length, 'stage')} (${kept} kept from the earlier plan)` }
 }
 
 // --- stage ---
@@ -228,17 +240,18 @@ function transition(plan: Plan, stage: Stage, action: string, now: Time, rev: nu
  * the start (`start`, `return`, `skip` from planned), its `time` — from start to end by the keeper's marks — set
  * when it ends.
  */
-function stampAttempt(m: MeasureState, stage: Stage): void {
+export function stampAttempt(m: MeasureState, stage: Stage): void {
   const a = lastAttempt(stage)
   if (!a) return
   const metric = metricOf(m, stage.id, a.n)
   if (a.endedAt !== null) metric.time = Math.max(0, a.endedAt - a.startedAt)
 }
 
-/** `b done`, `c running (attempt 2)`. */
-function stageWord(stage: Stage): string {
+/** `b done`, `c running (attempt 2)`; with `title`, the stage's title in quotes instead of its id (a narrator event). */
+function stageWord(stage: Stage, title = false): string {
   const a = lastAttempt(stage)
-  return stage.status === 'running' && a ? `${stage.id} running (attempt ${a.n})` : `${stage.id} ${stage.status}`
+  const name = title ? `"${stage.title}"` : stage.id
+  return stage.status === 'running' && a ? `${name} running (attempt ${a.n})` : `${name} ${stage.status}`
 }
 
 /** [SP_SESS_02_02] `stage`: change a stage's status ([SP_SESS_04_01]); `then` starts the next stage in the same call. */
@@ -271,6 +284,7 @@ export function opStage(input: OpInput, s: SessionState, now: Time): OpOutcome {
   if (failed) return failed
   stampAttempt(s.measure, stage)
   const words = [stageWord(stage)]
+  const told = [stageWord(stage, true)]
   if (note !== null) addNote(view, stage.id, lastAttempt(stage)?.n ?? null, note, now)
   if (hasThen) {
     const next = findStage(plan, thenRef)
@@ -280,7 +294,10 @@ export function opStage(input: OpInput, s: SessionState, now: Time): OpOutcome {
     if (thenFailed) return thenFailed
     stampAttempt(s.measure, next)
     words.push(stageWord(next))
+    told.push(stageWord(next, true))
   }
+  // [SP_SESS_02_04] «Події оповідача»: a stage boundary.
+  addEvent(view, `stage ${told.join('; ')}`, now)
   return { kind: 'ok', view, measure: s.measure, summary: `${words.join('; ')}${progressNote(plan)}`, boundary: true }
 }
 
@@ -340,9 +357,9 @@ export function opItem(input: OpInput, s: SessionState, now: Time): OpOutcome {
 
 // --- note ---
 
-/** Adds a keeper's note; the oldest goes past MAX_NOTES. */
-function addNote(view: ViewState, stageId: string | null, attempt: number | null, text: string, now: Time): Note {
-  const note: Note = { id: `n${view.nextSeq++}`, stageId, attempt, text, by: 'keeper', at: now, retold: null, retoldAt: null }
+/** [SP_SESS_01_06] Adds a note of the keeper (or the narrator's, [SP_SESS_02_04]); the oldest goes past MAX_NOTES. */
+export function addNote(view: ViewState, stageId: string | null, attempt: number | null, text: string, now: Time, by: Note['by'] = 'keeper'): Note {
+  const note: Note = { id: `n${view.nextSeq++}`, stageId, attempt, text, by, at: now, retold: null, retoldAt: null }
   view.notes.push(note)
   if (view.notes.length > MAX_NOTES) view.notes.splice(0, view.notes.length - MAX_NOTES)
   return note

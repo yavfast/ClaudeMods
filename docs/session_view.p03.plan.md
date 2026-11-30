@@ -1,7 +1,7 @@
 # Представлення сесії — Implementation Plan: фаза 3 — Карта проєкту й завдання, фокус
 
 > **Code:** PL_SESS (дочірній файл набору)
-> **Status:** draft
+> **Status:** completed
 > **Updated:** 2026-11-30
 > **Umbrella:** [PL_SESS](./session_view.plan.md)
 

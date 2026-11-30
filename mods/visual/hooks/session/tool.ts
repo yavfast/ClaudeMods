@@ -323,7 +323,7 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
   mem.snapshotDue = true
   if (measure) mem.takeMeasure(host, dir, measure)
   if (shared && turn !== null && mem.mainTurn === turn) shareTaken(turn, now)
-  if (out.kind === 'ok' && out.boundary) mem.lastBoundaryAt = now
+  if (out.kind === 'ok' && out.boundary) mem.narrator.lastBoundaryAt = now
   const head = out.kind === 'ok' ? `session_view: ${spec.op} ok — ${out.summary}` : `session_view: ${spec.op} unchanged — ${out.why}`
   // [SP_SESS_01_09] The first line, then the lines `warning: <text>`.
   const text = [head, ...(out.warnings ?? []).map(w => `warning: ${w}`)].join('\n')

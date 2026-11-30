@@ -205,6 +205,8 @@ export type FocusMark = {
   path: string | null
   kind: 'read' | 'change' | 'create' | 'named'
   stageId: StageId | null
+  /** The path of a search (`Grep`, `Glob`): it may be a folder, not a file read. */
+  search?: true
 }
 
 /** [SP_SESS_01_07] `sess/measure.json`. */

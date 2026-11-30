@@ -7,7 +7,10 @@
 // other change sees it half done, and a measurement has no refusal to roll back) — and says which files it
 // changed. Pure: the binding (register.tsx) owns the chain and the writes (state.ts).
 
-import { ACTIVITY_KEPT, DESCRIPTION_MAX, GAP_MIN_MS, MAX_ITEMS, MINUTES_KEPT, PLAN_DRAFT_MAX, TITLE_MAX } from './constants'
+import {
+  ACTIVITY_KEPT, DESCRIPTION_MAX, FIRST_PROMPT_MAX, GAP_MIN_MS, MAX_ITEMS, MINUTES_KEPT, NARRATOR_EVENTS, NOTE_MAX, PLAN_DRAFT_MAX,
+  TITLE_MAX,
+} from './constants'
 import { cleanText, clipText } from './text'
 import {
   type AgentId, type AgentNode, type AttemptMetric, type Item, lastAttemptOf, type MeasureState, noTokens, runningStageOf,
@@ -52,6 +55,61 @@ const BOTH: Changed = { view: true, measure: true }
 /** Two changes as one. */
 export function both(a: Changed, b: Changed): Changed {
   return { view: a.view || b.view, measure: a.measure || b.measure }
+}
+
+/** [SP_SESS_02_14] A project path's top-level folder (`.` for a file at the root): a group «from events» and a narrator event's folder. */
+export function topFolder(path: string): string {
+  return path.includes('/') ? path.slice(0, path.indexOf('/')) : '.'
+}
+
+/**
+ * [SP_SESS_02_04] «Події оповідача»: one line for the narrator, kept until a successful call took it; the oldest go
+ * past NARRATOR_EVENTS. A new event makes the work the narrator left unanswered count again: it clears
+ * `narration.unanswered`.
+ */
+export function addEvent(view: ViewState, text: string, now: Time): void {
+  const events = view.narration.events
+  events.push({ at: now, text: clipText(cleanText(text), NOTE_MAX) })
+  if (events.length > NARRATOR_EVENTS) events.splice(0, events.length - NARRATOR_EVENTS)
+  view.narration.unanswered = { plan: false, notes: [], groups: [] }
+}
+
+/** How a narrator event names a subagent: its type and its task's description. */
+function agentWords(node: AgentNode): string {
+  const type = node.type === '' ? 'subagent' : node.type
+  return node.description === '' ? type : `${type}: ${node.description}`
+}
+
+/**
+ * [SP_SESS_02_02] [SP_SESS_02_04] Stages that leave the plan without being kept (the narrator's plan replaced): the
+ * metrics of their attempts go to the bucket "" (the totals keep them, no stage owns them) and their records go;
+ * a subagent launched in one of them measures into the bucket "" from now on. A stage of a later plan with the
+ * same id starts from zero.
+ */
+export function dropStages(m: MeasureState, ids: readonly StageId[]): boolean {
+  let changed = false
+  for (const id of ids) {
+    const list = m.stages[id]
+    if (list) {
+      const bucket = metricOf(m, '', 1)
+      for (const a of list) {
+        addTokens(bucket.mainUsage, a.mainUsage)
+        addTokens(bucket.subUsage, a.subUsage)
+        bucket.mainTime += a.mainTime
+        bucket.subTime += a.subTime
+        bucket.tools += a.tools
+      }
+      delete m.stages[id]
+      changed = true
+    }
+    for (const node of m.agents) {
+      if (node.stageId !== id) continue
+      node.stageId = null
+      node.attempt = null
+      changed = true
+    }
+  }
+  return changed
 }
 
 /** The host's `TurnUsage` (or any value carrying its four fields). */
@@ -285,17 +343,26 @@ export function recountActivity(s: SessionState, mem: TurnMemory, now: Time): Ch
 
 // --- Reactions to the host's events ---
 
-/** [SP_SESS_02_03] `turn.start`: the turn is remembered; the node runs (a subagent's from a final status: run again). */
-export function onTurnStart(s: SessionState, mem: TurnMemory, agent: AgentId, turnId: string, now: Time): Changed {
+/**
+ * [SP_SESS_02_03] `turn.start`: the turn is remembered; the node runs (a subagent's from a final status: run
+ * again). The main agent's first turn gives the narrator its request (`narration.firstPrompt`, [SP_SESS_02_04]).
+ */
+export function onTurnStart(s: SessionState, mem: TurnMemory, agent: AgentId, turnId: string, now: Time, text = ''): Changed {
+  let first = NONE
   if (agent === MAIN) {
     mem.mainTurn = { turnId, startedAt: now, segmentAt: now }
     mem.turnSeen = true
     s.measure.turn = { turnId, split: 0 }
+    const prompt = clipText(cleanText(text), FIRST_PROMPT_MAX)
+    if (s.view.narration.firstPrompt === null && prompt !== '') {
+      s.view.narration.firstPrompt = prompt
+      first = { view: true, measure: false }
+    }
   } else {
     mem.agentTurns[agent] = turnId
   }
   const { node, changed } = anyNode(s, agent, now)
-  return both(both(changed, setStatus(s, node, 'running', now)), recountActivity(s, mem, now))
+  return both(both(both(first, changed), setStatus(s, node, 'running', now)), recountActivity(s, mem, now))
 }
 
 /**
@@ -320,7 +387,9 @@ export function onRequest(s: SessionState, agent: AgentId, usage: Tokens, now: T
 export function onTurnEnd(s: SessionState, mem: TurnMemory, agent: AgentId, turnId: string, durationMs: number, now: Time): Changed {
   const ms = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 0
   let rest = ms
+  let files = NONE
   if (agent === MAIN) {
+    if (mem.mainTurn !== null) files = turnFiles(s, mem.mainTurn.startedAt, now)
     const turn = s.measure.turn
     if (turn && turn.turnId === turnId) rest = Math.max(0, ms - turn.split)
     s.measure.turn = null
@@ -336,7 +405,31 @@ export function onTurnEnd(s: SessionState, mem: TurnMemory, agent: AgentId, turn
   if (agent === MAIN) bucket.mainTime += rest
   else bucket.subTime += ms
   const status = isFinal(node.status) ? NONE : setStatus(s, node, 'waiting', now)
-  return both(both(both(changed, MEASURE), status), recountActivity(s, mem, now))
+  return both(both(both(both(changed, MEASURE), status), recountActivity(s, mem, now)), files)
+}
+
+/**
+ * [SP_SESS_02_04] «Події оповідача» at the main agent's turn end: the files read and changed in the turn (by any
+ * agent; file tools only: a `Grep` or `Glob` path may be a folder), counted once each by their top-level folder,
+ * from the log of focus marks (`measure.recent`, at most FOCUS_RECENT marks); no line for a turn without files.
+ */
+function turnFiles(s: SessionState, since: Time, now: Time): Changed {
+  const folders = new Map<string, { read: Set<string>; changed: Set<string> }>()
+  for (const mark of s.measure.recent) {
+    if (mark.at < since || mark.path === null || mark.kind === 'named' || mark.search === true) continue
+    const dir = topFolder(mark.path)
+    let f = folders.get(dir)
+    if (!f) folders.set(dir, (f = { read: new Set(), changed: new Set() }))
+    ;(mark.kind === 'read' ? f.read : f.changed).add(mark.path)
+  }
+  if (folders.size === 0) return NONE
+  const parts = [...folders].map(([dir, f]) => {
+    const name = dir === '.' ? 'the project root' : `${dir}/`
+    const words = [f.read.size > 0 ? `read ${f.read.size}` : '', f.changed.size > 0 ? `changed ${f.changed.size}` : ''].filter(Boolean)
+    return `${name} ${words.join(', ')}`
+  })
+  addEvent(s.view, `files this turn: ${parts.join('; ')}`, now)
+  return { view: true, measure: false }
 }
 
 /** The fields of a tool call as the hook gets them: flat in the event ([SP_SESS_01_04]). */
@@ -377,8 +470,8 @@ function resultText(res: ToolAnswer): string {
 /**
  * [SP_SESS_02_03] After the main agent's call returned (RESULT_TOOLS): the plan of the host's plan mode
  * (`ExitPlanMode`: the approved plan is in the result, not the input, [SP_SESS_01_04]) while the keeper has
- * declared no plan, the item of a created task (`TaskCreate`), a closed task (`TaskUpdate`). A refused or failed
- * call changes nothing.
+ * declared no plan — new plan input, so a plan the narrator left unanswered is wanted again ([SP_SESS_02_04]) —,
+ * the item of a created task (`TaskCreate`), a closed task (`TaskUpdate`). A refused or failed call changes nothing.
  */
 export function onToolResult(s: SessionState, agent: AgentId, tool: string, input: ToolInput, res: ToolAnswer, now: Time): Changed {
   if (agent !== MAIN || res.deny !== undefined || res.isError) return NONE
@@ -386,6 +479,7 @@ export function onToolResult(s: SessionState, agent: AgentId, tool: string, inpu
     const plan = (res.result as { plan?: unknown } | null | undefined)?.plan
     if (typeof plan !== 'string' || plan.trim() === '' || s.view.plan?.source === 'keeper') return NONE
     s.view.planDraft = { text: clipText(plan, PLAN_DRAFT_MAX), at: now }
+    s.view.narration.unanswered.plan = false
     return { view: true, measure: false }
   }
   if (tool === 'TaskCreate') return createTask(s.view, input, resultText(res), now)
@@ -405,10 +499,11 @@ export function onSpawn(
   node.type = typeof e.subagentType === 'string' ? e.subagentType : ''
   node.description = clipText(cleanText(typeof e.description === 'string' ? e.description : ''), DESCRIPTION_MAX)
   node.background = typeof e.background === 'boolean' ? e.background : null
+  // [SP_SESS_02_04] «Події оповідача»: the launch with its task's description.
+  addEvent(s.view, `agent started (${agentWords(node)})`, now)
   const item = agentItem(s.view, agentId)
-  if (!item) return both(changed, MEASURE)
+  if (!item) return BOTH
   const text = node.description !== '' ? clipText(node.description, TITLE_MAX) : node.type !== '' ? clipText(node.type, TITLE_MAX) : 'subagent'
-  if (item.text === text) return both(changed, MEASURE)
   item.text = text
   return BOTH
 }
@@ -424,7 +519,10 @@ export function onReport(s: SessionState, e: { agentId: string; parentAgentId?: 
   if (typeof e.parentAgentId === 'string' && e.parentAgentId !== '') node.parent = e.parentAgentId
   // [SP_SESS_04_02] A node already final keeps its status: a later event changes nothing but its metrics.
   if (changed === NONE && isFinal(node.status)) return MEASURE
-  return both(both(changed, MEASURE), setStatus(s, node, status, now))
+  // [SP_SESS_02_04] «Події оповідача»: the report, once per node reaching its final status.
+  addEvent(s.view, `agent ${status} (${agentWords(node)})`, now)
+  setStatus(s, node, status, now)
+  return BOTH
 }
 
 /** [SP_SESS_DEC_05] The host's list is read at the main agent's turn end, and only while the page is open. */
@@ -526,8 +624,8 @@ function updateTask(view: ViewState, input: ToolInput, now: Time): Changed {
  * [SP_SESS_02_06] «Відновлення»: the state of a session read anew (a load of the module, a switch of session).
  * A pause of at least GAP_MIN_MS since the last write of the measurement is a `gap` (the interval open then
  * ends at `savedAt`); running nodes wait — their turns were lost with the module's memory. `measure.turn` stays:
- * a turn that goes on ends with its shares subtracted ([SP_SESS_DEC_19]). The dialogs, the request batch and the
- * narrator's check join this in their phases (PL_SESS phases 4, 9, 10).
+ * a turn that goes on ends with its shares subtracted ([SP_SESS_DEC_19]). The narrator's check follows the load
+ * (`loadSession` in register.tsx); the dialogs and the request batch join this in their phases (PL_SESS phases 9, 10).
  */
 export function recover(s: SessionState, mem: TurnMemory, now: Time): Changed {
   mem.mainTurn = null

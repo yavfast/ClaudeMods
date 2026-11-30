@@ -24,8 +24,16 @@ export const REMIND_EVERY_MS = 900_000
 export const NARRATOR_MIN_MS = 20_000
 /** How long the mod waits for the narrator's answer, ms. */
 export const NARRATOR_TIMEOUT_MS = 30_000
-/** Notes in one narrator call. */
-export const NARRATOR_BATCH = 20
+/**
+ * Notes in one narrator call: with a plan and notes, the largest answer stays within NARRATOR_MAX_TOKENS
+ * (spike: 46–102 output tokens per retold note, 285–661 for a plan with notes).
+ */
+export const NARRATOR_BATCH = 8
+/**
+ * Output tokens of one narrator answer (`maxTokens`; the host's default is 1024): NARRATOR_BATCH retellings and
+ * a plan with notes, and at ~100 tokens/s still within NARRATOR_TIMEOUT_MS.
+ */
+export const NARRATOR_MAX_TOKENS = 2500
 /** Characters of one note's retelling. */
 export const RETELL_MAX = 400
 /** Main-agent tool calls after which the narrator makes a plan from events. */

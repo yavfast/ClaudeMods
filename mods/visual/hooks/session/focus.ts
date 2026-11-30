@@ -7,7 +7,7 @@
 import { FOCUS_HOT_MS, FOCUS_RECENT, OUTSIDE_PATHS } from './constants'
 import { type OpInput, type OpOutcome, refused } from './keeper'
 import { type MapContext, type MapIndex, matchPath, type ObjectFrom, objectRev } from './map'
-import { activeStage, type Changed, MAIN, nodeOf, type ToolInput } from './measure'
+import { activeStage, type Changed, MAIN, nodeOf, type ToolInput, topFolder } from './measure'
 import { PROJECT_DIR } from './project'
 import { cleanText, clipText } from './text'
 import type { AgentId, FocusMark, MapLink, MapObject, MeasureState, Mode, ObjectFocus, ObjectId, SessionState, StageId, Time } from './types'
@@ -19,10 +19,10 @@ const MEASURE: Changed = { view: false, measure: true }
 export const FOCUS_OBJECTS_MAX = 10
 
 /** [SP_SESS_02_14] The tools whose call carries a path: the input field and the kind of the mark (`write`: create or change). */
-const PATH_FIELDS: Record<string, { field: string; kind: 'read' | 'change' | 'write' }> = {
+const PATH_FIELDS: Record<string, { field: string; kind: 'read' | 'change' | 'write'; search?: true }> = {
   Read: { field: 'file_path', kind: 'read' },
-  Grep: { field: 'path', kind: 'read' },
-  Glob: { field: 'path', kind: 'read' },
+  Grep: { field: 'path', kind: 'read', search: true },
+  Glob: { field: 'path', kind: 'read', search: true },
   Edit: { field: 'file_path', kind: 'change' },
   MultiEdit: { field: 'file_path', kind: 'change' },
   Write: { field: 'file_path', kind: 'write' },
@@ -122,14 +122,15 @@ export function onPath(s: SessionState, index: MapIndex | null, agent: AgentId, 
   const stage = stageOfAgent(s, agent)
   const objects = matchPath(index, path)
   const m = s.measure
+  const search = spec.search ? { search: true as const } : {}
   if (objects.size === 0) {
     touchOutside(m, path, kind, now)
-    logMark(m, { at: now, agent, objectId: null, path, kind, stageId: stage })
+    logMark(m, { at: now, agent, objectId: null, path, kind, stageId: stage, ...search })
     return MEASURE
   }
   for (const id of objects) {
     touch(m, id, agent, stage, kind, now)
-    logMark(m, { at: now, agent, objectId: id, path, kind, stageId: stage })
+    logMark(m, { at: now, agent, objectId: id, path, kind, stageId: stage, ...search })
     index.unmatched.delete(id)
   }
   return MEASURE
@@ -264,9 +265,18 @@ export function objectState(f: ObjectFocus | undefined, inPlan: boolean, active:
   return 'idle'
 }
 
+/** [SP_SESS_02_14] The page shows folders «from events» only with no map object at all. */
+export function fromEvents(index: MapIndex | null): boolean {
+  return index === null || index.objects.size === 0
+}
+
+/** [SP_SESS_02_04] [SP_SESS_02_14] The folders «from events» (with no map): the top-level folders of the paths «outside». */
+export function eventFolders(s: SessionState, index: MapIndex | null): string[] {
+  return fromEvents(index) ? [...new Set(Object.keys(s.measure.outside).map(topFolder))] : []
+}
+
 /** [SP_SESS_02_14] With no map: the paths «outside» grouped by their top-level folder as objects «from events». */
 function eventGroups(s: SessionState, active: StageId | null, working: boolean, now: Time): ObjectEntry[] {
-  const dirOf = (path: string) => (path.includes('/') ? path.slice(0, path.indexOf('/')) : '.')
   const groups = new Map<string, { reads: number; changes: number; hotAt: number; agents: Set<AgentId> }>()
   const group = (dir: string) => {
     let g = groups.get(dir)
@@ -274,13 +284,13 @@ function eventGroups(s: SessionState, active: StageId | null, working: boolean, 
     return g
   }
   for (const [path, o] of Object.entries(s.measure.outside)) {
-    const g = group(dirOf(path))
+    const g = group(topFolder(path))
     g.reads += o.reads
     g.changes += o.changes
   }
   for (const mark of s.measure.recent) {
     if (mark.objectId !== null || mark.path === null) continue
-    const g = groups.get(dirOf(mark.path))
+    const g = groups.get(topFolder(mark.path))
     if (!g) continue
     g.agents.add(mark.agent)
     if (mark.stageId === active) g.hotAt = Math.max(g.hotAt, mark.at)
@@ -304,7 +314,7 @@ function eventGroups(s: SessionState, active: StageId | null, working: boolean, 
 export function mapView(s: SessionState, index: MapIndex | null, mode: Mode, now: Time): MapView {
   const active = activeStage(s.view)?.id ?? null
   const working = mode === 'working'
-  if (index === null || index.objects.size === 0) return { objects: eventGroups(s, active, working, now), links: [], outside: [], fromEvents: true }
+  if (index === null || fromEvents(index)) return { objects: eventGroups(s, active, working, now), links: [], outside: [], fromEvents: true }
   const mentioned = mentions(s)
   // The newest mark of each object in the active stage: any mark of the stage makes it hot, not only the last one.
   const hotAt = new Map<ObjectId, number>()

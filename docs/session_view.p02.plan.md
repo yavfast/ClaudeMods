@@ -1,7 +1,7 @@
 # Представлення сесії — Implementation Plan: фаза 2 — Вимір і нагадування ведучому
 
 > **Code:** PL_SESS (дочірній файл набору)
-> **Status:** draft
+> **Status:** completed
 > **Updated:** 2026-11-30
 > **Umbrella:** [PL_SESS](./session_view.plan.md)
 

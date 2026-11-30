@@ -1,11 +1,11 @@
 # Представлення сесії — Implementation Plan: фаза 4 — Оповідач
 
 > **Code:** PL_SESS (дочірній файл набору)
-> **Status:** draft
+> **Status:** completed
 > **Updated:** 2026-11-30
 > **Umbrella:** [PL_SESS](./session_view.plan.md)
 
-### Phase 4 — Оповідач (`hooks/session/narrator.ts`) [TODO]  {#PL_SESS_P4}
+### Phase 4 — Оповідач (`hooks/session/narrator.ts`) [DONE]  {#PL_SESS_P4}
 
 **Depends on:** [Phase 2](./session_view.p02.plan.md#PL_SESS_P2), [Phase 3](./session_view.p03.plan.md#PL_SESS_P3) (групи тек «з подій» для назв)
 **Implements:**
@@ -41,9 +41,10 @@ What to do:
   - `unanswered`: робота без відповіді не рахується до нової події.
 - `hooks/session/measure.ts` і `keeper.ts`: рядки `narration.events` (межа етапу, запуск і звіт агента з описом, файли за теками верхнього рівня на `turn.complete` головного) і `narration.firstPrompt` з першого ходу.
 - `hooks/session/keeper.ts`: перший план ведучого замінює план оповідача цілком. Його спроба `running` закривається як `done`, метрики етапів переходять у кошик `""`.
-- `hooks/session/port.ts`:
-  - `complete(prompt, signal)` — `$.model.complete` з моделлю `sonnet`;
-  - `after(ms, fn)` — таймер.
+- `hooks/session/port.ts` — окремий порт `NarratorPort` (заглушки `SessionIO` тестів фаз 1–3 лишаються як є):
+  - `complete(prompt, timeoutMs)` — `$.model.complete` з моделлю `sonnet`; не кидає: відмова, тайм-аут чи виняток — `failed`;
+  - `after(ms, fn)` — таймер;
+  - `host` — файли, годинник і журнал для відповіді оповідача.
 
   Обидва йдуть через `$` хука `session.start`, а не через `$` хука, що запланував перевірку ([пункт 121](../.dev_flow/skills/claude-code/plugin-hooks-ui.md#p121)).
 - `hooks/register.tsx`: точки перевірки — після `plan`, `stage`, `note`, на `turn.complete` головного агента, коли `clients()` стає ≥ 1 (лічильник фази 2; живить його фаза 8), і з відкладеної перевірки.
@@ -77,3 +78,6 @@ Risks:
 | Date | Change |
 |------|--------|
 | 2026-11-30 | Створено: фаза 4 плану PL_SESS |
+| 2026-11-30 | Виконано. Відхилення від тексту фази: порт `NarratorPort` окремо від `SessionIO`; точка перевірки ще й після читання стану сесії (SP_SESS 02_06); тести — `tests/session.narrator.test.ts` (два постійні: розклад викликів і план з подій); решту рядків Verify перевірено разово |
+| 2026-11-30 | Рецензія раунд 1 (FAIL: 1 must, 4 should, 8 prefer) — виправлено: `maxTokens` виклику (`NARRATOR_MAX_TOKENS`, `NARRATOR_BATCH` 8), новіший `planDraft` з часу виклику, `unanswered.plan` після нового `planDraft`, план лише коли просили, межа етапу — робота лише без плану ведучого, рядок файлів ходу без `Grep`/`Glob`; третій постійний тест — відповідь на змінений під час виклику стан |
+| 2026-11-30 | Рецензія раунд 2 (WARNINGS: N1 should, N2–N3 prefer) — виправлено; раунд 3 confirm PASS; групи в одному виклику — до `NARRATOR_BATCH` |

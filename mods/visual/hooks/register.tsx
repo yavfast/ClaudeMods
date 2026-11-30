@@ -16,7 +16,8 @@ import {
   both, listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolResult, onTurnEnd, onTurnStart, RESULT_TOOLS,
   SESSION_TOOL_NAME, type ToolAnswer, tokensOf,
 } from './session/measure'
-import type { SessionIO } from './session/port'
+import { checkNarrator, NARRATED_OPS } from './session/narrator'
+import type { NarratorPort, SessionIO } from './session/port'
 import { markReminded, remindAnswer } from './session/remind'
 import { SessionMemory } from './session/state'
 import { internalText, runOp, SESSION_TOOL } from './session/tool'
@@ -32,11 +33,12 @@ import { EXPORT_TOOL, SHOW_TOOL } from './tools'
 // ([SP_VIS_02_17]), the page server's process and session check ([SP_VIS_02_15], [SP_VIS_02_18]), and the
 // ports bound to `$`. The logic lives in show.ts, export.ts, converters.ts, store.ts, streams.ts and places/
 // (rule STRUCT-02).
-// [PL_SESS_P1] [PL_SESS_P2] [PL_SESS_P3] [SP_SESS_01_03] The session view part, when `userConfig.sessionView` is
-// on: the tool `session_view` (registered at `session.start`, answered at `tool.call`), the loading of the
-// session's state and maps, the measurement (branches of the matcherless hooks `turn.start`, `turn.step`,
-// `turn.complete`; the hooks `agent.spawn`, `agent.report` and a matcherless `tool.call`, which also marks the
-// focus of a call's path and carries the reminder to the keeper); its logic lives in session/.
+// [PL_SESS_P1] [PL_SESS_P2] [PL_SESS_P3] [PL_SESS_P4] [SP_SESS_01_03] The session view part, when
+// `userConfig.sessionView` is on: the tool `session_view` (registered at `session.start`, answered at
+// `tool.call`), the loading of the session's state and maps, the measurement (branches of the matcherless hooks
+// `turn.start`, `turn.step`, `turn.complete`; the hooks `agent.spawn`, `agent.report` and a matcherless
+// `tool.call`, which also marks the focus of a call's path and carries the reminder to the keeper), the
+// narrator's check points and its port on `$` of `session.start`; its logic lives in session/.
 
 /** The module's memory: prepared session folders, installed programs, the write chains, the places' memory. */
 const prepared = new Set<string>()
@@ -47,6 +49,8 @@ const mem = new PlacesMemory()
 const sess = new SessionMemory()
 /** [SP_VIS_02_15] The places' port of `session.start`: the page server's loop lives on it (PageHost.loop). */
 let lifePlaces: PlacesIO | null = null
+/** [SP_SESS_02_04] The narrator's port of `session.start`: its calls and timer outlive the hook that asked (plugin-hooks 121). */
+let lifeNarrator: NarratorPort | null = null
 
 /** [SP_VIS_01_04] The host's file system and commands as the tools use them. */
 function hostIO($: EngineInterface): HostIO {
@@ -104,14 +108,45 @@ function sessionIO($: EngineInterface): SessionIO {
   }
 }
 
+/**
+ * [SP_SESS_02_04] The narrator's port: files, clock and debug log, one completion of sonnet (never rejects: a
+ * refusal, a timeout or a thrown call is `failed` with its reason) and a deferred action.
+ */
+function narratorPort($: EngineInterface): NarratorPort {
+  return {
+    host: hostIO($),
+    complete: async (prompt, timeoutMs, maxTokens) => {
+      try {
+        const r = await $.model.complete({ model: 'sonnet', prompt, timeoutMs, maxTokens })
+        return r.isAnswered ? { text: r.text } : { failed: r.reason }
+      } catch (err) {
+        return { failed: err instanceof Error ? err.message : String(err) }
+      }
+    },
+    after: (ms, fn) => {
+      $.clock.after(ms, fn)
+    },
+  }
+}
+
+/** [SP_SESS_02_04] A check point of the narrator, on the port of `session.start` when there is one. */
+function narrate($: EngineInterface): void {
+  void checkNarrator(lifeNarrator ?? narratorPort($), sess)
+}
+
 /** [SP_SESS_02_03] One debug line for a failure of the part's measurement in a hook (rule ERR-01). */
 function measureFailed($: EngineInterface, what: string, err: unknown): void {
   $.ui.log(`visual: session view: ${what} not measured: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
 }
 
-/** [SP_SESS_02_06] Reads the session's state on a session start or switch: a step of the session's chain, queued at once. */
+/**
+ * [SP_SESS_02_06] Reads the session's state on a session start and at each main `turn.start` (where a switch of
+ * session shows): a step of the session's chain, queued at once; the narrator's check follows it (work left from
+ * before the reload, [SP_SESS_02_04] «Коли», [SP_SESS_02_06] «Відновлення»).
+ */
 function loadSession($: EngineInterface): void {
   void sess.loadFrom(sessionIO($))
+  narrate($)
 }
 
 /** [SP_VIS_02_14] The places' port bound to `$`; a redraw also queues the page's snapshot ([SP_VIS_02_15]). */
@@ -190,6 +225,7 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     lifePlaces = placesIO($)
+    if (sessionOn) lifeNarrator = narratorPort($)
     try {
       await $.tool.register(SHOW_TOOL)
       await $.tool.register(EXPORT_TOOL)
@@ -214,7 +250,7 @@ export const register: Register = (on, options) => {
       const io = sessionIO($)
       const agent = e.agentId ?? MAIN
       const now = io.host.now()
-      void sess.react(io, (s, m) => onTurnStart(s, m, agent, e.turnId, now))
+      void sess.react(io, (s, m) => onTurnStart(s, m, agent, e.turnId, now, e.text))
     }
     return next(e)
   })
@@ -269,6 +305,8 @@ export const register: Register = (on, options) => {
   if (sessionOn) {
     on('tool.call', { tool: 'mcp__visual__session_view' }, async ($, e, next) => {
       const out = await runOp(sessionIO($), sess, e as Record<string, unknown>, () => next.signal.aborted)
+      // [SP_SESS_02_04] «Коли»: a check point after `plan`, `stage` and `note`.
+      if (NARRATED_OPS.has(String(e.op))) narrate($)
       return out.refused ? { deny: out.text } : { result: out.text }
     }).catch(($, e, next) => ({ deny: internalText(e, next.error.kind) }))
   }
@@ -329,6 +367,8 @@ export const register: Register = (on, options) => {
       const agent = e.agentId ?? MAIN
       const now = io.host.now()
       void sess.react(io, (s, m) => onTurnEnd(s, m, agent, e.turnId, e.durationMs, now), agent === MAIN)
+      // [SP_SESS_02_04] «Коли»: a check point at each main agent's turn end, after its reaction.
+      if (agent === MAIN) narrate($)
       if (listDue(agent, io.clients())) {
         // Flushed too: the statuses of the turn's end go to disk with it (§02_06).
         io.agents()

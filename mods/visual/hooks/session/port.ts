@@ -1,7 +1,8 @@
-// [PL_SESS_P1] [PL_SESS_P2] [PL_SESS_P3] The port of the session view part (SessionIO): the session folder's
-// files, the clock and the debug log through HostIO and the helpers of hooks/store.ts; the host's agents and the
-// page's connections (PL_SESS phase 2); the project root and a path's presence (phase 3); the next phases add the
-// rest (the model, the prompt, the page server). register.tsx binds it to `$`.
+// [PL_SESS_P1] [PL_SESS_P2] [PL_SESS_P3] [PL_SESS_P4] The ports of the session view part: SessionIO — the
+// session folder's files, the clock and the debug log through HostIO and the helpers of hooks/store.ts; the host's
+// agents and the page's connections (PL_SESS phase 2); the project root and a path's presence (phase 3).
+// NarratorPort — the narrator's model and timer (phase 4). The next phases add the rest (the prompt, the page
+// server). register.tsx binds them to `$`.
 
 import type { Folder, HostIO } from '../store'
 
@@ -19,4 +20,17 @@ export type SessionIO = {
   root(): Promise<string | undefined>
   /** [SP_SESS_02_14] Whether a path is there (`$.fs.exists`): a `Write` before the call creates or changes. */
   exists(path: string): Promise<boolean>
+}
+
+/**
+ * [SP_SESS_02_04] The narrator's port, bound to `$` of `session.start` (plugin-hooks 121): a call and its timer
+ * outlive the hook that asked for them.
+ */
+export type NarratorPort = {
+  /** Files, the clock and the debug log for the narrator's change. */
+  host: HostIO
+  /** One completion of sonnet outside the conversation (`$.model.complete`); never rejects: a failure is `failed`. */
+  complete(prompt: string, timeoutMs: number, maxTokens: number): Promise<{ text: string } | { failed: string }>
+  /** A deferred action (`$.clock.after`). */
+  after(ms: number, fn: () => void): void
 }

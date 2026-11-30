@@ -11,6 +11,7 @@ import { Chains, firstLine, type HostIO, messageOf, readJson, writeJson } from '
 import { MEASURE_SAVE_MS, STATE_VERSION } from './constants'
 import { badBind, buildIndex, emptyMap, LINK_KINDS, type MapIndex, OBJECT_KINDS, type ProjectMap, readProjectMap, resolveMaps } from './map'
 import { type Changed, recover, type TurnMemory } from './measure'
+import { emptyNarrator, type NarratorMemory } from './narrator'
 import type { SessionIO } from './port'
 import { isObjectId } from './text'
 import {
@@ -212,8 +213,10 @@ export class SessionMemory implements TurnMemory {
   readonly unreadable = new Set<StateFile>()
   /** [SP_SESS_01_08] The page snapshot must be rewritten. */
   snapshotDue = false
-  /** [SP_SESS_02_02] The last stage boundary, for the narrator (PL_SESS phase 4). */
-  lastBoundaryAt: Time | null = null
+  /** [SP_SESS_01_08] [SP_SESS_02_04] The narrator's state; a new one with each session read anew. */
+  narrator: NarratorMemory = emptyNarrator()
+  /** [SP_SESS_02_04] The language of the page for the narrator (`Page.lang`; the layout gives it from PL_SESS phase 7). */
+  lang: 'en' | 'uk' = 'en'
   /** [SP_SESS_01_08] The main agent's running turn. */
   mainTurn: TurnMemory['mainTurn'] = null
   /** [SP_SESS_01_08] The subagents' running turns. */
@@ -251,7 +254,7 @@ export class SessionMemory implements TurnMemory {
       this.dir = dir
       this.state = emptyState()
       this.unreadable.clear()
-      this.lastBoundaryAt = null
+      this.narrator = emptyNarrator()
       this.snapshotDue = true
       this.measureDirty = false
       this.measureQueuedAt = Number.NEGATIVE_INFINITY
@@ -357,8 +360,8 @@ export class SessionMemory implements TurnMemory {
     this.save(host, dir, { view: false, measure: true }, false)
   }
 
-  /** [SP_SESS_02_06] Queues the writes of a measurement's change; an unreadable file is not written over. */
-  private save(host: HostIO, dir: string, changed: Changed, flush: boolean): void {
+  /** [SP_SESS_02_06] Queues the writes of a change that stands at once (a measurement, the narrator's answer); an unreadable file is not written over. */
+  save(host: HostIO, dir: string, changed: Changed, flush: boolean): void {
     if (changed.view && !this.unreadable.has('view')) void this.queue(statePath(dir, 'view')).write(host, statePath(dir, 'view'), this.state.view)
     if (changed.measure) this.measureDirty = true
     const now = host.now()
