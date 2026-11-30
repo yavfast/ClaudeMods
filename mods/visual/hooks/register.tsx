@@ -11,8 +11,9 @@ import { paneBody } from './places/pane'
 import { PlacesMemory, type PlacesIO } from './places/port'
 import { COMMAND, PANE_ID, PANE_TITLE } from './places/texts'
 import { refusalPrefix } from './result'
+import { existsProbe, onPath, PATH_TOOLS } from './session/focus'
 import {
-  listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolResult, onTurnEnd, onTurnStart, RESULT_TOOLS,
+  both, listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolResult, onTurnEnd, onTurnStart, RESULT_TOOLS,
   SESSION_TOOL_NAME, type ToolAnswer, tokensOf,
 } from './session/measure'
 import type { SessionIO } from './session/port'
@@ -31,11 +32,11 @@ import { EXPORT_TOOL, SHOW_TOOL } from './tools'
 // ([SP_VIS_02_17]), the page server's process and session check ([SP_VIS_02_15], [SP_VIS_02_18]), and the
 // ports bound to `$`. The logic lives in show.ts, export.ts, converters.ts, store.ts, streams.ts and places/
 // (rule STRUCT-02).
-// [PL_SESS_P1] [PL_SESS_P2] [SP_SESS_01_03] The session view part, when `userConfig.sessionView` is on: the
-// tool `session_view` (registered at `session.start`, answered at `tool.call`), the loading of the session's
-// state, the measurement (branches of the matcherless hooks `turn.start`, `turn.step`, `turn.complete`; the
-// hooks `agent.spawn`, `agent.report` and a matcherless `tool.call`, which also carries the reminder to the
-// keeper); its logic lives in session/.
+// [PL_SESS_P1] [PL_SESS_P2] [PL_SESS_P3] [SP_SESS_01_03] The session view part, when `userConfig.sessionView` is
+// on: the tool `session_view` (registered at `session.start`, answered at `tool.call`), the loading of the
+// session's state and maps, the measurement (branches of the matcherless hooks `turn.start`, `turn.step`,
+// `turn.complete`; the hooks `agent.spawn`, `agent.report` and a matcherless `tool.call`, which also marks the
+// focus of a call's path and carries the reminder to the keeper); its logic lives in session/.
 
 /** The module's memory: prepared session folders, installed programs, the write chains, the places' memory. */
 const prepared = new Set<string>()
@@ -58,7 +59,7 @@ function hostIO($: EngineInterface): HostIO {
     list: dir => $.fs.list(dir).then(entries => entries.map(entry => entry.name), () => []),
     run: async (argv, options) => {
       const r = await $.process.run(argv, options)
-      return { exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr }
+      return { exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr, truncated: r.isStdoutTruncated }
     },
     now: () => Date.now(),
     debug: text => $.ui.log(text, { to: 'debug' }),
@@ -98,6 +99,8 @@ function sessionIO($: EngineInterface): SessionIO {
       .catch((err: unknown) => ({ reason: `the session folder is unknown: ${err instanceof Error ? err.message : String(err)}` }))),
     agents: async () => (await $.agent.list()).map(agent => ({ id: agent.id, status: agent.status })),
     clients: () => sess.clients,
+    root: () => projectRoot($),
+    exists: path => $.fs.exists(path),
   }
 }
 
@@ -229,7 +232,14 @@ export const register: Register = (on, options) => {
       const agent = typeof e.agentId === 'string' ? e.agentId : MAIN
       const input = e as Record<string, unknown>
       const now = io.host.now()
-      void sess.react(io, s => onTool(s, agent, tool, input, now))
+      // [SP_SESS_02_14] A `Write` creates or changes: whether its file is there is asked before the call.
+      const probe = existsProbe(tool, input)
+      const existed = probe === null ? null : await io.exists(probe).catch((err: unknown) => {
+        measureFailed($, `${tool} (is the file there)`, err)
+        return null
+      })
+      const paths = PATH_TOOLS.has(tool)
+      void sess.react(io, (s, m) => both(onTool(s, agent, tool, input, now), onPath(s, m.maps, agent, tool, input, existed, now)), false, paths)
       const res = await next(e)
       if (agent !== MAIN) return res
       try {

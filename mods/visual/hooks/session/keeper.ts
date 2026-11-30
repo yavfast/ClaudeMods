@@ -17,14 +17,19 @@ import {
 export type RefusalCode =
   | 'BAD_INPUT' | 'EMPTY' | 'TOO_LONG' | 'BAD_ID' | 'DUPLICATE_ID' | 'LIMIT' | 'NO_PLAN' | 'UNKNOWN_STAGE' | 'NO_STAGE'
   | 'BAD_TRANSITION' | 'STAGE_BUSY' | 'REASON_REQUIRED' | 'PLAN_DROPS_RUNNING' | 'UNKNOWN_ITEM' | 'STORAGE' | 'NOT_KEEPER' | 'INTERNAL'
+  // [SP_SESS_03_04] The operations of the map (PL_SESS phase 3).
+  | 'UNKNOWN_OBJECT' | 'BAD_BIND'
 
 /** A refusal: the code, its message and hint (each ≤ MESSAGE_MAX). */
 export type Refusal = { kind: 'refused'; code: RefusalCode; message: string; hint: string | null }
 
-/** [SP_SESS_01_09] What an operation gave. `boundary`: a stage started or ended (the narrator's input). */
+/**
+ * [SP_SESS_01_09] What an operation gave. `boundary`: a stage started or ended (the narrator's input); `warnings`:
+ * the lines `warning: <text>` after the first line of the answer.
+ */
 export type OpOutcome =
-  | { kind: 'ok'; view: ViewState; measure?: MeasureState; summary: string; boundary?: boolean }
-  | { kind: 'unchanged'; why: string }
+  | { kind: 'ok'; view: ViewState; measure?: MeasureState; summary: string; boundary?: boolean; warnings?: string[] }
+  | { kind: 'unchanged'; why: string; warnings?: string[] }
   | Refusal
 
 /** An input as the tool takes it: the fields of the call, the generic type check done (tool.ts). */

@@ -9,8 +9,10 @@
 
 import { Chains, firstLine, type HostIO, messageOf, readJson, writeJson } from '../store'
 import { MEASURE_SAVE_MS, STATE_VERSION } from './constants'
+import { badBind, buildIndex, emptyMap, LINK_KINDS, type MapIndex, OBJECT_KINDS, type ProjectMap, readProjectMap, resolveMaps } from './map'
 import { type Changed, recover, type TurnMemory } from './measure'
 import type { SessionIO } from './port'
+import { isObjectId } from './text'
 import {
   emptyMeasure, emptyRequests, emptyState, emptyView, type MeasureState, type RequestLog, type SessionState,
   type StateFile, type Time, type ViewState,
@@ -77,7 +79,15 @@ export function asView(v: unknown): ViewState | null {
     notes: listOf(isNote),
     offers: listOf(isObj),
     dialogs: listOf(isObj),
-    taskMap: x => fields(x, { objects: listOf(isObj), links: listOf(isObj) }),
+    // [SP_SESS_01_15] The task map as the operation `map` writes it: a hand-edited bind that is no bind never
+    // reaches the pattern of `grep`.
+    taskMap: x => fields(x, {
+      objects: listOf(o => fields(o, {
+        id: v => isStr(v) && isObjectId(v), name: isStr, kind: oneOf(...OBJECT_KINDS), about: v => v === undefined || isStr(v),
+        bind: b => b === undefined || listOf(v => isStr(v) && badBind(v) === null)(b),
+      })),
+      links: listOf(l => fields(l, { from: isStr, to: isStr, kind: oneOf(...LINK_KINDS) })),
+    }),
     planDraft: x => x === null || fields(x, { text: isStr, at: isNum }),
     narration: x => fields(x, {
       firstPrompt: orNull(isStr), events: listOf(e => fields(e, { at: isNum, text: isStr })), groups: recordOf(isStr),
@@ -214,6 +224,12 @@ export class SessionMemory implements TurnMemory {
   clients = 0
   /** [SP_SESS_02_05] The last reminder, set at once in the hook: two close calls never both remind. */
   remindAt: Time | null = null
+  /** [SP_SESS_02_10] The project's map of the last read. */
+  project: ProjectMap = { status: 'none', map: emptyMap(), reason: null }
+  /** [SP_SESS_02_14] The index of the project's map and the loaded session's task map; null without a read or a root. */
+  maps: MapIndex | null = null
+  /** The session folder the index was built for. */
+  private mapsDir: string | null = null
   /** [SP_SESS_02_06] When `measure.json` was last queued for a write, and whether the measurement changed since. */
   private measureQueuedAt = Number.NEGATIVE_INFINITY
   private measureDirty = false
@@ -253,7 +269,7 @@ export class SessionMemory implements TurnMemory {
    * `view.json` is queued after each change, `measure.json` at most every MEASURE_SAVE_MS and at once with
    * `flush` (the main agent's `turn.complete`). A failure leaves one debug line (rule ERR-01).
    */
-  react(io: SessionIO, reaction: (s: SessionState, mem: SessionMemory) => Changed, flush = false): Promise<void> {
+  react(io: SessionIO, reaction: (s: SessionState, mem: SessionMemory) => Changed, flush = false, needsMaps = false): Promise<void> {
     // Rule CONC-01: the folder is taken at the event; the step may run after a `/clear`.
     const taken = io.folder()
     return this.chain(async () => {
@@ -263,6 +279,7 @@ export class SessionMemory implements TurnMemory {
         return
       }
       await this.ready(io.host, folder.dir)
+      if (needsMaps) await this.mapsReady(io, folder.dir)
       const changed = reaction(this.state, this)
       if (changed.view) this.snapshotDue = true
       this.save(io.host, folder.dir, changed, flush)
@@ -279,11 +296,54 @@ export class SessionMemory implements TurnMemory {
     const taken = io.folder()
     return this.chain(async () => {
       const folder = await taken
-      if ('dir' in folder) await this.ready(io.host, folder.dir)
-      else io.host.debug(`visual: session view state not loaded: ${folder.reason}`)
+      if ('dir' in folder) {
+        await this.ready(io.host, folder.dir)
+        await this.mapsReady(io, folder.dir)
+      } else io.host.debug(`visual: session view state not loaded: ${folder.reason}`)
     }).catch((err: unknown) => {
       io.host.debug(`visual: session view state not loaded: ${firstLine(messageOf(err))}`)
     })
+  }
+
+  /**
+   * [SP_SESS_02_10] Reads `.session-view/map.json` again (call it on the chain); the index follows with indexMaps.
+   * Without a project root the project's map is none.
+   */
+  async readProject(io: SessionIO): Promise<void> {
+    const root = await io.root()
+    this.project = root === undefined ? { status: 'none', map: emptyMap(), reason: null } : await readProjectMap(io.host, root)
+    // Rule ERR-01: the reason also reaches the keeper with the next answer of `map` (and `layout`).
+    if (this.project.status === 'invalid') io.host.debug(`visual: session view: MAP_INVALID — ${this.project.reason}`)
+  }
+
+  /**
+   * [SP_SESS_01_15] [SP_SESS_02_14] Builds the index of the project's map of the last read and the loaded task map:
+   * `id:` resolved, «no match» marked (one `grep`, one `git ls-files`). Without a project root there is no index
+   * and no focus, with one debug line (rule ERR-01).
+   */
+  async indexMaps(io: SessionIO, dir: string): Promise<void> {
+    // The index is this folder's or none: a failed read never leaves another session's index (it is tried again
+    // with the next `map` or session switch, not on every call).
+    this.maps = null
+    this.mapsDir = dir
+    try {
+      const root = await io.root()
+      if (root === undefined) {
+        io.host.debug('visual: session view: the project root is unknown; no map and no focus')
+        return
+      }
+      const task = this.state.view.taskMap
+      this.maps = buildIndex(root, this.project.map, task, await resolveMaps(io.host, root, this.project.map, task), text => io.host.debug(text))
+    } catch (err) {
+      io.host.debug(`visual: session view: the maps are not read: ${firstLine(messageOf(err))}`)
+    }
+  }
+
+  /** [SP_SESS_02_10] The maps read for the loaded session: on the first need and after a session switch (call it on the chain). */
+  async mapsReady(io: SessionIO, dir: string): Promise<void> {
+    if (this.mapsDir === dir) return
+    await this.readProject(io)
+    await this.indexMaps(io, dir)
   }
 
   /**

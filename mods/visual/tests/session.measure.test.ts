@@ -35,7 +35,7 @@ test('a stage holds the main agent\'s and the subagent\'s tokens without subtrac
   const host = new FakeHost()
   const mem = new SessionMemory()
   const prepared = new Set<string>()
-  const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => 0 }
+  const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => 0, root: async () => undefined, exists: async () => false }
   const at = (t: number) => (host.clock = t)
   const react = (fn: Parameters<SessionMemory['react']>[1]) => mem.react(io, fn)
   at(1_000)

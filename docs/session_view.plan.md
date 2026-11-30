@@ -85,7 +85,7 @@
 
 - [x] [Phase 1 — Каркас частини, стан та інструмент ведучого](./session_view.p01.plan.md#PL_SESS_P1)
 - [x] [Phase 2 — Вимір і нагадування ведучому](./session_view.p02.plan.md#PL_SESS_P2)
-- [ ] [Phase 3 — Карта проєкту й завдання, фокус](./session_view.p03.plan.md#PL_SESS_P3)
+- [x] [Phase 3 — Карта проєкту й завдання, фокус](./session_view.p03.plan.md#PL_SESS_P3)
 - [ ] [Phase 4 — Оповідач](./session_view.p04.plan.md#PL_SESS_P4)
 - [ ] [Phase 5 — Мова макета в нотації C_VIS](./session_view.p05.plan.md#PL_SESS_P5)
 - [ ] [Phase 6 — Дані й малювання секцій](./session_view.p06.plan.md#PL_SESS_P6)
@@ -104,7 +104,7 @@
 |------|--------------|------|--------|
 | [Phase 1 — Каркас частини, стан та інструмент ведучого](./session_view.p01.plan.md#PL_SESS_P1) | PL_VIS | `session_view.p01.plan.md` | DONE |
 | [Phase 2 — Вимір і нагадування ведучому](./session_view.p02.plan.md#PL_SESS_P2) | 1 | `session_view.p02.plan.md` | DONE |
-| [Phase 3 — Карта проєкту й завдання, фокус](./session_view.p03.plan.md#PL_SESS_P3) | 2 | `session_view.p03.plan.md` | TODO |
+| [Phase 3 — Карта проєкту й завдання, фокус](./session_view.p03.plan.md#PL_SESS_P3) | 2 | `session_view.p03.plan.md` | DONE |
 | [Phase 4 — Оповідач](./session_view.p04.plan.md#PL_SESS_P4) | 2, 3 | `session_view.p04.plan.md` | TODO |
 | [Phase 5 — Мова макета в нотації C_VIS](./session_view.p05.plan.md#PL_SESS_P5) | 1 | `session_view.p05.plan.md` | TODO |
 | [Phase 6 — Дані й малювання секцій](./session_view.p06.plan.md#PL_SESS_P6) | 2, 3, 5 | `session_view.p06.plan.md` | TODO |
@@ -158,3 +158,4 @@
 | 2026-11-30 | Initial version: 11 фаз за набором SP_SESS, DEC_01 розробника (увімкнення частини під час побудови), беклог із тригерами специфікації |
 | 2026-11-30 | Фаза 1 виконана; «Хуки частини»: `session_view` відповідає хук `tool.call` (раніше за перевірку дозволів, як `show`) |
 | 2026-11-30 | Фаза 2 виконана: вимір і нагадування; порядок хуків одного модуля — за типами хоста й живим прогоном; SP_SESS_DEC_19 розробника — час ходу головного агента ділиться на межах етапу |
+| 2026-11-30 | Фаза 3 виконана: карти, прив'язки, «без збігу», фокус шляхів і операцій `map`/`focus`, відбір об'єктів сторінки; `grep -roE` і `git ls-files -z` замість текстів специфікації (SP_SESS 01_15 виправлено) |

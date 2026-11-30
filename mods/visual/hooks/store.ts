@@ -10,7 +10,8 @@ import { cutText } from './errors'
 import { type GalleryIndex, type VisRecord, asGallery, asRecord, emptyGallery, withShown } from './model'
 
 /** What a command gave back. */
-export type ProcResult = { exitCode: number; stdout: string; stderr: string }
+/** A finished command; `truncated` — the host kept only the head of its standard output. */
+export type ProcResult = { exitCode: number; stdout: string; stderr: string; truncated?: boolean }
 
 /** How a command runs: its folder, its standard input, its time limit (it rejects past it). */
 export type RunOptions = { cwd?: string; stdin?: string; timeoutMs?: number }

@@ -1,11 +1,14 @@
 // [SP_SESS_02_01] [SP_SESS_01_09] The tool `session_view`: one table of operations is the one source of the input
-// schema, the generic input check and the description TOOL_TEXT_SESS (rule STRUCT-01); this phase holds `plan`,
-// `stage`, `item` and `note`, the phase of each other operation adds its row. RunOp: the input check, then one
-// change on the session's chain — the operation over a copy of the state, the keeper's account, the write of
-// `view.json`, and only then the new state (a refusal at any step leaves the state as it was).
+// schema, the generic input check and the description TOOL_TEXT_SESS (rule STRUCT-01); phase 1 holds `plan`,
+// `stage`, `item` and `note`, phase 3 `map` and `focus`, the phase of each other operation adds its row. RunOp: the
+// input check, then one change on the session's chain — the maps the operation needs, the operation over a copy
+// of the state, the keeper's account, the write of `view.json`, and only then the new state (a refusal at any
+// step leaves the state as it was).
 
 import type { ToolSpec } from '../tools'
+import { FOCUS_OBJECTS_MAX, opFocus } from './focus'
 import { opItem, opNote, opPlan, opStage, type OpInput, type OpOutcome, type Refusal, refused } from './keeper'
+import { LINK_KINDS, type MapContext, OBJECT_KINDS, opMap } from './map'
 import { activeStage, sameActive, shareTaken, shareTurn, stillThere } from './measure'
 import type { SessionIO } from './port'
 import { copyOf, type SessionMemory } from './state'
@@ -13,19 +16,24 @@ import { clipText } from './text'
 import type { SessionState, Time } from './types'
 
 /** The kinds of input fields the generic check knows. */
-type FieldKind = 'string' | 'stageRef' | 'stageRefOrNull' | 'stages'
+type FieldKind = 'string' | 'stageRef' | 'stageRefOrNull' | 'stages' | 'strings' | 'mapObjects' | 'mapLinks'
 
 /** A field of an operation. */
 type Field = { name: string; kind: FieldKind; required: boolean }
 
-/** [SP_SESS_02_01] One operation: its fields, its line of TOOL_TEXT_SESS, its handler, whether it counts as a keeper call. */
+/**
+ * [SP_SESS_02_01] One operation: its fields, its line of TOOL_TEXT_SESS, its handler, whether it counts as a
+ * keeper call, and the maps it needs: `read` — the project's map read again before it and the index built after
+ * it ([SP_SESS_02_10]); `current` — the maps of the loaded session.
+ */
 export type OpSpec = {
   op: string
   fields: readonly Field[]
   line: string
-  run: (input: OpInput, state: SessionState, now: Time) => OpOutcome
+  run: (input: OpInput, state: SessionState, now: Time, ctx: MapContext) => OpOutcome
   /** Every operation but `help` and `layout` updates `keeper.lastCallAt` and `keeper.calls` (§02_01). */
   keeperCall: boolean
+  maps?: 'read' | 'current'
 }
 
 const f = (name: string, kind: FieldKind, required = false): Field => ({ name, kind, required })
@@ -60,6 +68,22 @@ export const SESSION_OPS: readonly OpSpec[] = [
     run: opNote,
     keeperCall: true,
   },
+  {
+    op: 'map',
+    fields: [f('objects', 'mapObjects'), f('links', 'mapLinks'), f('remove', 'strings')],
+    line: "map {objects?, links?, remove?} — objects of this task (id, name, kind, about?, bind: path globs or id:<DOC_ID>) and their links; project-wide objects live in .session-view/map.json — edit that file with the task's changes.",
+    run: opMap,
+    keeperCall: true,
+    maps: 'read',
+  },
+  {
+    op: 'focus',
+    fields: [f('objects', 'strings', true)],
+    line: 'focus {objects} — name the objects you work on when no file shows it.',
+    run: opFocus,
+    keeperCall: true,
+    maps: 'current',
+  },
 ]
 
 const OPS = new Map(SESSION_OPS.map(spec => [spec.op, spec]))
@@ -83,6 +107,18 @@ function schemaOf(kind: FieldKind): Record<string, unknown> {
       type: 'array',
       items: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, goal: { type: 'string' } } },
     }
+    case 'strings': return { type: 'array', items: { type: 'string' } }
+    case 'mapObjects': return {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { id: { type: 'string' }, name: { type: 'string' }, kind: { type: 'string' }, about: { type: 'string' }, bind: { type: 'array', items: { type: 'string' } } },
+      },
+    }
+    case 'mapLinks': return {
+      type: 'array',
+      items: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' }, kind: { type: 'string' } } },
+    }
   }
 }
 
@@ -99,6 +135,9 @@ const FIELD_TEXT: Record<string, string> = {
   then: 'stage: the stage to start after done, skip or fail.',
   text: 'item: the item\'s text; note: the note\'s text.',
   close: 'item: the id or the text of the item to close.',
+  objects: `map: the task's objects {id, name, kind: ${OBJECT_KINDS.join('|')}, about?, bind?}; focus: 1–${FOCUS_OBJECTS_MAX} object ids or names.`,
+  links: `map: links {from, to, kind: ${LINK_KINDS.join('|')}} between objects of the task map or the project map.`,
+  remove: 'map: ids of task map objects to remove, with their links.',
 }
 
 /**
@@ -114,6 +153,10 @@ function inputSchema(): Record<string, unknown> {
       if (before) {
         const types = new Set([before.type, schema.type].flat() as string[])
         before.type = types.size === 1 ? [...types][0] : [...types]
+        // Two lists of different elements under one name (`objects` of `map` and of `focus`): either element.
+        if (before.items && schema.items && JSON.stringify(before.items) !== JSON.stringify(schema.items)) {
+          before.items = { anyOf: [before.items, schema.items] }
+        }
       } else {
         properties[field.name] = { ...schema, description: FIELD_TEXT[field.name] ?? field.name }
       }
@@ -136,25 +179,42 @@ const EXPECTED: Record<FieldKind, string> = {
   stageRef: 'a stage id or a stage number from 1',
   stageRefOrNull: 'a stage id, a stage number from 1, or null',
   stages: 'a list of {id, title, goal?}',
+  strings: 'a list of strings',
+  mapObjects: 'a list of {id, name, kind, about?, bind?}',
+  mapLinks: 'a list of {from, to, kind}',
 }
 
 /** True for a StageRef value: a string, or an integer from 1. */
 const isRef = (v: unknown): boolean => typeof v === 'string' || (Number.isInteger(v) && (v as number) >= 1)
 
-/** [SP_SESS_03_03] One field's type; null when it fits, else the path of what does not. */
-function badField(field: Field, value: unknown): string | null {
+/** What does not fit in a field: its path and what it should be. */
+type Misfit = { path: string; expected: string }
+
+/**
+ * [SP_SESS_03_03] One field's type; null when it fits, else the path of what does not. The elements of the map's
+ * lists are checked by the operation (§03_04), here only that the field is a list.
+ */
+function badField(field: Field, value: unknown): Misfit | null {
+  const whole = { path: field.name, expected: EXPECTED[field.kind] }
   switch (field.kind) {
-    case 'string': return typeof value === 'string' ? null : field.name
-    case 'stageRef': return isRef(value) ? null : field.name
-    case 'stageRefOrNull': return value === null || isRef(value) ? null : field.name
+    case 'string': return typeof value === 'string' ? null : whole
+    case 'stageRef': return isRef(value) ? null : whole
+    case 'stageRefOrNull': return value === null || isRef(value) ? null : whole
+    case 'mapObjects':
+    case 'mapLinks': return Array.isArray(value) ? null : whole
+    case 'strings': {
+      if (!Array.isArray(value)) return whole
+      const i = value.findIndex(v => typeof v !== 'string')
+      return i < 0 ? null : { path: `${field.name}[${i}]`, expected: 'a string' }
+    }
     case 'stages': {
-      if (!Array.isArray(value)) return field.name
+      if (!Array.isArray(value)) return whole
       for (let i = 0; i < value.length; i++) {
         const s = value[i] as Record<string, unknown> | null
-        if (typeof s !== 'object' || s === null || Array.isArray(s)) return `${field.name}[${i}]`
-        if (typeof s.id !== 'string') return `${field.name}[${i}].id`
-        if (typeof s.title !== 'string') return `${field.name}[${i}].title`
-        if (s.goal !== undefined && s.goal !== null && typeof s.goal !== 'string') return `${field.name}[${i}].goal`
+        if (typeof s !== 'object' || s === null || Array.isArray(s)) return { path: `${field.name}[${i}]`, expected: 'an object {id, title, goal?}' }
+        if (typeof s.id !== 'string') return { path: `${field.name}[${i}].id`, expected: 'a string' }
+        if (typeof s.title !== 'string') return { path: `${field.name}[${i}].title`, expected: 'a string' }
+        if (s.goal !== undefined && s.goal !== null && typeof s.goal !== 'string') return { path: `${field.name}[${i}].goal`, expected: 'a string' }
       }
       return null
     }
@@ -175,10 +235,7 @@ function checkInput(spec: OpSpec, input: OpInput): Refusal | null {
       continue
     }
     const bad = badField(field, value)
-    if (bad !== null) {
-      const expected = bad === field.name ? EXPECTED[field.kind] : bad.endsWith(']') ? 'an object {id, title, goal?}' : 'a string'
-      return refused('BAD_INPUT', `${bad} is not ${expected}`, `${bad}: ${expected}`)
-    }
+    if (bad !== null) return refused('BAD_INPUT', `${bad.path} is not ${bad.expected}`, `${bad.path}: ${bad.expected}`)
   }
   return null
 }
@@ -223,40 +280,52 @@ export async function runOp(io: SessionIO, mem: SessionMemory, input: OpInput, a
   const folder = await io.folder()
   if (!('dir' in folder)) return { text: refusalText(spec.op, refused('STORAGE', folder.reason)), refused: true }
   const dir = folder.dir
-  const host = io.host
   return mem.chain(async () => {
-    await mem.ready(host, dir)
-    const now = host.now()
-    const before = copyOf(mem.state)
-    const was = activeStage(before.view)
-    const out = spec.run(input, before, now)
-    if (out.kind === 'refused') return { text: refusalText(spec.op, out), refused: true }
-    const view = out.kind === 'ok' ? out.view : before.view
-    if (spec.keeperCall) {
-      view.keeper.lastCallAt = now
-      view.keeper.calls += 1
-    }
-    let measure = out.kind === 'ok' ? out.measure : undefined
-    // [SP_SESS_02_03] [SP_SESS_DEC_19] A stage boundary inside the main agent's turn: the turn's time so far goes
-    // to the stage it ran in (or to the bucket "" when the change removed that attempt).
-    const turn = mem.mainTurn
-    let shared = false
-    if (out.kind === 'ok' && turn !== null && !sameActive(was, activeStage(view))) {
-      measure ??= before.measure
-      shareTurn(measure, turn, stillThere(view, was), now)
-      shared = true
-    }
-    // [SP_SESS_02_06] The call stands on `view.json` alone; its measurement follows the measurement's rule.
-    const next: Partial<SessionState> = { view }
-    // Rule CONC-02: a call the host gave up on (its budget, the person's interrupt) changes nothing.
-    if (aborted()) return { text: refusalText(spec.op, refused('INTERNAL', 'the call was cancelled before its change was written')), refused: true }
-    const committed = await mem.commit(host, dir, next)
-    if (!committed.ok) return { text: refusalText(spec.op, refused('STORAGE', committed.reason)), refused: true }
-    mem.snapshotDue = true
-    if (measure) mem.takeMeasure(host, dir, measure)
-    if (shared && turn !== null && mem.mainTurn === turn) shareTaken(turn, now)
-    if (out.kind === 'ok' && out.boundary) mem.lastBoundaryAt = now
-    const text = out.kind === 'ok' ? `session_view: ${spec.op} ok — ${out.summary}` : `session_view: ${spec.op} unchanged — ${out.why}`
-    return { text, refused: false }
+    await mem.ready(io.host, dir)
+    // [SP_SESS_02_10] `map` reads the project's map anew; its index is built after the operation, whatever it gave.
+    if (spec.maps === 'read') await mem.readProject(io)
+    else if (spec.maps === 'current') await mem.mapsReady(io, dir)
+    const answer = await change(io, mem, spec, input, dir, aborted)
+    if (spec.maps === 'read') await mem.indexMaps(io, dir)
+    return answer
   })
+}
+
+/** [SP_SESS_02_01] The change of one call on the chain: the operation over a copy, the keeper's account, the write, the new state. */
+async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: OpInput, dir: string, aborted: () => boolean): Promise<OpAnswer> {
+  const host = io.host
+  const now = host.now()
+  const before = copyOf(mem.state)
+  const was = activeStage(before.view)
+  const out = spec.run(input, before, now, { project: mem.project, index: mem.maps })
+  if (out.kind === 'refused') return { text: refusalText(spec.op, out), refused: true }
+  const view = out.kind === 'ok' ? out.view : before.view
+  if (spec.keeperCall) {
+    view.keeper.lastCallAt = now
+    view.keeper.calls += 1
+  }
+  let measure = out.kind === 'ok' ? out.measure : undefined
+  // [SP_SESS_02_03] [SP_SESS_DEC_19] A stage boundary inside the main agent's turn: the turn's time so far goes
+  // to the stage it ran in (or to the bucket "" when the change removed that attempt).
+  const turn = mem.mainTurn
+  let shared = false
+  if (out.kind === 'ok' && turn !== null && !sameActive(was, activeStage(view))) {
+    measure ??= before.measure
+    shareTurn(measure, turn, stillThere(view, was), now)
+    shared = true
+  }
+  // [SP_SESS_02_06] The call stands on `view.json` alone; its measurement follows the measurement's rule.
+  const next: Partial<SessionState> = { view }
+  // Rule CONC-02: a call the host gave up on (its budget, the person's interrupt) changes nothing.
+  if (aborted()) return { text: refusalText(spec.op, refused('INTERNAL', 'the call was cancelled before its change was written')), refused: true }
+  const committed = await mem.commit(host, dir, next)
+  if (!committed.ok) return { text: refusalText(spec.op, refused('STORAGE', committed.reason)), refused: true }
+  mem.snapshotDue = true
+  if (measure) mem.takeMeasure(host, dir, measure)
+  if (shared && turn !== null && mem.mainTurn === turn) shareTaken(turn, now)
+  if (out.kind === 'ok' && out.boundary) mem.lastBoundaryAt = now
+  const head = out.kind === 'ok' ? `session_view: ${spec.op} ok — ${out.summary}` : `session_view: ${spec.op} unchanged — ${out.why}`
+  // [SP_SESS_01_09] The first line, then the lines `warning: <text>`.
+  const text = [head, ...(out.warnings ?? []).map(w => `warning: ${w}`)].join('\n')
+  return { text, refused: false }
 }

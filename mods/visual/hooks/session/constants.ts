@@ -62,6 +62,10 @@ export const MAX_TASK_LINKS = 200
 export const MAP_FILE_MAX = 1_048_576
 /** Files in the git listing for the mark «no match». */
 export const MAP_FILES_MAX = 50_000
+/** Time limit of one process of a map read (`realpath`, `git ls-files`, `grep`), ms. */
+export const MAP_RUN_MS = 5_000
+/** Steps of the glob tests of one «no match» pass of a map read (≈1 s at worst); past it «no match» is off. */
+export const MAP_MATCH_WORK = 10_000_000
 /** Open offers. */
 export const MAX_OPEN_OFFERS = 5
 /** An offer's question, characters. */
