@@ -12,7 +12,7 @@ import type { NarratorPort, SessionIO } from '../hooks/session/port'
 import { SessionMemory } from '../hooks/session/state'
 import { runOp } from '../hooks/session/tool'
 import { openFolder } from '../hooks/store'
-import { FakeHost, HOME, ROOT } from './fakehost'
+import { FakeHost, HOME, NO_PAGE, ROOT } from './fakehost'
 
 /** A reply of the fake model: a text, a refusal, a throw, or a call held until `release`. */
 type Reply = { text: string } | { failed: string } | { throws: string } | { hold: true }
@@ -74,7 +74,7 @@ function setup() {
   const prepared = new Set<string>()
   const io: SessionIO = {
     host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => mem.clients,
-    root: async () => ROOT, exists: async () => true,
+    root: async () => ROOT, exists: async () => true, ...NO_PAGE,
   }
   const port = new FakeNarrator(host)
   // A call ends in two steps of the chain with the reply between them: a few empty steps let it land.

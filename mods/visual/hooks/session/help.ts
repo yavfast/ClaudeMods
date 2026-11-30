@@ -1,0 +1,181 @@
+// [PL_SESS_P7] [SP_SESS_02_09] [SP_SESS_DEC_17] The operation `help`: the parts of the mod's guide to designing a
+// layout, built from the code — the layout's vocabulary (component lines as in TOOL_TEXT), the data catalog, the
+// constants — and the recommendations and example layouts kept here as text (no skill of the mod). English: the
+// agent reads it, as the tool texts.
+
+import { MAX_EXPANDED_VALUES } from '../constants'
+import { componentLine } from '../notation/tooltext'
+import { LAYOUT_VOCAB } from '../notation/vocab'
+import { VIEW_DATA, typeText, type FieldType } from './catalog'
+import {
+  HELP_MAX_CHARS, LAYOUT_MAX_CHARS, MAP_FILE_MAX, MAX_MAP_LINKS, MAX_MAP_OBJECTS, MAX_SCRIPTS, MAX_SECTIONS, PAGE_WIDTH,
+  SCRIPT_MAX_CHARS, STAGE_BAND_MAX, STRIP_MAX,
+} from './constants'
+import { DEFAULT_LAYOUT } from './layout'
+import { STRIP_DEFAULT, STRIP_FIELDS } from './strip'
+
+/** [SP_SESS_02_09] The parts of the help, in the order of `all`. */
+export const HELP_PARTS = ['overview', 'components', 'sources', 'layout', 'actions', 'scripts', 'limits'] as const
+export type HelpPart = (typeof HELP_PARTS)[number] | 'all'
+
+/** [SP_SESS_02_09] The line that ends `all` cut at HELP_MAX_CHARS. */
+const CUT_LINE = '… (cut; ask a part)'
+
+const OVERVIEW = [
+  'Session view layout — what the session page shows and where.',
+  'The page shows the session in sections that the project\'s layout places. The files live in the project, under .session-view/:',
+  '- layout.vis — the layout: a program of the notation of `show` read in the layout mode (paths into the session data, list templates, no forms);',
+  '- scripts/<name>.js — section scripts, only on the developer\'s request (help part scripts);',
+  '- map.json — the project map of objects (help part sources, `map`);',
+  '- README.md — the layout document for people: what each section shows, for whom, and why.',
+  'Without layout.vis the default layout is active (help part layout shows it). The mod watches the files: a changed layout without errors becomes active; one with an error leaves the active layout as it is.',
+  'Steps: 1) read the parts layout, components and sources; 2) write layout.vis and README.md; 3) call session_view {op: "layout"}: it checks the layout, draws every section with the current data for both modes and makes it active, or refuses with the errors per section; 4) let the person review the page. The design is a one-off job with the project\'s context; a subagent can draft it from the help parts you pass it (its own session_view calls are refused).',
+  `Parts: ${[...HELP_PARTS, 'all'].join(', ')}.`,
+].join('\n')
+
+/** [SP_SESS_02_09] `components`: one line per component of the layout's vocabulary, with its class. */
+function componentsPart(): string {
+  const lines = LAYOUT_VOCAB.components.map(spec => `${componentLine(spec)} [${spec.class}]`)
+  return [
+    'Components of a layout (class in brackets). Positional arguments as in `show`; `data<T>` takes a path; any argument of a value type takes a path of a compatible type. Form, Field, Select and Choices are not allowed: the page talks to the agent through its own controls.',
+    ...lines,
+    'A diagram (Flow, Sequence) and an ObjectMap bigger than the readable size are drawn anyway; `layout` and later calls warn with `over-budget`: split the section into an overview and a detail section, not a hidden disclosure (the presentation mode shows only what is shown). StageBand and AgentTree have their own grammar and no budget.',
+  ].join('\n')
+}
+
+/** A field type as the catalog lines show it: a named record by its name, a record in place with its fields. */
+function fieldText(type: FieldType): string {
+  if (type.kind === 'record' && type.name === null) {
+    return `{${Object.entries(type.fields).map(([k, f]) => `${k}${f.nullable ? '?' : ''}: ${fieldText(f.type)}`).join(', ')}}`
+  }
+  if (type.kind === 'list') return `list<${fieldText(type.item)}>`
+  return typeText(type)
+}
+
+/** The named records of the catalog, the root first, each once. */
+function namedRecords(root: FieldType): Extract<FieldType, { kind: 'record' }>[] {
+  const out: Extract<FieldType, { kind: 'record' }>[] = []
+  const seen = new Set<string>()
+  const walk = (type: FieldType): void => {
+    if (type.kind === 'list') return walk(type.item)
+    if (type.kind !== 'record') return
+    if (type.name !== null && !seen.has(type.name)) {
+      seen.add(type.name)
+      out.push(type)
+    }
+    for (const f of Object.values(type.fields)) walk(f.type)
+  }
+  walk(root)
+  return out
+}
+
+/** [SP_SESS_02_09] `sources`: the data catalog with the types of its fields (`?` — may be null). */
+function sourcesPart(): string {
+  const records = namedRecords(VIEW_DATA).map(r => {
+    const fields = Object.entries(r.fields).map(([k, f]) => `${k}${f.nullable ? '?' : ''}: ${fieldText(f.type)}`)
+    return `${r.name}: ${fields.join(', ')}`
+  })
+  return [
+    'Session data: the sources a layout reads by path. `$/a/b` starts at the root (ViewData); `$a/b` is relative to the element in the row of a template; a list element by index: `$/stages/0/title`. A field with `?` may be null (shown as —). Types: duration and time are formatted by the page\'s language; int ≥ 10000 is shortened.',
+    ...records,
+    'Offers and requests come from the keeper\'s offers, the dialog and the page\'s requests; the page draws them itself (Offers, RequestBox).',
+  ].join('\n')
+}
+
+const LAYOUT_TEXT = [
+  'Layout language: the notation of `show` with paths and templates.',
+  '- root = Page(rows, lang?, accent?, density?, strip?): rows are Section and Row([Section, …]) only, at the top level; lang en|uk labels the mod\'s words (the keeper\'s text is never translated); accent and density style the page; strip lists the fields of the strip above the prompt',
+  `  (${STRIP_FIELDS.join('|')}; default ${STRIP_DEFAULT.join(', ')}; the page state is always last; at most ${STRIP_MAX} characters).`,
+  '- Section(name, body, title?, show?, weight?): name [a-z][a-z0-9-]*, unique; show both|presentation|working; weight 1–4 is the share of the row\'s width. Sections exist only in Page rows.',
+  `- Grid: a row is ${PAGE_WIDTH} units wide; sections of a Row share it by weight with gaps between them; the page stacks rows top to bottom.`,
+  '- Paths: `Metric("Tokens", $/metrics/tokens)`, `Text($/task/title)`, `StageBand($/stages)`. Templates: `Table(["Stage", "Status"], _template($/stages, row))` with `row = [$title, $status]` — one row per element, paths in the row relative to the element. A path that does not exist, a type that does not fit, a relative path outside a template, a template over a non-list are section errors with a hint from the catalog.',
+  '- Visibility: presentation is for an audience (a projector, a review): the task, the stages, «now», the map and notes; working adds agents, metrics, the outside-of-map group, binds and section errors.',
+  '',
+  'Default layout (active while the project has no valid layout.vis):',
+]
+
+const RECOMMENDATIONS = [
+  'Recommendations:',
+  '- Put the current stage and the progress at the top: the task header and the stage band first.',
+  '- Keep the screen readable: about 5–8 sections on one screen; a row of at most three sections.',
+  '- Presentation shows the outcome (task, stages, now, map, notes); paths, metrics, tokens and agent trees belong to working.',
+  '- One diagram per section within its budget; a bigger one becomes an overview section plus a detail section (for the map: add an ObjectMap(null, "stage") section for the current stage).',
+  '- Contrast for a projector: few colours, the accent for the current stage only; no number without a comparison (a total beside a stage value, a time beside the elapsed time).',
+  '- Typical mistakes: paths and tokens in the presentation; the same data twice (a metric tile and a chart of the same number); a section for every source.',
+  '- A script section only when components cannot show it and the developer asks (a domain diagram, an interactive breakdown).',
+  '- README.md: one paragraph per section — what it shows, for whom, which data, and why it is where it is.',
+  '',
+  'Example layouts by project kind (sections beyond the default ones):',
+  '- Library: stages; a map of modules with ObjectMap(null, "stage"); notes; working: Metrics("tools").',
+  '- Web application: task; stages; Row([now, agents]); a map of components and services; a Timeline("focus") in working.',
+  '- Documentation: stages; a Table of documents from _template($/map/objects, …); notes with scope all.',
+  '- Data pipeline: stages as the pipeline steps; a Flow of the steps with their status by template; metrics of time.',
+  '- A mod or a plugin: task; stages; map of hooks and modules; Timeline("activity"); a Sequence only for one protocol.',
+]
+
+/** [SP_SESS_02_09] `layout`: the language, the grid, the visibility, paths and templates, the default layout, recommendations and examples. */
+function layoutPart(): string {
+  return [...LAYOUT_TEXT, DEFAULT_LAYOUT, '', ...RECOMMENDATIONS].join('\n')
+}
+
+const ACTIONS = [
+  'Actions of sections (the page acts on a click; the mod checks the level and the target before anything reaches you):',
+  '- accept a stage — StageBand\'s button «accept» on a done stage; level choice or full; reaches you as a page request with the stage and its attempt.',
+  '- choose an option — Offers: an open offer of yours (`offer` operation) or the dialog of AskUserQuestion; level choice or full.',
+  '- answer the dialog — Offers while AskUserQuestion waits; the answer goes into the dialog.',
+  '- message — RequestBox: a free message to you; level full.',
+  '- object card — a click on a map node opens its card (the page itself); at level full the card has a request field about the object.',
+  '- expand — a collapsed block of the stage band (the page itself).',
+  'Levels: presentation (view only), choice (choices and acceptance), full (messages too). The person sets the level; a page request is a third-party request: confirm in the chat anything irreversible.',
+].join('\n')
+
+const SCRIPTS = [
+  'Section scripts: Script(name, height?) runs .session-view/scripts/<name>.js — only when the developer asks for a section the components cannot draw.',
+  `The file: UTF-8, at most ${SCRIPT_MAX_CHARS} characters, name [a-z][a-z0-9-]* of at most 32; at most ${MAX_SCRIPTS} scripts in a layout; never inside a template row. The mod does not check its syntax; the page runs the text as the body of a function (view, el) once per change of the text:`,
+  '- view.data() — a copy of the view data of the last snapshot;',
+  '- view.on(fn) — fn(data) on each new snapshot; returns the unsubscribe function;',
+  '- view.request(r) — sends a page request marked with the script\'s name; resolves to { cid }; its state comes in data.requests;',
+  '- view.mode, view.level, view.lang — values of the last snapshot.',
+  'el is the section\'s element, height units tall. An exception marks the section `Script failed: <message>`; the rest of the page works. Scripts are not isolated: write them as project code, reviewed like it.',
+].join('\n')
+
+function limitsPart(): string {
+  return [
+    'Limits of a layout:',
+    `- layout.vis: at most ${LAYOUT_MAX_CHARS} characters; at most ${MAX_SECTIONS} sections; at most ${MAX_SCRIPTS} scripts of at most ${SCRIPT_MAX_CHARS} characters each;`,
+    `- a section and the whole layout expand to at most ${MAX_EXPANDED_VALUES} values;`,
+    `- the stage band shows at most ${STAGE_BAND_MAX} blocks, the rest collapsed;`,
+    `- map.json: at most ${MAP_FILE_MAX} bytes, ${MAX_MAP_OBJECTS} objects and ${MAX_MAP_LINKS} links;`,
+    `- the strip: at most ${STRIP_MAX} characters;`,
+    '- files under .session-view/ must stay inside the project root (no links outside).',
+  ].join('\n')
+}
+
+/** [SP_SESS_02_09] The text of one part, or of all of them in order. */
+function partText(part: (typeof HELP_PARTS)[number]): string {
+  switch (part) {
+    case 'overview': return OVERVIEW
+    case 'components': return componentsPart()
+    case 'sources': return sourcesPart()
+    case 'layout': return layoutPart()
+    case 'actions': return ACTIONS
+    case 'scripts': return SCRIPTS
+    case 'limits': return limitsPart()
+  }
+}
+
+/** True for a known part name. */
+export function isHelpPart(value: string): value is HelpPart {
+  return value === 'all' || (HELP_PARTS as readonly string[]).includes(value)
+}
+
+/**
+ * [SP_SESS_02_09] The help: one part (each within HELP_MAX_CHARS), or `all` in order, cut at HELP_MAX_CHARS with
+ * CUT_LINE.
+ */
+export function helpText(part: HelpPart): string {
+  if (part !== 'all') return partText(part).slice(0, HELP_MAX_CHARS)
+  const whole = HELP_PARTS.map(p => `## ${p}\n${partText(p)}`).join('\n\n')
+  if (whole.length <= HELP_MAX_CHARS) return whole
+  return `${whole.slice(0, HELP_MAX_CHARS - CUT_LINE.length - 1)}\n${CUT_LINE}`
+}

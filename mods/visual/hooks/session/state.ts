@@ -7,12 +7,15 @@
 // read as JSON, fails its field check or has another `version` goes to `.bad` and the state starts empty; a file
 // that is there but cannot be read is kept in memory as empty and never written over.
 
+import { SnapshotQueue } from '../snapshotfile'
 import { Chains, firstLine, type HostIO, messageOf, readJson, writeJson } from '../store'
 import { MEASURE_SAVE_MS, STATE_VERSION } from './constants'
+import { LayoutMemory } from './layout'
 import { badBind, buildIndex, emptyMap, LINK_KINDS, type MapIndex, OBJECT_KINDS, type ProjectMap, readProjectMap, resolveMaps } from './map'
 import { type Changed, recover, type TurnMemory } from './measure'
 import { emptyNarrator, type NarratorMemory } from './narrator'
 import type { SessionIO } from './port'
+import type { SessionSnapshot } from './snapshot'
 import { isObjectId } from './text'
 import {
   emptyMeasure, emptyRequests, emptyState, emptyView, type MeasureState, type RequestLog, type SessionState,
@@ -211,8 +214,24 @@ export class SessionMemory implements TurnMemory {
   state: SessionState = emptyState()
   /** Files that were there but could not be read: kept empty in memory, never written over. */
   readonly unreadable = new Set<StateFile>()
-  /** [SP_SESS_01_08] The page snapshot must be rewritten. */
+  /** [SP_SESS_01_08] The page snapshot must be rewritten: set by markDue, which wakes the render. */
   snapshotDue = false
+  /** [SP_SESS_02_12] What markDue calls: a render planned on the port of `session.start` (register.tsx); null in the tests. */
+  wake: (() => void) | null = null
+  /** [SP_SESS_04_03] The layout in force and its working version (the project's, kept across sessions). */
+  readonly layout = new LayoutMemory()
+  /** [SP_SESS_01_16] The strip as last rendered; '' before the first render. */
+  strip = ''
+  /** [SP_SESS_02_15] The band's Markdown: the strip with the page's state linked to this session's running page. */
+  stripText = ''
+  /** [SP_SESS_02_12] The last render and whether a render is planned. */
+  lastRenderAt = Number.NEGATIVE_INFINITY
+  renderArmed = false
+  /** When the armed render's timer is due (a timer overdue by SNAPSHOT_MIN_MS is planned again). */
+  renderDueAt = Number.NEGATIVE_INFINITY
+  /** [SP_SESS_01_10] The writes of `page/session.json` and the body the next write takes. */
+  readonly snap = new SnapshotQueue()
+  pending: { dir: string; body: SessionSnapshot } | null = null
   /** [SP_SESS_01_08] [SP_SESS_02_04] The narrator's state; a new one with each session read anew. */
   narrator: NarratorMemory = emptyNarrator()
   /** [SP_SESS_02_04] The language of the page for the narrator (`Page.lang`; the layout gives it from PL_SESS phase 7). */
@@ -239,6 +258,12 @@ export class SessionMemory implements TurnMemory {
   private readonly chains = new Chains()
   private readonly queues = new Map<string, WriteQueue>()
 
+  /** [SP_SESS_02_12] The snapshot (and the strip) must be drawn again: marks it and wakes the render. */
+  markDue(): void {
+    this.snapshotDue = true
+    this.wake?.()
+  }
+
   /** [SP_SESS_02_06] Runs one change on the session's chain: a change waits for the one before it. */
   chain<T>(work: () => Promise<T>): Promise<T> {
     return this.chains.run('session', work)
@@ -255,7 +280,7 @@ export class SessionMemory implements TurnMemory {
       this.state = emptyState()
       this.unreadable.clear()
       this.narrator = emptyNarrator()
-      this.snapshotDue = true
+      this.markDue()
       this.measureDirty = false
       this.measureQueuedAt = Number.NEGATIVE_INFINITY
       for (const file of FILE_NAMES) await this.load(host, dir, file)
@@ -284,7 +309,8 @@ export class SessionMemory implements TurnMemory {
       await this.ready(io.host, folder.dir)
       if (needsMaps) await this.mapsReady(io, folder.dir)
       const changed = reaction(this.state, this)
-      if (changed.view) this.snapshotDue = true
+      // [SP_SESS_02_12] The page shows the measurement too: either file's change redraws it.
+      if (changed.view || changed.measure) this.markDue()
       this.save(io.host, folder.dir, changed, flush)
     }).catch((err: unknown) => {
       io.host.debug(`visual: session view not measured: ${firstLine(messageOf(err))}`)

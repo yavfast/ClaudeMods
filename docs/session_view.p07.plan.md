@@ -1,11 +1,11 @@
 # Представлення сесії — Implementation Plan: фаза 7 — Макет, знімок, довідка й смужка
 
 > **Code:** PL_SESS (дочірній файл набору)
-> **Status:** draft
+> **Status:** completed
 > **Updated:** 2026-11-30
 > **Umbrella:** [PL_SESS](./session_view.plan.md)
 
-### Phase 7 — Макет, знімок, довідка й смужка (`hooks/session/layout.ts`, `snapshot.ts`, `help.ts`, `strip.ts`) [TODO]  {#PL_SESS_P7}
+### Phase 7 — Макет, знімок, довідка й смужка (`hooks/session/layout.ts`, `snapshot.ts`, `help.ts`, `strip.ts`) [DONE]  {#PL_SESS_P7}
 
 **Depends on:** [Phase 6](./session_view.p06.plan.md#PL_SESS_P6) (через неї — фази 2, 3, 5; лічильник `clients()` порту — фаза 2)
 **Implements:**
@@ -91,3 +91,5 @@ Risks:
 |------|--------|
 | 2026-11-30 | Створено: фаза 7 плану PL_SESS |
 | 2026-11-30 | Фаза 6: `render()` спирається на `sessionDraw`, `renderSection`, `sectionWidths` і лічбу бюджету `SectionDrawing.budget` |
+| 2026-11-30 | Виконано. Відхилення від What to do (рішення агента): переходи чинного макета, `opLayout` і `render()` — у новому `hooks/session/render.ts`, бо `layout.ts` імпортував би малювання знімка (цикл); `snapshot.ts` — чисте складання знімка; `layout.ts` — `DEFAULT_LAYOUT`, `LayoutMemory`, параметри `Page`, перелік скриптів. Тести чинного макета, `layout` і `help` — у новому `tests/session.snapshot.test.ts` замість доповнення `session.layout.test.ts`. Уточнення реалізації — SP_SESS_02_12 «Уточнення реалізації (фаза 7)» |
+| 2026-11-30 | Рецензія раунд 1 (WARNINGS, 0 `must`, 7 `should`, 8 `prefer`) — усе виправлено: причина недоступної секції й код нечитного скрипта, альтернатива `NoteFeed` з тим самим добором нотаток, що й малюнок, перевірка скасування перед записом `layout`, посилання смужки готує `render()`, імена в `budgetWarned`, ключ тестів, перевірка 05_02 зі збоєм читання; таймер `render()`, черга запису, спільні літерали, ширини презентації. Смужку наживо в терміналі перевірено (Verify) |

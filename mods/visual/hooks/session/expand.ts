@@ -5,6 +5,7 @@
 
 import { MAX_EXPANDED_VALUES } from '../constants'
 import type { VisError } from '../errors'
+import { alternative } from '../draw/alt'
 import { draw, type Converted } from '../draw/draw'
 import { THEME } from '../draw/theme'
 import { checkExpanded, isPathNode, isTemplateNode, type TreeNode, type Value } from '../notation/validate'
@@ -233,7 +234,7 @@ export function expand(body: TreeNode, data: ViewData, format: Formatter): { tre
 
 /** [SP_SESS_02_12] A drawn section: its SVG and the budget counts, or the error that makes it a section of `kind: error`. */
 export type SectionDrawing =
-  | { kind: 'svg'; svg: string; width: number; height: number; budget: BudgetEntry[]; problems: VisError[] }
+  | { kind: 'svg'; svg: string; width: number; height: number; alt: string; budget: BudgetEntry[]; problems: VisError[] }
   | { kind: 'error'; error: string }
 
 /**
@@ -259,8 +260,11 @@ function drawSection(section: string, body: TreeNode, view: SessionDraw, width: 
   const drawing = draw(checked.tree, THEME, width, converted, { ...view, section })
   const failed = drawing.problems.find(p => p.code === 'draw-failed')
   if (failed) return { kind: 'error', error: failed.message }
+  const own = { ...view, section }
   return {
     kind: 'svg', svg: drawing.svg, width: drawing.width, height: drawing.height,
-    budget: sectionBudget(checked.tree, { ...view, section }), problems: [...checked.problems, ...drawing.problems],
+    // [SP_SESS_01_10] The text alternative of the expanded tree, the session components saying what they draw.
+    alt: alternative(checked.tree, own),
+    budget: sectionBudget(checked.tree, own), problems: [...checked.problems, ...drawing.problems],
   }
 }

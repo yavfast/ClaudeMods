@@ -12,7 +12,7 @@ import { SessionMemory } from '../hooks/session/state'
 import { runOp } from '../hooks/session/tool'
 import type { MapObject } from '../hooks/session/types'
 import { openFolder } from '../hooks/store'
-import { FakeHost, HOME, ROOT } from './fakehost'
+import { FakeHost, HOME, NO_PAGE, ROOT } from './fakehost'
 
 const MAP = `${ROOT}/.session-view/map.json`
 
@@ -54,7 +54,7 @@ function setup(host = new MapHost()) {
   const prepared = new Set<string>()
   const io: SessionIO = {
     host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => 0,
-    root: async () => ROOT, exists: async path => host.files.has(path),
+    root: async () => ROOT, exists: async path => host.files.has(path), ...NO_PAGE,
   }
   const call = (input: Record<string, unknown>) => runOp(io, mem, input)
   /** A tool call of an agent as the matcherless hook measures it. */

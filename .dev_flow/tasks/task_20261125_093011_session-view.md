@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261125_093011_session-view`
 > **Created:** 2026-11-25 09:30
-> **Last updated:** 2026-11-30 20:29
+> **Last updated:** 2026-11-30 21:14
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`, `claude-session-353a45a5`, `claude-session-9e215f88`
 > **Autonomy:** `full` — «продовжуй виконання всіх фаз згідно плану в автономному режимі» (розробник, 2026-11-30 16:38; фази 3–11 PL_SESS)
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `implement` — фаза 7 PL_SESS, `docs/session_view.p07.plan.md` (макет, знімок, довідка й смужка) |
+| **Document** | `implement` — фаза 8 PL_SESS, `docs/session_view.p08.plan.md` (сторінка) |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
@@ -343,6 +343,29 @@
 - 2026-11-30 20:13 Огляд секцій, намальованих поза хостом (tsc у CommonJS + node, `rsvg-convert`): знак етапу злипався з номером у смузі — додано відступ.
 - 2026-11-30 20:29 Рецензія фази 6: дві копії структури даних (тип ViewData і каталог) тепер звіряє постійний тест; час `ObjectMap` на 1000 об'єктів (343 мс за `SNAPSHOT_MIN_MS` 500) — заміряти `render()` усієї сторінки у фазі 7.
 
+### Subtask: implement — PL_SESS фаза 7
+> Author: `claude-session-9e215f88` — Created: 2026-11-30 20:33 — Last updated: 2026-11-30 21:14 — Status: `done`
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules CONC-01, CONC-02, STRUCT-01–05, ERR-01, PERF-01–03, PROC-01 · skills claude-code/plugin-hooks* (no stamp), build/run-map (no stamp), session-view/progress-view-evidence (no stamp) · tools phase-start (unverified; facts) · stage working · autonomy full
+
+**Goal:** розробник: «продовжуй виконання всіх фаз згідно плану в автономному режимі» — фаза 7 плану PL_SESS: макет, знімок, довідка й смужка (`layout`, `help`, `render()`, `page/session.json`, `AbovePrompt`).
+
+**Progress:**
+- [x] Код: `hooks/snapshotfile.ts` (механіка запису з `places/page.ts`), `session/layout.ts` (чинний макет, операція `layout`, `DEFAULT_LAYOUT`), `session/help.ts`, `session/snapshot.ts` (`render()`), `session/strip.ts`, `session/tool.ts`, `register.tsx` (`AbovePrompt`, `render()`)
+- [x] Тести: `tests/session.snapshot.test.ts` (3 тести; чинний макет, `layout` і `help` теж тут, а не в `session.layout.test.ts`)
+- [x] Docs sync
+- [x] Перевірка: tsc, валідатор, увесь мод (151/151); смужка наживо в терміналі
+- [x] Рецензія чистого контексту (раунд 1 WARNINGS → усе виправлено; раунд 2 confirm PASS)
+- [ ] Коміт (Autonomy: full)
+
+**Next:** коміт фази 7, далі `/dev-flow implement` фаза 8 — `docs/session_view.p08.plan.md` § What to do
+
+**Activity:**
+- 2026-11-30 20:33 Старт фази implement (фаза 7) під `Autonomy: full`.
+- 2026-11-30 20:52 Рішення агента (записано в SP_SESS_02_12 «Уточнення реалізації (фаза 7)» і changelog p07): переходи макета й `render()` — новий `session/render.ts` (інакше цикл `layout` ↔ малювання); `SnapSection.controls` списком; новий структурний код `LAYOUT_UNREADABLE`; `layout` без кореня проєкту — типовий макет; знімок звіряється без `at`.
+- 2026-11-30 21:01 Verify наживо (CLI 2.1.332, GNU screen, `.dev_flow/cache/live-test/sess-p7/`): смужка `page: /visual page` на старті, `Stage 1/3 · 0% · page: /visual page` після плану ведучого, `page ○ (<адреса>)` після `/visual page`, знову `page: /visual page` після `/visual stop`; помилок мода в журналі немає. Знахідки: посилання в терміналі — `текст (адреса)` (навичка claude-code, пункт 131; беклог PL_SESS «Адреса сторінки в смужці терміналу»); запит і Enter під `screen` — окремо. Ціна — один хід sonnet.
+- 2026-11-30 21:14 Рецензія фази 7: раунд 1 (opus, standard) WARNINGS — 7 `should`, 8 `prefer`, усе виправлено; раунд 2 confirm PASS. Friction рецензента: два виводи Bash понад межу обрізання (дифи кількох шляхів разом); `FakeHost.list` не повертає підтек — пробі скриптів знадобився власний `list` (тепер у `SnapHost`).
+
 ## Review Rounds
 
 <!-- Одна рецензія на три задачі з одного робочого дерева: task_20261124_141842_render-probe, task_20261124_163414_visual-concept і ця. -->
@@ -375,3 +398,5 @@
 | 2 (implement P5) | delta | confirm | — | робоче дерево перед комітом | PASS — заміри W1 (16 секцій 0,18 с, 64 — 3 мс), постійний тест макета доповнено (W2–W5, P8, P9), разова перевірка підказки (P11), tsc 0, валідатор, 146/146 | — |
 | 1 (implement P6) | full (round 1) | full | standard — ViewData зі стану, розгортання шляхів і шаблонів, вісім малювальників класу `session`, потік з позначками, нові експорти перевірки; виклики в `draw/`, `notation/`, `session/` | `643078c7dcd084803197fcd8ced1654949e9b35a` | WARNINGS — 0 must, 4 should (знаки, тони й `main` у двох місцях — STRUCT-01; виняток поза `renderSection`; `alt` секції без джерела в плані; межа `FOCUS_RECENT` карти етапу не записана), 2 prefer (формат 999 950; рядок 02_16 про імпорти), 2 попередження (час `ObjectMap` на 1000 об'єктів — фаза 7 міряє `render()`; каталог і ViewData — тест) — усе виправлено | — |
 | 2 (implement P6) | delta | confirm | — | робоче дерево перед комітом | PASS — `STAGE_SIGN`, `STAGE_TONE`, `MAIN` в `session/constants.ts`; `renderSection` ловить будь-який виняток; p06 ескіз і рядок `alt` у p07; 02_12 і 02_16 виправлено; тест: поля каталогу й ViewData, формат 999 960; tsc 0, валідатор, 148/148 | — |
+| 1 (implement P7) | full (round 1) | full | standard — складна логіка (переходи чинного макета, черга запису знімка, таймер `render()`, попередження бюджету), виклики в кількох модулях, новий модуль ядра, змінені контракти | `0a4a9c9e1cb33e5bd2587cbe1ed830a8d28c2cdb` | WARNINGS — 0 `must`, 7 `should` (1 причина недоступної секції й код нечитного скрипта; 2 альтернатива `NoteFeed` ≠ малюнок; 3 CONC-02 у `layout`; 4 STRUCT-02 смужка в `register.tsx`; 5 `budgetWarned` у SP; 6 ключ тестів; 7 перевірка 05_02 неповна), 8 `prefer` (P1–P8) — усе виправлено | — |
+| 2 (implement P7) | delta | confirm | — | `b090768f514ef262870a255cad5582484bbabbf3` | PASS — кожне виправлення звірено за текстом (15 рядків); тести 1, 2, 3, 4, 7, P4, P5 — у `session.snapshot.test.ts`, P2 і P6 — тимчасовою перевіркою (пройшла, вилучено); tsc 0, валідатор, 151/151 | — |

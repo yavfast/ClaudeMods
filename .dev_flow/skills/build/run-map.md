@@ -25,7 +25,7 @@ state: current
 
 | module | check | build | test | full | off | time |
 |--------|-------|-------|------|------|-----|------|
-| `mods/visual` | `npx -y -p typescript@5.6.3 tsc -p <tsconfig>` (тимчасовий, нижче) | — (хост вантажить `.ts`/`.tsx` сам) | `claude plugin test mods/visual` (усі `tests/*.test.ts`; фільтра немає) | `claude plugin validate mods/visual` + test + check | — | check 13 с; test 8–14 с на ненавантаженій машині (148 тестів, 18 файлів, 11,3 с при load ≈ 0,5 після фази 6 PL_SESS; 146 тестів, 17 файлів, 10,5 с при load ≈ 0,7 після фази 5 (16 с при load ≈ 2,9; файли частини `session.*` окремо — 2–4 с у тимчасовій теці); найдовші — `layout.test.ts`, `pane.test.tsx`, `card.test.tsx`, `stream.test.ts`); validate 10 с — 2026-11-30 |
+| `mods/visual` | `npx -y -p typescript@5.6.3 tsc -p <tsconfig>` (тимчасовий, нижче) | — (хост вантажить `.ts`/`.tsx` сам) | `claude plugin test mods/visual` (усі `tests/*.test.ts`; фільтра немає) | `claude plugin validate mods/visual` + test + check | — | check 13 с; test 8–14 с на ненавантаженій машині (151 тест, 19 файлів, 12,7 с після фази 7 PL_SESS; 148 тестів, 18 файлів, 11,3 с при load ≈ 0,5 після фази 6; 146 тестів, 17 файлів, 10,5 с при load ≈ 0,7 після фази 5 (16 с при load ≈ 2,9; файли частини `session.*` окремо — 2–4 с у тимчасовій теці); найдовші — `layout.test.ts`, `pane.test.tsx`, `card.test.tsx`, `stream.test.ts`); validate 10 с — 2026-11-30 |
 
 ## Як
 

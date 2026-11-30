@@ -146,6 +146,11 @@
 | `narrator` | `{ inFlight: bool, lastCallAt: Time \| null, lastBoundaryAt: Time \| null, timer: bool, failures: int }` | стан оповідача; `timer` — заплановано відкладену перевірку (код тримає ще її мить і покоління: перевірка, переставлена на іншу мить, робить попередню порожньою); `failures` — збоїв поспіль ([02_04](#SP_SESS_02_04)) |
 | `turnSeen` | bool | модуль бачив `turn.start` чи `turn.complete` головного агента; на завантаженні `false` — `mainTurn = null` тоді не означає простою ([02_20](./session_view.interaction.sp.md#SP_SESS_02_20)) |
 | `snapshotDue` | bool | знімок сторінки треба переписати |
+| `layout` | `{ active, rev: int, error: string \| null, stamp, watch: string[], polledAt: Time, budgetOver, budgetDrawn }` | чинний макет і його відлік `rev` ([04_03](./session_view.page.sp.md#SP_SESS_04_03)); `stamp` — часи зміни файлів робочої версії, `watch` — скрипти останнього прочитаного макета; `polledAt` — −∞ до першої звірки; `budgetOver` — секції понад бюджет з текстом попередження, `budgetDrawn` — секції, бюджет яких порахувало останнє малювання ([02_12](./session_view.page.sp.md#SP_SESS_02_12)) |
+| `strip`, `stripText` | string | останній рядок смужки і його Markdown з посиланням на сторінку цієї сесії ([02_15](./session_view.page.sp.md#SP_SESS_02_15)) |
+| `lastRenderAt` | Time | мить останнього `render()`, −∞ до першого; наступний — не раніше за `lastRenderAt + SNAPSHOT_MIN_MS` |
+| `renderArmed`, `renderDueAt` | bool, Time | заплановано один таймер `render()` і його мить; позначку знімає сам `render()` на ланцюгу; таймер, що прострочив мить на `SNAPSHOT_MIN_MS`, плануємо знову |
+| `wake`, `pending`, `snap` | — | пробудження `render()` з `markDue`; останнє тіло знімка до запису; черга запису `page/session.json` ([SP_VIS_01_12](./visual.places.sp.md#SP_VIS_01_12)) |
 
 ### 01_09. Відповідь інструмента й коди відмов  {#SP_SESS_01_09}
 
@@ -563,3 +568,5 @@ on load(state):
 | 2026-11-30 | Реалізація фази 4 PL_SESS: 01_08 — мить і покоління відкладеної перевірки; 02_02 — вузли субагентів етапів плану оповідача далі міряються в кошик `""`; 02_04 — перевірка після читання стану й як крок ланцюга, план після подій для обох джерел плану оповідача, тексти подій (звіт агента — раз; файли ходу з журналу `recent`), прибирання лише відісланих подій, вхід `askPlan` і без роботи з `unanswered`, інструкція зберігає етапи `stages`, огорожа коду у виході, спроби й частка ходу на зміні `current`, `source` `planmode` для плану з режиму планування, `unanswered` — лише без нової події під час виклику |
 | 2026-11-30 | Рецензія фази 4 PL_SESS: 01_07 — `FocusMark.search`; 02_04 — точка перевірки на `turn.start` головного агента, межа етапу — робота лише без плану ведучого, новий `planDraft` очищає `unanswered.plan`, рядок файлів ходу — лише файлові інструменти, план — лише коли просили, новіший `planDraft` з часу виклику лишається; 02_06 — після читання стану — перевірка оповідача |
 | 2026-11-30 | Рецензія фази 4 PL_SESS, раунд 2: 02_04 — новіший `planDraft` з часу виклику не дає плану стати роботою без відповіді; `groups` у вході — до `NARRATOR_BATCH` |
+| 2026-11-30 | Фаза 7 PL_SESS: 01_08 — пам'ять модуля `layout`, `strip`, `lastRenderAt` |
+| 2026-11-30 | Рецензія фази 7 PL_SESS: 01_08 — `layout.watch`, `budgetDrawn`, `stripText`, `renderArmed`/`renderDueAt`, `wake`, `pending`, `snap`; `lastRenderAt` і `polledAt` — −∞ до першого |

@@ -8,7 +8,7 @@ import { SessionMemory, statePath } from '../hooks/session/state'
 import { runOp } from '../hooks/session/tool'
 import { emptyView, type ViewState } from '../hooks/session/types'
 import { openFolder } from '../hooks/store'
-import { DIR, FakeHost, HOME } from './fakehost'
+import { DIR, FakeHost, HOME, NO_PAGE } from './fakehost'
 
 const VIEW = `${DIR}/sess/view.json`
 const PLAN = { op: 'plan', title: 'T', stages: [{ id: 'a', title: 'A' }] }
@@ -40,7 +40,7 @@ class SlowHost extends FakeHost {
 function setup(host = new SlowHost()) {
   const mem = new SessionMemory()
   const prepared = new Set<string>()
-  const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => 0, root: async () => undefined, exists: async () => false }
+  const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => 0, root: async () => undefined, exists: async () => false, ...NO_PAGE }
   return { host, mem, call: (input: Record<string, unknown>) => runOp(io, mem, input) }
 }
 

@@ -353,7 +353,7 @@ async function call(port: NarratorPort, mem: SessionMemory, n: NarratorMemory, d
     } else {
       const changed = applyOutput(mem.state, mem, w, out, sent, port.host.now())
       n.failures = 0
-      mem.snapshotDue = true
+      mem.markDue()
       mem.save(port.host, dir, changed, false)
     }
     arm(port, mem, n, (n.lastCallAt ?? port.host.now()) + delay(n.failures))

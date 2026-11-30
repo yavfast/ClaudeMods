@@ -1,10 +1,14 @@
-// [PL_SESS_P1] [PL_SESS_P2] [PL_SESS_P3] [PL_SESS_P4] The ports of the session view part: SessionIO — the
+// [PL_SESS_P1] [PL_SESS_P2] [PL_SESS_P3] [PL_SESS_P4] [PL_SESS_P7] The ports of the session view part: SessionIO — the
 // session folder's files, the clock and the debug log through HostIO and the helpers of hooks/store.ts; the host's
-// agents and the page's connections (PL_SESS phase 2); the project root and a path's presence (phase 3).
+// agents and the page's connections (PL_SESS phase 2); the project root and a path's presence (phase 3); a file's
+// time, the page server's state, the strip's redraw and a deferred action (phase 7).
 // NarratorPort — the narrator's model and timer (phase 4). The next phases add the rest (the prompt, the page
 // server). register.tsx binds them to `$`.
 
 import type { Folder, HostIO } from '../store'
+
+/** [SP_SESS_01_16] The page server's status as the places part runs it (`none`: no server of this module). */
+export type PageStatus = 'none' | 'starting' | 'running' | 'failed' | 'stopped'
 
 /** The host as the session view part uses it. */
 export type SessionIO = {
@@ -20,6 +24,14 @@ export type SessionIO = {
   root(): Promise<string | undefined>
   /** [SP_SESS_02_14] Whether a path is there (`$.fs.exists`): a `Write` before the call creates or changes. */
   exists(path: string): Promise<boolean>
+  /** [SP_SESS_02_07] The time a file was last changed (`$.fs.stat`), ms; null when it is not there. */
+  mtime(path: string): Promise<number | null>
+  /** [SP_SESS_02_12] The page server of this module: its status, its session folder and its address while it runs. */
+  page(): { status: PageStatus; dir: string | null; address: string | null }
+  /** [SP_SESS_02_15] Draws the strip again (`$.ui.invalidate('ui.render')`). */
+  redraw(): void
+  /** [SP_SESS_02_12] A deferred action (`$.clock.after`): bind it to `$` of `session.start` (plugin-hooks 121). */
+  after(ms: number, fn: () => void): void
 }
 
 /**

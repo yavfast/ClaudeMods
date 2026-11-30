@@ -1,15 +1,31 @@
-// [PL_SESS_P5] [SP_SESS_02_07] [SP_SESS_01_11] The check of a layout: the program of the notation in the mode
-// `layout`, its page structure (structural errors: the layout is broken) and each section checked by the
-// vocabulary of the layout with the paths checked by the catalog (section errors: that section is
-// unavailable). Reading the files and the layout in force are phase 7; drawing the sections is phase 6.
+// [PL_SESS_P5] [PL_SESS_P7] [SP_SESS_02_07] [SP_SESS_01_11] [SP_SESS_02_11] The check of a layout: the program of
+// the notation in the mode `layout`, its page structure (structural errors: the layout is broken) and each section
+// checked by the vocabulary of the layout with the paths checked by the catalog (section errors: that section is
+// unavailable). Also the default layout, the page's own options, the scripts a layout names and the layout in force
+// as data (LayoutMemory); reading the files and the transitions of §04_03 are session/render.ts.
 
 import { MAX_EXPANDED_VALUES } from '../constants'
 import { clip, type VisError } from '../errors'
 import { parse, pathText, TEMPLATE_CALL, type Expr, type Program, type Statement } from '../notation/parse'
 import { isPathNode, orphansOf, TEMPLATE_NODE, validateEntry, type TreeNode, type Value } from '../notation/validate'
-import { LAYOUT_VOCAB } from '../notation/vocab'
+import { defaultsOf, LAYOUT_VOCAB } from '../notation/vocab'
 import { CATALOG_PATHS } from './catalog'
 import { LAYOUT_MAX_CHARS, MAX_SCRIPTS, MAX_SECTIONS } from './constants'
+import type { Lang } from './labels'
+import { STRIP_DEFAULT, STRIP_FIELDS, type StripField } from './strip'
+
+/** [SP_SESS_02_11] The default layout, word for word: active while the project has no valid `.session-view/layout.vis`. */
+export const DEFAULT_LAYOUT = [
+  'root = Page([task, stages, Row([now, agents]), map, notes, metrics, ask])',
+  'task = Section("task", TaskHeader())',
+  'stages = Section("stages", StageBand())',
+  'now = Section("now", NowLine())',
+  'agents = Section("agents", AgentTree(), null, "working")',
+  'map = Section("map", ObjectMap())',
+  'notes = Section("notes", NoteFeed())',
+  'metrics = Section("metrics", Metrics(), null, "working")',
+  'ask = Section("ask", Column([Offers(), RequestBox()]), null, "working")',
+].join('\n')
 
 /** [SP_SESS_01_11] [SP_SESS_01_14] The form of a section name and of a script name: `[a-z][a-z0-9-]*`, at most 32. */
 export const NAME_FORM = /^[a-z][a-z0-9-]{0,31}$/
@@ -266,4 +282,102 @@ function nameText(value: Value | undefined): string {
 /** [SP_SESS_02_07] The scripts of a section, for MAX_SCRIPTS (one in a template row is SCRIPT_IN_TEMPLATE). */
 function countScripts(section: LayoutSection): number {
   return nodesOf(section.tree?.args.body ?? null).filter(n => n.node.component === 'Script' && !n.inTemplate).length
+}
+
+/** [SP_SESS_01_11] The page's own options of a layout (`Page.lang`, `accent`, `density`, `strip`). */
+export type PageOptions = { lang: Lang; accent: string; density: string; strip: readonly StripField[] }
+
+const STRIP_FIELD_SET: ReadonlySet<string> = new Set(STRIP_FIELDS)
+
+/** [SP_SESS_01_11] The page's options as validated, with the defaults of the vocabulary for what is absent. */
+export function pageOptions(checked: CheckedLayout): PageOptions {
+  const args = checked.page?.args ?? {}
+  const strip = Array.isArray(args.strip) ? args.strip.filter((v): v is StripField => typeof v === 'string' && STRIP_FIELD_SET.has(v)) : null
+  return {
+    lang: args.lang === 'uk' ? 'uk' : 'en',
+    accent: typeof args.accent === 'string' ? args.accent : 'blue',
+    density: typeof args.density === 'string' ? args.density : 'comfortable',
+    strip: strip ?? STRIP_DEFAULT,
+  }
+}
+
+/** [SP_SESS_01_14] The height of a Script without one: the vocabulary's default. */
+const SCRIPT_HEIGHT = defaultsOf(LAYOUT_VOCAB.byName.get('Script')!).height as number
+
+/** [SP_SESS_02_13] A script a section names: the section, the script's name and its height. */
+export type ScriptRef = { section: string; name: string; height: number }
+
+/** [SP_SESS_02_13] The scripts of a checked layout's sections (outside templates, names of NAME_FORM), in order. */
+export function scriptsOf(checked: CheckedLayout): ScriptRef[] {
+  const out: ScriptRef[] = []
+  for (const section of checked.sections) {
+    for (const { node, inTemplate } of nodesOf(section.tree?.args.body ?? null)) {
+      if (node.component !== 'Script' || inTemplate) continue
+      const name = node.args.name
+      if (typeof name !== 'string' || !NAME_FORM.test(name)) continue
+      const height = typeof node.args.height === 'number' ? Math.round(node.args.height) : SCRIPT_HEIGHT
+      out.push({ section: section.name, name, height })
+    }
+  }
+  return out
+}
+
+/** [SP_SESS_02_12] The page parts of a section's body in body order (Offers, RequestBox, Script), and whether anything else is drawn there. */
+export function pagePartsOf(section: LayoutSection, parts: ReadonlySet<string>): { parts: TreeNode[]; other: string[] } {
+  const found: TreeNode[] = []
+  const other: string[] = []
+  const body = section.tree?.args.body ?? null
+  for (const { node } of nodesOf(body)) {
+    if (parts.has(node.component)) found.push(node)
+    else if (!LAYOUT_CONTAINERS.has(node.component)) other.push(node.component)
+  }
+  return { parts: found, other }
+}
+
+/** Components that only hold others: a section of page parts may wrap them in these without a warning. */
+const LAYOUT_CONTAINERS: ReadonlySet<string> = new Set(['Column', 'Row', 'Card'])
+
+/**
+ * [SP_SESS_04_03] The layout in force: the default one or a project's version `rev` (the counter lives in the
+ * module's memory), its text and the texts of its scripts by name (what «unchanged» compares), the check, the
+ * page's options, and the sections a load found broken (unavailable, §02_07).
+ */
+export type ActiveLayout = {
+  source: 'default' | 'project'
+  rev: number
+  text: string
+  scripts: ReadonlyMap<string, string>
+  checked: CheckedLayout
+  page: PageOptions
+  /** [SP_SESS_02_07] Sections unavailable on a layout read at the module's load: section → its first error. */
+  unavailable: ReadonlyMap<string, Unavailable>
+}
+
+/** [SP_SESS_02_07] Why a section of a loaded layout is unavailable: the code and message of its first error. */
+export type Unavailable = { code: string; message: string }
+
+/** [SP_SESS_02_11] The default layout in force. */
+export function defaultLayout(): ActiveLayout {
+  const checked = checkLayout(DEFAULT_LAYOUT)
+  return { source: 'default', rev: 0, text: DEFAULT_LAYOUT, scripts: new Map(), checked, page: pageOptions(checked), unavailable: new Map() }
+}
+
+/**
+ * [SP_SESS_04_03] [SP_SESS_02_07] The layout's memory in the module (not per session: the layout is the project's):
+ * the layout in force (null before the first load), the counter of project versions, why the project's file or its
+ * new version does not apply (`layout.error` of the snapshot), the stamp of the files last seen and when they were
+ * last compared (the working version, at most every LAYOUT_POLL_MS), and the sections over their budget at the last
+ * drawing with their warning.
+ */
+export class LayoutMemory {
+  active: ActiveLayout | null = null
+  rev = 0
+  error: string | null = null
+  stamp: string | null = null
+  /** The scripts of the layout last read (in force or refused): their times are part of the stamp. */
+  watch: string[] = []
+  polledAt = Number.NEGATIVE_INFINITY
+  readonly budgetOver = new Map<string, string>()
+  /** The sections whose budget the last drawing counted (a section not drawn keeps its mark in `budgetWarned`). */
+  budgetDrawn: ReadonlySet<string> = new Set()
 }

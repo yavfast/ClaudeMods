@@ -19,6 +19,8 @@ export type RefusalCode =
   | 'BAD_TRANSITION' | 'STAGE_BUSY' | 'REASON_REQUIRED' | 'PLAN_DROPS_RUNNING' | 'UNKNOWN_ITEM' | 'STORAGE' | 'NOT_KEEPER' | 'INTERNAL'
   // [SP_SESS_03_04] The operations of the map (PL_SESS phase 3).
   | 'UNKNOWN_OBJECT' | 'BAD_BIND'
+  // [SP_SESS_03_04] The help (PL_SESS phase 7).
+  | 'BAD_PART'
 
 /** A refusal: the code, its message and hint (each ≤ MESSAGE_MAX). */
 export type Refusal = { kind: 'refused'; code: RefusalCode; message: string; hint: string | null }

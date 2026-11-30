@@ -1,16 +1,20 @@
 // [SP_SESS_02_01] [SP_SESS_01_09] The tool `session_view`: one table of operations is the one source of the input
 // schema, the generic input check and the description TOOL_TEXT_SESS (rule STRUCT-01); phase 1 holds `plan`,
-// `stage`, `item` and `note`, phase 3 `map` and `focus`, the phase of each other operation adds its row. RunOp: the
+// `stage`, `item` and `note`, phase 3 `map` and `focus`, phase 7 `layout` and `help`, the phase of each other
+// operation adds its row. `help` reads no state; `layout` reads the project's files (session/render.ts). RunOp: the
 // input check, then one change on the session's chain — the maps the operation needs, the operation over a copy
 // of the state, the keeper's account, the write of `view.json`, and only then the new state (a refusal at any
 // step leaves the state as it was).
 
 import type { ToolSpec } from '../tools'
 import { FOCUS_OBJECTS_MAX, opFocus } from './focus'
+import { HELP_PARTS, helpText, isHelpPart } from './help'
 import { opItem, opNote, opPlan, opStage, type OpInput, type OpOutcome, type Refusal, refused } from './keeper'
 import { LINK_KINDS, type MapContext, OBJECT_KINDS, opMap } from './map'
 import { activeStage, sameActive, shareTaken, shareTurn, stillThere } from './measure'
 import type { SessionIO } from './port'
+import { opLayout } from './render'
+import { pendingWarnings } from './snapshot'
 import { copyOf, type SessionMemory } from './state'
 import { clipText } from './text'
 import type { SessionState, Time } from './types'
@@ -30,7 +34,8 @@ export type OpSpec = {
   op: string
   fields: readonly Field[]
   line: string
-  run: (input: OpInput, state: SessionState, now: Time, ctx: MapContext) => OpOutcome
+  /** The change of the state; absent for `help` and `layout`, which runOp answers itself. */
+  run?: (input: OpInput, state: SessionState, now: Time, ctx: MapContext) => OpOutcome
   /** Every operation but `help` and `layout` updates `keeper.lastCallAt` and `keeper.calls` (§02_01). */
   keeperCall: boolean
   maps?: 'read' | 'current'
@@ -83,6 +88,18 @@ export const SESSION_OPS: readonly OpSpec[] = [
     run: opFocus,
     keeperCall: true,
     maps: 'current',
+  },
+  {
+    op: 'layout',
+    fields: [],
+    line: 'layout {} — check .session-view/layout.vis with its scripts, draw it with the current data and make it the page\'s layout (refused with the errors per section otherwise); read help part layout before writing it.',
+    keeperCall: false,
+  },
+  {
+    op: 'help',
+    fields: [f('part', 'string')],
+    line: `help {part?} — the guide to designing the session page's layout: ${[...HELP_PARTS, 'all'].join(', ')} (overview by default).`,
+    keeperCall: false,
   },
 ]
 
@@ -138,6 +155,7 @@ const FIELD_TEXT: Record<string, string> = {
   objects: `map: the task's objects {id, name, kind: ${OBJECT_KINDS.join('|')}, about?, bind?}; focus: 1–${FOCUS_OBJECTS_MAX} object ids or names.`,
   links: `map: links {from, to, kind: ${LINK_KINDS.join('|')}} between objects of the task map or the project map.`,
   remove: 'map: ids of task map objects to remove, with their links.',
+  part: `help: the part, one of ${[...HELP_PARTS, 'all'].join(', ')}; overview when absent.`,
 }
 
 /**
@@ -276,12 +294,16 @@ export async function runOp(io: SessionIO, mem: SessionMemory, input: OpInput, a
   }
   const bad = checkInput(spec, input)
   if (bad) return { text: refusalText(spec.op, bad), refused: true }
+  // [SP_SESS_02_09] The help reads no state and no file.
+  if (spec.op === 'help') return helpAnswer(input)
 
   const folder = await io.folder()
   if (!('dir' in folder)) return { text: refusalText(spec.op, refused('STORAGE', folder.reason)), refused: true }
   const dir = folder.dir
   return mem.chain(async () => {
     await mem.ready(io.host, dir)
+    // [SP_SESS_02_08] `layout` reads the project's files and answers itself.
+    if (spec.op === 'layout') return opLayout(io, mem, dir, aborted)
     // [SP_SESS_02_10] `map` reads the project's map anew; its index is built after the operation, whatever it gave.
     if (spec.maps === 'read') await mem.readProject(io)
     else if (spec.maps === 'current') await mem.mapsReady(io, dir)
@@ -297,9 +319,11 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
   const now = host.now()
   const before = copyOf(mem.state)
   const was = activeStage(before.view)
-  const out = spec.run(input, before, now, { project: mem.project, index: mem.maps })
+  const out = spec.run!(input, before, now, { project: mem.project, index: mem.maps })
   if (out.kind === 'refused') return { text: refusalText(spec.op, out), refused: true }
   const view = out.kind === 'ok' ? out.view : before.view
+  // [SP_SESS_02_07] [SP_SESS_02_12] Sections unavailable on load and sections over their budget, each once.
+  const pending = pendingWarnings(view, mem.layout.active, mem.layout.budgetOver, mem.layout.budgetDrawn)
   if (spec.keeperCall) {
     view.keeper.lastCallAt = now
     view.keeper.calls += 1
@@ -320,12 +344,22 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
   if (aborted()) return { text: refusalText(spec.op, refused('INTERNAL', 'the call was cancelled before its change was written')), refused: true }
   const committed = await mem.commit(host, dir, next)
   if (!committed.ok) return { text: refusalText(spec.op, refused('STORAGE', committed.reason)), refused: true }
-  mem.snapshotDue = true
+  mem.markDue()
   if (measure) mem.takeMeasure(host, dir, measure)
   if (shared && turn !== null && mem.mainTurn === turn) shareTaken(turn, now)
   if (out.kind === 'ok' && out.boundary) mem.narrator.lastBoundaryAt = now
   const head = out.kind === 'ok' ? `session_view: ${spec.op} ok — ${out.summary}` : `session_view: ${spec.op} unchanged — ${out.why}`
   // [SP_SESS_01_09] The first line, then the lines `warning: <text>`.
-  const text = [head, ...(out.warnings ?? []).map(w => `warning: ${w}`)].join('\n')
+  const text = [head, ...[...(out.warnings ?? []), ...pending].map(w => `warning: ${w}`)].join('\n')
   return { text, refused: false }
+}
+
+/** [SP_SESS_02_09] `help`: one part or all; an unknown part is BAD_PART with the list. */
+function helpAnswer(input: OpInput): OpAnswer {
+  const part = typeof input.part === 'string' ? input.part : 'overview'
+  if (!isHelpPart(part)) {
+    const known = [...HELP_PARTS, 'all'].join(', ')
+    return { text: refusalText('help', refused('BAD_PART', `part "${clipText(part, 40)}" is unknown`, `part: one of ${known}`)), refused: true }
+  }
+  return { text: `session_view: help ok — ${part}\n${helpText(part)}`, refused: false }
 }

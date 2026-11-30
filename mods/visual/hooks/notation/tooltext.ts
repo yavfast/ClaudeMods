@@ -28,9 +28,17 @@ export const EXPORT_TEXT =
  * TOOL_TEXT_BUDGET when one has it; the same bytes for the same vocabulary.
  */
 export function toolText(vocab: Vocabulary): string {
-  const lines = vocab.components.map(spec => `- ${signatureOf(spec)} — ${spec.description}${budgetSuffix(spec)}`)
+  const lines = vocab.components.map(componentLine)
   const budget = vocab.components.some(spec => spec.budget.length > 0) ? [TOOL_TEXT_BUDGET] : []
   return [TOOL_TEXT_HEAD, ...lines, ...budget, TOOL_TEXT_TAIL].join('\n')
+}
+
+/**
+ * [SP_VIS_02_06] One component line of TOOL_TEXT, `- Name(arg, opt?, en?: a|b) — description[; readable up to …]`;
+ * the help of the session view part (SP_SESS_02_09) lists the layout's components with the same lines.
+ */
+export function componentLine(spec: ComponentSpec): string {
+  return `- ${signatureOf(spec)} — ${spec.description}${budgetSuffix(spec)}`
 }
 
 /**

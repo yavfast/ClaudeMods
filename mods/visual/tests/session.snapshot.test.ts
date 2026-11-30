@@ -1,0 +1,327 @@
+// [PL_SESS_P7] [SP_SESS_02_07] [SP_SESS_02_08] [SP_SESS_02_12] [SP_SESS_02_15] [SP_SESS_04_03] The layout in force
+// and the session snapshot: the operation `layout` (an error refused, no file, the default layout), a broken file
+// after a valid one and on the load, a component no longer in the vocabulary, the budget of a growing map warned
+// once per crossing, the strip with and without the page server, and the snapshot's write rhythm.
+//
+// Keep: complex — the transitions of §04_03 (load vs change, the working version, a cancelled call), the warnings once
+// per crossing and the render timer with the write queue are logic a reader cannot check by eye.
+
+import { expect, test } from 'claude-code/testing'
+import { HELP_MAX_CHARS, SNAPSHOT_MIN_MS } from '../hooks/session/constants'
+import { HELP_PARTS, helpText } from '../hooks/session/help'
+import { checkLayout, DEFAULT_LAYOUT } from '../hooks/session/layout'
+import { LAYOUT_VOCAB } from '../hooks/notation/vocab'
+import { MAIN, onTurnStart } from '../hooks/session/measure'
+import type { PageStatus, SessionIO } from '../hooks/session/port'
+import { render, requestRender, sessionSnapshotPath } from '../hooks/session/render'
+import { pendingWarnings } from '../hooks/session/snapshot'
+import { SessionMemory } from '../hooks/session/state'
+import { STRIP_FIELDS } from '../hooks/session/strip'
+import { runOp } from '../hooks/session/tool'
+import { openFolder, type RunOptions } from '../hooks/store'
+import { DIR, FakeHost, HOME, ROOT } from './fakehost'
+
+const LAYOUT = `${ROOT}/.session-view/layout.vis`
+const SNAP = sessionSnapshotPath(DIR)
+
+/** A host with `realpath` echoing the project's paths (failing for the paths in `failing`), folders in its listings and a file time per path. */
+class SnapHost extends FakeHost {
+  readonly times = new Map<string, number>()
+  readonly failing = new Set<string>()
+  override async write(path: string, text: string): Promise<void> {
+    this.times.set(path, this.clock)
+    return super.write(path, text)
+  }
+  override async list(dir: string): Promise<string[]> {
+    const prefix = `${dir}/`
+    return [...new Set([...this.files.keys()].filter(p => p.startsWith(prefix)).map(p => p.slice(prefix.length).split('/')[0]!))]
+  }
+  override async run(argv: readonly string[], options?: RunOptions) {
+    if (argv[0] === 'realpath') return this.failing.has(argv[4]!) ? { exitCode: 1, stdout: '', stderr: 'denied' } : { exitCode: 0, stdout: `${argv[3]}\n${argv[4]}\n`, stderr: '' }
+    return super.run(argv, options)
+  }
+}
+
+function setup(status: PageStatus = 'running') {
+  const host = new SnapHost()
+  const mem = new SessionMemory()
+  const prepared = new Set<string>()
+  const page = { status, clients: 0, redraws: 0, dir: DIR as string | null }
+  const timers: { at: number; fn: () => void }[] = []
+  const io: SessionIO = {
+    host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => mem.clients,
+    root: async () => ROOT, exists: async path => host.files.has(path),
+    mtime: async path => (host.files.has(path) ? host.times.get(path) ?? 1 : null),
+    page: () => ({ status: page.status, dir: page.dir, address: page.status === 'running' ? 'http://127.0.0.1:4000/?t=x' : null }),
+    redraw: () => {
+      page.redraws += 1
+    },
+    after: (ms, fn) => {
+      timers.push({ at: host.clock + ms, fn })
+    },
+  }
+  const call = (input: Record<string, unknown>) => runOp(io, mem, input)
+  /** One render on the chain, and the snapshot's write landed. */
+  const draw = async () => {
+    await mem.chain(() => render(io, mem))
+    await mem.snap.flight
+  }
+  /** Moves the clock, firing the timers due by then. */
+  const advance = async (ms: number) => {
+    host.clock += ms
+    for (;;) {
+      timers.sort((a, b) => a.at - b.at)
+      const due = timers[0]
+      if (!due || due.at > host.clock) break
+      timers.shift()
+      due.fn()
+    }
+    await mem.chain(async () => undefined)
+    await mem.snap.flight
+  }
+  /** Writes `layout.vis` (its time moves, so the working version sees it after LAYOUT_POLL_MS). */
+  const writeLayout = async (text: string) => {
+    host.clock += 5_000
+    await host.write(LAYOUT, text)
+  }
+  const snapshot = () => JSON.parse(host.files.get(SNAP) ?? 'null') as Record<string, any> | null
+  return { host, mem, io, page, timers, call, draw, advance, writeLayout, snapshot }
+}
+
+const STAGES = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => ({ id, title: `Stage ${id.toUpperCase()}` }))
+
+test('layout: an error refused with the layout kept, no file gives the default one, a broken file after a valid one and on the load, a removed component [SP_SESS_05_05] [SP_SESS_02_07] [SP_SESS_02_08] [SP_SESS_04_03] [SP_SESS_05_02]', async () => {
+  const t = setup()
+  await t.call({ op: 'plan', title: 'Task', stages: STAGES.slice(0, 3) })
+  const keeper = { ...t.mem.state.view.keeper }
+
+  // No file: the default layout, its text plan and the hint.
+  let out = await t.call({ op: 'layout' })
+  expect(out.refused).toBe(false)
+  expect(out.text.split('\n')[0]).toBe('session_view: layout ok — no project layout; the default layout is active')
+  expect(out.text).toContain('layout: default · lang en · mode working')
+  expect(out.text).toContain('2 | stages [both] StageBand — 3 stages, collapsed: no')
+  expect(out.text).toContain('3 | now [both] NowLine · agents [working] AgentTree — 0 agents')
+  expect(out.text).toContain('strip: stage · progress · agents · focus')
+  expect(out.text.split('\n').at(-1)).toBe('hint: read help part layout, then write .session-view/layout.vis')
+
+  // A section error (L8): refused, nothing changed.
+  await t.writeLayout('root = Page([task, m])\ntask = Section("task", TaskHeader())\nm = Section("m", Metric("T", $/metrics/tokenz))')
+  out = await t.call({ op: 'layout' })
+  expect(out.refused).toBe(true)
+  expect(out.text.split('\n')[0]).toBe('session_view: layout refused — LAYOUT_INVALID: 1 error; the active layout stays (default)')
+  expect(out.text).toContain('m/value: UNKNOWN_PATH — unknown path $/metrics/tokenz')
+  expect(t.mem.layout.active?.source).toBe('default')
+
+  // Valid: rev 1, its text plan; the same file again is unchanged.
+  await t.writeLayout('root = Page([task, stages], "uk")\ntask = Section("task", TaskHeader())\nstages = Section("stages", StageBand())')
+  out = await t.call({ op: 'layout' })
+  expect(out.text.split('\n')[0]).toBe('session_view: layout ok — project layout rev 1, 2 sections')
+  expect(out.text).toContain('layout: project .session-view/layout.vis rev 1 · lang uk · mode working')
+  expect(t.mem.lang).toBe('uk')
+  out = await t.call({ op: 'layout' })
+  expect(out.text.split('\n')[0]).toBe('session_view: layout unchanged — project layout rev 1')
+
+  // [CONC-02] A call cancelled before its write changes nothing; the working version then puts the file in force.
+  await t.writeLayout('root = Page([task, stages, now], "uk")\ntask = Section("task", TaskHeader())\nstages = Section("stages", StageBand())\nnow = Section("now", NowLine())')
+  out = await runOp(t.io, t.mem, { op: 'layout' }, () => true)
+  expect(out.text).toBe('session_view: layout refused — INTERNAL: the call was cancelled before its change was written')
+  expect(t.mem.layout.active?.rev).toBe(1)
+  await t.draw()
+  expect(t.mem.layout.active?.rev).toBe(2)
+
+  // [SP_SESS_02_07] A broken file after the valid one (DEC_16): the working version keeps rev 2 and names the error.
+  await t.writeLayout('root = Page([task]\ntask = Section("task", TaskHeader())')
+  await t.draw()
+  expect(t.mem.layout.active?.rev).toBe(2)
+  expect(t.snapshot()?.layout.source).toBe('project')
+  expect(t.snapshot()?.layout.error).toMatch(/^1 error; layout: /)
+  // A fixed file becomes rev 3 with the next comparison.
+  await t.writeLayout('root = Page([task])\ntask = Section("task", TaskHeader())')
+  await t.draw()
+  expect(t.snapshot()?.layout).toEqual({ source: 'project', rev: 3, error: null })
+
+  // [SP_SESS_05_02] A layout file that cannot be read keeps the layout in force and names why; neither it nor the
+  // layout's operations touch the keeper's account or the measurement.
+  const measure = (m: SessionMemory) => JSON.stringify({ ...m.state.measure, savedAt: 0 })
+  const measured = measure(t.mem)
+  t.host.failing.add(LAYOUT)
+  await t.writeLayout('root = Page([task, stages])\ntask = Section("task", TaskHeader())\nstages = Section("stages", StageBand())')
+  await t.draw()
+  expect(t.mem.layout.active?.rev).toBe(3)
+  expect(t.snapshot()?.layout.error).toBe('1 error; layout: LAYOUT_UNREADABLE — .session-view/layout.vis: realpath exited 1: denied')
+  out = await t.call({ op: 'layout' })
+  expect(out.text.split('\n')[1]).toBe('layout: LAYOUT_UNREADABLE — .session-view/layout.vis: realpath exited 1: denied')
+  expect(measure(t.mem)).toBe(measured)
+  expect(t.mem.state.view.keeper.calls).toBe(keeper.calls)
+  expect(t.mem.state.view.keeper.lastCallAt).toBe(keeper.lastCallAt)
+  // The same on the load: the default layout with the reason, the keeper and the measurement as they were.
+  const unread = setup()
+  unread.host.failing.add(LAYOUT)
+  await unread.writeLayout('root = Page([task])\ntask = Section("task", TaskHeader())')
+  await unread.call({ op: 'note', text: 'n' })
+  const before = { keeper: { ...unread.mem.state.view.keeper }, measure: measure(unread.mem) }
+  await unread.draw()
+  expect(unread.snapshot()?.layout).toEqual({ source: 'default', rev: 0, error: '1 error; layout: LAYOUT_UNREADABLE — .session-view/layout.vis: realpath exited 1: denied' })
+  expect({ keeper: unread.mem.state.view.keeper, measure: measure(unread.mem) }).toEqual(before)
+
+  // On the load: a syntax error → the default layout with `layout.error`.
+  const load = setup()
+  await load.writeLayout('root = Page([task]\ntask = Section("task", TaskHeader())')
+  await load.call({ op: 'note', text: 'n' })
+  await load.draw()
+  expect(load.snapshot()?.layout.source).toBe('default')
+  expect(load.snapshot()?.layout.error).toMatch(/^1 error; layout: /)
+
+  // [SP_SESS_03_02] On the load, a component the vocabulary no longer has: the section is unavailable in working,
+  // hidden in presentation, warned once.
+  const old = setup()
+  await old.writeLayout('root = Page([task, gone])\ntask = Section("task", TaskHeader())\ngone = Section("gone", Gauge(1))')
+  await old.call({ op: 'note', text: 'first' })
+  await old.draw()
+  const rows = old.snapshot()?.rows as { sections: { name: string; kind: string; error: string | null }[] }[]
+  expect(rows.map(r => r.sections.map(s => `${s.name}:${s.kind}`))).toEqual([['task:svg'], ['gone:error']])
+  expect(rows[1]!.sections[0]!.error).toMatch(/^unavailable: unknown-component/)
+  out = await old.call({ op: 'note', text: 'second' })
+  expect(out.text.split('\n').slice(1)).toEqual(['warning: gone: unavailable — unknown-component'])
+  out = await old.call({ op: 'note', text: 'third' })
+  expect(out.text.split('\n')).toHaveLength(1)
+  old.mem.state.view.mode = 'presentation'
+  await old.draw()
+  expect((old.snapshot()?.rows as unknown[]).length).toBe(1)
+
+  // [SP_SESS_02_13] On the load, a script missing and one unreadable: each section unavailable with its reason, the
+  // answer naming SCRIPT_MISSING for both.
+  const scripts = setup()
+  const locked = `${ROOT}/.session-view/scripts/locked.js`
+  await scripts.host.write(locked, 'el.textContent = "x"')
+  scripts.host.unreadable.add(locked)
+  await scripts.writeLayout('root = Page([task, s, u])\ntask = Section("task", TaskHeader())\ns = Section("s", Script("gone"))\nu = Section("u", Script("locked"))')
+  await scripts.call({ op: 'note', text: 'first' })
+  await scripts.draw()
+  const errors = (scripts.snapshot()?.rows as { sections: { name: string; error: string | null }[] }[]).flatMap(r => r.sections).filter(s => s.error !== null)
+  expect(errors.map(s => s.name)).toEqual(['s', 'u'])
+  expect(errors[0]!.error).toBe('unavailable: SCRIPT_MISSING — .session-view/scripts/gone.js is not there')
+  expect(errors[1]!.error).toMatch(/^unavailable: SCRIPT_MISSING — \.session-view\/scripts\/locked\.js: cannot be read: EACCES/)
+  out = await scripts.call({ op: 'note', text: 'second' })
+  expect(out.text.split('\n').slice(1)).toEqual(['warning: s: unavailable — SCRIPT_MISSING', 'warning: u: unavailable — SCRIPT_MISSING'])
+})
+
+test('the budget of a growing map warns once per crossing; the strip of a running stage and of a stopped server [SP_SESS_05_05] [SP_SESS_02_12] [SP_SESS_02_15] [SP_SESS_01_16]', async () => {
+  const t = setup()
+  await t.writeLayout('root = Page([map])\nmap = Section("map", ObjectMap())')
+  await t.call({ op: 'layout' })
+  const objects = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `o${i + 1}`, name: `Object ${i + 1}`, kind: 'module' }))
+
+  await t.call({ op: 'map', objects: objects(9) })
+  await t.draw()
+  let out = await t.call({ op: 'note', text: 'within' })
+  expect(out.text.split('\n')).toHaveLength(1)
+  await t.call({ op: 'map', objects: objects(11) })
+  await t.draw()
+  out = await t.call({ op: 'note', text: 'over' })
+  expect(out.text.split('\n').slice(1)).toEqual([
+    'warning: map: over-budget — 9 nodes and 12 edges read well; this ObjectMap has 11 nodes and 0 edges; split it into an overview and a detail section; add an ObjectMap(null, "stage") section for the current stage',
+  ])
+  out = await t.call({ op: 'note', text: 'still over' })
+  expect(out.text.split('\n')).toHaveLength(1)
+  // Back within the budget, then over again: warned again.
+  await t.call({ op: 'map', remove: ['o9', 'o10', 'o11'] })
+  await t.draw()
+  await t.call({ op: 'note', text: 'back' })
+  expect(t.mem.state.view.budgetWarned).toEqual([])
+  await t.call({ op: 'map', objects: objects(11) })
+  await t.draw()
+  out = await t.call({ op: 'note', text: 'over again' })
+  expect(out.text).toContain('warning: map: over-budget')
+  // A section the last drawing did not count (another mode's, none drawn since the load) keeps its mark.
+  const view = { ...t.mem.state.view, budgetWarned: ['map'] }
+  expect(pendingWarnings(view, null, new Map(), new Set())).toEqual([])
+  expect(view.budgetWarned).toEqual(['map'])
+  pendingWarnings(view, null, new Map(), new Set(['map']))
+  expect(view.budgetWarned).toEqual([])
+
+  // [SP_SESS_02_15] The strip: a plan of 7, two done, the third running, no tab connected.
+  const s = setup()
+  await s.writeLayout('root = Page([task], "uk")\ntask = Section("task", TaskHeader())')
+  await s.call({ op: 'layout' })
+  await s.call({ op: 'plan', title: 'Task', stages: STAGES })
+  await s.call({ op: 'stage', stage: 'a', action: 'start' })
+  await s.call({ op: 'stage', stage: 'a', action: 'done', then: 'b' })
+  await s.call({ op: 'stage', stage: 'b', action: 'done', then: 'c' })
+  await s.mem.react(s.io, (st, m) => onTurnStart(st, m, MAIN, 't1', s.host.clock))
+  await s.draw()
+  expect(s.mem.strip).toBe('Етап 3/7 · 29 % · агенти: 1 · сторінка ○')
+  expect(s.snapshot()?.strip).toBe(s.mem.strip)
+  expect(s.mem.stripText).toBe('Етап 3/7 · 29 % · агенти: 1 · [сторінка ○](http://127.0.0.1:4000/?t=x)')
+  const redraws = s.page.redraws
+  // The server of another session's folder: no page of this one, no link.
+  s.page.dir = '/elsewhere'
+  await s.draw()
+  expect(s.mem.stripText).toBe('Етап 3/7 · 29 % · агенти: 1 · сторінка: /visual page')
+
+  // The server stopped: the strip follows a keeper's note, no snapshot is written.
+  const stopped = setup('stopped')
+  await stopped.call({ op: 'note', text: 'a note' })
+  await stopped.draw()
+  expect(stopped.mem.strip).toBe('page: /visual page')
+  expect(stopped.host.files.has(SNAP)).toBe(false)
+  await stopped.call({ op: 'plan', title: 'Task', stages: STAGES.slice(0, 2) })
+  await stopped.call({ op: 'stage', stage: 'a', action: 'start' })
+  await stopped.draw()
+  expect(stopped.mem.strip).toBe('Stage 1/2 · 0% · page: /visual page')
+  expect(stopped.host.files.has(SNAP)).toBe(false)
+  expect(redraws).toBeGreaterThan(0)
+})
+
+test('the snapshot is written only when it changed and at most every SNAPSHOT_MIN_MS; the help parts and their limits; the default layout checks clean', async () => {
+  const t = setup()
+  await t.call({ op: 'note', text: 'one' })
+  await t.draw()
+  const first = t.snapshot()
+  expect(first?.seq).toBe(1)
+  expect(first?.layout).toEqual({ source: 'default', rev: 0, error: null })
+  expect((first?.rows as { sections: { name: string }[] }[]).map(r => r.sections.map(s => s.name))).toEqual([['task'], ['stages'], ['now', 'agents'], ['map'], ['notes'], ['metrics'], ['ask']])
+  const ask = (first?.rows as { sections: { name: string; kind: string; controls: string[] }[] }[])[6]!.sections[0]!
+  expect([ask.kind, ask.controls]).toEqual(['control', ['offers', 'requests']])
+
+  // Nothing changed: not written again (the data's durations follow the clock, so a later moment is a new snapshot).
+  await t.draw()
+  expect(t.snapshot()?.seq).toBe(1)
+
+  // markDue wakes one render at most every SNAPSHOT_MIN_MS after the last one.
+  t.mem.wake = () => requestRender(t.io, t.mem)
+  t.host.clock += SNAPSHOT_MIN_MS
+  await t.call({ op: 'note', text: 'two' })
+  await t.advance(0)
+  expect(t.snapshot()?.seq).toBe(2)
+  await t.call({ op: 'note', text: 'three' })
+  await t.call({ op: 'note', text: 'four' })
+  await t.advance(SNAPSHOT_MIN_MS - 1)
+  expect(t.snapshot()?.seq).toBe(2)
+  expect(t.timers).toHaveLength(1)
+  await t.advance(1)
+  expect(t.snapshot()?.seq).toBe(3)
+  expect((t.snapshot()?.data.notes as { text: string }[]).map(n => n.text)).toEqual(['one', 'two', 'three', 'four'])
+  // The notes section's text alternative lists what its drawing shows: the newest first.
+  const notes = (t.snapshot()?.rows as { sections: { name: string; alt: string }[] }[]).flatMap(r => r.sections).find(s => s.name === 'notes')!
+  expect(notes.alt.split('\n').map(line => line.split(' ').at(-1))).toEqual(['four', 'three', 'two', 'one'])
+
+  // The help: each part within HELP_MAX_CHARS; `all` cut with its line; an unknown part; no keeper account.
+  for (const part of HELP_PARTS) expect(helpText(part).length).toBeLessThanOrEqual(HELP_MAX_CHARS)
+  const all = helpText('all')
+  expect(all.length).toBeLessThanOrEqual(HELP_MAX_CHARS)
+  if (HELP_PARTS.map(p => helpText(p).length + p.length + 5).reduce((a, b) => a + b, 0) > HELP_MAX_CHARS) expect(all.endsWith('… (cut; ask a part)')).toBe(true)
+  const calls = t.mem.state.view.keeper.calls
+  const help = await t.call({ op: 'help', part: 'layout' })
+  expect(help.text).toContain(DEFAULT_LAYOUT)
+  expect((await t.call({ op: 'help', part: 'nope' })).text).toBe('session_view: help refused — BAD_PART: part "nope" is unknown\nhint: part: one of overview, components, sources, layout, actions, scripts, limits, all')
+  expect(t.mem.state.view.keeper.calls).toBe(calls)
+
+  // The default layout is word for word valid.
+  const checked = checkLayout(DEFAULT_LAYOUT)
+  expect([checked.structural, checked.warnings, checked.sections.flatMap(s => s.problems)]).toEqual([[], [], []])
+  // The strip's fields are the vocabulary's enum of `Page.strip` (the notation keeps its own copy: it imports nothing from session/).
+  const strip = LAYOUT_VOCAB.byName.get('Page')!.args.find(a => a.name === 'strip')!.type
+  expect(strip.kind === 'list' && strip.item.kind === 'enum' ? strip.item.values : null).toEqual([...STRIP_FIELDS])
+})

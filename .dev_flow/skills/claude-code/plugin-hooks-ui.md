@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksUi
 domain: claude-code
 topics: [ui.render, surfaces, vscode, terminal, svg, pane, markdown, mermaid, ui.press, simple-browser, local-server, prompt.submit, prompt.fill]
 source: implementation
-updated: 2026-11-29
+updated: 2026-11-30
 kind: procedural
 promotion: candidate
 written_against: Claude Code 2.1.332
@@ -91,3 +91,7 @@ state: current
 
 <a id="p124"></a>
 124. **Термінал: виклик вимкненого MCP-плагіна — рядок `Called <server>`; `$.fs.write` нового файлу крізь sec-default — `[ERROR]` у журналі** (CLI 2.1.332, Verify PL_VIS фази 12, 2026-11-29; `.dev_flow/cache/live-test/vis-card/out/p12.r.*`, `p12.a.debug.txt`, `p12.b.debug.txt`). (а) `claude --settings '{"enabledPlugins":{"visual@claudemods":false}}' --resume <id>`: розмова з викликами `mcp__visual__show` відкривається без помилок, а на місці кожного виклику стоїть рядок `Called visual`. (б) Коли в ланцюгу стоїть `cc-plugin-sec-default`, `$.fs.write` мода у файл, якого ще немає (тут — тимчасовий `vis/<id>.json.tmp` атомарного запису), викликає вкладений `fs.stat` самого sec-default (`fs.stat nested in visual#2 > cc-plugin-sec-default#30`). Той дає ENOENT, і журнал налагодження пише `cc-plugin-sec-default: its next() rejected below it (fs.stat)` і `[ERROR] hooks chain failed: errorKind=HooksError`. Запис мода при цьому вдається; це не збій ланцюга (105 таких рядків за один прогін), при розборі журналу їх відкидають.
+
+<a id="p131"></a>
+131. **Термінал: `AbovePrompt` — один рядок над рамкою поля вводу; посилання Markdown у ньому — `текст (адреса)`** (CLI 2.1.332, GNU screen, Verify PL_SESS фази 7, 2026-11-30; `.dev_flow/cache/live-test/sess-p7/`, `term.py`). Відповідь `ui.render` `{ component: 'AbovePrompt' }` у формі `<Box><Markdown text=…/></Box>` хост малює одним рядком між розмовою й рамкою поля вводу, праворуч у тому ж рядку — `[-]` хоста. Рядок оновився після викликів MCP-інструмента мода в тому ж ході і після `/visual page` та `/visual stop` за кілька секунд. Посилання `[текст](url)` термінал показує як `текст (url)`: адреса займає місце в рядку, тож межа довжини в символах тексту не тримає ширину рядка. У скрипті під `screen` текст запиту й Enter треба надсилати окремо (пауза ~1,5 с): `stuff` тексту з `\r` у кінці хост сприймає як вставку, і Enter стає новим рядком запиту. Не перевірено: VS Code, термінал вужчий за 80 колонок.
+

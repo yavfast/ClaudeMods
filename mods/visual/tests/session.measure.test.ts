@@ -12,7 +12,7 @@ import { SessionMemory } from '../hooks/session/state'
 import { runOp } from '../hooks/session/tool'
 import { emptyState, type SessionState, type Tokens } from '../hooks/session/types'
 import { openFolder } from '../hooks/store'
-import { FakeHost, HOME } from './fakehost'
+import { FakeHost, HOME, NO_PAGE } from './fakehost'
 
 const SUB = 'a4ce7a04628ba9c68'
 
@@ -35,7 +35,7 @@ test('a stage holds the main agent\'s and the subagent\'s tokens without subtrac
   const host = new FakeHost()
   const mem = new SessionMemory()
   const prepared = new Set<string>()
-  const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => 0, root: async () => undefined, exists: async () => false }
+  const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => 0, root: async () => undefined, exists: async () => false, ...NO_PAGE }
   const at = (t: number) => (host.clock = t)
   const react = (fn: Parameters<SessionMemory['react']>[1]) => mem.react(io, fn)
   at(1_000)

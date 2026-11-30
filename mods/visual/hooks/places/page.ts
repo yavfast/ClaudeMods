@@ -9,6 +9,7 @@ import { PAGE_EVENT_MAX_BYTES, PAGE_PING_MS, PAGE_POLL_MS, PAGE_READY_MS } from 
 import { alternative, textAlternative } from '../draw/alt'
 import { id8, isObj } from '../model'
 import type { ToolContext } from '../show'
+import { nextSeq, noteWritten, queueWrite, SnapshotQueue, writeSnapshotFile } from '../snapshotfile'
 import { firstLine, readGallery, readJson, writeJson } from '../store'
 import type { Action } from './actions'
 import type { ControlView } from './forms'
@@ -86,17 +87,14 @@ export type VisView = {
 /** [SP_VIS_01_13] What runs the page's actions: with the port of the server's loop (PageHost.loop). */
 export type PageEvents = (io: PlacesIO, action: Action) => void
 
-/** The page's memory: the run, the snapshot writes, the session folders checked for `wanted` (§02_18). */
-export class PageMemory {
+/**
+ * The page's memory: the run, the snapshot writes (their queue: hooks/snapshotfile.ts), the session folders
+ * checked for `wanted` (§02_18).
+ */
+export class PageMemory extends SnapshotQueue {
   run: PageRun | null = null
-  /** The last `seq` written into `lastDir`; null: not read yet. */
-  seq: number | null = null
-  lastDir = ''
-  /** The last snapshot written (no `seq`) and its JSON, so an unchanged one is not written again. */
+  /** The last snapshot written (no `seq`); its JSON is the queue's `lastBody`. */
   last: Snapshot | null = null
-  lastBody = ''
-  flight: Promise<void> | null = null
-  due = false
   /** A start in progress: a second start waits for it instead of spawning another server. */
   starting: Promise<PageRun | { reason: string }> | null = null
   /** [SP_VIS_04_02] Why the last start ran no process (no session folder); the pane shows it while no run is there. */
@@ -328,13 +326,10 @@ async function stopRun(io: PlacesIO, mem: PlacesMemory, run: PageRun): Promise<v
   await page.flight?.catch(() => undefined)
   const last: Snapshot = page.lastDir === run.dir && page.last ? page.last : { gallery: [], selected: null, vis: null, status: 'stopped' }
   try {
-    const seq = (page.lastDir === run.dir && page.seq !== null ? page.seq : await readSeq(ctx, run.dir)) + 1
+    const seq = await nextSeq(page, ctx.io, run.dir, snapshotPath(run.dir))
     await writeJson(ctx.io, snapshotPath(run.dir), { seq, ...last, status: 'stopped' })
-    if (page.lastDir === run.dir) {
-      page.seq = seq
-      // The next start's `starting` snapshot differs from what is on disk now.
-      page.lastBody = ''
-    }
+    // The next start's `starting` snapshot differs from what is on disk now.
+    if (page.lastDir === run.dir) noteWritten(page, run.dir, seq, '')
   } catch (e) {
     io.debug(`visual: stopped snapshot not saved: ${message(e)}`)
   }
@@ -379,42 +374,13 @@ export async function checkPageSession(io: PlacesIO, mem: PlacesMemory, start: (
   return true
 }
 
-/** [SP_VIS_01_12] Bytes of the snapshot's head that hold its `seq`, its first key (`{"seq":<n>,…`). */
-const SEQ_HEAD = 64
-
-/**
- * [SP_VIS_01_12] The `seq` of the snapshot on disk, read from its head only: a snapshot over FS_WRITE_MAX
- * is written by a command and `$.fs.read` takes at most 4 MiB (review of phase 10, F2). 0 when there is none
- * or its head is broken (one debug line); a head that cannot be read rejects.
- */
-async function readSeq(ctx: ToolContext, dir: string): Promise<number> {
-  const head = await ctx.io.read(snapshotPath(dir), SEQ_HEAD)
-  if (head === null) return 0
-  const seq = /^\{"seq":(\d{1,15})[,}]/.exec(head)
-  if (!seq) ctx.io.debug('visual: page snapshot head has no seq; counting from 0')
-  return seq ? Number(seq[1]) : 0
-}
-
 /**
  * [SP_VIS_02_15] Queues a snapshot write while the current session's server is `starting` or `running`:
- * one write in flight, one more after it; resolves once the queue is empty.
+ * one write in flight, one more after it (queueWrite of hooks/snapshotfile.ts); resolves once the queue is empty.
  */
 export function refreshPage(io: PlacesIO, mem: PlacesMemory): Promise<void> {
-  const page = mem.page
-  if (!live(page.run)) return Promise.resolve()
-  if (page.flight) {
-    page.due = true
-    return page.flight
-  }
-  page.flight = (async () => {
-    do {
-      page.due = false
-      await writeSnapshot(io, mem).catch((e: unknown) => io.debug(`visual: page snapshot not saved: ${message(e)}`))
-    } while (page.due)
-  })().finally(() => {
-    page.flight = null
-  })
-  return page.flight
+  if (!live(mem.page.run)) return Promise.resolve()
+  return queueWrite(mem.page, () => writeSnapshot(io, mem), e => io.debug(`visual: page snapshot not saved: ${message(e)}`))
 }
 
 /** [SP_VIS_01_12] One snapshot write: skipped when its content (without `seq`) did not change. */
@@ -426,15 +392,8 @@ async function writeSnapshot(io: PlacesIO, mem: PlacesMemory): Promise<void> {
   const folder = await ctx.folder()
   if ('reason' in folder || folder.dir !== run.dir) return
   const snapshot = snapshotOf(await paneState(io, mem, ctx), mem, run.record.status)
-  const body = JSON.stringify(snapshot)
-  if (page.lastDir === run.dir && body === page.lastBody) return
-  const seq = (page.lastDir === run.dir && page.seq !== null ? page.seq : await readSeq(ctx, run.dir)) + 1
-  if (!live(run) || page.run !== run) return
-  await writeJson(ctx.io, snapshotPath(run.dir), { seq, ...snapshot })
-  page.seq = seq
-  page.lastDir = run.dir
-  page.last = snapshot
-  page.lastBody = body
+  const written = await writeSnapshotFile(page, ctx.io, run.dir, snapshotPath(run.dir), snapshot, undefined, () => live(run) && page.run === run)
+  if (written) page.last = snapshot
 }
 
 /** [SP_VIS_01_12] The snapshot of the pane's state: the gallery, the shown visualization, the server's status. */

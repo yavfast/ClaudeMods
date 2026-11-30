@@ -19,6 +19,7 @@ import {
 import { checkNarrator, NARRATED_OPS } from './session/narrator'
 import type { NarratorPort, SessionIO } from './session/port'
 import { markReminded, remindAnswer } from './session/remind'
+import { requestRender } from './session/render'
 import { SessionMemory } from './session/state'
 import { internalText, runOp, SESSION_TOOL } from './session/tool'
 import { show } from './show'
@@ -39,6 +40,8 @@ import { EXPORT_TOOL, SHOW_TOOL } from './tools'
 // `turn.start`, `turn.step`, `turn.complete`; the hooks `agent.spawn`, `agent.report` and a matcherless
 // `tool.call`, which also marks the focus of a call's path and carries the reminder to the keeper), the
 // narrator's check points and its port on `$` of `session.start`; its logic lives in session/.
+// [PL_SESS_P7] The render of the session snapshot and the strip, planned on the port of `session.start`, and the
+// strip above the prompt (`ui.render` of `AbovePrompt`).
 
 /** The module's memory: prepared session folders, installed programs, the write chains, the places' memory. */
 const prepared = new Set<string>()
@@ -108,6 +111,15 @@ function sessionIO($: EngineInterface): SessionIO {
     clients: () => sess.clients,
     root: () => projectRoot($),
     exists: path => $.fs.exists(path),
+    mtime: path => $.fs.stat(path).then(stat => stat.mtimeMs, () => null),
+    page: () => {
+      const run = mem.page.run
+      return { status: run?.record.status ?? 'none', dir: run?.dir ?? null, address: run?.address ?? null }
+    },
+    redraw: () => $.ui.invalidate('ui.render'),
+    after: (ms, fn) => {
+      $.clock.after(ms, fn)
+    },
   }
 }
 
@@ -162,6 +174,8 @@ function placesIO($: EngineInterface): PlacesIO {
       refreshPage(io, mem).catch((err: unknown) => {
         $.ui.log(`visual: page snapshot not saved: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
       })
+      // [SP_SESS_02_12] A change of the page server (its start, its end) draws the session snapshot and the strip again.
+      if (sessionPart) sess.markDue()
     },
     openPane: async () => {
       // A rejection (the pane held by another mod, review of phase 8, F4) is the port's `placed: false`.
@@ -229,7 +243,12 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     lifePlaces = placesIO($)
-    if (sessionOn) lifeNarrator = narratorPort($)
+    if (sessionOn) {
+      lifeNarrator = narratorPort($)
+      // [SP_SESS_02_12] The render's timer outlives the hook that marked the snapshot due (plugin-hooks 121).
+      const life = sessionIO($)
+      sess.wake = () => requestRender(life, sess)
+    }
     try {
       await $.tool.register(SHOW_TOOL)
       await $.tool.register(EXPORT_TOOL)
@@ -438,6 +457,15 @@ export const register: Register = (on, options) => {
       </Box>
     )
   })
+
+  // [SP_SESS_02_15] The strip above the prompt: the line of the last render, the page's state a link to the page.
+  if (sessionOn) {
+    on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+      if (e.props.hasSurvey || sess.stripText === '') return next(e)
+      const { Box, Markdown } = $.ui.resolve(e)
+      return <Box><Markdown text={sess.stripText} /></Box>
+    })
+  }
 
   // [SP_VIS_02_13] The pane `Visualizations`.
   on('ui.render', { component: 'Pane', requestId: PANE_ID }, async ($, e, next) => {

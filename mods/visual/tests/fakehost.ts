@@ -9,6 +9,17 @@ import type { PlacesIO, PlacesMemory } from '../hooks/places/port'
 import { show, type ToolContext } from '../hooks/show'
 import { Chains, type HostIO, openFolder, type ProcResult, type RunOptions } from '../hooks/store'
 
+/**
+ * [SP_SESS_02_12] The members of SessionIO for the page and the strip in a test that has no page: no file times, no
+ * server, nothing to redraw, no timer.
+ */
+export const NO_PAGE = {
+  mtime: async (): Promise<number | null> => null,
+  page: () => ({ status: 'none' as const, dir: null, address: null }),
+  redraw: (): void => undefined,
+  after: (): void => undefined,
+}
+
 export const HOME = '/home/u'
 export const DIR = `${HOME}/.claude/visual/sess1`
 export const ROOT = '/proj'

@@ -1,0 +1,252 @@
+// [PL_SESS_P7] [SP_SESS_01_10] [SP_SESS_02_12] [SP_SESS_02_08] The session snapshot as data: the sections of the
+// layout in force drawn for the page's mode (svg, a control the page draws, a script, an error), the budget of each
+// section, the body of `page/session.json` and its key without the moment, the budget and unavailability warnings
+// of the keeper's answers, the newest hot object of the strip and the text plan of `layout`. Pure: reading the
+// files, the timer and the write are session/render.ts.
+
+import { MAX_REPORTED } from '../constants'
+import type { VisError } from '../errors'
+import type { TreeNode } from '../notation/validate'
+import { PAGE_PARTS } from '../notation/vocab'
+import type { BudgetEntry } from './budget'
+import { STAGE_BAND_MAX } from './constants'
+import { renderSection, sectionWidths, type SessionDraw } from './expand'
+import type { Labels } from './labels'
+import { type ActiveLayout, type LayoutSection, pagePartsOf, scriptsOf, sectionBroken } from './layout'
+import type { Mode, SessionState, Time } from './types'
+import type { ViewData } from './viewdata'
+
+/** [SP_SESS_01_10] A page control a section holds, drawn by the page itself (SP_SESS_DEC_08). */
+export type SnapControl = 'offers' | 'requests'
+
+/** [SP_SESS_01_10] One section of the snapshot. */
+export type SnapSection = {
+  name: string
+  title: string | null
+  weight: number
+  kind: 'svg' | 'control' | 'script' | 'error'
+  svg: string | null
+  alt: string
+  /** The controls the page draws in this section, in body order (the default `ask` holds two). */
+  controls: SnapControl[]
+  script: { name: string; text: string; height: number } | null
+  error: string | null
+  warnings: string[]
+}
+
+/** [SP_SESS_01_10] SessionSnapshot without its `seq`. */
+export type SessionSnapshot = {
+  at: Time
+  mode: Mode
+  level: SessionState['view']['level']
+  lang: ActiveLayout['page']['lang']
+  accent: string
+  density: string
+  labels: Record<string, string>
+  layout: { source: 'default' | 'project'; rev: number; error: string | null }
+  rows: { sections: SnapSection[] }[]
+  data: ViewData
+  requests: unknown[]
+  strip: string
+}
+
+/** The page parts as controls. */
+const CONTROL: Readonly<Record<string, SnapControl>> = { Offers: 'offers', RequestBox: 'requests' }
+
+/** [SP_SESS_02_12] What one drawing of the page gave: its rows and each drawn section's budget entries. */
+export type DrawnPage = { rows: SessionSnapshot['rows']; budget: Map<string, BudgetEntry[]> }
+
+/** True when a section of `show` is visible in `mode`. */
+export function visibleIn(section: LayoutSection, mode: Mode): boolean {
+  return section.show === 'both' || section.show === mode
+}
+
+/** A section's error text as the page shows it: `unavailable: <reason>` for a broken section of a loaded layout. */
+function unavailableText(section: LayoutSection): string {
+  const error = section.problems.find(p => p.severity === 'error')
+  return `unavailable: ${error ? `${error.code} — ${error.message}` : 'the section has an error'}`
+}
+
+/**
+ * [SP_SESS_02_12] Draws the sections of the layout in force visible in `mode`, row by row at their widths: a page part
+ * (Offers, RequestBox) makes the section a control, a Script a script (its text from the layout's scripts), other
+ * components beside a page part are not drawn (a section warning); a broken section of a loaded layout is an
+ * error «unavailable»; the rest is RenderSection. Presentation leaves out sections in error.
+ */
+export function drawPage(layout: ActiveLayout, view: SessionDraw, mode: Mode): DrawnPage {
+  const byName = new Map(layout.checked.sections.map(s => [s.name, s] as const))
+  const scripts = new Map(scriptsOf(layout.checked).map(r => [r.section, r] as const))
+  const budget = new Map<string, BudgetEntry[]>()
+  const rows: SessionSnapshot['rows'] = []
+  for (const names of layout.checked.rows) {
+    let shown = names.map(n => byName.get(n)).filter((s): s is LayoutSection => s !== undefined && visibleIn(s, mode))
+    const drawRow = () => {
+      const widths = sectionWidths(shown.map(s => s.weight))
+      return shown.map((section, i) => drawOne(layout, section, view, widths[i]!, scripts.get(section.name), budget))
+    }
+    let sections = drawRow()
+    // Presentation leaves out sections in error; the rest are drawn again at the widths of the row without them.
+    if (mode === 'presentation' && sections.some(s => s.kind === 'error')) {
+      shown = shown.filter((_, i) => sections[i]!.kind !== 'error')
+      for (const section of shown) budget.delete(section.name)
+      sections = drawRow().filter(s => s.kind !== 'error')
+    }
+    if (sections.length > 0) rows.push({ sections })
+  }
+  return { rows, budget }
+}
+
+function drawOne(layout: ActiveLayout, section: LayoutSection, view: SessionDraw, width: number, script: ReturnType<typeof scriptsOf>[number] | undefined, budget: Map<string, BudgetEntry[]>): SnapSection {
+  const base: SnapSection = {
+    name: section.name, title: section.title, weight: section.weight, kind: 'error', svg: null, alt: '', controls: [], script: null, error: null,
+    warnings: section.problems.filter(p => p.severity === 'warning').map(p => p.message),
+  }
+  const off = layout.unavailable.get(section.name)
+  if (off) return { ...base, error: `unavailable: ${off.code} — ${off.message}` }
+  if (sectionBroken(section) || !section.tree) return { ...base, error: unavailableText(section) }
+  const body = section.tree.args.body as TreeNode
+  const { parts, other } = pagePartsOf(section, PAGE_PARTS)
+  if (parts.length > 0) {
+    const warnings = other.length > 0 ? [...base.warnings, `not drawn beside the page's own parts: ${[...new Set(other)].join(', ')}`] : base.warnings
+    if (script && parts.some(p => p.component === 'Script')) {
+      const text = layout.scripts.get(script.name)
+      if (text === undefined) return { ...base, error: `unavailable: SCRIPT_MISSING — ${script.name}.js` }
+      return { ...base, kind: 'script', alt: `script ${script.name}`, script: { name: script.name, text, height: script.height }, warnings }
+    }
+    const controls = parts.map(p => CONTROL[p.component]).filter((c): c is SnapControl => c !== undefined)
+    return { ...base, kind: 'control', alt: controls.join(', '), controls, warnings }
+  }
+  const drawing = renderSection(section.name, body, view, width)
+  if (drawing.kind === 'error') return { ...base, error: drawing.error }
+  budget.set(section.name, drawing.budget)
+  return {
+    ...base, kind: 'svg', svg: drawing.svg, alt: drawing.alt,
+    warnings: [...base.warnings, ...drawing.problems.filter(p => p.severity === 'warning' && p.code !== 'over-budget').map(p => p.message)],
+  }
+}
+
+/**
+ * [SP_SESS_02_12] The counts of a section over its budget, as the warning names them (the words of `over-budget` in
+ * `show`, SP_VIS_02_05), or null within it.
+ */
+export function overText(entries: readonly BudgetEntry[]): string | null {
+  const over = entries.filter(e => e.over)
+  if (over.length === 0) return null
+  return over.map(e => `${e.limits.join(' and ')} read well; this ${e.component} has ${e.counts.join(' and ')}`).join('; ')
+}
+
+/** [SP_SESS_02_12] The sections over their budget in a drawing: section → its warning (budgetWarning). */
+export function budgetOver(budget: ReadonlyMap<string, readonly BudgetEntry[]>): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const [section, entries] of budget) {
+    const counts = overText(entries)
+    if (counts !== null) out.set(section, budgetWarning(section, counts, entries))
+  }
+  return out
+}
+
+/** [SP_SESS_02_12] The warning of a section over its budget; a map gets the hint of a section for the current stage. */
+export function budgetWarning(section: string, counts: string, entries: readonly BudgetEntry[]): string {
+  const map = entries.some(e => e.over && e.component === 'ObjectMap')
+  return `${section}: over-budget — ${counts}; split it into an overview and a detail section${map ? '; add an ObjectMap(null, "stage") section for the current stage' : ''}`
+}
+
+/**
+ * [SP_SESS_02_07] [SP_SESS_02_12] The warnings a keeper's answer carries and the view's marks after them: each section
+ * unavailable on load not yet in `sectionWarned`, and each section over its budget not yet in `budgetWarned` (one
+ * warning per crossing); a section drawn at the last drawing and back within its budget leaves `budgetWarned` (one not
+ * drawn then — another mode's, or none drawn since the load — stays). Changes `view` in place; returns the warning texts.
+ */
+export function pendingWarnings(view: SessionState['view'], layout: ActiveLayout | null, over: ReadonlyMap<string, string>, drawn: ReadonlySet<string>): string[] {
+  // `over`: section → its warning, as budgetOver gives it; `drawn`: the sections whose budget the last drawing counted.
+  const out: string[] = []
+  if (layout) {
+    for (const [section, { code }] of layout.unavailable) {
+      if (view.sectionWarned.includes(section)) continue
+      out.push(`${section}: unavailable — ${code}`)
+      view.sectionWarned.push(section)
+    }
+  }
+  view.budgetWarned = view.budgetWarned.filter(section => !drawn.has(section) || over.has(section))
+  for (const [section, warning] of over) {
+    if (view.budgetWarned.includes(section)) continue
+    out.push(warning)
+    view.budgetWarned.push(section)
+  }
+  return out
+}
+
+/**
+ * [SP_SESS_01_16] The newest hot object for the strip: the latest focus mark of the measurement whose object the
+ * view data shows as `hot`; without one, the first hot object (a folder «from events»); null when none is hot.
+ */
+export function newestHot(s: SessionState, data: ViewData): string | null {
+  const hot = new Map(data.map.objects.filter(o => o.state === 'hot').map(o => [o.id, o.name] as const))
+  if (hot.size === 0) return null
+  const recent = s.measure.recent
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const id = recent[i]!.objectId
+    if (id !== null && hot.has(id)) return hot.get(id)!
+  }
+  return hot.values().next().value ?? null
+}
+
+/** [SP_SESS_01_10] The labels of the page chrome and controls in the page's language. */
+export function snapshotLabels(labels: Labels): Record<string, string> {
+  return { ...labels.chrome, ...labels.controls }
+}
+
+/** [SP_SESS_01_10] The key of a snapshot body: everything but its moment, so a snapshot that only moved in time is not written. */
+export function snapshotKey(body: SessionSnapshot): string {
+  return JSON.stringify({ ...body, at: 0 })
+}
+
+/** The counts of the text plan for a component, from the data. */
+function countsOf(component: string, args: TreeNode['args'], view: SessionDraw): string | null {
+  const data = view.data
+  switch (component) {
+    case 'StageBand': return `${data.stages.length} stages, collapsed: ${data.stages.length > STAGE_BAND_MAX ? 'yes' : 'no'}`
+    case 'AgentTree': return `${data.agents.length} agents`
+    case 'ObjectMap': {
+      const ids = args.scope === 'stage' ? view.stageObjects : new Set(data.map.objects.map(o => o.id))
+      const links = data.map.links.filter(l => ids.has(l.from) && ids.has(l.to)).length
+      return `${args.scope === 'stage' ? ids.size : data.map.objects.length} objects, ${links} links`
+    }
+    case 'NoteFeed': return `${data.notes.length} notes`
+    default: return null
+  }
+}
+
+/**
+ * [SP_SESS_02_08] The text plan of a layout: its head (source, rev, language, mode), a line per row of the grid with
+ * its sections ` · ` (name, visibility, the body's component and the counts of its data), and the strip's fields.
+ */
+export function textPlan(layout: ActiveLayout, view: SessionDraw, mode: Mode): string {
+  const head = layout.source === 'project'
+    ? `layout: project .session-view/layout.vis rev ${layout.rev} · lang ${layout.page.lang} · mode ${mode}`
+    : `layout: default · lang ${layout.page.lang} · mode ${mode}`
+  const byName = new Map(layout.checked.sections.map(s => [s.name, s] as const))
+  const lines = layout.checked.rows.map((names, i) => {
+    const parts = names.map(name => {
+      const section = byName.get(name)
+      const body = section?.tree?.args.body as TreeNode | undefined
+      const component = body && typeof body === 'object' && !Array.isArray(body) ? body.component : '?'
+      const counts = body && component !== '?' ? countsOf(component, body.args, view) : null
+      return `${name} [${section?.show ?? 'both'}] ${component}${counts === null ? '' : ` — ${counts}`}`
+    })
+    return `${i + 1} | ${parts.join(' · ')}`
+  })
+  return [head, ...lines, `strip: ${layout.page.strip.join(' · ')}`].join('\n')
+}
+
+/** [SP_SESS_02_08] The error lines of a refused layout: `<section>/<path>: <code> — <message>` and `hint: <hint>`, at most MAX_REPORTED errors. */
+export function errorLines(errors: readonly { section: string | null; problem: VisError }[]): string[] {
+  const lines: string[] = []
+  for (const { section, problem } of errors.slice(0, MAX_REPORTED)) {
+    const where = `${section ?? problem.statement ?? 'layout'}${problem.path ?? ''}`
+    lines.push(`${where}: ${problem.code} — ${problem.message}`)
+    if (problem.hint !== null) lines.push(`hint: ${problem.hint}`)
+  }
+  if (errors.length > MAX_REPORTED) lines.push(`… ${errors.length - MAX_REPORTED} more`)
+  return lines
+}

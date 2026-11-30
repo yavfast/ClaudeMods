@@ -5,28 +5,35 @@
 // as the drawing does (limits, clamping, slices), so the text shows what is drawn; it reports nothing.
 
 import type { TreeNode } from '../notation/validate'
+import { MAIN } from '../session/constants'
+import type { SessionDraw } from '../session/expand'
 import { codeLines, progressOf, rowsWithin, tableOf } from './blocks'
 import { chartOf, drawnValues, pieOf } from './charts'
 import { listOf, nodesOf, optText, textOf } from './nodes'
 import { svgSize } from './ready'
+import { bandBlocks, noteFeedNotes, objectMapFlow } from './session'
 
 /** [SP_VIS_02_10] The text alternative of a visualization: the agent's `alt` when it has one, else the tree's. */
 export function textAlternative(tree: TreeNode, alt: string | null): string {
   return alt !== null && alt !== '' ? alt : alternative(tree)
 }
 
-/** [SP_VIS_02_10] The alternative of a tree (and its data view), by the table of §02_10. */
-export function alternative(node: TreeNode): string {
+/**
+ * [SP_VIS_02_10] The alternative of a tree (and its data view), by the table of §02_10. With the data of a section of
+ * the session page ([SP_SESS_01_10], `view`), the components of the class `session` say what they draw.
+ */
+export function alternative(node: TreeNode, view?: SessionDraw): string {
   const a = node.args
+  const inner = (n: TreeNode): string => alternative(n, view)
   switch (node.component) {
     case 'Card': {
       const title = textOf(a.title)
       const note = optText(a.note)
-      return paragraphs([title === '' ? '' : `**${title}**`, ...nodesOf(a.children).map(alternative), note ? `_${note}_` : ''])
+      return paragraphs([title === '' ? '' : `**${title}**`, ...nodesOf(a.children).map(inner), note ? `_${note}_` : ''])
     }
     case 'Row':
     case 'Column':
-      return paragraphs(nodesOf(a.children).map(alternative))
+      return paragraphs(nodesOf(a.children).map(inner))
     case 'Text':
       return textOf(a.text)
     case 'Table': {
@@ -85,6 +92,43 @@ export function alternative(node: TreeNode): string {
       return `Form «${textOf(a.title)}»: ${nodesOf(a.fields).map(f => textOf(f.args.label)).join(', ')}`
     case 'Choices':
       return `Choices: ${listOf(a.options).map(textOf).join(' | ')}`
+    default:
+      return view ? sessionAlternative(node, view) : ''
+  }
+}
+
+/**
+ * [SP_SESS_01_10] [SP_SESS_02_12] The alternative of a session component from the section's data: what its drawer
+ * shows, in the page's words (review of PL_SESS phase 6). Other components say nothing here.
+ */
+function sessionAlternative(node: TreeNode, v: SessionDraw): string {
+  const d = v.data
+  const a = node.args
+  switch (node.component) {
+    case 'TaskHeader': {
+      const progress = d.task.progress === null ? '' : `${d.task.progress} %`
+      return paragraphs([`**${d.task.title || v.labels.noTask}**`, d.task.goal ?? '', [progress, d.task.summary].filter(t => t !== '').join(' · ')])
+    }
+    case 'StageBand':
+      return bandBlocks(d.stages).map(b => b.kind === 'stage'
+        ? `- ${b.stage.sign} ${b.stage.n}. ${b.stage.title}${b.stage.attempt > 1 ? ` (${v.labels.attempt(b.stage.attempt)})` : ''}`
+        : b.kind === 'before' ? `- ${b.sign} ×${b.count}` : `- +${b.count}`).join('\n') || v.labels.empty.stages
+    case 'NowLine':
+      return d.activity.line
+    case 'AgentTree':
+      return d.agents.map(g => `${'  '.repeat(g.depth)}- ${g.id === MAIN ? v.labels.mainAgent : `${g.type}: ${g.description}`} — ${v.labels.agent[g.status]} · ${v.format.duration(g.time)}`).join('\n') || v.labels.empty.agents
+    case 'NoteFeed': {
+      const notes = noteFeedNotes(node, v)
+      return notes.map(n => `- ${v.format.time(n.at)} ${n.text}`).join('\n') || v.labels.empty.notes
+    }
+    case 'ObjectMap': {
+      const { flow, objects } = objectMapFlow(node, v)
+      return objects.length > 0 ? flowText(flow) : v.labels.empty.objects
+    }
+    case 'Metrics':
+      return `${v.format.duration(d.metrics.time)} · ${v.format.int(d.metrics.tokens)} tokens · ${d.metrics.tools} tools · ${d.metrics.agents} agents`
+    case 'Timeline':
+      return d.activity.summary
     default:
       return ''
   }

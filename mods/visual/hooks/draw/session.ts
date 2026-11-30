@@ -7,6 +7,7 @@ import { MAIN, STAGE_BAND_MAX, STAGE_SIGN, STAGE_TONE } from '../session/constan
 import type { SessionDraw } from '../session/expand'
 import type { AgentView, ObjectView, StageView, ViewTone } from '../session/viewdata'
 import type { TreeNode } from '../notation/validate'
+import { defaultsOf, LAYOUT_VOCAB } from '../notation/vocab'
 import { noticeBlock } from './blocks'
 import type { Block, DrawCtx, Drawer } from './draw'
 import { flowBlock } from './flow'
@@ -276,12 +277,20 @@ const drawAgentTree: Drawer = (node, width, ctx) => {
  * [SP_SESS_01_14] NoteFeed: the newest notes first, at most `limit`; `scope: current` — the notes of the running
  * stage (with none, of the whole task); the author mark in the working mode.
  */
+/** [SP_SESS_01_14] The `limit` of a NoteFeed without one: the vocabulary's default. */
+const NOTE_FEED_LIMIT = defaultsOf(LAYOUT_VOCAB.byName.get('NoteFeed')!).limit as number
+
+/** [SP_SESS_01_14] The notes a NoteFeed shows, newest first: the drawing and its text alternative read the same. */
+export function noteFeedNotes(node: TreeNode, v: SessionDraw): SessionDraw['data']['notes'] {
+  const limit = Math.max(1, Math.floor(numberOf(node.args.limit) ?? NOTE_FEED_LIMIT))
+  const source = node.args.scope === 'all' || !v.data.current ? v.data.notes : v.data.current.notes
+  return [...source].reverse().slice(0, limit)
+}
+
 const drawNoteFeed: Drawer = (node, width, ctx) => {
   const v = need(ctx)
   const t = ctx.theme
-  const limit = Math.max(1, Math.floor(numberOf(node.args.limit) ?? 8))
-  const source = node.args.scope === 'all' || !v.data.current ? v.data.notes : v.data.current.notes
-  const notes = [...source].reverse().slice(0, limit)
+  const notes = noteFeedNotes(node, v)
   if (notes.length === 0) return noticeBlock(v.labels.empty.notes, width, t)
   const working = v.data.view.mode === 'working'
   let svg = ''
