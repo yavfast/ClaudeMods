@@ -26,6 +26,8 @@ export type ToolContext = {
   chains: Chains
   /** True once the call was abandoned (interrupt, a hook above settled, budget): nothing is written then (rule CONC-02). */
   aborted(): boolean
+  /** [SP_SESS_02_16] The session view part is on: layout syntax hints at the layout, a layout component is `layout-only`. */
+  sessionOn?: boolean
 }
 
 /** [SP_VIS_02_13] Opening the pane: placed, or the host's reason why not. */
@@ -187,7 +189,7 @@ async function showIn(call: ShowCall, ctx: ToolContext, slot: GalleryPlace): Pro
   const input = checkShowInput(call.input)
   if ('refusal' in input) return { text: refusalLine('drawn', input.refusal), record: null, drawing: null, tree: null }
 
-  const validated = validate(parse(input.source), VOCAB_V1)
+  const validated = validate(parse(input.source), VOCAB_V1, { sessionOn: ctx.sessionOn === true })
   const problems = [...input.problems, ...validated.problems]
   const folder = await ctx.folder()
   let drawing: Drawing | null = null

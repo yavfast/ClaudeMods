@@ -12,8 +12,18 @@ import {
   MAX_EXPANDED_VALUES,
 } from '../constants'
 import { clip, isFatal, type VisError } from '../errors'
-import type { Expr, Program, Statement } from './parse'
-import { defaultsOf, signatureOf, type BudgetCount, type ComponentSpec, type TypeSpec, type Vocabulary } from './vocab'
+import type { NotationMode } from './lex'
+import { LAYOUT_SYNTAX_HINT, pathText, TEMPLATE_CALL, type Expr, type PathExpr, type Program, type Statement } from './parse'
+import {
+  defaultsOf,
+  FORM_COMPONENTS,
+  LAYOUT_ONLY,
+  signatureOf,
+  type BudgetCount,
+  type ComponentSpec,
+  type TypeSpec,
+  type Vocabulary,
+} from './vocab'
 
 /** [SP_VIS_01_05] A value in the tree. */
 export type Value = string | number | boolean | null | Value[] | TreeNode
@@ -42,6 +52,49 @@ export type Validated = {
   unresolved: string[]
   /** Statements the entry does not reach. */
   orphans: string[]
+}
+
+/**
+ * [SP_SESS_01_12] The node of a layout path in the tree (`args`: `abs`, `segments`): the expansion
+ * (PL_SESS phase 6) puts the value of the data in its place. Never a component name of a vocabulary.
+ */
+export const PATH_NODE = '$path'
+
+/** [SP_SESS_01_12] The node of a `_template` in the tree: `args.path` is its path node, `args.row` the validated row. */
+export const TEMPLATE_NODE = '$template'
+
+/** [SP_SESS_02_16] The hint of layout syntax met in `show` while the session view part is on (its home: `parse.ts`). */
+export { LAYOUT_SYNTAX_HINT }
+
+/** [SP_SESS_02_07] The scope of a template's elements, opaque to the notation: the path checker makes and reads it. */
+export type PathScope = object
+
+/** [SP_SESS_02_07] Why a path does not fit: a code of SP_SESS_03_04, one phrase, a hint or null. */
+export type PathError = { code: string; message: string; hint: string | null }
+
+/**
+ * [SP_SESS_02_07] The path check of the layout: the notation gives the place, the session part knows the
+ * data (`session/catalog.ts`). `scope` is the element of the nearest template, null outside one.
+ */
+export type PathChecker = {
+  /** A path in a position of `type`: null when its field fits. */
+  value(path: PathExpr, scope: PathScope | null, type: TypeSpec): PathError | null
+  /** The path of a template: the scope of its elements, or why it names no list. */
+  list(path: PathExpr, scope: PathScope | null): { scope: PathScope } | PathError
+}
+
+/** [SP_SESS_01_12] True: a path node of the layout. */
+export function isPathNode(value: Value | undefined): value is TreeNode {
+  return isNode(value) && value.component === PATH_NODE
+}
+
+/** [SP_SESS_01_12] True: a template node of the layout. */
+export function isTemplateNode(value: Value | undefined): value is TreeNode {
+  return isNode(value) && value.component === TEMPLATE_NODE
+}
+
+function isNode(value: Value | undefined): value is TreeNode {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** Outcome of checking one expression against a type. */
@@ -76,6 +129,8 @@ type At = {
   depth: number
   /** Inside a call of a `diagram` or `chart` component (the streaming mode reads no incomplete statement there). */
   sealed: boolean
+  /** [SP_SESS_01_12] The element of the nearest template: relative paths read it; null outside a template. */
+  scope: PathScope | null
 }
 
 type Ctx = {
@@ -88,13 +143,19 @@ type Ctx = {
   reported: WeakMap<object, Set<string>>
   /** The call each component node was validated from, the origin of the problems of its own checks. */
   origins: WeakMap<TreeNode, object>
-  /** Expressions the validation may still read (MAX_EXPANDED_VALUES). */
-  left: number
+  /** Expressions the validation may still read (MAX_EXPANDED_VALUES); one object for every entry of a layout check. */
+  budget: { left: number }
   /** Whether a value was cut past MAX_EXPANDED_VALUES; past MAX_NESTING. Each limit is reported once. */
   cutValues: boolean
   cutDepth: boolean
   /** [SP_VIS_02_05] The streaming mode: a partial result of the stream, its problems not shown. */
   streaming: boolean
+  /** [SP_SESS_02_07] The mode of the notation. */
+  mode: NotationMode
+  /** [SP_SESS_02_16] The session view part is on. */
+  sessionOn: boolean
+  /** [SP_SESS_02_07] The path check of the layout; null: every path fits. */
+  paths: PathChecker | null
 }
 
 /** [SP_VIS_02_05] Options of Validate. */
@@ -105,6 +166,20 @@ export type ValidateOptions = {
    * call a reference to an incomplete statement is unresolved.
    */
   streaming?: boolean
+  /**
+   * [SP_SESS_02_07] `layout`: the session layout — paths and templates are checked by `paths`; the own
+   * checks of components and the budgets wait for the expansion, which has the data. Default `show`.
+   */
+  mode?: NotationMode
+  /** [SP_SESS_02_16] The session view part is on: in `show`, layout syntax hints at the layout and a layout-only component is `layout-only`. */
+  sessionOn?: boolean
+  /** [SP_SESS_02_07] The path check of the mode `layout`; without it every path fits. */
+  paths?: PathChecker
+  /**
+   * [SP_SESS_02_07] The reads left (MAX_EXPANDED_VALUES), shared by every entry a layout check validates:
+   * the page's arguments and each section draw from one budget. Default: a full budget of its own.
+   */
+  budget?: { left: number }
 }
 
 /** [SP_VIS_02_05] Classes the streaming mode draws only from complete statements. */
@@ -124,23 +199,11 @@ function incomplete(ctx: Ctx, name: string): boolean {
  * gives no component — after its references, or because validation removed it — is a fatal `no-root`.
  */
 export function validate(program: Program, vocab: Vocabulary, options: ValidateOptions = {}): Validated {
-  const problems: VisError[] = [...program.problems]
+  const problems = withLayoutHints(program.problems, options)
   if (problems.some(isFatal)) return { tree: null, problems, entry: null, unresolved: [], orphans: [] }
-  const byName = new Map<string, Statement>()
-  for (const statement of program.statements) byName.set(statement.name, statement)
+  const ctx = newCtx(program, vocab, problems, options)
+  const byName = ctx.byName
   const effective = program.statements.filter(s => byName.get(s.name) === s)
-  const ctx: Ctx = {
-    vocab,
-    byName,
-    problems,
-    indexes: new WeakMap(),
-    reported: new WeakMap(),
-    origins: new WeakMap(),
-    left: MAX_EXPANDED_VALUES,
-    cutValues: false,
-    cutDepth: false,
-    streaming: options.streaming === true,
-  }
   let entry = program.entry
   if (entry === null) {
     const fallback = fallbackEntry(effective, vocab)
@@ -152,12 +215,11 @@ export function validate(program: Program, vocab: Vocabulary, options: ValidateO
     entry = fallback
     problems.push(validatorError('no-root', 'warning', null, null, null, `no "root" statement; drawing "${entry}"`, null))
   }
-  const { reached, unresolved } = reach(entry, byName)
-  const root = checkRoot(ctx, byName.get(entry)!)
+  const value = byName.get(entry)!.value
+  const { reached, unresolved } = reach(entry, value, byName)
+  const root = checkRoot(ctx, entry, value)
   if (typeof root === 'string') problems.push(validatorError('no-root', 'error', entry, null, null, `nothing to draw: ${root}`, null))
-  for (const [name, statement] of ctx.streaming ? [] : unresolved) {
-    problems.push(validatorError('unresolved-reference', 'warning', statement, null, null, `"${name}" is not defined`, null))
-  }
+  unresolvedWarnings(ctx, unresolved)
   const orphans = effective.filter(s => !reached.has(s.name)).map(s => s.name)
   if (orphans.length > 0) {
     problems.push(validatorError('orphan', 'warning', null, null, null, `not reachable from "${entry}", not drawn: ${orphans.join(', ')}`, null))
@@ -168,6 +230,80 @@ export function validate(program: Program, vocab: Vocabulary, options: ValidateO
     entry,
     unresolved: [...unresolved.keys()],
     orphans,
+  }
+}
+
+/** [SP_SESS_02_07] Result of ValidateEntry. */
+export type ValidatedEntry = {
+  tree: TreeNode | null
+  problems: VisError[]
+  unresolved: string[]
+  /** Why there is no tree: the expression gives no component; null when there is one or it was removed. */
+  reason: string | null
+}
+
+/**
+ * [SP_SESS_02_07] One component expression of a program checked as the entry, with the program's
+ * statements: a section of the layout or the page's own arguments. `holder` is the statement whose text
+ * holds it. The parse's problems and the orphans are the caller's: they belong to the whole program.
+ */
+export function validateEntry(program: Program, vocab: Vocabulary, holder: string, expr: Expr, options: ValidateOptions = {}): ValidatedEntry {
+  const problems: VisError[] = []
+  const ctx = newCtx(program, vocab, problems, options)
+  const { unresolved } = reach(holder, expr, ctx.byName)
+  const root = checkRoot(ctx, holder, expr)
+  unresolvedWarnings(ctx, unresolved)
+  return {
+    tree: typeof root === 'string' ? null : root,
+    problems: budgetFirst(problems),
+    unresolved: [...unresolved.keys()],
+    reason: typeof root === 'string' ? root : null,
+  }
+}
+
+/** [SP_VIS_02_05] Statements the entry does not reach; [SP_SESS_01_12] the row of a template counts as reached. */
+export function orphansOf(program: Program, entry: string): string[] {
+  const byName = byNameOf(program)
+  const start = byName.get(entry)
+  const reached = start ? reach(entry, start.value, byName).reached : new Set<string>()
+  return program.statements.filter(s => byName.get(s.name) === s && !reached.has(s.name)).map(s => s.name)
+}
+
+function byNameOf(program: Program): Map<string, Statement> {
+  const byName = new Map<string, Statement>()
+  for (const statement of program.statements) byName.set(statement.name, statement)
+  return byName
+}
+
+function newCtx(program: Program, vocab: Vocabulary, problems: VisError[], options: ValidateOptions): Ctx {
+  return {
+    vocab,
+    byName: byNameOf(program),
+    problems,
+    indexes: new WeakMap(),
+    reported: new WeakMap(),
+    origins: new WeakMap(),
+    budget: options.budget ?? { left: MAX_EXPANDED_VALUES },
+    cutValues: false,
+    cutDepth: false,
+    streaming: options.streaming === true,
+    mode: options.mode ?? 'show',
+    sessionOn: options.sessionOn === true,
+    paths: options.paths ?? null,
+  }
+}
+
+/** [SP_SESS_02_16] The parse's problems; with the part on, layout syntax met in `show` hints at the layout. */
+function withLayoutHints(problems: readonly VisError[], options: ValidateOptions): VisError[] {
+  if (options.sessionOn === true && (options.mode ?? 'show') === 'show') return [...problems]
+  return problems.map(p => (p.hint === LAYOUT_SYNTAX_HINT ? { ...p, hint: null } : p))
+}
+
+/** [SP_VIS_02_05] One `unresolved-reference` per undefined name; none in the streaming mode. */
+function unresolvedWarnings(ctx: Ctx, unresolved: ReadonlyMap<string, string>): void {
+  if (ctx.streaming) return
+  for (const [name, statement] of unresolved) {
+    ctx.problems.push(validatorError('unresolved-reference', 'warning', statement, null, null, `"${name}" is not defined`, null))
   }
 }
 
@@ -197,25 +333,47 @@ function fallbackEntry(effective: readonly Statement[], vocab: Vocabulary): stri
   return found ? found.name : null
 }
 
-/** Statements the entry reaches by references, and the undefined names it references (with the first statement that does). */
-function reach(entry: string, byName: ReadonlyMap<string, Statement>): { reached: Set<string>; unresolved: Map<string, string> } {
-  const reached = new Set<string>([entry])
+/**
+ * Statements an expression of `holder` reaches by references, and the undefined names it references
+ * (with the first statement that does). [SP_SESS_01_12] The row of a `_template` is reached, so it is no
+ * orphan, but it is no reference: an undefined row is the template's own error.
+ */
+function reach(holder: string, value: Expr, byName: ReadonlyMap<string, Statement>): { reached: Set<string>; unresolved: Map<string, string> } {
+  const reached = new Set<string>(byName.has(holder) ? [holder] : [])
   const unresolved = new Map<string, string>()
-  const queue = [entry]
+  const queue: Array<{ name: string; value: Expr }> = [{ name: holder, value }]
+  const visit = (name: string, target: Statement) => {
+    if (reached.has(name)) return
+    reached.add(name)
+    queue.push({ name, value: target.value })
+  }
   while (queue.length > 0) {
-    const name = queue.shift()!
-    const statement = byName.get(name)
-    if (!statement) continue
-    for (const ref of refsOf(statement.value)) {
-      if (!byName.has(ref)) {
-        if (!unresolved.has(ref)) unresolved.set(ref, name)
-      } else if (!reached.has(ref)) {
-        reached.add(ref)
-        queue.push(ref)
-      }
+    const next = queue.shift()!
+    for (const ref of refsOf(next.value)) {
+      const target = byName.get(ref)
+      if (target) visit(ref, target)
+      else if (!unresolved.has(ref)) unresolved.set(ref, next.name)
+    }
+    for (const row of rowsOf(next.value)) {
+      const target = byName.get(row)
+      if (target) visit(row, target)
     }
   }
   return { reached, unresolved }
+}
+
+/** [SP_SESS_01_12] The row statements of the templates in an expression, in text order. */
+function rowsOf(expr: Expr): string[] {
+  switch (expr.kind) {
+    case 'template':
+      return [expr.row]
+    case 'list':
+      return expr.items.flatMap(rowsOf)
+    case 'call':
+      return expr.args.flatMap(rowsOf)
+    default:
+      return []
+  }
 }
 
 /** Reference names in an expression, in text order. */
@@ -232,26 +390,26 @@ function refsOf(expr: Expr): string[] {
   }
 }
 
-/** The root node, or why there is none. */
-function checkRoot(ctx: Ctx, statement: Statement): TreeNode | string {
-  let expr = statement.value
-  let holder = statement.name
-  const stack = [statement.name]
+/** The root node of the expression `value` of `entry`, or why there is none. */
+function checkRoot(ctx: Ctx, entry: string, value: Expr): TreeNode | string {
+  let expr = value
+  let holder = entry
+  const stack = [entry]
   while (expr.kind === 'ref') {
     const name = expr.name
     if (stack.includes(name)) {
       report(ctx, expr, validatorError('cycle', 'error', holder, null, null, `reference "${name}" closes a cycle`, null))
-      return `"${statement.name}" refers to itself`
+      return `"${entry}" refers to itself`
     }
     const target = ctx.byName.get(name)
     if (!target) return `"${name}" is not defined`
     // Each step is a read (§02_05); the chain is at most MAX_STATEMENTS long, the budget still full.
-    ctx.left--
+    ctx.budget.left--
     stack.push(name)
     holder = name
     expr = target.value
   }
-  if (expr.kind !== 'call') return `"${statement.name}" is not a component`
+  if (expr.kind !== 'call') return `"${entry}" is not a component`
   const spec = ctx.vocab.byName.get(expr.component)
   if (!spec) {
     unknownComponent(ctx, expr, holder, null)
@@ -259,8 +417,8 @@ function checkRoot(ctx: Ctx, statement: Statement): TreeNode | string {
   }
   if (spec.class === 'part') return `${spec.name} is a part of another component, not a root`
   if (sealedClass(spec) && incomplete(ctx, holder)) return `${spec.name} is still being written`
-  ctx.left--
-  return validateCall(ctx, expr, spec, holder, '/', stack, 1, sealedClass(spec)) ?? `${spec.name} was removed`
+  ctx.budget.left--
+  return validateCall(ctx, expr, spec, holder, '/', stack, 1, sealedClass(spec), null) ?? `${spec.name} was removed`
 }
 
 /**
@@ -282,6 +440,8 @@ function check(ctx: Ctx, expr: Expr, type: TypeSpec, at: At, holder: string): Ch
     if (!target || (at.sealed && incomplete(ctx, expr.name))) return MISSING
     return check(ctx, target.value, type, { ...at, stack: [...at.stack, expr.name] }, expr.name)
   }
+  if (expr.kind === 'path') return checkPath(ctx, expr, type, at, holder)
+  if (expr.kind === 'template') return checkTemplate(ctx, expr, type, at, holder)
   if (expr.kind === 'null' || expr.kind === 'unsupported') return { kind: 'value', value: null }
   if (expr.kind === 'call') return checkCall(ctx, expr, type, at, holder)
   const fit = fits(type, expr, ctx.streaming)
@@ -300,8 +460,75 @@ function checkCall(ctx: Ctx, call: Extract<Expr, { kind: 'call' }>, type: TypeSp
   if (!accepts(type, spec)) return mismatch(ctx, type, call, at, holder)
   // [SP_VIS_02_05] Streaming: a diagram or chart still being written is left out without an error.
   if (sealedClass(spec) && incomplete(ctx, holder)) return CUT
-  const node = validateCall(ctx, call, spec, holder, at.treePath, at.stack, at.depth, at.sealed || sealedClass(spec))
+  const node = validateCall(ctx, call, spec, holder, at.treePath, at.stack, at.depth, at.sealed || sealedClass(spec), at.scope)
   return node ? { kind: 'value', value: node } : DROPPED
+}
+
+/**
+ * [SP_SESS_02_07] A path of the layout in a position: checked against the data by the path checker,
+ * with the element of the nearest template; in the tree it stays a path node for the expansion. A path
+ * that does not fit keeps its place too: its error makes the section unavailable, and no `null-required`
+ * of the component follows it.
+ */
+function checkPath(ctx: Ctx, path: PathExpr, type: TypeSpec, at: At, holder: string): Checked {
+  const problem = ctx.paths?.value(path, at.scope, type) ?? null
+  if (problem) report(ctx, path, validatorError(problem.code, 'error', holder, at.component?.name ?? null, at.argPath || null, problem.message, problem.hint))
+  return { kind: 'value', value: pathNode(path, holder, at.treePath) }
+}
+
+/**
+ * [SP_SESS_01_12] A `_template` in a position: only a list takes it. Its path names a list of the data;
+ * its row statement is checked as one item of that list, with the list's element as the scope of the
+ * row's relative paths. The row is a name, not a reference: an undefined one is the template's error.
+ */
+function checkTemplate(ctx: Ctx, template: Extract<Expr, { kind: 'template' }>, type: TypeSpec, at: At, holder: string): Checked {
+  const list = listOption(type)
+  if (!list) return mismatch(ctx, type, template, at, holder)
+  const component = at.component?.name ?? null
+  const argPath = at.argPath || null
+  const elements = ctx.paths ? ctx.paths.list(template.path, at.scope) : { scope: {} }
+  if ('code' in elements) {
+    // As a path that does not fit (checkPath): the place keeps an empty list, the error stands alone.
+    report(ctx, template, validatorError(elements.code, 'error', holder, component, argPath, elements.message, elements.hint))
+    return { kind: 'value', value: [] }
+  }
+  // A row that cannot be read keeps the place with an empty list, as a path that does not fit (no null-required cascade).
+  if (at.stack.includes(template.row)) {
+    report(ctx, template, validatorError('cycle', 'error', holder, component, argPath,
+      `the row "${template.row}" of ${TEMPLATE_CALL} closes a cycle; not read here`, hintOf(at.component)))
+    return { kind: 'value', value: [] }
+  }
+  const row = ctx.byName.get(template.row)
+  if (!row) {
+    // [SP_VIS_02_05] An undefined name is a warning, here as anywhere.
+    report(ctx, template, validatorError('unresolved-reference', 'warning', holder, component, argPath,
+      `the row "${template.row}" of ${TEMPLATE_CALL} is not defined; the list is empty`, null))
+    return { kind: 'value', value: [] }
+  }
+  const r = check(ctx, row.value, list.item, {
+    ...at,
+    argPath: `${at.argPath}/*`,
+    treePath: join(at.treePath, '*'),
+    stack: [...at.stack, template.row],
+    depth: at.depth + 1,
+    scope: elements.scope,
+  }, template.row)
+  if (r.kind !== 'value') return r
+  const node: TreeNode = { component: TEMPLATE_NODE, args: { path: pathNode(template.path, holder, at.treePath), row: r.value }, statement: holder, path: at.treePath }
+  return { kind: 'value', value: node }
+}
+
+/** [SP_SESS_01_12] The list a type takes: itself or the first list of a union. */
+function listOption(type: TypeSpec): Extract<TypeSpec, { kind: 'list' }> | null {
+  if (type.kind === 'list') return type
+  if (type.kind === 'union') {
+    for (const option of type.options) if (option.kind === 'list') return option
+  }
+  return null
+}
+
+function pathNode(path: PathExpr, statement: string, treePath: string): TreeNode {
+  return { component: PATH_NODE, args: { abs: path.abs, segments: [...path.segments] }, statement, path: treePath }
 }
 
 /**
@@ -343,7 +570,7 @@ function checkList(ctx: Ctx, list: Extract<Expr, { kind: 'list' }>, type: Extrac
  * validation, at the first expression it cuts. False: the budget is spent.
  */
 function charge(ctx: Ctx, at: At, holder: string): boolean {
-  if (ctx.left <= 0) {
+  if (ctx.budget.left <= 0) {
     if (!ctx.cutValues) {
       ctx.cutValues = true
       ctx.problems.push(validatorError('limit-exceeded', 'warning', holder, at.component?.name ?? null, at.argPath || null,
@@ -352,7 +579,7 @@ function charge(ctx: Ctx, at: At, holder: string): boolean {
     }
     return false
   }
-  ctx.left--
+  ctx.budget.left--
   return true
 }
 
@@ -382,6 +609,7 @@ function validateCall(
   stack: readonly string[],
   depth: number,
   sealed: boolean,
+  scope: PathScope | null,
 ): TreeNode | null {
   const hint = signatureOf(spec)
   if (call.args.length > spec.args.length) {
@@ -401,7 +629,7 @@ function validateCall(
       if (arg.default !== null) args[arg.name] = arg.default
       continue
     }
-    const r = check(ctx, expr, arg.type, { component: spec, argPath, treePath: join(path, arg.name), stack, depth: depth + 1, sealed }, statement)
+    const r = check(ctx, expr, arg.type, { component: spec, argPath, treePath: join(path, arg.name), stack, depth: depth + 1, sealed, scope }, statement)
     if (r.kind === 'value' && r.value !== null) {
       args[arg.name] = r.value
       continue
@@ -428,6 +656,8 @@ function validateCall(
  * limits, `empty`; then its complexity budget on what is left to draw.
  */
 function componentChecks(ctx: Ctx, node: TreeNode, spec: ComponentSpec): TreeNode {
+  // [SP_SESS_02_07] The layout has no data yet: the own checks and the budget run over the expanded tree.
+  if (ctx.mode === 'layout') return node
   const checked = ownChecks(ctx, node, spec)
   // The checks return a new node for Flow and Sequence: the origin of its problems is the call of `node`.
   budgetCheck(ctx, checked, spec, originOf(ctx, node))
@@ -805,8 +1035,27 @@ function unknownComponent(ctx: Ctx, call: Extract<Expr, { kind: 'call' }>, holde
   const name = call.component
   const where = at?.component ? ` in ${at.component.name}${at.argPath}` : ''
   // The message names the place, so the key leaves it out: a call reached from two places reports once.
+  const left = leftOut(ctx, name)
+  if (left) {
+    report(ctx, call, validatorError(left.code, 'error', holder, name, null, `${left.message}${where}; dropped`, left.hint), 'unknown-component')
+    return
+  }
   report(ctx, call, validatorError('unknown-component', 'error', holder, name, null,
     `unknown component "${name}"${where}; dropped`, `components: ${nearestNames(name, ctx.vocab).join(', ')}`), 'unknown-component')
+}
+
+/**
+ * [SP_SESS_02_16] [SP_SESS_02_07] A name the vocabulary of the mode leaves out on purpose, with its own
+ * code: a component of the layout in `show` while the part is on, a form in the layout.
+ */
+function leftOut(ctx: Ctx, name: string): { code: string; message: string; hint: string | null } | null {
+  if (ctx.mode === 'show' && ctx.sessionOn && LAYOUT_ONLY.has(name)) {
+    return { code: 'layout-only', message: `${name} works only in the session layout`, hint: 'the layout is .session-view/layout.vis of the project' }
+  }
+  if (ctx.mode === 'layout' && FORM_COMPONENTS.has(name)) {
+    return { code: 'FORM_IN_LAYOUT', message: `${name} is not part of the layout: the page sends requests through its own controls`, hint: null }
+  }
+  return null
 }
 
 function warn(ctx: Ctx, code: string, owner: TreeNode, spec: ComponentSpec, path: string, message: string): void {
@@ -871,7 +1120,8 @@ function distance(a: string, b: string): number {
   return prev[b.length]!
 }
 
-function describeType(type: TypeSpec): string {
+/** [SP_VIS_02_05] A type in words, as the messages of the validation give it; the path check of the layout too. */
+export function describeType(type: TypeSpec): string {
   switch (type.kind) {
     case 'string':
       return 'a string'
@@ -889,6 +1139,8 @@ function describeType(type: TypeSpec): string {
       return type.names.join(' or ')
     case 'union':
       return type.options.map(describeType).join(' or ')
+    case 'data':
+      return `the session data ${type.type}`
   }
 }
 
@@ -904,6 +1156,10 @@ function describeExpr(expr: Expr): string {
       return 'a list'
     case 'call':
       return expr.component
+    case 'path':
+      return pathText(expr)
+    case 'template':
+      return `${TEMPLATE_CALL}(${pathText(expr.path)}, ${expr.row})`
     default:
       return expr.kind
   }

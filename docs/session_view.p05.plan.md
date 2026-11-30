@@ -1,11 +1,11 @@
 # Представлення сесії — Implementation Plan: фаза 5 — Мова макета в нотації C_VIS
 
 > **Code:** PL_SESS (дочірній файл набору)
-> **Status:** draft
+> **Status:** completed
 > **Updated:** 2026-11-30
 > **Umbrella:** [PL_SESS](./session_view.plan.md)
 
-### Phase 5 — Мова макета в нотації C_VIS (`hooks/notation/`, `hooks/session/layout.ts`, `catalog.ts`) [TODO]  {#PL_SESS_P5}
+### Phase 5 — Мова макета в нотації C_VIS (`hooks/notation/`, `hooks/session/layout.ts`, `catalog.ts`) [DONE]  {#PL_SESS_P5}
 
 **Depends on:** [Phase 1](./session_view.p01.plan.md#PL_SESS_P1) — типи стану для каталогу джерел
 **Implements:**
@@ -82,3 +82,4 @@ Risks:
 | Date | Change |
 |------|--------|
 | 2026-11-30 | Створено: фаза 5 плану PL_SESS |
+| 2026-11-30 | Виконано. Відхилення від тексту фази (рішення агента; SP_SESS 02_07 «Уточнення реалізації», SP_VIS §02_05): шлях чи шаблон, що не підходить, лишає своє місце без каскаду `null-required`; власні перевірки компонентів і бюджет у режимі `layout` — після розгортання (фаза 6); помилки власних аргументів `Page` і `Row` верхнього рівня — структурні; `weight` поза 1–4 — попередження; `ToolContext.sessionOn` для `show` і `export`; у `hooks/errors.ts` переліку кодів немає — коментар про `layout-only` і коди SP_SESS_03_04. Перший крок — поділ парасольки SP_VIS (беклог PL_VIS). Тести — `tests/session.layout.test.ts` (два постійні, complex); разові — `show` без змін проти HEAD (`TOOL_TEXT` байт у байт, проблеми, дерево й SVG описів проби та випадків OpenUI з частиною вимкненою й увімкненою), синтаксис і компоненти макета в `show` |

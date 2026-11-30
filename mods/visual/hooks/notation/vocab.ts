@@ -20,6 +20,11 @@ export type TypeSpec =
   | { kind: 'comp'; names: readonly string[] }
   /** Checked in turn; the first match wins. */
   | { kind: 'union'; options: readonly TypeSpec[] }
+  /**
+   * [SP_SESS_01_14] A value of the session data by its catalog type, as `data<list<StageView>>`: only a
+   * path of the layout fills it, no literal does.
+   */
+  | { kind: 'data'; type: string }
 
 /** A literal default value of an argument. */
 export type Literal = string | number | boolean
@@ -33,7 +38,8 @@ export type ArgSpec = {
   default: Literal | null
 }
 
-export type ComponentClass = 'layout' | 'data' | 'diagram' | 'chart' | 'ready' | 'control' | 'part'
+/** [SP_VIS_01_06] [SP_SESS_02_16] `session`: a component of the session view, only in the layout. */
+export type ComponentClass = 'layout' | 'data' | 'diagram' | 'chart' | 'ready' | 'control' | 'part' | 'session'
 
 /** [SP_VIS_01_06] What a budget rule counts: nodes or edges of a Flow, participants of a Sequence. */
 export type BudgetCount = 'nodes' | 'edges' | 'participants'
@@ -123,6 +129,36 @@ export const V1_ROWS: readonly VocabRow[] = [
 /** [SP_VIS_01_07] The vocabulary the mod uses, version VOCAB_VERSION. */
 export const VOCAB_V1: Vocabulary = makeVocabulary(VOCAB_VERSION, V1_ROWS)
 
+/** [SP_SESS_02_07] Components the layout leaves out: the page talks to the agent only through its own requests. */
+export const FORM_COMPONENTS: ReadonlySet<string> = new Set(['Form', 'Field', 'Select', 'Choices'])
+
+/**
+ * [SP_SESS_01_11] [SP_SESS_01_14] Components only of the layout: `Page`, `Section` and the class
+ * `session`. `Page.strip` has no literal default here: absent, it is [stage, progress, agents, focus]
+ * (§01_11), applied by the page. `StageBand.stages` absent is `$/stages`.
+ */
+export const LAYOUT_ROWS: readonly VocabRow[] = [
+  ['Page', 'layout', 'rows: list<comp<Row|Section>>, lang?: enum(en|uk) = en, accent?: enum(blue|green|violet|orange|teal|gray) = blue, density?: enum(comfortable|compact) = comfortable, strip?: list<enum(stage|progress|agents|focus|time)>', 'the session page; only as root'],
+  ['Section', 'layout', 'name: string, body: block, title?: string, show?: enum(both|presentation|working) = both, weight?: number = 1', 'a named section; only in Page rows or a Row of sections'],
+  ['TaskHeader', 'session', 'progress?: bool = true, time?: bool = true', 'task title and goal, progress bar, time'],
+  ['StageBand', 'session', 'stages?: data<list<StageView>>', 'stages in order: the current one, attempts, acceptance'],
+  ['NowLine', 'session', '', 'what is happening now'],
+  ['AgentTree', 'session', 'collapse?: number = 6', 'tree of agents in their colours'],
+  ['NoteFeed', 'session', 'limit?: number = 8, scope?: enum(current|all) = current', 'notes, newest first'],
+  ['ObjectMap', 'session', 'direction?: enum(right|down) = right, scope?: enum(session|stage) = session', 'map of the project objects the work touches'],
+  ['Timeline', 'session', 'kind?: enum(activity|stages|focus) = activity', 'time scale: activity, stage attempts or focus'],
+  ['Metrics', 'session', 'kind?: enum(basic|tokens|tools) = basic', 'tiles: time, tokens, tool calls, agents'],
+  ['Offers', 'session', '', 'open offers and dialogs the person answers on the page'],
+  ['RequestBox', 'session', '', 'a free message to the agent and the state of requests'],
+  ['Script', 'session', 'name: string, height?: number = 240', 'a section script .session-view/scripts/<name>.js'],
+]
+
+/** [SP_SESS_02_07] The vocabulary of the layout: C_VIS without the forms, with `Page`, `Section` and the class `session`. */
+export const LAYOUT_VOCAB: Vocabulary = makeVocabulary(VOCAB_VERSION, [...V1_ROWS.filter(row => !FORM_COMPONENTS.has(row[0])), ...LAYOUT_ROWS])
+
+/** [SP_SESS_02_16] Names only the layout knows: in `show` they are `layout-only` while the part is on. */
+export const LAYOUT_ONLY: ReadonlySet<string> = new Set(LAYOUT_ROWS.map(row => row[0]))
+
 /**
  * A vocabulary from its table, checked against the invariants of §01_06; a violation throws, since a
  * vocabulary is code, not input.
@@ -184,6 +220,8 @@ export function parseType(text: string): TypeSpec {
   if (slotsMatch) return { kind: 'list', item: parseType(slotsMatch[1]!), slots: true }
   const compMatch = /^comp<(.*)>$/.exec(t)
   if (compMatch) return { kind: 'comp', names: compMatch[1]!.split('|').map(v => v.trim()) }
+  const dataMatch = /^data<(.*)>$/.exec(t)
+  if (dataMatch) return { kind: 'data', type: dataMatch[1]!.trim() }
   throw new Error(`vocabulary: unknown type ${t}`)
 }
 

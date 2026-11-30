@@ -1,0 +1,253 @@
+// [PL_SESS_P5] [SP_SESS_01_13] [SP_SESS_02_07] The catalog of the session data (ViewData) as data: source →
+// field → type. It is the one source of the layout's path check (here), the help (phase 7) and the data the
+// page draws (phase 6). The path checker reads types only, never data: a layout is checked before any snapshot.
+
+import { pathText, type PathExpr } from '../notation/parse'
+import { describeType, type PathChecker, type PathError, type PathScope } from '../notation/validate'
+import type { TypeSpec } from '../notation/vocab'
+import { LINK_KINDS, OBJECT_KINDS } from './map'
+
+/** [SP_SESS_01_13] The type of a field of the session data. */
+export type FieldType =
+  | { kind: 'string' | 'int' | 'number' | 'bool' | 'duration' | 'time' }
+  | { kind: 'enum'; values: readonly string[] }
+  | { kind: 'list'; item: FieldType }
+  /** A record: `name` is its catalog name (`StageView`), null for an element shape written in place. */
+  | { kind: 'record'; name: string | null; fields: Readonly<Record<string, Field>> }
+
+/** [SP_SESS_01_13] A field: its type and whether its value may be null (`?` in the catalog). */
+export type Field = { type: FieldType; nullable: boolean }
+
+const STRING: FieldType = { kind: 'string' }
+const INT: FieldType = { kind: 'int' }
+const BOOL: FieldType = { kind: 'bool' }
+const DURATION: FieldType = { kind: 'duration' }
+const TIME: FieldType = { kind: 'time' }
+const enumOf = (...values: string[]): FieldType => ({ kind: 'enum', values })
+const listOf = (item: FieldType): FieldType => ({ kind: 'list', item })
+
+/** A field type that may be null. */
+type Optional = { optional: FieldType }
+const opt = (type: FieldType): Optional => ({ optional: type })
+
+function record(name: string | null, fields: Record<string, FieldType | Optional>): FieldType {
+  const out: Record<string, Field> = {}
+  for (const [key, value] of Object.entries(fields)) {
+    out[key] = 'optional' in value ? { type: value.optional, nullable: true } : { type: value, nullable: false }
+  }
+  return { kind: 'record', name, fields: out }
+}
+
+/** [SP_SESS_01_13] The tone the mod derives for stages, agents and objects (the same values as `Node.tone`). */
+const TONE = enumOf('normal', 'active', 'done', 'muted', 'error')
+
+const ATTEMPT_VIEW = record('AttemptView', {
+  n: INT, status: enumOf('running', 'done', 'skipped', 'failed'), reason: opt(STRING), accepted: BOOL,
+  acceptedBy: opt(enumOf('person', 'script')), startedAt: TIME, endedAt: opt(TIME), time: DURATION, tokens: INT, tools: INT,
+})
+
+const NOTE_VIEW = record('NoteView', {
+  id: STRING, stage: opt(STRING), stageTitle: opt(STRING), text: STRING, original: STRING, by: enumOf('keeper', 'narrator'),
+  at: TIME, age: DURATION,
+})
+
+const STAGE_VIEW = record('StageView', {
+  id: STRING, n: INT, title: STRING, goal: opt(STRING), status: enumOf('planned', 'running', 'done', 'skipped', 'failed'),
+  tone: TONE, sign: STRING, attempt: INT, attempts: INT, reason: opt(STRING), accepted: BOOL,
+  acceptedBy: opt(enumOf('person', 'script')), acceptable: BOOL, from: enumOf('keeper', 'narrator'), earlierPlan: BOOL,
+  time: DURATION, tokens: INT, tokensMain: INT, tokensSub: INT, tools: INT, attemptList: listOf(ATTEMPT_VIEW),
+  items: listOf(record(null, {
+    text: STRING, status: enumOf('open', 'closed'), by: enumOf('keeper', 'tasklist', 'agent'), agent: opt(STRING),
+    time: opt(DURATION), tokens: opt(INT),
+  })),
+  notes: listOf(NOTE_VIEW),
+})
+
+const AGENT_VIEW = record('AgentView', {
+  id: STRING, parent: opt(STRING), depth: INT, type: STRING, description: STRING,
+  status: enumOf('running', 'waiting', 'done', 'failed', 'stopped'), tone: TONE, color: STRING, time: DURATION, tokens: INT,
+  tools: INT, stage: opt(STRING),
+})
+
+const OBJECT_VIEW = record('ObjectView', {
+  id: STRING, rev: INT, name: STRING, kind: enumOf(...OBJECT_KINDS), about: opt(STRING),
+  state: enumOf('hot', 'changed', 'read', 'named', 'idle'), tone: TONE, reads: INT, changes: INT, agents: listOf(STRING),
+  more: INT, binding: listOf(STRING), unmatched: BOOL,
+})
+
+const OFFER_VIEW = record('OfferView', {
+  id: STRING, kind: enumOf('offer', 'dialog'),
+  questions: listOf(record(null, {
+    question: STRING, header: opt(STRING),
+    options: listOf(record(null, { label: STRING, about: opt(STRING), object: opt(STRING) })), multi: BOOL,
+  })),
+  rev: INT, open: BOOL, answerable: BOOL, freeText: BOOL,
+})
+
+const REQUEST_VIEW = record('RequestView', {
+  id: STRING, cid: STRING, kind: enumOf('choice', 'dialog', 'accept', 'message'),
+  state: enumOf('sent', 'queued', 'taken', 'done', 'dialog', 'rejected'), reason: opt(STRING), label: STRING, at: TIME,
+})
+
+/** [SP_SESS_01_13] ViewData: the root of every absolute path. */
+export const VIEW_DATA: FieldType = record('ViewData', {
+  task: record('task', {
+    title: STRING, goal: opt(STRING), progress: opt(INT), elapsed: DURATION, summary: STRING,
+    source: enumOf('keeper', 'events', 'planmode', 'none'),
+  }),
+  stages: listOf(STAGE_VIEW),
+  current: opt(STAGE_VIEW),
+  notes: listOf(NOTE_VIEW),
+  agents: listOf(AGENT_VIEW),
+  metrics: record('metrics', {
+    time: DURATION, work: DURATION, person: DURATION, tokens: INT, tokensIn: INT, tokensOut: INT, cacheRead: INT,
+    cacheWrite: INT, tools: INT, agents: INT, running: INT,
+    perMinute: listOf(record(null, { at: TIME, tokens: INT, tools: INT })),
+    toolKinds: listOf(record(null, { name: STRING, count: INT })),
+  }),
+  activity: record('activity', { line: STRING, summary: STRING, waiting: BOOL, kind: enumOf('work', 'person', 'gap') }),
+  map: record('map', {
+    objects: listOf(OBJECT_VIEW),
+    links: listOf(record(null, { from: STRING, to: STRING, kind: enumOf(...LINK_KINDS), lit: BOOL })),
+    outside: listOf(record(null, { path: STRING, reads: INT, changes: INT })),
+    fromEvents: BOOL,
+  }),
+  offers: listOf(OFFER_VIEW),
+  requests: listOf(REQUEST_VIEW),
+  view: record('view', {
+    mode: enumOf('presentation', 'working'), level: enumOf('presentation', 'choice', 'full'), lang: enumOf('en', 'uk'),
+  }),
+})
+
+/** [SP_SESS_01_14] The text of a field type as `data<…>` of the vocabulary names it: `list<StageView>`, `int`. */
+export function typeText(type: FieldType): string {
+  switch (type.kind) {
+    case 'enum':
+      return `enum(${type.values.join('|')})`
+    case 'list':
+      return `list<${typeText(type.item)}>`
+    case 'record':
+      return type.name ?? `{${Object.keys(type.fields).join(', ')}}`
+    default:
+      return type.kind
+  }
+}
+
+/** The fields of a record as the hint of UNKNOWN_PATH lists them. */
+function fieldsHint(type: Extract<FieldType, { kind: 'record' }>): string {
+  return `fields of ${type.name ?? 'the element'}: ${Object.keys(type.fields).join(', ')}`
+}
+
+/** [SP_SESS_02_07] The element of a template: its type and the template's path, for messages. */
+type Scope = { type: FieldType; where: string }
+
+/** A path resolved to its field, or why it names none. */
+type Resolved = { type: FieldType; nullable: boolean } | PathError
+
+const unknown = (path: PathExpr, message: string, hint: string | null): PathError => ({
+  code: 'UNKNOWN_PATH', message: `unknown path ${pathText(path)}: ${message}`, hint,
+})
+
+/**
+ * [SP_SESS_01_12] [SP_SESS_02_07] The field a path names: an absolute path from ViewData, a relative one from
+ * the element of the nearest template (outside one: REL_PATH_OUTSIDE). A record takes a field name, a list an
+ * index; a null on the way makes the end nullable.
+ */
+export function resolvePath(path: PathExpr, scope: PathScope | null): Resolved {
+  let type: FieldType
+  let level: string
+  if (path.abs) {
+    type = VIEW_DATA
+    level = 'ViewData'
+  } else {
+    const s = scope as Scope | null
+    if (s === null) {
+      return {
+        code: 'REL_PATH_OUTSIDE', message: `the relative path ${pathText(path)} is outside a template`,
+        hint: 'a relative path reads the element of a _template row; outside one, write the path from the root: $/…',
+      }
+    }
+    type = s.type
+    level = `an element of ${s.where}`
+  }
+  let nullable = false
+  for (const segment of path.segments) {
+    if (type.kind === 'record') {
+      const field = type.fields[segment]
+      if (!field) return unknown(path, `"${segment}" is not a field of ${type.name ?? level}`, fieldsHint(type))
+      type = field.type
+      nullable ||= field.nullable
+      level = segment
+    } else if (type.kind === 'list') {
+      if (!/^[0-9]+$/.test(segment)) {
+        return unknown(path, `${level} is a list`, `a list takes an index (…/${level}/0/…) or _template(<path of the list>, <row>)`)
+      }
+      type = type.item
+      nullable = true
+      level = `${level}/${segment}`
+    } else {
+      return unknown(path, `${level} is ${typeText(type)}, it has no fields`, null)
+    }
+  }
+  return { type, nullable }
+}
+
+/** [SP_SESS_02_07] Item 4: a field of `type` in an argument of type `arg`. */
+function compatible(arg: TypeSpec, type: FieldType): boolean {
+  switch (arg.kind) {
+    case 'string':
+      return type.kind !== 'list' && type.kind !== 'record'
+    case 'number':
+      return type.kind === 'int' || type.kind === 'number' || type.kind === 'duration'
+    case 'bool':
+      return type.kind === 'bool'
+    case 'enum':
+      return type.kind === 'enum' && type.values.every(v => arg.values.includes(v))
+    case 'list':
+      return arg.slots !== true && type.kind === 'list' && compatible(arg.item, type.item)
+    case 'union':
+      return arg.options.some(option => compatible(option, type))
+    case 'data':
+      return typeText(type) === arg.type
+    default:
+      return false
+  }
+}
+
+/** [SP_SESS_02_07] A position a path never fills: a component, a block, a positional list. */
+function forComponent(arg: TypeSpec): boolean {
+  if (arg.kind === 'block' || arg.kind === 'comp') return true
+  if (arg.kind === 'list') return arg.slots === true || forComponent(arg.item)
+  if (arg.kind === 'union') return arg.options.every(forComponent)
+  return false
+}
+
+/** [SP_SESS_02_07] The path checker of the layout over the catalog. */
+export const CATALOG_PATHS: PathChecker = {
+  value(path, scope, arg) {
+    if (forComponent(arg)) {
+      return {
+        code: 'PATH_FOR_COMPONENT', message: `${pathText(path)} cannot fill a place of ${describeType(arg)}`,
+        hint: 'a path gives a value; for a list of components use _template(<path of a list>, <row>)',
+      }
+    }
+    const resolved = resolvePath(path, scope)
+    if ('code' in resolved) return resolved
+    if (compatible(arg, resolved.type)) return null
+    return {
+      code: 'PATH_TYPE', message: `${pathText(path)} is ${typeText(resolved.type)}; the argument takes ${describeType(arg)}`, hint: null,
+    }
+  },
+  list(path, scope) {
+    const resolved = resolvePath(path, scope)
+    if ('code' in resolved) return resolved
+    if (resolved.type.kind !== 'list') {
+      return {
+        code: 'TEMPLATE_NOT_LIST', message: `_template(${pathText(path)}, …): ${pathText(path)} is ${typeText(resolved.type)}, not a list`,
+        hint: null,
+      }
+    }
+    const element: Scope = { type: resolved.type.item, where: pathText(path) }
+    return { scope: element }
+  },
+}

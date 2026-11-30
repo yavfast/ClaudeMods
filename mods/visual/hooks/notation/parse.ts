@@ -2,8 +2,14 @@
 
 import { MAX_NESTING, MAX_STATEMENTS } from '../constants'
 import { clip, type VisError } from '../errors'
-import { lex, prepare, type Token } from './lex'
+import { lex, prepare, type NotationMode, type Token } from './lex'
 import { RESERVED_CALLS } from './vocab'
+
+/** [SP_SESS_01_12] A path of the session layout: from the root of the data (`abs`) or from the element of the nearest template. */
+export type PathExpr = { kind: 'path'; abs: boolean; segments: string[] }
+
+/** [SP_SESS_01_12] The helper of the layout: `_template(path, row)`. */
+export const TEMPLATE_CALL = '_template'
 
 /** [SP_VIS_01_05] An expression of the subset. */
 export type Expr =
@@ -17,6 +23,10 @@ export type Expr =
   | { kind: 'unsupported'; what: string }
   /** Nested deeper than MAX_NESTING (§02_04): left out by the validation without an error of its own. */
   | { kind: 'cut' }
+  /** [SP_SESS_01_12] Only in the mode `layout`. */
+  | PathExpr
+  /** [SP_SESS_01_12] Only in the mode `layout`: the statement `row` for each element of the list at `path`; `row` is a name, not a reference. */
+  | { kind: 'template'; path: PathExpr; row: string }
 
 /** [SP_VIS_01_05] One statement `name = expr`. */
 export type Statement = {
@@ -43,10 +53,21 @@ export type Program = {
  * a statement; a line not of the form `name = expr` is skipped without an error. The last statement is
  * closed implicitly when the text ends inside a string or brackets (OpenUI 1.0 §4, rule 7).
  */
-export function parse(source: string): Program {
+export function parse(source: string, mode: NotationMode = 'show'): Program {
   const prepared = prepare(source)
   const problems: VisError[] = []
-  return assemble(parseFrom(prepared, 0, problems), problems, prepared.length === 0)
+  return assemble(parseFrom(prepared, 0, problems, mode), problems, prepared.length === 0)
+}
+
+/**
+ * [SP_SESS_02_16] The hint of layout syntax (`$/…`, `$…`, `_template(`) met in the mode `show`. The parse
+ * puts it on the problem itself; Validate keeps it only while the session view part is on.
+ */
+export const LAYOUT_SYNTAX_HINT = 'paths and _template work only in the session layout'
+
+/** [SP_SESS_01_12] The text of a path as written: `$/a/b` or `$a/b`. */
+export function pathText(path: PathExpr): string {
+  return `$${path.abs ? '/' : ''}${path.segments.join('/')}`
 }
 
 /**
@@ -54,10 +75,10 @@ export function parse(source: string): Program {
  * the last one closed implicitly; their problems go to `problems`. The batch parse reads from 0, the end
  * of a stream (§02_06) from its last complete statement.
  */
-export function parseFrom(prepared: string, from: number, problems: VisError[]): Statement[] {
+export function parseFrom(prepared: string, from: number, problems: VisError[], mode: NotationMode = 'show'): Statement[] {
   const statements: Statement[] = []
-  for (const range of statementRanges(lex(prepared, from))) {
-    const statement = parseStatement(range.tokens, true, problems)
+  for (const range of statementRanges(lex(prepared, from, mode))) {
+    const statement = parseStatement(range.tokens, true, problems, mode)
     if (statement) statements.push(statement)
   }
   return statements
@@ -128,10 +149,10 @@ export function statementRanges(tokens: Token[]): Range[] {
  * [SP_VIS_02_04] A statement from its tokens, or null when they lack the form `name = expr`; its parse
  * problems go to `problems`. `complete` is false only for the unfinished tail of a stream (§02_06).
  */
-export function parseStatement(tokens: Token[], complete: boolean, problems: VisError[]): Statement | null {
+export function parseStatement(tokens: Token[], complete: boolean, problems: VisError[], mode: NotationMode = 'show'): Statement | null {
   const [head, eq] = tokens
   if (!head || head.kind !== 'name' || !eq || eq.kind !== 'punct' || eq.text !== '=' || tokens.length < 3) return null
-  const reader = new Reader(tokens, 2, head.text, problems)
+  const reader = new Reader(tokens, 2, head.text, problems, mode)
   const value = reader.element()
   // Tokens after a complete value are left unread (OpenUI 1.0 §1.6: implementation-defined).
   return { name: head.text, value, complete, offset: head.offset }
@@ -150,6 +171,7 @@ class Reader {
     start: number,
     private readonly statement: string,
     private readonly problems: VisError[],
+    private readonly mode: NotationMode,
   ) {
     this.i = start
   }
@@ -174,7 +196,8 @@ class Reader {
     let value = primary
     if (primary.kind !== 'unsupported' && next && isForeign(next)) {
       this.skipElement()
-      value = this.unsupported(tokenText(next))
+      // [SP_SESS_02_16] `_template(` in `show` is layout syntax.
+      value = this.unsupported(tokenText(next), primary.kind === 'ref' && primary.name === TEMPLATE_CALL && next.kind === 'punct' && next.text === '(')
     }
     this.depth--
     return value
@@ -191,11 +214,19 @@ class Reader {
       this.i++
       return { kind: 'num', value: token.value }
     }
+    if (token.kind === 'path') {
+      this.i++
+      return { kind: 'path', abs: token.abs, segments: token.segments }
+    }
     if (token.kind === 'name') {
       this.i++
       if (token.text === 'true' || token.text === 'false') return { kind: 'bool', value: token.text === 'true' }
       if (token.text === 'null') return { kind: 'null' }
       const after = this.peek()
+      if (this.mode === 'layout' && token.text === TEMPLATE_CALL && after?.kind === 'punct' && after.text === '(') {
+        this.i++
+        return this.template()
+      }
       if (isUpper(token.text) && after?.kind === 'punct' && after.text === '(') {
         if (RESERVED_CALLS.includes(token.text)) {
           this.skipElement()
@@ -210,8 +241,23 @@ class Reader {
       this.i++
       return { kind: 'list', items: this.items(']') }
     }
+    // [SP_SESS_02_16] `$/…` and `$…` in `show` are layout syntax.
+    const layout = isLayoutStart(token, this.tokens[this.i + 1])
     this.skipElement()
-    return this.unsupported(tokenText(token))
+    return this.unsupported(tokenText(token), layout)
+  }
+
+  /**
+   * [SP_SESS_01_12] The arguments of `_template(` up to its `)`: a path and a statement name; any other
+   * form is outside the notation and read as null.
+   */
+  private template(): Expr {
+    const args = this.items(')')
+    const [path, row] = args
+    if (args.length === 2 && path?.kind === 'path' && row?.kind === 'ref') return { kind: 'template', path, row: row.name }
+    this.problems.push(parserError('unsupported-syntax', 'error', this.statement,
+      `${TEMPLATE_CALL} takes a path and a statement name, as ${TEMPLATE_CALL}($/stages, row); read as null`))
+    return { kind: 'unsupported', what: TEMPLATE_CALL }
   }
 
   /**
@@ -257,9 +303,9 @@ class Reader {
     return this.tokens[this.i]
   }
 
-  private unsupported(what: string): Expr {
-    this.problems.push(parserError('unsupported-syntax', 'error', this.statement,
-      `${what} is outside the notation; the expression is read as null`))
+  private unsupported(what: string, layout = false): Expr {
+    const problem = parserError('unsupported-syntax', 'error', this.statement, `${what} is outside the notation; the expression is read as null`)
+    this.problems.push(layout && this.mode === 'show' ? { ...problem, hint: LAYOUT_SYNTAX_HINT } : problem)
     return { kind: 'unsupported', what }
   }
 
@@ -271,6 +317,12 @@ class Reader {
     }
     return { kind: 'cut' }
   }
+}
+
+/** [SP_SESS_02_16] `$` written right before `/`, a name or a number: a path of the layout in another mode. */
+function isLayoutStart(token: Token, next: Token | undefined): boolean {
+  if (token.kind !== 'other' || token.text !== '$' || !next || next.offset !== token.offset + 1) return false
+  return next.kind === 'name' || next.kind === 'num' || (next.kind === 'other' && next.text === '/')
 }
 
 /** A token after a value that turns its element into an expression outside the subset. */
@@ -290,6 +342,8 @@ function tokenText(token: Token): string {
       return 'a number'
     case 'newline':
       return 'a line break'
+    case 'path':
+      return 'a path'
   }
 }
 

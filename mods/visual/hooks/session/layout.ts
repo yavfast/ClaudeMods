@@ -1,0 +1,269 @@
+// [PL_SESS_P5] [SP_SESS_02_07] [SP_SESS_01_11] The check of a layout: the program of the notation in the mode
+// `layout`, its page structure (structural errors: the layout is broken) and each section checked by the
+// vocabulary of the layout with the paths checked by the catalog (section errors: that section is
+// unavailable). Reading the files and the layout in force are phase 7; drawing the sections is phase 6.
+
+import { MAX_EXPANDED_VALUES } from '../constants'
+import { clip, type VisError } from '../errors'
+import { parse, pathText, TEMPLATE_CALL, type Expr, type Program, type Statement } from '../notation/parse'
+import { isPathNode, orphansOf, TEMPLATE_NODE, validateEntry, type TreeNode, type Value } from '../notation/validate'
+import { LAYOUT_VOCAB } from '../notation/vocab'
+import { CATALOG_PATHS } from './catalog'
+import { LAYOUT_MAX_CHARS, MAX_SCRIPTS, MAX_SECTIONS } from './constants'
+
+/** [SP_SESS_01_11] [SP_SESS_01_14] The form of a section name and of a script name: `[a-z][a-z0-9-]*`, at most 32. */
+export const NAME_FORM = /^[a-z][a-z0-9-]{0,31}$/
+
+/** [SP_SESS_01_11] The weight of a section in its row: from 1 to 4. */
+const WEIGHT_MIN = 1
+const WEIGHT_MAX = 4
+
+/** [SP_SESS_01_11] Where a section is shown. */
+export type SectionShow = 'both' | 'presentation' | 'working'
+
+/** [SP_SESS_02_07] One section of a checked layout. */
+export type LayoutSection = {
+  name: string
+  /** The statement whose text holds the section's call. */
+  holder: string
+  /** The validated section (`Section` node with its body); null when the validation removed it. */
+  tree: TreeNode | null
+  /** Its section errors and warnings, by the codes of the notation and of SP_SESS_03_04. */
+  problems: VisError[]
+  title: string | null
+  show: SectionShow
+  weight: number
+}
+
+/** [SP_SESS_02_07] A checked layout. */
+export type CheckedLayout = {
+  /** Structural errors: any one makes the layout broken. */
+  structural: VisError[]
+  /** Warnings of the whole program (parse, orphans, the page's own arguments). */
+  warnings: VisError[]
+  /** The page's own arguments as validated (`rows` empty); null with a structural error at the root. */
+  page: TreeNode | null
+  /** The rows of the page: the names of their sections, side by side. */
+  rows: string[][]
+  sections: LayoutSection[]
+}
+
+/** True: the section has an error and is unavailable on a layout read at the module's load (§02_07). */
+export function sectionBroken(section: LayoutSection): boolean {
+  return section.problems.some(p => p.severity === 'error')
+}
+
+function layoutError(code: string, severity: 'error' | 'warning', statement: string | null, component: string | null, path: string | null, message: string, hint: string | null): VisError {
+  return { source: 'validator', code, severity, statement, component, path, message: clip(message), hint: hint === null ? null : clip(hint) }
+}
+
+/** An expression with its references followed: the value and the statement whose text holds it. */
+type Held = { expr: Expr; holder: string }
+
+function deref(byName: ReadonlyMap<string, Statement>, expr: Expr, holder: string): Held {
+  const seen = new Set<string>()
+  while (expr.kind === 'ref' && !seen.has(expr.name)) {
+    seen.add(expr.name)
+    const target = byName.get(expr.name)
+    if (!target) break
+    holder = expr.name
+    expr = target.value
+  }
+  return { expr, holder }
+}
+
+type Call = Extract<Expr, { kind: 'call' }>
+
+/** The call of `component` the expression is, or null. */
+const callOf = (expr: Expr, component: string): Call | null => (expr.kind === 'call' && expr.component === component ? expr : null)
+
+/**
+ * [SP_SESS_02_07] Checks a layout source. Structure (item 3): `root` is `Page`; the top level of `rows` holds
+ * `Section` and `Row` of `Section` only; names of the form NAME_FORM, unique; `Section` and `Page` nowhere
+ * else; at most MAX_SECTIONS sections and MAX_SCRIPTS scripts. Each section is validated by LAYOUT_VOCAB with
+ * the catalog's path check (items 1, 2, 4, 5).
+ */
+export function checkLayout(source: string): CheckedLayout {
+  const out: CheckedLayout = { structural: [], warnings: [], page: null, rows: [], sections: [] }
+  if (source.length > LAYOUT_MAX_CHARS) {
+    out.structural.push(layoutError('LAYOUT_TOO_BIG', 'error', null, null, null,
+      `the layout has ${source.length} characters; at most ${LAYOUT_MAX_CHARS}`, null))
+    return out
+  }
+  const program = parse(source, 'layout')
+  for (const p of program.problems) (p.severity === 'error' ? out.structural : out.warnings).push(p)
+  if (out.structural.length > 0) return out
+  const byName = new Map(program.statements.map(s => [s.name, s] as const))
+  const root = byName.get('root')
+  const page = root ? deref(byName, root.value, 'root') : null
+  if (!page || !callOf(page.expr, 'Page')) {
+    out.structural.push(layoutError('NOT_A_PAGE', 'error', root ? 'root' : null, null, null,
+      root ? 'root is not a Page' : 'no root statement', 'root = Page([Section("name", body), …])'))
+    return out
+  }
+  // [PERF-02] One read budget for the whole layout: the page's arguments and every section draw from it.
+  const budget = { left: MAX_EXPANDED_VALUES }
+  pageArgs(program, page, out, budget)
+  const entries = topSections(byName, page, out)
+  if (entries.length > MAX_SECTIONS) {
+    out.structural.push(layoutError('TOO_MANY', 'error', page.holder, 'Page', '/rows',
+      `${entries.length} sections; at most ${MAX_SECTIONS}`, null))
+    // The layout is broken: its sections are not read.
+    return out
+  }
+  let scripts = 0
+  for (const entry of entries) {
+    const section = checkSection(program, entry, out, budget)
+    if (!section) continue
+    out.sections.push(section)
+    scripts += section.tree ? countScripts(section) : 0
+  }
+  if (scripts > MAX_SCRIPTS) {
+    out.structural.push(layoutError('TOO_MANY', 'error', page.holder, 'Page', null, `${scripts} scripts; at most ${MAX_SCRIPTS}`, null))
+  }
+  const orphans = orphansOf(program, 'root')
+  if (orphans.length > 0) {
+    out.warnings.push(layoutError('orphan', 'warning', null, null, null, `not reachable from "root", not drawn: ${orphans.join(', ')}`, null))
+  }
+  return out
+}
+
+/**
+ * [SP_SESS_01_11] The page's own arguments (`lang`, `accent`, `density`, `strip`), validated with `rows`
+ * empty; their errors are structural (the agent's reading: they belong to no section).
+ */
+function pageArgs(program: Program, page: Held, out: CheckedLayout, budget: { left: number }): void {
+  const call = page.expr as Call
+  const own: Expr = { kind: 'call', component: 'Page', args: [{ kind: 'list', items: [] }, ...call.args.slice(1)] }
+  const v = validateEntry(program, LAYOUT_VOCAB, page.holder, own, { mode: 'layout', paths: CATALOG_PATHS, budget })
+  for (const p of v.problems) (p.severity === 'error' ? out.structural : out.warnings).push(p)
+  out.page = v.tree
+}
+
+/** A section call at the top level and the statement that holds it. */
+type Entry = { call: Call; holder: string }
+
+/** [SP_SESS_02_07] Item 3: the sections of the top level by rows, or SECTION_PLACE. */
+function topSections(byName: ReadonlyMap<string, Statement>, page: Held, out: CheckedLayout): Entry[] {
+  const call = page.expr as Call
+  const rows = call.args[0] ? deref(byName, call.args[0], page.holder) : null
+  if (!rows || rows.expr.kind !== 'list') {
+    out.structural.push(layoutError('SECTION_PLACE', 'error', page.holder, 'Page', '/rows',
+      'Page.rows is not a list of Section and Row of Section', null))
+    return []
+  }
+  const entries: Entry[] = []
+  for (const [i, item] of rows.expr.items.entries()) {
+    const held = deref(byName, item, rows.holder)
+    const group = rowGroup(byName, held)
+    if (group === null) {
+      // A name that leads nowhere says so, not that its kind is wrong.
+      const why = held.expr.kind === 'ref'
+        ? (byName.has(held.expr.name) ? `"${held.expr.name}" closes a cycle` : `"${held.expr.name}" is not defined`)
+        : 'the top level of Page.rows holds only Section and Row of Section'
+      out.structural.push(layoutError('SECTION_PLACE', 'error', rows.holder, 'Page', `/rows/${i}`, why, null))
+      continue
+    }
+    entries.push(...group)
+    if (group.length > 0) out.rows.push(group.map(e => sectionName(e) ?? ''))
+  }
+  return entries
+}
+
+/** The sections of one top-level item: a Section alone, or the sections of a Row of Sections; null for anything else. */
+function rowGroup(byName: ReadonlyMap<string, Statement>, item: Held): Entry[] | null {
+  const section = callOf(item.expr, 'Section')
+  if (section) return [{ call: section, holder: item.holder }]
+  const row = callOf(item.expr, 'Row')
+  if (!row || row.args.length !== 1) return null
+  const children = deref(byName, row.args[0]!, item.holder)
+  if (children.expr.kind !== 'list') return null
+  const group: Entry[] = []
+  for (const child of children.expr.items) {
+    const c = deref(byName, child, children.holder)
+    const call = callOf(c.expr, 'Section')
+    if (!call) return null
+    group.push({ call, holder: c.holder })
+  }
+  return group
+}
+
+/** The literal name of a section, or null. */
+function sectionName(entry: Entry): string | null {
+  const name = entry.call.args[0]
+  return name?.kind === 'str' ? name.value : null
+}
+
+/**
+ * [SP_SESS_01_11] [SP_SESS_02_07] One section: its name (SECTION_NAME, structural), then the section validated
+ * by the layout's vocabulary and the catalog; inside its body `Section` and `Page` are SECTION_PLACE
+ * (structural), a script name not of NAME_FORM is SCRIPT_NAME, a script in the row of a template is
+ * SCRIPT_IN_TEMPLATE (one script per element would pass MAX_SCRIPTS), a weight outside 1–4 a warning.
+ */
+function checkSection(program: Program, entry: Entry, out: CheckedLayout, budget: { left: number }): LayoutSection | null {
+  const name = sectionName(entry)
+  if (name === null || !NAME_FORM.test(name) || out.sections.some(s => s.name === name)) {
+    const why = name === null ? 'the name of a Section is not a literal string'
+      : !NAME_FORM.test(name) ? `the section name "${name}" is not [a-z][a-z0-9-]* of at most 32 characters`
+      : `the section name "${name}" is used twice`
+    out.structural.push(layoutError('SECTION_NAME', 'error', entry.holder, 'Section', '/name', why, null))
+    return null
+  }
+  const v = validateEntry(program, LAYOUT_VOCAB, entry.holder, entry.call, { mode: 'layout', paths: CATALOG_PATHS, budget })
+  const problems = v.problems
+  // A section removed with no error of its own to say why (the validator's errors usually do).
+  if (v.reason !== null && !problems.some(p => p.severity === 'error')) {
+    problems.push(layoutError('removed', 'error', entry.holder, 'Section', null, `section "${name}": ${v.reason}`, null))
+  }
+  const tree = v.tree
+  if (tree) {
+    for (const { node, inTemplate } of nodesOf(tree.args.body ?? null)) {
+      if (node.component === 'Section' || node.component === 'Page') {
+        out.structural.push(layoutError('SECTION_PLACE', 'error', node.statement, node.component, null,
+          `${node.component} inside the section "${name}": only the top level of Page.rows holds sections`, null))
+      } else if (node.component === 'Script' && inTemplate) {
+        problems.push(layoutError('SCRIPT_IN_TEMPLATE', 'error', node.statement, 'Script', null,
+          `a Script in the row of ${TEMPLATE_CALL} would run once per element; a script stands outside templates`, null))
+      } else if (node.component === 'Script' && !(typeof node.args.name === 'string' && NAME_FORM.test(node.args.name))) {
+        problems.push(layoutError('SCRIPT_NAME', 'error', node.statement, 'Script', '/name',
+          `the script name ${nameText(node.args.name)} is not [a-z][a-z0-9-]* of at most 32 characters`, null))
+      }
+    }
+  }
+  const args = tree?.args ?? {}
+  const raw = typeof args.weight === 'number' ? args.weight : WEIGHT_MIN
+  const weight = Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, raw))
+  if (weight !== raw) {
+    problems.push(layoutError('limit-exceeded', 'warning', entry.holder, 'Section', '/weight',
+      `the weight of a section is ${WEIGHT_MIN} to ${WEIGHT_MAX}; ${raw} is taken as ${weight}`, null))
+  }
+  const show = args.show === 'presentation' || args.show === 'working' ? args.show : 'both'
+  return { name, holder: entry.holder, tree, problems, title: typeof args.title === 'string' ? args.title : null, show, weight }
+}
+
+/** The component nodes under a value, the rows of templates too (`inTemplate`: under the row of a template). */
+function nodesOf(value: Value): { node: TreeNode; inTemplate: boolean }[] {
+  const out: { node: TreeNode; inTemplate: boolean }[] = []
+  const walk = (v: Value, inTemplate: boolean): void => {
+    if (Array.isArray(v)) {
+      for (const item of v) walk(item, inTemplate)
+    } else if (v !== null && typeof v === 'object') {
+      out.push({ node: v, inTemplate })
+      const under = inTemplate || v.component === TEMPLATE_NODE
+      for (const arg of Object.values(v.args)) walk(arg, under)
+    }
+  }
+  walk(value, false)
+  return out
+}
+
+/** A script name as written: a path as its text, a literal as JSON. */
+function nameText(value: Value | undefined): string {
+  if (isPathNode(value)) return pathText({ kind: 'path', abs: value.args.abs === true, segments: (value.args.segments ?? []) as string[] })
+  return JSON.stringify(value ?? null)
+}
+
+/** [SP_SESS_02_07] The scripts of a section, for MAX_SCRIPTS (one in a template row is SCRIPT_IN_TEMPLATE). */
+function countScripts(section: LayoutSection): number {
+  return nodesOf(section.tree?.args.body ?? null).filter(n => n.node.component === 'Script' && !n.inTemplate).length
+}

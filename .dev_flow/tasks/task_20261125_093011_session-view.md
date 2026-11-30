@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261125_093011_session-view`
 > **Created:** 2026-11-25 09:30
-> **Last updated:** 2026-11-30 17:54
+> **Last updated:** 2026-11-30 19:52
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`, `claude-session-353a45a5`, `claude-session-9e215f88`
 > **Autonomy:** `full` — «продовжуй виконання всіх фаз згідно плану в автономному режимі» (розробник, 2026-11-30 16:38; фази 3–11 PL_SESS)
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `implement` — фаза 4 PL_SESS, `docs/session_view.p04.plan.md` (оповідач) |
+| **Document** | `implement` — фаза 5 PL_SESS, `docs/session_view.p05.plan.md` (мова макета) |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
@@ -297,6 +297,29 @@
 - 2026-11-30 18:21 Рецензія раунд 2 фази 4 — рішення агента: групи тек «з подій» в одному виклику — теж до `NARRATOR_BATCH` (рецензент: групи не мали межі, а бюджет `NARRATOR_MAX_TOKENS` їх не рахував); тест 1 перевіряє `maxTokens` виклику; N1 — новіший `planDraft` з часу виклику не дає плану стати роботою без відповіді (спека 02_04 обидва місця).
 
 
+### Subtask: implement — PL_SESS фаза 5
+> Author: `claude-session-9e215f88` — Created: 2026-11-30 18:22 — Last updated: 2026-11-30 19:52 — Status: `done`
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules CONC-01, CONC-02, STRUCT-01–05, ERR-01, PERF-01–03, PROC-01 · skills claude-code/plugin-hooks* (no stamp), build/run-map (no stamp), session-view/progress-view-evidence (no stamp) · tools phase-start (unverified; факти) · stage working · autonomy full
+
+**Goal:** розробник: «продовжуй виконання всіх фаз згідно плану в автономному режимі», «Продовжуй згідно плану» — фаза 5 плану PL_SESS: мова макета (режим `layout` нотації, каталог ViewData, перевірка макета).
+
+**Progress:**
+- [x] Поділ парасольки SP_VIS (беклог PL_VIS, перша дія правки `visual.sp.md`): §05 → `visual.expectations.sp.md`, 24 старіші рядки Changelog → `visual.sp.log.md`, посилання в 14 документах; рядок §05_01 «Перевірка, бюджет складності» — група без членів
+- [x] Код: `hooks/notation/` (`lex.ts` режим і токен шляху, `parse.ts` вираз шляху й `_template`, `vocab.ts` клас `session`, тип `data<T>`, `LAYOUT_VOCAB`, `validate.ts` режим, `PathChecker`, `validateEntry`, `orphansOf`, `layout-only`, `FORM_IN_LAYOUT`); `hooks/session/catalog.ts`, `layout.ts`; `show.ts`/`export.ts`/`register.tsx` — `sessionOn`; `errors.ts` коментар
+- [x] Тести: постійний `tests/session.layout.test.ts` (2, complex: шляхи й шаблони за каталогом, сумісність полів, помилки в своїй секції, рядки шаблонів не сироти; структура сторінки й рівні помилок); разові — `show` без змін проти HEAD (`TOOL_TEXT`, проблеми, дерево й SVG описів проби та OpenUI з частиною вимкненою й увімкненою), синтаксис і компоненти макета в `show`
+- [x] Docs sync: SP_VIS (`visual.notation.sp.md` §01_06, §02_05; `visual.sp.md` §01_02); SP_SESS page (01_14, 02_07 «Уточнення реалізації»); PL_SESS (фаза 5, p06 — власні перевірки після розгортання); `_framework.md`; `CLAUDE.md`; `_index.md`; run-map
+- [x] Перевірка: tsc 0, валідатор passed, увесь мод 146/146 (17 файлів)
+- [x] Рецензія чистого контексту: раунд 1 standard WARNINGS (7 should, 5 prefer) — усе виправлено; раунд 2 confirm — PASS
+- [x] Коміт (Autonomy: full)
+
+**Next:** `/dev-flow implement` фаза 6 — `docs/session_view.p06.plan.md` (дані й малювання)
+
+**Activity:**
+- 2026-11-30 18:22 Старт фази implement (фаза 5) під `Autonomy: full` (код нотації почато під час рецензії фази 4 і сховано в stash до її коміту).
+- 2026-11-30 19:36 Рішення агента під автономією (специфікацію виправлено — SP_SESS page 02_07 «Уточнення реалізації», SP_VIS notation §02_05): шлях чи шаблон, що не підходить, лишає своє місце (без каскаду `null-required`; секція з помилкою однаково недоступна); власні перевірки компонентів і бюджет у режимі `layout` — після розгортання (фаза 6, план p06 виправлено); помилки власних аргументів `Page` і `Row` верхнього рівня — структурні; `weight` поза 1–4 — попередження `limit-exceeded`; `removed` — лише без іншої помилки секції; ім'я секції й скрипта — одне правило `NAME_FORM`; `ToolContext.sessionOn` з прапорця модуля, встановленого в `register`.
+- 2026-11-30 19:52 Рецензія раунду 1 (WARNINGS): перевірка макета мала запас читань на кожну секцію — 64 секції спільної глибокої інструкції 9,7 с; тепер один запас `MAX_EXPANDED_VALUES` на весь макет і зупинка після `TOO_MANY` (16 секцій — 0,18 с, 64 — 3 мс). Ще: сегмент шляху `12abc` (лексер), рядок `_template` без інструкції — попередження й порожній список, `SCRIPT_IN_TEMPLATE` (новий код секції), `weight` у межах без округлення, картка без файлу запису — з `sessionOn`, підказка макета — на самій проблемі розбору, а не в `WeakSet`, повідомлення `SCRIPT_NAME` для шляху й невизначеного імені вгорі `Page.rows`; SP_SESS page 02_07 «Уточнення реалізації» і 03_04, SP_VIS 02_03–02_04, `visual.draw.sp.md`, рядок Changelog SP_VIS — до парасольки.
+
 ## Review Rounds
 
 <!-- Одна рецензія на три задачі з одного робочого дерева: task_20261124_141842_render-probe, task_20261124_163414_visual-concept і ця. -->
@@ -325,3 +348,5 @@
 | 1 (implement P4) | full (round 1) | full | standard — новий модуль оповідача (виклик моделі поза ланцюгом, відповідь кроком ланцюга, відкладена перевірка, затримка після збоїв), злиття плану оповідача з планом ведучого, події виміру | `0d2496ba67c8007ea09f1eb7394460811c294a8e` | FAIL — 1 `must` (M1 `maxTokens`), 4 `should` (S1 новіший `planDraft` губився, S2 `unanswered.plan` блокував новий `planDraft`, S3 причина тесту, S4 постійний тест гонок), 8 `prefer` (P1–P8) — усе виправлено | — |
 | 2 (implement P4) | delta | full | standard — виправлення `must` M1, зміна контракту порту й запису `FocusMark`, логіка гонок оповідача | `811491fef6fc65ce8ac3a215899c06dd33f97341` | WARNINGS — 0 `must`; N1 `should` (новіший `planDraft` з часу виклику блокувався відповіддю без плану), N2–N3 `prefer` (карта шарів, переноси коментарів) — виправлено | — |
 | 3 (implement P4) | delta | confirm | — | робоче дерево перед комітом | PASS — N1 (умова й перевірка в тесті 3), N2 (`_framework.md`), N3 (коментарі), межа груп і перевірка `maxTokens` у тесті 1 — механічно; tsc 0; валідатор; 144/144 | — |
+| 1 (implement P5) | full (round 1) | full | standard — новий режим нотації (лексика, розбір, перевірка), каталог даних, перевірка макета, зміни `show`/`export` | `9946872675154cf699b5ad84e802561f00e9d514` | WARNINGS — 0 must, 7 should (W1 запас читань на секцію, W2 сегмент `12abc`, W3 каскад рядка шаблону, W4 скрипт у шаблоні, W5 округлення `weight`, W6 картка без `sessionOn`, W7 рядок Changelog), 5 prefer (P8–P12) — усе виправлено | — |
+| 2 (implement P5) | delta | confirm | — | робоче дерево перед комітом | PASS — заміри W1 (16 секцій 0,18 с, 64 — 3 мс), постійний тест макета доповнено (W2–W5, P8, P9), разова перевірка підказки (P11), tsc 0, валідатор, 146/146 | — |

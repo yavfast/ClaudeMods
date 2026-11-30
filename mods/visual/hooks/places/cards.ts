@@ -98,7 +98,8 @@ export async function loadCard(ctx: ToolContext, id: string, input: unknown, int
   if (interrupted) return { record: { ...record, stage: 'interrupted' }, picture: partialPicture(record.source, null), saved: false }
   const checked = checkShowInput(isObj(input) ? input : {})
   if ('refusal' in checked) return { record: { ...record, errors: [checked.refusal] }, picture: null, saved: false }
-  const validated = validate(parse(checked.source), VOCAB_V1)
+  // [SP_SESS_02_16] As the call itself: with the part on, layout syntax hints at the layout.
+  const validated = validate(parse(checked.source), VOCAB_V1, { sessionOn: ctx.sessionOn === true })
   const problems: VisError[] = [...checked.problems, ...validated.problems]
   let picture: CardPicture | null = null
   if (validated.tree) {

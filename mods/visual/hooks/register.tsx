@@ -51,6 +51,8 @@ const sess = new SessionMemory()
 let lifePlaces: PlacesIO | null = null
 /** [SP_SESS_02_04] The narrator's port of `session.start`: its calls and timer outlive the hook that asked (plugin-hooks 121). */
 let lifeNarrator: NarratorPort | null = null
+/** [SP_SESS_02_16] The session view part is on (`userConfig.sessionView`, read once per load of the module): `show` and `export` validate with it. */
+let sessionPart = false
 
 /** [SP_VIS_01_04] The host's file system and commands as the tools use them. */
 function hostIO($: EngineInterface): HostIO {
@@ -87,6 +89,7 @@ function contextOf($: EngineInterface, signal: AbortSignal): ExportContext {
     chains,
     aborted: () => signal.aborted,
     root: () => projectRoot($),
+    sessionOn: sessionPart,
   }
 }
 
@@ -222,6 +225,7 @@ function pressOf($: EngineInterface): (action: Parameters<typeof act>[2]) => voi
 export const register: Register = (on, options) => {
   // [SP_SESS_01_03] Read once per load of the module; off, the part registers nothing and writes nothing.
   const sessionOn = options.sessionView === true
+  sessionPart = sessionOn
 
   on('session.start', async ($, e, next) => {
     lifePlaces = placesIO($)

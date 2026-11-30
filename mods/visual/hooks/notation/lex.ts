@@ -34,6 +34,14 @@ export type Token =
   | { kind: 'punct'; text: string; offset: number }
   | { kind: 'other'; text: string; offset: number }
   | { kind: 'newline'; offset: number }
+  /** [SP_SESS_01_12] A path of the session layout, only in the mode `layout`: `$/a/b` (`abs`) or `$a/b`. */
+  | { kind: 'path'; abs: boolean; segments: string[]; offset: number }
+
+/**
+ * [SP_SESS_02_07] The mode of the notation: `show` is C_VIS; `layout` is the session layout, whose lexing
+ * also reads paths `$/…` and `$…` (any other `$` form stays outside the subset).
+ */
+export type NotationMode = 'show' | 'layout'
 
 const FENCE = '```'
 
@@ -199,12 +207,14 @@ const OTHER_PAIRS = new Set(['==', '!=', '<=', '>=', '&&', '||'])
 /** Operators and signs outside the subset; any other unmatched character is skipped. */
 const OTHER_CHARS = '{}.?!+-*/%&|<>$@'
 const NUMBER = /-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y
+/** [SP_SESS_01_12] A segment of a path: a name or an index (digits not run into a name). */
+const SEGMENT = /[A-Za-z_][A-Za-z0-9_]*|[0-9]+(?![A-Za-z0-9_])/y
 
 /**
  * [SP_VIS_02_03] Tokens of the prepared text from `from` on, which must be a token boundary; offsets
- * are offsets in `text`.
+ * are offsets in `text`. [SP_SESS_02_07] The mode `layout` reads a path where `$` starts one.
  */
-export function lex(text: string, from = 0): Token[] {
+export function lex(text: string, from = 0, mode: NotationMode = 'show'): Token[] {
   const tokens: Token[] = []
   let i = from
   while (i < text.length) {
@@ -217,6 +227,14 @@ export function lex(text: string, from = 0): Token[] {
     if (c === ' ' || c === '\t' || c === '\r') {
       i++
       continue
+    }
+    if (c === '$' && mode === 'layout') {
+      const path = readPath(text, i)
+      if (path) {
+        tokens.push(path.token)
+        i = path.end
+        continue
+      }
     }
     if (isNameStart(c)) {
       let end = i + 1
@@ -306,6 +324,29 @@ function readString(text: string, start: number): { token: Token; end: number } 
     i += 2
   }
   return { token: { kind: 'str', value, closed: false, offset: start }, end: i }
+}
+
+/**
+ * [SP_SESS_01_12] A path from the `$` at `start`: `$/` then segments, or segments right after `$`, split
+ * by `/`; a `/` not followed by a segment ends the path before it. Null: no segment, not a path.
+ */
+function readPath(text: string, start: number): { token: Token; end: number } | null {
+  const abs = text.charAt(start + 1) === '/'
+  let i = start + (abs ? 2 : 1)
+  const segments: string[] = []
+  for (;;) {
+    SEGMENT.lastIndex = i
+    const match = SEGMENT.exec(text)
+    if (!match) break
+    segments.push(match[0])
+    i += match[0].length
+    if (text.charAt(i) !== '/') break
+    SEGMENT.lastIndex = i + 1
+    if (!SEGMENT.test(text)) break
+    i++
+  }
+  if (segments.length === 0) return null
+  return { token: { kind: 'path', abs, segments, offset: start }, end: i }
 }
 
 function isNameStart(c: string): boolean {

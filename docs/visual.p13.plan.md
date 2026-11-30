@@ -9,7 +9,7 @@
 
 **Depends on:** [Phase 12](./visual.p12.plan.md#PL_VIS_P12)
 **Implements:** [SP_VIS_01_06](./visual.notation.sp.md#SP_VIS_01_06) (поле `budget`, BudgetRule), [SP_VIS_01_07](./visual.notation.sp.md#SP_VIS_01_07) (бюджет v1), [SP_VIS_02_05](./visual.notation.sp.md#SP_VIS_02_05) (попередження `over-budget`), [SP_VIS_02_06](./visual.notation.sp.md#SP_VIS_02_06) (суфікс рядка компонента й рядок про поділ у TOOL_TEXT), [SP_VIS_03_02](./visual.sp.md#SP_VIS_03_02)
-**Verify:** [SP_VIS_05_01](./visual.sp.md#SP_VIS_05_01) рядки «Перевірка, бюджет складності» і «TOOL_TEXT, суфікс бюджету»; [SP_VIS_05_03](./visual.sp.md#SP_VIS_05_03) «Бюджет складності» наживо, з оцінкою розробника; решта рядків §05_01–05_04 лишається зеленою — малюнок не змінюється (детермінізм §05_02)
+**Verify:** [SP_VIS_05_01](./visual.expectations.sp.md#SP_VIS_05_01) рядки «Перевірка, бюджет складності» і «TOOL_TEXT, суфікс бюджету»; [SP_VIS_05_03](./visual.expectations.sp.md#SP_VIS_05_03) «Бюджет складності» наживо, з оцінкою розробника; решта рядків §05_01–05_04 лишається зеленою — малюнок не змінюється (детермінізм §05_02)
 
 Мета фази ([C_VIS_DEC_12](./visual.concept.md#C_VIS_DEC_12), аналіз [diagram-design](./ext_adoption/diagram-design.md) H1): агент знає, скільки елементів витримує читабельна діаграма, і ділить більшу на огляд і деталь; понад бюджет — попередження в тому самому ході, малюнок той самий.
 

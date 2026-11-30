@@ -1,5 +1,7 @@
 // [SP_VIS_01_02] VisError: how the mod tells the agent and the person what went wrong (OpenUI 1.0 §8.3).
 // Built by the parser and the validator (§02_04–02_05), and later by drawing, converters and the tools.
+// The codes are the table of §01_02; with the session view part on, `show` also gives `layout-only`
+// ([SP_SESS_02_16]), and the session layout the codes of [SP_SESS_03_04] (`session/layout.ts`, `catalog.ts`).
 
 export type ErrorSource = 'parser' | 'validator' | 'draw' | 'converter' | 'tool'
 

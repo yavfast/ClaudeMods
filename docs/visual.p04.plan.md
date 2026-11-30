@@ -9,7 +9,7 @@
 
 **Depends on:** Phase 2
 **Implements:** [SP_VIS_01_08](./visual.draw.sp.md#SP_VIS_01_08), [SP_VIS_02_07](./visual.draw.sp.md#SP_VIS_02_07), [SP_VIS_02_08](./visual.draw.sp.md#SP_VIS_02_08) (компонування, дані, графіки, готові формати), [SP_VIS_02_10](./visual.draw.sp.md#SP_VIS_02_10), [SP_VIS_03_02](./visual.sp.md#SP_VIS_03_02) (межі елементів)
-**Verify:** [SP_VIS_05_02](./visual.sp.md#SP_VIS_05_02) — «Детермінізм», «Помилка не валить малюнок»; [SP_VIS_05_01](./visual.sp.md#SP_VIS_05_01) — «Текстова альтернатива» для кожного класу цієї фази; плюс: описи проби `chart` і `form` дають SVG, який `rsvg-convert` перетворює без помилок; виняток у компоненті дає рамку `draw failed` і `draw-failed`
+**Verify:** [SP_VIS_05_02](./visual.expectations.sp.md#SP_VIS_05_02) — «Детермінізм», «Помилка не валить малюнок»; [SP_VIS_05_01](./visual.expectations.sp.md#SP_VIS_05_01) — «Текстова альтернатива» для кожного класу цієї фази; плюс: описи проби `chart` і `form` дають SVG, який `rsvg-convert` перетворює без помилок; виняток у компоненті дає рамку `draw failed` і `draw-failed`
 
 What to create:
 | Entity | Module | Purpose |

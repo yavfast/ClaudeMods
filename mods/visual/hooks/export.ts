@@ -100,7 +100,7 @@ export async function exportPicture(call: ExportCall, ctx: ExportContext): Promi
     description = found.source
   } else description = source as string
 
-  const validated = validate(parse(description), VOCAB_V1)
+  const validated = validate(parse(description), VOCAB_V1, { sessionOn: ctx.sessionOn === true })
   const problems = [...validated.problems]
   if (!validated.tree) {
     const fatal = problems.find(isFatal) ?? toolError('no-root', 'error', 'nothing to draw')

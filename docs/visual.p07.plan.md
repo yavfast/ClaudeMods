@@ -9,7 +9,7 @@
 
 **Depends on:** Phases 3, 6
 **Implements:** [SP_VIS_02_11](./visual.draw.sp.md#SP_VIS_02_11), [SP_VIS_02_12](./visual.places.sp.md#SP_VIS_02_12), [SP_VIS_02_06](./visual.notation.sp.md#SP_VIS_02_06) (потоковий малюнок), [SP_VIS_04_01](./visual.sp.md#SP_VIS_04_01) (`writing`, `interrupted`), [SP_VIS_02_18](./visual.places.sp.md#SP_VIS_02_18) (картка без запису, перерваний потік), [SP_VIS_02_14](./visual.places.sp.md#SP_VIS_02_14) (`view`)
-**Verify:** тести `$.ui.mount` на `vscode` і `terminal`: картка для `shown`, `failed`, `interrupted`, з помилками, понад SVG_HOST_LIMIT, вид `source` і `data`, ключі `<id>-<роль>` з повним id (§02_12), малюнок ширший за DRAW_WIDTH — у `Box` з шириною в клітинках (DEC_13); [SP_VIS_05_03](./visual.sp.md#SP_VIS_05_03) — «Потоковий показ», «Термінал»; [SP_VIS_05_04](./visual.sp.md#SP_VIS_05_04) — «Перервано посеред опису», «Кілька show в одному ході», «Пара виклику стиснута редактором контексту»
+**Verify:** тести `$.ui.mount` на `vscode` і `terminal`: картка для `shown`, `failed`, `interrupted`, з помилками, понад SVG_HOST_LIMIT, вид `source` і `data`, ключі `<id>-<роль>` з повним id (§02_12), малюнок ширший за DRAW_WIDTH — у `Box` з шириною в клітинках (DEC_13); [SP_VIS_05_03](./visual.expectations.sp.md#SP_VIS_05_03) — «Потоковий показ», «Термінал»; [SP_VIS_05_04](./visual.expectations.sp.md#SP_VIS_05_04) — «Перервано посеред опису», «Кілька show в одному ході», «Пара виклику стиснута редактором контексту»
 
 What to create:
 | Entity | Module | Purpose |

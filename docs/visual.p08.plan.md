@@ -9,7 +9,7 @@
 
 **Depends on:** Phase 7
 **Implements:** [SP_VIS_01_10](./visual.places.sp.md#SP_VIS_01_10), [SP_VIS_02_13](./visual.places.sp.md#SP_VIS_02_13), [SP_VIS_02_14](./visual.places.sp.md#SP_VIS_02_14) (усі дії, крім `view`, `open-page` і `node`), [SP_VIS_02_16](./visual.places.sp.md#SP_VIS_02_16), [SP_VIS_02_17](./visual.places.sp.md#SP_VIS_02_17) (`/visual` без аргументів і `usage`), [SP_VIS_04_03](./visual.sp.md#SP_VIS_04_03)
-**Verify:** [SP_VIS_05_01](./visual.sp.md#SP_VIS_05_01) — «Запит форми» (точний текст, обрізання на FORM_VALUE_MAX, `(empty)`, `(not chosen)`, продовження рядка); [SP_VIS_05_03](./visual.sp.md#SP_VIS_05_03) — «Галерея», «Форма з картки», «Choices»; тести `$.ui.mount`: порожня панель, вибір, `Previous`/`Next`, вибір зниклого запису скидається на найновіший; `ask` кладе в поле вводу текст точно за §02_14; повторне натискання під час `pending` — UI_PENDING; збереження пише `.claude/visual/exports/<slug>-<id8>.svg` і `.claude/visual/exports/.gitignore`; рядок `/visual` §05_01 — відповіді на порожні аргументи й невідомий аргумент
+**Verify:** [SP_VIS_05_01](./visual.expectations.sp.md#SP_VIS_05_01) — «Запит форми» (точний текст, обрізання на FORM_VALUE_MAX, `(empty)`, `(not chosen)`, продовження рядка); [SP_VIS_05_03](./visual.expectations.sp.md#SP_VIS_05_03) — «Галерея», «Форма з картки», «Choices»; тести `$.ui.mount`: порожня панель, вибір, `Previous`/`Next`, вибір зниклого запису скидається на найновіший; `ask` кладе в поле вводу текст точно за §02_14; повторне натискання під час `pending` — UI_PENDING; збереження пише `.claude/visual/exports/<slug>-<id8>.svg` і `.claude/visual/exports/.gitignore`; рядок `/visual` §05_01 — відповіді на порожні аргументи й невідомий аргумент
 
 What to create:
 | Entity | Module | Purpose |
