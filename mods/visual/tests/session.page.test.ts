@@ -1,0 +1,137 @@
+// [PL_SESS_P8] The page of the session view over a fake server: its `CLIENTS` lines and `sess.*` events reach the part
+// through the places' port (bound as register.tsx binds it), their forms ([SP_SESS_02_18], [SP_VIS_01_13]), and the two
+// rows of [SP_SESS_05_02] that phase 8 owns: a server that fails changes neither the keeper's state nor the
+// measurement, and the mod writes nothing under `.session-view/`.
+// Keep-Test: spec — the rows of SP_SESS_05_02; the server's process is real only in a live run, so this run is the only
+// check of what its lines and the page's events do to the part.
+
+import { expect, test } from 'claude-code/testing'
+import { visualCommand } from '../hooks/places/actions'
+import { refreshPage } from '../hooks/places/page'
+import { PlacesMemory } from '../hooks/places/port'
+import { pageClients, sessionEvent } from '../hooks/session/events'
+import type { NarratorPort, SessionIO } from '../hooks/session/port'
+import { render, sessionSnapshotPath } from '../hooks/session/render'
+import { SessionMemory } from '../hooks/session/state'
+import { runOp } from '../hooks/session/tool'
+import { openFolder } from '../hooks/store'
+import { DIR, FakePlaces, FakeServer, HOME, ROOT, settle } from './fakehost'
+
+type Json = Record<string, any>
+
+function setup() {
+  const io = new FakePlaces()
+  const server = new FakeServer()
+  const mem = new PlacesMemory()
+  io.page = server
+  io.onInvalidate = () => void refreshPage(io, mem)
+  const host = io.host
+  const sess = new SessionMemory()
+  const prepared = new Set<string>()
+  const written: string[] = []
+  const write = host.write.bind(host)
+  host.write = async (path: string, text: string) => {
+    written.push(path)
+    return write(path, text)
+  }
+  const sio: SessionIO = {
+    host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => sess.clients,
+    root: async () => ROOT, exists: async path => host.files.has(path), mtime: async path => (host.files.has(path) ? 1 : null),
+    page: () => ({ status: mem.page.run?.record.status ?? 'none', dir: mem.page.run?.dir ?? null, address: mem.page.run?.address ?? null }),
+    redraw: () => undefined, after: () => undefined,
+  }
+  const calls: string[] = []
+  const narrator: NarratorPort = {
+    host, after: () => undefined,
+    complete: async prompt => {
+      calls.push(prompt)
+      return { failed: 'no model here' }
+    },
+  }
+  const counts: number[] = []
+  // As register.tsx binds the part to the places.
+  io.onClients = count => {
+    counts.push(count)
+    pageClients(narrator, sess, count)
+  }
+  io.session = event => sessionEvent(sio, sess, event)
+  const drain = async () => {
+    await settle(400)
+    for (let i = 0; i < 4; i++) await sess.chain(async () => {})
+  }
+  return { io, server, mem, host, sess, sio, written, counts, drain }
+}
+
+function json(text: string | undefined): Json {
+  return JSON.parse(text ?? 'null') as Json
+}
+
+test('the page server feeds the part: CLIENTS lines set the count, sess.mode and sess.level change only the view, a request waits for phase 9, a failed server leaves the keeper and the measurement, nothing is written under .session-view/ [SP_SESS_02_16] [SP_SESS_02_18] [SP_SESS_05_02] [SP_VIS_01_13]', async () => {
+  const { io, server, mem, host, sess, sio, written, counts, drain } = setup()
+  host.files.set(`${ROOT}/.session-view/layout.vis`, 'root = Page([s])\ns = Section("s", [TaskHeader()])')
+  const plan = await runOp(sio, sess, { op: 'plan', title: 'Page', stages: [{ id: 'a', title: 'Read' }, { id: 'b', title: 'Write' }] })
+  expect([plan.refused, plan.text.startsWith('session_view: plan ok')]).toEqual([false, true])
+  expect((await runOp(sio, sess, { op: 'stage', stage: 'a', action: 'start' })).refused).toBe(false)
+  const view = `${DIR}/sess/view.json`
+  const measure = `${DIR}/sess/measure.json`
+
+  void visualCommand(io, mem, 'page')
+  await settle(400)
+  server.push('stdout', 'READY {"port":40123}\nCLIENTS 1\nCLIENTS x\n')
+  await drain()
+  expect([counts, sess.clients]).toEqual([[1], 1])
+  expect(host.debugs.some(d => d === 'visual: page server line ignored: CLIENTS x')).toBe(true)
+
+  // The page's events: a mode and a level change the view; wrong forms and a request are skipped with a debug line.
+  server.push('stdout', [
+    'EVENT {"type":"sess.mode","id":"session","mode":"presentation"}',
+    'EVENT {"type":"sess.level","id":"session","level":"full"}',
+    'EVENT {"type":"sess.level","id":"session","level":"all"}',
+    'EVENT {"type":"sess.mode","id":"session","mode":"working","x":1}',
+    'EVENT {"type":"sess.request","id":"session","cid":"c1","kind":"message","text":"hi"}',
+    'EVENT {"type":"sess.request","id":"session","kind":"message"}',
+    'EVENT {"type":"sess.foo","id":"session"}', '',
+  ].join('\n'))
+  await drain()
+  const after = json(host.files.get(view))
+  expect([after.mode, after.level, after.plan.stages.map((s: Json) => s.status)]).toEqual(['presentation', 'full', ['running', 'planned']])
+  expect(host.debugs.filter(d => d.startsWith('visual: page event skipped:'))).toEqual([
+    'visual: page event skipped: sess.level with a wrong field', 'visual: page event skipped: sess.mode with a wrong field',
+    'visual: page event skipped: sess.request with a wrong field', 'visual: page event skipped: type sess.foo is not taken by the page',
+  ])
+  expect(host.debugs.filter(d => d.startsWith('visual: session view: page request skipped')).length).toBe(1)
+  // The same value again changes nothing.
+  const before = host.files.get(view)
+  await sessionEvent(sio, sess, { type: 'sess.level', id: 'session', level: 'full' })
+  await drain()
+  expect(host.files.get(view)).toBe(before)
+
+  // [SP_SESS_02_12] The snapshot carries the mode, the level and the page's own words.
+  await render(sio, sess)
+  await drain()
+  const snap = json(host.files.get(sessionSnapshotPath(DIR)))
+  expect([snap.mode, snap.level, snap.labels.send, snap.labels.needFull, snap.labels.session]).toEqual(['presentation', 'full', 'Send', 'available at the level «full»', 'Session'])
+
+  // [SP_SESS_05_02] The server fails: the count goes to 0; the keeper's state and the measurement stay as they were.
+  const viewText = host.files.get(view)
+  const measureText = host.files.get(measure)
+  server.push('stdout', 'CLIENTS 0\nCLIENTS 1\n')
+  server.end(1)
+  await drain()
+  expect([counts, sess.clients]).toEqual([[1, 0, 1, 0], 0])
+  expect([host.files.get(view), host.files.get(measure)]).toEqual([viewText, measureText])
+  expect((await runOp(sio, sess, { op: 'note', text: 'still kept' })).refused).toBe(false)
+
+  // With the part off the places skip its types as unknown.
+  io.session = undefined
+  void visualCommand(io, mem, 'page')
+  await settle(400)
+  server.push('stdout', 'READY {"port":40124}\nEVENT {"type":"sess.mode","id":"session","mode":"working"}\n')
+  await drain()
+  expect(host.debugs.includes('visual: page event skipped: type sess.mode is not taken by the page')).toBe(true)
+  expect(json(host.files.get(view)).mode).toBe('presentation')
+
+  // [SP_SESS_05_02] Every write went to the session folders, none under the project's .session-view/.
+  expect(written.length > 0 && written.every(p => p.startsWith(`${HOME}/.claude/visual/`) && !p.includes('.session-view'))).toBe(true)
+  expect(host.files.get(`${ROOT}/.session-view/layout.vis`)).toBe('root = Page([s])\ns = Section("s", [TaskHeader()])')
+})

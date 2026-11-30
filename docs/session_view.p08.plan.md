@@ -1,11 +1,11 @@
 # Представлення сесії — Implementation Plan: фаза 8 — Сторінка: сервер, два види, хром, скрипти
 
 > **Code:** PL_SESS (дочірній файл набору)
-> **Status:** draft
+> **Status:** completed
 > **Updated:** 2026-11-30
 > **Umbrella:** [PL_SESS](./session_view.plan.md)
 
-### Phase 8 — Сторінка: сервер, два види, хром, скрипти (`page/`, `hooks/places/page.ts`, `hooks/session/events.ts`) [TODO]  {#PL_SESS_P8}
+### Phase 8 — Сторінка: сервер, два види, хром, скрипти (`page/`, `hooks/places/page.ts`, `hooks/session/events.ts`) [DONE]  {#PL_SESS_P8}
 
 **Depends on:** [Phase 7](./session_view.p07.plan.md#PL_SESS_P7)
 **Implements:**
@@ -85,3 +85,4 @@ Risks:
 | Date | Change |
 |------|--------|
 | 2026-11-30 | Створено: фаза 8 плану PL_SESS |
+| 2026-11-30 | Фаза виконана. Рішення агента (SP_SESS_02_16 «Уточнення реалізації (фаза 8)»): `id: "session"` подій `sess.*`; група підписів `page`; `ObjectView.stages` для картки; SVG секцій без підкладки (палітра мода йде за темою). Живий прогін — `.dev_flow/cache/live-test/sess-p8/` (термінал під screen + Chromium без вікна через DevTools): вид «Сесія» з типовим макетом проєкту, перемикач виду, режими, рівень `full`, картка з `sv-lit`, `Script failed: kaboom` з рештою сторінки, темна тема, запит зі сторінки дійшов до мода; нова сесія без налаштувань має `session_view`. Перевірки у VS Code (Simple Browser, смужка `AbovePrompt`) перенесено у фазу 11: агент не відкриває сесію Claude у VS Code розробника сам |

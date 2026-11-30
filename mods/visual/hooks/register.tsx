@@ -16,6 +16,7 @@ import {
   both, listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolResult, onTurnEnd, onTurnStart, RESULT_TOOLS,
   SESSION_TOOL_NAME, type ToolAnswer, tokensOf,
 } from './session/measure'
+import { pageClients, sessionEvent } from './session/events'
 import { checkNarrator, NARRATED_OPS } from './session/narrator'
 import type { NarratorPort, SessionIO } from './session/port'
 import { markReminded, remindAnswer } from './session/remind'
@@ -205,6 +206,12 @@ function placesIO($: EngineInterface): PlacesIO {
       random: () => crypto.getRandomValues(new Uint8Array(16)),
       loop: () => lifePlaces ?? io,
     },
+  }
+  if (sessionPart) {
+    // [SP_SESS_02_16] The page's connections feed the part's count: the narrator's check, the strip and the snapshot.
+    io.onClients = count => pageClients(lifeNarrator ?? narratorPort($), sess, count)
+    // [SP_SESS_02_18] The page's `sess.*` events; with the part off the places skip them.
+    io.session = event => sessionEvent(sessionIO($), sess, event)
   }
   return io
 }

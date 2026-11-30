@@ -38,7 +38,7 @@ test('the page: /visual page starts the server with the mod constants, READY put
   await shown(io, mem, B, 'Second', 'root = Text("b")')
   const answer = visualCommand(io, mem, 'page')
   await settle(400)
-  expect(server.argv).toEqual([['python3', '-u', '/mod/page/server.py', DIR, '0', TOKEN, '200', '15000', '16384']])
+  expect(server.argv).toEqual([['python3', '-u', '/mod/page/server.py', DIR, '0', TOKEN, '200', '15000', '16384', '0']])
   expect(json(io, pagePath(DIR))).toEqual({ port: 0, token: TOKEN, wanted: true, status: 'starting', reason: null, startedAt: null })
   expect([json(io, snapshotPath(DIR)).seq, json(io, snapshotPath(DIR)).selected, json(io, snapshotPath(DIR)).status]).toEqual([1, B, 'starting'])
 

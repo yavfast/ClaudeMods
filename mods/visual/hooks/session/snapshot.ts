@@ -193,7 +193,7 @@ export function newestHot(s: SessionState, data: ViewData): string | null {
 
 /** [SP_SESS_01_10] The labels of the page chrome and controls in the page's language. */
 export function snapshotLabels(labels: Labels): Record<string, string> {
-  return { ...labels.chrome, ...labels.controls }
+  return { ...labels.chrome, ...labels.controls, ...labels.page }
 }
 
 /** [SP_SESS_01_10] The key of a snapshot body: everything but its moment, so a snapshot that only moved in time is not written. */

@@ -138,8 +138,10 @@ export function snapshotPath(dir: string): string {
 }
 
 /** [SP_VIS_02_15] The server's command line: the constants come from the mod, so they have one home (§01_11). */
-export function serverArgv(root: string, dir: string, port: number, token: string): string[] {
-  return ['python3', '-u', `${root}/page/server.py`, dir, String(port), token, String(PAGE_POLL_MS), String(PAGE_PING_MS), String(PAGE_EVENT_MAX_BYTES)]
+export function serverArgv(root: string, dir: string, port: number, token: string, session: boolean): string[] {
+  // [SP_SESS_02_16] The last argument: whether the session view part is on (`1`): off, the server never reads
+  // `page/session.json`, so a snapshot an earlier process left behind is not served.
+  return ['python3', '-u', `${root}/page/server.py`, dir, String(port), token, String(PAGE_POLL_MS), String(PAGE_PING_MS), String(PAGE_EVENT_MAX_BYTES), session ? '1' : '0']
 }
 
 function message(err: unknown): string {
@@ -224,7 +226,7 @@ async function serve(io: PlacesIO, mem: PlacesMemory, ctx: ToolContext, run: Pag
     endStream(io, run)
   })
   try {
-    const stream = host.spawn(serverArgv(host.root, run.dir, run.record.port, run.record.token))
+    const stream = host.spawn(serverArgv(host.root, run.dir, run.record.port, run.record.token, ctx.sessionOn === true))
     run.stream = stream
     for await (const chunk of stream) {
       if (run.stopped) break
@@ -248,6 +250,8 @@ async function serve(io: PlacesIO, mem: PlacesMemory, ctx: ToolContext, run: Pag
   } catch (e) {
     failure = message(e)
   }
+  // [SP_SESS_02_16] A server that ended has no pages: the session view's count goes to 0, unless another run took over.
+  if (mem.page.run === run || mem.page.run === null) io.onClients?.(0)
   if (run.stopped) return
   if (run.record.status === 'starting') {
     // The last line of a Python traceback names the error: `<Type>: <message>`.
@@ -279,6 +283,15 @@ async function serverLine(io: PlacesIO, mem: PlacesMemory, ctx: ToolContext, run
     run.settle()
     await writeJson(ctx.io, pagePath(run.dir), run.record).catch((e: unknown) => io.debug(`visual: page.json not saved: ${message(e)}`))
     io.invalidate()
+    return
+  }
+  if (kind === 'CLIENTS') {
+    // [SP_SESS_02_16] The count of the server's open event streams; a run another one replaced counts nothing.
+    if (!/^[0-9]{1,6}$/.test(body)) {
+      io.debug(`visual: page server line ignored: CLIENTS ${firstLine(body, 40)}`)
+      return
+    }
+    if (mem.page.run === run) io.onClients?.(Number(body))
     return
   }
   if (kind === 'EVENT') {
@@ -315,7 +328,11 @@ async function finish(io: PlacesIO, ctx: ToolContext, run: PageRun, status: 'fai
  */
 async function stopRun(io: PlacesIO, mem: PlacesMemory, run: PageRun): Promise<void> {
   run.stopped = true
-  if (mem.page.run === run) mem.page.run = null
+  if (mem.page.run === run) {
+    mem.page.run = null
+    // [SP_SESS_02_16] Its pages are gone with it, before the loop's end (which a next run may outrun).
+    io.onClients?.(0)
+  }
   // [SP_VIS_02_18] A session left and come back to starts its `wanted` page again.
   mem.page.checked.delete(run.dir)
   endStream(io, run)
@@ -421,7 +438,8 @@ export function snapshotOf(pane: PaneState, mem: PlacesMemory, status: PageStatu
 /**
  * [SP_VIS_01_13] An event of the page as an action: the first version takes `select`, `view` and `save`
  * (the developer's decision of 2026-11-29); an unknown `type`, an `id` outside the gallery, a field outside
- * the table or a wrong value is skipped with its reason.
+ * the table or a wrong value is skipped with its reason. [SP_SESS_02_18] A type `sess.*` goes whole to the session
+ * view part, which checks its form; its `id` names no visualization (the page sends `session`).
  */
 export function pageAction(text: string, order: readonly string[]): Action | { skip: string } {
   let value: unknown
@@ -432,6 +450,7 @@ export function pageAction(text: string, order: readonly string[]): Action | { s
   }
   if (!isObj(value) || typeof value.type !== 'string' || typeof value.id !== 'string') return { skip: 'no type or id' }
   const { type, id } = value
+  if (type.startsWith('sess.')) return { kind: 'session', event: value }
   if (!order.includes(id)) return { skip: `vis:${id8(id)} is not in the gallery` }
   const fields = Object.keys(value).filter(k => k !== 'type' && k !== 'id').sort().join(',')
   switch (type) {

@@ -71,7 +71,7 @@ const AGENT_VIEW = record('AgentView', {
 
 const OBJECT_VIEW = record('ObjectView', {
   id: STRING, rev: INT, name: STRING, kind: enumOf(...OBJECT_KINDS), about: opt(STRING),
-  state: enumOf('hot', 'changed', 'read', 'named', 'idle'), tone: TONE, reads: INT, changes: INT, agents: listOf(STRING),
+  state: enumOf('hot', 'changed', 'read', 'named', 'idle'), tone: TONE, reads: INT, changes: INT, agents: listOf(STRING), agentIds: listOf(STRING), stages: listOf(STRING),
   more: INT, binding: listOf(STRING), unmatched: BOOL,
 })
 

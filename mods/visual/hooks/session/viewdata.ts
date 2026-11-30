@@ -116,6 +116,10 @@ export type ObjectView = {
   changes: number
   /** The colours of the agents that touched it. */
   agents: string[]
+  /** [SP_SESS_02_16] The ids of the agents that touched it, in the order of `agents` (the object card). */
+  agentIds: string[]
+  /** [SP_SESS_02_16] The ids of the stages whose marks touched it (the object card). */
+  stages: string[]
   more: number
   binding: string[]
   unmatched: boolean
@@ -305,7 +309,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
     map: {
       objects: map.objects.map(o => ({
         id: o.id, rev: o.rev, name: o.name, kind: o.kind, about: o.about, state: o.state, tone: OBJECT_TONE[o.state],
-        reads: o.reads, changes: o.changes, agents: o.agents.map(id => agentColor(nodes.get(id))), more: o.more,
+        reads: o.reads, changes: o.changes, agents: o.agents.map(id => agentColor(nodes.get(id))), agentIds: [...o.agents], stages: o.stages, more: o.more,
         binding: o.binding, unmatched: o.unmatched,
       })),
       links: map.links.map(l => ({ ...l })),

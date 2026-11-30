@@ -10,7 +10,7 @@
       "type": "boolean",
       "title": "Session view",
       "description": "The session page shows the task's plan, stages, progress, agents and metrics, and takes requests from the page; the agent keeps it with the tool session_view. Off: visualizations only.",
-      "default": false
+      "default": true
     }
   }
 }

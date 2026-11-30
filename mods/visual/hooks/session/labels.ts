@@ -22,6 +22,8 @@ export type Labels = {
   chrome: Readonly<Record<'session' | 'visuals' | 'presentation' | 'working' | 'levelPresentation' | 'levelChoice' | 'levelFull' | 'connected' | 'disconnected', string>>
   /** Controls and marks drawn in sections. */
   controls: Readonly<Record<'accept' | 'expand' | 'earlierPlan' | 'fromEvents' | 'fromPlanMode' | 'outside' | 'unmatched', string>>
+  /** [SP_SESS_02_16] What the page draws itself: the chrome's captions, the object card, `Offers`, `RequestBox`. */
+  page: Readonly<Record<PageLabel, string>>
   /** «спроба 2». */
   attempt: (n: number) => string
   /** «ще 3». */
@@ -52,6 +54,11 @@ export type Labels = {
   }
 }
 
+/** [SP_SESS_02_16] The keys of the page's own words (they share one record with `chrome` and `controls` in the snapshot). */
+export type PageLabel =
+  | 'mode' | 'level' | 'about' | 'binding' | 'stagesSeen' | 'agentsSeen' | 'notesSeen' | 'reads' | 'changes' | 'close'
+  | 'messagePlaceholder' | 'send' | 'needChoice' | 'needFull' | 'noOffers' | 'requests' | 'layoutError' | 'warnings'
+
 const EN: Labels = {
   components: {
     TaskHeader: 'Task', StageBand: 'Stages', NowLine: 'Now', AgentTree: 'Agents', NoteFeed: 'Notes', ObjectMap: 'Map',
@@ -68,6 +75,12 @@ const EN: Labels = {
   controls: {
     accept: 'accept', expand: 'expand', earlierPlan: 'from the earlier plan', fromEvents: 'from events',
     fromPlanMode: "from the agent's plan", outside: 'outside the map', unmatched: 'no match',
+  },
+  page: {
+    mode: 'Mode', level: 'Level', about: 'About', binding: 'Binding', stagesSeen: 'Stages', agentsSeen: 'Agents', notesSeen: 'Notes',
+    reads: 'reads', changes: 'changes', close: 'Close', messagePlaceholder: 'A message to the agent', send: 'Send',
+    needChoice: 'available at the level «choices»', needFull: 'available at the level «full»', noOffers: 'no offers',
+    requests: 'Requests', layoutError: 'The project layout is not in force:', warnings: 'Warnings',
   },
   attempt: n => `attempt ${n}`,
   more: n => `${n} more`,
@@ -99,6 +112,12 @@ const UK: Labels = {
   controls: {
     accept: 'прийняти', expand: 'розгорнути', earlierPlan: 'з попереднього плану', fromEvents: 'з подій',
     fromPlanMode: 'з плану агента', outside: 'поза картою', unmatched: 'без збігу',
+  },
+  page: {
+    mode: 'Режим', level: 'Рівень', about: 'Пояснення', binding: "Прив'язка", stagesSeen: 'Етапи', agentsSeen: 'Агенти', notesSeen: 'Нотатки',
+    reads: 'читань', changes: 'змін', close: 'Закрити', messagePlaceholder: 'Повідомлення агентові', send: 'Надіслати',
+    needChoice: 'доступно на рівні «вибір»', needFull: 'доступно на рівні «повний»', noOffers: 'пропозицій немає',
+    requests: 'Запити', layoutError: 'Макет проєкту не діє:', warnings: 'Попередження',
   },
   attempt: n => `спроба ${n}`,
   more: n => `ще ${n}`,

@@ -90,7 +90,7 @@
 - [x] [Phase 5 — Мова макета в нотації C_VIS](./session_view.p05.plan.md#PL_SESS_P5)
 - [x] [Phase 6 — Дані й малювання секцій](./session_view.p06.plan.md#PL_SESS_P6)
 - [x] [Phase 7 — Макет, знімок, довідка й смужка](./session_view.p07.plan.md#PL_SESS_P7)
-- [ ] [Phase 8 — Сторінка: сервер, два види, хром, скрипти](./session_view.p08.plan.md#PL_SESS_P8)
+- [x] [Phase 8 — Сторінка: сервер, два види, хром, скрипти](./session_view.p08.plan.md#PL_SESS_P8)
 - [ ] [Phase 9 — Пропозиції, запити зі сторінки й рівень](./session_view.p09.plan.md#PL_SESS_P9)
 - [ ] [Phase 10 — Діалог вибору на сторінці](./session_view.p10.plan.md#PL_SESS_P10)
 - [ ] [Phase 11 — Живий прогін і стартові числа](./session_view.p11.plan.md#PL_SESS_P11)
@@ -109,7 +109,7 @@
 | [Phase 5 — Мова макета в нотації C_VIS](./session_view.p05.plan.md#PL_SESS_P5) | 1 | `session_view.p05.plan.md` | DONE |
 | [Phase 6 — Дані й малювання секцій](./session_view.p06.plan.md#PL_SESS_P6) | 2, 3, 5 | `session_view.p06.plan.md` | DONE |
 | [Phase 7 — Макет, знімок, довідка й смужка](./session_view.p07.plan.md#PL_SESS_P7) | 6 | `session_view.p07.plan.md` | DONE |
-| [Phase 8 — Сторінка: сервер, два види, хром, скрипти](./session_view.p08.plan.md#PL_SESS_P8) | 7 | `session_view.p08.plan.md` | TODO |
+| [Phase 8 — Сторінка: сервер, два види, хром, скрипти](./session_view.p08.plan.md#PL_SESS_P8) | 7 | `session_view.p08.plan.md` | DONE |
 | [Phase 9 — Пропозиції, запити зі сторінки й рівень](./session_view.p09.plan.md#PL_SESS_P9) | 8 | `session_view.p09.plan.md` | TODO |
 | [Phase 10 — Діалог вибору на сторінці](./session_view.p10.plan.md#PL_SESS_P10) | 9 | `session_view.p10.plan.md` | TODO |
 | [Phase 11 — Живий прогін і стартові числа](./session_view.p11.plan.md#PL_SESS_P11) | 1–10 | `session_view.p11.plan.md` | TODO |
@@ -128,6 +128,7 @@
 - **Зображення сторінки для агента в операції `layout`** ([SP_SESS_DEC_10](./session_view.page.sp.md#SP_SESS_DEC_10), варіант B). Повернути, коли: живий прогін показує ваду макета, якої текстовий план не видає.
 - **Доступ із локальної мережі** — `TD_20261125_095218_session-view-lan` (тригер — у записі TODO, [todos](../.dev_flow/todos/_index.md)).
 - **Аудит безпеки сторінки й скриптів секцій.** Скрипт може надіслати будь-яку подію сторінки, зокрема `sess.level` ([SP_SESS_02_13](./session_view.page.sp.md#SP_SESS_02_13), [02_23](./session_view.interaction.sp.md#SP_SESS_02_23)). Запис — `TD_20261125_140833_session-view-security` (тригер — у записі TODO).
+- **Порожня стрічка нотаток поточного етапу.** `NoteFeed()` типового макета (`scope: current`) пише «нотаток ще немає», коли нотатки є в інших етапах (живий прогін фази 8). Повернути, коли: живий прогін L1–L10 фази 11 чи розробник назве напис оманливим.
 - **Адреса сторінки в смужці терміналу.** Термінал показує посилання смужки як `текст (адреса)` ([plugin-hooks 131](../.dev_flow/skills/claude-code/plugin-hooks-ui.md#p131)): адреса з токеном займає ~55 символів понад `STRIP_MAX`. Можливий хід — посилання лише на поверхні, де воно клікається. Повернути, коли: смужка не вміщується в ширину терміналу в щоденній роботі або розробник просить (знахідка Verify фази 7).
 
 ## Design Decisions  {#PL_SESS_DEC}
@@ -150,7 +151,7 @@
 **Rationale:** до фази 8 ведення нічого не показує людині, а платить за нього кожна сесія.
 **Rejected because:** B — ціна без видимого результату; C — сторінка в роботі лише наприкінці.
 
-Це тимчасове відхилення коду від SP_SESS_DEC_01; специфікацію не змінено. `plugin.json` у фазах 1–7 має `default: false`, фаза 8 ставить `true`.
+Це тимчасове відхилення коду від SP_SESS_DEC_01; специфікацію не змінено. `plugin.json` у фазах 1–7 має `default: false`, фаза 8 ставить `true` (зроблено 2026-11-30).
 
 ## Changelog
 
@@ -164,3 +165,4 @@
 | 2026-11-30 | Фаза 5 виконана: мова макета — режим `layout` нотації (шляхи, `_template`, словник макета), каталог ViewData і перевірник шляхів (`session/catalog.ts`), перевірка макета (`session/layout.ts`); `show` з частиною — `layout-only` і підказка про макет; поділ парасольки SP_VIS |
 | 2026-11-30 | Фаза 6 виконана: ViewData і подання для малювальників (`session/viewdata.ts`), підписи мов (`labels.ts`), розгортання й малювання секції (`expand.ts`, `draw/session.ts`), лічба бюджету (`budget.ts`); рішення агента — у SP_SESS page 02_12 «Уточнення реалізації» (фаза 6) |
 | 2026-11-30 | Фаза 7 виконана: чинний макет, операції `layout` і `help`, знімок `page/session.json` (`session/render.ts`, `session/snapshot.ts`, механіка запису в `hooks/snapshotfile.ts`), смужка `AbovePrompt`, альтернатива секцій; відхилення — у changelog [фази 7](./session_view.p07.plan.md) |
+| 2026-11-30 | Фаза 8 виконана: сервер (`page/session.json` → подія `session`, рядки `CLIENTS`), вид «Сесія» з хромом, елементами керування, карткою об'єкта й скриптами (`page/page.xhtml`), події `sess.*` (`hooks/session/events.ts`) через члени `PlacesIO.onClients` і `PlacesIO.session`, `ObjectView.stages`; частина ввімкнена за замовчуванням; перевірки у VS Code перенесено у фазу 11 |

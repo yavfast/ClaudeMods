@@ -2,17 +2,21 @@
 <!DOCTYPE html>
 <!-- [SP_VIS_02_15] The page of the visual mod, first version (the developer's decision of 2026-11-29):
      the gallery, the views, the picture, Save and the status line. The snapshot comes over SSE (§01_12);
-     the events go back by POST /event (§01_13: select, view, save). No outside resources. -->
+     the events go back by POST /event (§01_13: select, view, save). No outside resources.
+     [SP_SESS_02_16] With the session view's snapshot (SSE `session`, page/session.json) the page has two views,
+     «Session» and «Visuals», and a chrome above them: the view switch, the mode, the level, the connection. The
+     session view lives in its own <style> and <script> blocks; with no session snapshot the page is as before. -->
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Visualizations</title>
 <style><![CDATA[
-:root { color-scheme: light dark; --bg: #f6f7f9; --panel: #ffffff; --fg: #1d2330; --muted: #5b6475; --line: #d8dce4; --accent: #297aa0; --warn: #b3261e; }
+:root { color-scheme: light dark; --bg: #f6f7f9; --panel: #ffffff; --fg: #1d2330; --muted: #5b6475; --line: #d8dce4; --accent: #297aa0; --warn: #b3261e; --ok: #2e7d32; --lit: #d99a00; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #16181d; --panel: #1f2229; --fg: #e4e7ee; --muted: #9aa3b5; --line: #343944; --accent: #5aa9d0; --warn: #f28b82; }
+  :root { --bg: #16181d; --panel: #1f2229; --fg: #e4e7ee; --muted: #9aa3b5; --line: #343944; --accent: #5aa9d0; --warn: #f28b82; --ok: #81c995; --lit: #f2c14e; }
 }
+[hidden] { display: none !important; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
 #band { display: none; padding: 6px 12px; background: var(--warn); color: #fff; }
@@ -24,7 +28,7 @@ nav button { display: block; width: 100%; text-align: left; border: 0; border-bo
 nav button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 nav button.on { border-left: 3px solid var(--accent); font-weight: 600; }
 nav small { display: block; color: var(--muted); font-weight: 400; }
-section { padding: 12px 16px; min-width: 0; }
+main > section { padding: 12px 16px; min-width: 0; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 header h2 { font-size: 16px; margin: 0 12px 0 0; }
 .tab, #save { border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 4px; padding: 3px 10px; cursor: pointer; font: inherit; }
@@ -35,10 +39,66 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 #status { margin-top: 8px; color: var(--muted); min-height: 1.4em; }
 #empty { color: var(--muted); }
 ]]></style>
+<style><![CDATA[
+/* [SP_SESS_02_16] The chrome and the session view. */
+#chrome { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+.seg { display: inline-flex; align-items: center; gap: 4px; }
+.seg small { color: var(--muted); margin-right: 4px; }
+.seg button, .ctl button { border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 4px; padding: 3px 10px; cursor: pointer; font: inherit; }
+.seg button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.ctl button:disabled, .ctl textarea:disabled { opacity: 0.55; cursor: default; }
+#conn { margin-left: auto; color: var(--warn); }
+#conn.on { color: var(--ok); }
+#conn::before { content: "\25CF  "; }
+#sess { padding: 14px 16px 24px; max-width: 1248px; margin: 0 auto; }
+#layoutError { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); white-space: pre-wrap; }
+#rows { display: flex; flex-direction: column; gap: 16px; }
+.row { display: flex; gap: 24px; align-items: flex-start; }
+.sv { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.sv h3 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+.sv-body svg { width: 100%; height: auto; display: block; }
+.sv-err { color: var(--warn); margin: 0; white-space: pre-wrap; }
+.sv-fail { color: var(--warn); margin: 6px 0 0; }
+.sv-warn { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+.script-el { overflow: auto; }
+.ctl + .ctl { margin-top: 10px; }
+.ctl textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; resize: vertical; }
+.ctl .q { margin: 0 0 6px; font-weight: 600; }
+.ctl .opt { margin: 0 6px 6px 0; }
+.muted { color: var(--muted); margin: 4px 0 0; }
+.reqs { margin: 6px 0 0; padding-left: 18px; }
+[data-sv] { cursor: pointer; }
+.sv-lit { filter: drop-shadow(0 0 2px var(--lit)); }
+[data-sv-edge].sv-lit path, [data-sv-edge].sv-lit line, [data-sv-edge].sv-lit polyline, [data-sv-edge].sv-lit polygon { stroke: var(--lit); }
+.over { position: fixed; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); padding: 12px 14px; overflow: auto; }
+#card { z-index: 4; top: 64px; right: 16px; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 80px); }
+#zoom { inset: 48px 24px 24px; }
+.over h2 { font-size: 15px; margin: 0 40px 8px 0; }
+.over .x { position: absolute; top: 8px; right: 10px; border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 4px; cursor: pointer; font: inherit; padding: 2px 8px; }
+.over dt { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+.over dd { margin: 2px 0 0; white-space: pre-wrap; }
+.chip { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+/* The mod's SVG of a section carries its own light and dark palette: no backing. */
+#zoom svg { width: 100%; height: auto; display: block; }
+#zoom pre { margin-top: 10px; }
+@media (max-width: 760px) { .row { flex-direction: column; } .row > .sv { flex: none !important; width: 100%; } }
+]]></style>
 </head>
 <body>
 <div id="band">Disconnected — reconnecting…</div>
-<main>
+<div id="chrome" hidden="hidden">
+  <span class="seg" id="views"><button type="button" data-v="session"></button><button type="button" data-v="visuals"></button></span>
+  <span class="seg" id="modes"><small id="modeCaption"></small><button type="button" data-m="presentation"></button><button type="button" data-m="working"></button></span>
+  <span class="seg" id="levels"><small id="levelCaption"></small><button type="button" data-l="presentation"></button><button type="button" data-l="choice"></button><button type="button" data-l="full"></button></span>
+  <span id="conn"></span>
+</div>
+<div id="sess" hidden="hidden">
+  <p id="layoutError" hidden="hidden"></p>
+  <div id="rows"></div>
+</div>
+<div id="card" class="over" hidden="hidden" role="dialog"><button class="x" type="button" id="cardClose">×</button><h2 id="cardTitle"></h2><dl id="cardBody"></dl></div>
+<div id="zoom" class="over" hidden="hidden" role="dialog"><button class="x" type="button" id="zoomClose">×</button><h2 id="zoomTitle"></h2><div id="zoomBody"></div></div>
+<main id="visuals">
   <nav><h1>Visualizations</h1><div id="gallery"></div></nav>
   <section>
     <p id="empty">No visualizations in this session yet</p>
@@ -55,6 +115,423 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     </div>
   </section>
 </main>
+<script><![CDATA[
+// [SP_SESS_02_16] The session view: it takes the snapshots of the SSE event `session` and the connection's state
+// from the gallery's script below (DOM events `sv-session`, `sv-online`), and sends `sess.*` events (§02_18).
+(function () {
+  'use strict';
+  var XHTML = 'http://www.w3.org/1999/xhtml';
+  var T = new URLSearchParams(location.search).get('t') || '';
+  var LEVELS = ['presentation', 'choice', 'full'];
+  var snap = null, seq = -1, chosen = null, online = false, shape = '', card = null;
+  var slots = {};
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElementNS(XHTML, tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+  function noop() {}
+  function L(key) { return (snap && snap.labels && snap.labels[key]) || key; }
+  function atLeast(level) { return snap !== null && LEVELS.indexOf(snap.level) >= LEVELS.indexOf(level); }
+  function copy(v) { return JSON.parse(JSON.stringify(v)); }
+  function newCid() {
+    var b = new Uint8Array(8);
+    crypto.getRandomValues(b);
+    return Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  }
+  // A `sess.*` event: `id` names no visualization, the server only wants a string (§01_13).
+  function send(event) {
+    event.id = 'session';
+    return fetch('/event?t=' + encodeURIComponent(T), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) })
+      .then(function (r) { if (r.status !== 204) throw new Error('the page server answered ' + r.status); return r; });
+  }
+  function shown() { return chosen || (snap ? 'session' : 'visuals'); }
+
+  function setSeg(id, attr, current, texts) {
+    Array.prototype.forEach.call($(id).querySelectorAll('button'), function (b) {
+      var v = b.getAttribute(attr);
+      b.textContent = texts[v];
+      b.className = v === current ? 'on' : '';
+      b.setAttribute('aria-pressed', v === current ? 'true' : 'false');
+    });
+  }
+  function renderChrome() {
+    var view = shown();
+    $('chrome').hidden = snap === null;
+    $('sess').hidden = snap === null || view !== 'session';
+    $('visuals').hidden = snap !== null && view !== 'visuals';
+    if (snap === null) return;
+    setSeg('views', 'data-v', view, { session: L('session'), visuals: L('visuals') });
+    setSeg('modes', 'data-m', snap.mode, { presentation: L('presentation'), working: L('working') });
+    setSeg('levels', 'data-l', snap.level, { presentation: L('levelPresentation'), choice: L('levelChoice'), full: L('levelFull') });
+    $('modeCaption').textContent = L('mode');
+    $('levelCaption').textContent = L('level');
+    $('conn').textContent = online ? L('connected') : L('disconnected');
+    $('conn').className = online ? 'on' : '';
+    ['cardClose', 'zoomClose'].forEach(function (id) { $(id).setAttribute('title', L('close')); $(id).setAttribute('aria-label', L('close')); });
+    // The card and the zoom belong to the session view.
+    if (view !== 'session') {
+      if (card !== null) closeCard();
+      $('zoom').hidden = true;
+    }
+  }
+
+  // One slot per section name: it keeps its script, its listeners and the text typed in its controls.
+  function slotOf(name) {
+    var slot = slots[name];
+    if (slot) return slot;
+    slot = { name: name, root: el('section', 'sv'), title: el('h3'), body: el('div', 'sv-body'), fail: el('p', 'sv-fail'), warn: el('ul', 'sv-warn'),
+             kind: null, svgText: null, alt: '', controls: null, controlsKey: '', scriptText: null, scriptName: null, listeners: [] };
+    slot.fail.hidden = true;
+    slot.root.appendChild(slot.title);
+    slot.root.appendChild(slot.body);
+    slot.root.appendChild(slot.fail);
+    slot.root.appendChild(slot.warn);
+    slots[name] = slot;
+    return slot;
+  }
+  function dispose(slot) { slot.listeners = []; slot.scriptText = null; slot.scriptName = null; }
+  function renderRows() {
+    var rows = snap.rows || [];
+    var key = JSON.stringify(rows.map(function (r) { return r.sections.map(function (s) { return [s.name, s.weight]; }); }));
+    var names = {};
+    rows.forEach(function (r) { r.sections.forEach(function (s) { names[s.name] = true; slotOf(s.name); }); });
+    Object.keys(slots).forEach(function (name) { if (!names[name]) { dispose(slots[name]); delete slots[name]; } });
+    // The rows are rebuilt only when their shape changed: moving an element would take the focus from a field.
+    if (key !== shape) {
+      shape = key;
+      var box = $('rows'), made = [];
+      rows.forEach(function (r) {
+        var row = el('div', 'row');
+        r.sections.forEach(function (s) {
+          var slot = slots[s.name];
+          slot.root.style.flex = s.weight + ' 1 0';
+          row.appendChild(slot.root);
+        });
+        made.push(row);
+      });
+      box.textContent = '';
+      made.forEach(function (row) { box.appendChild(row); });
+    }
+    // [SP_SESS_02_13] Filled once in the document: a section's script measures its `el` and finds what it built.
+    rows.forEach(function (r) { r.sections.forEach(function (s) { updateSlot(slots[s.name], s); }); });
+    var err = snap.mode === 'working' && snap.layout && snap.layout.error;
+    $('layoutError').hidden = !err;
+    $('layoutError').textContent = err ? L('layoutError') + ' ' + snap.layout.error : '';
+  }
+  function updateSlot(slot, s) {
+    slot.title.textContent = s.title || '';
+    slot.title.hidden = !s.title;
+    slot.alt = s.alt || '';
+    var working = snap.mode === 'working';
+    slot.warn.textContent = '';
+    if (working) (s.warnings || []).forEach(function (w) { slot.warn.appendChild(el('li', null, w)); });
+    slot.warn.hidden = slot.warn.childNodes.length === 0;
+    slot.warn.setAttribute('aria-label', L('warnings'));
+    if (slot.kind !== s.kind) {
+      dispose(slot);
+      slot.kind = s.kind;
+      slot.svgText = null;
+      slot.controls = null;
+      slot.body.textContent = '';
+      slot.body.className = 'sv-body';
+      slot.body.removeAttribute('role');
+      slot.body.removeAttribute('aria-label');
+      slot.body.style.height = '';
+      slot.fail.hidden = true;
+    }
+    if (s.kind === 'svg') drawSvg(slot, s);
+    else if (s.kind === 'control') drawControls(slot, s);
+    else if (s.kind === 'script') runScript(slot, s);
+    else { slot.body.textContent = ''; slot.body.appendChild(el('p', 'sv-err', s.error || '')); }
+  }
+
+  // [SP_SESS_02_12] The mod's SVG of a section, inline so its `data-sv` actions take clicks; its text is escaped by
+  // the mod. A snapshot with the same SVG keeps the element.
+  function drawSvg(slot, s) {
+    if (slot.svgText === s.svg) {
+      var shown = slot.body.querySelector('svg');
+      if (shown) shown.setAttribute('aria-label', slot.alt);
+      return;
+    }
+    slot.svgText = s.svg;
+    slot.body.textContent = '';
+    var doc = new DOMParser().parseFromString(s.svg || '', 'image/svg+xml');
+    var root = doc.documentElement;
+    if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length > 0) {
+      slot.body.appendChild(el('pre', null, slot.alt));
+      return;
+    }
+    var svg = document.importNode(root, true);
+    svg.setAttribute('aria-label', slot.alt);
+    slot.body.appendChild(svg);
+  }
+
+  // [SP_SESS_DEC_08] The controls the page draws itself, in the order of the section's body.
+  function drawControls(slot, s) {
+    var key = (s.controls || []).join(',');
+    if (!slot.controls || slot.controlsKey !== key) {
+      slot.body.textContent = '';
+      slot.controls = {};
+      slot.controlsKey = key;
+      (s.controls || []).forEach(function (c) {
+        var box = el('div', 'ctl ctl-' + c);
+        slot.body.appendChild(box);
+        slot.controls[c] = c === 'requests' ? makeRequestBox(box) : { box: box };
+      });
+    }
+    if (slot.controls.offers) drawOffers(slot.controls.offers.box);
+    if (slot.controls.requests) updateRequestBox(slot.controls.requests);
+  }
+  // Rebuilt only when the offers changed: a click spanning a snapshot (one every SNAPSHOT_MIN_MS while the agent
+  // works) must land on the same button, and the keyboard focus stays.
+  function drawOffers(box) {
+    var open = (snap.data.offers || []).filter(function (o) { return o && o.open; });
+    var can = atLeast('choice');
+    var key = JSON.stringify([snap.lang, open.map(function (o) {
+      return [o.id, o.rev, o.kind, (o.questions || []).map(function (q) {
+        return [q.question, (q.options || []).map(function (x) { return [x.label, x.about || null, x.object || null]; })];
+      })];
+    })]);
+    if (box.svKey !== key) {
+      box.svKey = key;
+      box.svButtons = [];
+      box.textContent = '';
+      if (open.length === 0) box.appendChild(el('p', 'muted', L('noOffers')));
+      open.forEach(function (o) {
+        (o.questions || []).forEach(function (q) {
+          var item = el('div', 'offer');
+          item.appendChild(el('p', 'q', q.question));
+          (q.options || []).forEach(function (opt, i) {
+            var b = el('button', 'opt', opt.label);
+            b.type = 'button';
+            if (opt.about) b.title = opt.about;
+            b.addEventListener('click', function () {
+              send({ type: 'sess.request', cid: newCid(), kind: 'choice', target: { kind: 'offer', id: o.id, rev: o.rev }, option: i }).catch(noop);
+            });
+            box.svButtons.push({ button: b, kind: o.kind });
+            item.appendChild(b);
+          });
+          box.appendChild(item);
+        });
+      });
+      box.svNote = el('p', 'muted');
+      box.appendChild(box.svNote);
+    }
+    // A dialog's answers come with the dialog (PL_SESS phase 10); an offer's choice is one request.
+    box.svButtons.forEach(function (x) { x.button.disabled = !can || x.kind !== 'offer'; });
+    box.svNote.textContent = L('needChoice');
+    box.svNote.hidden = can || open.length === 0;
+  }
+  function makeRequestBox(box) {
+    var r = { area: el('textarea'), button: el('button'), note: el('p', 'muted'), head: el('p', 'muted'), list: el('ul', 'reqs') };
+    r.area.rows = 3;
+    r.button.type = 'button';
+    [r.area, r.button, r.note, r.head, r.list].forEach(function (e) { box.appendChild(e); });
+    r.button.addEventListener('click', function () {
+      var text = r.area.value.trim();
+      if (text === '' || !atLeast('full')) return;
+      r.button.disabled = true;
+      send({ type: 'sess.request', cid: newCid(), kind: 'message', text: text })
+        .then(function () { r.area.value = ''; }, noop)
+        .then(function () { r.button.disabled = !atLeast('full'); });
+    });
+    return r;
+  }
+  function updateRequestBox(r) {
+    var can = atLeast('full');
+    r.area.setAttribute('placeholder', L('messagePlaceholder'));
+    r.area.disabled = !can;
+    r.button.disabled = !can;
+    r.button.textContent = L('send');
+    r.note.textContent = can ? '' : L('needFull');
+    r.note.hidden = can;
+    r.list.textContent = '';
+    (snap.requests || []).forEach(function (q) {
+      if (!q || typeof q !== 'object') return;
+      r.list.appendChild(el('li', null, [q.label || q.kind, q.state, q.reason].filter(Boolean).join(' · ')));
+    });
+    r.head.textContent = L('requests');
+    r.head.hidden = r.list.childNodes.length === 0;
+  }
+
+  // [SP_SESS_02_13] A section's script: the body of a function (view, el), run once per change of its text. No
+  // isolation ([C_SESS_DEC_16]): it runs as the page's own code. An exception marks only this section.
+  function failScript(slot, err) {
+    slot.fail.textContent = 'Script failed: ' + (err && err.message ? err.message : String(err));
+    slot.fail.hidden = false;
+  }
+  function scriptView(slot, name, list) {
+    return {
+      data: function () { return copy(snap.data); },
+      on: function (fn) {
+        if (slot.listeners === list) list.push(fn);
+        return function () { var i = list.indexOf(fn); if (i >= 0) list.splice(i, 1); };
+      },
+      request: function (r) {
+        var cid = newCid();
+        var event = Object.assign({}, r || {}, { type: 'sess.request', cid: cid, script: name });
+        return send(event).then(function () { return { cid: cid }; });
+      },
+      get mode() { return snap.mode; },
+      get level() { return snap.level; },
+      get lang() { return snap.lang; },
+    };
+  }
+  function runScript(slot, s) {
+    var sc = s.script;
+    if (!sc) return;
+    if (slot.scriptText === sc.text && slot.scriptName === sc.name) return;
+    dispose(slot);
+    var list = slot.listeners;
+    slot.scriptText = sc.text;
+    slot.scriptName = sc.name;
+    slot.fail.hidden = true;
+    slot.body.textContent = '';
+    var host = el('div', 'script-el');
+    host.style.height = sc.height + 'px';
+    slot.body.appendChild(host);
+    try {
+      new Function('view', 'el', sc.text)(scriptView(slot, sc.name, list), host);
+    } catch (err) {
+      failScript(slot, err);
+    }
+  }
+  function notifyScripts() {
+    Object.keys(slots).forEach(function (name) {
+      var slot = slots[name];
+      slot.listeners.slice().forEach(function (fn) {
+        try { fn(copy(snap.data)); } catch (err) { failScript(slot, err); }
+      });
+    });
+  }
+
+  // [SP_SESS_02_16] The object card, from data.map: while it is open, the object's node, its neighbours and its links
+  // carry `sv-lit`.
+  function findObject(id) {
+    var list = (snap.data.map && snap.data.map.objects) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function wholeWord(name) { return new RegExp('(^|[^\\p{L}\\p{N}_])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}\\p{N}_])', 'iu'); }
+  function cardRow(dl, term, value) {
+    dl.appendChild(el('dt', null, term));
+    var dd = el('dd', null, value);
+    dl.appendChild(dd);
+    return dd;
+  }
+  function drawCard() {
+    var o = card === null ? null : findObject(card);
+    if (o === null) { card = null; $('card').hidden = true; return; }
+    var dl = $('cardBody');
+    dl.textContent = '';
+    $('cardTitle').textContent = o.name;
+    var working = snap.mode === 'working';
+    if (o.about) cardRow(dl, L('about'), o.about);
+    if (working && o.binding && o.binding.length) cardRow(dl, L('binding'), o.binding.join('\n'));
+    var titles = (o.stages || []).map(function (id) {
+      var st = (snap.data.stages || []).filter(function (x) { return x.id === id; })[0];
+      return st ? st.title : id;
+    });
+    if (titles.length) cardRow(dl, L('stagesSeen'), titles.join('\n'));
+    var agents = (snap.data.agents || []).filter(function (a) { return (o.agentIds || []).indexOf(a.id) >= 0; });
+    if (agents.length) {
+      var dd = cardRow(dl, L('agentsSeen'), null);
+      agents.forEach(function (a) {
+        var line = el('div'), chip = el('span', 'chip');
+        chip.style.background = a.color;
+        line.appendChild(chip);
+        line.appendChild(document.createTextNode(a.description || a.type));
+        dd.appendChild(line);
+      });
+    }
+    var re = wholeWord(o.name);
+    var notes = (snap.data.notes || []).filter(function (n) { return re.test(n.text); }).slice(-5);
+    if (notes.length) cardRow(dl, L('notesSeen'), notes.map(function (n) { return n.text; }).join('\n\n'));
+    if (working) cardRow(dl, L('reads') + ' · ' + L('changes'), o.reads + ' · ' + o.changes);
+    $('card').hidden = false;
+  }
+  function lit() {
+    var near = {};
+    if (card !== null) {
+      near[card] = true;
+      ((snap && snap.data.map && snap.data.map.links) || []).forEach(function (l) {
+        if (l.from === card) near[l.to] = true;
+        if (l.to === card) near[l.from] = true;
+      });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('#rows [data-sv-node], #zoom [data-sv-node]'), function (n) {
+      n.classList.toggle('sv-lit', card !== null && near[n.getAttribute('data-sv-node')] === true);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#rows [data-sv-edge], #zoom [data-sv-edge]'), function (e) {
+      var ends = (e.getAttribute('data-sv-edge') || '').split(' ');
+      e.classList.toggle('sv-lit', card !== null && (ends[0] === card || ends[1] === card));
+    });
+  }
+  function closeCard() { card = null; $('card').hidden = true; lit(); }
+
+  // `expand`: the section's picture over the page at its full width, with its text alternative.
+  function expand(name) {
+    var slot = slots[name];
+    if (!slot) return;
+    var body = $('zoomBody');
+    body.textContent = '';
+    $('zoomTitle').textContent = slot.title.textContent || name;
+    var svg = slot.body.querySelector('svg');
+    if (svg) body.appendChild(svg.cloneNode(true));
+    body.appendChild(el('pre', null, slot.alt));
+    $('zoom').hidden = false;
+    lit();
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    var a = t && t.closest ? t.closest('[data-sv]') : null;
+    if (!a || !($('sess').contains(a) || $('zoom').contains(a))) return;
+    var action;
+    try { action = JSON.parse(a.getAttribute('data-sv')); } catch (err) { return; }
+    if (!action || typeof action !== 'object') return;
+    if (action.a === 'card') { card = action.object; drawCard(); lit(); }
+    else if (action.a === 'expand') expand(action.section);
+    else if (action.a === 'accept' && atLeast('choice')) {
+      // [SP_SESS_02_23] The mod's own element: a request with no `script`.
+      send({ type: 'sess.request', cid: newCid(), kind: 'accept', target: { kind: 'stage', id: action.stage, rev: action.rev } }).catch(noop);
+    }
+  });
+  $('cardClose').addEventListener('click', closeCard);
+  $('zoomClose').addEventListener('click', function () { $('zoom').hidden = true; });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!$('zoom').hidden) $('zoom').hidden = true;
+    else if (card !== null) closeCard();
+  });
+  Array.prototype.forEach.call($('views').querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () { chosen = b.getAttribute('data-v'); renderChrome(); });
+  });
+  Array.prototype.forEach.call($('modes').querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () { send({ type: 'sess.mode', mode: b.getAttribute('data-m') }).catch(noop); });
+  });
+  Array.prototype.forEach.call($('levels').querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () { send({ type: 'sess.level', level: b.getAttribute('data-l') }).catch(noop); });
+  });
+
+  document.addEventListener('sv-session', function (e) {
+    var s;
+    try { s = JSON.parse(e.detail); } catch (err) { return; }
+    if (!s || typeof s.seq !== 'number' || s.seq <= seq || !s.data || !Array.isArray(s.rows)) return;
+    seq = s.seq;
+    snap = s;
+    renderChrome();
+    renderRows();
+    notifyScripts();
+    if (card !== null) drawCard();
+    lit();
+  });
+  document.addEventListener('sv-online', function (e) { online = e.detail === true; renderChrome(); });
+})();
+]]></script>
 <script><![CDATA[
 (function () {
   'use strict';
@@ -117,6 +594,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     });
   });
   $('save').addEventListener('click', function () { if (current) send({ type: 'save', id: current.id }); });
+  function online(on) { document.dispatchEvent(new CustomEvent('sv-online', { detail: on })); }
   function connect() {
     var es = new EventSource('/events?t=' + encodeURIComponent(T));
     es.addEventListener('snapshot', function (e) {
@@ -127,8 +605,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       seq = s.seq;
       render(s);
     });
-    es.onopen = function () { $('band').className = ''; };
-    es.onerror = function () { $('band').className = 'on'; };
+    // [SP_SESS_02_16] The session view's snapshot and the connection go to its own script above.
+    es.addEventListener('session', function (e) { document.dispatchEvent(new CustomEvent('sv-session', { detail: e.data })); });
+    es.onopen = function () { $('band').className = ''; online(true); };
+    es.onerror = function () { $('band').className = 'on'; online(false); };
   }
   connect();
 })();

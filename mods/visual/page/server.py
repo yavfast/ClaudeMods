@@ -3,9 +3,12 @@
 # streams the snapshot file of the session folder over SSE and passes the page's events to the mod as
 # stdout lines. Every request needs the token. The mod passes the constants (one home: SP_VIS §01_11).
 #
-#   python3 -u server.py <session dir> <port, 0: any> <token> <PAGE_POLL_MS> <PAGE_PING_MS> <PAGE_EVENT_MAX_BYTES>
+#   python3 -u server.py <session dir> <port, 0: any> <token> <PAGE_POLL_MS> <PAGE_PING_MS> <PAGE_EVENT_MAX_BYTES> <session: 1|0>
 #
-# stdout: `READY {"port":<n>}` once listening, then `EVENT <json>` per accepted POST /event.
+# stdout: `READY {"port":<n>}` once listening, then `EVENT <json>` per accepted POST /event and, [SP_SESS_02_16],
+# `CLIENTS <n>` on every connection and disconnection of the event stream. The session view's snapshot
+# (`page/session.json`) goes to the pages as the SSE event `session`, the same way as `snapshot`; with no such file
+# the server and the page behave as before.
 # It exits when its parent process is gone (the host), or once the snapshot says `"status":"stopped"`.
 
 import hmac
@@ -19,11 +22,15 @@ from urllib.parse import parse_qs, urlparse
 
 SESSION_DIR, WANTED_PORT, TOKEN = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 POLL_S, PING_S, MAX_BYTES = int(sys.argv[4]) / 1000, int(sys.argv[5]) / 1000, int(sys.argv[6])
+# [SP_SESS_02_16] With the session view part off the server never reads page/session.json (an earlier process's file).
+SESSION_ON = len(sys.argv) > 7 and sys.argv[7] == '1'
 STATE = os.path.join(SESSION_DIR, 'page', 'state.json')
+SESSION = os.path.join(SESSION_DIR, 'page', 'session.json')
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'page.xhtml'), 'rb') as f:
     DOCUMENT = f.read()
 
 OUT = threading.Lock()
+CLIENTS = [0]
 
 
 def emit(kind, value):
@@ -33,14 +40,32 @@ def emit(kind, value):
         sys.stdout.flush()
 
 
-def read_state():
-    """The snapshot file: (its identity, its text), or (None, None) while it is missing."""
+def read_file(path):
+    """A snapshot file: (its identity, its text), or (None, None) while it is missing."""
     try:
-        st = os.stat(STATE)
-        with open(STATE, 'r', encoding='utf-8') as f:
+        st = os.stat(path)
+        with open(path, 'r', encoding='utf-8') as f:
             return (st.st_ino, st.st_mtime_ns, st.st_size), f.read()
     except OSError:
         return None, None
+
+
+def read_state():
+    return read_file(STATE)
+
+
+def connected(step):
+    """[SP_SESS_02_16] The count of open event streams after a connection (+1) or a disconnection (-1), as a line."""
+    with OUT:
+        CLIENTS[0] += step
+        sys.stdout.write('CLIENTS ' + str(CLIENTS[0]) + '\n')
+        sys.stdout.flush()
+
+
+def sse(name, text):
+    """One SSE event: each line of the file's text on its own `data:` line."""
+    data = ''.join('data: ' + line + '\n' for line in text.split('\n'))
+    return ('event: ' + name + '\n' + data + '\n').encode('utf-8')
 
 
 def stopped(text):
@@ -92,17 +117,24 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.close_connection = True
         sent = None
+        sent_session = None
         pinged = time.monotonic()
+        connected(1)
         try:
             while True:
                 ident, text = read_state()
                 if ident is not None and ident != sent:
                     sent = ident
-                    data = ''.join('data: ' + line + '\n' for line in text.split('\n'))
-                    self.wfile.write(('event: snapshot\n' + data + '\n').encode('utf-8'))
+                    self.wfile.write(sse('snapshot', text))
                     self.wfile.flush()
                     if stopped(text):
                         return
+                # [SP_SESS_02_16] The session view's snapshot: at once when it is there, then on each change.
+                ident, text = read_file(SESSION) if SESSION_ON else (None, None)
+                if ident is not None and ident != sent_session:
+                    sent_session = ident
+                    self.wfile.write(sse('session', text))
+                    self.wfile.flush()
                 if time.monotonic() - pinged >= PING_S:
                     pinged = time.monotonic()
                     self.wfile.write(b': ping\n\n')
@@ -110,6 +142,8 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(POLL_S)
         except (BrokenPipeError, ConnectionResetError, OSError):
             return
+        finally:
+            connected(-1)
 
     def do_POST(self):
         if not self.allowed():

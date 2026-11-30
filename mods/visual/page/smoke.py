@@ -3,15 +3,19 @@
 # process or network). Run by hand:  python3 -I mods/visual/page/smoke.py
 # Checks: the token (403), the document (application/xhtml+xml, well-formed XML), SSE `snapshot` at once
 # and after a change, `: ping`, POST /event (204 + an EVENT line, 400, 413), a busy port, the exit on a
-# `stopped` snapshot and when the parent process is gone.
+# `stopped` snapshot and when the parent process is gone. [SP_SESS_02_16] [PL_SESS_P8]: no SSE `session` while
+# `page/session.json` is missing, the event after the file is written and after its change, `CLIENTS <n>` lines on
+# a connection and a disconnection of the event stream.
 
 import http.client
 import json
 import os
+import queue
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import xml.etree.ElementTree as ET
 
@@ -28,20 +32,39 @@ def check(name, ok, detail=''):
         failures.append(name)
 
 
-def write_state(folder, value):
+def write_state(folder, value, name='state.json'):
     os.makedirs(os.path.join(folder, 'page'), exist_ok=True)
-    path = os.path.join(folder, 'page', 'state.json')
+    path = os.path.join(folder, 'page', name)
     with open(path + '.tmp', 'w', encoding='utf-8') as f:
         f.write(json.dumps(value))
     os.replace(path + '.tmp', path)
+
+
+def lines_of(proc):
+    """The server's stdout lines after READY, read by a thread, so a check can wait for one with a timeout."""
+    lines = queue.Queue()
+
+    def read():
+        for line in proc.stdout:
+            lines.put(line)
+
+    threading.Thread(target=read, daemon=True).start()
+    return lines
+
+
+def next_line(lines, timeout=3.0):
+    try:
+        return lines.get(timeout=timeout)
+    except queue.Empty:
+        return ''
 
 
 def snapshot(seq, status='running'):
     return {'seq': seq, 'gallery': [], 'selected': None, 'vis': None, 'status': status}
 
 
-def argv(folder, port=0):
-    return [sys.executable, '-u', SERVER, folder, str(port), TOKEN, str(POLL_MS), str(PING_MS), str(MAX_BYTES)]
+def argv(folder, port=0, session='1'):
+    return [sys.executable, '-u', SERVER, folder, str(port), TOKEN, str(POLL_MS), str(PING_MS), str(MAX_BYTES), session]
 
 
 def ready(proc):
@@ -92,17 +115,38 @@ def main():
     except ET.ParseError as e:
         check('the document is well-formed XML', False, str(e))
 
+    lines = lines_of(proc)
     resp, _, conn = request(port, 'GET', '/events?t=' + TOKEN)
+    check('CLIENTS 1 on a connection', next_line(lines) == 'CLIENTS 1\n')
     first = sse_events(resp, 1)
     check('SSE snapshot at once', first[:1] == ['event: snapshot\ndata: ' + json.dumps(snapshot(1)) + '\n'], repr(first))
     write_state(folder, snapshot(2))
     later = sse_events(resp, 3)
     check('SSE snapshot after a change', any('"seq": 2' in b for b in later), repr(later))
     check('SSE ping', any(b.startswith(': ping') for b in later + sse_events(resp, 2)), repr(later))
+    check('no SSE session while page/session.json is missing', not any(b.startswith('event: session') for b in first + later), repr(later))
+    session = {'seq': 1, 'mode': 'working', 'rows': []}
+    write_state(folder, session, 'session.json')
+    blocks = sse_events(resp, 3)
+    check('SSE session after the file is written', ('event: session\ndata: ' + json.dumps(session) + '\n') in blocks, repr(blocks))
+    write_state(folder, {**session, 'seq': 2}, 'session.json')
+    blocks = sse_events(resp, 3)
+    check('SSE session after a change', any(b.startswith('event: session') and '"seq": 2' in b for b in blocks), repr(blocks))
+    resp2, _, conn2 = request(port, 'GET', '/events?t=' + TOKEN)
+    check('CLIENTS 2 on a second connection', next_line(lines) == 'CLIENTS 2\n')
+    second_first = sse_events(resp2, 2)
+    check('SSE session at once on a connection', any(b.startswith('event: session') and '"seq": 2' in b for b in second_first), repr(second_first))
+    # The response holds the socket's file: both must close for the server to see the disconnection.
+    resp2.close()
+    conn2.close()
+    resp.close()
     conn.close()
+    # A disconnection shows at the next write to the stream (a ping), so the two lines come within a few pings.
+    gone = [next_line(lines, PING_MS / 1000 * 6), next_line(lines, PING_MS / 1000 * 6)]
+    check('CLIENTS 1, then 0 on disconnections', gone == ['CLIENTS 1\n', 'CLIENTS 0\n'], repr(gone))
 
     resp, _, _ = request(port, 'POST', '/event?t=' + TOKEN, json.dumps({'type': 'select', 'id': 'toolu_X'}), {'Content-Type': 'application/json'})
-    line = proc.stdout.readline()
+    line = next_line(lines)
     check('POST /event: 204 and an EVENT line', resp.status == 204 and line == 'EVENT {"type":"select","id":"toolu_X"}\n', repr(line))
     check('POST /event: no JSON is 400', request(port, 'POST', '/event?t=' + TOKEN, 'nope')[0].status == 400)
     check('POST /event: no string type is 400', request(port, 'POST', '/event?t=' + TOKEN, '{"type":1,"id":"x"}')[0].status == 400)
@@ -111,9 +155,16 @@ def main():
 
     other = tempfile.mkdtemp(prefix='visual-smoke-')
     write_state(other, snapshot(1))
-    busy = subprocess.Popen(argv(other, port), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    # The second server runs with the session view part off: a page/session.json there is never served.
+    write_state(other, {'seq': 9, 'mode': 'working', 'rows': []}, 'session.json')
+    busy = subprocess.Popen(argv(other, port, '0'), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     second = ready(busy)
     check('a busy port gives another one', second not in (0, port), f'{second} vs {port}')
+    resp3, _, conn3 = request(second, 'GET', '/events?t=' + TOKEN)
+    blocks = sse_events(resp3, 2, 1.0)
+    check('the part off: no SSE session from an old page/session.json', blocks[:1] and blocks[0].startswith('event: snapshot') and not any(b.startswith('event: session') for b in blocks), repr(blocks))
+    resp3.close()
+    conn3.close()
     write_state(other, snapshot(2, 'stopped'))
     try:
         busy.wait(timeout=3)

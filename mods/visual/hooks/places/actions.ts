@@ -30,6 +30,8 @@ export type Action =
   /** A form's button, or Enter in its field (`field`: that field's key and text, applied first). */
   | { kind: 'submit'; id: string; control: string; place: Place; field?: { key: string; value: string } }
   | { kind: 'choice'; id: string; control: string; option: string; place: Place }
+  /** [SP_SESS_02_18] An event `sess.*` of the page, whole, for the session view part. */
+  | { kind: 'session'; event: Record<string, unknown> }
 
 /** [SP_VIS_02_14] Where `save` writes, relative to the project root ([SP_VIS_DEC_07]). */
 export const EXPORTS_DIR = '.claude/visual/exports'
@@ -52,6 +54,11 @@ export async function act(io: PlacesIO, mem: PlacesMemory, action: Action): Prom
       return moveSelection(io, mem, action)
     case 'open-page':
       await openPage(io, mem, action.id)
+      return
+    case 'session':
+      // [SP_VIS_01_13] With the part off, its types are unknown to the mod: skipped with a debug line.
+      if (io.session) return io.session(action.event)
+      io.debug(`visual: page event skipped: type ${firstLine(String(action.event.type), 40)} is not taken by the page`)
       return
   }
   const entry = mem.cards.get(action.id)

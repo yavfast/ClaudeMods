@@ -163,6 +163,9 @@ export class FakePlaces implements PlacesIO {
   /** [SP_VIS_02_15] What a redraw also does (the page's snapshot in register.tsx). */
   onInvalidate: (() => void) | null = null
   page: FakeServer | undefined
+  /** [SP_SESS_02_16] The session view part's members, as register.tsx binds them; absent: the part is off. */
+  onClients?: (count: number) => void
+  session?: (event: Record<string, unknown>) => Promise<void>
   invalidate() {
     this.onInvalidate?.()
   }

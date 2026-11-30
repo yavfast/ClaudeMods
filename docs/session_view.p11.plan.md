@@ -16,6 +16,7 @@
 
 **Verify:**
 - [SP_SESS_05_03](./session_view.sp.md#SP_SESS_05_03): L1–L10. L3, L4 і L5 — у VS Code обов'язково; решта — у VS Code й у терміналі, сторінка відкрита.
+- Перенесено з фази 8: сторінка в Simple Browser VS Code (вид «Сесія», перемикачі, картка об'єкта) і смужка `AbovePrompt` у VS Code (етап, прогрес, агенти, стан сторінки).
 - Розробник оцінює:
   - L9 — читабельність і мову режиму презентації, переказ оповідача;
   - стартові пороги 01_05 (`KEEPER_STALE_MS`, `REMIND_EVERY_MS`, `NARRATOR_MIN_MS`, `FOCUS_HOT_MS`, `REQUEST_START_MS`, `REQUEST_STALE_TURNS`).

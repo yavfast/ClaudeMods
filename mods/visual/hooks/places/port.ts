@@ -29,6 +29,13 @@ export type PlacesIO = {
   debug(text: string): void
   /** [SP_VIS_02_15] The page server's host; absent: no page here (the tests' hosts). */
   page?: PageHost
+  /**
+   * [SP_SESS_02_16] The page server's count of open event streams (`CLIENTS <n>`; 0 when the server ends), for the
+   * session view part; absent: the part is off. register.tsx binds it, so the places import nothing of the part.
+   */
+  onClients?(count: number): void
+  /** [SP_SESS_02_18] An event `sess.*` of the page for the session view part; absent: the part is off (skipped). */
+  session?(event: Record<string, unknown>): Promise<void>
 }
 
 /** [SP_VIS_02_14] The input writes of one visualization: when the last one ran, and whether one is due. */

@@ -213,6 +213,8 @@ export type ObjectEntry = {
   reads: number
   changes: number
   agents: AgentId[]
+  /** [SP_SESS_02_16] The stages whose marks touched it (the object card). */
+  stages: StageId[]
   /** Links with objects not shown. */
   more: number
   /** The binds: only in working mode. */
@@ -277,10 +279,10 @@ export function eventFolders(s: SessionState, index: MapIndex | null): string[] 
 
 /** [SP_SESS_02_14] With no map: the paths «outside» grouped by their top-level folder as objects «from events». */
 function eventGroups(s: SessionState, active: StageId | null, working: boolean, now: Time): ObjectEntry[] {
-  const groups = new Map<string, { reads: number; changes: number; hotAt: number; agents: Set<AgentId> }>()
+  const groups = new Map<string, { reads: number; changes: number; hotAt: number; agents: Set<AgentId>; stages: Set<StageId> }>()
   const group = (dir: string) => {
     let g = groups.get(dir)
-    if (!g) groups.set(dir, (g = { reads: 0, changes: 0, hotAt: Number.NEGATIVE_INFINITY, agents: new Set() }))
+    if (!g) groups.set(dir, (g = { reads: 0, changes: 0, hotAt: Number.NEGATIVE_INFINITY, agents: new Set(), stages: new Set() }))
     return g
   }
   for (const [path, o] of Object.entries(s.measure.outside)) {
@@ -293,6 +295,7 @@ function eventGroups(s: SessionState, active: StageId | null, working: boolean, 
     const g = groups.get(topFolder(mark.path))
     if (!g) continue
     g.agents.add(mark.agent)
+    if (mark.stageId !== null) g.stages.add(mark.stageId)
     if (mark.stageId === active) g.hotAt = Math.max(g.hotAt, mark.at)
   }
   return [...groups].map(([dir, g]) => {
@@ -300,7 +303,7 @@ function eventGroups(s: SessionState, active: StageId | null, working: boolean, 
     const state: ObjectState = now - g.hotAt <= FOCUS_HOT_MS ? 'hot' : g.changes > 0 ? 'changed' : g.reads > 0 ? 'read' : 'idle'
     return {
       id: dir, rev: objectRev({ id: dir, name, kind: 'other' }), name, kind: 'other', about: null, from: 'events', state,
-      reads: working ? g.reads : 0, changes: working ? g.changes : 0, agents: [...g.agents], more: 0, binding: [], unmatched: false,
+      reads: working ? g.reads : 0, changes: working ? g.changes : 0, agents: [...g.agents], stages: [...g.stages], more: 0, binding: [], unmatched: false,
     }
   })
 }
@@ -332,7 +335,7 @@ export function mapView(s: SessionState, index: MapIndex | null, mode: Mode, now
       // Presentation shows no path counters ([SP_SESS_02_14]).
       state: objectState(f, inPlan, active, hotAt.get(id) ?? Number.NEGATIVE_INFINITY, now),
       reads: working ? f?.reads ?? 0 : 0, changes: working ? (f?.changes ?? 0) + (f?.creates ?? 0) : 0,
-      agents: f ? [...f.agents] : [], more: 0, binding: working ? [...(object.bind ?? [])] : [], unmatched,
+      agents: f ? [...f.agents] : [], stages: f ? [...f.stages] : [], more: 0, binding: working ? [...(object.bind ?? [])] : [], unmatched,
     })
   }
   const links: MapView['links'] = []
