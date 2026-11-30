@@ -3,7 +3,7 @@
 // node gives anything to the picture, and the path of a part inside its component.
 
 import { listOf, relative, type TreeNode, type Value } from '../notation/validate'
-import { VOCAB_V1, type ComponentClass } from '../notation/vocab'
+import { PAGE_PARTS, VOCAB_V1, type ComponentClass } from '../notation/vocab'
 
 /** The items of a list value, and the path of a part inside its component (§01_02): the validator's own. */
 export { listOf, relative as relativePath }
@@ -48,11 +48,12 @@ export function classOf(node: TreeNode): ComponentClass | null {
 
 /**
  * [SP_VIS_01_08] [SP_VIS_DEC_02] Whether a node puts anything into the SVG: controls (`Form`, `Choices`)
- * never do; `Row` and `Column` only through a child that does; any other component does.
+ * never do, nor the page's own parts of the session layout ([SP_SESS_02_12]); `Row` and `Column` only through a
+ * child that does; any other component does.
  */
 export function pictured(node: TreeNode): boolean {
   const cls = classOf(node)
-  if (cls === 'control') return false
+  if (cls === 'control' || PAGE_PARTS.has(node.component)) return false
   if (node.component === 'Row' || node.component === 'Column') return nodesOf(node.args.children).some(pictured)
   return true
 }

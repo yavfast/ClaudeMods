@@ -2,6 +2,21 @@
 // numbers of time thresholds are confirmed or changed by the live run of the plan (PL_SESS phase 11).
 
 import { FORM_VALUE_MAX, MAX_SOURCE_CHARS } from '../constants'
+import type { AgentId, Stage } from './types'
+import type { ViewTone } from './viewdata'
+
+/** [SP_SESS_01_01] The AgentId of the main agent. */
+export const MAIN: AgentId = 'main'
+
+/** [SP_SESS_01_14] The sign of a stage's state: accepted, then by status (the data and the stage band read it). */
+export const STAGE_SIGN: Readonly<Record<Stage['status'] | 'accepted', string>> = {
+  planned: '○', running: '●', done: '✓', accepted: '✔', skipped: '↷', failed: '✕',
+}
+
+/** [SP_SESS_01_13] The tone of a stage, and of an attempt, by its status. */
+export const STAGE_TONE: Readonly<Record<Stage['status'], ViewTone>> = {
+  planned: 'normal', running: 'active', done: 'done', skipped: 'muted', failed: 'error',
+}
 
 /** [SP_SESS_03_02] Version of the vocabulary of presentation components and the source catalog. */
 export const SESSION_VOCAB_VERSION = '1'
@@ -46,6 +61,8 @@ export const FOCUS_RECENT = 500
 export const OUTSIDE_PATHS = 200
 /** Stages in the band before it collapses. */
 export const STAGE_BAND_MAX = 7
+/** [SP_SESS_01_14] The newest focus marks `Timeline(kind: focus)` draws. */
+export const FOCUS_MARKS_DRAWN = 200
 /** Stages in a plan. */
 export const MAX_STAGES = 40
 /** Items in one stage. */

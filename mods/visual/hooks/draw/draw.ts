@@ -13,6 +13,8 @@ import { READY_DRAWERS } from './ready'
 import { drawFlow } from './flow'
 import { drawSequence } from './sequence'
 import { drawTree } from './tree'
+import { SESSION_DRAWERS } from './session'
+import type { SessionDraw } from '../session/expand'
 import { MIN_SCALE, scale, svgDocument } from './svg'
 import { THEME, type Theme } from './theme'
 
@@ -59,6 +61,11 @@ export type DrawCtx = {
   theme: Theme
   converted: Converted
   budget: LayoutBudget
+  /**
+   * [SP_SESS_02_12] A section of the session layout: the session data, the labels and the formatter of the page's
+   * language the components of the class `session` draw from (types only: drawing imports no value of the part).
+   */
+  view?: SessionDraw
   /** A child drawn at a width; null when the child was removed (its problem reported). */
   child(node: TreeNode, width: number): Block | null
   /** A problem of a node: `path` inside the component (`/max`), as in VisError. */
@@ -73,22 +80,24 @@ export { MIN_SCALE }
 
 /** Drawers by component name. */
 const DRAWERS: Readonly<Record<string, Drawer>> = {
-  ...BLOCK_DRAWERS, ...CHART_DRAWERS, ...READY_DRAWERS, Flow: drawFlow, Sequence: drawSequence, Tree: drawTree,
+  ...BLOCK_DRAWERS, ...CHART_DRAWERS, ...READY_DRAWERS, ...SESSION_DRAWERS, Flow: drawFlow, Sequence: drawSequence, Tree: drawTree,
 }
 
 /**
  * [SP_VIS_02_07] Draw(tree, theme, width) → Drawing. A component that throws is replaced by a frame
  * `draw failed: <Component>` with an error `draw-failed`; the rest is drawn. Content wider than the
  * width is scaled down to it, not below MIN_SCALE; wider still, the drawing is the content's width at
- * that scale. `converted` holds what the converters gave for each `Diagram` (§02_09).
+ * that scale. `converted` holds what the converters gave for each `Diagram` (§02_09). `view`: the session data of a
+ * layout section ([SP_SESS_02_12]).
  */
-export function draw(tree: TreeNode, theme: Theme = THEME, width: number = DRAW_WIDTH, converted: Converted = new Map()): Drawing {
+export function draw(tree: TreeNode, theme: Theme = THEME, width: number = DRAW_WIDTH, converted: Converted = new Map(), view?: SessionDraw): Drawing {
   const problems: VisError[] = []
   const seen = new Set<string>()
   const ctx: DrawCtx = {
     theme,
     converted,
     budget: { items: MAX_LAYOUT_ITEMS, tests: MAX_LABEL_TESTS, need: 0 },
+    view,
     child: (node, w) => drawNode(node, w, ctx),
     report: (node, code, severity, path, message) => {
       const problem: VisError = {

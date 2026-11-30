@@ -53,10 +53,11 @@ What to do:
   - `DEFAULT_LAYOUT` дослівно.
 - `hooks/session/help.ts`: частини 02_09, зібрані з коду (словник, каталог, константи), і тексти рекомендацій і прикладів макетів для видів проєктів (DEC_17).
 - `hooks/session/snapshot.ts`:
-  - `render()` 02_12: смужка — завжди; знімок — лише коли сервер `starting` чи `running`; секції, видимі в `mode`; `kind` — `svg`, `control`, `script` чи `error`;
+  - `render()` 02_12 на готових частинах фази 6: `sessionDraw` (`session/viewdata.ts`) один раз на знімок, `renderSection` (`session/expand.ts`) на секцію з шириною `sectionWidths`, бюджет — з `SectionDrawing.budget` (`sectionBudget`); смужка — завжди; знімок — лише коли сервер `starting` чи `running`; секції, видимі в `mode`; `kind` — `svg`, `control`, `script` чи `error`;
   - попередження бюджету: у відповіді `layout` — завжди; пізніше — один раз на перетин, через `budgetWarned`;
   - `sectionWarned`: рядки `warning:` додаються до наступної відповіді `session_view`;
-  - запис `page/session.json` записувачем `PageSnapshot` з модуля ядра `hooks/snapshotfile.ts`, не частіше `SNAPSHOT_MIN_MS`.
+  - запис `page/session.json` записувачем `PageSnapshot` з модуля ядра `hooks/snapshotfile.ts`, не частіше `SNAPSHOT_MIN_MS`;
+  - `alt` секції (01_10) — текстова альтернатива розгорнутого дерева ([SP_VIS_02_10](./visual.draw.sp.md#SP_VIS_02_10)); для компонентів класу `session` `draw/alt.ts` дістає власні альтернативи (рецензія фази 6).
 - `hooks/snapshotfile.ts` (ядро): механіка запису знімка з `places/page.ts` переходить сюди функцією над шляхом, твірником тіла й власним станом черги — `seq` з голови файлу, незмінне тіло не пишеться, один запис у польоті й один у черзі. Стан сервера, `PaneState` і `snapshotOf` лишаються в `places/page.ts`. `places/page.ts` і `session/snapshot.ts` беруть механіку звідси, бо `session/` не імпортує значень із `places/`, а ядро — з `places/`. Тести сторінки SP_VIS лишаються зеленими.
 - `hooks/session/strip.ts`: рядок 01_16 — поля `Page.strip` за порядком, стан сторінки завжди останнім, скорочення з кінця полів. Стан сторінки — з лічильника `clients()` (фаза 2) і стану сервера.
 - `hooks/session/tool.ts`: рядки операцій `layout` і `help`; рядки `warning:` у відповідях усіх операцій.
@@ -89,3 +90,4 @@ Risks:
 | Date | Change |
 |------|--------|
 | 2026-11-30 | Створено: фаза 7 плану PL_SESS |
+| 2026-11-30 | Фаза 6: `render()` спирається на `sessionDraw`, `renderSection`, `sectionWidths` і лічбу бюджету `SectionDrawing.budget` |

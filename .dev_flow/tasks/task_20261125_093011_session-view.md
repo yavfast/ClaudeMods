@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261125_093011_session-view`
 > **Created:** 2026-11-25 09:30
-> **Last updated:** 2026-11-30 19:52
+> **Last updated:** 2026-11-30 20:29
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`, `claude-session-353a45a5`, `claude-session-9e215f88`
 > **Autonomy:** `full` — «продовжуй виконання всіх фаз згідно плану в автономному режимі» (розробник, 2026-11-30 16:38; фази 3–11 PL_SESS)
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `implement` — фаза 5 PL_SESS, `docs/session_view.p05.plan.md` (мова макета) |
+| **Document** | `implement` — фаза 7 PL_SESS, `docs/session_view.p07.plan.md` (макет, знімок, довідка й смужка) |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
@@ -320,6 +320,29 @@
 - 2026-11-30 19:36 Рішення агента під автономією (специфікацію виправлено — SP_SESS page 02_07 «Уточнення реалізації», SP_VIS notation §02_05): шлях чи шаблон, що не підходить, лишає своє місце (без каскаду `null-required`; секція з помилкою однаково недоступна); власні перевірки компонентів і бюджет у режимі `layout` — після розгортання (фаза 6, план p06 виправлено); помилки власних аргументів `Page` і `Row` верхнього рівня — структурні; `weight` поза 1–4 — попередження `limit-exceeded`; `removed` — лише без іншої помилки секції; ім'я секції й скрипта — одне правило `NAME_FORM`; `ToolContext.sessionOn` з прапорця модуля, встановленого в `register`.
 - 2026-11-30 19:52 Рецензія раунду 1 (WARNINGS): перевірка макета мала запас читань на кожну секцію — 64 секції спільної глибокої інструкції 9,7 с; тепер один запас `MAX_EXPANDED_VALUES` на весь макет і зупинка після `TOO_MANY` (16 секцій — 0,18 с, 64 — 3 мс). Ще: сегмент шляху `12abc` (лексер), рядок `_template` без інструкції — попередження й порожній список, `SCRIPT_IN_TEMPLATE` (новий код секції), `weight` у межах без округлення, картка без файлу запису — з `sessionOn`, підказка макета — на самій проблемі розбору, а не в `WeakSet`, повідомлення `SCRIPT_NAME` для шляху й невизначеного імені вгорі `Page.rows`; SP_SESS page 02_07 «Уточнення реалізації» і 03_04, SP_VIS 02_03–02_04, `visual.draw.sp.md`, рядок Changelog SP_VIS — до парасольки.
 
+### Subtask: implement — PL_SESS фаза 6
+> Author: `claude-session-9e215f88` — Created: 2026-11-30 19:56 — Last updated: 2026-11-30 20:29 — Status: `done`
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules CONC-01, CONC-02, STRUCT-01–05, ERR-01, PERF-01–03, PROC-01 · skills claude-code/plugin-hooks* (no stamp), build/run-map (no stamp), session-view/progress-view-evidence (no stamp) · tools phase-start (unverified; facts) · stage working · autonomy full
+
+**Goal:** розробник: «продовжуй виконання всіх фаз згідно плану в автономному режимі» — фаза 6 плану PL_SESS: дані й малювання секцій (ViewData, розгортання шляхів і шаблонів, малювальники класу `session`).
+
+**Progress:**
+- [x] Код: `session/labels.ts`, `session/viewdata.ts`, `session/expand.ts`, `session/budget.ts`, `draw/session.ts`, `draw/draw.ts` (`DrawCtx.view`), `notation/validate.ts` (експорт перевірок і підрахунку бюджету)
+- [x] Тести: постійний `tests/session.draw.test.ts` (2: spec 05_05 — шлях і шаблон, смуга понад межу, збій секції; complex — формат uk/en, тони й знаки, дії `data-sv`, детермінізм, 40 етапів і 100 об'єктів у межах SNAPSHOT_MIN_MS); разові — `show` проти HEAD (TOOL_TEXT, проблеми, дерево й SVG описів проби та OpenUI, частина вимкнена й увімкнена) — PASS; огляд сторінки, намальованої поза хостом (PNG секцій)
+- [x] Docs sync: SP_SESS page (01_13 `rev`, 02_12 формат і «Уточнення реалізації», 02_16 «Малювання»), SP_SESS 01_05 `FOCUS_MARKS_DRAWN`; SP_VIS draw §02_07 + рядок Changelog; PL_SESS (фаза 6 DONE, p07 — опора на `sessionDraw`/`renderSection`); `_framework.md`; `CLAUDE.md`; run-map
+- [x] Перевірка: tsc 0, валідатор passed, увесь мод 148/148 (18 файлів, 11,3 с)
+- [x] Рецензія чистого контексту (раунд 1 WARNINGS — усе виправлено; раунд 2 confirm PASS)
+- [x] Коміт (Autonomy: full)
+
+**Next:** фаза 7 — `docs/session_view.p07.plan.md`
+
+**Activity:**
+- 2026-11-30 19:56 Старт фази implement (фаза 6) під `Autonomy: full`.
+- 2026-11-30 20:13 Рішення агента під автономією (специфікацію виправлено — SP_SESS page 01_13, 02_12 «Уточнення реалізації» фази 6, SP_SESS 01_05, SP_VIS draw §02_07): `StageView.rev` у ViewData (дія `accept` 02_12 несе ревізію, а каталог 01_13 її не мав); мільйони «1,2 млн» / «1.2M»; розгортання за типом місця (`data<T>` — вказівник JSON у ViewData); помилка власних перевірок C_VIS після розгортання — секція `error`; `draw/session.ts` бере з `session/` лише типи й `session/constants` (`STAGE_BAND_MAX`).
+- 2026-11-30 20:13 Огляд секцій, намальованих поза хостом (tsc у CommonJS + node, `rsvg-convert`): знак етапу злипався з номером у смузі — додано відступ.
+- 2026-11-30 20:29 Рецензія фази 6: дві копії структури даних (тип ViewData і каталог) тепер звіряє постійний тест; час `ObjectMap` на 1000 об'єктів (343 мс за `SNAPSHOT_MIN_MS` 500) — заміряти `render()` усієї сторінки у фазі 7.
+
 ## Review Rounds
 
 <!-- Одна рецензія на три задачі з одного робочого дерева: task_20261124_141842_render-probe, task_20261124_163414_visual-concept і ця. -->
@@ -350,3 +373,5 @@
 | 3 (implement P4) | delta | confirm | — | робоче дерево перед комітом | PASS — N1 (умова й перевірка в тесті 3), N2 (`_framework.md`), N3 (коментарі), межа груп і перевірка `maxTokens` у тесті 1 — механічно; tsc 0; валідатор; 144/144 | — |
 | 1 (implement P5) | full (round 1) | full | standard — новий режим нотації (лексика, розбір, перевірка), каталог даних, перевірка макета, зміни `show`/`export` | `9946872675154cf699b5ad84e802561f00e9d514` | WARNINGS — 0 must, 7 should (W1 запас читань на секцію, W2 сегмент `12abc`, W3 каскад рядка шаблону, W4 скрипт у шаблоні, W5 округлення `weight`, W6 картка без `sessionOn`, W7 рядок Changelog), 5 prefer (P8–P12) — усе виправлено | — |
 | 2 (implement P5) | delta | confirm | — | робоче дерево перед комітом | PASS — заміри W1 (16 секцій 0,18 с, 64 — 3 мс), постійний тест макета доповнено (W2–W5, P8, P9), разова перевірка підказки (P11), tsc 0, валідатор, 146/146 | — |
+| 1 (implement P6) | full (round 1) | full | standard — ViewData зі стану, розгортання шляхів і шаблонів, вісім малювальників класу `session`, потік з позначками, нові експорти перевірки; виклики в `draw/`, `notation/`, `session/` | `643078c7dcd084803197fcd8ced1654949e9b35a` | WARNINGS — 0 must, 4 should (знаки, тони й `main` у двох місцях — STRUCT-01; виняток поза `renderSection`; `alt` секції без джерела в плані; межа `FOCUS_RECENT` карти етапу не записана), 2 prefer (формат 999 950; рядок 02_16 про імпорти), 2 попередження (час `ObjectMap` на 1000 об'єктів — фаза 7 міряє `render()`; каталог і ViewData — тест) — усе виправлено | — |
+| 2 (implement P6) | delta | confirm | — | робоче дерево перед комітом | PASS — `STAGE_SIGN`, `STAGE_TONE`, `MAIN` в `session/constants.ts`; `renderSection` ловить будь-який виняток; p06 ескіз і рядок `alt` у p07; 02_12 і 02_16 виправлено; тест: поля каталогу й ViewData, формат 999 960; tsc 0, валідатор, 148/148 | — |

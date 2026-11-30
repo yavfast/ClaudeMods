@@ -8,7 +8,7 @@
 // changed. Pure: the binding (register.tsx) owns the chain and the writes (state.ts).
 
 import {
-  ACTIVITY_KEPT, DESCRIPTION_MAX, FIRST_PROMPT_MAX, GAP_MIN_MS, MAX_ITEMS, MINUTES_KEPT, NARRATOR_EVENTS, NOTE_MAX, PLAN_DRAFT_MAX,
+  ACTIVITY_KEPT, DESCRIPTION_MAX, FIRST_PROMPT_MAX, GAP_MIN_MS, MAIN, MAX_ITEMS, MINUTES_KEPT, NARRATOR_EVENTS, NOTE_MAX, PLAN_DRAFT_MAX,
   TITLE_MAX,
 } from './constants'
 import { cleanText, clipText } from './text'
@@ -17,8 +17,8 @@ import {
   type SessionState, type StageId, type Time, type Tokens, type ViewState,
 } from './types'
 
-/** [SP_SESS_01_01] The AgentId of the main agent. */
-export const MAIN: AgentId = 'main'
+/** [SP_SESS_01_01] The AgentId of the main agent (its home is `session/constants`). */
+export { MAIN }
 
 /** The tool of the keeper: the measurement does not count it ([SP_SESS_02_03]). */
 export const SESSION_TOOL_NAME = 'mcp__visual__session_view'

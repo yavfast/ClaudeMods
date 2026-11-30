@@ -1,11 +1,11 @@
 # Представлення сесії — Implementation Plan: фаза 6 — Дані й малювання секцій
 
 > **Code:** PL_SESS (дочірній файл набору)
-> **Status:** draft
+> **Status:** completed
 > **Updated:** 2026-11-30
 > **Umbrella:** [PL_SESS](./session_view.plan.md)
 
-### Phase 6 — Дані й малювання секцій (`hooks/session/viewdata.ts`, `expand.ts`, `hooks/draw/session.ts`) [TODO]  {#PL_SESS_P6}
+### Phase 6 — Дані й малювання секцій (`hooks/session/viewdata.ts`, `expand.ts`, `hooks/draw/session.ts`) [DONE]  {#PL_SESS_P6}
 
 **Depends on:** [Phase 2](./session_view.p02.plan.md#PL_SESS_P2) (вимір), [Phase 3](./session_view.p03.plan.md#PL_SESS_P3) (карта й фокус), [Phase 5](./session_view.p05.plan.md#PL_SESS_P5) (мова макета й каталог)
 **Implements:**
@@ -81,7 +81,7 @@ Sketch:
         drawing = draw(program.tree, theme, width, converted, { view: { data, labels: LABELS[lang], format } })
         failed = first problem of drawing WHERE code = draw-failed
         IF failed: RETURN { kind: error, error: failed.message }   -- §02_12: drawing failure → section error
-        RETURN { kind: svg, svg: drawing.svg, alt: drawing.alt, counts: budgetCounts(program.tree, data.map) }
+        RETURN { kind: svg, svg: drawing.svg, budget: sectionBudget(program.tree, view) }   -- alt: phase 7
 
 Risks:
 - Розкладка `ObjectMap` через `flow.ts` на великій карті — межу роботи дає PL_VIS фаза 11, бюджет — фаза 7.
@@ -93,3 +93,4 @@ Risks:
 |------|--------|
 | 2026-11-30 | Створено: фаза 6 плану PL_SESS |
 | 2026-11-30 | Фаза 5: власні перевірки всіх компонентів C_VIS (не лише `Flow` і `Sequence`) — над розгорнутим деревом; у режимі `layout` перевірка фази 5 їх не робить |
+| 2026-11-30 | Виконано: `session/labels.ts`, `viewdata.ts` (ViewData, `sessionDraw` — подання для малювальників), `expand.ts` (розгортання за типом місця, форматування, `renderSection`, ширина секцій), `budget.ts` (лічба `sectionBudget`), `draw/session.ts` (вісім малювальників, `bandBlocks`, `objectMapFlow`), `draw/flow.ts` (`flowBlock` з позначками), `notation/validate.ts` (`budgetCounts`, `checkExpanded`); уточнення — SP_SESS page 02_12 «Уточнення реалізації» (фаза 6) |

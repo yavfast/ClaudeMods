@@ -6,7 +6,7 @@
 import { MAX_LAYOUT_ITEMS } from '../constants'
 import type { TreeNode } from '../notation/validate'
 import { noticeBlock } from './blocks'
-import type { Drawer, LayoutBudget, NodeBox } from './draw'
+import type { Block, DrawCtx, Drawer, LayoutBudget, NodeBox } from './draw'
 import { listOf, nodesOf, optText, textOf } from './nodes'
 import {
   LABEL_H, arrowSvg, bounds, cornersOf, crosses, dist, inside, labelRect, labelSvg, labelWidth, lineSvg, nodeLook, nodeSvg, overlaps, pointAt,
@@ -1114,11 +1114,28 @@ export function layoutFlow(flow: TreeNode, width: number, theme: Theme, budget: 
 }
 
 /**
+ * [SP_SESS_02_12] Attributes of the groups a drawing wraps around each node and each edge (with its label): the
+ * session map's `data-sv-node`, `data-sv-edge` and its action. Null: no group; with none the markup is `drawFlow`'s.
+ */
+export type FlowMarks = {
+  node(id: string): Record<string, string> | null
+  edge(from: string, to: string): Record<string, string> | null
+}
+
+/** Markup in a group with attributes, or as it is. */
+function marked(attrs: Record<string, string> | null | undefined, body: string): string {
+  return attrs ? el('g', attrs, body) : body
+}
+
+/**
  * [SP_VIS_02_08] Flow drawn: frames under the nodes, edges, group labels on their plates, nodes, edge
  * labels; centred when narrower than the width. Beyond the drawing's budget — the frame `too large to
  * lay out` and `limit-exceeded`.
  */
-export const drawFlow: Drawer = (node, width, ctx) => {
+export const drawFlow: Drawer = (node, width, ctx) => flowBlock(node, width, ctx, null)
+
+/** [SP_VIS_02_08] The Flow drawing of `drawFlow`; `marks` wraps nodes and edges for the session map ([SP_SESS_02_12]). */
+export function flowBlock(node: TreeNode, width: number, ctx: DrawCtx, marks: FlowMarks | null): Block {
   const t = ctx.theme
   if (nodesOf(node.args.nodes).length === 0) return noticeBlock('empty', width, t)
   const layout = layoutFlow(node, width, t, ctx.budget)
@@ -1134,15 +1151,25 @@ export const drawFlow: Drawer = (node, width, ctx) => {
       svg += el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 10, fill: tint(frame.color, GROUP_FILL), stroke: tint(frame.color, GROUP_STROKE) })
     }
   }
-  for (const edge of layout.edges) svg += edgeSvg(edge, t)
+  if (marks) {
+    // A marked edge keeps its label in its own group, so the page lights both.
+    for (const edge of layout.edges) {
+      const label = edge.labelRect && edge.label !== null ? labelSvg(edge.label, edge.labelRect, t) : ''
+      svg += marked(marks.edge(edge.from, edge.to), edgeSvg(edge, t) + label)
+    }
+  } else {
+    for (const edge of layout.edges) svg += edgeSvg(edge, t)
+  }
   for (const frame of layout.frames) {
     const r = frame.labelRect
     if (!r) continue
     svg += el('rect', { x: r.x - 3, y: r.y, width: r.w + 6, height: r.h, rx: 3, fill: tint(frame.color, GROUP_FILL) })
     svg += textLines(r.x, r.y + 2, [ellipsize(frame.label, r.w, GROUP_LABEL_SIZE)], { size: GROUP_LABEL_SIZE, fill: frame.color, bold: true })
   }
-  for (const placed of layout.nodes) svg += nodeSvg(placed.rect, placed.look, t)
-  for (const edge of layout.edges) if (edge.labelRect && edge.label !== null) svg += labelSvg(edge.label, edge.labelRect, t)
+  for (const placed of layout.nodes) svg += marked(marks?.node(placed.id), nodeSvg(placed.rect, placed.look, t))
+  if (!marks) {
+    for (const edge of layout.edges) if (edge.labelRect && edge.label !== null) svg += labelSvg(edge.label, edge.labelRect, t)
+  }
   const nodes: NodeBox[] = layout.nodes.map(p => ({
     key: `${node.path}#${p.id}`, id: p.id, label: p.label, x: p.rect.x + dx, y: p.rect.y, w: p.rect.w, h: p.rect.h,
   }))

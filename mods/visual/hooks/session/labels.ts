@@ -1,0 +1,118 @@
+// [PL_SESS_P6] [SP_SESS_01_11] The labels of the mod by the page's language: names of the session components,
+// states of a stage and of an agent, the page chrome and controls, the words of the time summary and of the
+// value format (§02_12). One table (rule STRUCT-01): the drawers, the data and the help (phase 7) read it. The
+// keeper's and the narrator's text is never translated.
+
+/** [SP_SESS_01_11] The page's language. */
+export type Lang = 'en' | 'uk'
+
+/** [SP_SESS_01_11] The labels of one language. */
+export type Labels = {
+  /** The names of the session components, for the help and empty states. */
+  components: Readonly<Record<string, string>>
+  /** A stage's state; `accepted` — a done stage whose current attempt the person accepted. */
+  stage: Readonly<Record<'planned' | 'running' | 'done' | 'skipped' | 'failed' | 'accepted', string>>
+  /** An agent's state. */
+  agent: Readonly<Record<'running' | 'waiting' | 'done' | 'failed' | 'stopped', string>>
+  /** The kind of the current interval in the time summary. */
+  now: Readonly<Record<'work' | 'person' | 'gap', string>>
+  /** The sum of work in the time summary: «робота 41 хв». */
+  workSum: string
+  /** The page chrome ([SP_SESS_02_16]): view switch, modes, levels, connection. */
+  chrome: Readonly<Record<'session' | 'visuals' | 'presentation' | 'working' | 'levelPresentation' | 'levelChoice' | 'levelFull' | 'connected' | 'disconnected', string>>
+  /** Controls and marks drawn in sections. */
+  controls: Readonly<Record<'accept' | 'expand' | 'earlierPlan' | 'fromEvents' | 'fromPlanMode' | 'outside' | 'unmatched', string>>
+  /** «спроба 2». */
+  attempt: (n: number) => string
+  /** «ще 3». */
+  more: (n: number) => string
+  /** The activity line ([SP_SESS_02_03] «Рядок «зараз»»). */
+  line: { main: string; mainWorks: string; subagents: (n: number) => string; waiting: string; idle: string; noteAge: (age: string) => string }
+  /** The author mark of a note in the working mode. */
+  by: Readonly<Record<'keeper' | 'narrator', string>>
+  /** The main agent in the agent tree. */
+  mainAgent: string
+  /** A task with no title yet. */
+  noTask: string
+  /** Empty states of the components. */
+  empty: Readonly<Record<'stages' | 'agents' | 'notes' | 'objects' | 'timeline', string>>
+  /** Tile captions of `Metrics`. */
+  metrics: Readonly<Record<'time' | 'work' | 'tokens' | 'tools' | 'agents' | 'input' | 'output' | 'cacheRead' | 'cacheWrite' | 'perMinute', string>>
+  /** [SP_SESS_02_12] The words of the value format. */
+  format: {
+    second: string
+    minute: string
+    hour: string
+    thousand: string
+    million: string
+    /** The decimal mark. */
+    decimal: string
+    yes: string
+    no: string
+  }
+}
+
+const EN: Labels = {
+  components: {
+    TaskHeader: 'Task', StageBand: 'Stages', NowLine: 'Now', AgentTree: 'Agents', NoteFeed: 'Notes', ObjectMap: 'Map',
+    Timeline: 'Timeline', Metrics: 'Metrics', Offers: 'Offers', RequestBox: 'Message', Script: 'Script',
+  },
+  stage: { planned: 'planned', running: 'running', done: 'done', skipped: 'skipped', failed: 'failed', accepted: 'accepted' },
+  agent: { running: 'running', waiting: 'waiting', done: 'done', failed: 'failed', stopped: 'stopped' },
+  now: { work: 'working', person: 'waiting for you', gap: 'pause' },
+  workSum: 'work',
+  chrome: {
+    session: 'Session', visuals: 'Visuals', presentation: 'Presentation', working: 'Working', levelPresentation: 'view only',
+    levelChoice: 'choices', levelFull: 'full', connected: 'connected', disconnected: 'disconnected',
+  },
+  controls: {
+    accept: 'accept', expand: 'expand', earlierPlan: 'from the earlier plan', fromEvents: 'from events',
+    fromPlanMode: "from the agent's plan", outside: 'outside the map', unmatched: 'no match',
+  },
+  attempt: n => `attempt ${n}`,
+  more: n => `${n} more`,
+  line: { main: 'main', mainWorks: 'main is working', subagents: n => `subagents running: ${n}`, waiting: 'waiting for your answer', idle: 'nobody is working', noteAge: age => `last note ${age} ago` },
+  by: { keeper: 'agent', narrator: 'narrator' },
+  mainAgent: 'main',
+  noTask: 'no task yet',
+  empty: { stages: 'no stages yet', agents: 'no agents yet', notes: 'no notes yet', objects: 'no objects yet', timeline: 'nothing measured yet' },
+  metrics: {
+    time: 'time', work: 'work', tokens: 'tokens', tools: 'tool calls', agents: 'subagents', input: 'input', output: 'output',
+    cacheRead: 'cache read', cacheWrite: 'cache write', perMinute: 'tokens per minute',
+  },
+  format: { second: 's', minute: 'min', hour: 'h', thousand: 'k', million: 'M', decimal: '.', yes: 'yes', no: 'no' },
+}
+
+const UK: Labels = {
+  components: {
+    TaskHeader: 'Завдання', StageBand: 'Етапи', NowLine: 'Зараз', AgentTree: 'Агенти', NoteFeed: 'Нотатки', ObjectMap: 'Карта',
+    Timeline: 'Шкала часу', Metrics: 'Метрики', Offers: 'Пропозиції', RequestBox: 'Повідомлення', Script: 'Скрипт',
+  },
+  stage: { planned: 'заплановано', running: 'виконується', done: 'виконано', skipped: 'пропущено', failed: 'невдало', accepted: 'прийнято' },
+  agent: { running: 'працює', waiting: 'чекає', done: 'завершив', failed: 'збій', stopped: 'зупинено' },
+  now: { work: 'працює', person: 'чекає на вас', gap: 'перерва' },
+  workSum: 'робота',
+  chrome: {
+    session: 'Сесія', visuals: 'Візуалізації', presentation: 'Презентація', working: 'Робочий', levelPresentation: 'лише перегляд',
+    levelChoice: 'вибір', levelFull: 'повний', connected: "з'єднано", disconnected: "немає з'єднання",
+  },
+  controls: {
+    accept: 'прийняти', expand: 'розгорнути', earlierPlan: 'з попереднього плану', fromEvents: 'з подій',
+    fromPlanMode: 'з плану агента', outside: 'поза картою', unmatched: 'без збігу',
+  },
+  attempt: n => `спроба ${n}`,
+  more: n => `ще ${n}`,
+  line: { main: 'головний', mainWorks: 'головний працює', subagents: n => `субагентів працює: ${n}`, waiting: 'чекає на вашу відповідь', idle: 'ніхто не працює', noteAge: age => `остання нотатка ${age} тому` },
+  by: { keeper: 'агент', narrator: 'оповідач' },
+  mainAgent: 'головний',
+  noTask: 'завдання ще не названо',
+  empty: { stages: 'етапів ще немає', agents: 'агентів ще немає', notes: 'нотаток ще немає', objects: "об'єктів ще немає", timeline: 'ще нічого не виміряно' },
+  metrics: {
+    time: 'час', work: 'робота', tokens: 'токени', tools: 'виклики', agents: 'субагенти', input: 'вхід', output: 'вихід',
+    cacheRead: 'читання кешу', cacheWrite: 'запис кешу', perMinute: 'токени за хвилину',
+  },
+  format: { second: 'с', minute: 'хв', hour: 'год', thousand: ' тис.', million: ' млн', decimal: ',', yes: 'так', no: 'ні' },
+}
+
+/** [SP_SESS_01_11] The table of labels, one row per language. */
+export const LABELS: Readonly<Record<Lang, Labels>> = { en: EN, uk: UK }

@@ -153,6 +153,12 @@ export const LAYOUT_ROWS: readonly VocabRow[] = [
   ['Script', 'session', 'name: string, height?: number = 240', 'a section script .session-view/scripts/<name>.js'],
 ]
 
+/**
+ * [SP_SESS_02_12] [SP_SESS_DEC_08] Components of the layout the page draws itself (its controls and section scripts):
+ * the mod's drawing gives them nothing.
+ */
+export const PAGE_PARTS: ReadonlySet<string> = new Set(['Offers', 'RequestBox', 'Script'])
+
 /** [SP_SESS_02_07] The vocabulary of the layout: C_VIS without the forms, with `Page`, `Section` and the class `session`. */
 export const LAYOUT_VOCAB: Vocabulary = makeVocabulary(VOCAB_VERSION, [...V1_ROWS.filter(row => !FORM_COMPONENTS.has(row[0])), ...LAYOUT_ROWS])
 

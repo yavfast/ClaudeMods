@@ -841,16 +841,19 @@ const OVER_BUDGET_HINT = 'split it into an overview and a detail: two show calls
 /** [SP_VIS_02_05] A count of one element, for `this Flow has 1 node`. */
 const ONE: Readonly<Record<BudgetCount, string>> = { nodes: 'node', edges: 'edge', participants: 'participant' }
 
+/** [SP_VIS_02_05] [SP_SESS_02_12] The budget of one component as counted: whether a rule is past, the limits and the counts in budget order. */
+export type BudgetCounts = { over: boolean; limits: string[]; counts: string[] }
+
 /**
  * [SP_VIS_02_05] Complexity budget (C_VIS_DEC_12): the elements of a checked component as drawing gets
  * them — Flow nodes with the implicit ones, without dropped ones and repeats, after `limit-exceeded`;
  * Flow edges after drops; Sequence participants with the implicit ones (a count is named as its
  * component's argument). `maxGrouped` applies when a group with a member is left: drawing leaves out a
- * group with none. Past any rule, one `over-budget` per component naming every rule in budget order;
- * nothing is removed. None in the streaming mode, whose problems are not shown.
+ * group with none. Null: the component has no budget. One source for `show` and the layout's sections
+ * ([SP_SESS_02_12], rule STRUCT-01).
  */
-function budgetCheck(ctx: Ctx, node: TreeNode, spec: ComponentSpec, origin: object): void {
-  if (ctx.streaming || spec.budget.length === 0) return
+export function budgetCounts(node: TreeNode, spec: ComponentSpec): BudgetCounts | null {
+  if (spec.budget.length === 0) return null
   const grouped = listOf(node.args.groups).some(g => listOf((g as TreeNode).args.members).length > 0)
   const limits: string[] = []
   const counts: string[] = []
@@ -863,10 +866,43 @@ function budgetCheck(ctx: Ctx, node: TreeNode, spec: ComponentSpec, origin: obje
     limits.push(withGroups ? `${limit} nodes with groups` : `${limit} ${rule.counts}`)
     counts.push(`${n} ${n === 1 ? ONE[rule.counts] : rule.counts}`)
   }
-  if (!over) return
+  return { over, limits, counts }
+}
+
+/**
+ * [SP_VIS_02_05] Past any rule of the budget, one `over-budget` per component naming every rule in budget
+ * order; nothing is removed. None in the streaming mode, whose problems are not shown.
+ */
+function budgetCheck(ctx: Ctx, node: TreeNode, spec: ComponentSpec, origin: object): void {
+  if (ctx.streaming) return
+  const b = budgetCounts(node, spec)
+  if (!b?.over) return
   // One key per call: copies of a statement cut by MAX_EXPANDED_VALUES count differently, and the first one tells.
   report(ctx, origin, validatorError('over-budget', 'warning', node.statement, spec.name, null,
-    `${limits.join(' and ')} read well; this ${spec.name} has ${counts.join(' and ')}`, OVER_BUDGET_HINT), 'over-budget')
+    `${b.limits.join(' and ')} read well; this ${spec.name} has ${b.counts.join(' and ')}`, OVER_BUDGET_HINT), 'over-budget')
+}
+
+/**
+ * [SP_SESS_02_12] [SP_SESS_02_07] The own checks of every component of an expanded layout section, children before
+ * their owner: shorthands, implicit nodes, repeats, limits, `empty` — as in `show`, now that the data is in place (a
+ * template's edges may name a node no row gave). The budget is counted apart (`budgetCounts`).
+ */
+export function checkExpanded(tree: TreeNode, vocab: Vocabulary): { tree: TreeNode; problems: VisError[] } {
+  const problems: VisError[] = []
+  const ctx: Ctx = {
+    vocab, byName: new Map(), problems, indexes: new WeakMap(), reported: new WeakMap(), origins: new WeakMap(),
+    budget: { left: MAX_EXPANDED_VALUES }, cutValues: false, cutDepth: false, streaming: false, mode: 'show', sessionOn: false, paths: null,
+  }
+  const visit = (value: Value): Value => {
+    if (Array.isArray(value)) return value.map(visit)
+    if (!isNode(value)) return value
+    const args: Record<string, Value> = {}
+    for (const [name, arg] of Object.entries(value.args)) args[name] = visit(arg)
+    const node: TreeNode = { ...value, args }
+    const spec = vocab.byName.get(node.component)
+    return spec ? ownChecks(ctx, node, spec) : node
+  }
+  return { tree: visit(tree) as TreeNode, problems }
 }
 
 /** Tree: past MAX_TREE_ITEMS items the first ones in description order (depth first) stay. */

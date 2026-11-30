@@ -88,7 +88,7 @@
 - [x] [Phase 3 — Карта проєкту й завдання, фокус](./session_view.p03.plan.md#PL_SESS_P3)
 - [x] [Phase 4 — Оповідач](./session_view.p04.plan.md#PL_SESS_P4)
 - [x] [Phase 5 — Мова макета в нотації C_VIS](./session_view.p05.plan.md#PL_SESS_P5)
-- [ ] [Phase 6 — Дані й малювання секцій](./session_view.p06.plan.md#PL_SESS_P6)
+- [x] [Phase 6 — Дані й малювання секцій](./session_view.p06.plan.md#PL_SESS_P6)
 - [ ] [Phase 7 — Макет, знімок, довідка й смужка](./session_view.p07.plan.md#PL_SESS_P7)
 - [ ] [Phase 8 — Сторінка: сервер, два види, хром, скрипти](./session_view.p08.plan.md#PL_SESS_P8)
 - [ ] [Phase 9 — Пропозиції, запити зі сторінки й рівень](./session_view.p09.plan.md#PL_SESS_P9)
@@ -107,7 +107,7 @@
 | [Phase 3 — Карта проєкту й завдання, фокус](./session_view.p03.plan.md#PL_SESS_P3) | 2 | `session_view.p03.plan.md` | DONE |
 | [Phase 4 — Оповідач](./session_view.p04.plan.md#PL_SESS_P4) | 2, 3 | `session_view.p04.plan.md` | DONE |
 | [Phase 5 — Мова макета в нотації C_VIS](./session_view.p05.plan.md#PL_SESS_P5) | 1 | `session_view.p05.plan.md` | DONE |
-| [Phase 6 — Дані й малювання секцій](./session_view.p06.plan.md#PL_SESS_P6) | 2, 3, 5 | `session_view.p06.plan.md` | TODO |
+| [Phase 6 — Дані й малювання секцій](./session_view.p06.plan.md#PL_SESS_P6) | 2, 3, 5 | `session_view.p06.plan.md` | DONE |
 | [Phase 7 — Макет, знімок, довідка й смужка](./session_view.p07.plan.md#PL_SESS_P7) | 6 | `session_view.p07.plan.md` | TODO |
 | [Phase 8 — Сторінка: сервер, два види, хром, скрипти](./session_view.p08.plan.md#PL_SESS_P8) | 7 | `session_view.p08.plan.md` | TODO |
 | [Phase 9 — Пропозиції, запити зі сторінки й рівень](./session_view.p09.plan.md#PL_SESS_P9) | 8 | `session_view.p09.plan.md` | TODO |
@@ -161,3 +161,4 @@
 | 2026-11-30 | Фаза 3 виконана: карти, прив'язки, «без збігу», фокус шляхів і операцій `map`/`focus`, відбір об'єктів сторінки; `grep -roE` і `git ls-files -z` замість текстів специфікації (SP_SESS 01_15 виправлено) |
 | 2026-11-30 | Фаза 4 виконана: оповідач (`hooks/session/narrator.ts`), окремий порт `NarratorPort` на `$` хука `session.start`; рішення агента — у SP_SESS 02_04 (рядок історії реалізації фази 4) |
 | 2026-11-30 | Фаза 5 виконана: мова макета — режим `layout` нотації (шляхи, `_template`, словник макета), каталог ViewData і перевірник шляхів (`session/catalog.ts`), перевірка макета (`session/layout.ts`); `show` з частиною — `layout-only` і підказка про макет; поділ парасольки SP_VIS |
+| 2026-11-30 | Фаза 6 виконана: ViewData і подання для малювальників (`session/viewdata.ts`), підписи мов (`labels.ts`), розгортання й малювання секції (`expand.ts`, `draw/session.ts`), лічба бюджету (`budget.ts`); рішення агента — у SP_SESS page 02_12 «Уточнення реалізації» (фаза 6) |

@@ -52,7 +52,7 @@ const NOTE_VIEW = record('NoteView', {
 })
 
 const STAGE_VIEW = record('StageView', {
-  id: STRING, n: INT, title: STRING, goal: opt(STRING), status: enumOf('planned', 'running', 'done', 'skipped', 'failed'),
+  id: STRING, n: INT, rev: INT, title: STRING, goal: opt(STRING), status: enumOf('planned', 'running', 'done', 'skipped', 'failed'),
   tone: TONE, sign: STRING, attempt: INT, attempts: INT, reason: opt(STRING), accepted: BOOL,
   acceptedBy: opt(enumOf('person', 'script')), acceptable: BOOL, from: enumOf('keeper', 'narrator'), earlierPlan: BOOL,
   time: DURATION, tokens: INT, tokensMain: INT, tokensSub: INT, tools: INT, attemptList: listOf(ATTEMPT_VIEW),
@@ -192,8 +192,11 @@ export function resolvePath(path: PathExpr, scope: PathScope | null): Resolved {
   return { type, nullable }
 }
 
-/** [SP_SESS_02_07] Item 4: a field of `type` in an argument of type `arg`. */
-function compatible(arg: TypeSpec, type: FieldType): boolean {
+/**
+ * [SP_SESS_02_07] Item 4: a field of `type` in an argument of type `arg`. The expansion (`expand.ts`) picks the option
+ * of a union a path fills by the same rule.
+ */
+export function argFits(arg: TypeSpec, type: FieldType): boolean {
   switch (arg.kind) {
     case 'string':
       return type.kind !== 'list' && type.kind !== 'record'
@@ -204,9 +207,9 @@ function compatible(arg: TypeSpec, type: FieldType): boolean {
     case 'enum':
       return type.kind === 'enum' && type.values.every(v => arg.values.includes(v))
     case 'list':
-      return arg.slots !== true && type.kind === 'list' && compatible(arg.item, type.item)
+      return arg.slots !== true && type.kind === 'list' && argFits(arg.item, type.item)
     case 'union':
-      return arg.options.some(option => compatible(option, type))
+      return arg.options.some(option => argFits(option, type))
     case 'data':
       return typeText(type) === arg.type
     default:
@@ -233,7 +236,7 @@ export const CATALOG_PATHS: PathChecker = {
     }
     const resolved = resolvePath(path, scope)
     if ('code' in resolved) return resolved
-    if (compatible(arg, resolved.type)) return null
+    if (argFits(arg, resolved.type)) return null
     return {
       code: 'PATH_TYPE', message: `${pathText(path)} is ${typeText(resolved.type)}; the argument takes ${describeType(arg)}`, hint: null,
     }
