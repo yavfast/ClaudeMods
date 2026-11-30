@@ -7,7 +7,7 @@
 > **Concept:** [C_SESS](./session_view.concept.md) (набір: [ядро](./session_view.core.concept.md), [сторінка й макет](./session_view.page.concept.md), [взаємодія](./session_view.interaction.concept.md))
 > **Depends on:** [SP_VIS](./visual.sp.md) — тека сесії мода ([01_04](./visual.sp.md#SP_VIS_01_04)), помилки ([01_02](./visual.sp.md#SP_VIS_01_02)), нотація й словник ([01_05–01_07](./visual.notation.sp.md#SP_VIS_01_05)), малювання ([02_07](./visual.draw.sp.md#SP_VIS_02_07)), сервер і події сторінки ([02_15](./visual.places.sp.md#SP_VIS_02_15), [01_13](./visual.places.sp.md#SP_VIS_01_13))
 > **Used by:** —
-> **Plan:** — (PL_SESS — наступна фаза задачі)
+> **Plan:** [PL_SESS](./session_view.plan.md)
 > **Criticality:** peripheral — збій забирає сторінку й смужку, розмова й робота агентів від них не залежать; запити зі сторінки ([SP_SESS_02_19](./session_view.interaction.sp.md#SP_SESS_02_19)–[02_21](./session_view.interaction.sp.md#SP_SESS_02_21)) — `supporting`
 > **Children:** [ядро](./session_view.core.sp.md) — стан, інструмент ведучого, вимір, оповідач, нагадування, збереження; [сторінка й макет](./session_view.page.sp.md) — знімок, мова макета, джерела даних, компоненти, карта, смужка, зміни SP_VIS; [взаємодія](./session_view.interaction.sp.md) — рівні, пропозиції, запити зі сторінки, черга й рамка, діалог вибору, позначка «прийнято»
 >
