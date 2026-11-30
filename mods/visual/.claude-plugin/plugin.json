@@ -4,5 +4,13 @@
   "description": "Lets the agent show diagrams, charts, tables and forms in the chat: it describes them in a compact notation, the mod lays them out and draws SVG in a card under the call, a pane and a local page.",
   "author": {
     "name": "Alexandr Yavorsky"
+  },
+  "userConfig": {
+    "sessionView": {
+      "type": "boolean",
+      "title": "Session view",
+      "description": "The session page shows the task's plan, stages, progress, agents and metrics, and takes requests from the page; the agent keeps it with the tool session_view. Off: visualizations only.",
+      "default": false
+    }
   }
 }

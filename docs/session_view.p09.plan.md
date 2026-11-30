@@ -65,7 +65,7 @@ What to do:
   - журнал ≤ `REQUESTS_KEPT`; `RequestView` з підписами мовою сторінки.
 - `hooks/session/frame.ts`: текст рамки 02_21 з `fixed`; рядки JSON у лапках.
 - `hooks/session/port.ts`: `submit(text)` — `$.prompt.submit` без очікування в хуку; `drop` → `release(HOST_REFUSED)`. Подання й таймер ідуть через `$` хука `session.start`.
-- `hooks/places/actions.ts` (`visualCommand`): `/visual level <presentation|choice|full>`, відповідь `visual: session level <level>`, рядок використання; з вимкненою частиною — `visual: session view is off (/config visual.sessionView)`. Рівень і черга — у частині; команда звертається до неї через член порту `PlacesIO.session`.
+- `hooks/places/actions.ts` (`visualCommand`): `/visual level <presentation|choice|full>`, відповідь `visual: session level <level>`, рядок використання; з вимкненою частиною — `visual: session view is off (/config → Session view)`. Рівень і черга — у частині; команда звертається до неї через член порту `PlacesIO.session`.
 - `hooks/session/events.ts`: `sess.request` → `accept()`; `sess.level` — разом із наслідками для черги.
 - `hooks/session/tool.ts`: рядок операції `offer`.
 - `hooks/session/viewdata.ts`: `offers`, `requests` і значення `acceptable` у `StageView` (поле дає фаза 6).

@@ -1,0 +1,321 @@
+// [SP_SESS_01_01] [SP_SESS_01_06] [SP_SESS_01_07] [SP_SESS_01_18] The types of the session view part and the
+// empty forms of its three state files. The shapes of offers, dialogs and maps are here for the state file's
+// sake; the phases that implement them (PL_SESS phases 3, 9, 10) give them their logic.
+
+import { STATE_VERSION } from './constants'
+
+/** Milliseconds since the epoch by the module's clock. */
+export type Time = number
+/** A length of time in milliseconds. */
+export type Duration = number
+/** A target's revision: from the state's `nextRev` counter, only grows within a session. */
+export type Rev = number
+/** The host's `agentId` of a subagent; `main` for the main agent. */
+export type AgentId = string
+/** A stage id from the keeper: `[a-z0-9][a-z0-9-]*`, ≤ 40. */
+export type StageId = string
+/** A stage in a call: a StageId or its number (from 1) in the current plan. */
+export type StageRef = StageId | number
+/** A map object id: `[a-z0-9][a-z0-9.-]*`, ≤ 40. */
+export type ObjectId = string
+/** The host's TurnUsage fields. */
+export type Tokens = { input: number; output: number; cacheRead: number; cacheWrite: number }
+/** Who wrote a record. */
+export type Who = 'keeper' | 'narrator' | 'events' | 'tasklist' | 'agent' | 'person' | `script:${string}`
+/** The session's level: presentation < choice < full. */
+export type Level = 'presentation' | 'choice' | 'full'
+/** The page's mode. */
+export type Mode = 'presentation' | 'working'
+
+/** [SP_SESS_01_06] The task. */
+export type Task = { title: string; goal: string | null; by: 'keeper' | 'narrator'; startedAt: Time }
+
+/** [SP_SESS_04_01] The status of a stage. */
+export type StageStatus = 'planned' | 'running' | 'done' | 'skipped' | 'failed'
+
+/** [SP_SESS_01_06] One attempt of a stage. */
+export type Attempt = {
+  n: number
+  startedAt: Time
+  endedAt: Time | null
+  status: 'running' | 'done' | 'skipped' | 'failed'
+  reason: string | null
+  accepted: { at: Time; by: string; requestId: string } | null
+}
+
+/** [SP_SESS_01_06] A work item of a stage. */
+export type Item = {
+  id: string
+  text: string
+  status: 'open' | 'closed'
+  by: 'keeper' | 'tasklist' | 'agent'
+  key: string | null
+  at: Time
+  closedAt: Time | null
+}
+
+/** [SP_SESS_01_06] A stage of the plan. */
+export type Stage = {
+  id: StageId
+  n: number
+  title: string
+  goal: string | null
+  status: StageStatus
+  attempts: Attempt[]
+  rev: Rev
+  earlierPlan: boolean
+  items: Item[]
+  by: 'keeper' | 'narrator'
+}
+
+/** [SP_SESS_01_06] The current plan. */
+export type Plan = { rev: Rev; source: 'keeper' | 'events' | 'planmode'; stages: Stage[]; replacedAt: Time | null }
+
+/** [SP_SESS_01_06] A progress note. */
+export type Note = {
+  id: string
+  stageId: StageId | null
+  attempt: number | null
+  text: string
+  by: 'keeper' | 'narrator'
+  at: Time
+  retold: string | null
+  retoldAt: Time | null
+}
+
+/** [SP_SESS_01_17] An offer of the keeper (PL_SESS phase 9). */
+export type Offer = {
+  id: string
+  question: string
+  options: { label: string; about: string | null; object: ObjectId | null }[]
+  status: 'open' | 'answered' | 'closed'
+  rev: Rev
+  openedAt: Time
+  closedAt: Time | null
+  answer: { option: number; requestId: string } | null
+}
+
+/** [SP_SESS_01_17] A choice dialog on the page (PL_SESS phase 10). */
+export type Dialog = {
+  id: string
+  toolUseId: string
+  questions: { question: string; header: string | null; options: { label: string; description: string | null }[]; multiSelect: boolean }[]
+  status: 'open' | 'page' | 'chat' | 'closed'
+  answerable: boolean
+  rev: Rev
+  openedAt: Time
+  closedAt: Time | null
+}
+
+/** [SP_SESS_01_15] A map object (PL_SESS phase 3). */
+export type MapObject = {
+  id: ObjectId
+  name: string
+  kind: 'component' | 'module' | 'document' | 'entity' | 'system' | 'other'
+  about?: string
+  bind?: string[]
+}
+
+/** [SP_SESS_01_15] A map link. */
+export type MapLink = { from: ObjectId; to: ObjectId; kind: 'dependsOn' | 'uses' | 'creates' | 'refines' | 'partOf' }
+
+/** [SP_SESS_01_15] A map: the project's file or the task map of the state. */
+export type MapData = { version?: number; objects: MapObject[]; links: MapLink[] }
+
+/** [SP_SESS_01_06] The narrator's input that survives a reload (PL_SESS phase 4). */
+export type Narration = {
+  firstPrompt: string | null
+  events: { at: Time; text: string }[]
+  groups: Record<string, string>
+  unanswered: { plan: boolean; notes: string[]; groups: string[] }
+}
+
+/** [SP_SESS_01_06] The keeper's account for reminders. */
+export type KeeperLog = { lastCallAt: Time | null; calls: number; lastRemindAt: Time | null }
+
+/** [SP_SESS_01_06] `sess/view.json`. */
+export type ViewState = {
+  version: number
+  task: Task | null
+  plan: Plan | null
+  notes: Note[]
+  offers: Offer[]
+  dialogs: Dialog[]
+  taskMap: MapData
+  planDraft: { text: string; at: Time } | null
+  narration: Narration
+  level: Level
+  mode: Mode
+  keeper: KeeperLog
+  budgetWarned: string[]
+  sectionWarned: string[]
+  nextRev: number
+  nextSeq: number
+}
+
+/** [SP_SESS_01_07] A node of the agent tree (PL_SESS phase 2). */
+export type AgentNode = {
+  id: AgentId
+  parent: AgentId | null
+  type: string
+  description: string
+  background: boolean | null
+  status: 'running' | 'waiting' | 'done' | 'failed' | 'stopped'
+  startedAt: Time
+  endedAt: Time | null
+  stageId: StageId | null
+  attempt: number | null
+  turns: number
+  time: Duration
+  usage: Tokens
+  tools: number
+  toolKinds: Record<string, number>
+  color: number
+}
+
+/** [SP_SESS_01_07] The metrics of one attempt of a stage; key `""` — outside stages. */
+export type AttemptMetric = {
+  n: number
+  time: Duration
+  mainUsage: Tokens
+  subUsage: Tokens
+  mainTime: Duration
+  subTime: Duration
+  tools: number
+}
+
+/** [SP_SESS_01_07] Focus on an object (PL_SESS phase 3). */
+export type ObjectFocus = {
+  reads: number
+  changes: number
+  creates: number
+  named: number
+  lastAt: Time
+  lastAgent: AgentId
+  lastStage: StageId | null
+  agents: AgentId[]
+  stages: StageId[]
+}
+
+/** [SP_SESS_01_07] A focus mark in the log. */
+export type FocusMark = {
+  at: Time
+  agent: AgentId
+  objectId: ObjectId | null
+  path: string | null
+  kind: 'read' | 'change' | 'create' | 'named'
+  stageId: StageId | null
+}
+
+/** [SP_SESS_01_07] `sess/measure.json`. */
+export type MeasureState = {
+  version: number
+  startedAt: Time | null
+  savedAt: Time
+  agents: AgentNode[]
+  stages: Record<string, AttemptMetric[]>
+  minutes: { at: Time; tokens: number; tools: number }[]
+  activity: { kind: 'work' | 'person' | 'gap'; from: Time; to: Time | null }[]
+  focus: Record<ObjectId, ObjectFocus>
+  outside: Record<string, { reads: number; changes: number; lastAt: Time }>
+  recent: FocusMark[]
+  mainTools: number
+}
+
+/** [SP_SESS_01_18] Values the mod fixed at the moment of a page action (PL_SESS phase 9). */
+export type FixedData = {
+  question?: string
+  chosen?: string[]
+  answers?: Record<string, string>
+  about?: string
+  stage?: { id: StageId; n: number; title: string; attempt: number }
+  object?: { name: string; bind: string }
+  text?: string
+}
+
+/** [SP_SESS_01_18] A request from the page (PL_SESS phase 9). */
+export type PageRequest = {
+  id: string
+  cid: string
+  kind: 'choice' | 'dialog' | 'accept' | 'message'
+  level: Level
+  source: { by: 'mod' } | { by: 'script'; name: string }
+  target: { kind: 'offer' | 'dialog' | 'stage' | 'object'; id: string; rev: number } | null
+  fixed: FixedData
+  state: 'sent' | 'queued' | 'taken' | 'done' | 'dialog' | 'rejected'
+  reason: string | null
+  at: Time
+  submittedAt: Time | null
+  takenAt: Time | null
+  doneAt: Time | null
+  turnId: string | null
+  turnsSeen: number
+}
+
+/** [SP_SESS_01_18] `sess/requests.json`. */
+export type RequestLog = {
+  version: number
+  requests: PageRequest[]
+  held: string[]
+  batch: { ids: string[]; at: Time } | null
+}
+
+/** The three state files of a session, as the part holds them in memory. */
+export type SessionState = { view: ViewState; measure: MeasureState; requests: RequestLog }
+
+/** The names of the three state files. */
+export type StateFile = keyof SessionState
+
+/** [SP_SESS_01_06] The empty view state: no task, no plan, level `choice` ([SP_SESS_DEC_14]), mode `working`. */
+export function emptyView(): ViewState {
+  return {
+    version: STATE_VERSION,
+    task: null,
+    plan: null,
+    notes: [],
+    offers: [],
+    dialogs: [],
+    taskMap: { objects: [], links: [] },
+    planDraft: null,
+    narration: { firstPrompt: null, events: [], groups: {}, unanswered: { plan: false, notes: [], groups: [] } },
+    level: 'choice',
+    mode: 'working',
+    keeper: { lastCallAt: null, calls: 0, lastRemindAt: null },
+    budgetWarned: [],
+    sectionWarned: [],
+    nextRev: 1,
+    nextSeq: 1,
+  }
+}
+
+/** [SP_SESS_01_07] The empty measurement: nothing measured yet (`savedAt` 0 marks no gap on load). */
+export function emptyMeasure(): MeasureState {
+  return {
+    version: STATE_VERSION,
+    startedAt: null,
+    savedAt: 0,
+    agents: [],
+    stages: {},
+    minutes: [],
+    activity: [],
+    focus: {},
+    outside: {},
+    recent: [],
+    mainTools: 0,
+  }
+}
+
+/** [SP_SESS_01_18] The empty request log. */
+export function emptyRequests(): RequestLog {
+  return { version: STATE_VERSION, requests: [], held: [], batch: null }
+}
+
+/** The empty state of a session. */
+export function emptyState(): SessionState {
+  return { view: emptyView(), measure: emptyMeasure(), requests: emptyRequests() }
+}
+
+/** [SP_SESS_01_07] Zero tokens. */
+export function noTokens(): Tokens {
+  return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+}

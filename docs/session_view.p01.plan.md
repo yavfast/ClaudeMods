@@ -5,7 +5,7 @@
 > **Updated:** 2026-11-30
 > **Umbrella:** [PL_SESS](./session_view.plan.md)
 
-### Phase 1 — Каркас частини, стан та інструмент ведучого (`hooks/session/`) [TODO]  {#PL_SESS_P1}
+### Phase 1 — Каркас частини, стан та інструмент ведучого (`hooks/session/`) [DONE]  {#PL_SESS_P1}
 
 **Depends on:** [PL_VIS](./visual.plan.md) — мод `visual`, фази 1–13
 **Implements:** [SP_SESS_01_01](./session_view.sp.md#SP_SESS_01_01), [01_02](./session_view.sp.md#SP_SESS_01_02) (`sess/view.json`; читання трьох файлів стану), [01_03](./session_view.sp.md#SP_SESS_01_03) (default — за [DEC_01](./session_view.plan.md#PL_SESS_DEC_01)), [01_05](./session_view.sp.md#SP_SESS_01_05), [01_06](./session_view.core.sp.md#SP_SESS_01_06), [01_09](./session_view.core.sp.md#SP_SESS_01_09), [02_01](./session_view.core.sp.md#SP_SESS_02_01) (інструмент, таблиця операцій, `TOOL_TEXT_SESS` з рядками операцій цієї фази), [02_02](./session_view.core.sp.md#SP_SESS_02_02) (`plan`, `stage`, `item`, `note`), [02_06](./session_view.core.sp.md#SP_SESS_02_06) (ланцюг змін, черги запису, читання, `.bad`, зміна сесії), [03_01](./session_view.sp.md#SP_SESS_03_01) (хто пише `sess/`), [03_02](./session_view.sp.md#SP_SESS_03_02) (версія файлів стану), [03_03](./session_view.core.sp.md#SP_SESS_03_03), [04_01](./session_view.core.sp.md#SP_SESS_04_01), [DEC_04](./session_view.core.sp.md#SP_SESS_DEC_04), [DEC_14](./session_view.interaction.sp.md#SP_SESS_DEC_14) (рівень `choice` нового стану), [02_03](./session_view.core.sp.md#SP_SESS_02_03) («Прогрес»: розрахунок; поле ViewData — фаза 6)
@@ -13,7 +13,7 @@
 - [SP_SESS_05_01](./session_view.core.sp.md#SP_SESS_05_01): рядки «02_02 plan» (новий план, заміна зі збереженням, план без етапу, що виконується, повтор), «04_01» (`start`, коли інший виконується; `done` з `then`; `then` не можна; повернення; повернення без причини), «02_06 пошкоджений файл».
 - [SP_SESS_05_02](./session_view.sp.md#SP_SESS_05_02): «Етап, що виконується, щонайбільше один»; «Вимкнена частина нічого не реєструє й не пише» (реєстрація з `sessionView: false`).
 - Поза специфікацією: `claude plugin validate mods/visual` з полем `userConfig`.
-- Поза специфікацією: жива проба — у новому процесі значення `sessionView` доходить до `register(on, options)`, `/config` має рядок `visual.sessionView`, виклик `op plan` пише `sess/view.json`.
+- Поза специфікацією: жива проба — у новому процесі значення `sessionView` доходить до `register(on, options)`, `/config` має рядок «Session view · visual», виклик `op plan` пише `sess/view.json`.
 - Поза специфікацією: опис інструмента ≤ 3500 символів, рядки операцій — з таблиці операцій.
 - Поза специфікацією: виклик з відповіддю `unchanged` оновлює `keeper.lastCallAt` і `keeper.calls`, відмова — ні.
 - Поза специфікацією: рядки SP_VIS §05_01–05_04 лишаються зеленими.
@@ -46,12 +46,12 @@ What to do:
 - `hooks/session/tool.ts`: метадані `SESSION_TOOL` (назва `session_view`, опис і схема з таблиці операцій). Ядро `hooks/tools.ts` їх не імпортує: `session/` — шар над ядром, `SESSION_TOOL` бере `register.tsx`.
 - `hooks/register.tsx`:
   - `register(on, options)` читає `options.sessionView`;
-  - `true` → `$.tool.register(SESSION_TOOL)` гілкою в наявному хуку `session.start` (друга реєстрація події без матчера в модулі заборонена) і новий хук `tool.run` на `mcp__visual__session_view`;
+  - `true` → `$.tool.register(SESSION_TOOL)` гілкою в наявному хуку `session.start` (друга реєстрація події без матчера в модулі заборонена) і новий хук `tool.call` на `mcp__visual__session_view`: відповідь раніше за перевірку дозволів, як у `show`, бо інструмент пише лише в теку сесії мода; відмова — `{ deny }` (рішення агента під час реалізації: `tool.run` питав би людину дозволу на кожен виклик ведучого в режимі `default`);
   - `false` → частина нічого не реєструє.
 - Тести:
   - `tests/session.keeper.test.ts` — рядки Verify;
   - `tests/session.state.test.ts` — пошкоджений файл; дві зміни поспіль бачать одна одну;
-  - реєстрація з `sessionView: false` і `true` — у `tests/tools.test.ts`.
+  - реєстрація з `sessionView: false`, `true` і без опцій — тимчасова перевірка через тестовий кіт (`test(name, { options }, …)`): це прив'язка без причини лишати тест назавжди (Test Economy).
 - Жива проба. Новий процес `claude -p` з частиною, увімкненою лише для нього; перевірити, що щоденні сесії не зачеплено. Перевірки:
   - рядок `/config`;
   - виклик `op plan`;
@@ -83,3 +83,4 @@ Risks:
 | Date | Change |
 |------|--------|
 | 2026-11-30 | Створено: фаза 1 плану PL_SESS |
+| 2026-11-30 | Виконано: код `hooks/session/`, `userConfig.sessionView`, тести `session.keeper` і `session.state`, жива проба (`.dev_flow/cache/live-test/sess-p1/`); хук `tool.call` замість `tool.run`, реєстрація — тимчасовою перевіркою; рецензія: виклик субагента — `NOT_KEEPER`, гілку плану оповідача перенесено у фазу 4 |

@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksApi
 domain: claude-code
 topics: [hooks, validator, fs, process.run, tool.list, tool.register, tool.call, env, reload, skills, install, marketplace, permissions, classic-hooks, sec-default, managed-settings, model.fork, model.complete, model.classify, agent.spawn, live-test, dev-mods, turn.step, AskUserQuestion, agent.report, session.send, agent.register, hook-budget]
 source: implementation
-updated: 2026-11-26
+updated: 2026-11-30
 kind: procedural
 promotion: candidate
 written_against: Claude Code 2.1.296
@@ -107,6 +107,9 @@ state: stale
 
 <a id="p126"></a>
 126. **`turn.complete.usage` головного агента — лише його власні запити; субагента переднього плану після його ходу немає в `$.agent.list()`** (CLI 2.1.332, `claude -p` stream-json, проба специфікації SP_SESS 2026-11-30; `.dev_flow/cache/live-test/sess-spec-probe/out/r1`, `r2`). Хід із субагентом переднього плану: `cache_read` субагента 519264, головного — 498709, а не сума. Ключі запису `$.agent.list()`: `id, type, status, kind, taskStatus, label, startTime, model, cwd, contextWindowSize, tokenCount, tokenSamples, lastRequest{at,model,effort,cacheTtl}, cost{usd}, hasRow`; поля `usage` під час роботи агента немає, а після завершення запис несе `usage: TurnUsage[]` (r1, записи `agent.list@main-complete` з 34-го рядка; типи — `AgentInfo.usage?`); `tokenCount` — поточний розмір контексту агента (74733 під час роботи, 87550 після), а не витрата. Субагента переднього плану в списку немає (`[]` на кінці його ходу й на кінці ходу головного; під час його ходу список не знімали), фоновий — є (`running` → `completed`). Стани списку (`AgentStatus`): `pending | running | waiting | idle | completed | failed | killed`. `$.session.usage()` — `{ startedAt, context{tokens,window,percent}, rateLimits, cost{usd} }`: `context.tokens` — лише головний контекст, `cost.usd` — уся сесія разом із субагентами. Наслідок: метрики субагента — з його подій; підсумок — сума без віднімання.
+
+<a id="p129"></a>
+129. **`userConfig` мода з маркетплейсу-теки: значення на один процес — `--settings`; рядок `/config` — `<title> · <плагін>`; `{ deny }` власного MCP-інструмента модель читає як `<tool_use_error>`** (CLI 2.1.332, `claude -p` stream-json і термінал під `screen`, фаза 1 PL_SESS; драйвери — git-ignored `.dev_flow/cache/live-test/sess-p1/`). Поле `userConfig` маніфесту (`{ "type": "boolean", "title", "description", "default" }`) доходить до `register(on, options)` з типовим значенням, поки в налаштуваннях нічого немає. `claude -p … --settings '{"pluginConfigs":{"visual@claudemods":{"options":{"sessionView":true}}}}'` дає значення лише цьому процесу: щоденні сесії лишаються на типовому. `/config` показує поле рядком `Session view · visual   off`: `title` поля, потім ім'я плагіна; пошук `⌕` фільтрує за назвою. Хук `tool.call` на власний MCP-інструмент плагіна відповідає раніше за перевірку дозволів, тож у `-p` інструмент працює без `--allowedTools`. Відповідь хука `{ deny: text }` модель отримує як результат з `is_error: true` і текстом `<tool_use_error>text</tool_use_error>`. У тестовому кіті (`claude plugin test`) кожен виклик `$`, який плагін робить у `session.start` (`$.tool.register`, `$.command.register`, `$.ui.log`), потребує підставного хука тесту, що відповідає `{ value: … }`. Інакше хук пропускається, а перший відхилений виклик обриває решту реєстрацій у тому самому `try`. Самій події `session.start` потрібна відповідь знизу (`{ cwd }`). Хук тесту `on('tool.register', …)` бачить кожну реєстрацію інструмента плагіном.
 
 ## Structural events
 

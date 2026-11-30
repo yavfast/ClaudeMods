@@ -32,6 +32,9 @@ categories:
       - name: STRUCT-04
         severity: should
         summary: Give the handoff seed every input and output a change adds to the apply
+      - name: STRUCT-05
+        severity: should
+        summary: Let a tool that keeps the main conversation's state refuse a subagent's call
   - category: error-handling
     file: errors.md
     summary: How background hook work records the failures it swallows.

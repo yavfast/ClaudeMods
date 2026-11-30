@@ -1,7 +1,7 @@
 # Implementation Plan: Представлення сесії  {#PL_SESS}
 
 > **Code:** PL_SESS
-> **Status:** draft
+> **Status:** in-progress
 > **Created:** 2026-11-30
 > **Updated:** 2026-11-30
 >
@@ -46,7 +46,7 @@
 | Мова й середовище | TypeScript, function hooks хоста Claude Code ≥ 2.1.331, як PL_VIS; модулі ES, без Node і DOM | стандарт проєкту; факти хоста [SP_SESS_01_04](./session_view.sp.md#SP_SESS_01_04) — з 2.1.331–2.1.332 |
 | Розкладка коду | чисті модулі в новій теці `hooks/session/` за портом `SessionIO` (`hooks/session/port.ts`). Малювальники компонентів класу `session` — `hooks/draw/session.ts`. Мова макета — у модулях `hooks/notation/`. `register.tsx` лише прив'язує | правило STRUCT-02; шари [`_framework.md`](./_framework.md#мод-visual). `session/` — новий шар над ядром: імпортує основу, нотацію, малювання й ядро, але жодного значення з `places/`. Нотація й малювання не імпортують значень із `session/`: перевірник шляхів, дані й підписи приходять параметрами (`ValidateOptions.paths`, `DrawCtx.view` = `{ data, labels }`). Місця (`places/`) звертаються до частини лише через члени порту `PlacesIO`, які прив'язує `register.tsx`. `SESSION_TOOL` бере `register.tsx` із `session/tool.ts`, а не ядро `hooks/tools.ts`. Записувач `PageSnapshot` переходить з `places/page.ts` у модуль ядра `hooks/snapshotfile.ts`, яким користуються обидва (фаза 7) |
 | Порт `SessionIO` | файли теки сесії й `.session-view/`, процеси (`grep`, `git`, `realpath`), годинник і таймер, `$.model.complete`, `$.prompt.submit`, `$.agent.list()`, журнал налагодження, стан сервера сторінки й кількість підключень `clients()`. Лічильник підключень живе в пам'яті модуля з фази 2; до фази 8, що живить його рядками `CLIENTS`, він 0, тож нагадування й оповідач у живих сесіях мовчать. Таймери, оповідач і подання запитів ідуть через `$` хука `session.start` | `$` хука, що запланував дію, може згаснути раніше за неї ([пункт 121](../.dev_flow/skills/claude-code/plugin-hooks-ui.md#p121)); так само тримається цикл сервера в PL_VIS |
-| Хуки частини | `session.start`, `turn.start`, `turn.complete` і `turn.step` — гілки частини в наявних хуках `register.tsx` без матчера. Нові хуки: `agent.spawn`, `agent.report`, `tool.call` без матчера (наявний має матчер `mcp__visual__show`; реєструється раніше за нього, бо хук `show` відповідає без `next`), `tool.call` на `AskUserQuestion` (фаза 10), `tool.run` на `mcp__visual__session_view`, `ui.render` на `AbovePrompt` | модуль може зареєструвати подію без матчера лише раз; друга реєстрація — відмова валідатора чи завантаження, і впав би весь мод разом із `show` і `export` (`CLAUDE.md`, «Host behavior you must know») |
+| Хуки частини | `session.start`, `turn.start`, `turn.complete` і `turn.step` — гілки частини в наявних хуках `register.tsx` без матчера. Нові хуки: `agent.spawn`, `agent.report`, `tool.call` без матчера (наявний має матчер `mcp__visual__show`; реєструється раніше за нього, бо хук `show` відповідає без `next`), `tool.call` на `AskUserQuestion` (фаза 10), `tool.call` на `mcp__visual__session_view` (відповідає сам, без `next`, раніше за перевірку дозволів, як `show`: інструмент пише лише в теку сесії мода; вимір і нагадування цей інструмент і так не беруть, тож порядок щодо хука без матчера йому байдужий), `ui.render` на `AbovePrompt` | модуль може зареєструвати подію без матчера лише раз; друга реєстрація — відмова валідатора чи завантаження, і впав би весь мод разом із `show` і `export` (`CLAUDE.md`, «Host behavior you must know») |
 | Перемикач частини | `userConfig.sessionView` (boolean) у `.claude-plugin/plugin.json`; значення — з `register(on, options)`; default `false` у фазах 1–7, `true` з фази 8 | [DEC_01](#PL_SESS_DEC_01); тип хоста `PluginOptions` (2.1.331): значення полів `userConfig` маніфесту з типовими |
 | Сховище | `sess/view.json`, `sess/measure.json`, `sess/requests.json`, `page/session.json` пишуться помічниками теки сесії `hooks/store.ts`, як `vis/`: права 700, атомарний запис, `.bad`, запис понад `FS_WRITE_MAX` через `sh`. Зміни — один послідовний ланцюг на сесію, запис — черга на файл | [SP_SESS_02_06](./session_view.core.sp.md#SP_SESS_02_06); правила CONC-01, CONC-02 |
 | Оповідач | `$.model.complete` з моделлю `sonnet`; тайм-аут `NARRATOR_TIMEOUT_MS` через `AbortSignal` | [SP_SESS_02_04](./session_view.core.sp.md#SP_SESS_02_04) |
@@ -83,7 +83,7 @@
 
 ## Progress
 
-- [ ] [Phase 1 — Каркас частини, стан та інструмент ведучого](./session_view.p01.plan.md#PL_SESS_P1)
+- [x] [Phase 1 — Каркас частини, стан та інструмент ведучого](./session_view.p01.plan.md#PL_SESS_P1)
 - [ ] [Phase 2 — Вимір і нагадування ведучому](./session_view.p02.plan.md#PL_SESS_P2)
 - [ ] [Phase 3 — Карта проєкту й завдання, фокус](./session_view.p03.plan.md#PL_SESS_P3)
 - [ ] [Phase 4 — Оповідач](./session_view.p04.plan.md#PL_SESS_P4)
@@ -102,7 +102,7 @@
 
 | Фаза | Залежить від | Файл | Status |
 |------|--------------|------|--------|
-| [Phase 1 — Каркас частини, стан та інструмент ведучого](./session_view.p01.plan.md#PL_SESS_P1) | PL_VIS | `session_view.p01.plan.md` | TODO |
+| [Phase 1 — Каркас частини, стан та інструмент ведучого](./session_view.p01.plan.md#PL_SESS_P1) | PL_VIS | `session_view.p01.plan.md` | DONE |
 | [Phase 2 — Вимір і нагадування ведучому](./session_view.p02.plan.md#PL_SESS_P2) | 1 | `session_view.p02.plan.md` | TODO |
 | [Phase 3 — Карта проєкту й завдання, фокус](./session_view.p03.plan.md#PL_SESS_P3) | 2 | `session_view.p03.plan.md` | TODO |
 | [Phase 4 — Оповідач](./session_view.p04.plan.md#PL_SESS_P4) | 2, 3 | `session_view.p04.plan.md` | TODO |
@@ -156,3 +156,4 @@
 | Date | Change |
 |------|--------|
 | 2026-11-30 | Initial version: 11 фаз за набором SP_SESS, DEC_01 розробника (увімкнення частини під час побудови), беклог із тригерами специфікації |
+| 2026-11-30 | Фаза 1 виконана; «Хуки частини»: `session_view` відповідає хук `tool.call` (раніше за перевірку дозволів, як `show`) |

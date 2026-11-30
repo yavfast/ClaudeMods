@@ -1,0 +1,119 @@
+// [SP_SESS_01_05] The constants of the session view part: one home for each (rule STRUCT-01). The starting
+// numbers of time thresholds are confirmed or changed by the live run of the plan (PL_SESS phase 11).
+
+import { FORM_VALUE_MAX, MAX_SOURCE_CHARS } from '../constants'
+
+/** [SP_SESS_03_02] Version of the vocabulary of presentation components and the source catalog. */
+export const SESSION_VOCAB_VERSION = '1'
+/** [SP_SESS_03_02] Version of the state files `sess/view.json`, `sess/measure.json`, `sess/requests.json`. */
+export const STATE_VERSION = 1
+
+/** Least gap between writes of `page/session.json`, ms. */
+export const SNAPSHOT_MIN_MS = 500
+/** Least gap between writes of `measure.json`, ms. */
+export const MEASURE_SAVE_MS = 2_000
+/** How often the mod checks the change times of `.session-view/`, ms. */
+export const LAYOUT_POLL_MS = 2_000
+/** A gap without measurement shorter than this is not marked, ms. */
+export const GAP_MIN_MS = 60_000
+/** Age of the keeper's last call from which the mod reminds it, ms. */
+export const KEEPER_STALE_MS = 600_000
+/** Least gap between reminders, ms. */
+export const REMIND_EVERY_MS = 900_000
+/** Least gap between narrator calls, ms. */
+export const NARRATOR_MIN_MS = 20_000
+/** How long the mod waits for the narrator's answer, ms. */
+export const NARRATOR_TIMEOUT_MS = 30_000
+/** Notes in one narrator call. */
+export const NARRATOR_BATCH = 20
+/** Characters of one note's retelling. */
+export const RETELL_MAX = 400
+/** Main-agent tool calls after which the narrator makes a plan from events. */
+export const EVENTS_PLAN_AFTER = 3
+/** «Being worked on now»: age of an object's last mark in the active stage, ms. */
+export const FOCUS_HOT_MS = 180_000
+/** Marks kept in the log for the time scale. */
+export const FOCUS_RECENT = 500
+/** Paths in the group «outside the map». */
+export const OUTSIDE_PATHS = 200
+/** Stages in the band before it collapses. */
+export const STAGE_BAND_MAX = 7
+/** Stages in a plan. */
+export const MAX_STAGES = 40
+/** Items in one stage. */
+export const MAX_ITEMS = 50
+/** Notes in the state; the oldest go first. */
+export const MAX_NOTES = 500
+/** Title of a task, a stage, an item, characters. */
+export const TITLE_MAX = 120
+/** Goal of a task and a stage, characters. */
+export const GOAL_MAX = 300
+/** A note, a return's reason, characters. */
+export const NOTE_MAX = 300
+/** Objects in the project map file. */
+export const MAX_MAP_OBJECTS = 1_000
+/** Links in the project map file. */
+export const MAX_MAP_LINKS = 2_000
+/** Objects of the task map. */
+export const MAX_TASK_OBJECTS = 100
+/** Links of the task map. */
+export const MAX_TASK_LINKS = 200
+/** Bytes of the project map file. */
+export const MAP_FILE_MAX = 1_048_576
+/** Files in the git listing for the mark «no match». */
+export const MAP_FILES_MAX = 50_000
+/** Open offers. */
+export const MAX_OPEN_OFFERS = 5
+/** An offer's question, characters. */
+export const QUESTION_MAX = 300
+/** An option's label, characters. */
+export const OPTION_MAX = 120
+/** The free text of a request, characters (= FORM_VALUE_MAX of SP_VIS). */
+export const FREE_TEXT_MAX = FORM_VALUE_MAX
+/** Requests in the mod's queue. */
+export const MAX_HELD_REQUESTS = 10
+/** Requests in the log; the oldest finished go first. */
+export const REQUESTS_KEPT = 100
+/** Requests in the page snapshot. */
+export const REQUESTS_SHOWN = 20
+/** Main-agent turns after which a submitted, untaken request counts as lost. */
+export const REQUEST_STALE_TURNS = 3
+/** How long the mod waits for a turn after an idle submit before the request counts as lost, ms. */
+export const REQUEST_START_MS = 30_000
+/** Closed offers and dialogs kept in the state. */
+export const CLOSED_KEPT = 20
+/** Characters of a request's `cid`. */
+export const CID_MAX = 40
+/** Characters of `message`, `hint` and a refusal's reason. */
+export const MESSAGE_MAX = 200
+/** An option's and a map object's explanation, characters. */
+export const ABOUT_MAX = 200
+/** A subagent's task description, characters. */
+export const DESCRIPTION_MAX = 200
+/** Characters of the plan-mode plan draft. */
+export const PLAN_DRAFT_MAX = 8_000
+/** Characters of the first turn for the narrator. */
+export const FIRST_PROMPT_MAX = 1_000
+/** Narrator events between calls. */
+export const NARRATOR_EVENTS = 40
+/** Narrator notes per call. */
+export const NARRATOR_NOTES = 3
+/** Minute buckets of metrics. */
+export const MINUTES_KEPT = 720
+/** Activity intervals. */
+export const ACTIVITY_KEPT = 2_000
+/** Characters of the layout file (= MAX_SOURCE_CHARS of SP_VIS). */
+export const LAYOUT_MAX_CHARS = MAX_SOURCE_CHARS
+/** Sections in a layout. */
+export const MAX_SECTIONS = 16
+/** Width of the page grid in SVG units, from which the mod computes a section's width. */
+export const PAGE_WIDTH = 1_200
+/** Characters of one section script. */
+export const SCRIPT_MAX_CHARS = 60_000
+/** Scripts in a layout. */
+export const MAX_SCRIPTS = 8
+/** Characters of a «Help» answer. */
+export const HELP_MAX_CHARS = 20_000
+/** Characters of the strip. */
+export const STRIP_MAX = 120
+

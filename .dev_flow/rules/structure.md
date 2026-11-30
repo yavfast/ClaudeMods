@@ -100,3 +100,27 @@ const done = edits.filter(...).map(e => (applied.kept.has(e) ? { ...e, kept: app
 ```
 
 **Provenance:** [context_folds.plan.md](../../docs/context_folds.plan.md) (PL_FOLD_P3), [SP_FOLD_02_04](../../docs/context_folds.sp.md#SP_FOLD_02_04) note (g); [task_C_FOLD](../tasks/task_C_FOLD.md) (claude-session-90e21609), 2026-11-14.
+
+## STRUCT-05 — Let a tool that keeps the main conversation's state refuse a subagent's call (should)  {#STRUCT-05}
+
+**Applies to:** `mods/*/hooks/**` — a plugin tool (`$.tool.register`) whose call changes state of the main conversation or the session: its context, its plan, its view.
+
+A plugin's MCP tool is offered to subagents too, and its description invites any agent to call it. When the tool's state belongs to the main agent, the hook that answers it refuses a call whose event carries `agentId` (a subagent's) with `{ deny }` and its own code, before any change.
+
+### Why
+context-editor refuses a subagent's `context_*` calls (`register.ts`, «a subagent's context cannot be edited»); the first version of `session_view` (PL_SESS phase 1) took a subagent's `op plan` as the keeper's, so a general-purpose subagent following the tool's description could replace the main agent's plan (review of phase 1, S1; [C_SESS_DEC_02](../../docs/session_view.core.concept.md#C_SESS_DEC_02): the main agent is the keeper).
+
+### Examples
+
+**Correct:**
+```ts
+// mods/visual/hooks/session/tool.ts — runOp
+if (typeof input.agentId === 'string') return refusedAnswer('NOT_KEEPER', 'only the main agent keeps the session view')
+```
+
+**Incorrect:**
+```ts
+on('tool.call', { tool: 'mcp__visual__session_view' }, async ($, e, next) => ({ result: await apply(e) }))   // a subagent's call changes the main plan
+```
+
+**Provenance:** [session_view.p01.plan.md](../../docs/session_view.p01.plan.md) (PL_SESS_P1), [SP_SESS_02_01](../../docs/session_view.core.sp.md#SP_SESS_02_01) and code `NOT_KEEPER` of [SP_SESS_01_09](../../docs/session_view.core.sp.md#SP_SESS_01_09); [task_20261125_093011_session-view](../tasks/task_20261125_093011_session-view.md) block «implement — PL_SESS фаза 1» (claude-session-9e215f88), 2026-11-30; earlier the same guard in context-editor `register.ts` (`context_*`, `context_helper`).

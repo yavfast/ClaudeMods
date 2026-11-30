@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261125_093011_session-view`
 > **Created:** 2026-11-25 09:30
-> **Last updated:** 2026-11-30 13:57
+> **Last updated:** 2026-11-30 14:45
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`, `claude-session-353a45a5`, `claude-session-9e215f88`
 > **Autonomy:** `checkpoints`
@@ -11,9 +11,9 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `plan` — представлення сесії, `docs/session_view.plan.md` (набір PL_SESS: парасолька й 11 фаз) |
-| **Pipeline phase** | `plan` |
-| **Role style** | `deliberate` |
+| **Document** | `implement` — фаза 1 PL_SESS, `docs/session_view.p01.plan.md` (каркас частини, стан та інструмент ведучого) |
+| **Pipeline phase** | `implement` |
+| **Role style** | `formal` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
 | **Traceable ID** | `PL_SESS` (специфікація `SP_SESS`, концепт `C_SESS`) |
 
@@ -185,6 +185,35 @@
 - 2026-11-30 13:28 Рецензія плану раунд 2 — FAIL (0 must, 3 should, 5 prefer): два виправлення раунду 1 принесли нові вади (момент перевірки оповідача суперечив SP_SESS_02_04; форматування значень лишилось за шаром малювання). Виправлено 16 правками. Відкрите питання для фази 2: порядок хука без матчера й хука `show` в одному модулі не перевірено (ні навичка, ні типи 2.1.331 не кажуть) — Verify фази 2 і запасний шлях у її ризиках.
 - 2026-11-30 13:57 Design sign-off і коміт плану: розробник — «Так, комітити (Recommended)» на питання «Погоджуєте план PL_SESS (11 фаз; частина вимкнена до фази 8) і коміт 17 файлів…». Раунд 3 (confirm) — PASS.
 
+### Subtask: implement — PL_SESS фаза 1
+> Author: `claude-session-9e215f88` — Created: 2026-11-30 14:08 — Last updated: 2026-11-30 14:45 — Status: `in-progress`
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules CONC-01, CONC-02, STRUCT-01–04, ERR-01, PERF-01–03, PROC-01 · skills claude-code/plugin-hooks* (no stamp), build/run-map (no stamp), session-view/progress-view-evidence (no stamp) · tools phase-start (unverified; факти) · stage working
+
+**Goal:** розробник: «/dev-flow implement» — фаза 1 плану PL_SESS: перемикач `userConfig.sessionView`, стан `sess/view.json` з ланцюгом змін, інструмент `session_view` з операціями `plan`, `stage`, `item`, `note`.
+
+**Progress:**
+- [x] Design sign-off — план PL_SESS погоджено 2026-11-30 13:57 («Так, комітити (Recommended)», підзадача plan вище); рішення розробника PL_SESS_DEC_01 «Вимкнено до фази сторінки (Recommended)»
+- [x] Код фази 1: `hooks/session/` (constants, types, text, port, state, keeper, tool), `plugin.json` (`userConfig.sessionView`, default `false`), `register.tsx`
+- [x] Тести: постійні `tests/session.keeper.test.ts` (3) і `tests/session.state.test.ts` (4); тимчасові (реєстрація off/on/без опцій, опис 1432 символи, облік ведучого, перевірки входу, пункти й нотатки) — один прогін, прибрано
+- [x] tsc 0 помилок; `claude plugin validate mods/visual` — passed; `claude plugin test mods/visual` — 133/133
+- [x] Рецензія чистого контексту: раунд 1 (standard) WARNINGS — 0 `must`, 5 `should`, 7 `prefer`, усі виправлено; раунд 2 (confirm, механічно) PASS
+- [x] Жива проба: `--settings` pluginConfigs вмикає частину лише для процесу; `session_view` без `--allowedTools`; `sess/view.json`; рядок `/config` «Session view · visual»
+- [x] Docs sync: SP_SESS 01_03, 01_09 (`INTERNAL`), 02_01 (`tool.call`), 02_02 (етап попереднього плану); PL_SESS (хук, тимчасова перевірка реєстрації); `_framework.md` (шар `session/`, файли `sess/`); `CLAUDE.md`; навичка `claude-code` п. 129
+- [x] План фази 1 [DONE]; PL_SESS `in-progress`; правило STRUCT-05 (урок рецензії S1)
+
+**Next:** погодження коміту фази 1 — SKILL.md § Developer Checkpoints; далі `/dev-flow implement` фаза 2 — `docs/session_view.p02.plan.md` (вимір і нагадування)
+
+**Activity:**
+- 2026-11-30 14:08 Старт фази implement.
+- 2026-11-30 14:27 Рішення агента: `session_view` відповідає хук `tool.call`, а не `tool.run` з плану — `tool.run` іде після перевірки дозволів, і в режимі `default` хост питав би людину на кожен виклик ведучого; інструмент пише лише в теку сесії мода, як `show` (принцип SP_VIS_DEC_10). План і SP_SESS 02_01 виправлено.
+- 2026-11-30 14:27 Прогалина специфікації (02_02 `plan`): етап попереднього плану (`earlierPlan`), названий у новому плані знову, за буквою псевдокоду губив би спроби; читання агента — повертається в чинний план зі спробами; специфікацію виправлено. Додано код `INTERNAL` (виняток обробника, `.catch`).
+- 2026-11-30 14:27 Тести: постійні з причинами — `complex` (машина станів етапу, злиття плану, ланцюг і черга запису) і `spec` (05_01 keep: «заміна зі збереженням», «повернення»); реєстрація — тимчасово (прив'язка). Прогони: tsc ~14 с; набір частини 14/14 за 5,5 с; весь мод 133/133 за 18 с (load 3,1).
+- 2026-11-30 14:27 Жива проба (`.dev_flow/cache/live-test/sess-p1/`, sonnet, $0,52): частина ввімкнена лише для процесу через `--settings` pluginConfigs; чотири виклики без `--allowedTools`; відмова — `<tool_use_error>`; контроль без опції — ні інструмента, ні `sess/`. Навичка `claude-code`: пункт 129.
+- 2026-11-30 14:45 Рецензія раунд 1 (standard, opus, знімок `b4a551a`) — WARNINGS: S1 виклик субагента приймався як ведучого (C_SESS_DEC_02: ведучий — головний агент) → код `NOT_KEEPER`, правило в 02_01; S2 часткова невдача запису двох файлів лишала зміну на диску → повернення записаних файлів; S3 `/config` і ключ налаштувань у SP_SESS 01_03, 06_01, p01, p09; S4 тест версії не розрізняв; S5 ERR-01 у `loadSession`; P1 CONC-02 — перевірка `next.signal` перед записом; P2 `Object.hasOwn`; P3 `unchanged` називає `then`/`note`; P4 `close` за `id` лише в `stage` чи чинному плані; P5 повтор копії, ланцюг на `Chains`; P6 гілку плану оповідача прибрано до фази 4; P7 `finally` у черзі запису, зайва константа, тест без фіксованих кроків. Усе виправлено; раунд 2 — confirm у головному контексті: тимчасовий тест (P1–P4), постійні 7/7, увесь мод 133/133, валідатор.
+- 2026-11-30 14:45 Урок: правило STRUCT-05 (should) — інструмент, що веде стан головної розмови, відхиляє виклик субагента (`agentId`); той самий захист уже має context-editor. Friction рецензента: ключ `userConfig` у налаштуваннях жив лише в кеші проби — тепер у SP_SESS 01_03; великий diff документів зберігся окремо (persisted-output).
+- 2026-11-30 15:28 Погодження коміту фази 1: розробник — «Так, комітити (Recommended)» (22 файли; чужі зміни `.dev_flow/todos/` не беруться).
+
 ## Review Rounds
 
 <!-- Одна рецензія на три задачі з одного робочого дерева: task_20261124_141842_render-probe, task_20261124_163414_visual-concept і ця. -->
@@ -202,3 +231,5 @@
 | 1 (plan) | full (round 1) | full | standard — без коду, але план закріплює розкладку коду, порядок фаз і відповідність специфікації | `a3a3b4c8d9ac6912a939d934d3b1c58f6047d983` | FAIL — 1 `must` (запит про об'єкт із картки й підсвітка об'єкта варіанта не заплановані), 10 `should` (хуки без матчера вдруге, `clients` до фази 8, шари `tools.ts` і підписів, напрям `session/`↔`places/`, повтор підрахунку бюджету, `draw-failed` → секція `error`, відкладені перевірки оповідача, винятки нагадування, docs sync SP_VIS 02_17, перевірка смужки у VS Code до фази 8), 3 `prefer` (розбиття розділів між фазами, облік ведучого на `unchanged`, реакція виміру поза ланцюгом); усі виправлено | M1 поле запиту в картці об'єкта й підсвітка об'єкта варіанта → must, 1, крок сторінки P9 + Verify рамки `About object` і `STALE`; W1 хуки без матчера вдруге → should, 1, гілки в наявних хуках; W2 `clients` до фази 8 → should, 1, лічильник `clients()` у порту з P2; W3 ядро `tools.ts` і підписи малювання поза шаром → should, 1, `SESSION_TOOL` у `register.tsx`, `DrawCtx.view`; W4 напрям `session/`↔`places/` → should, 1, члени `PlacesIO`, записувач знімка в ядрі; W5 повтор підрахунку бюджету → should, 1, експорт із `validate.ts`; W6 `draw-failed` → should, 1, секція `error`; W7 відкладена перевірка оповідача → should, 1, таймер у польоті й після збою; W8 винятки нагадування → should, 1, `AskUserQuestion` без, `ExitPlanMode` з; W9 docs sync SP_VIS 02_17 → should, 1, крок P9; W10 смужка у VS Code до фази 8 → should, 1, перевірка в P8 |
 | 2 (plan) | delta | full | standard — виправлення змінюють розкладку коду, прив'язку хуків і зміст фаз | `d9aaa0aa542f579144458675c401167b2d00eb75` | FAIL — 0 `must`, 3 `should`, 5 `prefer`; M1, W1, W2, W4–W6, W8–W10, W12, W13 виправлено; W3, W7, W11 — частково; усі нові виправлено | S1 момент відкладеної перевірки оповідача (у польоті +30 с, `delay(0)` = 10 с) → should, 1, `delay(0)` = `NARRATOR_MIN_MS`, таймер з обох кінців виклику; S2 форматувальник значень за шаром малювання (рештка W3) → should, 2, `DrawCtx.view.format`; S3 порожня клітинка перенесення раунду 1 → should, 1, знахідки поіменно; P1 два нагадування поспіль → prefer, `mem.remindAt`; P2 рядок «Хуки частини» без хука фази 10 і без порядку щодо `show` → prefer, хук без матчера раніше за `show` + Verify + ризик; P3 записувач знімка «як є» в ядро → prefer, лише механіка запису, `_framework.md` у P11; P4 неявні вузли після розгортання → prefer, перевірки компонентів до `draw`; P5 02_03 у P1 і P4 (рештка W11) → prefer |
 | 3 (plan) | delta | confirm | — | `b64556bfb5d86fc14a30c72fac39b6ce8a69e7ad` | PASS — S1–S3 і P1–P5 знайдено за текстом у знімку (звірка рядками, 12 перевірок); посилань битих 0 | — |
+| 1 (implement P1) | full (round 1) | full | standard — новий шар коду `hooks/session/` (машина станів етапу, злиття плану, ланцюг змін із чергами запису), прив'язка хука, поле маніфесту, правки контрактів | `b4a551ab666a1c8eaafa80d8c0aa7620877fe603` | WARNINGS — 0 `must`, 5 `should` (S1–S5), 7 `prefer` (P1–P7); `peripheral`; усі виправлено | S1 виклик субагента як ведучого → should, 1, `NOT_KEEPER`; S2 часткова невдача двох файлів → should, 1, повернути записані; S3 `/config` у документах → should, 1, «Session view · visual»; S4 тест версії → should, 1, лише `version: 2`; S5 ERR-01 `loadSession` → should, 1, рядок журналу |
+| 2 (implement P1) | delta | confirm | — | `9eff4c3a44a493f28ee4c4172302c2bf4d534481` | PASS — S1–S5, P1–P7 перевірено механічно: тимчасовий тест (дія `toString`, `unchanged` з `then`/`note`, `close` у `stage`, перерваний виклик), постійні 7/7, увесь мод 133/133, `claude plugin validate` | — |

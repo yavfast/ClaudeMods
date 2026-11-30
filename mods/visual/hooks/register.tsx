@@ -11,8 +11,11 @@ import { paneBody } from './places/pane'
 import { PlacesMemory, type PlacesIO } from './places/port'
 import { COMMAND, PANE_ID, PANE_TITLE } from './places/texts'
 import { refusalPrefix } from './result'
+import type { SessionIO } from './session/port'
+import { SessionMemory } from './session/state'
+import { internalText, runOp, SESSION_TOOL } from './session/tool'
 import { show } from './show'
-import { Chains, firstLine, type HostIO, messageOf, openFolder, readOrMissing } from './store'
+import { Chains, firstLine, type Folder, type HostIO, messageOf, openFolder, readOrMissing } from './store'
 import { SHOW_NAME, type StreamEntry } from './streams'
 import { EXPORT_TOOL, SHOW_TOOL } from './tools'
 
@@ -23,12 +26,17 @@ import { EXPORT_TOOL, SHOW_TOOL } from './tools'
 // ([SP_VIS_02_17]), the page server's process and session check ([SP_VIS_02_15], [SP_VIS_02_18]), and the
 // ports bound to `$`. The logic lives in show.ts, export.ts, converters.ts, store.ts, streams.ts and places/
 // (rule STRUCT-02).
+// [PL_SESS_P1] [SP_SESS_01_03] The session view part, when `userConfig.sessionView` is on: the tool
+// `session_view` (registered at `session.start`, answered at `tool.call`) and the loading of the session's
+// state; its logic lives in session/.
 
 /** The module's memory: prepared session folders, installed programs, the write chains, the places' memory. */
 const prepared = new Set<string>()
 const programs = new Programs()
 const chains = new Chains()
 const mem = new PlacesMemory()
+/** [SP_SESS_01_08] The session view part's memory: the loaded session's state, its chain and write queues. */
+const sess = new SessionMemory()
 /** [SP_VIS_02_15] The places' port of `session.start`: the page server's loop lives on it (PageHost.loop). */
 let lifePlaces: PlacesIO | null = null
 
@@ -68,6 +76,29 @@ function contextOf($: EngineInterface, signal: AbortSignal): ExportContext {
     aborted: () => signal.aborted,
     root: () => projectRoot($),
   }
+}
+
+/** [PL_SESS_P1] The session view part's port: the host and the session folder, taken once per operation (rule CONC-01). */
+function sessionIO($: EngineInterface): SessionIO {
+  let folder: Promise<Folder> | null = null
+  const io = hostIO($)
+  return {
+    host: io,
+    folder: () => (folder ??= (async () => openFolder(io, await $.env.get('HOME'), await $.session.id(), prepared))()
+      .catch((err: unknown) => ({ reason: `the session folder is unknown: ${err instanceof Error ? err.message : String(err)}` }))),
+  }
+}
+
+/** [SP_SESS_02_06] Reads the session's state on a session start or switch; a failure leaves one debug line (rule ERR-01). */
+function loadSession($: EngineInterface): void {
+  const io = sessionIO($)
+  io.folder()
+    .then(folder => ('dir' in folder
+      ? sess.chain(() => sess.ready(io.host, folder.dir))
+      : $.ui.log(`visual: session view state not loaded: ${folder.reason}`, { to: 'debug' })))
+    .catch((err: unknown) => {
+      $.ui.log(`visual: session view state not loaded: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
+    })
 }
 
 /** [SP_VIS_02_14] The places' port bound to `$`; a redraw also queues the page's snapshot ([SP_VIS_02_15]). */
@@ -140,25 +171,42 @@ function pressOf($: EngineInterface): (action: Parameters<typeof act>[2]) => voi
   }
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  // [SP_SESS_01_03] Read once per load of the module; off, the part registers nothing and writes nothing.
+  const sessionOn = options.sessionView === true
+
   on('session.start', async ($, e, next) => {
     lifePlaces = placesIO($)
     try {
       await $.tool.register(SHOW_TOOL)
       await $.tool.register(EXPORT_TOOL)
       await $.command.register({ ...COMMAND })
+      if (sessionOn) await $.tool.register(SESSION_TOOL)
     } catch (err) {
       $.ui.log(`visual: tools or command not registered: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
     }
     checkPage($)
+    if (sessionOn) loadSession($)
     return next(e)
   })
 
-  // [SP_VIS_02_18] `/clear` and `/resume` raise no `session.start`: the main agent's turn checks the session.
+  // [SP_VIS_02_18] [SP_SESS_02_06] `/clear` and `/resume` raise no `session.start`: the main agent's turn checks the session.
   on('turn.start', async ($, e, next) => {
-    if (e.agentId === undefined) checkPage($)
+    if (e.agentId === undefined) {
+      checkPage($)
+      if (sessionOn) loadSession($)
+    }
     return next(e)
   })
+
+  // [SP_SESS_02_01] `session_view` answers itself, ahead of the permission check, as `show` does: it writes only
+  // into the mod's session folder, nothing into the project ([SP_VIS_DEC_10]). A refusal is an error result.
+  if (sessionOn) {
+    on('tool.call', { tool: 'mcp__visual__session_view' }, async ($, e, next) => {
+      const out = await runOp(sessionIO($), sess, e as Record<string, unknown>, () => next.signal.aborted)
+      return out.refused ? { deny: out.text } : { result: out.text }
+    }).catch(($, e, next) => ({ deny: internalText(e, next.error.kind) }))
+  }
 
   // [SP_VIS_02_01] `show` answers itself, ahead of the permission check: it writes nothing into the project.
   on('tool.call', { tool: 'mcp__visual__show' }, async ($, e, next) => {

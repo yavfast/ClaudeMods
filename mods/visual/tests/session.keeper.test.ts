@@ -1,0 +1,157 @@
+// [PL_SESS_P1] The keeper's operations through the tool's whole path (input check, chain, write): the plan's
+// replacement with what it keeps ([SP_SESS_02_02]) and the stage's state machine ([SP_SESS_04_01]) with its
+// invariant of at most one running stage ([SP_SESS_05_02]).
+
+import { expect, test } from 'claude-code/testing'
+import type { SessionIO } from '../hooks/session/port'
+import { SessionMemory } from '../hooks/session/state'
+import { runOp } from '../hooks/session/tool'
+import type { Stage, ViewState } from '../hooks/session/types'
+import { openFolder } from '../hooks/store'
+import { DIR, FakeHost, HOME } from './fakehost'
+
+/** The tool over a fake host: its calls, the state file as written. */
+function keeper() {
+  const host = new FakeHost()
+  const mem = new SessionMemory()
+  const prepared = new Set<string>()
+  const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared) }
+  const call = (input: Record<string, unknown>) => runOp(io, mem, input)
+  const view = () => JSON.parse(host.files.get(`${DIR}/sess/view.json`)!) as ViewState
+  const stage = (id: string) => view().plan!.stages.find(s => s.id === id)!
+  return { host, mem, call, view, stage }
+}
+
+const PLAN = { op: 'plan', title: 'Ship the parser', stages: [{ id: 'a', title: 'Read' }, { id: 'b', title: 'Write' }, { id: 'c', title: 'Test' }] }
+
+/** At most one stage of the current plan runs ([SP_SESS_DEC_04]). */
+function runningCount(view: ViewState): number {
+  return view.plan ? view.plan.stages.filter(s => !s.earlierPlan && s.status === 'running').length : 0
+}
+
+test('plan: a new plan, a repeat, a replacement that keeps the running stage and earlier attempts, a plan without the running stage [SP_SESS_05_01] [SP_SESS_02_02]', async () => {
+  const k = keeper()
+  // [SP_SESS_02_01] Only the main agent keeps the view: a subagent's call (it carries `agentId`) changes nothing.
+  expect(await k.call({ ...PLAN, agentId: 'a1' })).toEqual({ text: 'session_view: plan refused — NOT_KEEPER: only the main agent keeps the session view\nhint: report your progress to the main agent instead', refused: true })
+  expect(k.host.files.has(`${DIR}/sess/view.json`)).toBe(false)
+  // A new plan: rev 1, every stage planned, the task set.
+  const first = await k.call({ ...PLAN, stages: [...PLAN.stages, { id: 'd0', title: 'Ship' }] })
+  expect(first).toEqual({ text: 'session_view: plan ok — plan rev 1: 4 stages (0 kept from the earlier plan)', refused: false })
+  expect(k.view().plan!.stages.map(s => [s.id, s.n, s.status, s.rev])).toEqual([['a', 1, 'planned', 1], ['b', 2, 'planned', 1], ['c', 3, 'planned', 1], ['d0', 4, 'planned', 1]])
+  expect(k.view().task).toEqual({ title: 'Ship the parser', goal: null, by: 'keeper', startedAt: k.host.clock })
+
+  // A repeat: unchanged, the same rev; the keeper's account still counts it.
+  const again = await k.call({ ...PLAN, stages: [...PLAN.stages, { id: 'd0', title: 'Ship' }] })
+  expect(again.text).toBe('session_view: plan unchanged — the same task and stages')
+  expect([k.view().plan!.rev, k.view().keeper.calls]).toEqual([1, 2])
+
+  // a done, b running; the new plan b, c, d keeps b with its attempt, a goes after as an earlier plan's stage.
+  await k.call({ op: 'stage', stage: 'a', action: 'start' })
+  await k.call({ op: 'stage', stage: 'a', action: 'done', then: 'b' })
+  const bBefore = k.stage('b')
+  k.host.clock += 1_000
+  const replaced = await k.call({ op: 'plan', title: 'Ship the parser', stages: [{ id: 'b', title: 'Write it' }, { id: 'c', title: 'Test' }, { id: 'd', title: 'Docs' }] })
+  expect(replaced.text).toBe('session_view: plan ok — plan rev 5: 3 stages (2 kept from the earlier plan)')
+  const plan = k.view().plan!
+  expect(plan.stages.map(s => [s.id, s.n, s.status, s.earlierPlan])).toEqual([['b', 1, 'running', false], ['c', 2, 'planned', false], ['d', 3, 'planned', false], ['a', 4, 'done', true]])
+  expect(k.stage('b').attempts).toEqual(bBefore.attempts)
+  expect(k.stage('b').title).toBe('Write it')
+  // Each stage takes the new plan's rev; the plan records its replacement.
+  expect(plan.stages.every(s => s.rev === plan.rev && s.rev > bBefore.rev)).toBe(true)
+  expect(plan.replacedAt).toBe(k.host.clock)
+
+  // A stage of an earlier plan cannot change; a new plan without the running stage is refused, nothing changes.
+  expect((await k.call({ op: 'stage', stage: 'a', action: 'return', reason: 'redo' })).text.startsWith('session_view: stage refused — UNKNOWN_STAGE: stage a belongs to an earlier plan')).toBe(true)
+  const file = k.host.files.get(`${DIR}/sess/view.json`)
+  const dropped = await k.call({ op: 'plan', title: 'Other', stages: [{ id: 'c', title: 'Test' }] })
+  expect(dropped).toEqual({ text: 'session_view: plan refused — PLAN_DROPS_RUNNING: the new plan has no stage b, which is running\nhint: keep b in the plan, or finish it first', refused: true })
+  expect(k.host.files.get(`${DIR}/sess/view.json`)).toBe(file)
+
+  // An earlier plan's stage named again comes back into the current plan with its attempts.
+  await k.call({ op: 'stage', stage: 'b', action: 'done' })
+  const back = await k.call({ op: 'plan', title: 'Ship the parser', stages: [{ id: 'a', title: 'Read' }, { id: 'c', title: 'Test' }] })
+  expect(back.text).toBe('session_view: plan ok — plan rev 7: 2 stages (2 kept from the earlier plan)')
+  expect(k.view().plan!.stages.map(s => [s.id, s.status, s.earlierPlan, s.attempts.length])).toEqual([['a', 'done', false, 1], ['c', 'planned', false, 0], ['b', 'done', true, 1]])
+})
+
+test('stage: start while another runs, done with then, a then that cannot start, a return with and without a reason; progress drops on a return [SP_SESS_05_01] [SP_SESS_04_01]', async () => {
+  const k = keeper()
+  await k.call(PLAN)
+  await k.call({ op: 'stage', stage: 'a', action: 'start' })
+  await k.call({ op: 'stage', stage: 1, action: 'done' })
+  await k.call({ op: 'stage', stage: 'b', action: 'start' })
+
+  const busy = await k.call({ op: 'stage', stage: 'c', action: 'start' })
+  expect(busy.text).toBe('session_view: stage refused — STAGE_BUSY: b is running\nhint: finish b first, or use then')
+
+  // done b then c: b done, c running, both with new revs.
+  const revB = k.stage('b').rev
+  const revC = k.stage('c').rev
+  const then = await k.call({ op: 'stage', stage: 'b', action: 'done', then: 'c', note: 'Writer works.' })
+  expect(then.text).toBe('session_view: stage ok — b done; c running (attempt 1); progress 67%')
+  expect([k.stage('b').status, k.stage('c').status]).toEqual(['done', 'running'])
+  expect(k.stage('b').rev > revB && k.stage('c').rev > revC && k.stage('b').rev !== k.stage('c').rev).toBe(true)
+  expect(k.view().notes.map(n => [n.stageId, n.attempt, n.text])).toEqual([['b', 1, 'Writer works.']])
+
+  // done c then a, a done: the whole call is refused, c still runs.
+  const file = k.host.files.get(`${DIR}/sess/view.json`)
+  const cannot = await k.call({ op: 'stage', stage: 'c', action: 'done', then: 'a' })
+  expect(cannot.text).toBe('session_view: stage refused — BAD_TRANSITION: a is done; start is not allowed\nhint: allowed: return with a reason')
+  expect(k.stage('c').status).toBe('running')
+  expect(k.host.files.get(`${DIR}/sess/view.json`)).toBe(file)
+
+  // c fails; a return without a reason is refused; a return reopens b as attempt 2 with its reason.
+  await k.call({ op: 'stage', stage: 'c', action: 'fail', note: 'Two tests fail.' })
+  expect(k.stage('c').attempts[0]).toEqual({ n: 1, startedAt: k.host.clock, endedAt: k.host.clock, status: 'failed', reason: 'Two tests fail.', accepted: null })
+  expect((await k.call({ op: 'stage', stage: 'b', action: 'return' })).text).toBe('session_view: stage refused — REASON_REQUIRED: return needs a reason')
+  const ret = await k.call({ op: 'stage', stage: 'b', action: 'return', reason: 'The review failed.' })
+  expect(ret.text).toBe('session_view: stage ok — b running (attempt 2); progress 33%')
+  expect(k.stage('b').attempts.map(a => [a.n, a.status, a.reason])).toEqual([[1, 'done', null], [2, 'running', 'The review failed.']])
+  // An action into the status the stage has is unchanged.
+  expect((await k.call({ op: 'stage', stage: 'b', action: 'start' })).text).toBe('session_view: stage unchanged — b is already running')
+})
+
+test('every transition of a stage keeps at most one running stage: the table of 04_01 by status and action [SP_SESS_05_02] [SP_SESS_04_01]', async () => {
+  // Each status reached on a stage `x` of its own plan, with `y` running or not.
+  const statuses = ['planned', 'running', 'done', 'skipped', 'failed'] as const
+  const actions = ['start', 'done', 'skip', 'fail', 'return'] as const
+  const reach: Record<(typeof statuses)[number], Record<string, unknown>[]> = {
+    planned: [],
+    running: [{ op: 'stage', stage: 'x', action: 'start' }],
+    done: [{ op: 'stage', stage: 'x', action: 'start' }, { op: 'stage', stage: 'x', action: 'done' }],
+    skipped: [{ op: 'stage', stage: 'x', action: 'skip' }],
+    failed: [{ op: 'stage', stage: 'x', action: 'start' }, { op: 'stage', stage: 'x', action: 'fail' }],
+  }
+  const expected: Record<string, string> = {
+    'planned start': 'running', 'planned skip': 'skipped', 'running done': 'done', 'running skip': 'skipped', 'running fail': 'failed',
+    'done return': 'running', 'skipped return': 'running', 'failed return': 'running',
+  }
+  for (const status of statuses) {
+    for (const yRuns of [false, true]) {
+      for (const action of actions) {
+        const k = keeper()
+        await k.call({ op: 'plan', title: 'T', stages: [{ id: 'x', title: 'X' }, { id: 'y', title: 'Y' }] })
+        for (const step of reach[status]) await k.call(step)
+        if (yRuns && status !== 'running') await k.call({ op: 'stage', stage: 'y', action: 'start' })
+        const before: Stage = k.stage('x')
+        const out = await k.call({ op: 'stage', stage: 'x', action, reason: 'again' })
+        const after = k.stage('x')
+        const where = `${status}${yRuns ? ' (y runs)' : ''} ${action}`
+        const to = expected[`${status} ${action}`]
+        const busy = yRuns && status !== 'running' && (action === 'start' || action === 'return') && to !== undefined
+        if (status === (action === 'start' || action === 'return' ? 'running' : { done: 'done', skip: 'skipped', fail: 'failed' }[action])) {
+          expect(out.text.includes(' unchanged — '), where).toBe(true)
+        } else if (busy) {
+          expect(out.text.includes('STAGE_BUSY: y is running'), where).toBe(true)
+          expect(after, where).toEqual(before)
+        } else if (to !== undefined) {
+          expect([out.refused, after.status], where).toEqual([false, to])
+        } else {
+          expect(out.text.includes('BAD_TRANSITION'), where).toBe(true)
+          expect(after, where).toEqual(before)
+        }
+        expect(runningCount(k.view()) <= 1, where).toBe(true)
+      }
+    }
+  }
+})
