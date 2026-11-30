@@ -66,7 +66,7 @@ function json(text: string | undefined): Json {
   return JSON.parse(text ?? 'null') as Json
 }
 
-test('the page server feeds the part: CLIENTS lines set the count, sess.mode and sess.level change only the view, a request waits for phase 9, a failed server leaves the keeper and the measurement, nothing is written under .session-view/ [SP_SESS_02_16] [SP_SESS_02_18] [SP_SESS_05_02] [SP_VIS_01_13]', async () => {
+test('the page server feeds the part: CLIENTS lines set the count, sess.mode and sess.level change only the view, a request is checked and held without a delivery port, a failed server leaves the keeper and the measurement, nothing is written under .session-view/ [SP_SESS_02_16] [SP_SESS_02_18] [SP_SESS_05_02] [SP_VIS_01_13]', async () => {
   const { io, server, mem, host, sess, sio, written, counts, drain } = setup()
   host.files.set(`${ROOT}/.session-view/layout.vis`, 'root = Page([s])\ns = Section("s", [TaskHeader()])')
   const plan = await runOp(sio, sess, { op: 'plan', title: 'Page', stages: [{ id: 'a', title: 'Read' }, { id: 'b', title: 'Write' }] })
@@ -82,7 +82,8 @@ test('the page server feeds the part: CLIENTS lines set the count, sess.mode and
   expect([counts, sess.clients]).toEqual([[1], 1])
   expect(host.debugs.some(d => d === 'visual: page server line ignored: CLIENTS x')).toBe(true)
 
-  // The page's events: a mode and a level change the view; wrong forms and a request are skipped with a debug line.
+  // The page's events: a mode and a level change the view; wrong forms are skipped with a debug line; a request is
+  // checked and logged (no delivery port here: it waits in the mod's queue).
   server.push('stdout', [
     'EVENT {"type":"sess.mode","id":"session","mode":"presentation"}',
     'EVENT {"type":"sess.level","id":"session","level":"full"}',
@@ -97,9 +98,10 @@ test('the page server feeds the part: CLIENTS lines set the count, sess.mode and
   expect([after.mode, after.level, after.plan.stages.map((s: Json) => s.status)]).toEqual(['presentation', 'full', ['running', 'planned']])
   expect(host.debugs.filter(d => d.startsWith('visual: page event skipped:'))).toEqual([
     'visual: page event skipped: sess.level with a wrong field', 'visual: page event skipped: sess.mode with a wrong field',
-    'visual: page event skipped: sess.request with a wrong field', 'visual: page event skipped: type sess.foo is not taken by the page',
+    'visual: page event skipped: sess.request with a wrong cid', 'visual: page event skipped: type sess.foo is not taken by the page',
   ])
-  expect(host.debugs.filter(d => d.startsWith('visual: session view: page request skipped')).length).toBe(1)
+  const log = json(host.files.get(`${DIR}/sess/requests.json`))
+  expect(log.requests.map((r: Json) => [r.cid, r.kind, r.state, r.fixed])).toEqual([['c1', 'message', 'queued', { text: 'hi' }]])
   // The same value again changes nothing.
   const before = host.files.get(view)
   await sessionEvent(sio, sess, { type: 'sess.level', id: 'session', level: 'full' })

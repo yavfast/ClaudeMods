@@ -14,12 +14,13 @@ import { LayoutMemory } from './layout'
 import { badBind, buildIndex, emptyMap, LINK_KINDS, type MapIndex, OBJECT_KINDS, type ProjectMap, readProjectMap, resolveMaps } from './map'
 import { type Changed, recover, type TurnMemory } from './measure'
 import { emptyNarrator, type NarratorMemory } from './narrator'
-import type { SessionIO } from './port'
+import type { DeliveryPort, SessionIO } from './port'
+import { requestsLoaded } from './requests'
 import type { SessionSnapshot } from './snapshot'
 import { isObjectId } from './text'
 import {
-  emptyMeasure, emptyRequests, emptyState, emptyView, type MeasureState, type RequestLog, type SessionState,
-  type StateFile, type Time, type ViewState,
+  emptyMeasure, emptyRequests, emptyState, emptyView, LEVELS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
+  type SessionState, type StateFile, TARGET_KINDS, type Time, type ViewState,
 } from './types'
 
 /** [SP_SESS_01_02] The path of a state file in the session folder. */
@@ -97,8 +98,8 @@ export function asView(v: unknown): ViewState | null {
       firstPrompt: orNull(isStr), events: listOf(e => fields(e, { at: isNum, text: isStr })), groups: recordOf(isStr),
       unanswered: u => fields(u, { plan: isBool, notes: listOf(isStr), groups: listOf(isStr) }),
     }),
-    level: oneOf('presentation', 'choice', 'full'),
-    mode: oneOf('presentation', 'working'),
+    level: oneOf(...LEVELS),
+    mode: oneOf(...MODES),
     keeper: x => fields(x, { lastCallAt: orNull(isNum), calls: isInt, lastRemindAt: orNull(isNum) }),
     budgetWarned: listOf(isStr),
     sectionWarned: listOf(isStr),
@@ -139,10 +140,19 @@ export function asMeasure(v: unknown): MeasureState | null {
   return m
 }
 
-/** [SP_SESS_01_18] The request log through its field check (outer shape; PL_SESS phase 9 checks the elements). */
+const isTarget = (v: unknown) => v === null || fields(v, { kind: oneOf(...TARGET_KINDS), id: isStr, rev: isInt })
+const isSource = (v: unknown) => fields(v, { by: oneOf('mod') }) || fields(v, { by: oneOf('script'), name: isStr })
+const isRequest = (v: unknown) => fields(v, {
+  id: isStr, cid: isStr, kind: oneOf(...REQUEST_KINDS), level: oneOf(...LEVELS),
+  source: isSource, target: isTarget, fixed: isObj, state: oneOf(...REQUEST_STATES),
+  reason: orNull(isStr), at: isNum, submittedAt: orNull(isNum), takenAt: orNull(isNum), doneAt: orNull(isNum),
+  turnId: orNull(isStr), turnsSeen: isInt,
+})
+
+/** [SP_SESS_01_18] The request log through its field check, its requests by their fields (PL_SESS phase 9). */
 export function asRequests(v: unknown): RequestLog | null {
   const ok = fields(v, {
-    version: x => x === STATE_VERSION, requests: listOf(isObj), held: listOf(isStr),
+    version: x => x === STATE_VERSION, requests: listOf(isRequest), held: listOf(isStr),
     batch: x => x === null || fields(x, { ids: listOf(isStr), at: isNum }),
   })
   return ok ? (v as RequestLog) : null
@@ -244,6 +254,12 @@ export class SessionMemory implements TurnMemory {
   turnSeen = false
   /** [SP_SESS_01_08] Open connections of the page by its server's report; PL_SESS phase 8 feeds it, 0 until then. */
   clients = 0
+  /** [SP_SESS_02_20] The delivery's port, bound to `$` of `session.start` (register.tsx); null: requests stay held. */
+  deliver: DeliveryPort | null = null
+  /** [SP_SESS_02_20] Main `turn.start`s seen by this module: a delivery's timer finds whether a turn started since. */
+  mainStarts = 0
+  /** [SP_SESS_02_20] Deliveries a change planned: they run once the change stands (drainOutbox). */
+  readonly outbox: (() => void)[] = []
   /** [SP_SESS_02_05] The last reminder, set at once in the hook: two close calls never both remind. */
   remindAt: Time | null = null
   /** [SP_SESS_02_10] The project's map of the last read. */
@@ -271,10 +287,12 @@ export class SessionMemory implements TurnMemory {
 
   /**
    * [SP_SESS_02_06] Makes `dir` the loaded session (call it on the chain): another folder is read anew and
-   * recovered (a gap, waiting nodes, the module's turn memory cleared), the same one retries only its
+   * recovered (a gap, waiting nodes, the module's turn memory cleared), its maps read (a held request about an
+   * object is checked against them), and its held page requests delivered; the same one retries only its
    * unreadable files.
    */
-  async ready(host: HostIO, dir: string): Promise<void> {
+  async ready(io: SessionIO, dir: string): Promise<void> {
+    const host = io.host
     if (dir !== this.dir) {
       this.dir = dir
       this.state = emptyState()
@@ -285,6 +303,10 @@ export class SessionMemory implements TurnMemory {
       this.measureQueuedAt = Number.NEGATIVE_INFINITY
       for (const file of FILE_NAMES) await this.load(host, dir, file)
       if (recover(this.state, this, host.now()).measure) this.measureDirty = true
+      // [SP_SESS_02_06] No delivery waits after a load; the held requests go at once, checked against this session's maps.
+      await this.mapsReady(io, dir)
+      this.save(host, dir, requestsLoaded(this.state, this, host.now()), false)
+      this.drainOutbox(host)
       return
     }
     for (const file of [...this.unreadable]) await this.load(host, dir, file)
@@ -295,26 +317,60 @@ export class SessionMemory implements TurnMemory {
    * session's chain; the hook that raised it does not wait for it. The reaction changes the state in place (no
    * refusal to roll back);
    * `view.json` is queued after each change, `measure.json` at most every MEASURE_SAVE_MS and at once with
-   * `flush` (the main agent's `turn.complete`). A failure leaves one debug line (rule ERR-01).
+   * `flush` (the main agent's `turn.complete`). A failure leaves one debug line (rule ERR-01). It resolves true when
+   * the reaction ran.
    */
-  react(io: SessionIO, reaction: (s: SessionState, mem: SessionMemory) => Changed, flush = false, needsMaps = false): Promise<void> {
+  react(io: SessionIO, reaction: (s: SessionState, mem: SessionMemory) => Changed, flush = false, needsMaps = false): Promise<boolean> {
     // Rule CONC-01: the folder is taken at the event; the step may run after a `/clear`.
     const taken = io.folder()
     return this.chain(async () => {
       const folder = await taken
       if (!('dir' in folder)) {
         io.host.debug(`visual: session view not measured: ${folder.reason}`)
-        return
+        return false
       }
-      await this.ready(io.host, folder.dir)
+      await this.ready(io, folder.dir)
       if (needsMaps) await this.mapsReady(io, folder.dir)
+      this.outbox.length = 0
       const changed = reaction(this.state, this)
-      // [SP_SESS_02_12] The page shows the measurement too: either file's change redraws it.
-      if (changed.view || changed.measure) this.markDue()
+      // [SP_SESS_02_12] The page shows the measurement too: any file's change redraws it.
+      if (changed.view || changed.measure || changed.requests) this.markDue()
       this.save(io.host, folder.dir, changed, flush)
+      this.drainOutbox(io.host)
+      return true
     }).catch((err: unknown) => {
       io.host.debug(`visual: session view not measured: ${firstLine(messageOf(err))}`)
+      return false
     })
+  }
+
+  /**
+   * [SP_SESS_02_20] A change a deferred action asks for (a delivery's timer, the host's answer to it) as a step of the
+   * chain, for the session it was made in: another session loaded since leaves it. It stands at once, as a reaction.
+   */
+  later(host: HostIO, dir: string, reaction: (s: SessionState, mem: SessionMemory) => Changed): Promise<void> {
+    return this.chain(async () => {
+      if (this.dir !== dir) return
+      this.outbox.length = 0
+      const changed = reaction(this.state, this)
+      if (changed.view || changed.measure || changed.requests) this.markDue()
+      this.save(host, dir, changed, false)
+      this.drainOutbox(host)
+    }).catch((err: unknown) => {
+      host.debug(`visual: session view: page requests not updated: ${firstLine(messageOf(err))}`)
+    })
+  }
+
+  /** [SP_SESS_02_20] Runs the deliveries the change that now stands planned; a failure leaves one debug line (rule ERR-01). */
+  drainOutbox(host: HostIO): void {
+    const due = this.outbox.splice(0)
+    for (const run of due) {
+      try {
+        run()
+      } catch (err) {
+        host.debug(`visual: session view: page requests not delivered: ${firstLine(messageOf(err))}`)
+      }
+    }
   }
 
   /**
@@ -326,7 +382,7 @@ export class SessionMemory implements TurnMemory {
     return this.chain(async () => {
       const folder = await taken
       if ('dir' in folder) {
-        await this.ready(io.host, folder.dir)
+        await this.ready(io, folder.dir)
         await this.mapsReady(io, folder.dir)
       } else io.host.debug(`visual: session view state not loaded: ${folder.reason}`)
     }).catch((err: unknown) => {
@@ -389,6 +445,7 @@ export class SessionMemory implements TurnMemory {
   /** [SP_SESS_02_06] Queues the writes of a change that stands at once (a measurement, the narrator's answer); an unreadable file is not written over. */
   save(host: HostIO, dir: string, changed: Changed, flush: boolean): void {
     if (changed.view && !this.unreadable.has('view')) void this.queue(statePath(dir, 'view')).write(host, statePath(dir, 'view'), this.state.view)
+    if (changed.requests && !this.unreadable.has('requests')) void this.queue(statePath(dir, 'requests')).write(host, statePath(dir, 'requests'), this.state.requests)
     if (changed.measure) this.measureDirty = true
     const now = host.now()
     if (!this.measureDirty || this.unreadable.has('measure')) return

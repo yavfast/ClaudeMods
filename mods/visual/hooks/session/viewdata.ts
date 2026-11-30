@@ -1,7 +1,7 @@
 // [PL_SESS_P6] [SP_SESS_01_13] [SP_SESS_02_03] ViewData: the session data the layout's paths read and the
 // session components draw, built from the state on each snapshot for the page's mode and language. The shape is
-// the catalog's (`catalog.ts`, one source); the TypeScript types here follow it field by field. Offers and
-// requests are empty lists until PL_SESS phases 9–10 give them data; `acceptable` is false until phase 9.
+// the catalog's (`catalog.ts`, one source); the TypeScript types here follow it field by field. Offers, the
+// page's requests and a stage's `acceptable` from PL_SESS phase 9; dialogs join the offers in phase 10.
 
 import { paletteColor, THEME } from '../draw/theme'
 import { FOCUS_MARKS_DRAWN, MAIN, STAGE_SIGN, STAGE_TONE } from './constants'
@@ -12,6 +12,8 @@ import { progressOf } from './keeper'
 import type { Lang, Labels } from './labels'
 import { LABELS } from './labels'
 import { activeStage, topFolder, tokenSum } from './measure'
+import { type OfferView, offerViews } from './offers'
+import { levelAllows, type RequestView, requestViews } from './requests'
 import {
   lastAttemptOf, runningStageOf, type AgentNode, type Attempt, type AttemptMetric, type Duration, type Mode, type Note,
   type SessionState, type Stage, type Time,
@@ -125,7 +127,7 @@ export type ObjectView = {
   unmatched: boolean
 }
 
-/** [SP_SESS_01_13] ViewData. Offers and requests: PL_SESS phases 9–10. */
+/** [SP_SESS_01_13] ViewData. Offers and requests from PL_SESS phase 9; dialogs: phase 10. */
 export type ViewData = {
   task: { title: string; goal: string | null; progress: number | null; elapsed: Duration; summary: string; source: 'keeper' | 'events' | 'planmode' | 'none' }
   stages: StageView[]
@@ -154,8 +156,8 @@ export type ViewData = {
     outside: { path: string; reads: number; changes: number }[]
     fromEvents: boolean
   }
-  offers: unknown[]
-  requests: unknown[]
+  offers: OfferView[]
+  requests: RequestView[]
   view: { mode: Mode; level: SessionState['view']['level']; lang: Lang }
 }
 
@@ -208,6 +210,7 @@ function noteText(n: Note, mode: Mode): string {
 export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time): ViewData {
   const labels = LABELS[lang]
   const { view, measure } = s
+  const canAccept = levelAllows(view.level, 'choice')
   const nodes = new Map(measure.agents.map(a => [a.id, a]))
   const stageTitles = new Map((view.plan?.stages ?? []).map(st => [st.id, st.title]))
   const noteView = (n: Note): NoteView => ({
@@ -241,7 +244,9 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
     return {
       id: st.id, n: st.n, rev: st.rev, title: st.title, goal: st.goal, status: st.status, tone: STAGE_TONE[st.status],
       sign: stageSign(st.status, accepted), attempt: last?.n ?? 0, attempts: st.attempts.length, reason: last?.reason ?? null,
-      accepted, acceptedBy: acceptedBy(last), acceptable: false, from: st.by, earlierPlan: st.earlierPlan,
+      // [SP_SESS_02_23] The action «accept»: a done stage of the plan whose current attempt has no mark, at a level ≥ choice.
+      accepted, acceptedBy: acceptedBy(last), acceptable: canAccept && !st.earlierPlan && st.status === 'done' && last !== undefined && last.status === 'done' && last.accepted === null,
+      from: st.by, earlierPlan: st.earlierPlan,
       time: attemptList.reduce((sum, a) => sum + a.time, 0), tokens: tokensMain + tokensSub, tokensMain, tokensSub, tools,
       attemptList,
       items: st.items.map((it): ItemView => {
@@ -316,8 +321,8 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
       outside: map.outside,
       fromEvents: map.fromEvents,
     },
-    offers: [],
-    requests: [],
+    offers: offerViews(view),
+    requests: requestViews(s.requests, labels),
     view: { mode, level: view.level, lang },
   }
 }

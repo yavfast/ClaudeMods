@@ -77,6 +77,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 .over .x { position: absolute; top: 8px; right: 10px; border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 4px; cursor: pointer; font: inherit; padding: 2px 8px; }
 .over dt { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
 .over dd { margin: 2px 0 0; white-space: pre-wrap; }
+#cardAsk { margin-top: 10px; }
+#cardAsk button { margin-top: 6px; }
 .chip { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 /* The mod's SVG of a section carries its own light and dark palette: no backing. */
 #zoom svg { width: 100%; height: auto; display: block; }
@@ -96,7 +98,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   <p id="layoutError" hidden="hidden"></p>
   <div id="rows"></div>
 </div>
-<div id="card" class="over" hidden="hidden" role="dialog"><button class="x" type="button" id="cardClose">×</button><h2 id="cardTitle"></h2><dl id="cardBody"></dl></div>
+<div id="card" class="over" hidden="hidden" role="dialog"><button class="x" type="button" id="cardClose">×</button><h2 id="cardTitle"></h2><dl id="cardBody"></dl><div id="cardAsk" class="ctl"><textarea id="cardText" rows="2"></textarea><button type="button" id="cardSend"></button><p id="cardNote" class="muted"></p><p id="cardState" class="muted" hidden="hidden"></p></div></div>
 <div id="zoom" class="over" hidden="hidden" role="dialog"><button class="x" type="button" id="zoomClose">×</button><h2 id="zoomTitle"></h2><div id="zoomBody"></div></div>
 <main id="visuals">
   <nav><h1>Visualizations</h1><div id="gallery"></div></nav>
@@ -124,6 +126,9 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   var T = new URLSearchParams(location.search).get('t') || '';
   var LEVELS = ['presentation', 'choice', 'full'];
   var snap = null, seq = -1, chosen = null, online = false, shape = '', card = null;
+  // `hint`: the object an offer's option names, lit on the map while the option has the pointer or the focus;
+  // `cardCid`: the last request this tab sent from an object's card, by object id.
+  var hint = null, cardCid = {};
   var slots = {};
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -148,6 +153,20 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       .then(function (r) { if (r.status !== 204) throw new Error('the page server answered ' + r.status); return r; });
   }
   function shown() { return chosen || (snap ? 'session' : 'visuals'); }
+  // [SP_SESS_04_04] A request as the page says it: its label, the word of its state, a refusal's reason, and
+  // «відповідь у чаті» once the agent took it (the page never shows the agent's answer).
+  var STATE_KEY = { sent: 'reqSent', queued: 'reqQueued', taken: 'reqTaken', done: 'reqDone', dialog: 'reqDialog', rejected: 'reqRejected' };
+  function reqLine(q) {
+    var parts = [q.label || q.kind, L(STATE_KEY[q.state] || q.state)];
+    if (q.state === 'rejected' && q.reason) parts.push(q.reason);
+    if (q.state === 'taken' || q.state === 'done') parts.push(L('inChat'));
+    return parts.join(' · ');
+  }
+  function requestByCid(cid) {
+    var list = (snap && snap.requests) || [];
+    for (var i = list.length - 1; i >= 0; i--) if (list[i] && list[i].cid === cid) return list[i];
+    return null;
+  }
 
   function setSeg(id, attr, current, texts) {
     Array.prototype.forEach.call($(id).querySelectorAll('button'), function (b) {
@@ -295,9 +314,12 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
         return [q.question, (q.options || []).map(function (x) { return [x.label, x.about || null, x.object || null]; })];
       })];
     })]);
+    box.svCids = box.svCids || [];
     if (box.svKey !== key) {
       box.svKey = key;
       box.svButtons = [];
+      // A removed button fires no `mouseleave` or `blur`: its object stays lit unless the light goes with it.
+      hint = null;
       box.textContent = '';
       if (open.length === 0) box.appendChild(el('p', 'muted', L('noOffers')));
       open.forEach(function (o) {
@@ -309,8 +331,19 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
             b.type = 'button';
             if (opt.about) b.title = opt.about;
             b.addEventListener('click', function () {
-              send({ type: 'sess.request', cid: newCid(), kind: 'choice', target: { kind: 'offer', id: o.id, rev: o.rev }, option: i }).catch(noop);
+              var cid = newCid();
+              send({ type: 'sess.request', cid: cid, kind: 'choice', target: { kind: 'offer', id: o.id, rev: o.rev }, option: i })
+                .then(function () { box.svCids.push(cid); drawMine(box); }, noop);
             });
+            // [SP_SESS_02_17] An option that names a map object lights it on the map.
+            if (opt.object) {
+              var on = function () { hint = opt.object; lit(); };
+              var off = function () { if (hint === opt.object) { hint = null; lit(); } };
+              b.addEventListener('mouseenter', on);
+              b.addEventListener('focus', on);
+              b.addEventListener('mouseleave', off);
+              b.addEventListener('blur', off);
+            }
             box.svButtons.push({ button: b, kind: o.kind });
             item.appendChild(b);
           });
@@ -319,11 +352,23 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       });
       box.svNote = el('p', 'muted');
       box.appendChild(box.svNote);
+      box.svMine = el('ul', 'reqs');
+      box.appendChild(box.svMine);
     }
+    drawMine(box);
     // A dialog's answers come with the dialog (PL_SESS phase 10); an offer's choice is one request.
     box.svButtons.forEach(function (x) { x.button.disabled = !can || x.kind !== 'offer'; });
     box.svNote.textContent = L('needChoice');
     box.svNote.hidden = can || open.length === 0;
+  }
+  // The states of the choices this tab made in this box, the last three.
+  function drawMine(box) {
+    if (!box.svMine) return;
+    box.svMine.textContent = '';
+    box.svCids.slice(-3).forEach(function (cid) {
+      var q = requestByCid(cid);
+      if (q) box.svMine.appendChild(el('li', null, reqLine(q)));
+    });
   }
   function makeRequestBox(box) {
     var r = { area: el('textarea'), button: el('button'), note: el('p', 'muted'), head: el('p', 'muted'), list: el('ul', 'reqs') };
@@ -351,7 +396,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     r.list.textContent = '';
     (snap.requests || []).forEach(function (q) {
       if (!q || typeof q !== 'object') return;
-      r.list.appendChild(el('li', null, [q.label || q.kind, q.state, q.reason].filter(Boolean).join(' · ')));
+      r.list.appendChild(el('li', null, reqLine(q)));
     });
     r.head.textContent = L('requests');
     r.head.hidden = r.list.childNodes.length === 0;
@@ -451,8 +496,31 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     var notes = (snap.data.notes || []).filter(function (n) { return re.test(n.text); }).slice(-5);
     if (notes.length) cardRow(dl, L('notesSeen'), notes.map(function (n) { return n.text; }).join('\n\n'));
     if (working) cardRow(dl, L('reads') + ' · ' + L('changes'), o.reads + ' · ' + o.changes);
+    // [SP_SESS_02_16] [SP_SESS_01_19] A request about the object at the level `full`: a message with the object as its
+    // target. The folders «from events» are no map objects: the mod cannot name them as a target.
+    var mapped = !(snap.data.map && snap.data.map.fromEvents);
+    var can = atLeast('full') && mapped;
+    $('cardText').setAttribute('placeholder', L('askObject'));
+    $('cardText').disabled = !can;
+    $('cardSend').disabled = !can;
+    $('cardSend').textContent = L('send');
+    $('cardNote').textContent = can ? '' : mapped ? L('needFull') : L('askNeedsMap');
+    $('cardNote').hidden = can;
+    var q = cardCid[o.id] ? requestByCid(cardCid[o.id]) : null;
+    $('cardState').textContent = q ? reqLine(q) : '';
+    $('cardState').hidden = q === null;
     $('card').hidden = false;
   }
+  $('cardSend').addEventListener('click', function () {
+    var o = card === null ? null : findObject(card);
+    var text = $('cardText').value.trim();
+    if (o === null || text === '' || !atLeast('full') || (snap.data.map && snap.data.map.fromEvents)) return;
+    var cid = newCid(), id = o.id;
+    $('cardSend').disabled = true;
+    send({ type: 'sess.request', cid: cid, kind: 'message', text: text, target: { kind: 'object', id: o.id, rev: o.rev } })
+      .then(function () { cardCid[id] = cid; $('cardText').value = ''; }, noop)
+      .then(function () { $('cardSend').disabled = !atLeast('full'); if (card === id) drawCard(); });
+  });
   function lit() {
     var near = {};
     if (card !== null) {
@@ -462,8 +530,9 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
         if (l.to === card) near[l.from] = true;
       });
     }
+    if (hint !== null) near[hint] = true;
     Array.prototype.forEach.call(document.querySelectorAll('#rows [data-sv-node], #zoom [data-sv-node]'), function (n) {
-      n.classList.toggle('sv-lit', card !== null && near[n.getAttribute('data-sv-node')] === true);
+      n.classList.toggle('sv-lit', near[n.getAttribute('data-sv-node')] === true);
     });
     Array.prototype.forEach.call(document.querySelectorAll('#rows [data-sv-edge], #zoom [data-sv-edge]'), function (e) {
       var ends = (e.getAttribute('data-sv-edge') || '').split(' ');

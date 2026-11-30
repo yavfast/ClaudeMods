@@ -1,9 +1,9 @@
-// [PL_SESS_P1] [PL_SESS_P2] [PL_SESS_P3] [PL_SESS_P4] [PL_SESS_P7] The ports of the session view part: SessionIO — the
+// [PL_SESS_P1] [PL_SESS_P2] [PL_SESS_P3] [PL_SESS_P4] [PL_SESS_P7] [PL_SESS_P9] The ports of the session view part: SessionIO — the
 // session folder's files, the clock and the debug log through HostIO and the helpers of hooks/store.ts; the host's
 // agents and the page's connections (PL_SESS phase 2); the project root and a path's presence (phase 3); a file's
 // time, the page server's state, the strip's redraw and a deferred action (phase 7).
-// NarratorPort — the narrator's model and timer (phase 4). The next phases add the rest (the prompt, the page
-// server). register.tsx binds them to `$`.
+// NarratorPort — the narrator's model and timer (phase 4). DeliveryPort — the prompt of page requests and its timer
+// (phase 9). register.tsx binds them to `$`.
 
 import type { Folder, HostIO } from '../store'
 
@@ -31,6 +31,19 @@ export type SessionIO = {
   /** [SP_SESS_02_15] Draws the strip again (`$.ui.invalidate('ui.render')`). */
   redraw(): void
   /** [SP_SESS_02_12] A deferred action (`$.clock.after`): bind it to `$` of `session.start` (plugin-hooks 121). */
+  after(ms: number, fn: () => void): void
+}
+
+/**
+ * [SP_SESS_02_20] The delivery's port, bound to `$` of `session.start` (plugin-hooks 121): the prompt of page requests
+ * and its timer outlive the hook or the page event that asked for them.
+ */
+export type DeliveryPort = {
+  /** The clock and the debug log. */
+  host: HostIO
+  /** `$.prompt.submit` of the frames; a refusal is `drop` with the host's reason. */
+  submit(text: string): Promise<{ drop?: string }>
+  /** A deferred action (`$.clock.after`). */
   after(ms: number, fn: () => void): void
 }
 

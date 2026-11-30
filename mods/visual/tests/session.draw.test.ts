@@ -12,8 +12,11 @@ import { onPath } from '../hooks/session/focus'
 import { opNote, opPlan, opStage } from '../hooks/session/keeper'
 import { LABELS } from '../hooks/session/labels'
 import { checkLayout } from '../hooks/session/layout'
-import { buildIndex } from '../hooks/session/map'
+import { buildIndex, emptyMap } from '../hooks/session/map'
 import { MAIN } from '../hooks/session/measure'
+import { opOffer } from '../hooks/session/offers'
+import { takeRequest } from '../hooks/session/requests'
+import { SessionMemory } from '../hooks/session/state'
 import { emptyState, type MapData, type SessionState } from '../hooks/session/types'
 import { sessionDraw, type StageView } from '../hooks/session/viewdata'
 
@@ -148,8 +151,17 @@ test('values format by the language; stages and objects take their tones and sig
   step(opStage({ stage: 's3', action: 'return', reason: 'again' }, s, 230_000))
   step(opNote({ text: 'drawing the band' }, s, 231_000))
   touch('Read', 'src/page/view.ts', 500_000)
+  // [SP_SESS_01_17] [SP_SESS_01_18] An offer and a page request answering it, so the catalog check reaches OfferView and RequestView.
+  const offered = opOffer({ question: 'Which?', options: [{ label: 'A', about: 'first' }, { label: 'B', object: 'page' }] }, s, 501_000, { project: { status: 'none', map: emptyMap(), reason: null }, index })
+  if (offered.kind !== 'ok') throw new Error(`offer: ${JSON.stringify(offered)}`)
+  const part = new SessionMemory()
+  part.maps = index
+  const asked = takeRequest(s, part, { cid: 'c1', kind: 'choice', target: { kind: 'offer', id: s.view.offers[0]!.id, rev: s.view.offers[0]!.rev }, option: 1 }, 502_000)
   const now = 520_000
   const view = sessionDraw(s, index, 'working', 'uk', now)
+  expect([view.data.stages.map(st => st.acceptable), view.data.requests.map(r => [r.label, r.state]), asked.fixed.object]).toEqual([
+    [true, true, false, false, false], [['Варіант «B»', 'queued']], { name: 'Page', bind: 'src/page/**' },
+  ])
   expect(tones(view.data.stages)).toEqual(['✓done', '✓done', '●active', '↷muted', '○normal'])
   expect(Object.fromEntries(view.data.map.objects.map(o => [o.id, o.tone]))).toEqual({ band: 'done', page: 'active', docs: 'muted' })
   // The catalog and the built data have the same fields at every level (the help and the path checks read the catalog).

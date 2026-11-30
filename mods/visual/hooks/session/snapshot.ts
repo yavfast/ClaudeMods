@@ -46,7 +46,7 @@ export type SessionSnapshot = {
   layout: { source: 'default' | 'project'; rev: number; error: string | null }
   rows: { sections: SnapSection[] }[]
   data: ViewData
-  requests: unknown[]
+  requests: ViewData['requests']
   strip: string
 }
 

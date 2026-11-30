@@ -6,6 +6,7 @@ import { pathText, type PathExpr } from '../notation/parse'
 import { describeType, type PathChecker, type PathError, type PathScope } from '../notation/validate'
 import type { TypeSpec } from '../notation/vocab'
 import { LINK_KINDS, OBJECT_KINDS } from './map'
+import { LEVELS, MODES, REQUEST_KINDS, REQUEST_STATES } from './types'
 
 /** [SP_SESS_01_13] The type of a field of the session data. */
 export type FieldType =
@@ -85,8 +86,8 @@ const OFFER_VIEW = record('OfferView', {
 })
 
 const REQUEST_VIEW = record('RequestView', {
-  id: STRING, cid: STRING, kind: enumOf('choice', 'dialog', 'accept', 'message'),
-  state: enumOf('sent', 'queued', 'taken', 'done', 'dialog', 'rejected'), reason: opt(STRING), label: STRING, at: TIME,
+  id: STRING, cid: STRING, kind: enumOf(...REQUEST_KINDS),
+  state: enumOf(...REQUEST_STATES), reason: opt(STRING), label: STRING, at: TIME,
 })
 
 /** [SP_SESS_01_13] ViewData: the root of every absolute path. */
@@ -115,7 +116,7 @@ export const VIEW_DATA: FieldType = record('ViewData', {
   offers: listOf(OFFER_VIEW),
   requests: listOf(REQUEST_VIEW),
   view: record('view', {
-    mode: enumOf('presentation', 'working'), level: enumOf('presentation', 'choice', 'full'), lang: enumOf('en', 'uk'),
+    mode: enumOf(...MODES), level: enumOf(...LEVELS), lang: enumOf('en', 'uk'),
   }),
 })
 

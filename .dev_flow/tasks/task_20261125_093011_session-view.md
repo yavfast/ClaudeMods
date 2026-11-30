@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261125_093011_session-view`
 > **Created:** 2026-11-25 09:30
-> **Last updated:** 2026-11-30 21:56
+> **Last updated:** 2026-11-30 22:42
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`, `claude-session-353a45a5`, `claude-session-9e215f88`
 > **Autonomy:** `full` — «продовжуй виконання всіх фаз згідно плану в автономному режимі» (розробник, 2026-11-30 16:38; фази 3–11 PL_SESS)
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `implement` — фаза 8 PL_SESS, `docs/session_view.p08.plan.md` (сторінка) |
+| **Document** | `implement` — фаза 10 PL_SESS, `docs/session_view.p10.plan.md` (діалог вибору на сторінці) |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
@@ -389,6 +389,29 @@
 - 2026-11-30 21:41 Verify наживо (CLI 2.1.332, `.dev_flow/cache/live-test/sess-p8/`, r2): термінал під screen + Chromium без вікна через DevTools — вид «Сесія», макет проєкту з двома скриптами (`Script failed: kaboom`, решта працює), картка Parser з `sv-lit`, перемикач виду, презентація, рівень `full` і запит зі сторінки до мода, `expand`, темна тема; r3 — нова сесія без налаштувань має `session_view`. Перевірки у VS Code (Simple Browser, смужка) перенесено у фазу 11 (p11 Verify): агент не відкриває сесію Claude у VS Code розробника сам. Інцидент драйвера: діалог довіри типово «No, exit» — пункт навички claude-code 132; перший прогін CDP завершив сесію через виняток до навігації (очікування тепер ковтає виняток).
 - 2026-11-30 21:56 Рецензія фази 8: раунд 1 (opus, standard) WARNINGS — 4 `should` (застарілий `page/session.json` без частини → стан частини останнім аргументом сервера; скрипт виконувався з від'єднаним `el` → секції заповнюються в документі; кнопки `Offers` перебудовувались кожним знімком → ключ пропозицій; лічильник не обнулявся при заміні запуску → 0 у `stopRun`), 8 `prefer` — усе виправлено; раунд 2 confirm PASS (перевірка за текстом, 152/152, smoke, повторний живий прогін r4). Friction рецензента: один вивід Bash з дифом чотирьох шляхів обрізано (сам відновив з архіву).
 
+### Subtask: implement — PL_SESS фаза 9
+> Author: `claude-session-9e215f88` — Created: 2026-11-30 21:58 — Last updated: 2026-11-30 22:42 — Status: `done`
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules CONC-01, CONC-02, STRUCT-01–05, ERR-01, PERF-01–03, PROC-01 · skills claude-code/plugin-hooks* (no stamp), build/run-map (no stamp), session-view/progress-view-evidence (no stamp) · tools phase-start (unverified; facts) · stage working · autonomy full
+
+**Goal:** розробник: «продовжуй виконання всіх фаз згідно плану в автономному режимі» — фаза 9 плану PL_SESS: операція `offer`, перевірка запиту зі сторінки, власна черга мода й доставка з маркером `req:<id>`, текст рамки, «прийнято», рівень сесії й `/visual level`.
+
+**Progress:**
+- [x] Код: `hooks/session/offers.ts`, `requests.ts`, `frame.ts`, `events.ts`, `tool.ts`, `viewdata.ts`, `port.ts`, `state.ts`, `labels.ts`, `hooks/places/actions.ts`, `texts.ts`, `hooks/register.tsx`, `page/page.xhtml`
+- [x] Тести (`tests/session.requests.test.ts`, 2 тести; `session.page.test.ts` і перевірка каталогу в `session.draw.test.ts` оновлено)
+- [x] Docs sync
+- [x] Перевірка: tsc, валідатор, увесь мод (155/155), smoke; наживо — запити зі сторінки до агента (r1, r2)
+- [x] Рецензія чистого контексту (раунд 1 WARNINGS → усе виправлено; раунд 2 confirm PASS)
+- [x] Коміт (Autonomy: full)
+
+**Next:** — (фаза 9 закомічена); `/dev-flow implement` фаза 10 — `docs/session_view.p10.plan.md` § What to do
+
+**Activity:**
+- 2026-11-30 21:58 Старт фази implement (фаза 9) під `Autonomy: full`.
+- 2026-11-30 22:15 Рішення агента (записано в SP_SESS_02_21 «Уточнення реалізації (фаза 9)», 01_08, SP_VIS §02_17, changelog p09): запит сторінки записується до подання (подія сторінки 02_06), подання — після зміни (`outbox`); `cid`, `kind`, `script` — форма події, решта — `BAD_REQUEST`; індекс варіанта перевіряє ціль; `BUSY` і для повідомлення без цілі; без порту подання запити утримано; відповідь на діалог до фази 10 — `STALE` «not answerable» / `ANSWERED_IN_CHAT`; об'єкт без прив'язок у рамці — без дужок; `/visual level` — через `PlacesIO.session` як `sess.level`, підказка аргументів з частиною. Перевірка: tsc 0, валідатор, 154/154 (21 файл, 13,6 с), smoke.
+- 2026-11-30 22:36 Рецензія фази 9, раунд 1 (opus, standard): WARNINGS — 9 `should`, 5 `prefer`, усе виправлено (уточнення — SP_SESS_02_20 `release`, 02_21 «Уточнення», 02_06, SP_VIS §02_17); 155/155. Friction рецензента: два виводи Bash з дифом кількох шляхів обрізано (сам відновив з архіву); `immediate` команди хоста знайшов лише в типах — бриф мав його нести. Урок для брифу рецензента: факти хоста, від яких залежить контракт (тут — команда посеред ходу), — у бриф.
+- 2026-11-30 22:42 Verify наживо (CLI 2.1.332, sonnet, `.dev_flow/cache/live-test/sess-p9/`): r1 — вибір «Parser» подано одразу (надіслано → агент узяв → завершено), «прийнято», натиснуте під час ходу агента, чекало в черзі мода й пішло після ходу (`accepted.by = person`); агент відповів на кожну рамку одним реченням; карта без позначок фокусу не малювала об'єктів, тож підсвітці не було чого підсвічувати; r2 (ведучий спершу прочитав `src/lexer.ts`) — варіант Lexer підсвітив вузол і згасив його, запит із картки Lexer на рівні `full` дав рамку `About object: "Lexer" (src/lexer.ts)` і завершився. Знахідки — беклог PL_SESS: «Об'єкт варіанта поза картою», «Шум `[ERROR]` у журналі хоста від перевірки макета» (~280 рядків `$.fs.stat` відсутнього `layout.vis` через `cc-plugin-sec-default`; було й у фазі 8).
+
 ## Review Rounds
 
 <!-- Одна рецензія на три задачі з одного робочого дерева: task_20261124_141842_render-probe, task_20261124_163414_visual-concept і ця. -->
@@ -425,3 +448,5 @@
 | 2 (implement P7) | delta | confirm | — | `b090768f514ef262870a255cad5582484bbabbf3` | PASS — кожне виправлення звірено за текстом (15 рядків); тести 1, 2, 3, 4, 7, P4, P5 — у `session.snapshot.test.ts`, P2 і P6 — тимчасовою перевіркою (пройшла, вилучено); tsc 0, валідатор, 151/151 | — |
 | 1 (implement P8) | full (round 1) | full | standard — виконуваний код (хуки, сервер Python, JavaScript сторінки), нові члени контрактів, новий модуль подій, частина вмикається за замовчуванням | `16d64753bd7230dfad816877901b24522690aa5b` | WARNINGS — 0 `must`, 4 `should` (S1 знімок без частини, S2 скрипт до вставлення, S3 перебудова `Offers`, S4 лічильник при заміні запуску), 8 `prefer` (P5–P12) — усе виправлено | — |
 | 2 (implement P8) | delta | confirm | — | `8f4faba1c7a4e79a47e7429278217150d6e1fb68` | PASS — кожне виправлення звірено за текстом; tsc 0, validate, 152/152, smoke; живий прогін r4 | — |
+| 1 (implement P9) | full (round 1) | full | standard — виконуваний код зі складною логікою (перевірка запиту, черга й доставка, звірка за маркером), новий механізм і поля стану в кількох модулях, сторінка; критичність `supporting` | `c2818e161dee74c33b449388fd247858ffb947e0` | WARNINGS — 0 `must`, 9 `should` (W1 поле картки без карти, W2 утримані запити після завантаження до читання карт, W3 `/visual level` посеред ходу, W4 відповідь рівня без результату, W5 залипла підсвітка, W6 ERR-01 без рядка налагодження, W7 STRUCT-01 маркер у двох місцях, W8 копія `both`, W9 два рядки Verify без тесту), 5 `prefer` (P10–P14) — усе виправлено | — |
+| 2 (implement P9) | delta | confirm | — | `b11d38b0bd313dd11c68ab31c201a00b81d95a47` | PASS — кожне виправлення звірено за текстом (W1–W14); tsc 0, validate, 155/155, smoke; живий прогін r1, r2 | — |

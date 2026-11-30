@@ -116,6 +116,21 @@ export const CMD_PANE_OPENED = 'pane opened'
 export const CMD_USAGE = 'usage: /visual [page | stop]'
 export const CMD_PAGE_STOPPED = 'page stopped'
 
+/**
+ * [SP_VIS_02_17] [SP_SESS_02_23] The extension of the session view part: `level <presentation | choice | full>`, its
+ * argument hint and usage while the part is on, and the answer with the part off ([SP_SESS_01_03]).
+ */
+export const SESSION_LEVELS = ['presentation', 'choice', 'full'] as const
+export const COMMAND_HINT_SESSION = `[page | stop | level <${SESSION_LEVELS.join('|')}>]`
+export const CMD_USAGE_SESSION = `usage: /visual ${COMMAND_HINT_SESSION}`
+export const CMD_SESSION_OFF = 'session view is off (/config → Session view)'
+export const CMD_LEVEL_FAILED = 'session level not changed (see the debug log)'
+
+/** [SP_SESS_02_23] `level <level>`: the session's level is set. */
+export function cmdLevel(level: string): string {
+  return `session level ${level}`
+}
+
 /** [SP_VIS_02_17] `page`: the server runs at its address. */
 export function cmdPage(address: string): string {
   return `page ${address}`

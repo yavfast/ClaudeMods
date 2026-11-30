@@ -21,6 +21,8 @@ export type RefusalCode =
   | 'UNKNOWN_OBJECT' | 'BAD_BIND'
   // [SP_SESS_03_04] The help (PL_SESS phase 7).
   | 'BAD_PART'
+  // [SP_SESS_03_05] The offers (PL_SESS phase 9).
+  | 'OFFER_FORM' | 'UNKNOWN_OFFER'
 
 /** A refusal: the code, its message and hint (each ≤ MESSAGE_MAX). */
 export type Refusal = { kind: 'refused'; code: RefusalCode; message: string; hint: string | null }

@@ -332,8 +332,8 @@ export async function render(io: SessionIO, mem: SessionMemory): Promise<void> {
     layout: { source: layout.source, rev: layout.rev, error: mem.layout.error },
     rows: drawn.rows,
     data: draw.data,
-    // [SP_SESS_01_18] The page's requests: PL_SESS phase 9.
-    requests: [],
+    // [SP_SESS_01_10] [SP_SESS_01_18] The last REQUESTS_SHOWN requests (the same list as `data.requests`).
+    requests: draw.data.requests,
     strip,
   }
   mem.pending = { dir, body }

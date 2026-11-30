@@ -145,6 +145,8 @@
 | `clients` | int | відкритих підключень сторінки за звітом сервера ([02_16](./session_view.page.sp.md#SP_SESS_02_16)), на будь-якому виді: перемикач виду не перепідключає сторінку, тож оповідач працює, поки сторінку відкрито |
 | `narrator` | `{ inFlight: bool, lastCallAt: Time \| null, lastBoundaryAt: Time \| null, timer: bool, failures: int }` | стан оповідача; `timer` — заплановано відкладену перевірку (код тримає ще її мить і покоління: перевірка, переставлена на іншу мить, робить попередню порожньою); `failures` — збоїв поспіль ([02_04](#SP_SESS_02_04)) |
 | `turnSeen` | bool | модуль бачив `turn.start` чи `turn.complete` головного агента; на завантаженні `false` — `mainTurn = null` тоді не означає простою ([02_20](./session_view.interaction.sp.md#SP_SESS_02_20)) |
+| `mainStarts` | int | `turn.start` головного агента, які бачив модуль: таймер `REQUEST_START_MS` знає, чи почався хід після подання ([02_20](./session_view.interaction.sp.md#SP_SESS_02_20)) |
+| `deliver`, `outbox` | — | порт подання запитів сторінки на `$` хука `session.start`; подання, які спланувала зміна стану, — вони йдуть, коли зміна стоїть |
 | `snapshotDue` | bool | знімок сторінки треба переписати |
 | `layout` | `{ active, rev: int, error: string \| null, stamp, watch: string[], polledAt: Time, budgetOver, budgetDrawn }` | чинний макет і його відлік `rev` ([04_03](./session_view.page.sp.md#SP_SESS_04_03)); `stamp` — часи зміни файлів робочої версії, `watch` — скрипти останнього прочитаного макета; `polledAt` — −∞ до першої звірки; `budgetOver` — секції понад бюджет з текстом попередження, `budgetDrawn` — секції, бюджет яких порахувало останнє малювання ([02_12](./session_view.page.sp.md#SP_SESS_02_12)) |
 | `strip`, `stripText` | string | останній рядок смужки і його Markdown з посиланням на сторінку цієї сесії ([02_15](./session_view.page.sp.md#SP_SESS_02_15)) |
@@ -375,7 +377,7 @@ on load(state):
   measure.turn лишається                    // кінець ходу відніме вже віддані частки (DEC_19)
   mainTurn ← null; turnSeen ← false; agentTurns ← {}; narrator ← порожній
   діалоги зі status open → closed           // хук гонки втрачено
-  batch ← null; запити held → подати одразу (02_20); хост сам поставить їх у чергу, якщо хід триває
+  batch ← null; карти сесії прочитано; запити held → подати одразу (02_20); хост сам поставить їх у чергу, якщо хід триває
   перевірка оповідача (02_04)
   snapshotDue ← true
 ```
@@ -570,3 +572,5 @@ on load(state):
 | 2026-11-30 | Рецензія фази 4 PL_SESS, раунд 2: 02_04 — новіший `planDraft` з часу виклику не дає плану стати роботою без відповіді; `groups` у вході — до `NARRATOR_BATCH` |
 | 2026-11-30 | Фаза 7 PL_SESS: 01_08 — пам'ять модуля `layout`, `strip`, `lastRenderAt` |
 | 2026-11-30 | Рецензія фази 7 PL_SESS: 01_08 — `layout.watch`, `budgetDrawn`, `stripText`, `renderArmed`/`renderDueAt`, `wake`, `pending`, `snap`; `lastRenderAt` і `polledAt` — −∞ до першого |
+| 2026-11-30 | Фаза 9 PL_SESS: 01_08 — пам'ять модуля `mainStarts`, `deliver`, `outbox` |
+| 2026-11-30 | Рецензія фази 9 PL_SESS: 02_06 — утримані запити подано після читання карт сесії |

@@ -24,6 +24,8 @@ export type Labels = {
   controls: Readonly<Record<'accept' | 'expand' | 'earlierPlan' | 'fromEvents' | 'fromPlanMode' | 'outside' | 'unmatched', string>>
   /** [SP_SESS_02_16] What the page draws itself: the chrome's captions, the object card, `Offers`, `RequestBox`. */
   page: Readonly<Record<PageLabel, string>>
+  /** [SP_SESS_01_18] A request's label in RequestView: «Варіант «…»», «Прийнято: етап 3, спроба 2», «Повідомлення». */
+  request: { choice: (label: string) => string; accept: (n: number, attempt: number) => string; message: string; about: (name: string) => string; dialog: string }
   /** «спроба 2». */
   attempt: (n: number) => string
   /** «ще 3». */
@@ -58,6 +60,8 @@ export type Labels = {
 export type PageLabel =
   | 'mode' | 'level' | 'about' | 'binding' | 'stagesSeen' | 'agentsSeen' | 'notesSeen' | 'reads' | 'changes' | 'close'
   | 'messagePlaceholder' | 'send' | 'needChoice' | 'needFull' | 'noOffers' | 'requests' | 'layoutError' | 'warnings'
+  // [SP_SESS_04_04] The words of a request's state; «відповідь у чаті»; the object card's request field (PL_SESS phase 9).
+  | 'reqSent' | 'reqQueued' | 'reqTaken' | 'reqDone' | 'reqDialog' | 'reqRejected' | 'inChat' | 'askObject' | 'askNeedsMap'
 
 const EN: Labels = {
   components: {
@@ -81,6 +85,13 @@ const EN: Labels = {
     reads: 'reads', changes: 'changes', close: 'Close', messagePlaceholder: 'A message to the agent', send: 'Send',
     needChoice: 'available at the level «choices»', needFull: 'available at the level «full»', noOffers: 'no offers',
     requests: 'Requests', layoutError: 'The project layout is not in force:', warnings: 'Warnings',
+    reqSent: 'sent', reqQueued: 'queued', reqTaken: 'the agent took it', reqDone: 'done', reqDialog: 'passed to the dialog',
+    reqRejected: 'rejected', inChat: 'the answer is in the chat', askObject: 'Ask the agent about this object',
+    askNeedsMap: 'a request about an object needs a map (.session-view/map.json or the task map)',
+  },
+  request: {
+    choice: label => `Option "${label}"`, accept: (n, a) => `Accepted: stage ${n}, attempt ${a}`, message: 'Message',
+    about: name => `About "${name}"`, dialog: 'Dialog answer',
   },
   attempt: n => `attempt ${n}`,
   more: n => `${n} more`,
@@ -118,6 +129,13 @@ const UK: Labels = {
     reads: 'читань', changes: 'змін', close: 'Закрити', messagePlaceholder: 'Повідомлення агентові', send: 'Надіслати',
     needChoice: 'доступно на рівні «вибір»', needFull: 'доступно на рівні «повний»', noOffers: 'пропозицій немає',
     requests: 'Запити', layoutError: 'Макет проєкту не діє:', warnings: 'Попередження',
+    reqSent: 'надіслано', reqQueued: 'у черзі', reqTaken: 'агент узяв', reqDone: 'завершено', reqDialog: 'передано в діалог',
+    reqRejected: 'відхилено', inChat: 'відповідь у чаті', askObject: 'Запитати агента про цей об\'єкт',
+    askNeedsMap: 'запит про об\'єкт потребує карти (.session-view/map.json чи карти завдання)',
+  },
+  request: {
+    choice: label => `Варіант «${label}»`, accept: (n, a) => `Прийнято: етап ${n}, спроба ${a}`, message: 'Повідомлення',
+    about: name => `Про «${name}»`, dialog: 'Відповідь на діалог',
   },
   attempt: n => `спроба ${n}`,
   more: n => `ще ${n}`,

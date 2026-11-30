@@ -46,7 +46,7 @@ export type TurnMemory = {
 }
 
 /** What a reaction changed: the files to write. */
-export type Changed = { view: boolean; measure: boolean }
+export type Changed = { view: boolean; measure: boolean; requests?: boolean }
 
 const NONE: Changed = { view: false, measure: false }
 const MEASURE: Changed = { view: false, measure: true }
@@ -54,7 +54,7 @@ const BOTH: Changed = { view: true, measure: true }
 
 /** Two changes as one. */
 export function both(a: Changed, b: Changed): Changed {
-  return { view: a.view || b.view, measure: a.measure || b.measure }
+  return { view: a.view || b.view, measure: a.measure || b.measure, requests: !!(a.requests || b.requests) }
 }
 
 /** [SP_SESS_02_14] A project path's top-level folder (`.` for a file at the root): a group «from events» and a narrator event's folder. */

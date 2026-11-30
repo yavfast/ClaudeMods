@@ -1,18 +1,20 @@
 // [SP_SESS_02_18] The page's events of the session view part (`sess.mode`, `sess.level`, `sess.request`), as the
 // places hand them over (PlacesIO.session, bound in register.tsx): their form ([SP_VIS_01_13]: an unknown type, a
 // field outside the table or a wrong value is skipped with a debug line) and their action on the session's chain.
-// The page changes only the mode and the level ([SP_SESS_03_05]); requests are taken from PL_SESS phase 9 on.
+// The page changes only the mode and the level, and makes requests ([SP_SESS_03_05]; session/requests.ts).
 
 import { firstLine } from '../store'
+import { CID_MAX } from './constants'
 import type { Changed } from './measure'
 import { setClients } from './narrator'
 import type { NarratorPort, SessionIO } from './port'
+import { acceptRequest, REQUEST_KINDS, type RequestEvent, setLevel } from './requests'
 import type { SessionMemory } from './state'
-import type { Level, Mode } from './types'
+import { type Level, LEVELS as LEVEL_LIST, type Mode, MODES as MODE_LIST } from './types'
 
 /** [SP_SESS_01_19] The values a page may set. */
-const MODES: ReadonlySet<string> = new Set<Mode>(['working', 'presentation'])
-const LEVELS: ReadonlySet<string> = new Set<Level>(['presentation', 'choice', 'full'])
+const MODES: ReadonlySet<string> = new Set<string>(MODE_LIST)
+const LEVELS: ReadonlySet<string> = new Set<string>(LEVEL_LIST)
 /** [SP_SESS_02_18] The fields of a request event besides `type` and `id`. */
 const REQUEST_FIELDS: ReadonlySet<string> = new Set(['cid', 'kind', 'target', 'option', 'answers', 'text', 'script'])
 
@@ -20,7 +22,7 @@ const REQUEST_FIELDS: ReadonlySet<string> = new Set(['cid', 'kind', 'target', 'o
 export type SessionEvent =
   | { kind: 'mode'; mode: Mode }
   | { kind: 'level'; level: Level }
-  | { kind: 'request'; event: Record<string, unknown> }
+  | { kind: 'request'; event: RequestEvent }
   | { skip: string }
 
 /** [SP_SESS_02_18] [SP_VIS_01_13] The form of an event: its type, its fields besides `type` and `id`, their values. */
@@ -33,9 +35,15 @@ export function sessionEventOf(event: Record<string, unknown>): SessionEvent {
     case 'sess.level':
       if (fields.join(',') !== 'level' || !LEVELS.has(event.level as string)) return { skip: 'sess.level with a wrong field' }
       return { kind: 'level', level: event.level as Level }
-    case 'sess.request':
-      if (fields.some(f => !REQUEST_FIELDS.has(f)) || typeof event.cid !== 'string') return { skip: 'sess.request with a wrong field' }
-      return { kind: 'request', event }
+    case 'sess.request': {
+      if (fields.some(f => !REQUEST_FIELDS.has(f))) return { skip: 'sess.request with a wrong field' }
+      const cid = event.cid
+      if (typeof cid !== 'string' || cid === '' || cid.length > CID_MAX) return { skip: 'sess.request with a wrong cid' }
+      if (!REQUEST_KINDS.has(event.kind as string)) return { skip: 'sess.request with a wrong kind' }
+      const script = event.script
+      if (script !== undefined && (typeof script !== 'string' || script === '' || script.length > CID_MAX)) return { skip: 'sess.request with a wrong script' }
+      return { kind: 'request', event: event as RequestEvent }
+    }
     default:
       return { skip: `type ${firstLine(String(event.type), 40)} is not taken by the page` }
   }
@@ -50,33 +58,35 @@ export function pageClients(port: NarratorPort, mem: SessionMemory, count: numbe
   mem.markDue()
 }
 
-/** [SP_SESS_02_18] The change of one view field: nothing when it already holds the value. */
-function setField<K extends 'mode' | 'level'>(key: K, value: SessionMemory['state']['view'][K]): (s: SessionMemory['state']) => Changed {
+/** [SP_SESS_02_18] The change of the page's mode: nothing when it already holds the value. */
+function setMode(mode: Mode): (s: SessionMemory['state']) => Changed {
   return s => {
-    if (s.view[key] === value) return { view: false, measure: false }
-    s.view[key] = value
+    if (s.view.mode === mode) return { view: false, measure: false }
+    s.view.mode = mode
     return { view: true, measure: false }
   }
 }
 
 /**
  * [SP_SESS_02_18] [SP_SESS_02_23] An event of the page: `sess.mode` → `view.mode` and a snapshot; `sess.level` →
- * `view.level` (what a lower level does to the queue comes with the requests, phase 9); `sess.request` — a debug
- * line until phase 9. A change is a step of the session's chain (the folder taken at the event, rule CONC-01).
+ * `view.level`, a lower one rejecting the held requests it no longer allows; `sess.request` → the check of the
+ * request ([SP_SESS_02_19]). A change is a step of the session's chain (the folder taken at the event, rule CONC-01).
+ * It resolves true when the event's change ran (a refused request ran too: it is in the log).
  */
-export async function sessionEvent(io: SessionIO, mem: SessionMemory, event: Record<string, unknown>): Promise<void> {
+export async function sessionEvent(io: SessionIO, mem: SessionMemory, event: Record<string, unknown>): Promise<boolean> {
   const taken = sessionEventOf(event)
   if ('skip' in taken) {
     io.host.debug(`visual: page event skipped: ${taken.skip}`)
-    return
+    return false
   }
   switch (taken.kind) {
     case 'mode':
-      return mem.react(io, setField('mode', taken.mode))
-    case 'level':
-      return mem.react(io, setField('level', taken.level))
+      return mem.react(io, setMode(taken.mode))
+    case 'level': {
+      const level = taken.level
+      return mem.react(io, s => setLevel(s, level))
+    }
     case 'request':
-      io.host.debug(`visual: session view: page request skipped: requests are not taken yet (kind ${firstLine(String(taken.event.kind), 20)})`)
-      return
+      return acceptRequest(io, mem, taken.event)
   }
 }

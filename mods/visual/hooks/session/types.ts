@@ -22,10 +22,14 @@ export type ObjectId = string
 export type Tokens = { input: number; output: number; cacheRead: number; cacheWrite: number }
 /** Who wrote a record. */
 export type Who = 'keeper' | 'narrator' | 'events' | 'tasklist' | 'agent' | 'person' | `script:${string}`
-/** The session's level: presentation < choice < full. */
-export type Level = 'presentation' | 'choice' | 'full'
+/** [SP_SESS_01_19] The session's levels in order: presentation < choice < full (one home, rule STRUCT-01). */
+export const LEVELS = ['presentation', 'choice', 'full'] as const
+/** The session's level. */
+export type Level = (typeof LEVELS)[number]
+/** [SP_SESS_01_06] The page's modes. */
+export const MODES = ['working', 'presentation'] as const
 /** The page's mode. */
-export type Mode = 'presentation' | 'working'
+export type Mode = (typeof MODES)[number]
 
 /** [SP_SESS_01_06] The task. */
 export type Task = { title: string; goal: string | null; by: 'keeper' | 'narrator'; startedAt: Time }
@@ -237,16 +241,21 @@ export type FixedData = {
   text?: string
 }
 
+/** [SP_SESS_01_18] [SP_SESS_01_19] The kinds of a page request, of its target, and its states. */
+export const REQUEST_KINDS = ['choice', 'dialog', 'accept', 'message'] as const
+export const TARGET_KINDS = ['offer', 'dialog', 'stage', 'object'] as const
+export const REQUEST_STATES = ['sent', 'queued', 'taken', 'done', 'dialog', 'rejected'] as const
+
 /** [SP_SESS_01_18] A request from the page (PL_SESS phase 9). */
 export type PageRequest = {
   id: string
   cid: string
-  kind: 'choice' | 'dialog' | 'accept' | 'message'
+  kind: (typeof REQUEST_KINDS)[number]
   level: Level
   source: { by: 'mod' } | { by: 'script'; name: string }
-  target: { kind: 'offer' | 'dialog' | 'stage' | 'object'; id: string; rev: number } | null
+  target: { kind: (typeof TARGET_KINDS)[number]; id: string; rev: number } | null
   fixed: FixedData
-  state: 'sent' | 'queued' | 'taken' | 'done' | 'dialog' | 'rejected'
+  state: (typeof REQUEST_STATES)[number]
   reason: string | null
   at: Time
   submittedAt: Time | null

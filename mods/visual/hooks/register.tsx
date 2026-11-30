@@ -9,18 +9,19 @@ import { paneState } from './places/gallery'
 import { refreshPage } from './places/page'
 import { paneBody } from './places/pane'
 import { PlacesMemory, type PlacesIO } from './places/port'
-import { COMMAND, PANE_ID, PANE_TITLE } from './places/texts'
+import { COMMAND, COMMAND_HINT_SESSION, PANE_ID, PANE_TITLE } from './places/texts'
 import { refusalPrefix } from './result'
 import { existsProbe, onPath, PATH_TOOLS } from './session/focus'
 import {
-  both, listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolResult, onTurnEnd, onTurnStart, RESULT_TOOLS,
+  both, listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolResult, RESULT_TOOLS,
   SESSION_TOOL_NAME, type ToolAnswer, tokensOf,
 } from './session/measure'
 import { pageClients, sessionEvent } from './session/events'
 import { checkNarrator, NARRATED_OPS } from './session/narrator'
-import type { NarratorPort, SessionIO } from './session/port'
+import type { DeliveryPort, NarratorPort, SessionIO } from './session/port'
 import { markReminded, remindAnswer } from './session/remind'
 import { requestRender } from './session/render'
+import { turnEnded, turnStarted } from './session/requests'
 import { SessionMemory } from './session/state'
 import { internalText, runOp, SESSION_TOOL } from './session/tool'
 import { show } from './show'
@@ -145,6 +146,23 @@ function narratorPort($: EngineInterface): NarratorPort {
   }
 }
 
+/**
+ * [SP_SESS_02_20] The delivery's port of page requests: the prompt (`$.prompt.submit`, a refusal is its `drop`) and
+ * the timer. Bound to `$` of `session.start`: the delivery outlives the hook or the page event that planned it.
+ */
+function deliveryPort($: EngineInterface): DeliveryPort {
+  return {
+    host: hostIO($),
+    submit: async text => {
+      const r = await $.prompt.submit({ text })
+      return r.drop === undefined ? {} : { drop: r.drop }
+    },
+    after: (ms, fn) => {
+      $.clock.after(ms, fn)
+    },
+  }
+}
+
 /** [SP_SESS_02_04] A check point of the narrator, on the port of `session.start` when there is one. */
 function narrate($: EngineInterface): void {
   void checkNarrator(lifeNarrator ?? narratorPort($), sess)
@@ -255,11 +273,14 @@ export const register: Register = (on, options) => {
       // [SP_SESS_02_12] The render's timer outlives the hook that marked the snapshot due (plugin-hooks 121).
       const life = sessionIO($)
       sess.wake = () => requestRender(life, sess)
+      // [SP_SESS_02_20] The prompt of page requests and its timer.
+      sess.deliver = deliveryPort($)
     }
     try {
       await $.tool.register(SHOW_TOOL)
       await $.tool.register(EXPORT_TOOL)
-      await $.command.register({ ...COMMAND })
+      // [SP_SESS_02_23] With the part on, `/visual` also takes `level <level>`, which runs mid-turn: a lower level acts at once.
+      await $.command.register(sessionOn ? { ...COMMAND, argumentHint: COMMAND_HINT_SESSION, immediate: true } : { ...COMMAND })
       if (sessionOn) await $.tool.register(SESSION_TOOL)
     } catch (err) {
       $.ui.log(`visual: tools or command not registered: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
@@ -280,7 +301,8 @@ export const register: Register = (on, options) => {
       const io = sessionIO($)
       const agent = e.agentId ?? MAIN
       const now = io.host.now()
-      void sess.react(io, (s, m) => onTurnStart(s, m, agent, e.turnId, now, e.text))
+      // [SP_SESS_02_20] The main agent's turn takes the page requests whose marker its text holds.
+      void sess.react(io, (s, m) => turnStarted(s, m, agent, e.turnId, e.text, now))
     }
     return next(e)
   })
@@ -396,7 +418,8 @@ export const register: Register = (on, options) => {
       const io = sessionIO($)
       const agent = e.agentId ?? MAIN
       const now = io.host.now()
-      void sess.react(io, (s, m) => onTurnEnd(s, m, agent, e.turnId, e.durationMs, now), agent === MAIN)
+      // [SP_SESS_02_20] The main agent's end: taken requests are done; the held ones go unless the person stopped the turn.
+      void sess.react(io, (s, m) => turnEnded(s, m, agent, e.turnId, e.durationMs, e.isAborted, now), agent === MAIN)
       // [SP_SESS_02_04] «Коли»: a check point at each main agent's turn end, after its reaction.
       if (agent === MAIN) narrate($)
       if (listDue(agent, io.clients())) {

@@ -12,7 +12,8 @@ import { stepped, withSelected } from './gallery'
 import { checkPageSession, type PageEvents, type PageRun, startPage, stopPage } from './page'
 import type { PlacesIO, PlacesMemory } from './port'
 import {
-  CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_USAGE, cmdPage, cmdPageFailed, cmdPaneNotOpened, UI_PENDING, UI_SENDING, UI_SENT, uiActionFailed, uiNotSent, uiSaved,
+  CMD_LEVEL_FAILED, CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_SESSION_OFF, CMD_USAGE, CMD_USAGE_SESSION, cmdLevel, cmdPage, cmdPageFailed, cmdPaneNotOpened,
+  SESSION_LEVELS, UI_PENDING, UI_SENDING, UI_SENT, uiActionFailed, uiNotSent, uiSaved,
 } from './texts'
 
 /** [SP_VIS_02_14] An action, from a card (`place: 'card'`), the pane or (plan phase 9) the page. */
@@ -57,7 +58,10 @@ export async function act(io: PlacesIO, mem: PlacesMemory, action: Action): Prom
       return
     case 'session':
       // [SP_VIS_01_13] With the part off, its types are unknown to the mod: skipped with a debug line.
-      if (io.session) return io.session(action.event)
+      if (io.session) {
+        await io.session(action.event)
+        return
+      }
       io.debug(`visual: page event skipped: type ${firstLine(String(action.event.type), 40)} is not taken by the page`)
       return
   }
@@ -279,7 +283,7 @@ export async function resumePage(io: PlacesIO, mem: PlacesMemory): Promise<void>
   await checkPageSession(io, mem, () => startPage(io, mem, pageEvents(mem)))
 }
 
-/** [SP_VIS_02_17] `/visual [page | stop]`: the line the command answers. */
+/** [SP_VIS_02_17] `/visual [page | stop]` (and `level <level>` of the session view part, [SP_SESS_02_23]): the line the command answers. */
 export async function visualCommand(io: PlacesIO, mem: PlacesMemory, args: string): Promise<string> {
   const arg = args.trim()
   if (arg === '') {
@@ -297,5 +301,13 @@ export async function visualCommand(io: PlacesIO, mem: PlacesMemory, args: strin
     io.invalidate()
     return CMD_PAGE_STOPPED
   }
-  return CMD_USAGE
+  // [SP_SESS_02_23] The session's level: the part takes it as the page's `sess.level` (PlacesIO.session, its queue included).
+  const level = /^level(?:\s+(\S+))?$/.exec(arg)
+  if (level) {
+    if (!io.session) return CMD_SESSION_OFF
+    const value = level[1]
+    if (value === undefined || !(SESSION_LEVELS as readonly string[]).includes(value)) return CMD_USAGE_SESSION
+    return (await io.session({ type: 'sess.level', level: value })) ? cmdLevel(value) : CMD_LEVEL_FAILED
+  }
+  return io.session ? CMD_USAGE_SESSION : CMD_USAGE
 }
