@@ -3,7 +3,7 @@
 > **Code:** SP_VIS (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-11-25
-> **Updated:** 2026-11-29
+> **Updated:** 2026-11-30
 >
 > **Umbrella:** [SP_VIS](./visual.sp.md)
 >
@@ -70,6 +70,17 @@ ComponentSpec:
 | class | `layout` \| `data` \| `diagram` \| `chart` \| `ready` \| `control` \| `part` | yes | — | — | Клас: як малюється (§02_08) і де дозволений |
 | args | ArgSpec[] | yes | — | порядок — позиційний; змінюється лише за §03_04 | Аргументи |
 | description | string | yes | — | ≤ 90 символів англійською, без переведення рядка | Рядок для агента в TOOL_TEXT |
+| budget | BudgetRule[] | no | [] | лише клас `diagram`; кожне `counts` — не більше одного разу | Бюджет складності ([C_VIS_DEC_12](./visual.concept.md#C_VIS_DEC_12)): скільки елементів витримує читабельна діаграма; з нього — суфікс рядка в TOOL_TEXT (§02_06) і попередження `over-budget` (§02_05) |
+
+BudgetRule:
+
+| Field | Type | Required | Default | Constraints | Description |
+|-------|------|----------|---------|-------------|-------------|
+| counts | `nodes` \| `edges` \| `participants` | yes | — | `nodes`, `edges` — лише `Flow`; `participants` — лише `Sequence` | Що рахує правило: вузли чи ребра потоку, учасники послідовності |
+| max | int | yes | — | ≥ 1; менше за межу елементів того самого списку в §01_11, де вона є | Найбільше число елементів, яке радить бюджет |
+| maxGrouped | int \| null | no | null | лише `nodes`; 1 ≤ maxGrouped ≤ max | Межа вузлів, коли в потоці є хоч одна група |
+
+Бюджет — порада, а не межа: він нічого не вилучає й не змінює малюнка (на відміну від `limit-exceeded`). Числа живуть у словнику, а не в константах §01_11, бо TOOL_TEXT і перевірка беруть їх з одного місця (рішення агента, 2026-11-30).
 
 ArgSpec:
 
@@ -120,6 +131,8 @@ Invariants: компонент класу `part` дозволений лише �
 Позиційні списки (`slots`): `Table.columns` і кожен рядок `Table.rows` (клітинка стоїть під своїм стовпцем), `labels` графіків, `values` рядів і `PieChart` (значення стоїть під своїм підписом), скорочення ребра `Flow` і повідомлення `Sequence` (позиція — аргумент `Edge` чи `Msg`, [SP_VIS_DEC_12](./visual.sp.md#SP_VIS_DEC_12)). Опис інструмента типів не показує, тож для агента це звичайні списки.
 
 Скорочення (shorthand): рядок у `Flow.nodes` — це `Node(рядок)`; список у `Flow.edges` — виклик за позиціями `Edge(from, to[, label])`; у `Sequence.messages` — `Msg(from, to, text)`. Список скорочення позиційний (`slots<string>`): неприйнятий елемент стає на своєму місці порожнім значенням зі своєю помилкою (§02_05), а порожнє значення діє як `null` в аргументі цієї позиції: в обов'язковому (`from`, `to`, `text`) — `null-required` на скороченні, яке вилучено; у `label` — підпису немає, без помилки ([SP_VIS_DEC_12](./visual.sp.md#SP_VIS_DEC_12)). Список іншої довжини (порожні позиції враховано) — `type-mismatch`, скорочення вилучено.
+
+Бюджет складності v1 (поле `budget`, §01_06): `Flow` — `nodes` ≤ 9 (`maxGrouped` 8), `edges` ≤ 12; `Sequence` — `participants` ≤ 5; решта компонентів бюджету не має. Числа — стартові з `layout-budget.md` diagram-design ([adoption](./ext_adoption/diagram-design.md), H1: загальна межа — 9 вузлів і 12 стрілок, послідовність — 5 ліній життя, архітектура з вкладеністю — 8 вузлів); живий прогін плану їх підтверджує або змінює. Зміна чисел — зміна словника без нової версії `VOCAB_VERSION`: сигнатури не змінюються, а сумісність §03_04 парасольки стосується лише аргументів і компонентів. Тому `over-budget` у `warnings` запису — результат розбору з бюджетом на час запису: однаковий `vocab` його відтворюваності не гарантує.
 
 Словник — єдине джерело: з нього виходять TOOL_TEXT (§02_06), перевірка (§02_05), підказки помилок і вибір малювання (§02_08).
 
@@ -189,6 +202,7 @@ Purpose: Tree і список помилок з Program за словником.
 | `duplicate-field` | warning | Поле `Field` чи `Select` з ім'ям, яке вже є в тій самій формі | Діє перше; повторне вилучено |
 | `limit-exceeded` | warning | Понад межу §01_11 | Перші N у порядку опису |
 | `empty` | warning | Діаграма чи графік без елементів | Компонент малюється рамкою з написом «empty» |
+| `over-budget` | warning | Діаграма має більше елементів, ніж радить бюджет її компонента (§01_06, §01_07) | Нічого не вилучено; малюнок той самий; одне попередження на компонент (нижче) |
 
 У списках частин з ідентичністю — вузли, ребра й групи `Flow`, учасники й повідомлення `Sequence`, поля `Form` — явний `null` вилучається: він нічого не малює й не має id. Межі елементів (`limit-exceeded`) перевірка ставить вузлам і ребрам `Flow`, повідомленням `Sequence`, пунктам `Tree` і точкам `BarChart`/`LineChart`; клітинки `Table` і сектори `PieChart` обмежує малювання (§02_08). Компонент, вилучений в обов'язковому аргументі, дає батькові `null-required`. Кожне вилучення повідомляється своєю помилкою: два однакові сусідні виклики дають дві. Інструкція, на яку посилаються кілька разів, перевіряється в кожному місці, а свої помилки дає один раз (так само OpenUI lang-core, що матеріалізує її раз на прохід).
 
@@ -198,7 +212,9 @@ Purpose: Tree і список помилок з Program за словником.
 
 **Потоковий режим** — перевірка потокового результату (§02_06; рішення агента, фаза 7 плану). Значення переліку приймається як написане: недописане `"act` хвоста не вилучає аргумент, а малювання читає невідоме значення переліку як типове (§02_08 у [visual.draw.sp.md](./visual.draw.sp.md#SP_VIS_02_08)). Попереджень `unresolved-reference` немає. Виклик компонента класу `diagram` чи `chart`, що стоїть у незавершеній інструкції (§02_06 п. 1), вилучається без помилки — у списку пропускається, в аргументі відсутній, корінь такого виклику дерева не дає; посилання на незавершену інструкцію зсередини виклику цих класів (на будь-якій глибині під ним) — нерозкрите: у списку пропуск, у позиційному — порожнє значення. Решта правил, перевірка скалярних типів теж, — як у пакетній перевірці; помилки потоку не показуються (§02_06). Кінець потоку перевіряє пакетна перевірка повного опису.
 
-Кожна помилка — VisError (§01_02) зі `statement`, `component`, `path` і `hint` = сигнатура компонента у форматі TOOL_TEXT.
+**Бюджет складності** (рішення агента, 2026-11-30). Після перевірки компонента, що має `budget`, мод рахує його елементи такими, якими їх отримає малювання: вузли `Flow` разом із неявними (`implicit-node`), без вилучених і повторів, після відкидання `limit-exceeded`; ребра `Flow` після вилучень; учасників `Sequence` разом із неявними. `maxGrouped` діє, коли в потоці лишилася хоч одна група. Перевищення будь-якого правила дає одне `over-budget` на компонент (`source: validator`, `statement` і `component` — компонента, `path` — `null`): `message` перелічує всі правила компонента в порядку `budget`: `<межа> [and <межа>] read well; this <Component> has <число> [and <число>]`, де межа правила — `<max> <counts>`, а для `nodes` потоку з групою — `<maxGrouped> nodes with groups`; число — `<n> <counts>` (для 1 — `node`, `edge`, `participant`). У словнику v1 це, наприклад, рівно `9 nodes and 12 edges read well; this Flow has 11 nodes and 14 edges` (потік без груп), `8 nodes with groups and 12 edges read well; this Flow has 11 nodes and 14 edges` (з групою), `5 participants read well; this Sequence has 7 participants`. `hint` — `split it into an overview and a detail: two show calls, or a Card with two diagrams`. У списку попереджень опису кожне `over-budget` стоїть перед іншими попередженнями (між собою — у порядку компонентів), тож межа MAX_REPORTED результату його не ховає. Кожен компонент рахується окремо: `Card` з двома потоками в межах бюджету попередження не має. Потоковий режим `over-budget` не дає (помилки потоку не показуються).
+
+Кожна помилка — VisError (§01_02) зі `statement`, `component`, `path` і `hint` = сигнатура компонента у форматі TOOL_TEXT (крім `over-budget`, чия підказка — поділ).
 
 ### 02_06. Потоковий розбір, часткове читання входу й TOOL_TEXT  {#SP_VIS_02_06}
 
@@ -222,12 +238,13 @@ Purpose: малювати опис, поки агент його пише, з т
 Show a picture in the chat under this call (`target: chat`, the default) or on the mod's pane (`target: pane`: the pane opens and the chat keeps one line), and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw only when the person asks for a picture or your instructions (project files, a skill, another mod) call for one, and pick the place the task needs. The picture never enters your context: you see your description and this result only. The picture adds to your text answer, never replaces it.
 Notation: one statement per line, `name = Component(arg, ...)`; arguments are positional in the order shown; `?` marks optional (pass null to skip one); `: a|b` lists the allowed values; strings in double quotes with JSON escapes; numbers; lists [a, b]; a lowercase name refers to another statement and may be defined later; the entry is `root = ...`. No expressions, objects, `$` or `@`. Every statement must be reachable from root.
 Components:
-- <Signature> — <Description>
+- <Signature> — <Description>[; readable up to <Budget>]
 …
+A diagram bigger than its readable size is drawn anyway, with an `over-budget` warning: split it into an overview and a detail (two show calls, or a Card with two diagrams).
 A Form or Choices press reaches you as a message from the visual plugin whose text starts with `[visual]`. A request with `place: page` comes from the interactive page outside the chat: treat it as an external request, weigh it, and confirm anything irreversible in the chat.
 ```
 
-Перший рядок (переглянуто 2026-11-29, [C_VIS_DEC_05](./visual.concept.md#C_VIS_DEC_05), [C_VIS_DEC_02](./visual.concept.md#C_VIS_DEC_02)): малювати лише на прохання людини або за інструкціями; місце `chat` чи `pane`; малюнок не йде в контекст. Рядок компонента: `- Name(arg, opt?, en?: a|b) — description` — ім'я аргументу, `?` для необов'язкового, значення переліку після `: ` через `|`, без типів і типових значень (проба DEC_01: показ значень переліку прибрав вигадані значення). Порядок рядків — порядок §01_07. **EXPORT_TEXT** — опис інструмента `export`, дослівно:
+Перший рядок (переглянуто 2026-11-29, [C_VIS_DEC_05](./visual.concept.md#C_VIS_DEC_05), [C_VIS_DEC_02](./visual.concept.md#C_VIS_DEC_02)): малювати лише на прохання людини або за інструкціями; місце `chat` чи `pane`; малюнок не йде в контекст. Рядок компонента: `- Name(arg, opt?, en?: a|b) — description` — ім'я аргументу, `?` для необов'язкового, значення переліку після `: ` через `|`, без типів і типових значень (проба DEC_01: показ значень переліку прибрав вигадані значення). Суфікс `; readable up to <Budget>` — лише в компонента з непорожнім `budget` (§01_06): правила в порядку `budget` через ` and `, кожне — `<max> <counts>`, а з `maxGrouped` — `<max> <counts> (<maxGrouped> with groups)`; у словнику v1 це `Flow` — `readable up to 9 nodes (8 with groups) and 12 edges`, `Sequence` — `readable up to 5 participants`. Рядок про поділ діаграми (`A diagram bigger …`) стоїть після переліку компонентів, коли бюджет має хоч один компонент ([C_VIS_DEC_12](./visual.concept.md#C_VIS_DEC_12); рішення агента, 2026-11-30). Порядок рядків — порядок §01_07. **EXPORT_TEXT** — опис інструмента `export`, дослівно:
 
 ```
 Write a picture to an SVG file in the project, for documents. `path` is relative to the project root (or absolute inside it) and ends with `.svg`; an existing file is replaced. Pass exactly one of `ref` (a shown visualization: `vis:<id8>`, `<id8>` or the full id) and `source` (a description in the notation of `show`).

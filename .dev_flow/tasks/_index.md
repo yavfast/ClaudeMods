@@ -25,12 +25,13 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 - [task_20261126_113903_agent-messaging](task_20261126_113903_agent-messaging.md) — `a8d9cb89` — `concept` — Обмін повідомленнями між агентами різних проєктів (спайк agent_messaging concluded; концепт мода «пошта агентів», C_MAIL)
 - [task_20261125_093011_session-view](task_20261125_093011_session-view.md) — `a8d9cb89`, `353a45a5`, `9e215f88` — `concept` — Концепт представлення сесії з фокусом на прогресі завдання (на основі C_VIS); DEC_02 закрито спайком session_view; запозичення plannotator, LoopForge, A2UI (2026-11-29) внесено в C_SESS (2026-11-30)
-- [task_20261124_163414_visual-concept](task_20261124_163414_visual-concept.md) — `a8d9cb89` — `implement` — Мод графічного показу: концепт C_VIS, специфікація SP_VIS і план PL_VIS (`docs/visual.concept.md`, `docs/visual.sp.md`, `docs/visual.plan.md`)
 - [task_C_CTX](task_C_CTX.md) — `bd80217a, 8e44a3be, a3902d56, decd4bc6, d5614704, 4118db51, 4cdf50ec, 355660b2, af2d71e6, a477d71d` — `plan` — Редактор контексту агента: фази PL_CTX 1–48 закомічені, відкрите — backlog PL_CTX
 - [task_20261010_083402_stage-cleanup](task_20261010_083402_stage-cleanup.md) — `decd4bc6, d5614704, 355660b2` — `verify` — Динамічна оптимізація частини контексту за етапами; практика на реальних задачах (P1–P25)
 
 ## Recently Completed
 
+- [task_20261130_083922_adopt-diagram-design](task_20261130_083922_adopt-diagram-design.md) — `9e215f88` — `done` 2026-11-30 — Аналіз запозичень з diagram-design і рекомендації: бюджет складності діаграм (C_VIS_DEC_12, SP_VIS, фаза 13 PL_VIS — TODO), C_SESS 3.3 (D1, M4), беклог M1–M3; поділ PL_VIS по фазах і C_SESS на набір
+- [task_20261124_163414_visual-concept](task_20261124_163414_visual-concept.md) — `a8d9cb89` — `done` 2026-11-29 — Мод графічного показу: концепт C_VIS, специфікація SP_VIS і план PL_VIS (`docs/visual.concept.md`, `docs/visual.sp.md`, `docs/visual.plan.md`)
 - [task_20261124_141842_render-probe](task_20261124_141842_render-probe.md) — `a8d9cb89` — `done` 2026-11-25 — Спайк: що моди можуть малювати в чаті VS Code і терміналу (`docs/render_surfaces.spike.md`, пастки хоста 93–99)
 - [task_20261116_141010_helper-concept](task_20261116_141010_helper-concept.md) — `9a12e9ac` — `done` 2026-11-17 — Помічник мода: C_HELP і SP_HELP active, PL_HELP completed (фази 1–9: питання до архіву з перевіреними цитатами, годинник кешу, відкладені пакети з простоєм і новим процесом, доручення з умовою, пробудження; живий прогін понад годину)
 - [task_20261116_123729_helper](task_20261116_123729_helper.md) — `9a12e9ac` — `done` 2026-11-16 — Спайк: субагент-помічник для context-editor (`docs/context_helper.spike.md`, навичка `helper-evidence`)
