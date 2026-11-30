@@ -106,7 +106,7 @@
 | `SP_VIS_01_08`, `SP_VIS_02_07`–`02_11` | [visual.draw.sp.md](visual.draw.sp.md) |
 | `SP_VIS_01_09`–`01_10`, `SP_VIS_01_12`–`01_13`, `SP_VIS_02_12`–`02_18` | [visual.places.sp.md](visual.places.sp.md) |
 | `PL_VIS`, `PL_VIS_P1`–`P12`, `PL_VIS_BACKLOG`, `PL_VIS_DEC_01`–`04` | [visual.plan.md](visual.plan.md) |
-| `C_SESS`, `C_SESS_01`–`C_SESS_04`, `C_SESS_DEC_01`–`16` | [session_view.concept.md](session_view.concept.md) |
+| `C_SESS`, `C_SESS_01`–`C_SESS_04`, `C_SESS_DEC_01`–`18` | [session_view.concept.md](session_view.concept.md) |
 | `C_MAIL`, `C_MAIL_01`–`C_MAIL_04`, `C_MAIL_DEC_01`–`09` | [agent_mail.concept.md](agent_mail.concept.md) |
 | `PL_CTX_P<N>` | `context_editor.p<NN>.plan.md` (N двома цифрами, напр. `PL_CTX_P7` → [context_editor.p07.plan.md](context_editor.p07.plan.md)) |
 
