@@ -6,6 +6,7 @@
 
 import type { ToolSpec } from '../tools'
 import { opItem, opNote, opPlan, opStage, type OpInput, type OpOutcome, type Refusal, refused } from './keeper'
+import { activeStage, sameActive, shareTaken, shareTurn, stillThere } from './measure'
 import type { SessionIO } from './port'
 import { copyOf, type SessionMemory } from './state'
 import { clipText } from './text'
@@ -199,8 +200,9 @@ export function internalText(input: unknown, kind: string): string {
 
 /**
  * [SP_SESS_02_01] One call of `session_view`: the input check (§03_03), then on the session's chain the
- * operation over a copy of the state, the keeper's account (`ok` and `unchanged` alike), the write of the files
- * it changed, and only then the new state, `snapshotDue` and the narrator's boundary mark.
+ * operation over a copy of the state, the keeper's account (`ok` and `unchanged` alike), the main agent's turn
+ * split at a moved active stage ([SP_SESS_02_03]), the write of the files it changed, and only then the new
+ * state, the turn's next segment, `snapshotDue` and the narrator's boundary mark.
  */
 export async function runOp(io: SessionIO, mem: SessionMemory, input: OpInput, aborted: () => boolean = () => false): Promise<OpAnswer> {
   const name = typeof input.op === 'string' ? input.op : undefined
@@ -226,6 +228,7 @@ export async function runOp(io: SessionIO, mem: SessionMemory, input: OpInput, a
     await mem.ready(host, dir)
     const now = host.now()
     const before = copyOf(mem.state)
+    const was = activeStage(before.view)
     const out = spec.run(input, before, now)
     if (out.kind === 'refused') return { text: refusalText(spec.op, out), refused: true }
     const view = out.kind === 'ok' ? out.view : before.view
@@ -233,12 +236,25 @@ export async function runOp(io: SessionIO, mem: SessionMemory, input: OpInput, a
       view.keeper.lastCallAt = now
       view.keeper.calls += 1
     }
-    const next: Partial<SessionState> = out.kind === 'ok' && out.measure ? { view, measure: out.measure } : { view }
+    let measure = out.kind === 'ok' ? out.measure : undefined
+    // [SP_SESS_02_03] [SP_SESS_DEC_19] A stage boundary inside the main agent's turn: the turn's time so far goes
+    // to the stage it ran in (or to the bucket "" when the change removed that attempt).
+    const turn = mem.mainTurn
+    let shared = false
+    if (out.kind === 'ok' && turn !== null && !sameActive(was, activeStage(view))) {
+      measure ??= before.measure
+      shareTurn(measure, turn, stillThere(view, was), now)
+      shared = true
+    }
+    // [SP_SESS_02_06] The call stands on `view.json` alone; its measurement follows the measurement's rule.
+    const next: Partial<SessionState> = { view }
     // Rule CONC-02: a call the host gave up on (its budget, the person's interrupt) changes nothing.
     if (aborted()) return { text: refusalText(spec.op, refused('INTERNAL', 'the call was cancelled before its change was written')), refused: true }
     const committed = await mem.commit(host, dir, next)
     if (!committed.ok) return { text: refusalText(spec.op, refused('STORAGE', committed.reason)), refused: true }
     mem.snapshotDue = true
+    if (measure) mem.takeMeasure(host, dir, measure)
+    if (shared && turn !== null && mem.mainTurn === turn) shareTaken(turn, now)
     if (out.kind === 'ok' && out.boundary) mem.lastBoundaryAt = now
     const text = out.kind === 'ok' ? `session_view: ${spec.op} ok — ${out.summary}` : `session_view: ${spec.op} unchanged — ${out.why}`
     return { text, refused: false }

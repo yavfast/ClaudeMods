@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261125_093011_session-view`
 > **Created:** 2026-11-25 09:30
-> **Last updated:** 2026-11-30 14:45
+> **Last updated:** 2026-11-30 16:37
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a8d9cb89`, `claude-session-353a45a5`, `claude-session-9e215f88`
 > **Autonomy:** `checkpoints`
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `implement` — фаза 1 PL_SESS, `docs/session_view.p01.plan.md` (каркас частини, стан та інструмент ведучого) |
+| **Document** | `implement` — фаза 2 PL_SESS, `docs/session_view.p02.plan.md` (вимір і нагадування ведучому) |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` |
 | **Stage** | `working` — мод context-editor щодня працює як керований плагін на машині розробника; зовнішніх користувачів немає |
@@ -186,7 +186,7 @@
 - 2026-11-30 13:57 Design sign-off і коміт плану: розробник — «Так, комітити (Recommended)» на питання «Погоджуєте план PL_SESS (11 фаз; частина вимкнена до фази 8) і коміт 17 файлів…». Раунд 3 (confirm) — PASS.
 
 ### Subtask: implement — PL_SESS фаза 1
-> Author: `claude-session-9e215f88` — Created: 2026-11-30 14:08 — Last updated: 2026-11-30 14:45 — Status: `in-progress`
+> Author: `claude-session-9e215f88` — Created: 2026-11-30 14:08 — Last updated: 2026-11-30 15:28 — Status: `done`
 
 **Phase start:** ▶ implement · chat uk / docs uk · style formal · rules CONC-01, CONC-02, STRUCT-01–04, ERR-01, PERF-01–03, PROC-01 · skills claude-code/plugin-hooks* (no stamp), build/run-map (no stamp), session-view/progress-view-evidence (no stamp) · tools phase-start (unverified; факти) · stage working
 
@@ -214,6 +214,38 @@
 - 2026-11-30 14:45 Урок: правило STRUCT-05 (should) — інструмент, що веде стан головної розмови, відхиляє виклик субагента (`agentId`); той самий захист уже має context-editor. Friction рецензента: ключ `userConfig` у налаштуваннях жив лише в кеші проби — тепер у SP_SESS 01_03; великий diff документів зберігся окремо (persisted-output).
 - 2026-11-30 15:28 Погодження коміту фази 1: розробник — «Так, комітити (Recommended)» (22 файли; чужі зміни `.dev_flow/todos/` не беруться).
 
+### Subtask: implement — PL_SESS фаза 2
+> Author: `claude-session-9e215f88` — Created: 2026-11-30 15:45 — Last updated: 2026-11-30 16:37 — Status: `done`
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules CONC-01, CONC-02, STRUCT-01–05, ERR-01, PERF-01–03, PROC-01 · skills claude-code/plugin-hooks* (no stamp), build/run-map (no stamp), session-view/progress-view-evidence (no stamp) · tools phase-start (unverified; факти) · stage working
+
+**Goal:** розробник: «/dev-flow implement» — фаза 2 плану PL_SESS: вимір мода з подій хоста (вузли агентів, метрики спроб, хвилинні кошики, активність, пункти `tasklist` і `agent`, `planDraft`), нагадування ведучому, запис і відновлення `measure.json`.
+
+**Progress:**
+- [x] Design sign-off — план PL_SESS погоджено 2026-11-30 13:57 (усі 11 фаз, підзадача plan вище); розробник: «/dev-flow implement» 15:45 — фаза 2; посеред фази — SP_SESS_DEC_19 «Ділити за межами (Recommended)»
+- [x] Код: `hooks/session/measure.ts`, `remind.ts`; `state.ts` (крок реакції, запис `measure.json`, відновлення, поля пам'яті модуля, перевірка полів виміру); `port.ts` (`agents()`, `clients()`); `keeper.ts` (кошик і час спроби); `tool.ts` (частка ходу на межі етапу); `register.tsx` (гілки `turn.*`, `tool.call` без матчера раніше за `show`, `agent.spawn`, `agent.report`)
+- [x] Тести: постійний `tests/session.measure.test.ts` (2: проба Q2 — токени, спроба запуску субагента, хід через межу; проба Q1 — порядок появи субагента, батько вкладеного); тимчасові (нагадування й відповідь з ним, `ExitPlanMode`, дзеркало списку задач, фонові агенти, кошик «поза етапами», відновлення, ланцюг і запис `measure.json`, хук не чекає ланцюга — кит; після рецензії — F1, F2, F4, P2, P3, P5, P9) — 23/23, прибрано
+- [x] tsc 0 помилок; `claude plugin validate mods/visual` — passed (усі хуки частини з `.catch`); увесь мод 135/135 на остаточному стані (перший прогін — тайм-аут `card.test.tsx` під навантаженням 5–6, повтор — 135/135)
+- [x] Жива проба (`.dev_flow/cache/live-test/sess-p2/`): r1 (вимір), r2 (поділ часу ходу DEC_19)
+- [x] Рецензія чистого контексту: раунд 1 (standard, opus) WARNINGS — 0 `must`, 4 `should`, 9 `prefer`, усі виправлено; раунд 2 (confirm, механічно) PASS
+- [x] Docs sync: SP_SESS 01_04, 01_07, 01_08, 02_03, 05_01, DEC_19, покажчик; PL_SESS (фаза 2, ризик знято); `_framework.md`; `_index.md`; `CLAUDE.md`; навичка `claude-code` п. 130; карта запусків
+
+**Next:** погодження коміту фази 2 — SKILL.md § Developer Checkpoints; далі `/dev-flow implement` фаза 3 — `docs/session_view.p03.plan.md` (карта й фокус)
+
+**Activity:**
+- 2026-11-30 15:45 Старт фази implement (фаза 2).
+- 2026-11-30 16:02 Жива проба r1 (sonnet, $0,42): дерево main + Explore (батько, тип, опис, етап `read`, пункт закрито); `show` пораховано один раз; токени '' 61 883, `read` 124 280 + субагент 98 515, `sum` 258 207 = 444 370 головного; кошики 542 885 / 6; активність `work` → `person`; у `claude -p` немає `TodoWrite`/`TaskCreate` — дзеркало наживо не перевірено (unobserved). Увесь час ходу (17 с) ліг у `sum`.
+- 2026-11-30 16:12 Ризик плану «порядок хуків одного модуля» знято за типами хоста 2.1.331 (`on`: реєстрації плагіна вкладаються в порядку, перша — зовнішня); живий прогін підтвердив: `mcp__visual__show` у вимірі — 1 на виклик.
+- 2026-11-30 16:12 Рішення агента: реакції виміру змінюють стан на місці як крок ланцюга змін (відмови не мають, копія всього стану на кожен виклик інструмента зайва); запис `measure.json` без таймера — наступна реакція після `MEASURE_SAVE_MS` або кінець ходу головного агента. Вузол `main` без етапу (01_07 уточнено).
+- 2026-11-30 16:12 Суперечність специфікації: рядок 02_03 «`turn.start` з `agentId` … `running` (якщо не завершений)» проти 04_02 «повторний запуск» — за 04_02; 02_03 виправлено.
+- 2026-11-30 16:12 Ризик без побудови: завислий виклик `$` усередині кроку ланцюга зупинив би ланцюг (кит: другий крок не почався); хост виклик відхиляє, а не вішає — записано, не будується.
+- 2026-11-30 16:12 Розробник (питання про час етапу): «Ділити за межами (Recommended)» → SP_SESS_DEC_19; `runOp` відносить частку ходу до етапу, активного до зміни; `onTurnEnd` — решту. Тест Q2 переписано через `runOp` і ланцюг.
+- 2026-11-30 16:12 Прогони: tsc ~14 с; набір частини 19/19 за 2–6 с; увесь мод 135/135 за 16 с (load 2,9).
+- 2026-11-30 16:36 Рецензія раунд 1 (standard, opus, знімок `046103f`) — WARNINGS: F1 операція `stage` писала `measure.json` і відмовляла б через нього → метрики операції за правилом виміру (`takeMeasure`), виклик стоїть на `view.json`; F2 тека реакції бралась у мить кроку (CONC-01) → у мить події, `loadFrom` теж; F3 статуси зі списку агентів після запису кінця ходу → `flush`; F4 перезавантаження посеред ходу рахувало частку вдруге → `measure.turn` на диску; P1 коментар; P2 звіт не переписує кінцевий статус; P3 `TaskUpdate` — після успішного виклику; P4 `RESULT_TOOLS`; P5 `listDue`; P6 `runningStageOf`/`lastAttemptOf` у `types.ts`; P7 батько вкладеного субагента в тесті Q1; P8 рядок плану; P9 частка для прибраної спроби — у `""`. Специфікацію (01_07, 01_08, 02_03, 02_06, DEC_19) виправлено.
+- 2026-11-30 16:36 Раунд 2 — confirm у головному контексті: тимчасові перевірки F1, F2, F4, P2, P3, P5, P9 (23/23), читання F3, P1, P4, P6, P8; tsc, валідатор, увесь мод 135/135; жива проба r2 ($0,30): хід 24 028 мс поділено '' 5 695, `read` 10 748 (= тривалість етапу), `sum` 7 585; `measure.turn` після ходу — `null`.
+- 2026-11-30 16:36 Friction рецензента: рецепт tsconfig (`jsx: react`, `jsxFactory: h`) — у карті запусків, бриф його не ніс; чотири документи в одному `git diff` — обрізано. Урок: бриф рецензента несе вказівник на рецепт tsc карти запусків. Повторення: PROC-01 (час записів Activity на око, виправлено до рецензії) і CONC-01 (F2) — журналу спостережень у проєкті немає, записано тут.
+- 2026-11-30 16:37 Погодження коміту фази 2: розробник — «Так, комітити (Recommended)» (23 шляхи; чужі зміни `.dev_flow/todos/` не беруться).
+
 ## Review Rounds
 
 <!-- Одна рецензія на три задачі з одного робочого дерева: task_20261124_141842_render-probe, task_20261124_163414_visual-concept і ця. -->
@@ -233,3 +265,5 @@
 | 3 (plan) | delta | confirm | — | `b64556bfb5d86fc14a30c72fac39b6ce8a69e7ad` | PASS — S1–S3 і P1–P5 знайдено за текстом у знімку (звірка рядками, 12 перевірок); посилань битих 0 | — |
 | 1 (implement P1) | full (round 1) | full | standard — новий шар коду `hooks/session/` (машина станів етапу, злиття плану, ланцюг змін із чергами запису), прив'язка хука, поле маніфесту, правки контрактів | `b4a551ab666a1c8eaafa80d8c0aa7620877fe603` | WARNINGS — 0 `must`, 5 `should` (S1–S5), 7 `prefer` (P1–P7); `peripheral`; усі виправлено | S1 виклик субагента як ведучого → should, 1, `NOT_KEEPER`; S2 часткова невдача двох файлів → should, 1, повернути записані; S3 `/config` у документах → should, 1, «Session view · visual»; S4 тест версії → should, 1, лише `version: 2`; S5 ERR-01 `loadSession` → should, 1, рядок журналу |
 | 2 (implement P1) | delta | confirm | — | `9eff4c3a44a493f28ee4c4172302c2bf4d534481` | PASS — S1–S5, P1–P7 перевірено механічно: тимчасовий тест (дія `toString`, `unchanged` з `then`/`note`, `close` у `stage`, перерваний виклик), постійні 7/7, увесь мод 133/133, `claude plugin validate` | — |
+| 1 (implement P2) | full (round 1) | full | standard — нова логіка виміру на ланцюгу змін, обмеження запису, відновлення, поділ часу ходу (DEC_19), нові хуки хоста, змінені контракти SP_SESS | `046103ff6bdfd622761c3daf4723e27f6b9f6ac0` | WARNINGS — 0 `must`, 4 `should` (F1–F4), 9 `prefer` (P1–P9); `peripheral`; усі виправлено | F1 `stage` залежить від `measure.json` → should, 1, виклик стоїть на `view.json`; F2 тека в мить кроку → should, 1, у мить події (CONC-01); F3 статуси зі списку без запису → should, 1, `flush`; F4 частка ходу вдруге після перезавантаження → should, 1, `measure.turn` на диску |
+| 2 (implement P2) | delta | confirm | — | `4f185e90793ca3368fbe7adc0acc37d6da8e2ba6` | PASS — F1–F4, P1–P9 перевірено механічно: тимчасові перевірки F1, F2, F4, P2, P3, P5, P9 (23/23), читання F3, P1, P4, P6, P8, tsc, валідатор, увесь мод 135/135, жива проба r2 | — |

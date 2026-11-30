@@ -1,12 +1,16 @@
 // [SP_SESS_02_06] [SP_SESS_03_01] [SP_SESS_03_02] The state of the session view part: its three files in the
 // session folder (`sess/view.json`, `sess/measure.json`, `sess/requests.json`), read on the first change of a
-// session and on a session switch, changed on one serial chain per session and written through one write queue
-// per file (one write in flight, the next one with the newest state). A missing file is the empty state; a
-// file that does not read as JSON, fails its field check or has another `version` goes to `.bad` and the state
-// starts empty; a file that is there but cannot be read is kept in memory as empty and never written over.
+// session and on a session switch (and then recovered: measure.ts), changed on one serial chain per session and
+// written through one write queue per file (one write in flight, the next one with the newest state). A
+// keeper's operation waits for its writes before its state stands; a measurement's reaction stands at once and
+// `measure.json` follows at most every MEASURE_SAVE_MS. A missing file is the empty state; a file that does not
+// read as JSON, fails its field check or has another `version` goes to `.bad` and the state starts empty; a file
+// that is there but cannot be read is kept in memory as empty and never written over.
 
 import { Chains, firstLine, type HostIO, messageOf, readJson, writeJson } from '../store'
-import { STATE_VERSION } from './constants'
+import { MEASURE_SAVE_MS, STATE_VERSION } from './constants'
+import { type Changed, recover, type TurnMemory } from './measure'
+import type { SessionIO } from './port'
 import {
   emptyMeasure, emptyRequests, emptyState, emptyView, type MeasureState, type RequestLog, type SessionState,
   type StateFile, type Time, type ViewState,
@@ -90,14 +94,35 @@ export function asView(v: unknown): ViewState | null {
   return ok ? (v as ViewState) : null
 }
 
-/** [SP_SESS_01_07] The measurement through its field check (outer shape; PL_SESS phase 2 checks the elements). */
+const isTokens = (v: unknown) => fields(v, { input: isNum, output: isNum, cacheRead: isNum, cacheWrite: isNum })
+const isNode = (v: unknown) => fields(v, {
+  id: isStr, parent: orNull(isStr), type: isStr, description: isStr, background: orNull(isBool),
+  status: oneOf('running', 'waiting', 'done', 'failed', 'stopped'), startedAt: isNum, endedAt: orNull(isNum),
+  stageId: orNull(isStr), attempt: orNull(isInt), turns: isInt, time: isNum, usage: isTokens, tools: isInt,
+  toolKinds: recordOf(isInt), color: isInt,
+})
+const isMetric = (v: unknown) => fields(v, {
+  n: isInt, time: isNum, mainUsage: isTokens, subUsage: isTokens, mainTime: isNum, subTime: isNum, tools: isInt,
+})
+
+/**
+ * [SP_SESS_01_07] The measurement through its field check: the agent tree, the attempts' metrics, the minute
+ * buckets and the activity by their fields; focus, paths outside the map and the focus log by their outer
+ * shape (PL_SESS phase 3 checks their elements).
+ */
 export function asMeasure(v: unknown): MeasureState | null {
   const ok = fields(v, {
-    version: x => x === STATE_VERSION, startedAt: orNull(isNum), savedAt: isNum, agents: listOf(isObj),
-    stages: recordOf(listOf(isObj)), minutes: listOf(isObj), activity: listOf(isObj), focus: recordOf(isObj),
-    outside: recordOf(isObj), recent: listOf(isObj), mainTools: isInt,
+    version: x => x === STATE_VERSION, startedAt: orNull(isNum), savedAt: isNum, agents: listOf(isNode),
+    stages: recordOf(listOf(isMetric)), minutes: listOf(m => fields(m, { at: isNum, tokens: isNum, tools: isInt })),
+    activity: listOf(a => fields(a, { kind: oneOf('work', 'person', 'gap'), from: isNum, to: orNull(isNum) })),
+    focus: recordOf(isObj), outside: recordOf(isObj), recent: listOf(isObj), mainTools: isInt,
+    // A file written before PL_SESS phase 2 has no `turn`: it reads as null.
+    turn: x => x === undefined || x === null || fields(x, { turnId: isStr, split: isNum }),
   })
-  return ok ? (v as MeasureState) : null
+  if (!ok) return null
+  const m = v as MeasureState
+  if (m.turn === undefined) m.turn = null
+  return m
 }
 
 /** [SP_SESS_01_18] The request log through its field check (outer shape; PL_SESS phase 9 checks the elements). */
@@ -168,7 +193,7 @@ export type Committed = { ok: true } | { ok: false; reason: string }
  * chain of changes, the write queues, and the module-only fields of §01_08 this phase uses. It is lost with a
  * reload of the module; the state comes back from the files.
  */
-export class SessionMemory {
+export class SessionMemory implements TurnMemory {
   /** The session folder whose state is loaded; null before the first change. */
   dir: string | null = null
   /** The state as the last committed change left it. */
@@ -179,6 +204,19 @@ export class SessionMemory {
   snapshotDue = false
   /** [SP_SESS_02_02] The last stage boundary, for the narrator (PL_SESS phase 4). */
   lastBoundaryAt: Time | null = null
+  /** [SP_SESS_01_08] The main agent's running turn. */
+  mainTurn: TurnMemory['mainTurn'] = null
+  /** [SP_SESS_01_08] The subagents' running turns. */
+  agentTurns: TurnMemory['agentTurns'] = {}
+  /** [SP_SESS_01_08] A main turn was seen since the load. */
+  turnSeen = false
+  /** [SP_SESS_01_08] Open connections of the page by its server's report; PL_SESS phase 8 feeds it, 0 until then. */
+  clients = 0
+  /** [SP_SESS_02_05] The last reminder, set at once in the hook: two close calls never both remind. */
+  remindAt: Time | null = null
+  /** [SP_SESS_02_06] When `measure.json` was last queued for a write, and whether the measurement changed since. */
+  private measureQueuedAt = Number.NEGATIVE_INFINITY
+  private measureDirty = false
   private readonly chains = new Chains()
   private readonly queues = new Map<string, WriteQueue>()
 
@@ -188,8 +226,9 @@ export class SessionMemory {
   }
 
   /**
-   * [SP_SESS_02_06] Makes `dir` the loaded session (call it on the chain): another folder is read anew, the
-   * same one retries only its unreadable files.
+   * [SP_SESS_02_06] Makes `dir` the loaded session (call it on the chain): another folder is read anew and
+   * recovered (a gap, waiting nodes, the module's turn memory cleared), the same one retries only its
+   * unreadable files.
    */
   async ready(host: HostIO, dir: string): Promise<void> {
     if (dir !== this.dir) {
@@ -198,10 +237,80 @@ export class SessionMemory {
       this.unreadable.clear()
       this.lastBoundaryAt = null
       this.snapshotDue = true
+      this.measureDirty = false
+      this.measureQueuedAt = Number.NEGATIVE_INFINITY
       for (const file of FILE_NAMES) await this.load(host, dir, file)
+      if (recover(this.state, this, host.now()).measure) this.measureDirty = true
       return
     }
     for (const file of [...this.unreadable]) await this.load(host, dir, file)
+  }
+
+  /**
+   * [SP_SESS_02_03] [SP_SESS_02_06] One reaction of the measurement (or the reminder's mark) as a step of the
+   * session's chain; the hook that raised it does not wait for it. The reaction changes the state in place (no
+   * refusal to roll back);
+   * `view.json` is queued after each change, `measure.json` at most every MEASURE_SAVE_MS and at once with
+   * `flush` (the main agent's `turn.complete`). A failure leaves one debug line (rule ERR-01).
+   */
+  react(io: SessionIO, reaction: (s: SessionState, mem: SessionMemory) => Changed, flush = false): Promise<void> {
+    // Rule CONC-01: the folder is taken at the event; the step may run after a `/clear`.
+    const taken = io.folder()
+    return this.chain(async () => {
+      const folder = await taken
+      if (!('dir' in folder)) {
+        io.host.debug(`visual: session view not measured: ${folder.reason}`)
+        return
+      }
+      await this.ready(io.host, folder.dir)
+      const changed = reaction(this.state, this)
+      if (changed.view) this.snapshotDue = true
+      this.save(io.host, folder.dir, changed, flush)
+    }).catch((err: unknown) => {
+      io.host.debug(`visual: session view not measured: ${firstLine(messageOf(err))}`)
+    })
+  }
+
+  /**
+   * [SP_SESS_02_06] «Читання»: loads the session of the event (a session start or switch) as a step of the chain,
+   * the folder taken at the event (rule CONC-01); a failure leaves one debug line (rule ERR-01).
+   */
+  loadFrom(io: SessionIO): Promise<void> {
+    const taken = io.folder()
+    return this.chain(async () => {
+      const folder = await taken
+      if ('dir' in folder) await this.ready(io.host, folder.dir)
+      else io.host.debug(`visual: session view state not loaded: ${folder.reason}`)
+    }).catch((err: unknown) => {
+      io.host.debug(`visual: session view state not loaded: ${firstLine(messageOf(err))}`)
+    })
+  }
+
+  /**
+   * [SP_SESS_02_06] The measurement a keeper's operation changed (an attempt's bucket and time, a turn's share)
+   * stands once the operation's `view.json` is written, and goes to disk by the measurement's own rule: a
+   * problem with `measure.json` never refuses the keeper (call it on the chain).
+   */
+  takeMeasure(host: HostIO, dir: string, measure: MeasureState): void {
+    if (this.dir !== dir) return
+    this.state = { ...this.state, measure }
+    this.save(host, dir, { view: false, measure: true }, false)
+  }
+
+  /** [SP_SESS_02_06] Queues the writes of a measurement's change; an unreadable file is not written over. */
+  private save(host: HostIO, dir: string, changed: Changed, flush: boolean): void {
+    if (changed.view && !this.unreadable.has('view')) void this.queue(statePath(dir, 'view')).write(host, statePath(dir, 'view'), this.state.view)
+    if (changed.measure) this.measureDirty = true
+    const now = host.now()
+    if (!this.measureDirty || this.unreadable.has('measure')) return
+    if (!flush && now - this.measureQueuedAt < MEASURE_SAVE_MS) return
+    this.measureDirty = false
+    this.measureQueuedAt = now
+    this.state.measure.savedAt = now
+    void this.queue(statePath(dir, 'measure')).write(host, statePath(dir, 'measure'), this.state.measure).then(ok => {
+      // A failed write is tried again with the next one ([SP_SESS_02_06], «Запис»).
+      if (!ok) this.measureDirty = true
+    })
   }
 
   /** Reads one state file into the state by the rules of [SP_SESS_02_06], «Читання». */
@@ -237,7 +346,14 @@ export class SessionMemory {
       if (this.dir === dir) await Promise.all(done.map(file => write(file, this.state[file])))
       return { ok: false, reason: `${failed.map(f => `sess/${f}.json`).join(', ')} not written` }
     }
-    if (this.dir === dir) this.state = { ...this.state, ...next }
+    if (this.dir === dir) {
+      this.state = { ...this.state, ...next }
+      // The measurement written with the change holds every reaction before it.
+      if (next.measure) {
+        this.measureDirty = false
+        this.measureQueuedAt = next.measure.savedAt
+      }
+    }
     return { ok: true }
   }
 

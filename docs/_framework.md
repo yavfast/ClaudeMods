@@ -88,8 +88,8 @@
 | Малювання `draw/` | `svg`, `theme` (палітри), `text`, `shapes`, `nodes` → `blocks` → `flow` (розкладка потоку, 1 164 рядки), `sequence`, `tree`, `charts`, `ready` (перетворені копії) → `draw` (контракт), `alt` (текстова альтернатива) | основа, `notation/validate`, `notation/vocab` |
 | Ядро | `store` (сховище сесії), `converters` (зовнішні програми з кешем), `show` (інструмент), `streams` (потоки `show`), `export`, `tools` (метадані) | основа, нотація, малювання; `streams` і `export` — `show` |
 | Місця `places/` | `texts`, `surface`, `forms`, `cards`, `gallery`, `page`, `actions`, `card.tsx`, `pane.tsx`, `port` | ядро, `draw/nodes`, `draw/alt`, нотація; `cards` → `gallery` → `page` → `actions`, `port` |
-| Частина `session/` (PL_SESS, з фази 1) | `constants`, `types` (стан і порожні форми), `text` (рядки ведучого), `port` (`SessionIO`), `state` (файли `sess/`, ланцюг змін, черги запису), `keeper` (операції ведення), `tool` (таблиця операцій, `SESSION_TOOL`, `runOp`) | основа (`constants`, `result`), ядро (`store`, тип `ToolSpec` з `tools`); жодного значення з `places/` |
-| Зв'язування | `register.tsx` | місця (крім `forms`, `surface`), ядро, `session/` (`state`, `tool`), `model`, `result` |
+| Частина `session/` (PL_SESS, з фази 1) | `constants`, `types` (стан і порожні форми), `text` (рядки ведучого), `port` (`SessionIO`), `state` (файли `sess/`, ланцюг змін, черги запису, крок реакції виміру й запис `measure.json`), `keeper` (операції ведення), `tool` (таблиця операцій, `SESSION_TOOL`, `runOp`), `measure` (реакції на події хоста, відновлення; з фази 2), `remind` (нагадування ведучому; з фази 2) | основа (`constants`, `result`), ядро (`store`, тип `ToolSpec` з `tools`); жодного значення з `places/` |
+| Зв'язування | `register.tsx` | місця (крім `forms`, `surface`), ядро, `session/` (`state`, `tool`, `measure`, `remind`), `model`, `result` |
 
 Відхилення: `streams` (ядро) бере значення `STREAM_DIAGRAM_REASON` з `places/texts`; `places/port` бере значення з `cards`, `page` і `streams`, бо тримає пам'ять місць (`PlacesMemory`).
 

@@ -6,8 +6,12 @@
 
 import { counted } from '../result'
 import { GOAL_MAX, MAX_ITEMS, MAX_NOTES, MAX_STAGES, MESSAGE_MAX, NOTE_MAX, TITLE_MAX } from './constants'
+import { metricOf } from './measure'
 import { charCount, cleanText, clipText, isStageId } from './text'
-import type { Attempt, MeasureState, Note, Plan, SessionState, Stage, StageStatus, Time, ViewState } from './types'
+import {
+  type Attempt, lastAttemptOf as lastAttempt, type MeasureState, type Note, type Plan, runningStageOf as runningStage, type SessionState,
+  type Stage, type StageStatus, type Time, type ViewState,
+} from './types'
 
 /** [SP_SESS_01_09] The refusal codes of the keeper's operations. */
 export type RefusalCode =
@@ -89,16 +93,6 @@ function findStage(plan: Plan, ref: string | number): Stage | Refusal {
     return refused('UNKNOWN_STAGE', `stage ${ref} belongs to an earlier plan`, `name it in op plan to bring it back; ${stageList(plan)}`)
   }
   return refused('UNKNOWN_STAGE', `no stage ${ref} in the current plan`, stageList(plan))
-}
-
-/** The stage of the current plan that runs, if any ([SP_SESS_DEC_04]: at most one). */
-function runningStage(plan: Plan | null): Stage | undefined {
-  return plan ? currentStages(plan).find(s => s.status === 'running') : undefined
-}
-
-/** The last attempt of a stage, if any. */
-function lastAttempt(stage: Stage): Attempt | undefined {
-  return stage.attempts[stage.attempts.length - 1]
 }
 
 // --- plan ---
@@ -224,6 +218,18 @@ function transition(plan: Plan, stage: Stage, action: string, now: Time, rev: nu
   return null
 }
 
+/**
+ * [SP_SESS_04_01] [SP_SESS_01_07] The metrics of a stage's last attempt after a transition: its bucket made at
+ * the start (`start`, `return`, `skip` from planned), its `time` — from start to end by the keeper's marks — set
+ * when it ends.
+ */
+function stampAttempt(m: MeasureState, stage: Stage): void {
+  const a = lastAttempt(stage)
+  if (!a) return
+  const metric = metricOf(m, stage.id, a.n)
+  if (a.endedAt !== null) metric.time = Math.max(0, a.endedAt - a.startedAt)
+}
+
 /** `b done`, `c running (attempt 2)`. */
 function stageWord(stage: Stage): string {
   const a = lastAttempt(stage)
@@ -258,6 +264,7 @@ export function opStage(input: OpInput, s: SessionState, now: Time): OpOutcome {
 
   const failed = transition(plan, stage, action, now, view.nextRev++, note, reason)
   if (failed) return failed
+  stampAttempt(s.measure, stage)
   const words = [stageWord(stage)]
   if (note !== null) addNote(view, stage.id, lastAttempt(stage)?.n ?? null, note, now)
   if (hasThen) {
@@ -266,9 +273,10 @@ export function opStage(input: OpInput, s: SessionState, now: Time): OpOutcome {
     // `then` is a start of its own: a refusal refuses the whole call (the copy is dropped).
     const thenFailed = transition(plan, next, 'start', now, view.nextRev++, null, null)
     if (thenFailed) return thenFailed
+    stampAttempt(s.measure, next)
     words.push(stageWord(next))
   }
-  return { kind: 'ok', view, summary: `${words.join('; ')}${progressNote(plan)}`, boundary: true }
+  return { kind: 'ok', view, measure: s.measure, summary: `${words.join('; ')}${progressNote(plan)}`, boundary: true }
 }
 
 // --- item ---

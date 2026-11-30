@@ -15,7 +15,7 @@ function keeper() {
   const host = new FakeHost()
   const mem = new SessionMemory()
   const prepared = new Set<string>()
-  const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared) }
+  const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => 0 }
   const call = (input: Record<string, unknown>) => runOp(io, mem, input)
   const view = () => JSON.parse(host.files.get(`${DIR}/sess/view.json`)!) as ViewState
   const stage = (id: string) => view().plan!.stages.find(s => s.id === id)!

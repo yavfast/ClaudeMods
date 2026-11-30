@@ -191,6 +191,7 @@ state: stale
 | 127 | `$.prompt.submit` під час ходу: злиття в один хід після нього, розв'язується лише останній проміс; повідомлення людини посеред ходу поглинає поточний хід | [plugin-hooks-messaging.md#p127](plugin-hooks-messaging.md#p127) |
 | 128 | Власний `prompt.submit` хук не бачить свого `$.prompt.submit` (відкликати не можна); змінні середовища `claude` не доходять до дочірнього процесу | [plugin-hooks-messaging.md#p128](plugin-hooks-messaging.md#p128) |
 | 129 | `userConfig` мода з маркетплейсу-теки: на один процес — `--settings` з `pluginConfigs`; рядок `/config` — `<title> · <плагін>`; `{ deny }` власного MCP-інструмента — `<tool_use_error>`; підставні `{ value }` у тестовому кіті | [plugin-hooks-api.md#p129](plugin-hooks-api.md#p129) |
+| 130 | Хуки одного плагіна вкладаються в порядку реєстрації, перша — зовнішня; кидок після `next(e)` віддає відповідь `next`; у `claude -p` немає `TodoWrite`/`TaskCreate` | [plugin-hooks-api.md#p130](plugin-hooks-api.md#p130) |
 
 ## References
 

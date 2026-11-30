@@ -11,7 +11,12 @@ import { paneBody } from './places/pane'
 import { PlacesMemory, type PlacesIO } from './places/port'
 import { COMMAND, PANE_ID, PANE_TITLE } from './places/texts'
 import { refusalPrefix } from './result'
+import {
+  listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolResult, onTurnEnd, onTurnStart, RESULT_TOOLS,
+  SESSION_TOOL_NAME, type ToolAnswer, tokensOf,
+} from './session/measure'
 import type { SessionIO } from './session/port'
+import { markReminded, remindAnswer } from './session/remind'
 import { SessionMemory } from './session/state'
 import { internalText, runOp, SESSION_TOOL } from './session/tool'
 import { show } from './show'
@@ -26,9 +31,11 @@ import { EXPORT_TOOL, SHOW_TOOL } from './tools'
 // ([SP_VIS_02_17]), the page server's process and session check ([SP_VIS_02_15], [SP_VIS_02_18]), and the
 // ports bound to `$`. The logic lives in show.ts, export.ts, converters.ts, store.ts, streams.ts and places/
 // (rule STRUCT-02).
-// [PL_SESS_P1] [SP_SESS_01_03] The session view part, when `userConfig.sessionView` is on: the tool
-// `session_view` (registered at `session.start`, answered at `tool.call`) and the loading of the session's
-// state; its logic lives in session/.
+// [PL_SESS_P1] [PL_SESS_P2] [SP_SESS_01_03] The session view part, when `userConfig.sessionView` is on: the
+// tool `session_view` (registered at `session.start`, answered at `tool.call`), the loading of the session's
+// state, the measurement (branches of the matcherless hooks `turn.start`, `turn.step`, `turn.complete`; the
+// hooks `agent.spawn`, `agent.report` and a matcherless `tool.call`, which also carries the reminder to the
+// keeper); its logic lives in session/.
 
 /** The module's memory: prepared session folders, installed programs, the write chains, the places' memory. */
 const prepared = new Set<string>()
@@ -78,7 +85,10 @@ function contextOf($: EngineInterface, signal: AbortSignal): ExportContext {
   }
 }
 
-/** [PL_SESS_P1] The session view part's port: the host and the session folder, taken once per operation (rule CONC-01). */
+/**
+ * [PL_SESS_P1] [PL_SESS_P2] The session view part's port: the host and the session folder, taken once per
+ * operation (rule CONC-01), the host's agents and the page's connections (the module's counter).
+ */
 function sessionIO($: EngineInterface): SessionIO {
   let folder: Promise<Folder> | null = null
   const io = hostIO($)
@@ -86,19 +96,19 @@ function sessionIO($: EngineInterface): SessionIO {
     host: io,
     folder: () => (folder ??= (async () => openFolder(io, await $.env.get('HOME'), await $.session.id(), prepared))()
       .catch((err: unknown) => ({ reason: `the session folder is unknown: ${err instanceof Error ? err.message : String(err)}` }))),
+    agents: async () => (await $.agent.list()).map(agent => ({ id: agent.id, status: agent.status })),
+    clients: () => sess.clients,
   }
 }
 
-/** [SP_SESS_02_06] Reads the session's state on a session start or switch; a failure leaves one debug line (rule ERR-01). */
+/** [SP_SESS_02_03] One debug line for a failure of the part's measurement in a hook (rule ERR-01). */
+function measureFailed($: EngineInterface, what: string, err: unknown): void {
+  $.ui.log(`visual: session view: ${what} not measured: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
+}
+
+/** [SP_SESS_02_06] Reads the session's state on a session start or switch: a step of the session's chain, queued at once. */
 function loadSession($: EngineInterface): void {
-  const io = sessionIO($)
-  io.folder()
-    .then(folder => ('dir' in folder
-      ? sess.chain(() => sess.ready(io.host, folder.dir))
-      : $.ui.log(`visual: session view state not loaded: ${folder.reason}`, { to: 'debug' })))
-    .catch((err: unknown) => {
-      $.ui.log(`visual: session view state not loaded: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
-    })
+  void sess.loadFrom(sessionIO($))
 }
 
 /** [SP_VIS_02_14] The places' port bound to `$`; a redraw also queues the page's snapshot ([SP_VIS_02_15]). */
@@ -196,8 +206,53 @@ export const register: Register = (on, options) => {
       checkPage($)
       if (sessionOn) loadSession($)
     }
+    // [SP_SESS_02_03] After the load above on the same chain: the turn, the node, the activity.
+    if (sessionOn) {
+      const io = sessionIO($)
+      const agent = e.agentId ?? MAIN
+      const now = io.host.now()
+      void sess.react(io, (s, m) => onTurnStart(s, m, agent, e.turnId, now))
+    }
     return next(e)
   })
+
+  // [SP_SESS_02_03] [SP_SESS_02_05] Every agent's call is measured, and the main agent's answer may carry the
+  // reminder. A plugin's registrations nest in order, the first outermost (host types 2.1.331, `on`): this hook
+  // stands outside the hook of `show`, which answers without `next`, so a call of `show` is measured here once.
+  // The hook waits for no write: the reaction is a step of the session's chain.
+  if (sessionOn) {
+    on('tool.call', async ($, e, next) => {
+      // A string: the task tools (`TaskCreate`, `TaskUpdate`) are not in the typed list of the host's tools.
+      const tool: string = e.tool
+      if (tool === SESSION_TOOL_NAME) return next(e)
+      const io = sessionIO($)
+      const agent = typeof e.agentId === 'string' ? e.agentId : MAIN
+      const input = e as Record<string, unknown>
+      const now = io.host.now()
+      void sess.react(io, s => onTool(s, agent, tool, input, now))
+      const res = await next(e)
+      if (agent !== MAIN) return res
+      try {
+        if (RESULT_TOOLS.has(tool)) {
+          const at = io.host.now()
+          void sess.react(io, s => onToolResult(s, agent, tool, input, res as ToolAnswer, at))
+        }
+        // [SP_SESS_02_05] The reminder: `remindAt` is set at once, so two close calls never both carry it.
+        const at = io.host.now()
+        const reminded = remindAnswer(tool, res, sess.state, io.clients(), sess.remindAt, at)
+        if (reminded === null) return res
+        sess.remindAt = at
+        void sess.react(io, s => markReminded(s, at))
+        return reminded
+      } catch (err) {
+        measureFailed($, tool, err)
+        return res
+      }
+    }).catch(($, e, next) => {
+      $.ui.log(`visual: session view: tool.call hook failed: ${next.error.kind}`, { to: 'debug' })
+      return next(e)
+    })
+  }
 
   // [SP_SESS_02_01] `session_view` answers itself, ahead of the permission check, as `show` does: it writes only
   // into the mod's session folder, nothing into the project ([SP_VIS_DEC_10]). A refusal is an error result.
@@ -237,11 +292,40 @@ export const register: Register = (on, options) => {
       yield chunk
       if (due) $.ui.invalidate('ui.render')
     }
-    return await stream.result
+    const result = await stream.result
+    // [SP_SESS_02_03] The end of a request with `usage`: its tokens, by the stage active at its end.
+    if (sessionOn) {
+      try {
+        const usage = tokensOf(result.usage)
+        if (usage) {
+          const io = sessionIO($)
+          const agent = e.agentId ?? MAIN
+          const now = io.host.now()
+          void sess.react(io, s => onRequest(s, agent, usage, now))
+        }
+      } catch (err) {
+        measureFailed($, 'a request', err)
+      }
+    }
+    return result
   })
 
   // [SP_VIS_04_01] A turn of the main agent ended: its streams with no call become `interrupted` records.
+  // [SP_SESS_02_03] [SP_SESS_02_06] The turn's time; the main agent's end writes `measure.json` and, while the
+  // page is open, reads the host's list for the background agents ([SP_SESS_DEC_05]).
   on('turn.complete', async ($, e, next) => {
+    if (sessionOn) {
+      const io = sessionIO($)
+      const agent = e.agentId ?? MAIN
+      const now = io.host.now()
+      void sess.react(io, (s, m) => onTurnEnd(s, m, agent, e.turnId, e.durationMs, now), agent === MAIN)
+      if (listDue(agent, io.clients())) {
+        // Flushed too: the statuses of the turn's end go to disk with it (§02_06).
+        io.agents()
+          .then(list => sess.react(io, s => onListed(s, list, io.host.now()), true))
+          .catch((err: unknown) => measureFailed($, 'the agent list', err))
+      }
+    }
     if (e.agentId === undefined) {
       await endTurn(placesIO($), mem).catch((err: unknown) => {
         $.ui.log(`visual: interrupted records not saved: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
@@ -249,6 +333,42 @@ export const register: Register = (on, options) => {
     }
     return next(e)
   })
+
+  // [SP_SESS_02_03] «Поява субагента»: `agent.spawn` resolves once the subagent started (its `turn.start` came
+  // first); the node gets its parent, type and description. `agent.report`: its final status.
+  if (sessionOn) {
+    on('agent.spawn', async ($, e, next) => {
+      const r = await next(e)
+      try {
+        const id = r.agentId
+        if (typeof id === 'string' && id !== '') {
+          const io = sessionIO($)
+          const now = io.host.now()
+          void sess.react(io, s => onSpawn(s, id, e, now))
+        }
+      } catch (err) {
+        measureFailed($, 'agent.spawn', err)
+      }
+      return r
+    }).catch(($, e, next) => {
+      $.ui.log(`visual: session view: agent.spawn hook failed: ${next.error.kind}`, { to: 'debug' })
+      return next(e)
+    })
+
+    on('agent.report', async ($, e, next) => {
+      try {
+        const io = sessionIO($)
+        const now = io.host.now()
+        void sess.react(io, s => onReport(s, e, now))
+      } catch (err) {
+        measureFailed($, 'agent.report', err)
+      }
+      return next(e)
+    }).catch(($, e, next) => {
+      $.ui.log(`visual: session view: agent.report hook failed: ${next.error.kind}`, { to: 'debug' })
+      return next(e)
+    })
+  }
 
   // [SP_VIS_02_12] The card under a `show` row: the host's row, then the card.
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {

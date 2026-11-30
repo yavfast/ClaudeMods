@@ -220,6 +220,8 @@ export type MeasureState = {
   outside: Record<string, { reads: number; changes: number; lastAt: Time }>
   recent: FocusMark[]
   mainTools: number
+  /** [SP_SESS_DEC_19] The main agent's running turn: the part of it already given to stages at boundaries; survives a reload. */
+  turn: { turnId: string; split: Duration } | null
 }
 
 /** [SP_SESS_01_18] Values the mod fixed at the moment of a page action (PL_SESS phase 9). */
@@ -302,6 +304,7 @@ export function emptyMeasure(): MeasureState {
     outside: {},
     recent: [],
     mainTools: 0,
+    turn: null,
   }
 }
 
@@ -313,6 +316,16 @@ export function emptyRequests(): RequestLog {
 /** The empty state of a session. */
 export function emptyState(): SessionState {
   return { view: emptyView(), measure: emptyMeasure(), requests: emptyRequests() }
+}
+
+/** [SP_SESS_DEC_04] The stage of a plan that runs, if any: at most one, never one kept from an earlier plan. */
+export function runningStageOf(plan: Plan | null): Stage | undefined {
+  return plan?.stages.find(s => !s.earlierPlan && s.status === 'running')
+}
+
+/** The last attempt of a stage, if any. */
+export function lastAttemptOf(stage: Stage): Attempt | undefined {
+  return stage.attempts[stage.attempts.length - 1]
 }
 
 /** [SP_SESS_01_07] Zero tokens. */

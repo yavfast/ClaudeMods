@@ -40,7 +40,7 @@ class SlowHost extends FakeHost {
 function setup(host = new SlowHost()) {
   const mem = new SessionMemory()
   const prepared = new Set<string>()
-  const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared) }
+  const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => 0 }
   return { host, mem, call: (input: Record<string, unknown>) => runOp(io, mem, input) }
 }
 
