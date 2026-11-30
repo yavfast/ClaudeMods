@@ -16,6 +16,7 @@ import {
   both, listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolResult, RESULT_TOOLS,
   SESSION_TOOL_NAME, type ToolAnswer, tokensOf,
 } from './session/measure'
+import { askDialog } from './session/dialog'
 import { pageClients, sessionEvent } from './session/events'
 import { checkNarrator, NARRATED_OPS } from './session/narrator'
 import type { DeliveryPort, NarratorPort, SessionIO } from './session/port'
@@ -44,6 +45,7 @@ import { EXPORT_TOOL, SHOW_TOOL } from './tools'
 // narrator's check points and its port on `$` of `session.start`; its logic lives in session/.
 // [PL_SESS_P7] The render of the session snapshot and the strip, planned on the port of `session.start`, and the
 // strip above the prompt (`ui.render` of `AbovePrompt`).
+// [PL_SESS_P10] The main agent's `AskUserQuestion` as a dialog on the page (`tool.call`, session/dialog.ts).
 
 /** The module's memory: prepared session folders, installed programs, the write chains, the places' memory. */
 const prepared = new Set<string>()
@@ -361,6 +363,19 @@ export const register: Register = (on, options) => {
       if (NARRATED_OPS.has(String(e.op))) narrate($)
       return out.refused ? { deny: out.text } : { result: out.text }
     }).catch(($, e, next) => ({ deny: internalText(e, next.error.kind) }))
+  }
+
+  // [SP_SESS_02_22] The main agent's choice dialog: written as a dialog of the view, then the host's dialog opens
+  // (`next(e)`); with a race the page's answer may come first. The time the hook waits on `next` is not its own
+  // (plugin-hooks 100); its own wait for the chain stays within the budget it is given. A failure passes the call on.
+  if (sessionOn) {
+    on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+      const guard = { remainingMs: () => next.budget.remainingMs, aborted: () => next.signal.aborted }
+      return askDialog(sessionIO($), sess, { toolUseId: e.tool_use_id, agentId: e.agentId, questions: e.questions }, () => next(e), guard)
+    }).catch(($, e, next) => {
+      $.ui.log(`visual: session view: dialog hook failed: ${next.error.kind}`, { to: 'debug' })
+      return next(e)
+    })
   }
 
   // [SP_VIS_02_01] `show` answers itself, ahead of the permission check: it writes nothing into the project.

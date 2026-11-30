@@ -26,6 +26,10 @@ export type Who = 'keeper' | 'narrator' | 'events' | 'tasklist' | 'agent' | 'per
 export const LEVELS = ['presentation', 'choice', 'full'] as const
 /** The session's level. */
 export type Level = (typeof LEVELS)[number]
+/** [SP_SESS_01_19] True when `level` allows an action that needs `need` (LEVELS is in order). */
+export function levelAllows(level: Level, need: Level): boolean {
+  return LEVELS.indexOf(level) >= LEVELS.indexOf(need)
+}
 /** [SP_SESS_01_06] The page's modes. */
 export const MODES = ['working', 'presentation'] as const
 /** The page's mode. */

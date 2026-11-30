@@ -625,7 +625,7 @@ function updateTask(view: ViewState, input: ToolInput, now: Time): Changed {
  * A pause of at least GAP_MIN_MS since the last write of the measurement is a `gap` (the interval open then
  * ends at `savedAt`); running nodes wait — their turns were lost with the module's memory. `measure.turn` stays:
  * a turn that goes on ends with its shares subtracted ([SP_SESS_DEC_19]). The narrator's check follows the load
- * (`loadSession` in register.tsx); the dialogs and the request batch join this in their phases (PL_SESS phases 9, 10).
+ * (`loadSession` in register.tsx); the dialogs still open and the request batch are closed by SessionMemory.ready.
  */
 export function recover(s: SessionState, mem: TurnMemory, now: Time): Changed {
   mem.mainTurn = null

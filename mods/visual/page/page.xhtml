@@ -65,6 +65,11 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 .ctl textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; resize: vertical; }
 .ctl .q { margin: 0 0 6px; font-weight: 600; }
 .ctl .opt { margin: 0 6px 6px 0; }
+.ctl .opt[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.ctl .dialog + .offer, .ctl .offer + .dialog, .ctl .dialog + .dialog { margin-top: 10px; }
+.ctl .head { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.ctl .own { display: block; width: 100%; margin: 0 0 8px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
+.ctl .own:disabled { opacity: 0.55; }
 .muted { color: var(--muted); margin: 4px 0 0; }
 .reqs { margin: 6px 0 0; padding-left: 18px; }
 [data-sv] { cursor: pointer; }
@@ -306,6 +311,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   }
   // Rebuilt only when the offers changed: a click spanning a snapshot (one every SNAPSHOT_MIN_MS while the agent
   // works) must land on the same button, and the keyboard focus stays.
+  // [SP_SESS_02_22] What the person chose and typed in a dialog, by dialog and revision: a rebuild of the box keeps it.
+  var drafts = {};
   function drawOffers(box) {
     var open = (snap.data.offers || []).filter(function (o) { return o && o.open; });
     var can = atLeast('choice');
@@ -321,8 +328,17 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       // A removed button fires no `mouseleave` or `blur`: its object stays lit unless the light goes with it.
       hint = null;
       box.textContent = '';
+      box.svDialogs = [];
+      var live = {};
+      open.forEach(function (o) { if (o.kind === 'dialog') live[o.id + ':' + o.rev] = true; });
+      Object.keys(drafts).forEach(function (k) { if (!live[k]) delete drafts[k]; });
       if (open.length === 0) box.appendChild(el('p', 'muted', L('noOffers')));
       open.forEach(function (o) {
+        // [SP_SESS_02_22] A dialog is answered as a whole: an answer per question, then one request.
+        if (o.kind === 'dialog') {
+          box.appendChild(dialogItem(box, o));
+          return;
+        }
         (o.questions || []).forEach(function (q) {
           var item = el('div', 'offer');
           item.appendChild(el('p', 'q', q.question));
@@ -356,10 +372,82 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       box.appendChild(box.svMine);
     }
     drawMine(box);
-    // A dialog's answers come with the dialog (PL_SESS phase 10); an offer's choice is one request.
-    box.svButtons.forEach(function (x) { x.button.disabled = !can || x.kind !== 'offer'; });
+    // A level or the race changes what takes a click; the buttons stay (the rebuild above is by content only).
+    var byId = {};
+    open.forEach(function (o) { byId[o.id] = o; });
+    box.svButtons.forEach(function (x) { x.button.disabled = !can || (x.kind === 'dialog' && !(byId[x.id] && byId[x.id].answerable)); });
+    box.svDialogs.forEach(function (d) { d.update(byId[d.id]); });
     box.svNote.textContent = L('needChoice');
     box.svNote.hidden = can || open.length === 0;
+  }
+  // [SP_SESS_02_22] An open dialog of AskUserQuestion: its questions with their options (several for `multi`), the
+  // person's own text at the level «full», one send. Without the dialog's race the questions are for viewing, with
+  // the note to answer in the chat.
+  function dialogItem(box, o) {
+    var item = el('div', 'dialog');
+    var key = o.id + ':' + o.rev;
+    var draft = drafts[key] || (drafts[key] = { picks: [], texts: [] });
+    var picks = draft.picks;
+    var texts = [];
+    var cur = o;
+    var go = el('button', 'send', L('send'));
+    go.type = 'button';
+    var note = el('p', 'muted', L('dialogInChat'));
+    (o.questions || []).forEach(function (q, qi) {
+      picks[qi] = picks[qi] || [];
+      var head = el('p', 'q', q.question);
+      if (q.header) head.insertBefore(el('span', 'head', q.header), head.firstChild);
+      item.appendChild(head);
+      var buttons = [];
+      (q.options || []).forEach(function (opt, i) {
+        var b = el('button', 'opt', opt.label);
+        b.type = 'button';
+        if (opt.about) b.title = opt.about;
+        b.setAttribute('aria-pressed', picks[qi].indexOf(i) >= 0 ? 'true' : 'false');
+        b.addEventListener('click', function () {
+          var at = picks[qi].indexOf(i);
+          if (q.multi) { if (at >= 0) picks[qi].splice(at, 1); else picks[qi].push(i); } else picks[qi] = at >= 0 ? [] : [i];
+          buttons.forEach(function (x, k) { x.setAttribute('aria-pressed', picks[qi].indexOf(k) >= 0 ? 'true' : 'false'); });
+          state();
+        });
+        buttons.push(b);
+        box.svButtons.push({ button: b, kind: 'dialog', id: o.id });
+        item.appendChild(b);
+      });
+      var own = el('input', 'own');
+      own.type = 'text';
+      own.placeholder = L('dialogOwn');
+      own.setAttribute('aria-label', q.question);
+      own.value = draft.texts[qi] || '';
+      own.addEventListener('input', function () { draft.texts[qi] = own.value; state(); });
+      texts[qi] = own;
+      item.appendChild(own);
+    });
+    function textOf(qi) { return cur.freeText ? texts[qi].value.trim() : ''; }
+    function complete() { return picks.every(function (p, qi) { return p.length > 0 || textOf(qi) !== ''; }); }
+    function state() {
+      var can = !!cur.answerable;
+      // The own answer shows only at the level «full» (`freeText`).
+      texts.forEach(function (x) { x.hidden = !cur.freeText; x.disabled = !can; });
+      go.disabled = !can || !complete();
+      note.hidden = can;
+    }
+    go.addEventListener('click', function () {
+      if (!cur.answerable || !complete()) return;
+      var answers = picks.map(function (p, qi) {
+        var own = textOf(qi);
+        return own !== '' ? { text: own } : { options: p.slice().sort(function (a, b) { return a - b; }) };
+      });
+      var cid = newCid();
+      go.disabled = true;
+      send({ type: 'sess.request', cid: cid, kind: 'dialog', target: { kind: 'dialog', id: o.id, rev: o.rev }, answers: answers })
+        .then(function () { box.svCids.push(cid); drawMine(box); }, noop)
+        .then(state);
+    });
+    item.appendChild(go);
+    item.appendChild(note);
+    box.svDialogs.push({ id: o.id, update: function (now) { if (now) cur = now; state(); } });
+    return item;
   }
   // The states of the choices this tab made in this box, the last three.
   function drawMine(box) {

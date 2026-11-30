@@ -12,6 +12,7 @@ import { Chains, firstLine, type HostIO, messageOf, readJson, writeJson } from '
 import { MEASURE_SAVE_MS, STATE_VERSION } from './constants'
 import { LayoutMemory } from './layout'
 import { badBind, buildIndex, emptyMap, LINK_KINDS, type MapIndex, OBJECT_KINDS, type ProjectMap, readProjectMap, resolveMaps } from './map'
+import { closeLostDialogs, type DialogRace } from './dialog'
 import { type Changed, recover, type TurnMemory } from './measure'
 import { emptyNarrator, type NarratorMemory } from './narrator'
 import type { DeliveryPort, SessionIO } from './port'
@@ -70,9 +71,25 @@ const isNote = (v: unknown) => fields(v, {
   retold: orNull(isStr), retoldAt: orNull(isNum),
 })
 
+/** [SP_SESS_01_17] An offer as the operation `offer` and a page's choice write it. */
+const isOffer = (v: unknown) => fields(v, {
+  id: isStr, question: isStr,
+  options: listOf(o => fields(o, { label: isStr, about: orNull(isStr), object: orNull(isStr) })),
+  status: oneOf('open', 'answered', 'closed'), rev: isInt, openedAt: isNum, closedAt: orNull(isNum),
+  answer: a => a === null || fields(a, { option: isInt, requestId: isStr }),
+})
+/** [SP_SESS_01_17] A dialog as the call of `AskUserQuestion` and its end write it. */
+const isDialog = (v: unknown) => fields(v, {
+  id: isStr, toolUseId: isStr,
+  questions: listOf(q => fields(q, {
+    question: isStr, header: orNull(isStr), options: listOf(o => fields(o, { label: isStr, description: orNull(isStr) })), multiSelect: isBool,
+  })),
+  status: oneOf('open', 'page', 'chat', 'closed'), answerable: isBool, rev: isInt, openedAt: isNum, closedAt: orNull(isNum),
+})
+
 /**
- * [SP_SESS_01_06] The view state through its field check; null for another version or shape. Offers, dialogs
- * and the task map are checked for their outer shape; their phases (9, 10, 3) check their elements.
+ * [SP_SESS_01_06] The view state through its field check; null for another version or shape. Offers and dialogs are
+ * checked element by element ([SP_SESS_01_17]); the task map as the operation `map` writes it.
  */
 export function asView(v: unknown): ViewState | null {
   const ok = fields(v, {
@@ -82,8 +99,8 @@ export function asView(v: unknown): ViewState | null {
       rev: isInt, source: oneOf('keeper', 'events', 'planmode'), stages: listOf(isStage), replacedAt: orNull(isNum),
     }),
     notes: listOf(isNote),
-    offers: listOf(isObj),
-    dialogs: listOf(isObj),
+    offers: listOf(isOffer),
+    dialogs: listOf(isDialog),
     // [SP_SESS_01_15] The task map as the operation `map` writes it: a hand-edited bind that is no bind never
     // reaches the pattern of `grep`.
     taskMap: x => fields(x, {
@@ -260,6 +277,8 @@ export class SessionMemory implements TurnMemory {
   mainStarts = 0
   /** [SP_SESS_02_20] Deliveries a change planned: they run once the change stands (drainOutbox). */
   readonly outbox: (() => void)[] = []
+  /** [SP_SESS_02_22] The races of the loaded session's dialogs, by dialog id; lost with a reload or a switch of session. */
+  readonly races = new Map<string, DialogRace>()
   /** [SP_SESS_02_05] The last reminder, set at once in the hook: two close calls never both remind. */
   remindAt: Time | null = null
   /** [SP_SESS_02_10] The project's map of the last read. */
@@ -298,14 +317,19 @@ export class SessionMemory implements TurnMemory {
       this.state = emptyState()
       this.unreadable.clear()
       this.narrator = emptyNarrator()
+      // A race belongs to its session: the hook that holds it ends by the host's answer.
+      this.races.clear()
       this.markDue()
       this.measureDirty = false
       this.measureQueuedAt = Number.NEGATIVE_INFINITY
       for (const file of FILE_NAMES) await this.load(host, dir, file)
       if (recover(this.state, this, host.now()).measure) this.measureDirty = true
+      // [SP_SESS_02_06] No race is left after a load: the dialogs still open are closed.
+      const lost = closeLostDialogs(this.state.view, host.now())
       // [SP_SESS_02_06] No delivery waits after a load; the held requests go at once, checked against this session's maps.
       await this.mapsReady(io, dir)
-      this.save(host, dir, requestsLoaded(this.state, this, host.now()), false)
+      const loaded = requestsLoaded(this.state, this, host.now())
+      this.save(host, dir, { ...loaded, view: loaded.view || lost }, false)
       this.drainOutbox(host)
       return
     }

@@ -1,11 +1,11 @@
 # Представлення сесії — Implementation Plan: фаза 10 — Діалог вибору на сторінці
 
 > **Code:** PL_SESS (дочірній файл набору)
-> **Status:** draft
+> **Status:** completed
 > **Updated:** 2026-11-30
 > **Umbrella:** [PL_SESS](./session_view.plan.md)
 
-### Phase 10 — Діалог вибору на сторінці (`hooks/session/dialog.ts`) [TODO]  {#PL_SESS_P10}
+### Phase 10 — Діалог вибору на сторінці (`hooks/session/dialog.ts`) [DONE]  {#PL_SESS_P10}
 
 **Depends on:** [Phase 9](./session_view.p09.plan.md#PL_SESS_P9)
 **Implements:**
@@ -63,3 +63,5 @@ Risks:
 | Date | Change |
 |------|--------|
 | 2026-11-30 | Створено: фаза 10 плану PL_SESS |
+| 2026-11-30 | Виконано: `session/dialog.ts` (гонка в пам'яті модуля, застовпка сторінки, підтвердження після запису, зняття), гілка `dialog` у `requests.ts`, діалоги в `OfferView`, закриття відкритих діалогів на завантаженні (`state.ts`), хук `tool.call` `AskUserQuestion` у `register.tsx`, діалог на сторінці; тести `tests/session.dialog.test.ts`. Відхилення від ескізу: перемогу сторінки пише перевірка запиту однією зміною з запитом (не хук), гонка лишає пам'ять з кроком кінця діалогу — SP_SESS_02_22 «Уточнення реалізації (фаза 10)» |
+| 2026-11-30 | Рецензія: бюджет хука для кроку відкриття (`DIALOG_OPEN_MARGIN_MS`), гілка субагента й результат у `askDialog`, перевірка полів пропозицій і діалогів, примітка скрипта, помилка хоста → `STALE` «closed», поле власної відповіді лише за `freeText` |

@@ -92,7 +92,7 @@
 - [x] [Phase 7 — Макет, знімок, довідка й смужка](./session_view.p07.plan.md#PL_SESS_P7)
 - [x] [Phase 8 — Сторінка: сервер, два види, хром, скрипти](./session_view.p08.plan.md#PL_SESS_P8)
 - [x] [Phase 9 — Пропозиції, запити зі сторінки й рівень](./session_view.p09.plan.md#PL_SESS_P9)
-- [ ] [Phase 10 — Діалог вибору на сторінці](./session_view.p10.plan.md#PL_SESS_P10)
+- [x] [Phase 10 — Діалог вибору на сторінці](./session_view.p10.plan.md#PL_SESS_P10)
 - [ ] [Phase 11 — Живий прогін і стартові числа](./session_view.p11.plan.md#PL_SESS_P11)
 - [backlog] Масштаб карти, експорт карти, режим на вкладку, зображення сторінки для агента, локальна мережа, аудит безпеки — [Backlog](#PL_SESS_BACKLOG)
 
@@ -111,7 +111,7 @@
 | [Phase 7 — Макет, знімок, довідка й смужка](./session_view.p07.plan.md#PL_SESS_P7) | 6 | `session_view.p07.plan.md` | DONE |
 | [Phase 8 — Сторінка: сервер, два види, хром, скрипти](./session_view.p08.plan.md#PL_SESS_P8) | 7 | `session_view.p08.plan.md` | DONE |
 | [Phase 9 — Пропозиції, запити зі сторінки й рівень](./session_view.p09.plan.md#PL_SESS_P9) | 8 | `session_view.p09.plan.md` | DONE |
-| [Phase 10 — Діалог вибору на сторінці](./session_view.p10.plan.md#PL_SESS_P10) | 9 | `session_view.p10.plan.md` | TODO |
+| [Phase 10 — Діалог вибору на сторінці](./session_view.p10.plan.md#PL_SESS_P10) | 9 | `session_view.p10.plan.md` | DONE |
 | [Phase 11 — Живий прогін і стартові числа](./session_view.p11.plan.md#PL_SESS_P11) | 1–10 | `session_view.p11.plan.md` | TODO |
 
 **Порядок.** Фази 1–4 дають стан і вимір без сторінки. Фази 5–7 — макет і те, що на ньому малюється. Фаза 8 показує сесію людині й вмикає частину за замовчуванням. Фази 9–10 відкривають шлях від людини до агента. Фаза 5 залежить лише від типів фази 1, тож її можна зробити раніше за 2–4, якщо так зручніше.
@@ -169,3 +169,4 @@
 | 2026-11-30 | Фаза 7 виконана: чинний макет, операції `layout` і `help`, знімок `page/session.json` (`session/render.ts`, `session/snapshot.ts`, механіка запису в `hooks/snapshotfile.ts`), смужка `AbovePrompt`, альтернатива секцій; відхилення — у changelog [фази 7](./session_view.p07.plan.md) |
 | 2026-11-30 | Фаза 8 виконана: сервер (`page/session.json` → подія `session`, рядки `CLIENTS`), вид «Сесія» з хромом, елементами керування, карткою об'єкта й скриптами (`page/page.xhtml`), події `sess.*` (`hooks/session/events.ts`) через члени `PlacesIO.onClients` і `PlacesIO.session`, `ObjectView.stages`; частина ввімкнена за замовчуванням; перевірки у VS Code перенесено у фазу 11 |
 | 2026-11-30 | Фаза 9 виконана: операція `offer` (`session/offers.ts`), перевірка запиту сторінки, власна черга мода й доставка з маркером `req:<id>` (`session/requests.ts`), рамка (`session/frame.ts`), «прийнято», рівень і `/visual level`; поле запиту картки об'єкта, підсвітка об'єкта варіанта, слова стану запитів на сторінці; уточнення — SP_SESS_02_21 «Уточнення реалізації (фаза 9)», SP_VIS §02_17 |
+| 2026-11-30 | Фаза 10 виконана: діалог вибору `AskUserQuestion` на сторінці (`session/dialog.ts`) — гонка відповіді сторінки й чату в пам'яті модуля, примітка джерела в результаті, закриття відкритих діалогів на завантаженні |

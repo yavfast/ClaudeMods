@@ -6,8 +6,7 @@ import { ABOUT_MAX, CLOSED_KEPT, MAX_OPEN_OFFERS, OPTION_MAX, QUESTION_MAX } fro
 import { type OpInput, type OpOutcome, refused } from './keeper'
 import type { MapContext } from './map'
 import { charCount, cleanText, clipText } from './text'
-import type { Offer, Time, ViewState } from './types'
-import { levelAllows } from './requests'
+import { levelAllows, type Offer, type Time, type ViewState } from './types'
 
 /** [SP_SESS_02_17] The answer line of a new offer (after `session_view: offer ok — `). */
 const OPEN_TAIL = 'open; the answer comes as a page request'
@@ -110,12 +109,24 @@ export type OfferView = {
 }
 
 /**
- * [SP_SESS_01_17] The offers of the view as OfferView, in their order: open and answered ones and the closed ones
- * kept; `answerable` — open at a level that allows a choice. Dialogs: PL_SESS phase 10.
+ * [SP_SESS_01_17] The dialogs and the offers of the view as OfferView: the dialogs first (the agent waits on an open
+ * one), then the offers, each in its order with the closed ones kept. `answerable` — open at a level that allows a
+ * choice, and for a dialog its race ([SP_SESS_02_22]); `freeText` — a dialog at the level `full`.
  */
 export function offerViews(view: ViewState): OfferView[] {
   const can = levelAllows(view.level, 'choice')
-  return view.offers.map(o => ({
+  const dialogs = view.dialogs.map(d => ({
+    id: d.id,
+    kind: 'dialog' as const,
+    questions: d.questions.map(q => ({
+      question: q.question, header: q.header, options: q.options.map(x => ({ label: x.label, about: x.description, object: null })), multi: q.multiSelect,
+    })),
+    rev: d.rev,
+    open: d.status === 'open',
+    answerable: d.status === 'open' && can && d.answerable,
+    freeText: view.level === 'full',
+  }))
+  const offers = view.offers.map(o => ({
     id: o.id,
     kind: 'offer' as const,
     questions: [{ question: o.question, header: null, options: o.options.map(x => ({ label: x.label, about: x.about, object: x.object })), multi: false }],
@@ -124,4 +135,5 @@ export function offerViews(view: ViewState): OfferView[] {
     answerable: o.status === 'open' && can,
     freeText: false,
   }))
+  return [...dialogs, ...offers]
 }

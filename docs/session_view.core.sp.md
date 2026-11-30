@@ -147,6 +147,7 @@
 | `turnSeen` | bool | модуль бачив `turn.start` чи `turn.complete` головного агента; на завантаженні `false` — `mainTurn = null` тоді не означає простою ([02_20](./session_view.interaction.sp.md#SP_SESS_02_20)) |
 | `mainStarts` | int | `turn.start` головного агента, які бачив модуль: таймер `REQUEST_START_MS` знає, чи почався хід після подання ([02_20](./session_view.interaction.sp.md#SP_SESS_02_20)) |
 | `deliver`, `outbox` | — | порт подання запитів сторінки на `$` хука `session.start`; подання, які спланувала зміна стану, — вони йдуть, коли зміна стоїть |
+| `races` | map | гонки відкритих діалогів за `id` діалогу ([02_22](./session_view.interaction.sp.md#SP_SESS_02_22)); новий завантажений сеанс їх очищає, перезавантаження модуля губить, і діалоги `open` закриваються ([02_06](#SP_SESS_02_06)) |
 | `snapshotDue` | bool | знімок сторінки треба переписати |
 | `layout` | `{ active, rev: int, error: string \| null, stamp, watch: string[], polledAt: Time, budgetOver, budgetDrawn }` | чинний макет і його відлік `rev` ([04_03](./session_view.page.sp.md#SP_SESS_04_03)); `stamp` — часи зміни файлів робочої версії, `watch` — скрипти останнього прочитаного макета; `polledAt` — −∞ до першої звірки; `budgetOver` — секції понад бюджет з текстом попередження, `budgetDrawn` — секції, бюджет яких порахувало останнє малювання ([02_12](./session_view.page.sp.md#SP_SESS_02_12)) |
 | `strip`, `stripText` | string | останній рядок смужки і його Markdown з посиланням на сторінку цієї сесії ([02_15](./session_view.page.sp.md#SP_SESS_02_15)) |
@@ -573,4 +574,5 @@ on load(state):
 | 2026-11-30 | Фаза 7 PL_SESS: 01_08 — пам'ять модуля `layout`, `strip`, `lastRenderAt` |
 | 2026-11-30 | Рецензія фази 7 PL_SESS: 01_08 — `layout.watch`, `budgetDrawn`, `stripText`, `renderArmed`/`renderDueAt`, `wake`, `pending`, `snap`; `lastRenderAt` і `polledAt` — −∞ до першого |
 | 2026-11-30 | Фаза 9 PL_SESS: 01_08 — пам'ять модуля `mainStarts`, `deliver`, `outbox` |
+| 2026-11-30 | Фаза 10 PL_SESS: 01_08 — пам'ять модуля `races` |
 | 2026-11-30 | Рецензія фази 9 PL_SESS: 02_06 — утримані запити подано після читання карт сесії |

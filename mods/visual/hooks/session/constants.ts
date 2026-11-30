@@ -111,6 +111,8 @@ export const REQUEST_STALE_TURNS = 3
 export const REQUEST_START_MS = 30_000
 /** Closed offers and dialogs kept in the state. */
 export const CLOSED_KEPT = 20
+/** [SP_SESS_02_22] The part of the `tool.call` hook's own budget a dialog's open step leaves unused, ms. */
+export const DIALOG_OPEN_MARGIN_MS = 2_000
 /** Characters of a request's `cid`. */
 export const CID_MAX = 40
 /** Characters of `message`, `hint` and a refusal's reason. */

@@ -13,9 +13,9 @@ import type { Lang, Labels } from './labels'
 import { LABELS } from './labels'
 import { activeStage, topFolder, tokenSum } from './measure'
 import { type OfferView, offerViews } from './offers'
-import { levelAllows, type RequestView, requestViews } from './requests'
+import { type RequestView, requestViews } from './requests'
 import {
-  lastAttemptOf, runningStageOf, type AgentNode, type Attempt, type AttemptMetric, type Duration, type Mode, type Note,
+  lastAttemptOf, levelAllows, runningStageOf, type AgentNode, type Attempt, type AttemptMetric, type Duration, type Mode, type Note,
   type SessionState, type Stage, type Time,
 } from './types'
 

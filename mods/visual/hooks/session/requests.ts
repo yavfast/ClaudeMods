@@ -7,6 +7,7 @@
 // stands: a reaction's at once (SessionMemory.outbox), a page request's once its files are written.
 
 import { FREE_TEXT_MAX, MAX_HELD_REQUESTS, MESSAGE_MAX, REQUEST_START_MS, REQUEST_STALE_TURNS, REQUESTS_KEPT, REQUESTS_SHOWN } from './constants'
+import { dialogAnswers, type DialogRace, settleDialog } from './dialog'
 import { frameText, ID_HEX, markersIn } from './frame'
 import type { Labels } from './labels'
 import { objectRev } from './map'
@@ -15,17 +16,13 @@ import type { DeliveryPort, SessionIO } from './port'
 import type { SessionMemory } from './state'
 import { charCount, clipText } from './text'
 import {
-  type Level, LEVELS, type PageRequest, REQUEST_KINDS as KINDS, type RequestLog, type SessionState, TARGET_KINDS as TARGETS, type Time, type ViewState,
+  type Level, levelAllows, type PageRequest, REQUEST_KINDS as KINDS, type RequestLog, type SessionState, TARGET_KINDS as TARGETS, type Time, type ViewState,
   lastAttemptOf,
 } from './types'
 
 /** [SP_SESS_03_05] The codes of a page request's refusal. */
 export type RequestCode = 'BAD_REQUEST' | 'LEVEL' | 'STALE' | 'ALREADY' | 'BUSY' | 'LEVEL_LOWERED' | 'HOST_REFUSED' | 'LOST' | 'ANSWERED_IN_CHAT'
 
-/** [SP_SESS_01_19] True when `level` allows an action that needs `need` (LEVELS is in order). */
-export function levelAllows(level: Level, need: Level): boolean {
-  return LEVELS.indexOf(level) >= LEVELS.indexOf(need)
-}
 
 /** [SP_SESS_02_18] A page request event after its event form (session/events.ts): the fields of the table. */
 export type RequestEvent = {
@@ -289,6 +286,9 @@ function enqueue(s: SessionState, mem: SessionMemory, r: PageRequest, now: Time)
 
 // --- The check of a request ([SP_SESS_02_19]) ---
 
+/** [SP_SESS_03_05] The page's answer to a dialog the chat answered first. */
+const IN_CHAT = { code: 'ANSWERED_IN_CHAT', words: 'the dialog was answered in the chat' } as const
+
 /** A target found: the values to fix and the change of the target once every check passed. */
 type Found = { fixed: PageRequest['fixed']; apply: (r: PageRequest) => void } | { code: RequestCode; words: string }
 
@@ -337,11 +337,32 @@ function resolve(s: SessionState, mem: SessionMemory, e: RequestEvent, t: Target
       return { fixed: { text: (e.text as string).trim(), object: objectFixed(mem, t.id) }, apply: () => {} }
     }
     case 'dialog': {
-      // [SP_SESS_02_22] The dialog's race is PL_SESS phase 10: until then no dialog is answerable from the page.
+      // [SP_SESS_02_22] The race of the dialog in the module's memory decides: the host's answer came first, or the
+      // page claims it now. A dialog the page already answered is «closed», not «not answerable» (its race is gone).
       const d = view.dialogs.find(x => x.id === t.id)
       if (d === undefined) return { code: 'STALE', words: 'gone' }
-      if (d.status === 'chat') return { code: 'ANSWERED_IN_CHAT', words: 'the dialog was answered in the chat' }
-      return { code: 'STALE', words: 'not answerable' }
+      if (d.status === 'chat') return IN_CHAT
+      if (!d.answerable) return { code: 'STALE', words: 'not answerable' }
+      if (d.status !== 'open') return { code: 'STALE', words: 'closed' }
+      const race = mem.races.get(d.id)
+      if (race === undefined) return { code: 'STALE', words: 'not answerable' }
+      if (d.rev !== t.rev) return { code: 'STALE', words: 'changed' }
+      const answers = dialogAnswers(d, answersOf(e.answers) ?? [])
+      if (typeof answers === 'string') return { code: 'BAD_REQUEST', words: answers }
+      // The host answered and the dialog's end has not run yet: in the chat, or closed when the host failed.
+      if (race.winner === 'host') return race.hostFailed ? { code: 'STALE', words: 'closed' } : IN_CHAT
+      // Defensive: a claim, its write and its confirm or withdraw run in one step of the chain, so another request
+      // never sees the race claimed by the page.
+      if (race.winner === 'page') return { code: 'STALE', words: 'closed' }
+      return {
+        fixed: { question: d.questions[0]?.question ?? '', answers },
+        // [SP_SESS_04_04] [SP_SESS_04_05] The page is first: the dialog ends `page`, the request is `dialog`.
+        apply: r => {
+          race.claim()
+          settleDialog(view, d, 'page', now)
+          r.state = 'dialog'
+        },
+      }
     }
   }
 }
@@ -400,7 +421,8 @@ export function takeRequest(s: SessionState, mem: SessionMemory, e: RequestEvent
   r.fixed = found.fixed
   r.reason = null
   found.apply(r)
-  enqueue(s, mem, r, now)
+  // [SP_SESS_02_22] A dialog's answer goes into the dialog's race, never into the queue.
+  if (r.kind !== 'dialog') enqueue(s, mem, r, now)
   return r
 }
 
@@ -412,6 +434,8 @@ export function takeRequest(s: SessionState, mem: SessionMemory, e: RequestEvent
  */
 export function acceptRequest(io: SessionIO, mem: SessionMemory, e: RequestEvent): Promise<boolean> {
   const taken = io.folder()
+  // [SP_SESS_02_22] A dialog's race the request claimed: confirmed once the request is written, else withdrawn.
+  let claimed: DialogRace | undefined
   return mem.chain(async () => {
     const folder = await taken
     if (!('dir' in folder)) {
@@ -423,17 +447,22 @@ export function acceptRequest(io: SessionIO, mem: SessionMemory, e: RequestEvent
     const next: SessionState = JSON.parse(JSON.stringify(mem.state))
     mem.outbox.length = 0
     const r = takeRequest(next, mem, e, io.host.now())
+    if (r.state === 'dialog' && r.target !== null) claimed = mem.races.get(r.target.id)
     const committed = await mem.commit(io.host, folder.dir, { view: next.view, requests: next.requests })
     if (!committed.ok) {
       mem.outbox.length = 0
+      claimed?.withdraw()
       io.host.debug(`visual: session view: page request not taken: ${committed.reason}`)
       return false
     }
+    // The claim stands with its write: nothing after the write withdraws it.
+    claimed?.confirm(r)
     mem.markDue()
     mem.drainOutbox(io.host)
     if (r.state === 'rejected') io.host.debug(`visual: session view: page request ${r.id} rejected: ${r.reason ?? ''}`)
     return true
   }).catch((err: unknown) => {
+    claimed?.withdraw()
     io.host.debug(`visual: session view: page request not taken: ${err instanceof Error ? err.message : String(err)}`)
     return false
   })

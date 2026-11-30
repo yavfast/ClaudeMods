@@ -62,6 +62,8 @@ export type PageLabel =
   | 'messagePlaceholder' | 'send' | 'needChoice' | 'needFull' | 'noOffers' | 'requests' | 'layoutError' | 'warnings'
   // [SP_SESS_04_04] The words of a request's state; «відповідь у чаті»; the object card's request field (PL_SESS phase 9).
   | 'reqSent' | 'reqQueued' | 'reqTaken' | 'reqDone' | 'reqDialog' | 'reqRejected' | 'inChat' | 'askObject' | 'askNeedsMap'
+  // [SP_SESS_02_22] The dialog of AskUserQuestion: its own answer field, and the note of a dialog without a race (PL_SESS phase 10).
+  | 'dialogOwn' | 'dialogInChat'
 
 const EN: Labels = {
   components: {
@@ -88,6 +90,7 @@ const EN: Labels = {
     reqSent: 'sent', reqQueued: 'queued', reqTaken: 'the agent took it', reqDone: 'done', reqDialog: 'passed to the dialog',
     reqRejected: 'rejected', inChat: 'the answer is in the chat', askObject: 'Ask the agent about this object',
     askNeedsMap: 'a request about an object needs a map (.session-view/map.json or the task map)',
+    dialogOwn: 'Your own answer', dialogInChat: 'answer in the chat',
   },
   request: {
     choice: label => `Option "${label}"`, accept: (n, a) => `Accepted: stage ${n}, attempt ${a}`, message: 'Message',
@@ -132,6 +135,7 @@ const UK: Labels = {
     reqSent: 'надіслано', reqQueued: 'у черзі', reqTaken: 'агент узяв', reqDone: 'завершено', reqDialog: 'передано в діалог',
     reqRejected: 'відхилено', inChat: 'відповідь у чаті', askObject: 'Запитати агента про цей об\'єкт',
     askNeedsMap: 'запит про об\'єкт потребує карти (.session-view/map.json чи карти завдання)',
+    dialogOwn: 'Своя відповідь', dialogInChat: 'відповісти в чаті',
   },
   request: {
     choice: label => `Варіант «${label}»`, accept: (n, a) => `Прийнято: етап ${n}, спроба ${a}`, message: 'Повідомлення',
