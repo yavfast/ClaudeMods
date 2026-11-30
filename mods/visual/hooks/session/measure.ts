@@ -305,6 +305,7 @@ function setStatus(s: SessionState, node: AgentNode, status: AgentNode['status']
   const item = agentItem(s.view, node.id)
   if (isFinal(status)) {
     node.endedAt = now
+    node.turnAt = null
     if (item && item.status !== 'closed') {
       item.status = 'closed'
       item.closedAt = now
@@ -362,7 +363,8 @@ export function onTurnStart(s: SessionState, mem: TurnMemory, agent: AgentId, tu
     mem.agentTurns[agent] = turnId
   }
   const { node, changed } = anyNode(s, agent, now)
-  return both(both(both(first, changed), setStatus(s, node, 'running', now)), recountActivity(s, mem, now))
+  node.turnAt = now
+  return both(both(both(both(first, changed), MEASURE), setStatus(s, node, 'running', now)), recountActivity(s, mem, now))
 }
 
 /**
@@ -400,6 +402,7 @@ export function onTurnEnd(s: SessionState, mem: TurnMemory, agent: AgentId, turn
   }
   const { node, changed } = anyNode(s, agent, now)
   node.time += ms
+  node.turnAt = null
   node.turns += 1
   const bucket = bucketOf(s, node)
   if (agent === MAIN) bucket.mainTime += rest
@@ -643,6 +646,7 @@ export function recover(s: SessionState, mem: TurnMemory, now: Time): Changed {
   for (const node of m.agents) {
     if (node.status !== 'running') continue
     node.status = 'waiting'
+    node.turnAt = null
     out = MEASURE
   }
   return out

@@ -192,8 +192,10 @@ state: stale
 | 128 | Власний `prompt.submit` хук не бачить свого `$.prompt.submit` (відкликати не можна); змінні середовища `claude` не доходять до дочірнього процесу | [plugin-hooks-messaging.md#p128](plugin-hooks-messaging.md#p128) |
 | 129 | `userConfig` мода з маркетплейсу-теки: на один процес — `--settings` з `pluginConfigs`; рядок `/config` — `<title> · <плагін>`; `{ deny }` власного MCP-інструмента — `<tool_use_error>`; підставні `{ value }` у тестовому кіті | [plugin-hooks-api.md#p129](plugin-hooks-api.md#p129) |
 | 130 | Хуки одного плагіна вкладаються в порядку реєстрації, перша — зовнішня; кидок після `next(e)` віддає відповідь `next`; у `claude -p` немає `TodoWrite`/`TaskCreate` | [plugin-hooks-api.md#p130](plugin-hooks-api.md#p130) |
-| 131 | Термінал: `AbovePrompt` — рядок над рамкою вводу, `[текст](url)` → `текст (url)`; запит і Enter під `screen` — окремо | [plugin-hooks-ui.md#p131](plugin-hooks-ui.md#p131) |
+| 131 | Термінал: `AbovePrompt` — рядок над рамкою вводу, `[текст](url)` → `текст (url)`; запит і Enter під `screen` — окремо, довгий текст — частинами | [plugin-hooks-ui.md#p131](plugin-hooks-ui.md#p131) |
 | 132 | Термінал: діалог довіри до теки типово на «No, exit» — драйвер шле стрілку вниз перед Enter | [plugin-hooks-ui.md#p132](plugin-hooks-ui.md#p132) |
+| 133 | Термінал в авто-режимі: окрему команду `sleep N` хост блокує; довге очікування — `python3 -c "import time; time.sleep(N)"` на передньому плані | [plugin-hooks-ui.md#p133](plugin-hooks-ui.md#p133) |
+| 134 | `/reload-plugins` перевантажує лише змінені модулі хуків; незмінений лишається тим самим екземпляром (пам'ять, дочірні процеси) | [plugin-hooks-api.md#p134](plugin-hooks-api.md#p134) |
 
 ## References
 

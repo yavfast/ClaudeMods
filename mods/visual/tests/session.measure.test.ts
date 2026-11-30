@@ -6,11 +6,12 @@
 
 import { expect, test } from 'claude-code/testing'
 import { opPlan, opStage } from '../hooks/session/keeper'
-import { MAIN, onReport, onRequest, onSpawn, onTool, onTurnEnd, onTurnStart, tokenSum, type TurnMemory } from '../hooks/session/measure'
+import { MAIN, onReport, onRequest, onSpawn, onTool, onTurnEnd, onTurnStart, recover, tokenSum, type TurnMemory } from '../hooks/session/measure'
 import type { SessionIO } from '../hooks/session/port'
-import { SessionMemory } from '../hooks/session/state'
+import { asMeasure, SessionMemory } from '../hooks/session/state'
 import { runOp } from '../hooks/session/tool'
 import { emptyState, type SessionState, type Tokens } from '../hooks/session/types'
+import { viewData } from '../hooks/session/viewdata'
 import { openFolder } from '../hooks/store'
 import { FakeHost, HOME, NO_PAGE } from './fakehost'
 
@@ -108,3 +109,27 @@ test('probe Q1: a subagent\'s node comes from its turn.start, agent.spawn comple
   expect(node.status).toBe('running')
   expect(item().status).toBe('open')
 })
+
+test('a running node shows its turn in progress: finished turns + now − turnAt; a turn end, a final status and a recovery clear it; a node of an older file has none [SP_SESS_01_07] [SP_SESS_01_13]', () => {
+  const { s, mem } = setup()
+  const at = (now: number) => viewData(s, null, 'working', 'en', now).agents.map(a => [a.id, a.status, a.time])
+  onTurnStart(s, mem, MAIN, 't1', 2_000)
+  onTurnStart(s, mem, SUB, 'u1', 3_000)
+  // The live run of phase 11: «running · 8 s» in a turn of two minutes — the turn in progress was missing.
+  expect(at(8_000)).toEqual([[MAIN, 'running', 6_000], [SUB, 'running', 5_000]])
+  onTurnEnd(s, mem, SUB, 'u1', 4_500, 7_500)
+  expect(at(9_000)).toEqual([[MAIN, 'running', 7_000], [SUB, 'waiting', 4_500]])
+  onTurnStart(s, mem, SUB, 'u2', 9_000)
+  onReport(s, { agentId: SUB, status: 'failed' }, 9_500)
+  const sub = s.measure.agents.find(a => a.id === SUB)
+  expect([sub?.status, sub?.turnAt]).toEqual(['failed', null])
+  // An older measure.json has no turnAt: it loads, and a running node shows its finished turns only.
+  const old = JSON.parse(JSON.stringify(s.measure))
+  for (const node of old.agents) delete node.turnAt
+  const loaded = asMeasure(old)
+  expect(loaded === null ? null : loaded.agents.map(a => a.turnAt ?? 'none')).toEqual(['none', 'none'])
+  s.measure.savedAt = 9_500
+  recover(s, mem, 100_000)
+  expect([at(200_000)[0], s.measure.agents.map(a => a.turnAt ?? null)]).toEqual([[MAIN, 'waiting', 0], [null, null]])
+})
+

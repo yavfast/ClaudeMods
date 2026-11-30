@@ -175,6 +175,8 @@ export type AgentNode = {
   attempt: number | null
   turns: number
   time: Duration
+  /** [SP_SESS_01_07] The start of the node's turn in progress; null (or absent, older files) between turns. */
+  turnAt?: Time | null
   usage: Tokens
   tools: number
   toolKinds: Record<string, number>

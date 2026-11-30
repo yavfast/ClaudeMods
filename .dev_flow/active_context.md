@@ -5,7 +5,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 ## Resume
 
 - `/dev-flow resume task_20261126_113903_agent-messaging` — `concept` — next: специфікація SP_MAIL за погодженням розробника (концепт C_MAIL готовий) — branch `main` — 2026-11-26
-- `/dev-flow resume task_20261125_093011_session-view` — `implement` — next: фаза 11 PL_SESS під `Autonomy: full` (живий прогін L1–L10 і доведення) — branch `main` — 2026-11-30
+- `/dev-flow resume task_20261125_093011_session-view` — `implement` — next: фаза 11 PL_SESS — термінальну частину прогону зроблено; чекає розробника: VS Code (L3–L5, Simple Browser, смужка), оцінка L9 і порогів, причина повернення в презентації — branch `main` — 2026-11-30
 - `/dev-flow resume task_C_CTX` — `plan` — next: вибір роботи з backlog PL_CTX (фази 1–48 закомічені; фаза 48 — заголовок сесії) — branch `main` — 2026-10-21
 - `/dev-flow resume task_20261010_083402_stage-cleanup` — `verify` — next: практика — реальна довга задача з модом (≥150k, opus), потім розбір сесії → P26+ — branch `main` (= `feat/context-editor`) — 2026-10-11
 

@@ -263,7 +263,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
   const running = runningStageOf(view.plan)
   const current = running ? stages.find(st => st.id === running.id && !st.earlierPlan) ?? null : null
 
-  const agents = agentViews(measure.agents)
+  const agents = agentViews(measure.agents, now)
   const since = view.task?.startedAt ?? measure.startedAt ?? now
   let work = 0
   let person = 0
@@ -328,7 +328,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
 }
 
 /** [SP_SESS_01_13] The agents in tree order: depth first from the roots, children by start; an orphan is a root. */
-function agentViews(list: readonly AgentNode[]): AgentView[] {
+function agentViews(list: readonly AgentNode[], now: Time): AgentView[] {
   const ids = new Set(list.map(a => a.id))
   const children = new Map<string | null, AgentNode[]>()
   for (const a of list) {
@@ -345,7 +345,8 @@ function agentViews(list: readonly AgentNode[]): AgentView[] {
     seen.add(a.id)
     out.push({
       id: a.id, parent, depth, type: a.type, description: a.description, status: a.status, tone: AGENT_TONE[a.status],
-      color: agentColor(a), time: a.time, tokens: tokenSum(a.usage), tools: a.tools, stage: a.stageId,
+      color: agentColor(a), time: a.time + (a.status === 'running' && typeof a.turnAt === 'number' ? Math.max(0, now - a.turnAt) : 0),
+      tokens: tokenSum(a.usage), tools: a.tools, stage: a.stageId,
     })
     for (const kid of children.get(a.id) ?? []) visit(kid, depth + 1, a.id)
   }

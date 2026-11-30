@@ -25,7 +25,7 @@ export type Labels = {
   /** [SP_SESS_02_16] What the page draws itself: the chrome's captions, the object card, `Offers`, `RequestBox`. */
   page: Readonly<Record<PageLabel, string>>
   /** [SP_SESS_01_18] A request's label in RequestView: «Варіант «…»», «Прийнято: етап 3, спроба 2», «Повідомлення». */
-  request: { choice: (label: string) => string; accept: (n: number, attempt: number) => string; message: string; about: (name: string) => string; dialog: string }
+  request: { choice: (label: string) => string; accept: (n: number, attempt: number) => string; message: string; about: (name: string) => string; dialog: string; choiceAny: string; acceptAny: string }
   /** «спроба 2». */
   attempt: (n: number) => string
   /** «ще 3». */
@@ -94,7 +94,7 @@ const EN: Labels = {
   },
   request: {
     choice: label => `Option "${label}"`, accept: (n, a) => `Accepted: stage ${n}, attempt ${a}`, message: 'Message',
-    about: name => `About "${name}"`, dialog: 'Dialog answer',
+    about: name => `About "${name}"`, dialog: 'Dialog answer', choiceAny: 'Option', acceptAny: 'Accept',
   },
   attempt: n => `attempt ${n}`,
   more: n => `${n} more`,
@@ -139,7 +139,7 @@ const UK: Labels = {
   },
   request: {
     choice: label => `Варіант «${label}»`, accept: (n, a) => `Прийнято: етап ${n}, спроба ${a}`, message: 'Повідомлення',
-    about: name => `Про «${name}»`, dialog: 'Відповідь на діалог',
+    about: name => `Про «${name}»`, dialog: 'Відповідь на діалог', choiceAny: 'Варіант', acceptAny: 'Прийняття',
   },
   attempt: n => `спроба ${n}`,
   more: n => `ще ${n}`,

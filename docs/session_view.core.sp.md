@@ -123,6 +123,7 @@
 | `attempt` | `int \| null` | так | спроба цього етапу на мить появи вузла; метрики субагента лягають у неї ([02_03](#SP_SESS_02_03)); для `main` — `null` |
 | `turns` | int | так | завершених ходів |
 | `time` | Duration | так | сума `durationMs` ходів |
+| `turnAt` | Time \| null | ні | початок поточного ходу вузла; `null` (чи поля немає) між ходами — сторінка додає поточний хід до часу вузла, що працює ([01_13](./session_view.page.sp.md#SP_SESS_01_13); живий прогін фази 11) |
 | `usage` | Tokens | так | сума `usage` запитів агента |
 | `tools` | int | так | викликів інструментів (без `session_view`) |
 | `toolKinds` | `Record<string, int>` | так | виклики за назвою інструмента |
@@ -282,10 +283,10 @@ stage(input):
 
 | Подія хоста | Дія мода |
 |-------------|----------|
-| `turn.start` без `agentId` | `mainTurn` ← хід; `measure.turn ← { turnId, split: 0 }`; вузол `main` — `running`; інтервал активності (нижче, «Активність»); звірка запитів зі сторінки ([02_20](./session_view.interaction.sp.md#SP_SESS_02_20)); `narration.firstPrompt ← text` (обрізано до `FIRST_PROMPT_MAX`), якщо ще немає |
-| `turn.start` з `agentId` | `agentTurns[agentId]`; вузла немає → створити (нижче, «Поява субагента»); інакше вузол — `running`, а з кінцевого стану — повторний запуск: пункт `agent` знову `open` ([04_02](#SP_SESS_04_02)) |
+| `turn.start` без `agentId` | `mainTurn` ← хід; `measure.turn ← { turnId, split: 0 }`; вузол `main` — `running`, `turnAt ← now`; інтервал активності (нижче, «Активність»); звірка запитів зі сторінки ([02_20](./session_view.interaction.sp.md#SP_SESS_02_20)); `narration.firstPrompt ← text` (обрізано до `FIRST_PROMPT_MAX`), якщо ще немає |
+| `turn.start` з `agentId` | `agentTurns[agentId]`; вузла немає → створити (нижче, «Поява субагента»); `turnAt ← now`; інакше вузол — `running`, а з кінцевого стану — повторний запуск: пункт `agent` знову `open` ([04_02](#SP_SESS_04_02)) |
 | `turn.step`, кінець запиту з `usage ≠ null` | `usage` → вузол агента; → `mainUsage` активної спроби (головний) або `subUsage` спроби вузла (субагент); → хвилинний кошик |
-| `turn.complete` | `time += durationMs` вузла; `subTime += durationMs` спроби вузла (субагент) або `mainTime += durationMs − measure.turn.split` активної спроби (головний; коли `measure.turn` іншого ходу чи `null` — увесь `durationMs`; потім `measure.turn ← null`); `turns++`; вузол → `waiting` (якщо не завершений); для головного — `mainTurn ← null`, звірка запитів, запис `measure.json` |
+| `turn.complete` | `time += durationMs` вузла, `turnAt ← null`; `subTime += durationMs` спроби вузла (субагент) або `mainTime += durationMs − measure.turn.split` активної спроби (головний; коли `measure.turn` іншого ходу чи `null` — увесь `durationMs`; потім `measure.turn ← null`); `turns++`; вузол → `waiting` (якщо не завершений); для головного — `mainTurn ← null`, звірка запитів, запис `measure.json` |
 | `tool.call` будь-якого агента (крім `session_view`) | `tools++` вузла й спроби за правилом вище; `toolKinds[name]++`; `mainTools++` для головного; фокус зі шляхів ([02_14](./session_view.page.sp.md#SP_SESS_02_14)); далі — особливі інструменти нижче |
 | `agent.spawn` | `r ← await next(e)`; без `r.agentId` — нічого; інакше вузол (нижче, «Поява субагента») |
 | `agent.report` | статус вузла: `completed` → `done`, `failed` → `failed`, `stopped` → `stopped`; `endedAt`; `parent ← parentAgentId`, якщо є; вузла немає — створити, як на `turn.start`, з цим статусом |
@@ -374,7 +375,7 @@ on agent.spawn(e):
 ```
 on load(state):
   якщо measure.savedAt і now − measure.savedAt ≥ GAP_MIN_MS → activity += { gap, savedAt, now }
-  вузли зі status running → waiting        // хід утрачено разом із пам'яттю
+  вузли зі status running → waiting, turnAt ← null   // хід утрачено разом із пам'яттю
   measure.turn лишається                    // кінець ходу відніме вже віддані частки (DEC_19)
   mainTurn ← null; turnSeen ← false; agentTurns ← {}; narrator ← порожній
   діалоги зі status open → closed           // хук гонки втрачено
@@ -576,3 +577,4 @@ on load(state):
 | 2026-11-30 | Фаза 9 PL_SESS: 01_08 — пам'ять модуля `mainStarts`, `deliver`, `outbox` |
 | 2026-11-30 | Фаза 10 PL_SESS: 01_08 — пам'ять модуля `races` |
 | 2026-11-30 | Рецензія фази 9 PL_SESS: 02_06 — утримані запити подано після читання карт сесії |
+| 2026-11-30 | Живий прогін фази 11 PL_SESS: 01_07 — `turnAt` вузла агента (початок поточного ходу); 02_03 — `turn.start` ставить, `turn.complete` знімає; 02_06 — відновлення знімає |

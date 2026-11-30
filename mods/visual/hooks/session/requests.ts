@@ -604,12 +604,18 @@ export function requestViews(log: RequestLog, labels: Labels): RequestView[] {
   }))
 }
 
-/** [SP_SESS_01_18] «Варіант «…»», «Прийнято: етап 3, спроба 2», «Повідомлення». */
+/**
+ * [SP_SESS_01_18] «Варіант «…»», «Прийнято: етап 3, спроба 2», «Повідомлення». A request refused before the mod fixed
+ * its values (a closed offer, a gone stage) has nothing to name: «Варіант», «Прийняття» (live run of PL_SESS phase 11).
+ */
 function requestLabel(r: PageRequest, labels: Labels): string {
   const words = labels.request
   switch (r.kind) {
-    case 'choice': return words.choice(r.fixed.chosen?.[0] ?? '')
-    case 'accept': return r.fixed.stage ? words.accept(r.fixed.stage.n, r.fixed.stage.attempt) : words.message
+    case 'choice': {
+      const chosen = r.fixed.chosen?.[0]
+      return chosen !== undefined ? words.choice(chosen) : words.choiceAny
+    }
+    case 'accept': return r.fixed.stage ? words.accept(r.fixed.stage.n, r.fixed.stage.attempt) : words.acceptAny
     case 'message': return r.fixed.object ? words.about(r.fixed.object.name) : words.message
     case 'dialog': return words.dialog
   }

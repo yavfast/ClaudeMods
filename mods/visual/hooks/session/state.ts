@@ -131,7 +131,7 @@ const isNode = (v: unknown) => fields(v, {
   id: isStr, parent: orNull(isStr), type: isStr, description: isStr, background: orNull(isBool),
   status: oneOf('running', 'waiting', 'done', 'failed', 'stopped'), startedAt: isNum, endedAt: orNull(isNum),
   stageId: orNull(isStr), attempt: orNull(isInt), turns: isInt, time: isNum, usage: isTokens, tools: isInt,
-  toolKinds: recordOf(isInt), color: isInt,
+  toolKinds: recordOf(isInt), color: isInt, turnAt: x => x === undefined || x === null || isNum(x),
 })
 const isMetric = (v: unknown) => fields(v, {
   n: isInt, time: isNum, mainUsage: isTokens, subUsage: isTokens, mainTime: isNum, subTime: isNum, tools: isInt,
