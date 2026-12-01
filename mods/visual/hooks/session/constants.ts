@@ -61,6 +61,10 @@ export const FOCUS_RECENT = 500
 export const OUTSIDE_PATHS = 200
 /** Stages in the band before it collapses. */
 export const STAGE_BAND_MAX = 7
+/** Rows of stages in the stage list before it folds. */
+export const STAGE_LIST_MAX = 12
+/** Units of a chapter segment below which only the anchor stage (the running one, else the first planned, else the last) keeps its label. */
+export const CHAPTER_LABEL_MIN = 84
 /** [SP_SESS_01_14] The newest focus marks `Timeline(kind: focus)` draws. */
 export const FOCUS_MARKS_DRAWN = 200
 /** Stages in a plan. */
@@ -137,8 +141,14 @@ export const ACTIVITY_KEPT = 2_000
 export const LAYOUT_MAX_CHARS = MAX_SOURCE_CHARS
 /** Sections in a layout. */
 export const MAX_SECTIONS = 16
-/** Width of the page grid in SVG units, from which the mod computes a section's width. */
+/** Width of the page grid in SVG units, from which the mod computes a section's width (the working mode). */
 export const PAGE_WIDTH = 1_200
+/** Width of the page grid in the presentation mode: the page stretches the narrower sections, so the type is larger. */
+export const PRESENTATION_WIDTH = 900
+/** The share of the grid width a section's second, narrow drawing has: the page shows it in a narrow window. */
+export const NARROW_SHARE = 0.55
+/** The gap between sections of a row, in units of the grid. */
+export const SECTION_GAP = 8
 /** Characters of one section script. */
 export const SCRIPT_MAX_CHARS = 60_000
 /** Scripts in a layout. */

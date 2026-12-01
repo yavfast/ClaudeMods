@@ -12,9 +12,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Visualizations</title>
 <style><![CDATA[
-:root { color-scheme: light dark; --bg: #f6f7f9; --panel: #ffffff; --fg: #1d2330; --muted: #5b6475; --line: #d8dce4; --accent: #297aa0; --warn: #b3261e; --ok: #2e7d32; --lit: #d99a00; }
+:root { color-scheme: light dark; --bg: #f6f7f9; --panel: #ffffff; --fg: #1d2330; --muted: #5b6475; --line: #d8dce4; --accent: #297aa0; --warn: #b3261e; --ok: #2e7d32; --lit: #d99a00; --attn: #b45309; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #16181d; --panel: #1f2229; --fg: #e4e7ee; --muted: #9aa3b5; --line: #343944; --accent: #5aa9d0; --warn: #f28b82; --ok: #81c995; --lit: #f2c14e; }
+  :root { --bg: #16181d; --panel: #1f2229; --fg: #e4e7ee; --muted: #9aa3b5; --line: #343944; --accent: #5aa9d0; --warn: #f28b82; --ok: #81c995; --lit: #f2c14e; --attn: #f59e0b; }
 }
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
@@ -43,29 +43,52 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 #empty { color: var(--muted); }
 ]]></style>
 <style><![CDATA[
-/* [SP_SESS_02_16] The chrome and the session view. */
-#chrome { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
-.seg { display: inline-flex; align-items: center; gap: 4px; }
-.seg small { color: var(--muted); margin-right: 4px; }
-.seg button, .ctl button { border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 4px; padding: 3px 10px; cursor: pointer; font: inherit; }
-.seg button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+/* [SP_SESS_02_16] The chrome — one row: view tabs, then at the right the mode, the level and the connection dot. */
+#chrome { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding: 0 12px; min-height: 30px; font-size: 12.5px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+.seg { display: inline-flex; align-items: center; }
+.seg small { color: var(--muted); margin-right: 6px; font-size: inherit; }
+.seg button { border: 1px solid var(--line); background: var(--panel); color: inherit; padding: 1px 9px; cursor: pointer; font: inherit; margin-left: -1px; }
+.seg button:first-of-type { border-radius: 4px 0 0 4px; margin-left: 0; }
+.seg button:last-of-type { border-radius: 0 4px 4px 0; }
+.seg button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; position: relative; }
+#views button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; margin: 0 10px 0 0; padding: 5px 2px 3px; }
+#views button.on { border-bottom-color: var(--accent); }
+#modes { margin-left: auto; }
+#level { border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 4px; padding: 1px 4px; font: inherit; }
+.ctl button { border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 4px; padding: 2px 10px; cursor: pointer; font: inherit; }
 .ctl button:disabled, .ctl textarea:disabled { opacity: 0.55; cursor: default; }
-#conn { margin-left: auto; color: var(--warn); }
+#conn { color: var(--warn); }
 #conn.on { color: var(--ok); }
-#conn::before { content: "\25CF  "; }
-#sess { padding: 14px 16px 24px; max-width: 1248px; margin: 0 auto; }
-#layoutError { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); white-space: pre-wrap; }
-#rows { display: flex; flex-direction: column; gap: 16px; }
-.row { display: flex; gap: 24px; align-items: flex-start; }
-.sv { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+#conn::before { content: "\25CF"; }
+#conn:not(.on)::before { content: "\25CF  "; }
+#sess { padding: 8px 12px 16px; max-width: 1248px; margin: 0 auto; }
+#layoutError { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); white-space: pre-wrap; }
+#rows { display: flex; flex-direction: column; gap: 8px; }
+/* A row wraps: a window narrower than the sections' base widths stacks them at full width (SP_SESS_DEC_21). */
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.sv { min-width: 0; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; }
+/* [SP_SESS_DEC_22] The attention bar: a section of offers alone, shown only while something waits for the person. */
+.sv.attn { border-color: var(--attn); background: color-mix(in srgb, var(--attn) 9%, var(--panel)); }
+.attn .offer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.attn .ctl .q { margin: 0 6px 0 0; }
+.attn .ctl .opt { margin: 0; }
+.attn .ctl .muted, .attn .reqs { margin-top: 4px; }
+.ctl { font-size: 13px; }
+#sess.pres .ctl { font-size: 17px; }
+.ctl-requests .line { display: flex; gap: 8px; align-items: flex-start; }
+.ctl-requests .line textarea { flex: 1 1 auto; min-height: 28px; }
+.ctl .more { border: 0; background: none; padding: 0; color: var(--accent); }
+.reqs li { color: var(--muted); }
 .sv h3 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
-.sv-body svg { width: 100%; height: auto; display: block; }
+.sv-body svg { width: 100%; max-width: var(--fit, none); height: auto; display: block; }
+/* A section's drawing stands on the section's own ground: the drawing's background rect (its first) is not painted. */
+.sv-body > svg > rect:first-of-type { fill: none; }
 .sv-err { color: var(--warn); margin: 0; white-space: pre-wrap; }
 .sv-fail { color: var(--warn); margin: 6px 0 0; }
 .sv-warn { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
 .script-el { overflow: auto; }
 .ctl + .ctl { margin-top: 10px; }
-.ctl textarea { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; resize: vertical; }
+.ctl textarea { width: 100%; font: inherit; line-height: 1.3; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; resize: vertical; }
 .ctl .q { margin: 0 0 6px; font-weight: 600; }
 .ctl .opt { margin: 0 6px 6px 0; }
 .ctl .opt[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
@@ -74,7 +97,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 .ctl .own { display: block; width: 100%; margin: 0 0 8px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
 .ctl .own:disabled { opacity: 0.55; }
 .muted { color: var(--muted); margin: 4px 0 0; }
-.reqs { margin: 6px 0 0; padding-left: 18px; }
+.reqs { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; }
+.reqs:empty { display: none; }
 [data-sv] { cursor: pointer; }
 .sv-lit { filter: drop-shadow(0 0 2px var(--lit)); }
 [data-sv-edge].sv-lit path, [data-sv-edge].sv-lit line, [data-sv-edge].sv-lit polyline, [data-sv-edge].sv-lit polygon { stroke: var(--lit); }
@@ -91,7 +115,6 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 /* The mod's SVG of a section carries its own light and dark palette: no backing. */
 #zoom svg { width: 100%; height: auto; display: block; }
 #zoom pre { margin-top: 10px; }
-@media (max-width: 760px) { .row { flex-direction: column; } .row > .sv { flex: none !important; width: 100%; } }
 ]]></style>
 </head>
 <body>
@@ -99,7 +122,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 <div id="chrome" hidden="hidden">
   <span class="seg" id="views"><button type="button" data-v="session"></button><button type="button" data-v="visuals"></button></span>
   <span class="seg" id="modes"><small id="modeCaption"></small><button type="button" data-m="presentation"></button><button type="button" data-m="working"></button></span>
-  <span class="seg" id="levels"><small id="levelCaption"></small><button type="button" data-l="presentation"></button><button type="button" data-l="choice"></button><button type="button" data-l="full"></button></span>
+  <label class="seg" id="levels"><small id="levelCaption"></small><select id="level"><option value="presentation"></option><option value="choice"></option><option value="full"></option></select></label>
   <span id="conn"></span>
 </div>
 <div id="sess" hidden="hidden">
@@ -134,6 +157,12 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   var XHTML = 'http://www.w3.org/1999/xhtml';
   var T = new URLSearchParams(location.search).get('t') || '';
   var LEVELS = ['presentation', 'choice', 'full'];
+  // The gap between sections of a row, px: the same number as SECTION_GAP of the grid and the CSS gap of `.row`.
+  var SECTION_GAP = 8;
+  // How long a request this tab sent may be missing from the snapshot and still count as unfinished, ms.
+  var SENT_GRACE_MS = 10000;
+  // A section shows its narrow drawing while its box is narrower than this share of its width in grid units, px per unit.
+  var NARROW_BELOW = 0.75;
   var snap = null, seq = -1, chosen = null, online = false, shape = '', card = null;
   // `hint`: the object an offer's option names, lit on the map while the option has the pointer or the focus;
   // `cardCid`: the last request this tab sent from an object's card, by object id.
@@ -193,11 +222,17 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     if (snap === null) return;
     setSeg('views', 'data-v', view, { session: L('session'), visuals: L('visuals') });
     setSeg('modes', 'data-m', snap.mode, { presentation: L('presentation'), working: L('working') });
-    setSeg('levels', 'data-l', snap.level, { presentation: L('levelPresentation'), choice: L('levelChoice'), full: L('levelFull') });
-    $('modeCaption').textContent = L('mode');
-    $('levelCaption').textContent = L('level');
-    $('conn').textContent = online ? L('connected') : L('disconnected');
+    // The level is a select: its options are touched only when they change, so an open list stays open.
+    var levelText = { presentation: L('levelPresentation'), choice: L('levelChoice'), full: L('levelFull') };
+    Array.prototype.forEach.call($('level').options, function (o) { if (o.textContent !== levelText[o.value]) o.textContent = levelText[o.value]; });
+    if ($('level').value !== snap.level) $('level').value = snap.level;
+    $('modeCaption').textContent = L('mode').toLowerCase();
+    $('levelCaption').textContent = L('level').toLowerCase();
+    // The connection is a dot; the word shows only while there is none.
+    $('conn').textContent = online ? '' : L('disconnected');
+    $('conn').setAttribute('title', online ? L('connected') : L('disconnected'));
     $('conn').className = online ? 'on' : '';
+    $('sess').className = snap.mode === 'presentation' ? 'pres' : '';
     ['cardClose', 'zoomClose'].forEach(function (id) { $(id).setAttribute('title', L('close')); $(id).setAttribute('aria-label', L('close')); });
     // The card and the zoom belong to the session view.
     if (view !== 'session') {
@@ -211,7 +246,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     var slot = slots[name];
     if (slot) return slot;
     slot = { name: name, root: el('section', 'sv'), title: el('h3'), body: el('div', 'sv-body'), fail: el('p', 'sv-fail'), warn: el('ul', 'sv-warn'),
-             kind: null, svgText: null, alt: '', controls: null, controlsKey: '', scriptText: null, scriptName: null, listeners: [] };
+             kind: null, svgText: null, section: null, units: 0, alt: '', controls: null, controlsKey: '', scriptText: null, scriptName: null, listeners: [] };
     slot.fail.hidden = true;
     slot.root.appendChild(slot.title);
     slot.root.appendChild(slot.body);
@@ -223,7 +258,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   function dispose(slot) { slot.listeners = []; slot.scriptText = null; slot.scriptName = null; }
   function renderRows() {
     var rows = snap.rows || [];
-    var key = JSON.stringify(rows.map(function (r) { return r.sections.map(function (s) { return [s.name, s.weight]; }); }));
+    var key = JSON.stringify([snap.width, rows.map(function (r) { return r.sections.map(function (s) { return [s.name, s.weight]; }); })]);
     var names = {};
     rows.forEach(function (r) { r.sections.forEach(function (s) { names[s.name] = true; slotOf(s.name); }); });
     Object.keys(slots).forEach(function (name) { if (!names[name]) { dispose(slots[name]); delete slots[name]; } });
@@ -233,9 +268,14 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       var box = $('rows'), made = [];
       rows.forEach(function (r) {
         var row = el('div', 'row');
+        // [SP_SESS_DEC_21] A section's base width is 0.8 of its width in grid units, in px: a window narrower than
+        // the row's base widths wraps the sections, each at full width, instead of shrinking their text.
+        var total = r.sections.reduce(function (sum, s) { return sum + s.weight; }, 0) || 1;
+        var room = (snap.width || 1200) - SECTION_GAP * (r.sections.length - 1);
         r.sections.forEach(function (s) {
           var slot = slots[s.name];
-          slot.root.style.flex = s.weight + ' 1 0';
+          slot.units = Math.round(room * s.weight / total);
+          slot.root.style.flex = s.weight + ' 1 ' + (r.sections.length > 1 ? Math.round(0.8 * slot.units) + 'px' : '0');
           row.appendChild(slot.root);
         });
         made.push(row);
@@ -245,6 +285,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     }
     // [SP_SESS_02_13] Filled once in the document: a section's script measures its `el` and finds what it built.
     rows.forEach(function (r) { r.sections.forEach(function (s) { updateSlot(slots[s.name], s); }); });
+    // A row whose sections are all hidden (the attention bar with nothing open) takes no gap.
+    Array.prototype.forEach.call($('rows').children, function (row) {
+      row.hidden = Array.prototype.every.call(row.children, function (c) { return c.hidden; });
+    });
     var err = snap.mode === 'working' && snap.layout && snap.layout.error;
     $('layoutError').hidden = !err;
     $('layoutError').textContent = err ? L('layoutError') + ' ' + snap.layout.error : '';
@@ -268,25 +312,46 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       slot.body.removeAttribute('role');
       slot.body.removeAttribute('aria-label');
       slot.body.style.height = '';
+      slot.body.style.removeProperty('--fit');
       slot.fail.hidden = true;
     }
+    // [SP_SESS_DEC_22] The attention bar: a control section of offers alone.
+    var attn = s.kind === 'control' && (s.controls || []).length === 1 && s.controls[0] === 'offers';
+    slot.root.classList.toggle('attn', attn);
+    slot.root.hidden = false;
     if (s.kind === 'svg') drawSvg(slot, s);
-    else if (s.kind === 'control') drawControls(slot, s);
+    else if (s.kind === 'control') {
+      drawControls(slot, s, attn);
+      if (attn) slot.root.hidden = !attention(slot.controls.offers.box);
+    }
     else if (s.kind === 'script') runScript(slot, s);
     else { slot.body.textContent = ''; slot.body.appendChild(el('p', 'sv-err', s.error || '')); }
   }
 
   // [SP_SESS_02_12] The mod's SVG of a section, inline so its `data-sv` actions take clicks; its text is escaped by
   // the mod. A snapshot with the same SVG keeps the element.
+  // [SP_SESS_DEC_23] A section whose box is narrower than NARROW_BELOW of its width in grid units shows its narrow
+  // drawing: the wide one would be shrunk past reading.
+  function svgOf(slot, s) {
+    var w = slot.body.clientWidth;
+    return s.narrow && w > 0 && slot.units > 0 && w < NARROW_BELOW * slot.units ? s.narrow : s.svg;
+  }
   function drawSvg(slot, s) {
-    if (slot.svgText === s.svg) {
+    var text = svgOf(slot, s);
+    slot.section = s;
+    // A drawing is not stretched past the page's own scale (the rows' width over the grid width, at least 1): a
+    // section alone on a wrapped row keeps the type size of its neighbours instead of filling the row.
+    var units = s.narrow && text === s.narrow ? snap.narrowWidth : slot.units;
+    var scale = Math.max(1, $('rows').clientWidth / (snap.width || 1200));
+    slot.body.style.setProperty('--fit', units > 0 ? Math.ceil(units * scale) + 'px' : 'none');
+    if (slot.svgText === text) {
       var shown = slot.body.querySelector('svg');
       if (shown) shown.setAttribute('aria-label', slot.alt);
       return;
     }
-    slot.svgText = s.svg;
+    slot.svgText = text;
     slot.body.textContent = '';
-    var doc = new DOMParser().parseFromString(s.svg || '', 'image/svg+xml');
+    var doc = new DOMParser().parseFromString(text || '', 'image/svg+xml');
     var root = doc.documentElement;
     if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length > 0) {
       slot.body.appendChild(el('pre', null, slot.alt));
@@ -297,8 +362,18 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     slot.body.appendChild(svg);
   }
 
+  // The window changed its width, or the session view came into sight: each drawn section picks its drawing again.
+  function repick() {
+    if (snap === null) return;
+    Object.keys(slots).forEach(function (name) {
+      var slot = slots[name];
+      if (slot.kind === 'svg' && slot.section) drawSvg(slot, slot.section);
+    });
+    lit();
+  }
+
   // [SP_SESS_DEC_08] The controls the page draws itself, in the order of the section's body.
-  function drawControls(slot, s) {
+  function drawControls(slot, s, attn) {
     var key = (s.controls || []).join(',');
     if (!slot.controls || slot.controlsKey !== key) {
       slot.body.textContent = '';
@@ -310,14 +385,30 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
         slot.controls[c] = c === 'requests' ? makeRequestBox(box) : { box: box };
       });
     }
-    if (slot.controls.offers) drawOffers(slot.controls.offers.box);
+    if (slot.controls.offers) drawOffers(slot.controls.offers.box, attn === true);
     if (slot.controls.requests) updateRequestBox(slot.controls.requests);
   }
   // Rebuilt only when the offers changed: a click spanning a snapshot (one every SNAPSHOT_MIN_MS while the agent
   // works) must land on the same button, and the keyboard focus stays.
   // [SP_SESS_02_22] What the person chose and typed in a dialog, by dialog and revision: a rebuild of the box keeps it.
   var drafts = {};
-  function drawOffers(box) {
+  // [SP_SESS_DEC_22] True while the attention bar has something to show: an open offer or dialog, or a request this
+  // tab sent from it that has not reached a final state (one not in the snapshot yet counts for SENT_GRACE_MS).
+  function attention(box) {
+    if ((snap.data.offers || []).some(function (o) { return o && o.open; })) return true;
+    var now = Date.now();
+    return (box.svCids || []).some(function (cid) {
+      var q = requestByCid(cid);
+      if (!q) return now - (box.svSent[cid] || 0) < SENT_GRACE_MS;
+      return q.state === 'sent' || q.state === 'queued' || q.state === 'taken';
+    });
+  }
+  function sentFrom(box, cid) {
+    box.svCids.push(cid);
+    box.svSent[cid] = Date.now();
+    drawMine(box);
+  }
+  function drawOffers(box, attn) {
     var open = (snap.data.offers || []).filter(function (o) { return o && o.open; });
     var can = atLeast('choice');
     var key = JSON.stringify([snap.lang, open.map(function (o) {
@@ -326,6 +417,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       })];
     })]);
     box.svCids = box.svCids || [];
+    box.svSent = box.svSent || {};
     if (box.svKey !== key) {
       box.svKey = key;
       box.svButtons = [];
@@ -336,7 +428,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       var live = {};
       open.forEach(function (o) { if (o.kind === 'dialog') live[o.id + ':' + o.rev] = true; });
       Object.keys(drafts).forEach(function (k) { if (!live[k]) delete drafts[k]; });
-      if (open.length === 0) box.appendChild(el('p', 'muted', L('noOffers')));
+      if (open.length === 0 && !attn) box.appendChild(el('p', 'muted', L('noOffers')));
       open.forEach(function (o) {
         // [SP_SESS_02_22] A dialog is answered as a whole: an answer per question, then one request.
         if (o.kind === 'dialog') {
@@ -353,7 +445,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
             b.addEventListener('click', function () {
               var cid = newCid();
               send({ type: 'sess.request', cid: cid, kind: 'choice', target: { kind: 'offer', id: o.id, rev: o.rev }, option: i })
-                .then(function () { box.svCids.push(cid); drawMine(box); }, noop);
+                .then(function () { sentFrom(box, cid); }, noop);
             });
             // [SP_SESS_02_17] An option that names a map object lights it on the map.
             if (opt.object) {
@@ -445,7 +537,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       var cid = newCid();
       go.disabled = true;
       send({ type: 'sess.request', cid: cid, kind: 'dialog', target: { kind: 'dialog', id: o.id, rev: o.rev }, answers: answers })
-        .then(function () { box.svCids.push(cid); drawMine(box); }, noop)
+        .then(function () { sentFrom(box, cid); }, noop)
         .then(state);
     });
     item.appendChild(go);
@@ -462,11 +554,16 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       if (q) box.svMine.appendChild(el('li', null, reqLine(q)));
     });
   }
+  // [SP_SESS_02_16] RequestBox: a one-row field with the button beside it, under them the three newest requests
+  // with their state and the rest behind «N more»; below the level «full» one muted line stands in the field's place.
   function makeRequestBox(box) {
-    var r = { area: el('textarea'), button: el('button'), note: el('p', 'muted'), head: el('p', 'muted'), list: el('ul', 'reqs') };
-    r.area.rows = 3;
+    var r = { line: el('div', 'line'), area: el('textarea'), button: el('button'), note: el('p', 'muted'), list: el('ul', 'reqs'), more: el('button', 'more'), all: false };
+    r.area.rows = 1;
     r.button.type = 'button';
-    [r.area, r.button, r.note, r.head, r.list].forEach(function (e) { box.appendChild(e); });
+    r.more.type = 'button';
+    r.line.appendChild(r.area);
+    r.line.appendChild(r.button);
+    [r.line, r.note, r.list, r.more].forEach(function (e) { box.appendChild(e); });
     r.button.addEventListener('click', function () {
       var text = r.area.value.trim();
       if (text === '' || !atLeast('full')) return;
@@ -475,23 +572,25 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
         .then(function () { r.area.value = ''; }, noop)
         .then(function () { r.button.disabled = !atLeast('full'); });
     });
+    r.more.addEventListener('click', function () { r.all = true; if (snap) updateRequestBox(r); });
     return r;
   }
   function updateRequestBox(r) {
     var can = atLeast('full');
     r.area.setAttribute('placeholder', L('messagePlaceholder'));
-    r.area.disabled = !can;
+    r.area.setAttribute('aria-label', L('messagePlaceholder'));
+    r.line.hidden = !can;
     r.button.disabled = !can;
     r.button.textContent = L('send');
-    r.note.textContent = can ? '' : L('needFull');
+    r.note.textContent = can ? '' : L('messagePlaceholder') + ' — ' + L('needFull');
     r.note.hidden = can;
+    var list = (snap.requests || []).filter(function (q) { return q && typeof q === 'object'; }).reverse();
+    var rest = r.all ? 0 : Math.max(0, list.length - 3);
     r.list.textContent = '';
-    (snap.requests || []).forEach(function (q) {
-      if (!q || typeof q !== 'object') return;
-      r.list.appendChild(el('li', null, reqLine(q)));
-    });
-    r.head.textContent = L('requests');
-    r.head.hidden = r.list.childNodes.length === 0;
+    list.slice(0, list.length - rest).forEach(function (q) { r.list.appendChild(el('li', null, reqLine(q))); });
+    r.list.setAttribute('aria-label', L('requests'));
+    r.more.textContent = L('moreRequests').replace('{n}', String(rest));
+    r.more.hidden = rest === 0;
   }
 
   // [SP_SESS_02_13] A section's script: the body of a function (view, el), run once per change of its text. No
@@ -669,14 +768,13 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     else if (card !== null) closeCard();
   });
   Array.prototype.forEach.call($('views').querySelectorAll('button'), function (b) {
-    b.addEventListener('click', function () { chosen = b.getAttribute('data-v'); renderChrome(); });
+    b.addEventListener('click', function () { chosen = b.getAttribute('data-v'); renderChrome(); repick(); });
   });
   Array.prototype.forEach.call($('modes').querySelectorAll('button'), function (b) {
     b.addEventListener('click', function () { send({ type: 'sess.mode', mode: b.getAttribute('data-m') }).catch(noop); });
   });
-  Array.prototype.forEach.call($('levels').querySelectorAll('button'), function (b) {
-    b.addEventListener('click', function () { send({ type: 'sess.level', level: b.getAttribute('data-l') }).catch(noop); });
-  });
+  // A level that did not reach the server is not in force: the select goes back to the snapshot's level.
+  $('level').addEventListener('change', function () { send({ type: 'sess.level', level: $('level').value }).catch(function () { renderChrome(); }); });
 
   document.addEventListener('sv-session', function (e) {
     var s;
@@ -691,6 +789,12 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     lit();
   });
   document.addEventListener('sv-online', function (e) { online = e.detail === true; renderChrome(); });
+  var resizing = false;
+  window.addEventListener('resize', function () {
+    if (resizing) return;
+    resizing = true;
+    requestAnimationFrame(function () { resizing = false; repick(); });
+  });
 })();
 ]]></script>
 <script><![CDATA[

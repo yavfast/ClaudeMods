@@ -7,7 +7,7 @@
 // per crossing and the render timer with the write queue are logic a reader cannot check by eye.
 
 import { expect, test } from 'claude-code/testing'
-import { HELP_MAX_CHARS, SNAPSHOT_MIN_MS } from '../hooks/session/constants'
+import { HELP_MAX_CHARS, PAGE_WIDTH, PRESENTATION_WIDTH, SNAPSHOT_MIN_MS } from '../hooks/session/constants'
 import { HELP_PARTS, helpText } from '../hooks/session/help'
 import { checkLayout, DEFAULT_LAYOUT } from '../hooks/session/layout'
 import { LAYOUT_VOCAB } from '../hooks/notation/vocab'
@@ -100,8 +100,8 @@ test('layout: an error refused with the layout kept, no file gives the default o
   expect(out.refused).toBe(false)
   expect(out.text.split('\n')[0]).toBe('session_view: layout ok — no project layout; the default layout is active')
   expect(out.text).toContain('layout: default · lang en · mode working')
-  expect(out.text).toContain('2 | stages [both] StageBand — 3 stages, collapsed: no')
-  expect(out.text).toContain('3 | now [both] NowLine · agents [working] AgentTree — 0 agents')
+  expect(out.text).toContain('3 | plan [both] StageList — 3 stages, collapsed: no · side [working] Column(NowLine, AgentTree — 0 agents, ObjectMap — 0 objects, 0 links)')
+  expect(out.text).toContain('5 | ask [working] RequestBox')
   expect(out.text).toContain('strip: stage · progress · agents · focus')
   expect(out.text.split('\n').at(-1)).toBe('hint: read help part layout, then write .session-view/layout.vis')
 
@@ -281,9 +281,15 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   const first = t.snapshot()
   expect(first?.seq).toBe(1)
   expect(first?.layout).toEqual({ source: 'default', rev: 0, error: null })
-  expect((first?.rows as { sections: { name: string }[] }[]).map(r => r.sections.map(s => s.name))).toEqual([['task'], ['stages'], ['now', 'agents'], ['map'], ['notes'], ['metrics'], ['ask']])
-  const ask = (first?.rows as { sections: { name: string; kind: string; controls: string[] }[] }[])[6]!.sections[0]!
-  expect([ask.kind, ask.controls]).toEqual(['control', ['offers', 'requests']])
+  // [SP_SESS_05_05] «02_11 типовий макет за режимом»: the working mode on the grid of PAGE_WIDTH.
+  type Rows = { sections: { name: string; kind: string; controls: string[]; alt: string; svg: string | null; narrow: string | null }[] }[]
+  const names = (rows: Rows) => rows.map(r => r.sections.map(s => s.name))
+  expect([names(first?.rows as Rows), first?.width]).toEqual([[['task'], ['attention'], ['plan', 'side'], ['ask']], PAGE_WIDTH])
+  const controls = (first?.rows as Rows).flatMap(r => r.sections).filter(s => s.kind === 'control').map(s => [s.name, s.controls])
+  expect(controls).toEqual([['attention', ['offers']], ['ask', ['requests']]])
+  // [SP_SESS_DEC_23] A section wider than the narrow width carries a second drawing at it; a narrower one does not.
+  const drawings = (first?.rows as Rows).flatMap(r => r.sections).filter(s => s.kind === 'svg').map(s => [s.name, /viewBox="0 0 (\d+)/.exec(s.svg!)?.[1], s.narrow === null ? null : /viewBox="0 0 (\d+)/.exec(s.narrow)?.[1]])
+  expect([first?.narrowWidth, drawings]).toEqual([660, [['task', '1200', '660'], ['plan', '715', '660'], ['side', '477', null]]])
 
   // Nothing changed: not written again (the data's durations follow the clock, so a later moment is a new snapshot).
   await t.draw()
@@ -303,9 +309,18 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   await t.advance(1)
   expect(t.snapshot()?.seq).toBe(3)
   expect((t.snapshot()?.data.notes as { text: string }[]).map(n => n.text)).toEqual(['one', 'two', 'three', 'four'])
-  // The notes section's text alternative lists what its drawing shows: the newest first.
-  const notes = (t.snapshot()?.rows as { sections: { name: string; alt: string }[] }[]).flatMap(r => r.sections).find(s => s.name === 'notes')!
-  expect(notes.alt.split('\n').map(line => line.split(' ').at(-1))).toEqual(['four', 'three', 'two', 'one'])
+  // The plan section's text alternative: the notice of no stages, then every note (here on the plan itself) in the order of time.
+  const plan = (t.snapshot()?.rows as Rows).flatMap(r => r.sections).find(s => s.name === 'plan')!
+  expect(plan.alt.split('\n').map(line => line.split(' ').at(-1))).toEqual(['yet', 'one', 'two', 'three', 'four'])
+  // Presentation: the task, the attention bar, the plan and the map on the narrower grid.
+  t.mem.state.view.mode = 'presentation'
+  t.host.clock += SNAPSHOT_MIN_MS
+  await t.draw()
+  expect([names(t.snapshot()?.rows as Rows), t.snapshot()?.width]).toEqual([[['task'], ['attention'], ['plan'], ['map']], PRESENTATION_WIDTH])
+  // The plan takes the whole row there.
+  const wide = (t.snapshot()?.rows as { sections: { name: string; svg: string | null }[] }[]).flatMap(r => r.sections).find(s => s.name === 'plan')!
+  expect(wide.svg?.includes(`viewBox="0 0 ${PRESENTATION_WIDTH} `)).toBe(true)
+  t.mem.state.view.mode = 'working'
 
   // The help: each part within HELP_MAX_CHARS; `all` cut with its line; an unknown part; no keeper account.
   for (const part of HELP_PARTS) expect(helpText(part).length).toBeLessThanOrEqual(HELP_MAX_CHARS)

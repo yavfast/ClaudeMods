@@ -1,15 +1,17 @@
 // [PL_SESS_P6] Drawing the sections of the session layout: the expansion of paths and templates, the folding of the
-// stage band, the failure of one section, and the format, tones, signs, actions, determinism and time of a page.
+// stage band, the failure of one section, and the format, tones, signs, actions, determinism and time of a page;
+// [PL_SESS_P12] the task state, the task header and the stage list of the default layout.
 
 import { expect, test } from 'claude-code/testing'
 import { MAX_EXPANDED_VALUES } from '../hooks/constants'
 import { bandBlocks, type BandBlock } from '../hooks/draw/session'
+import { THEME } from '../hooks/draw/theme'
 import type { TreeNode } from '../hooks/notation/validate'
 import { VIEW_DATA, type FieldType } from '../hooks/session/catalog'
-import { SNAPSHOT_MIN_MS } from '../hooks/session/constants'
+import { SNAPSHOT_MIN_MS, STAGE_LIST_MAX } from '../hooks/session/constants'
 import { expand, formatter, renderSection, sectionWidths, type SessionDraw } from '../hooks/session/expand'
 import { onPath } from '../hooks/session/focus'
-import { opNote, opPlan, opStage } from '../hooks/session/keeper'
+import { opItem, opNote, opPlan, opStage } from '../hooks/session/keeper'
 import { LABELS } from '../hooks/session/labels'
 import { checkLayout } from '../hooks/session/layout'
 import { buildIndex, emptyMap } from '../hooks/session/map'
@@ -18,7 +20,7 @@ import { opOffer } from '../hooks/session/offers'
 import { takeRequest } from '../hooks/session/requests'
 import { SessionMemory } from '../hooks/session/state'
 import { emptyState, type MapData, type SessionState } from '../hooks/session/types'
-import { sessionDraw, type StageView } from '../hooks/session/viewdata'
+import { sessionDraw, taskState, type StageView } from '../hooks/session/viewdata'
 
 const ROOT = '/work/proj'
 
@@ -187,6 +189,30 @@ test('values format by the language; stages and objects take their tones and sig
   expect(drawnMap.svg.includes('data-sv-edge="page band"')).toBe(true)
   expect(drawnMap.budget).toEqual([{ component: 'ObjectMap', path: drawnMap.budget[0]!.path, over: false, limits: ['9 nodes', '12 edges'], counts: ['3 nodes', '1 edge'] }])
 
+  // [SP_SESS_02_12] A map wider than its place is scaled alone: the «now» line and the agents beside it in a Column
+  // keep their type size (one `scale`, the map's; the drawing is as wide as asked). keep — the default `side` section.
+  const chain: MapData = {
+    objects: ['Session page 0', 'Parser 1', 'Session page 2'].map((name, k) => ({ id: `c${k}`, name, kind: 'module' as const, bind: [`src/c${k}/**`] })),
+    links: [{ from: 'c0', to: 'c1', kind: 'uses' }, { from: 'c1', to: 'c2', kind: 'uses' }],
+  }
+  const chained = sessionDraw(planned(1, 1), buildIndex(ROOT, emptyMap(), chain, { files: null, docs: new Map() }), 'working', 'en', 100_000)
+  const beside = bodies('root = Page([side, alone])\nside = Section("side", Column([NowLine(), AgentTree(), ObjectMap()]))\nalone = Section("alone", Column([NowLine(), AgentTree()]))')
+  // The count of scaled groups, whether the first text stands outside them, the drawing's width.
+  const scales = (name: string): (number | string | boolean)[] => {
+    const drawn = renderSection(name, beside.get(name)!, chained, 477)
+    if (drawn.kind !== 'svg') throw new Error(drawn.error)
+    const at = drawn.svg.indexOf('scale(')
+    return [drawn.svg.match(/scale\(/g)?.length ?? 0, at < 0 || drawn.svg.indexOf('<text') < at, /viewBox="0 0 ([0-9.]+) /.exec(drawn.svg)![1]!]
+  }
+  expect([scales('side'), scales('alone')]).toEqual([[1, true, '477'], [0, true, '477']])
+
+  // NoteFeed's text alternative lists what its drawing shows: the newest first.
+  const feed = bodies('root = Page([notes])\nnotes = Section("notes", NoteFeed(8, "all"))')
+  const fed = renderSection('notes', feed.get('notes')!, view, 600)
+  if (fed.kind !== 'svg') throw new Error(fed.error)
+  const times = fed.alt.split('\n').map(line => line.split(' ')[1]!)
+  expect([times.length > 1, [...times].sort().reverse()]).toEqual([true, times])
+
   // One data, one SVG.
   const rest = renderSection('rest', page.get('rest')!, view, 1200)
   expect(rest.kind).toBe('svg')
@@ -206,4 +232,102 @@ test('values format by the language; stages and objects take their tones and sig
     expect(out.kind).toBe('svg')
   }
   expect(Date.now() - started < SNAPSHOT_MIN_MS).toBe(true)
+})
+
+test('the task state; the task header with its chapter bar; the stage list with the open stage, its folding and the modes [SP_SESS_05_05] [SP_SESS_01_13] [SP_SESS_01_14]', () => {
+  // «01_13 стан завдання»: waiting over working, working over the plan, a finished current plan, else idle.
+  const st = (status: StageView['status'], earlierPlan = false) => ({ status, earlierPlan })
+  expect([
+    taskState(true, 'work', [st('running')]), taskState(false, 'work', [st('done')]),
+    taskState(false, 'person', [st('done'), st('skipped'), st('planned', true)]), taskState(false, 'gap', [st('done'), st('planned')]),
+    taskState(false, 'person', []),
+  ]).toEqual(['waiting', 'working', 'done', 'idle', 'idle'])
+
+  // A plan of five stages: the first accepted, the second done, the third returned and running with five items
+  // (three closed) and five notes besides the reason of the return, the rest planned; one note on the plan itself.
+  const s = emptyState()
+  const step = (outcome: ReturnType<typeof opPlan>): void => {
+    if (outcome.kind !== 'ok') throw new Error(`keeper: ${JSON.stringify(outcome)}`)
+    s.view = outcome.view
+  }
+  step(opPlan({ title: 'Task', goal: 'Draw the page', stages: [1, 2, 3, 4, 5].map(k => ({ id: `s${k}`, title: `Stage ${k}`, goal: `Goal ${k}` })) }, s, 1_000))
+  step(opNote({ text: 'plan note' }, s, 2_000))
+  step(opStage({ stage: 's1', action: 'start' }, s, 10_000))
+  step(opNote({ text: 'result one' }, s, 20_000))
+  step(opStage({ stage: 's1', action: 'done' }, s, 30_000))
+  step(opStage({ stage: 's2', action: 'start' }, s, 40_000))
+  step(opStage({ stage: 's2', action: 'done' }, s, 50_000))
+  step(opStage({ stage: 's3', action: 'start' }, s, 60_000))
+  step(opStage({ stage: 's3', action: 'fail' }, s, 70_000))
+  step(opStage({ stage: 's3', action: 'return', reason: 'no test yet' }, s, 80_000))
+  for (let k = 1; k <= 5; k++) step(opItem({ text: `item ${k}` }, s, 90_000 + k))
+  for (let k = 1; k <= 3; k++) step(opItem({ close: `item ${k}` }, s, 91_000 + k))
+  // The reason of a return is itself a note of the stage, shown once — in the line of the return, not among the notes.
+  for (let k = 1; k <= 5; k++) step(opNote({ text: `note ${k}` }, s, 100_000 + k * 60_000))
+  expect(s.view.notes.filter(n => n.stageId === 's3')).toHaveLength(6)
+  s.view.level = 'choice'
+  const first = s.view.plan!.stages[0]!
+  takeRequest(s, new SessionMemory(), { cid: 'c1', kind: 'accept', target: { kind: 'stage', id: 's1', rev: first.rev } }, 400_000)
+  const view = sessionDraw(s, null, 'working', 'en', 500_000)
+  expect(view.data.stages.map(x => [x.sign, x.acceptable, x.items.length])).toEqual([['✔', false, 0], ['✓', true, 0], ['●', false, 5], ['○', false, 0], ['○', false, 0]])
+  const page = bodies('root = Page([task, plan])\ntask = Section("task", TaskHeader())\nplan = Section("plan", StageList())')
+
+  // «01_14 шапка завдання»: the place in the plan, a segment per stage, the running one filled by its closed items.
+  const header = renderSection('task', page.get('task')!, view, 1200)
+  if (header.kind !== 'svg') throw new Error(header.error)
+  expect(header.svg.includes('stage 3 of 5')).toBe(true)
+  expect(header.alt.includes('stage 3 of 5')).toBe(true)
+  const segments = [...header.svg.matchAll(/<rect [^>]*rx="2"[^>]*>/g)].map(m => m[0])
+  expect(segments).toHaveLength(6)
+  const width = (rect: string): number => Number(/ width="([0-9.]+)"/.exec(rect)![1])
+  const full = (1200 - 3 * 4) / 5
+  const fill = segments.filter(r => r.includes(`fill="${THEME.tones.active}"`))
+  expect(fill).toHaveLength(1)
+  expect(Math.abs(width(fill[0]!) - full * 0.6) < 0.1).toBe(true)
+  expect(Math.abs(width(segments[0]!) - full) < 0.1).toBe(true)
+  // Presentation: the time summary in place of the cost.
+  const told = sessionDraw(s, null, 'presentation', 'en', 500_000)
+  const toldHeader = renderSection('task', page.get('task')!, told, 900)
+  if (toldHeader.kind !== 'svg') throw new Error(toldHeader.error)
+  expect([told.data.task.summary !== '', toldHeader.svg.includes(told.data.task.summary), toldHeader.svg.includes('>tokens<'), header.svg.includes('>tokens<')]).toEqual([true, true, false, true])
+  // Without a running stage the place counts the finished ones.
+  const idle = sessionDraw(planned(3, 0), null, 'working', 'en', 2_000)
+  const idleHeader = renderSection('task', page.get('task')!, idle, 1200)
+  expect(idleHeader.kind === 'svg' && idleHeader.svg.includes('done 0 of 3') && idleHeader.svg.includes('paused')).toBe(true)
+
+  // «01_14 список етапів»: «accept» on the second stage, the word on the first; under the third its goal, the reason
+  // of the return, the items, the newest three notes and «2 earlier» with the action `expand`.
+  const list = renderSection('plan', page.get('plan')!, view, 715)
+  if (list.kind !== 'svg') throw new Error(list.error)
+  const actions = [...list.svg.matchAll(/data-sv="([^"]*)"/g)].map(m => JSON.parse(m[1]!.replaceAll('&quot;', '"')))
+  expect(actions).toEqual([{ a: 'accept', stage: 's2', rev: s.view.plan!.stages[1]!.rev }, { a: 'expand', section: 'plan' }])
+  for (const text of ['>accepted<', '>result one<', '>Goal 3<', '↩ attempt 2: no test yet', '>3 of 5<', '>item 5<', '>2 earlier<', '>note 3<', '>note 5<', '>Goal 4<', '>plan note<', '>tokens<']) {
+    expect([text, list.svg.includes(text)]).toEqual([text, true])
+  }
+  expect([list.svg.includes('>note 2<'), list.svg.includes('>no test yet<'), list.alt.includes('note 1'), list.alt.includes('○ item 4'), list.alt.includes('plan note')]).toEqual([false, false, true, true, true])
+  expect(list.budget).toEqual([])
+  // Presentation: no time and tokens columns, no author marks.
+  const shown = renderSection('plan', page.get('plan')!, sessionDraw(s, null, 'presentation', 'en', 500_000), 900)
+  if (shown.kind !== 'svg') throw new Error(shown.error)
+  expect([shown.svg.includes('>tokens<'), shown.svg.includes('>agent<'), list.svg.includes('>agent<'), shown.svg.includes('>note 5<')]).toEqual([false, false, true, true])
+
+  // No stage yet: the notice, and the notes on the plan under it — in the drawing and in its text alternative.
+  const bare = emptyState()
+  const noted = opNote({ text: 'a note before the plan' }, bare, 3_000)
+  if (noted.kind !== 'ok') throw new Error(`keeper: ${JSON.stringify(noted)}`)
+  bare.view = noted.view
+  const early = renderSection('plan', page.get('plan')!, sessionDraw(bare, null, 'working', 'en', 4_000), 715)
+  if (early.kind !== 'svg') throw new Error(early.error)
+  expect([early.svg.includes('no stages yet'), early.svg.includes('>a note before the plan<'), early.alt.split('\n').map(line => line.split(' ').at(-1))]).toEqual([true, true, ['yet', 'plan']])
+
+  // «01_14 список понад межу»: 20 stages, the third running — ×2, stages 3–12, +8.
+  const long = sessionDraw(planned(20, 3), null, 'working', 'en', 2_000_000)
+  expect(bandText(bandBlocks(long.data.stages, STAGE_LIST_MAX))).toBe('✓ ×2 · 3 · 4 · 5 · 6 · 7 · 8 · 9 · 10 · 11 · 12 · +8')
+  const folded = renderSection('plan', page.get('plan')!, long, 715)
+  if (folded.kind !== 'svg') throw new Error(folded.error)
+  expect([folded.svg.includes('>×2<'), folded.svg.includes('>+8<'), folded.svg.includes('>Stage 12<'), folded.svg.includes('>Stage 13<')]).toEqual([true, true, true, false])
+  // The header's bar keeps a segment per stage; too narrow for a label each, only the anchor stage has one.
+  const longHeader = renderSection('task', page.get('task')!, long, 1200)
+  if (longHeader.kind !== 'svg') throw new Error(longHeader.error)
+  expect([longHeader.svg.includes('3 Stage 3'), longHeader.svg.includes('4 Stage 4')]).toEqual([true, false])
 })

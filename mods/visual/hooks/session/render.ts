@@ -13,7 +13,7 @@ import { type ActiveLayout, checkLayout, defaultLayout, pageOptions, scriptsOf, 
 import { projectWarning } from './map'
 import type { PageStatus, SessionIO } from './port'
 import { PROJECT_DIR, readProjectFile } from './project'
-import { budgetOver, drawPage, errorLines, newestHot, type SessionSnapshot, snapshotKey, snapshotLabels, textPlan } from './snapshot'
+import { budgetOver, drawPage, errorLines, gridWidth, narrowWidth, newestHot, type SessionSnapshot, snapshotKey, snapshotLabels, textPlan } from './snapshot'
 import type { SessionMemory } from './state'
 import { type PageState, stripLine, stripMarkdown } from './strip'
 import type { Mode } from './types'
@@ -326,6 +326,8 @@ export async function render(io: SessionIO, mem: SessionMemory): Promise<void> {
     mode,
     level: s.view.level,
     lang: layout.page.lang,
+    width: gridWidth(mode),
+    narrowWidth: narrowWidth(mode),
     accent: layout.page.accent,
     density: layout.page.density,
     labels: snapshotLabels(LABELS[layout.page.lang]),

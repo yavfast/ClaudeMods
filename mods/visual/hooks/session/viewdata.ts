@@ -129,7 +129,7 @@ export type ObjectView = {
 
 /** [SP_SESS_01_13] ViewData. Offers and requests from PL_SESS phase 9; dialogs: phase 10. */
 export type ViewData = {
-  task: { title: string; goal: string | null; progress: number | null; elapsed: Duration; summary: string; source: 'keeper' | 'events' | 'planmode' | 'none' }
+  task: { title: string; goal: string | null; progress: number | null; elapsed: Duration; summary: string; source: 'keeper' | 'events' | 'planmode' | 'none'; state: TaskState }
   stages: StageView[]
   current: StageView | null
   notes: NoteView[]
@@ -179,6 +179,20 @@ export function agentColor(node: AgentNode | undefined): string {
 /** [SP_SESS_01_14] The sign of a stage view: `✔` when the current attempt is accepted, else by status. */
 export function stageSign(status: Stage['status'], accepted: boolean): string {
   return accepted ? STAGE_SIGN.accepted : STAGE_SIGN[status]
+}
+
+/** [SP_SESS_01_13] The state of the task as the header's mark says it. */
+export type TaskState = 'working' | 'waiting' | 'done' | 'idle'
+
+/**
+ * [SP_SESS_01_13] `task.state`: waiting while an offer or a dialog is open; else working while the current interval is
+ * work; else done when the current plan has stages and each is done or skipped; else idle.
+ */
+export function taskState(waiting: boolean, kind: 'work' | 'person' | 'gap', stages: readonly { status: Stage['status']; earlierPlan: boolean }[]): TaskState {
+  if (waiting) return 'waiting'
+  if (kind === 'work') return 'working'
+  const current = stages.filter(st => !st.earlierPlan)
+  return current.length > 0 && current.every(st => st.status === 'done' || st.status === 'skipped') ? 'done' : 'idle'
 }
 
 /** Who accepted an attempt: a section script or the person. */
@@ -297,7 +311,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
   return {
     task: {
       title: view.task?.title ?? labels.noTask, goal: view.task?.goal ?? null, progress: progressOf(view.plan), elapsed,
-      summary: activity.summary, source: view.plan?.source ?? 'none',
+      summary: activity.summary, source: view.plan?.source ?? 'none', state: taskState(waiting, kind, stages),
     },
     stages,
     current,

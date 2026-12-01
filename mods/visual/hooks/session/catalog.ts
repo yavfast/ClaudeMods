@@ -94,7 +94,7 @@ const REQUEST_VIEW = record('RequestView', {
 export const VIEW_DATA: FieldType = record('ViewData', {
   task: record('task', {
     title: STRING, goal: opt(STRING), progress: opt(INT), elapsed: DURATION, summary: STRING,
-    source: enumOf('keeper', 'events', 'planmode', 'none'),
+    source: enumOf('keeper', 'events', 'planmode', 'none'), state: enumOf('working', 'waiting', 'done', 'idle'),
   }),
   stages: listOf(STAGE_VIEW),
   current: opt(STAGE_VIEW),

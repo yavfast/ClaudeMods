@@ -138,15 +138,16 @@ export const FORM_COMPONENTS: ReadonlySet<string> = new Set(['Form', 'Field', 'S
 /**
  * [SP_SESS_01_11] [SP_SESS_01_14] Components only of the layout: `Page`, `Section` and the class
  * `session`. `Page.strip` has no literal default here: absent, it is [stage, progress, agents, focus]
- * (§01_11), applied by the page. `StageBand.stages` absent is `$/stages`.
+ * (§01_11), applied by the page. `StageBand.stages` and `StageList.stages` absent are `$/stages`.
  */
 export const LAYOUT_ROWS: readonly VocabRow[] = [
   ['Page', 'layout', 'rows: list<comp<Row|Section>>, lang?: enum(en|uk) = en, accent?: enum(blue|green|violet|orange|teal|gray) = blue, density?: enum(comfortable|compact) = comfortable, strip?: list<enum(stage|progress|agents|focus|time)>', 'the session page; only as root'],
   ['Section', 'layout', 'name: string, body: block, title?: string, show?: enum(both|presentation|working) = both, weight?: number = 1', 'a named section; only in Page rows or a Row of sections'],
-  ['TaskHeader', 'session', 'progress?: bool = true, time?: bool = true', 'task title and goal, progress bar, time'],
+  ['TaskHeader', 'session', 'progress?: bool = true, time?: bool = true', 'task title, state, goal, cost, the place in the plan, a chapter bar of stages'],
   ['StageBand', 'session', 'stages?: data<list<StageView>>', 'stages in order: the current one, attempts, acceptance'],
+  ['StageList', 'session', 'stages?: data<list<StageView>>, notes?: number = 3, items?: number = 8', 'the plan as a list: a row per stage with its result and cost; the running stage open'],
   ['NowLine', 'session', '', 'what is happening now'],
-  ['AgentTree', 'session', 'collapse?: number = 6', 'tree of agents in their colours'],
+  ['AgentTree', 'session', 'collapse?: number = 6', 'tree of agents in their colours with their state, time and tokens'],
   ['NoteFeed', 'session', 'limit?: number = 8, scope?: enum(current|all) = current', 'notes, newest first'],
   ['ObjectMap', 'session', 'direction?: enum(right|down) = right, scope?: enum(session|stage) = session', 'map of the project objects the work touches'],
   ['Timeline', 'session', 'kind?: enum(activity|stages|focus) = activity', 'time scale: activity, stage attempts or focus'],

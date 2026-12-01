@@ -8,8 +8,8 @@ import { componentLine } from '../notation/tooltext'
 import { LAYOUT_VOCAB } from '../notation/vocab'
 import { VIEW_DATA, typeText, type FieldType } from './catalog'
 import {
-  HELP_MAX_CHARS, LAYOUT_MAX_CHARS, MAP_FILE_MAX, MAX_MAP_LINKS, MAX_MAP_OBJECTS, MAX_SCRIPTS, MAX_SECTIONS, PAGE_WIDTH,
-  SCRIPT_MAX_CHARS, STAGE_BAND_MAX, STRIP_MAX,
+  HELP_MAX_CHARS, LAYOUT_MAX_CHARS, MAP_FILE_MAX, MAX_MAP_LINKS, MAX_MAP_OBJECTS, MAX_SCRIPTS, MAX_SECTIONS, PAGE_WIDTH, PRESENTATION_WIDTH, SECTION_GAP,
+  SCRIPT_MAX_CHARS, STAGE_BAND_MAX, STAGE_LIST_MAX, STRIP_MAX,
 } from './constants'
 import { DEFAULT_LAYOUT } from './layout'
 import { STRIP_DEFAULT, STRIP_FIELDS } from './strip'
@@ -39,7 +39,7 @@ function componentsPart(): string {
   return [
     'Components of a layout (class in brackets). Positional arguments as in `show`; `data<T>` takes a path; any argument of a value type takes a path of a compatible type. Form, Field, Select and Choices are not allowed: the page talks to the agent through its own controls.',
     ...lines,
-    'A diagram (Flow, Sequence) and an ObjectMap bigger than the readable size are drawn anyway; `layout` and later calls warn with `over-budget`: split the section into an overview and a detail section, not a hidden disclosure (the presentation mode shows only what is shown). StageBand and AgentTree have their own grammar and no budget.',
+    'A diagram (Flow, Sequence) and an ObjectMap bigger than the readable size are drawn anyway; `layout` and later calls warn with `over-budget`: split the section into an overview and a detail section, not a hidden disclosure (the presentation mode shows only what is shown). StageBand, StageList and AgentTree have their own grammar and no budget.',
   ].join('\n')
 }
 
@@ -87,30 +87,30 @@ const LAYOUT_TEXT = [
   '- root = Page(rows, lang?, accent?, density?, strip?): rows are Section and Row([Section, …]) only, at the top level; lang en|uk labels the mod\'s words (the keeper\'s text is never translated); accent and density style the page; strip lists the fields of the strip above the prompt',
   `  (${STRIP_FIELDS.join('|')}; default ${STRIP_DEFAULT.join(', ')}; the page state is always last; at most ${STRIP_MAX} characters).`,
   '- Section(name, body, title?, show?, weight?): name [a-z][a-z0-9-]*, unique; show both|presentation|working; weight 1–4 is the share of the row\'s width. Sections exist only in Page rows.',
-  `- Grid: a row is ${PAGE_WIDTH} units wide; sections of a Row share it by weight with gaps between them; the page stacks rows top to bottom.`,
+  `- Grid: a row is ${PAGE_WIDTH} units wide in the working mode and ${PRESENTATION_WIDTH} in presentation (the page stretches a section to the window, so presentation has larger type); sections of a Row share it by weight with gaps of ${SECTION_GAP} between them; in a window too narrow for a row its sections stack; the page stacks rows top to bottom.`,
   '- Paths: `Metric("Tokens", $/metrics/tokens)`, `Text($/task/title)`, `StageBand($/stages)`. Templates: `Table(["Stage", "Status"], _template($/stages, row))` with `row = [$title, $status]` — one row per element, paths in the row relative to the element. A path that does not exist, a type that does not fit, a relative path outside a template, a template over a non-list are section errors with a hint from the catalog.',
-  '- Visibility: presentation is for an audience (a projector, a review): the task, the stages, «now», the map and notes; working adds agents, metrics, the outside-of-map group, binds and section errors.',
+  '- Visibility: presentation is for an audience (a projector, a review): the task, an open question of yours, the plan and the map; working adds the cost, agents, the outside-of-map group, the message field, binds and section errors.',
   '',
   'Default layout (active while the project has no valid layout.vis):',
 ]
 
 const RECOMMENDATIONS = [
   'Recommendations:',
-  '- Put the current stage and the progress at the top: the task header and the stage band first.',
+  '- Put the state and the progress at the top: the task header first, then the plan (StageList) with the current stage open.',
   '- Keep the screen readable: about 5–8 sections on one screen; a row of at most three sections.',
-  '- Presentation shows the outcome (task, stages, now, map, notes); paths, metrics, tokens and agent trees belong to working.',
+  '- Presentation shows the outcome (task, an open question, plan, map); paths, metrics, tokens and agent trees belong to working.',
   '- One diagram per section within its budget; a bigger one becomes an overview section plus a detail section (for the map: add an ObjectMap(null, "stage") section for the current stage).',
   '- Contrast for a projector: few colours, the accent for the current stage only; no number without a comparison (a total beside a stage value, a time beside the elapsed time).',
   '- Typical mistakes: paths and tokens in the presentation; the same data twice (a metric tile and a chart of the same number); a section for every source.',
   '- A script section only when components cannot show it and the developer asks (a domain diagram, an interactive breakdown).',
   '- README.md: one paragraph per section — what it shows, for whom, which data, and why it is where it is.',
   '',
-  'Example layouts by project kind (sections beyond the default ones):',
-  '- Library: stages; a map of modules with ObjectMap(null, "stage"); notes; working: Metrics("tools").',
-  '- Web application: task; stages; Row([now, agents]); a map of components and services; a Timeline("focus") in working.',
-  '- Documentation: stages; a Table of documents from _template($/map/objects, …); notes with scope all.',
-  '- Data pipeline: stages as the pipeline steps; a Flow of the steps with their status by template; metrics of time.',
-  '- A mod or a plugin: task; stages; map of hooks and modules; Timeline("activity"); a Sequence only for one protocol.',
+  'Example layouts by project kind (what to add to the default task, attention, plan, side and ask):',
+  '- Library: a map of modules with ObjectMap(null, "stage"); working: Metrics("tools").',
+  '- Web application: a map of components and services at full width; a Timeline("focus") in working.',
+  '- Documentation: a Table of documents from _template($/map/objects, …); NoteFeed(8, "all") for the whole story.',
+  '- Data pipeline: the plan as the pipeline steps; a Flow of the steps with their status by template; Metrics of time.',
+  '- A mod or a plugin: a map of hooks and modules; Timeline("activity"); a Sequence only for one protocol.',
 ]
 
 /** [SP_SESS_02_09] `layout`: the language, the grid, the visibility, paths and templates, the default layout, recommendations and examples. */
@@ -120,12 +120,12 @@ function layoutPart(): string {
 
 const ACTIONS = [
   'Actions of sections (the page acts on a click; the mod checks the level and the target before anything reaches you):',
-  '- accept a stage — StageBand\'s button «accept» on a done stage; level choice or full; reaches you as a page request with the stage and its attempt.',
+  '- accept a stage — the button «accept» of StageList or StageBand on a done stage; level choice or full; reaches you as a page request with the stage and its attempt.',
   '- choose an option — Offers: an open offer of yours (`offer` operation) or the dialog of AskUserQuestion; level choice or full.',
   '- answer the dialog — Offers while AskUserQuestion waits; the answer goes into the dialog.',
   '- message — RequestBox: a free message to you; level full.',
   '- object card — a click on a map node opens its card (the page itself); at level full the card has a request field about the object.',
-  '- expand — a collapsed block of the stage band (the page itself).',
+  '- expand — a collapsed block of the stage band or of the stage list, the earlier notes of the running stage (the page itself).',
   'Levels: presentation (view only), choice (choices and acceptance), full (messages too). The person sets the level; a page request is a third-party request: confirm in the chat anything irreversible.',
 ].join('\n')
 
@@ -144,7 +144,7 @@ function limitsPart(): string {
     'Limits of a layout:',
     `- layout.vis: at most ${LAYOUT_MAX_CHARS} characters; at most ${MAX_SECTIONS} sections; at most ${MAX_SCRIPTS} scripts of at most ${SCRIPT_MAX_CHARS} characters each;`,
     `- a section and the whole layout expand to at most ${MAX_EXPANDED_VALUES} values;`,
-    `- the stage band shows at most ${STAGE_BAND_MAX} blocks, the rest collapsed;`,
+    `- the stage band shows at most ${STAGE_BAND_MAX} blocks and the stage list at most ${STAGE_LIST_MAX} rows, the rest collapsed;`,
     `- map.json: at most ${MAP_FILE_MAX} bytes, ${MAX_MAP_OBJECTS} objects and ${MAX_MAP_LINKS} links;`,
     `- the strip: at most ${STRIP_MAX} characters;`,
     '- files under .session-view/ must stay inside the project root (no links outside).',

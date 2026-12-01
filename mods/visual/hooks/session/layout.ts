@@ -16,15 +16,13 @@ import { STRIP_DEFAULT, STRIP_FIELDS, type StripField } from './strip'
 
 /** [SP_SESS_02_11] The default layout, word for word: active while the project has no valid `.session-view/layout.vis`. */
 export const DEFAULT_LAYOUT = [
-  'root = Page([task, stages, Row([now, agents]), map, notes, metrics, ask])',
+  'root = Page([task, attention, Row([plan, side]), map, ask])',
   'task = Section("task", TaskHeader())',
-  'stages = Section("stages", StageBand())',
-  'now = Section("now", NowLine())',
-  'agents = Section("agents", AgentTree(), null, "working")',
-  'map = Section("map", ObjectMap())',
-  'notes = Section("notes", NoteFeed())',
-  'metrics = Section("metrics", Metrics(), null, "working")',
-  'ask = Section("ask", Column([Offers(), RequestBox()]), null, "working")',
+  'attention = Section("attention", Offers())',
+  'plan = Section("plan", StageList(), null, "both", 3)',
+  'side = Section("side", Column([NowLine(), AgentTree(), ObjectMap()]), null, "working", 2)',
+  'map = Section("map", ObjectMap(), null, "presentation")',
+  'ask = Section("ask", RequestBox(), null, "working")',
 ].join('\n')
 
 /** [SP_SESS_01_11] [SP_SESS_01_14] The form of a section name and of a script name: `[a-z][a-z0-9-]*`, at most 32. */

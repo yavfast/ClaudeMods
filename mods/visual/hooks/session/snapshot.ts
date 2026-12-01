@@ -9,7 +9,7 @@ import type { VisError } from '../errors'
 import type { TreeNode } from '../notation/validate'
 import { PAGE_PARTS } from '../notation/vocab'
 import type { BudgetEntry } from './budget'
-import { STAGE_BAND_MAX } from './constants'
+import { NARROW_SHARE, PAGE_WIDTH, PRESENTATION_WIDTH, STAGE_BAND_MAX, STAGE_LIST_MAX } from './constants'
 import { renderSection, sectionWidths, type SessionDraw } from './expand'
 import type { Labels } from './labels'
 import { type ActiveLayout, type LayoutSection, pagePartsOf, scriptsOf, sectionBroken } from './layout'
@@ -26,8 +26,10 @@ export type SnapSection = {
   weight: number
   kind: 'svg' | 'control' | 'script' | 'error'
   svg: string | null
+  /** [SP_SESS_DEC_23] The same section drawn at the narrow width, for a narrow window; null when the section is no wider than that. */
+  narrow: string | null
   alt: string
-  /** The controls the page draws in this section, in body order (the default `ask` holds two). */
+  /** The controls the page draws in this section, in body order (the default `ask` holds one). */
   controls: SnapControl[]
   script: { name: string; text: string; height: number } | null
   error: string | null
@@ -40,6 +42,10 @@ export type SessionSnapshot = {
   mode: Mode
   level: SessionState['view']['level']
   lang: ActiveLayout['page']['lang']
+  /** The width of the page grid of the mode, in the units the sections are drawn in. */
+  width: number
+  /** [SP_SESS_DEC_23] The width of a section's narrow drawing, in the same units. */
+  narrowWidth: number
   accent: string
   density: string
   labels: Record<string, string>
@@ -55,6 +61,16 @@ const CONTROL: Readonly<Record<string, SnapControl>> = { Offers: 'offers', Reque
 
 /** [SP_SESS_02_12] What one drawing of the page gave: its rows and each drawn section's budget entries. */
 export type DrawnPage = { rows: SessionSnapshot['rows']; budget: Map<string, BudgetEntry[]> }
+
+/** [SP_SESS_02_12] The width of the page grid in `mode`: presentation draws narrower sections the page stretches. */
+export function gridWidth(mode: Mode): number {
+  return mode === 'presentation' ? PRESENTATION_WIDTH : PAGE_WIDTH
+}
+
+/** [SP_SESS_DEC_23] The width of a section's narrow drawing in `mode`: NARROW_SHARE of the grid. */
+export function narrowWidth(mode: Mode): number {
+  return Math.round(gridWidth(mode) * NARROW_SHARE)
+}
 
 /** True when a section of `show` is visible in `mode`. */
 export function visibleIn(section: LayoutSection, mode: Mode): boolean {
@@ -81,8 +97,8 @@ export function drawPage(layout: ActiveLayout, view: SessionDraw, mode: Mode): D
   for (const names of layout.checked.rows) {
     let shown = names.map(n => byName.get(n)).filter((s): s is LayoutSection => s !== undefined && visibleIn(s, mode))
     const drawRow = () => {
-      const widths = sectionWidths(shown.map(s => s.weight))
-      return shown.map((section, i) => drawOne(layout, section, view, widths[i]!, scripts.get(section.name), budget))
+      const widths = sectionWidths(shown.map(s => s.weight), gridWidth(mode))
+      return shown.map((section, i) => drawOne(layout, section, view, widths[i]!, narrowWidth(mode), scripts.get(section.name), budget))
     }
     let sections = drawRow()
     // Presentation leaves out sections in error; the rest are drawn again at the widths of the row without them.
@@ -96,9 +112,9 @@ export function drawPage(layout: ActiveLayout, view: SessionDraw, mode: Mode): D
   return { rows, budget }
 }
 
-function drawOne(layout: ActiveLayout, section: LayoutSection, view: SessionDraw, width: number, script: ReturnType<typeof scriptsOf>[number] | undefined, budget: Map<string, BudgetEntry[]>): SnapSection {
+function drawOne(layout: ActiveLayout, section: LayoutSection, view: SessionDraw, width: number, narrow: number, script: ReturnType<typeof scriptsOf>[number] | undefined, budget: Map<string, BudgetEntry[]>): SnapSection {
   const base: SnapSection = {
-    name: section.name, title: section.title, weight: section.weight, kind: 'error', svg: null, alt: '', controls: [], script: null, error: null,
+    name: section.name, title: section.title, weight: section.weight, kind: 'error', svg: null, narrow: null, alt: '', controls: [], script: null, error: null,
     warnings: section.problems.filter(p => p.severity === 'warning').map(p => p.message),
   }
   const off = layout.unavailable.get(section.name)
@@ -119,8 +135,11 @@ function drawOne(layout: ActiveLayout, section: LayoutSection, view: SessionDraw
   const drawing = renderSection(section.name, body, view, width)
   if (drawing.kind === 'error') return { ...base, error: drawing.error }
   budget.set(section.name, drawing.budget)
+  // [SP_SESS_DEC_23] A section wider than the narrow width is drawn once more at it: in a narrow window the page shows
+  // that drawing instead of shrinking the wide one. Its budget and alternative are the wide drawing's.
+  const second = width > narrow ? renderSection(section.name, body, view, narrow) : null
   return {
-    ...base, kind: 'svg', svg: drawing.svg, alt: drawing.alt,
+    ...base, kind: 'svg', svg: drawing.svg, narrow: second?.kind === 'svg' ? second.svg : null, alt: drawing.alt,
     warnings: [...base.warnings, ...drawing.problems.filter(p => p.severity === 'warning' && p.code !== 'over-budget').map(p => p.message)],
   }
 }
@@ -206,6 +225,7 @@ function countsOf(component: string, args: TreeNode['args'], view: SessionDraw):
   const data = view.data
   switch (component) {
     case 'StageBand': return `${data.stages.length} stages, collapsed: ${data.stages.length > STAGE_BAND_MAX ? 'yes' : 'no'}`
+    case 'StageList': return `${data.stages.length} stages, collapsed: ${data.stages.length > STAGE_LIST_MAX ? 'yes' : 'no'}`
     case 'AgentTree': return `${data.agents.length} agents`
     case 'ObjectMap': {
       const ids = args.scope === 'stage' ? view.stageObjects : new Set(data.map.objects.map(o => o.id))
@@ -215,6 +235,17 @@ function countsOf(component: string, args: TreeNode['args'], view: SessionDraw):
     case 'NoteFeed': return `${data.notes.length} notes`
     default: return null
   }
+}
+
+/** A body in the text plan: its component with the counts of its data; a Row or a Column with its children in brackets. */
+function planOf(node: TreeNode, view: SessionDraw): string {
+  const children = node.component === 'Row' || node.component === 'Column' ? node.args.children : null
+  if (Array.isArray(children)) {
+    const inner = children.filter((c): c is TreeNode => typeof c === 'object' && c !== null && !Array.isArray(c) && 'component' in c)
+    return `${node.component}(${inner.map(c => planOf(c, view)).join(', ')})`
+  }
+  const counts = countsOf(node.component, node.args, view)
+  return `${node.component}${counts === null ? '' : ` — ${counts}`}`
 }
 
 /**
@@ -230,9 +261,7 @@ export function textPlan(layout: ActiveLayout, view: SessionDraw, mode: Mode): s
     const parts = names.map(name => {
       const section = byName.get(name)
       const body = section?.tree?.args.body as TreeNode | undefined
-      const component = body && typeof body === 'object' && !Array.isArray(body) ? body.component : '?'
-      const counts = body && component !== '?' ? countsOf(component, body.args, view) : null
-      return `${name} [${section?.show ?? 'both'}] ${component}${counts === null ? '' : ` — ${counts}`}`
+      return `${name} [${section?.show ?? 'both'}] ${body && typeof body === 'object' && !Array.isArray(body) ? planOf(body, view) : '?'}`
     })
     return `${i + 1} | ${parts.join(' · ')}`
   })

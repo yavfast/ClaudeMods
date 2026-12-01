@@ -10,24 +10,21 @@ import { draw, type Converted } from '../draw/draw'
 import { THEME } from '../draw/theme'
 import { checkExpanded, isPathNode, isTemplateNode, type TreeNode, type Value } from '../notation/validate'
 import { LAYOUT_VOCAB, type TypeSpec } from '../notation/vocab'
-import { PAGE_WIDTH } from './constants'
+import { PAGE_WIDTH, SECTION_GAP } from './constants'
 import { argFits, VIEW_DATA, type FieldType } from './catalog'
 import { sectionBudget, type BudgetEntry } from './budget'
 import type { Labels } from './labels'
 import type { Time } from './types'
 import type { ViewData } from './viewdata'
 
-/** [SP_SESS_01_11] The gap between sections of a row. */
-export const SECTION_GAP = 24
-
 /**
- * [SP_SESS_01_11] The width of each section of a row: PAGE_WIDTH × weight / Σweight of the row, minus the gaps
- * (each section gives its share of them).
+ * [SP_SESS_01_11] [SP_SESS_02_12] The width of each section of a row: the grid width of the mode × weight / Σweight
+ * of the row, minus the gaps (each section gives its share of them).
  */
-export function sectionWidths(weights: readonly number[]): number[] {
+export function sectionWidths(weights: readonly number[], width: number = PAGE_WIDTH): number[] {
   const total = weights.reduce((a, b) => a + b, 0)
-  if (weights.length === 0 || total <= 0) return weights.map(() => PAGE_WIDTH)
-  const room = PAGE_WIDTH - SECTION_GAP * (weights.length - 1)
+  if (weights.length === 0 || total <= 0) return weights.map(() => width)
+  const room = width - SECTION_GAP * (weights.length - 1)
   return weights.map(w => Math.max(1, Math.round((room * w) / total)))
 }
 

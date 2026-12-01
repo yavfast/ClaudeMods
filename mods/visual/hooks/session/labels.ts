@@ -16,6 +16,10 @@ export type Labels = {
   agent: Readonly<Record<'running' | 'waiting' | 'done' | 'failed' | 'stopped', string>>
   /** The kind of the current interval in the time summary. */
   now: Readonly<Record<'work' | 'person' | 'gap', string>>
+  /** [SP_SESS_01_14] The task header: the state mark by `task.state`, the place in the plan («етап 3 з 5», «виконано 2 з 5»). */
+  task: { state: Readonly<Record<'working' | 'waiting' | 'done' | 'idle', string>>; stageOf: (k: number, n: number) => string; doneOf: (k: number, n: number) => string }
+  /** [SP_SESS_01_14] The stage list: its caption, the closed items of a stage («3 з 5»), the notes above the shown ones («ще 4 раніше»). */
+  list: { plan: string; itemsOf: (k: number, m: number) => string; earlier: (n: number) => string }
   /** The sum of work in the time summary: «робота 41 хв». */
   workSum: string
   /** The page chrome ([SP_SESS_02_16]): view switch, modes, levels, connection. */
@@ -60,6 +64,8 @@ export type Labels = {
 export type PageLabel =
   | 'mode' | 'level' | 'about' | 'binding' | 'stagesSeen' | 'agentsSeen' | 'notesSeen' | 'reads' | 'changes' | 'close'
   | 'messagePlaceholder' | 'send' | 'needChoice' | 'needFull' | 'noOffers' | 'requests' | 'layoutError' | 'warnings'
+  // [SP_SESS_02_16] RequestBox: the requests behind the newest three, `{n}` — their count (PL_SESS phase 12).
+  | 'moreRequests'
   // [SP_SESS_04_04] The words of a request's state; «відповідь у чаті»; the object card's request field (PL_SESS phase 9).
   | 'reqSent' | 'reqQueued' | 'reqTaken' | 'reqDone' | 'reqDialog' | 'reqRejected' | 'inChat' | 'askObject' | 'askNeedsMap'
   // [SP_SESS_02_22] The dialog of AskUserQuestion: its own answer field, and the note of a dialog without a race (PL_SESS phase 10).
@@ -67,12 +73,17 @@ export type PageLabel =
 
 const EN: Labels = {
   components: {
-    TaskHeader: 'Task', StageBand: 'Stages', NowLine: 'Now', AgentTree: 'Agents', NoteFeed: 'Notes', ObjectMap: 'Map',
+    TaskHeader: 'Task', StageBand: 'Stages', StageList: 'Plan', NowLine: 'Now', AgentTree: 'Agents', NoteFeed: 'Notes', ObjectMap: 'Map',
     Timeline: 'Timeline', Metrics: 'Metrics', Offers: 'Offers', RequestBox: 'Message', Script: 'Script',
   },
   stage: { planned: 'planned', running: 'running', done: 'done', skipped: 'skipped', failed: 'failed', accepted: 'accepted' },
   agent: { running: 'running', waiting: 'waiting', done: 'done', failed: 'failed', stopped: 'stopped' },
   now: { work: 'working', person: 'waiting for you', gap: 'pause' },
+  task: {
+    state: { working: 'working', waiting: 'waiting for you', done: 'done', idle: 'paused' },
+    stageOf: (k, n) => `stage ${k} of ${n}`, doneOf: (k, n) => `done ${k} of ${n}`,
+  },
+  list: { plan: 'Plan', itemsOf: (k, m) => `${k} of ${m}`, earlier: n => `${n} earlier` },
   workSum: 'work',
   chrome: {
     session: 'Session', visuals: 'Visuals', presentation: 'Presentation', working: 'Working', levelPresentation: 'view only',
@@ -86,7 +97,7 @@ const EN: Labels = {
     mode: 'Mode', level: 'Level', about: 'About', binding: 'Binding', stagesSeen: 'Stages', agentsSeen: 'Agents', notesSeen: 'Notes',
     reads: 'reads', changes: 'changes', close: 'Close', messagePlaceholder: 'A message to the agent', send: 'Send',
     needChoice: 'available at the level «choices»', needFull: 'available at the level «full»', noOffers: 'no offers',
-    requests: 'Requests', layoutError: 'The project layout is not in force:', warnings: 'Warnings',
+    requests: 'Requests', moreRequests: '{n} more', layoutError: 'The project layout is not in force:', warnings: 'Warnings',
     reqSent: 'sent', reqQueued: 'queued', reqTaken: 'the agent took it', reqDone: 'done', reqDialog: 'passed to the dialog',
     reqRejected: 'rejected', inChat: 'the answer is in the chat', askObject: 'Ask the agent about this object',
     askNeedsMap: 'a request about an object needs a map (.session-view/map.json or the task map)',
@@ -112,12 +123,17 @@ const EN: Labels = {
 
 const UK: Labels = {
   components: {
-    TaskHeader: 'Завдання', StageBand: 'Етапи', NowLine: 'Зараз', AgentTree: 'Агенти', NoteFeed: 'Нотатки', ObjectMap: 'Карта',
+    TaskHeader: 'Завдання', StageBand: 'Етапи', StageList: 'План', NowLine: 'Зараз', AgentTree: 'Агенти', NoteFeed: 'Нотатки', ObjectMap: 'Карта',
     Timeline: 'Шкала часу', Metrics: 'Метрики', Offers: 'Пропозиції', RequestBox: 'Повідомлення', Script: 'Скрипт',
   },
   stage: { planned: 'заплановано', running: 'виконується', done: 'виконано', skipped: 'пропущено', failed: 'невдало', accepted: 'прийнято' },
   agent: { running: 'працює', waiting: 'чекає', done: 'завершив', failed: 'збій', stopped: 'зупинено' },
   now: { work: 'працює', person: 'чекає на вас', gap: 'перерва' },
+  task: {
+    state: { working: 'працює', waiting: 'чекає на вас', done: 'завершено', idle: 'пауза' },
+    stageOf: (k, n) => `етап ${k} з ${n}`, doneOf: (k, n) => `виконано ${k} з ${n}`,
+  },
+  list: { plan: 'План', itemsOf: (k, m) => `${k} з ${m}`, earlier: n => `ще ${n} раніше` },
   workSum: 'робота',
   chrome: {
     session: 'Сесія', visuals: 'Візуалізації', presentation: 'Презентація', working: 'Робочий', levelPresentation: 'лише перегляд',
@@ -131,7 +147,7 @@ const UK: Labels = {
     mode: 'Режим', level: 'Рівень', about: 'Пояснення', binding: "Прив'язка", stagesSeen: 'Етапи', agentsSeen: 'Агенти', notesSeen: 'Нотатки',
     reads: 'читань', changes: 'змін', close: 'Закрити', messagePlaceholder: 'Повідомлення агентові', send: 'Надіслати',
     needChoice: 'доступно на рівні «вибір»', needFull: 'доступно на рівні «повний»', noOffers: 'пропозицій немає',
-    requests: 'Запити', layoutError: 'Макет проєкту не діє:', warnings: 'Попередження',
+    requests: 'Запити', moreRequests: 'ще {n}', layoutError: 'Макет проєкту не діє:', warnings: 'Попередження',
     reqSent: 'надіслано', reqQueued: 'у черзі', reqTaken: 'агент узяв', reqDone: 'завершено', reqDialog: 'передано в діалог',
     reqRejected: 'відхилено', inChat: 'відповідь у чаті', askObject: 'Запитати агента про цей об\'єкт',
     askNeedsMap: 'запит про об\'єкт потребує карти (.session-view/map.json чи карти завдання)',
