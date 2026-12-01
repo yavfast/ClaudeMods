@@ -196,6 +196,7 @@ state: stale
 | 132 | Термінал: діалог довіри до теки типово на «No, exit» — драйвер шле стрілку вниз перед Enter | [plugin-hooks-ui.md#p132](plugin-hooks-ui.md#p132) |
 | 133 | Термінал в авто-режимі: окрему команду `sleep N` хост блокує; довге очікування — `python3 -c "import time; time.sleep(N)"` на передньому плані | [plugin-hooks-ui.md#p133](plugin-hooks-ui.md#p133) |
 | 134 | `/reload-plugins` перевантажує лише змінені модулі хуків; незмінений лишається тим самим екземпляром (пам'ять, дочірні процеси) | [plugin-hooks-api.md#p134](plugin-hooks-api.md#p134) |
+| 135 | Термінальна проба в теці робочого простору VS Code перехоплює зв'язок VS Code з Claude Code (`/ide` повертає) | [plugin-hooks-ui.md#p135](plugin-hooks-ui.md#p135) |
 
 ## References
 

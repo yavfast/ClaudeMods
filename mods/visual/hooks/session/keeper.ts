@@ -289,7 +289,10 @@ export function opStage(input: OpInput, s: SessionState, now: Time): OpOutcome {
   stampAttempt(s.measure, stage)
   const words = [stageWord(stage)]
   const told = [stageWord(stage, true)]
-  if (note !== null) addNote(view, stage.id, lastAttempt(stage)?.n ?? null, note, now)
+  // [SP_SESS_02_02] A return's reason is a note of the new attempt too: the feed and the narrator's retelling
+  // explain in presentation why the progress fell (C_SESS 3.9; the developer's choice after the phase 11 live run).
+  if (action === 'return' && reason !== null) addNote(view, stage.id, lastAttempt(stage)?.n ?? null, reason, now)
+  if (note !== null && !(action === 'return' && note === reason)) addNote(view, stage.id, lastAttempt(stage)?.n ?? null, note, now)
   if (hasThen) {
     const next = findStage(plan, thenRef)
     if (isRefusal(next)) return next

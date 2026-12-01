@@ -4,7 +4,7 @@ updated: 2026-11-30
 
 skills:
   - file: plugin-hooks.md
-    skill: ClaudeCodePluginHooks      # вхід: межі, поняття, покажчик пунктів 1–134 → тематичні файли нижче (поділ 2026-10-17 і 2026-11-25, номери й якорі #p<N> збережено)
+    skill: ClaudeCodePluginHooks      # вхід: межі, поняття, покажчик пунктів 1–135 → тематичні файли нижче (поділ 2026-10-17 і 2026-11-25, номери й якорі #p<N> збережено)
     topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
     source: implementation
     updated: 2026-11-30
@@ -63,7 +63,7 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-ui.md
-    skill: ClaudeCodePluginHooksUi      # пункти 93, 94, 95, 97, 99 (поділ plugin-hooks-api.md 2026-11-25), 104–107, 116–124, 131–133 (живі прогони PL_SESS)
+    skill: ClaudeCodePluginHooksUi      # пункти 93, 94, 95, 97, 99 (поділ plugin-hooks-api.md 2026-11-25), 104–107, 116–124, 131–133, 135 (живі прогони PL_SESS)
     topics: [ui.render, surfaces, vscode, terminal, svg, pane, markdown, mermaid, ui.press, simple-browser, local-server, prompt.submit, prompt.fill]
     source: implementation
     updated: 2026-11-29

@@ -1,9 +1,9 @@
 # Представлення сесії — специфікація ядра: стан, ведучий, вимір
 
 > **Code:** SP_SESS (дочірній файл набору)
-> **Status:** draft
+> **Status:** active
 > **Created:** 2026-11-30
-> **Updated:** 2026-11-30
+> **Updated:** 2026-12-01
 > **Umbrella:** [SP_SESS](./session_view.sp.md)
 > **Concept:** [ядро C_SESS](./session_view.core.concept.md)
 >
@@ -393,6 +393,7 @@ on load(state):
 - Рядки — за обробкою з [01_01](./session_view.sp.md#SP_SESS_01_01); межі довжини — з [01_05](./session_view.sp.md#SP_SESS_01_05); довший рядок — `TOO_LONG`, а не обрізання.
 - `StageRef`-число — номер у чинному плані (`1…N`); рядок — `id` етапу чинного плану. Етап попереднього плану (`earlierPlan`) змінити не можна: `UNKNOWN_STAGE` з підказкою, що його немає в чинному плані.
 - `return` вимагає `reason` (непорожній, ≤ `NOTE_MAX`). `then` дозволено лише з `done`, `skip`, `fail`.
+- `return` додає `reason` ще й нотаткою ведучого до нової спроби (перед `note`, якщо він є; `note` з тим самим текстом її не дублює): стрічка нотаток і переказ оповідача пояснюють у презентації, чому прогрес упав ([C_SESS 3.9](./session_view.core.concept.md#C_SESS_03_09), [DEC_17](./session_view.core.concept.md#C_SESS_DEC_17); рішення розробника після живого прогону фази 11 PL_SESS, 2026-12-01).
 - `note` ≤ `NOTE_MAX`. Мод не перевіряє, чи немає в тексті шляхів і жаргону: це правило опису інструмента для ведучого.
 - Невідомі поля входу мод ігнорує. Відсутнє обов'язкове поле чи поле не того типу — `BAD_INPUT` з назвою поля.
 
@@ -407,7 +408,7 @@ on load(state):
 | `planned` | `start` | `running` | жоден етап не `running`, інакше `STAGE_BUSY` | спроба 1 (`running`); `rev`; кошик метрик спроби |
 | `planned` | `skip` | `skipped` | — | спроба 1 (`skipped`, `startedAt = endedAt = now`); `rev` |
 | `running` | `done` / `skip` / `fail` | `done` / `skipped` / `failed` | — | `endedAt` і статус спроби; `rev`; `time` спроби |
-| `done`, `skipped`, `failed` | `return` | `running` | `reason`; жоден етап не `running`, інакше `STAGE_BUSY` | нова спроба `n+1` з `reason`, без `accepted`; `rev` |
+| `done`, `skipped`, `failed` | `return` | `running` | `reason`; жоден етап не `running`, інакше `STAGE_BUSY` | нова спроба `n+1` з `reason`, без `accepted`; нотатка ведучого з `reason` до спроби `n+1`; `rev` |
 | будь-який | дія в той самий стан | той самий | — | `unchanged` |
 | інші пари | — | — | — | `BAD_TRANSITION` з дозволеними діями |
 
@@ -578,3 +579,4 @@ on load(state):
 | 2026-11-30 | Фаза 10 PL_SESS: 01_08 — пам'ять модуля `races` |
 | 2026-11-30 | Рецензія фази 9 PL_SESS: 02_06 — утримані запити подано після читання карт сесії |
 | 2026-11-30 | Живий прогін фази 11 PL_SESS: 01_07 — `turnAt` вузла агента (початок поточного ходу); 02_03 — `turn.start` ставить, `turn.complete` знімає; 02_06 — відновлення знімає |
+| 2026-12-01 | Рішення розробника після живого прогону фази 11: 02_02 — дія `return` додає `reason` нотаткою ведучого до нової спроби (презентація пояснює падіння прогресу); статус `active` |

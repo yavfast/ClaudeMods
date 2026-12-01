@@ -74,7 +74,7 @@ test('plan: a new plan, a repeat, a replacement that keeps the running stage and
   expect(k.view().plan!.stages.map(s => [s.id, s.status, s.earlierPlan, s.attempts.length])).toEqual([['a', 'done', false, 1], ['c', 'planned', false, 0], ['b', 'done', true, 1]])
 })
 
-test('stage: start while another runs, done with then, a then that cannot start, a return with and without a reason; progress drops on a return [SP_SESS_05_01] [SP_SESS_04_01]', async () => {
+test('stage: start while another runs, done with then, a then that cannot start, a return with and without a reason; progress drops on a return, its reason is a note [SP_SESS_05_01] [SP_SESS_04_01] [SP_SESS_02_02]', async () => {
   const k = keeper()
   await k.call(PLAN)
   await k.call({ op: 'stage', stage: 'a', action: 'start' })
@@ -107,6 +107,8 @@ test('stage: start while another runs, done with then, a then that cannot start,
   const ret = await k.call({ op: 'stage', stage: 'b', action: 'return', reason: 'The review failed.' })
   expect(ret.text).toBe('session_view: stage ok — b running (attempt 2); progress 33%')
   expect(k.stage('b').attempts.map(a => [a.n, a.status, a.reason])).toEqual([[1, 'done', null], [2, 'running', 'The review failed.']])
+  // The reason is a keeper's note of attempt 2 too: presentation explains the fall of the progress (C_SESS 3.9).
+  expect(k.view().notes.slice(-1).map(n => [n.stageId, n.attempt, n.text, n.by])).toEqual([['b', 2, 'The review failed.', 'keeper']])
   // An action into the status the stage has is unchanged.
   expect((await k.call({ op: 'stage', stage: 'b', action: 'start' })).text).toBe('session_view: stage unchanged — b is already running')
 })
