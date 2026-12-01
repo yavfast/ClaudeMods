@@ -1,7 +1,7 @@
 # Архітектурна карта: context-editor і visual
 
 > **Status:** active
-> **Updated:** 2026-11-29 (фаза 12 PL_VIS: розділ «Мод visual»); 2026-10-17 (аудит коду 20261017_101904: граф 27 модулів, цикл L6 з `capabilities`, кандидати абстракцій PL_AUD2_CTX)
+> **Updated:** 2026-12-01 (фаза 14 PL_VIS: навичка мода visual); 2026-11-29 (фаза 12 PL_VIS: розділ «Мод visual»); 2026-10-17 (аудит коду 20261017_101904: граф 27 модулів, цикл L6 з `capabilities`, кандидати абстракцій PL_AUD2_CTX)
 >
 > Жива карта шарів модів `mods/context-editor` і `mods/visual` (розділ [Мод visual](#мод-visual)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її лише `onboard` і `audit code`, не фічі.
 
@@ -92,6 +92,8 @@
 | Зв'язування | `register.tsx` | місця (крім `forms`, `surface`), ядро, `session/` (`state`, `tool`, `measure`, `remind`, `focus`, `narrator`, `render`, `strip`, `events`, `requests`, `dialog`), `model`, `result` |
 
 Відхилення: `streams` (ядро) бере значення `STREAM_DIAGRAM_REASON` з `places/texts`; `places/port` бере значення з `cards`, `page` і `streams`, бо тримає пам'ять місць (`PlacesMemory`).
+
+**Навичка мода.** `skills/picture-design/SKILL.md` — навичка `visual:picture-design` для агента ([C_VIS_DEC_13](./visual.concept.md#C_VIS_DEC_13), [SP_VIS_02_19](./visual.notation.sp.md#SP_VIS_02_19)): текст без коду, який хост показує в переліку навичок; TOOL_TEXT (`notation/tooltext`) називає її з `SKILL_NAME` основи. Межі й назви компонентів у ній перевіряє `tests/skill-check.sh` поза `claude plugin test`.
 
 **Де живе стан.** Диск, на сесію: `$HOME/.claude/visual/<session_id>/` — `sess/view.json`, `sess/measure.json`, `sess/requests.json` (стан частини `session/`, лише коли її ввімкнено), `gallery.json` (порядок і вибір), `vis/<tool_use_id>.json` (запис `show`: опис, стадія, стан форми й виду), `page.json` (порт, токен, `wanted`), `page/state.json` (знімок сторінки), `conv/` (кеш перетворювачів), `tmp/`. Пам'ять модуля: картки й намальовані малюнки, потоки `show`, запити, що чекають, рядки останньої дії (на диск не пишуться, [SP_VIS_02_12](./visual.places.sp.md#SP_VIS_02_12)), процес сервера сторінки.
 

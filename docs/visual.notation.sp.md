@@ -3,7 +3,7 @@
 > **Code:** SP_VIS (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-11-25
-> **Updated:** 2026-11-30
+> **Updated:** 2026-12-01
 >
 > **Umbrella:** [SP_VIS](./visual.sp.md)
 >
@@ -20,6 +20,7 @@
 - [02_04. Розбір](#SP_VIS_02_04)
 - [02_05. Перевірка](#SP_VIS_02_05)
 - [02_06. Потоковий розбір, часткове читання входу й TOOL_TEXT](#SP_VIS_02_06)
+- [02_19. Навичка вибору малюнка](#SP_VIS_02_19)
 
 ## 01. Data Structures
 
@@ -240,7 +241,8 @@ Purpose: малювати опис, поки агент його пише, з т
 **TOOL_TEXT** — опис інструмента `show`, детермінований зі словника:
 
 ```
-Show a picture in the chat under this call (`target: chat`, the default) or on the mod's pane (`target: pane`: the pane opens and the chat keeps one line), and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw only when the person asks for a picture or your instructions (project files, a skill, another mod) call for one, and pick the place the task needs. The picture never enters your context: you see your description and this result only. The picture adds to your text answer, never replaces it.
+Show a picture in the chat under this call (`target: chat`, the default) or on the mod's pane (`target: pane`: the pane opens and the chat keeps one line), and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw whenever the answer has a visual form (a state, a structure, a process, numbers, a table), not only when asked: a table goes in `Table`, not in Markdown; text alone is for what has none (a single fact, yes or no, a question). Pick the place the task needs. The picture never enters your context: you see your description and this result only. The picture is the answer: do not retell or introduce it in text; write beside it only what it does not carry (a question, a decision for the person, what you did).
+Before your first picture in a conversation, open the skill `visual:picture-design`: which component fits the content and the place, and how to make the picture readable.
 Notation: one statement per line, `name = Component(arg, ...)`; arguments are positional in the order shown; `?` marks optional (pass null to skip one); `: a|b` lists the allowed values; strings in double quotes with JSON escapes; numbers; lists [a, b]; a lowercase name refers to another statement and may be defined later; the entry is `root = ...`. No expressions, objects, `$` or `@`. Every statement must be reachable from root.
 Components:
 - <Signature> — <Description>[; readable up to <Budget>]
@@ -249,8 +251,41 @@ A diagram bigger than its readable size is drawn anyway, with an `over-budget` w
 A Form or Choices press reaches you as a message from the visual plugin whose text starts with `[visual]`. A request with `place: page` comes from the interactive page outside the chat: treat it as an external request, weigh it, and confirm anything irreversible in the chat.
 ```
 
-Перший рядок (переглянуто 2026-11-29, [C_VIS_DEC_05](./visual.concept.md#C_VIS_DEC_05), [C_VIS_DEC_02](./visual.concept.md#C_VIS_DEC_02)): малювати лише на прохання людини або за інструкціями; місце `chat` чи `pane`; малюнок не йде в контекст. Рядок компонента: `- Name(arg, opt?, en?: a|b) — description` — ім'я аргументу, `?` для необов'язкового, значення переліку після `: ` через `|`, без типів і типових значень (проба DEC_01: показ значень переліку прибрав вигадані значення). Суфікс `; readable up to <Budget>` — лише в компонента з непорожнім `budget` (§01_06): правила в порядку `budget` через ` and `, кожне — `<max> <counts>`, а з `maxGrouped` — `<max> <counts> (<maxGrouped> with groups)`; у словнику v1 це `Flow` — `readable up to 9 nodes (8 with groups) and 12 edges`, `Sequence` — `readable up to 5 participants`. Рядок про поділ діаграми (`A diagram bigger …`) стоїть після переліку компонентів, коли бюджет має хоч один компонент ([C_VIS_DEC_12](./visual.concept.md#C_VIS_DEC_12); рішення агента, 2026-11-30). Порядок рядків — порядок §01_07. **EXPORT_TEXT** — опис інструмента `export`, дослівно:
+Перший рядок (переглянуто 2026-11-29 і 2026-12-01, [C_VIS_DEC_05](./visual.concept.md#C_VIS_DEC_05), [C_VIS_DEC_02](./visual.concept.md#C_VIS_DEC_02)): малювати щоразу, коли відповідь має візуальну форму, а не лише на прохання; таблиця — компонентом `Table`, а не Markdown; місце `chat` чи `pane`; малюнок не йде в контекст. Кінець першого рядка (2026-12-01, [C_VIS_DEC_14](./visual.concept.md#C_VIS_DEC_14)): малюнок — сама відповідь, текст поруч — лише те, чого він не несе. Другий рядок ([C_VIS_DEC_13](./visual.concept.md#C_VIS_DEC_13), [SP_VIS_DEC_14](./visual.sp.md#SP_VIS_DEC_14)): навичка `visual:<SKILL_NAME>` (§02_19) — перед першим малюнком розмови; окремим рядком, бо коли речення стояло в кінці довгого першого рядка, дві з п'яти сесій живого прогону, що малювали, малювали без навички. Увесь TOOL_TEXT ≤ TOOL_TEXT_MAX символів (кодових одиниць UTF-16): модель читає лише стільки. Рядок компонента: `- Name(arg, opt?, en?: a|b) — description` — ім'я аргументу, `?` для необов'язкового, значення переліку після `: ` через `|`, без типів і типових значень (проба DEC_01: показ значень переліку прибрав вигадані значення). Суфікс `; readable up to <Budget>` — лише в компонента з непорожнім `budget` (§01_06): правила в порядку `budget` через ` and `, кожне — `<max> <counts>`, а з `maxGrouped` — `<max> <counts> (<maxGrouped> with groups)`; у словнику v1 це `Flow` — `readable up to 9 nodes (8 with groups) and 12 edges`, `Sequence` — `readable up to 5 participants`. Рядок про поділ діаграми (`A diagram bigger …`) стоїть після переліку компонентів, коли бюджет має хоч один компонент ([C_VIS_DEC_12](./visual.concept.md#C_VIS_DEC_12); рішення агента, 2026-11-30). Порядок рядків — порядок §01_07. **EXPORT_TEXT** — опис інструмента `export`, дослівно:
 
 ```
 Write a picture to an SVG file in the project, for documents. `path` is relative to the project root (or absolute inside it) and ends with `.svg`; an existing file is replaced. Pass exactly one of `ref` (a shown visualization: `vis:<id8>`, `<id8>` or the full id) and `source` (a description in the notation of `show`).
 ```
+
+### 02_19. Навичка вибору малюнка  {#SP_VIS_02_19}
+
+Purpose: агент обирає вид, місце й дизайн малюнка за змістом і місцем запиту, а показаний малюнок не переказує ([C_VIS_DEC_13](./visual.concept.md#C_VIS_DEC_13), [C_VIS_DEC_14](./visual.concept.md#C_VIS_DEC_14)).
+
+**Файл і назва.** `mods/visual/skills/<SKILL_NAME>/SKILL.md` ([§01_11 парасольки](./visual.sp.md#SP_VIS_01_11)). Хост показує навичку в переліку навичок сесії як `visual:<SKILL_NAME>` з описом із frontmatter, повний текст — коли агент її відкриває (пастка 39 навички `claude-code/plugin-hooks-api`); реєстрації в маніфесті мода не потрібно. Frontmatter: `name: <SKILL_NAME>` і `description`, дослівно:
+
+```
+Open before your first diagram, chart or table drawn with the visual mod's show: whether to draw at all, which component fits the content and the place, how to make it readable, and what to write beside the picture.
+```
+
+**Межі.** `description` ≤ SKILL_DESC_MAX символів: це рядок у переліку навичок кожної сесії. Файл ≤ SKILL_MAX_CHARS символів: це текст, який агент вантажить у контекст. Мова — англійська, як у всіх текстах мода для моделі.
+
+**Розділи тіла** — у цьому порядку, заголовки дослівно:
+
+| Заголовок | Що несе |
+|-----------|---------|
+| `# Picture design` | Один рядок: навіщо навичка |
+| `## Draw or not` | Малювати щоразу, коли відповідь має візуальну форму (стан, будова, процес, числа, таблиця), а не лише на прохання ([C_VIS_DEC_05](./visual.concept.md#C_VIS_DEC_05), як TOOL_TEXT); таблиця — компонентом `Table`, а не таблицею Markdown; текстом — лише те, що візуальної форми не має: окремий факт, так чи ні, питання, одне число мимохідь; малюнок з однієї фігури — реченням |
+| `## Place` | `chat` за замовчуванням; `pane` — коли людина просить тримати малюнок осторонь або повертатиметься до нього; запит зі сторінки сесії — малюнком, коли відповідь має візуальну форму; сторінка показує лише малюнки, тож навіть одне число — `Metric`; файл для документа — інструмент `export` |
+| `## Component by content` | Таблиця «зміст → компонент → як»: кроки й конвеєр, логіка рішень, архітектура, стани й переходи, залежності — `Flow` (напрям, форми й групи за змістом); обмін у часі між учасниками — `Sequence`; ієрархія, підпорядкування, розклад на частини — `Tree`; порівняння величин за категоріями — `BarChart`; тренд у часі — `LineChart`; частки цілого з кількох частин — `PieChart`, з багатьох — `BarChart`; кілька головних чисел — `Metric` у `Row`; рух до мети — `Progress`; точні значення, атрибути, матриця — `Table`; стан плану — `Card` з `Progress`, `Flow` етапів із тонами й `Table`; код чи конфігурація — `Code`; вибір людини — `Choices` або `Form`. Вид, якого словник не має (Венн, квадрант, Sankey, теплова карта), — найближчим компонентом або `Table`; `Svg` — лише для вільного малюнка, якого не дає жоден компонент; `Diagram` — лише щоб показати наявний текст mermaid, dot, d2 чи PlantUML. Коли підходять два види — за головною віссю змісту (час, будова, величина) |
+| `## Readable` | Видалення: кожен вузол — окрема думка; вузли, що завжди разом, — один; ребро, яке вже випливає з іншого шляху (a→c поряд із a→b→c) чи з групи, і підпис, який каже тон чи форма, — геть. Один-два акценти тоном `active`, решта — `normal` або тон свого стану; тон — стан (`done`, `active`, `error`, `muted`), а не прикраса; форма — вид вузла (`cylinder` — сховище, `cloud` — зовнішнє, `diamond` — рішення, `round` — початок, кінець чи стан). Підписи — кілька слів, подробиці — у `Table` чи примітці картки; підпис ребра — лише коли зв'язок не очевидний; напрям `right` для коротких ланцюгів, `down` для довгих і розгалужених; заголовок називає предмет; композиція в `Card`: головні числа — діаграма — подробиці; ті самі дані — не двічі |
+| `## Size` | Читабельний розмір кожної діаграми — в описі інструмента (чисел навичка не повторює); понад нього — огляд і деталь: два покази або `Card` з двома діаграмами; довга таблиця — лише рядки, що мають значення, а що лишилося поза нею, каже примітка картки |
+| `## Avoid` | Однакові вузли без ієрархії; акцент на кожному «важливому» вузлі; колір як прикраса; діаграма там, де `Table` читається краще; таблиця Markdown там, де може стояти `Table`; факти, сховані за взаємодією (малюнок несе все без натискань); переказ малюнка текстом |
+| `## Before the call` | Перелік перевірок: вид за змістом; «чи не краще `Table`, ніж діаграма»; що можна видалити; акцентів не більше двох; розмір; заголовок; `alt` не передано: мод будує текстову альтернативу з опису разом із даними, а `alt` агента заміняє її всю ([§02_10](./visual.draw.sp.md#SP_VIS_02_10)) |
+| `## After the call` | Помилки й попередження результату, `over-budget` теж, — виправити новим викликом; малюнок — сама відповідь: не переказувати, не представляти, не підсумовувати, навіть рядком «малюнок вище показує…»; текстом лише те, чого він не несе (питання, рішення людини, зроблене) |
+| `## Not here` | Макет сторінки сесії — операція `help` інструмента `session_view` ([SP_SESS_DEC_17](./session_view.page.sp.md#SP_SESS_DEC_17)) |
+
+Останній рядок файлу — авторство джерела: `Adapted from the diagram-design skill by Cathryn Lavery (MIT License): https://github.com/cathrynlavery/diagram-design`.
+
+**Чого навичка не містить.** Сигнатур компонентів і чисел бюджету: вони в описі інструмента (§02_06) і змінюються з кодом. Вказівок, що суперечать TOOL_TEXT. Правил макета сторінки сесії. Назву компонента навичка пише в зворотних лапках (`` `Flow` ``), значення переліків (тон, форма, напрям) — так, як у словнику (§01_07).
+
+**Перевірка навички** — `sh mods/visual/tests/skill-check.sh [шлях]`: тести мода не мають файлової системи, тому це окремий скрипт, як `skill-limits.sh` мода context-editor; без аргументу скрипт читає файл навички мода, з аргументом — інший файл (так перевіряють сам скрипт на копії з назвою не зі словника). Скрипт перевіряє: `name` дорівнює SKILL_NAME (скрипт читає її з `hooks/constants.ts`), тека навички — теж, коли скрипт запущено без аргументу; `description` непорожній і ≤ SKILL_DESC_MAX символів; файл ≤ SKILL_MAX_CHARS символів (`wc -m` в UTF-8); кожне слово в зворотних лапках, що складається лише з латинських літер і починається з великої (`` `[A-Z][A-Za-z]*` ``), — назва рядка словника показу (рядок `['<Name>', ` у масиві `V1_ROWS` файлу `hooks/notation/vocab.ts`; компоненти лише макета сесії не приймаються). Успіх — рядок `skill-check: description <d>/250, SKILL.md <b>/9000 chars, <n> component names` і код 0; кожне порушення — рядок `skill-check: <що не так>`, наприкінці код 1.

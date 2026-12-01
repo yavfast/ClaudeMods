@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksApi
 domain: claude-code
 topics: [hooks, validator, fs, process.run, tool.list, tool.register, tool.call, env, reload, skills, install, marketplace, permissions, classic-hooks, sec-default, managed-settings, model.fork, model.complete, model.classify, agent.spawn, live-test, dev-mods, turn.step, AskUserQuestion, agent.report, session.send, agent.register, hook-budget]
 source: implementation
-updated: 2026-11-30
+updated: 2026-12-01
 kind: procedural
 promotion: candidate
 written_against: Claude Code 2.1.296
@@ -116,6 +116,9 @@ state: stale
 
 <a id="p134"></a>
 134. **`/reload-plugins` перевантажує лише змінені модулі хуків: незмінений модуль лишається тим самим екземпляром** (CLI 2.1.332, термінал під `screen`, живий прогін PL_SESS фази 11, 2026-11-30; `.dev_flow/cache/live-test/sess-live/`, прогони B і D). Без змін у коді хост пише в журнал налагодження `hooks modules unchanged, kept as loaded: …, visual, …`: пам'ять модуля, таймери й дочірні процеси (сервер сторінки мода `visual`) лишаються, сторінка не відключається, проміжку без виміру немає. Зі зміненим файлом модуля — `hooks module visual@claudemods loaded (worker, environment 9, …)` і `hooks modules kept as loaded, unchanged: <решта>`: новий екземпляр, дочірній процес старого закрито; сторінка мода `visual` відключилась і за ~3 с перепідключилась на ту саму адресу, стан і нотатки ті самі, у виміні — `gap`. Живу перевірку перезапуску модуля драйвер робить так: дописує рядок-коментар у файл модуля перед `/reload-plugins` і повертає файл одразу після (драйвер `sess-live/liveD.py`).
+
+<a id="p136"></a>
+136. **Вказівку, яку модель мусить виконати, ставити в описі інструмента окремим рядком, а не в кінці довгого рядка** (CLI 2.1.332, свіжі сесії `claude -p` у stream-json, фаза 14 PL_VIS, 2026-12-01; вибірка мала). Речення «відкрий навичку `visual:picture-design` перед першим малюнком» у кінці першого рядка опису `show` (~770 символів) пропустили дві з п'яти сесій, що малювали; окремим другим рядком — жодна з двох. Перелік навичок свіжої сесії плагінову навичку показує (`visual:picture-design`; пункт 39), а відкриває її модель лише за вказівкою.
 
 ## Structural events
 

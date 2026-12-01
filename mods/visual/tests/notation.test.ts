@@ -4,7 +4,7 @@
 
 import { expect, test } from 'claude-code/testing'
 import { fenceLine, prepare } from '../hooks/notation/lex'
-import { MAX_NESTING, MAX_REPORTED, MAX_SOURCE_CHARS, MAX_EXPANDED_VALUES } from '../hooks/constants'
+import { MAX_NESTING, MAX_REPORTED, MAX_SOURCE_CHARS, MAX_EXPANDED_VALUES, TOOL_TEXT_MAX } from '../hooks/constants'
 import { draw } from '../hooks/draw/draw'
 import { parse, type Expr } from '../hooks/notation/parse'
 import { EXPORT_TEXT, TOOL_TEXT_BUDGET, TOOL_TEXT_HEAD, TOOL_TEXT_TAIL, toolText } from '../hooks/notation/tooltext'
@@ -455,11 +455,11 @@ test('over-budget comes before the other warnings, so the result never hides it;
 test('TOOL_TEXT is the same bytes for the same vocabulary and follows §02_06', () => {
   const text = toolText(VOCAB_V1)
   expect(toolText(makeVocabulary('1', V1_ROWS))).toBe(text)
-  expect(text).toStartWith("Show a picture in the chat under this call (`target: chat`, the default) or on the mod's pane (`target: pane`: the pane opens and the chat keeps one line), and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw only when the person asks")
+  expect(text).toStartWith("Show a picture in the chat under this call (`target: chat`, the default) or on the mod's pane (`target: pane`: the pane opens and the chat keeps one line), and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw whenever the answer has a visual form")
   expect(text.startsWith(`${TOOL_TEXT_HEAD}\n- Card(title, children, note?) — framed block with a title; usual root\n`)).toBe(true)
   expect(text).toEndWith(`\n${TOOL_TEXT_BUDGET}\n${TOOL_TEXT_TAIL}`)
   const lines = text.split('\n')
-  expect(lines).toHaveLength(3 + V1_ROWS.length + 2)
+  expect(lines).toHaveLength(4 + V1_ROWS.length + 2)
   expect(lines).toContain('- Text(text, tone?: normal|muted|strong|warn) — a paragraph')
   expect(lines.filter(line => line.includes('; readable up to '))).toEqual([
     '- Flow(nodes, edges, direction?: right|down, groups?) — graph: steps, architecture, dependencies; the mod lays it out; readable up to 9 nodes (8 with groups) and 12 edges',
@@ -467,6 +467,10 @@ test('TOOL_TEXT is the same bytes for the same vocabulary and follows §02_06', 
   ])
   expect(toolText(NO_BUDGET)).toBe(text.replace(/; readable up to [^\n]*/g, '').replace(`\n${TOOL_TEXT_BUDGET}`, ''))
   expect(EXPORT_TEXT).toStartWith('Write a picture to an SVG file in the project, for documents.')
+  // C_VIS_DEC_05, C_VIS_DEC_14: the first line says when to draw and that the picture is the answer; SP_VIS_DEC_14: the second names the skill; the model reads TOOL_TEXT_MAX
+  expect(lines[0]).toBe("Show a picture in the chat under this call (`target: chat`, the default) or on the mod's pane (`target: pane`: the pane opens and the chat keeps one line), and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw whenever the answer has a visual form (a state, a structure, a process, numbers, a table), not only when asked: a table goes in `Table`, not in Markdown; text alone is for what has none (a single fact, yes or no, a question). Pick the place the task needs. The picture never enters your context: you see your description and this result only. The picture is the answer: do not retell or introduce it in text; write beside it only what it does not carry (a question, a decision for the person, what you did).")
+  expect(lines[1]).toBe("Before your first picture in a conversation, open the skill `visual:picture-design`: which component fits the content and the place, and how to make the picture readable.")
+  expect(text.length).toBeLessThanOrEqual(TOOL_TEXT_MAX)
 })
 
 /** [SP_VIS_03_04] Argument names and order of v1: an argument is only added at the end, never moved, removed or renamed. */

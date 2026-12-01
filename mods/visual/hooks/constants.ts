@@ -11,6 +11,10 @@ export const MAX_SOURCE_CHARS = 60_000
 export const MAX_TITLE = 120
 /** The agent's text alternative. */
 export const MAX_ALT = 2_000
+/** [SP_VIS_01_11] Characters of the `show` description the model reads (plugin-hooks 14): TOOL_TEXT stays within it. */
+export const TOOL_TEXT_MAX = 4_096
+/** [SP_VIS_01_11] Folder and name of the picture-choice skill, `visual:<SKILL_NAME>` in the skill listing (§02_19). */
+export const SKILL_NAME = 'picture-design'
 /** Statements in one description. */
 export const MAX_STATEMENTS = 400
 /**

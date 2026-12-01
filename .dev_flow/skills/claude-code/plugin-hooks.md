@@ -197,6 +197,7 @@ state: stale
 | 133 | Термінал в авто-режимі: окрему команду `sleep N` хост блокує; довге очікування — `python3 -c "import time; time.sleep(N)"` на передньому плані | [plugin-hooks-ui.md#p133](plugin-hooks-ui.md#p133) |
 | 134 | `/reload-plugins` перевантажує лише змінені модулі хуків; незмінений лишається тим самим екземпляром (пам'ять, дочірні процеси) | [plugin-hooks-api.md#p134](plugin-hooks-api.md#p134) |
 | 135 | Термінальна проба в теці робочого простору VS Code перехоплює зв'язок VS Code з Claude Code (`/ide` повертає) | [plugin-hooks-ui.md#p135](plugin-hooks-ui.md#p135) |
+| 136 | Вказівку моделі в описі інструмента — окремим рядком: у кінці довгого першого рядка частина сесій її пропускає | [plugin-hooks-api.md#p136](plugin-hooks-api.md#p136) |
 
 ## References
 
