@@ -141,9 +141,15 @@ export function cmdLevel(level: string): string {
   return `session level ${level}`
 }
 
+/** [SP_VIS_02_17] The answer row with a page address: UI_OPEN and UI_COPY, the labels of its buttons. */
+export const UI_OPEN = { idle: 'Open', failed: 'Open failed' } as const
+export const UI_COPY = { idle: 'Copy', copied: 'Copied', failed: 'Copy failed' } as const
+
 /** [SP_VIS_02_17] `page`: the server runs at its address. */
 export function cmdPage(address: string): string {
-  return `page ${address}`
+  // Two lines: VS Code draws a one-line command answer as a divider without Markdown (no link, cut with an ellipsis),
+  // an answer of several lines as Markdown, where the bare address becomes a link (plugin-hooks 137).
+  return `page running\n${address}`
 }
 
 /** [SP_VIS_02_17] `page`: the server did not start. */

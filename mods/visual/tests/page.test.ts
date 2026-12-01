@@ -45,7 +45,9 @@ test('the page: /visual page starts the server with the mod constants, READY put
   server.push('stdout', 'READY {"port":')
   server.push('stdout', '40123}\n')
   const address = `http://127.0.0.1:40123/?t=${TOKEN}`
-  expect(await answer).toBe(`page ${address}`)
+  // [SP_VIS_02_17] Two lines (VS Code draws them as Markdown, the address as a link); the command opens no pane.
+  expect(await answer).toBe(`page running\n${address}`)
+  expect(io.opens).toBe(0)
   await settle(400)
   expect(json(io, pagePath(DIR))).toEqual({ port: 40123, token: TOKEN, wanted: true, status: 'running', reason: null, startedAt: io.now() })
   expect((await paneState(io, mem)).page).toEqual({ line: `Page: ${address}`, address })
@@ -118,7 +120,7 @@ test('a start that fails: the last stderr line of an exit before READY, no READY
   await settle(400)
   expect(server.argv.length).toBe(4)
   server.push('stdout', 'READY {"port":40500}\nEVENT {"type":"foo","id":"x"}\n')
-  expect(await Promise.all(both)).toEqual([`page http://127.0.0.1:40500/?t=${TOKEN}`, `page http://127.0.0.1:40500/?t=${TOKEN}`])
+  expect(await Promise.all(both)).toEqual([`page running\nhttp://127.0.0.1:40500/?t=${TOKEN}`, `page running\nhttp://127.0.0.1:40500/?t=${TOKEN}`])
   await settle(200)
   expect([lifeDebugs.some(d => d.startsWith('visual: page event skipped')), io.host.debugs.some(d => d.includes('event skipped'))]).toEqual([true, false])
 })

@@ -56,7 +56,7 @@ export async function act(io: PlacesIO, mem: PlacesMemory, action: Action): Prom
     case 'next':
       return moveSelection(io, mem, action)
     case 'open-page':
-      await openPage(io, mem, action.id)
+      await openPage(io, mem, action.id, true)
       return
     case 'session':
       // [SP_VIS_01_13] With the part off, its types are unknown to the mod: skipped with a debug line.
@@ -282,15 +282,18 @@ async function request(io: PlacesIO, mem: PlacesMemory, entry: CardEntry,
 
 /**
  * [SP_VIS_02_14] `open-page`: the visualization becomes the gallery's selected one (the page shows the one it
- * was opened from; none for `/visual page`), the server of the session starts unless it runs, the pane opens.
+ * was opened from; none for `/visual page`), the server of the session starts unless it runs, the pane opens
+ * (`pane`; `/visual page` answers in the chat and opens none, [SP_VIS_02_17]).
  * A start that failed shows on the pane's page line, with no last action's line.
  */
-async function openPage(io: PlacesIO, mem: PlacesMemory, id: string | null): Promise<PageRun | { reason: string }> {
+async function openPage(io: PlacesIO, mem: PlacesMemory, id: string | null, pane: boolean): Promise<PageRun | { reason: string }> {
   if (id !== null) await selectInGallery(io, id, 'open-page')
   const started = await startPage(io, mem, pageEvents(mem)).catch((err: unknown) => ({ reason: firstLine(err instanceof Error ? err.message : String(err)) || 'the start failed' }))
   if ('reason' in started) io.debug(`visual: page not started: ${started.reason}`)
-  const opened = await io.openPane()
-  if (!opened.placed) io.debug(`visual: pane not placed: ${opened.reason}`)
+  if (pane) {
+    const opened = await io.openPane()
+    if (!opened.placed) io.debug(`visual: pane not placed: ${opened.reason}`)
+  }
   io.invalidate()
   return started
 }
@@ -315,7 +318,7 @@ export async function visualCommand(io: PlacesIO, mem: PlacesMemory, args: strin
     return opened.placed ? CMD_PANE_OPENED : cmdPaneNotOpened(opened.reason)
   }
   if (arg === 'page') {
-    const run = await openPage(io, mem, null)
+    const run = await openPage(io, mem, null, false)
     if ('reason' in run) return cmdPageFailed(run.reason)
     return run.record.status === 'running' && run.address !== null ? cmdPage(run.address) : cmdPageFailed(run.record.reason ?? run.record.status)
   }

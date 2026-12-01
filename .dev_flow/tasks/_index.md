@@ -29,6 +29,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261201_182934_visual-page-link](task_20261201_182934_visual-page-link.md) — `742135fa` — `done` 2026-12-01 — Відповідь `/visual page` у чаті з кнопками Open і Copy (фікс → фаза 16 PL_VIS, C_VIS_DEC_17)
 - [task_20261201_134027_audit-skills](task_20261201_134027_audit-skills.md) — `742135fa` — `done` 2026-12-01 — Аудит каталогу навичок: 22 файли `.dev_flow/skills/`: штамп `freshness:`, поділ api → новий `plugin-hooks-dev.md`, 7 суперечностей звужено, 15 дублікатів прибрано, 25 мертвих вказівників позначено, `run-map` і `plugin-hooks.md` → `established`; рецензія formal без `must`
 - [task_20261201_124211_audit-phase-start](task_20261201_124211_audit-phase-start.md) — `9e215f88` — `done` 2026-12-01 — Аудит інструмента phase-start: reseed v2 → v3, рецензія fail (дефект картки v3 + ключі злиття YAML), failing до картки v4; TD_20261201_132147
 - [task_20261201_092633_alt-views](task_20261201_092633_alt-views.md) — `9e215f88` — `done` 2026-12-01 — Діаграма Ганта й альтернативні представлення мода visual: фаза 15 PL_VIS — `Gantt` з інтервалів (бюджет 12), `views` графіків, список «Show as» у картці, на панелі й на сторінці (C_VIS_DEC_15, DEC_16); PL_VIS completed

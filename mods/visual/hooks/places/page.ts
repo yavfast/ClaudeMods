@@ -128,6 +128,11 @@ export function pageAddress(port: number, token: string): string {
   return `http://127.0.0.1:${port}/?t=${token}`
 }
 
+/** [SP_VIS_01_09] [SP_VIS_02_17] The form of `pageAddress` in a text (the first one), or null: one home with it (rule STRUCT-01). */
+export function addressIn(text: string): string | null {
+  return /http:\/\/127\.0\.0\.1:\d{1,5}\/\?t=[0-9a-f]{32}/.exec(text)?.[0] ?? null
+}
+
 /** [SP_VIS_01_09] A token from 16 random bytes: 32 lower-case hex digits. */
 export function tokenOf(bytes: Uint8Array): string {
   return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')

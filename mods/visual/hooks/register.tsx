@@ -1,9 +1,11 @@
 import type { EngineInterface, Register, ResolveInput } from 'claude-code'
+import { OPEN_TIMEOUT_MS } from './constants'
 import { Programs } from './converters'
 import { exportPicture, type ExportContext } from './export'
 import { id8 } from './model'
 import { act, resumePage, visualCommand } from './places/actions'
 import { cardBody, type CardKit } from './places/card'
+import { addressOf, commandBody, copyAddress, copyLabel, openAddress, openLabel } from './places/command'
 import { cardState, endTurn, settleShow } from './places/cards'
 import { paneState } from './places/gallery'
 import { refreshPage } from './places/page'
@@ -210,6 +212,26 @@ function placesIO($: EngineInterface): PlacesIO {
     submit: async text => {
       const r = await $.prompt.submit({ text })
       return r.drop === undefined ? {} : { drop: r.drop }
+    },
+    platform: async () => {
+      const info = await $.session.info()
+      return { platform: info.platform ?? 'unknown', hosted: info.isHosted === true }
+    },
+    run: async argv => {
+      try {
+        const r = await $.process.run(argv, { timeoutMs: OPEN_TIMEOUT_MS })
+        return r.exitCode === 0 ? { ok: true } : { ok: false, reason: firstLine(r.stderr) || `exit ${r.exitCode}` }
+      } catch (err) {
+        return { ok: false, reason: firstLine(messageOf(err)) || 'the host refused' }
+      }
+    },
+    copy: async (text, surface) => {
+      try {
+        const r = await $.ui.copy({ text, surface })
+        return r.isCopied ? { copied: true } : { copied: false, reason: r.reason }
+      } catch (err) {
+        return { copied: false, reason: firstLine(messageOf(err)) || 'the host refused' }
+      }
     },
     fill: async text => {
       const r = await $.prompt.fill({ text, mode: 'append' })
@@ -520,6 +542,20 @@ export const register: Register = (on, options) => {
 
   // [SP_VIS_02_17] `/visual [page | stop]`.
   on('command.run', { command: 'visual' }, async ($, e, next) => ({ text: await visualCommand(placesIO($), mem, e.args) }))
+
+  // [SP_VIS_02_17] [C_VIS_DEC_17] A `/visual` answer with the page's address: its text, `Open` and `Copy`; else the host's row.
+  on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
+    if (e.props.command !== COMMAND.name) return next(e)
+    const address = addressOf(e.props.text)
+    if (address === null) return next(e)
+    const { Box, Markdown, Button } = $.ui.resolve(e)
+    const io = placesIO($)
+    const fail = (what: string) => (err: unknown) => io.debug(`visual: ${what} failed: ${messageOf(err)}`)
+    return commandBody({ Box, Markdown, Button }, e.props.text, { open: openLabel(mem, address), copy: copyLabel(mem, address) }, {
+      open: () => void openAddress(io, mem, address).catch(fail('open')),
+      copy: surface => void copyAddress(io, mem, address, surface).catch(fail('copy')),
+    })
+  })
 
   // [SP_VIS_02_02] [SP_VIS_DEC_10] `export` replaces a file of the project: it answers once the call is allowed.
   on('tool.run', { tool: 'mcp__visual__export' }, async ($, e, next) => {

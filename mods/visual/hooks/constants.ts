@@ -66,6 +66,8 @@ export const GALLERY_MAX = 200
 
 /** Wait for the page server's ready line. */
 export const PAGE_READY_MS = 5_000
+/** [SP_VIS_02_17] The bound on the system opener of `Open` (it returns at once: started in the background). */
+export const OPEN_TIMEOUT_MS = 5_000
 /** How often the page server checks the snapshot. */
 export const PAGE_POLL_MS = 200
 /** `: ping` comment of the SSE stream. */

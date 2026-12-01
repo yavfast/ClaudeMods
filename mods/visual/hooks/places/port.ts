@@ -3,6 +3,7 @@
 // the requests waiting, the throttled input writes, the gallery's labels. Pure: the logic is in cards.ts,
 // gallery.ts and actions.ts (rule STRUCT-02).
 
+import type { RenderSurface } from 'claude-code'
 import type { PaneOpen, ToolContext } from '../show'
 import { Streams } from '../streams'
 import { CardMemory } from './cards'
@@ -20,6 +21,12 @@ export type PlacesIO = {
   openPane(): Promise<PaneOpen>
   /** [SP_VIS_02_16] Submits a request to the agent; `drop` when the host did not take it. */
   submit(text: string): Promise<{ drop?: string }>
+  /** [SP_VIS_02_17] Puts `text` on the clipboard of `surface` (`$.ui.copy`); `copied: false` with the host's reason (never rejects). */
+  copy(text: string, surface: RenderSurface): Promise<{ copied: true } | { copied: false; reason: string }>
+  /** [SP_VIS_02_17] The engine's platform (`$.session.info()`) and whether the session is hosted (not the person's machine). */
+  platform(): Promise<{ platform: string; hosted: boolean }>
+  /** [SP_VIS_02_17] Runs `argv` once (`$.process.run`): `ok` on exit 0, else the first line of stderr or the exit code (never rejects). */
+  run(argv: string[]): Promise<{ ok: true } | { ok: false; reason: string }>
   /** [SP_VIS_02_14] Appends a draft to the prompt box. */
   fill(text: string): Promise<{ filled: true } | { filled: false; reason: string }>
   /** Calls `fn` once after `ms` milliseconds (`$.clock.after`). */
@@ -55,4 +62,8 @@ export class PlacesMemory {
   readonly items = new Map<string, GalleryItem>()
   /** [SP_VIS_02_15] The page server of this module instance and its snapshot writes. */
   readonly page = new PageMemory()
+  /** [SP_VIS_02_17] What the last `Copy` of each page address did, for the label of its rows. */
+  readonly copied = new Map<string, 'copied' | 'failed'>()
+  /** [SP_VIS_02_17] The page addresses whose last `Open` failed. */
+  readonly openFailed = new Set<string>()
 }

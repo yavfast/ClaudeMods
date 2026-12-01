@@ -1,6 +1,7 @@
 // The host in memory the tests of the tools and the places share (§01_04): files by path, a clock,
 // installed programs and their behaviour, the debug lines; and the context of one operation over it.
 
+import type { RenderSurface } from 'claude-code'
 import { Programs } from '../hooks/converters'
 import type { ExportContext } from '../hooks/export'
 import type { PageHost, ServerChunk, ServerStream } from '../hooks/places/page'
@@ -152,6 +153,13 @@ export class FakePlaces implements PlacesIO {
   fills: string[] = []
   filled: true | string = true
   opens = 0
+  /** [SP_VIS_02_17] What `copy` was given, and its answer: true, or the host's reason. */
+  copies: { text: string; surface: string }[] = []
+  copyAnswer: true | string = true
+  /** [SP_VIS_02_17] The engine's platform, and the argv `run` was given with its answer: true, or the reason. */
+  where = { platform: 'linux', hosted: false }
+  runs: string[][] = []
+  runAnswer: true | string = true
   timers: { at: number; fn: () => void }[] = []
 
   context(): ToolContext {
@@ -168,6 +176,17 @@ export class FakePlaces implements PlacesIO {
   session?: (event: Record<string, unknown>) => Promise<boolean>
   invalidate() {
     this.onInvalidate?.()
+  }
+  async platform() {
+    return this.where
+  }
+  async run(argv: string[]) {
+    this.runs.push(argv)
+    return this.runAnswer === true ? { ok: true as const } : { ok: false as const, reason: this.runAnswer }
+  }
+  async copy(text: string, surface: RenderSurface) {
+    this.copies.push({ text, surface })
+    return this.copyAnswer === true ? { copied: true as const } : { copied: false as const, reason: this.copyAnswer }
   }
   async openPane() {
     this.opens++
