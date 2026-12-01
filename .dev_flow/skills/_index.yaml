@@ -1,4 +1,4 @@
-updated: 2026-11-26
+updated: 2026-12-01
 
 domains:
   - path: build/
@@ -7,13 +7,13 @@ domains:
     applies_to: { phases: [implement, test, fix, verify] }
   - path: claude-code/
     description: API function hooks Claude Code для модів — події, сервіси `$`, обмеження хоста
-    topics: [claude-code, plugin, hooks, mod, session.compact, session.append, tool.call, prompt.submit, command.run, prompt-cache, install, model.fork, agent.spawn, ui.render, surfaces, pane, svg, vscode]
+    topics: [claude-code, plugin, hooks, mod, session.compact, session.append, tool.call, prompt.submit, command.run, prompt-cache, install, model.fork, agent.spawn, ui.render, surfaces, pane, svg, vscode, dev-mods, live-test, reload]
     applies_to: { paths: ["mods/**"], phases: [implement, fix, test, review, verify] }
   - path: context-editing/
-    description: Редагування агентом власної історії та службова інформація навколо повідомлень — виміряні ефекти, правила дизайну й ризики (спайки context_editor_uses, context_service_info, context_supervisor, context_helper)
+    description: 'Що виміряно для дизайну мода context-editor: редагування агентом власної історії, службова інформація, наглядач і помічник — ефекти, правила, ризики'
     topics: [context-editing, self-editing, history, lessons, interference, provenance, trust-framing, prompt-injection, thinking-signatures, auto-mode, service-info, annotations, metrics, markers, folds, recall, trailers, supervisor, monitor, advice, helper, delegation, digests, archive-questions]
     applies_to: { paths: ["mods/context-editor/**", "docs/context_editor*", "docs/context_folds*", "docs/context_service_info*", "docs/context_supervisor*", "docs/context_helper*"], phases: [research, concept, spec, plan, implement, review] }
   - path: session-view/
-    description: Представлення сесії для людини — хто веде прогрес, звідки метрики, відповідь на питання агента з іншої поверхні (спайк session_view)
+    description: Представлення сесії для людини — хто веде прогрес, звідки метрики, відповідь на питання агента з іншої поверхні
     topics: [session-view, progress-view, keeper, narrator, metrics, agent-tree, presentation, ask-user-question, prior-art]
     applies_to: { paths: ["mods/visual/**", "docs/session_view*", "docs/visual*"], phases: [research, concept, spec, plan, implement, review] }

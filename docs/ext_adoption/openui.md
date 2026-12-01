@@ -5,7 +5,7 @@
 > **Аналіз джерела:** [openui.concept.md](./openui.concept.md) (§ посилаються на його розділ «Концепти»)
 > **Дата:** 2026-11-24
 > **Ціль:** ClaudeMods (`/home/yavfast/Projects/ClaudeMods`) — новий мод показу вмісту в чаті (картка під рядком власного інструмента, панель): схеми, діаграми, SVG, таблиці, прогрес; поверхні — термінал і розширення VS Code. Концепт — [C_VIS](../visual.concept.md) (з 2026-11-24, писали паралельно, цей документ був входом для нього); споживач M4 — [C_SESS](../session_view.concept.md)
-> **Цитовані документи цілі:** спайк [render_surfaces](../render_surfaces.spike.md) (Entries 1–4, Alternatives 1–14, Conclusion; виправлення Entry 1 про mermaid), пастки хоста [93–95, 97](../../.dev_flow/skills/claude-code/plugin-hooks-ui.md#p93) і [96, 98](../../.dev_flow/skills/claude-code/plugin-hooks-api.md#p96), [глосарій](../_glossary.md), [CLAUDE.md](../../CLAUDE.md), [tools.ts](../../mods/context-editor/hooks/tools.ts), спайк [context_editor_cache](../context_editor_cache.spike.md)
+> **Цитовані документи цілі:** спайк [render_surfaces](../render_surfaces.spike.md) (Entries 1–4, Alternatives 1–14, Conclusion; виправлення Entry 1 про mermaid), пастки хоста [93–95, 97](../../.dev_flow/skills/claude-code/plugin-hooks-ui.md#p93) і [96](../../.dev_flow/skills/claude-code/plugin-hooks-dev.md#p96), [98](../../.dev_flow/skills/claude-code/plugin-hooks-api.md#p98), [глосарій](../_glossary.md), [CLAUDE.md](../../CLAUDE.md), [tools.ts](../../mods/context-editor/hooks/tools.ts), спайк [context_editor_cache](../context_editor_cache.spike.md)
 
 ## Contents
 
@@ -83,7 +83,7 @@ OpenUI розв'язує ту саму задачу, що й майбутній 
 **M1. Локальна інтерактивність без моделі: стан, прив'язаний до елементів керування, дії `@Set`/`@Reset`, перерендер із `{джерело, стан}`, стан на диску за `tool_use_id`** — **take**, у вузькому обсязі.
 - Де в джерелі: §2.6, §2.13; [packages/channels/ARCHITECTURE.md](../../ext_repos/openui/packages/channels/ARCHITECTURE.md) («Interaction flow», «State model»), [spec/language.md](../../ext_repos/openui/spec/language.md) §5.
 - До чого в цілі: альтернатива 9 (chosen), альтернатива 10 (rejected).
-- Записи проблеми: подій усередині SVG немає, працює лише керування поряд ([p97](../../.dev_flow/skills/claude-code/plugin-hooks-ui.md#p97)); пам'ять модуля починається заново після перезавантаження мода ([p96](../../.dev_flow/skills/claude-code/plugin-hooks-api.md#p96)), тож стан у пам'яті губиться — потрібне сховище, як `MessageStore` у `channels`.
+- Записи проблеми: подій усередині SVG немає, працює лише керування поряд ([p97](../../.dev_flow/skills/claude-code/plugin-hooks-ui.md#p97)); пам'ять модуля починається заново після перезавантаження мода ([p96](../../.dev_flow/skills/claude-code/plugin-hooks-dev.md#p96)), тож стан у пам'яті губиться — потрібне сховище, як `MessageStore` у `channels`.
 - Що взяти: `$змінна` з типовим значенням, двобічна прив'язка до `Select`/`Input`, `Button` з `@Set`/`@Reset`, тернарний вираз і рівність — для перемикання вигляду; натискання → ті самі джерело й стан → новий рендер, без ходу моделі. `Query`/`Mutation`, `@Each` і повні вирази не брати.
 - Чому середня: потрібне архітектурне рішення про обсяг виразів; чи приймає картка `ToolUse` у терміналі натискання — не перевірено.
 - Ціна: малий обчислювач і запис стану в сховище сесії.
@@ -149,7 +149,7 @@ OpenUI розв'язує ту саму задачу, що й майбутній 
 - Пакети: [packages/channels/ARCHITECTURE.md](../../ext_repos/openui/packages/channels/ARCHITECTURE.md), [packages/channels/README.md](../../ext_repos/openui/packages/channels/README.md), [packages/assistant-ui/README.md](../../ext_repos/openui/packages/assistant-ui/README.md)
 - Блог: [mcp-apps-put-the-interface-at-the-wrong-level](../../ext_repos/openui/docs/content/blog/mcp-apps-put-the-interface-at-the-wrong-level.mdx), [stop-making-ai-write-json](../../ext_repos/openui/docs/content/blog/stop-making-ai-write-json.mdx), [intelligent-ui-needs-a-new-html](../../ext_repos/openui/docs/content/blog/intelligent-ui-needs-a-new-html.mdx)
 - Бенчмарк: [benchmarks/system-prompt.txt](../../ext_repos/openui/benchmarks/system-prompt.txt), README джерела (таблиця токенів)
-- Ціль: [render_surfaces.spike.md](../render_surfaces.spike.md), [plugin-hooks-ui.md #p93–#p97](../../.dev_flow/skills/claude-code/plugin-hooks-ui.md#p93), [plugin-hooks-api.md #p96, #p98](../../.dev_flow/skills/claude-code/plugin-hooks-api.md#p96), [_glossary.md](../_glossary.md)
+- Ціль: [render_surfaces.spike.md](../render_surfaces.spike.md), [plugin-hooks-ui.md #p93–#p97](../../.dev_flow/skills/claude-code/plugin-hooks-ui.md#p93), [plugin-hooks-dev.md #p96](../../.dev_flow/skills/claude-code/plugin-hooks-dev.md#p96), [plugin-hooks-api.md #p98](../../.dev_flow/skills/claude-code/plugin-hooks-api.md#p98), [_glossary.md](../_glossary.md)
 
 ## Changelog
 

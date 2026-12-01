@@ -6,8 +6,9 @@ source: research
 updated: 2026-11-15
 kind: knowledge
 promotion: candidate
-written_against: 'література й документація вендорів, відкриті 2026-11-14; документація Claude API 2026-11; канали хоста — з навички plugin-hooks (Claude Code 2.1.296, stale); живі зонди — Claude Code 2.1.325, stream-json'
-state: current
+freshness:
+  written_against: 'література й документація вендорів, відкриті 2026-11-14; документація Claude API 2026-11; канали хоста — з навички plugin-hooks (Claude Code 2.1.296, stale); живі зонди — Claude Code 2.1.325, stream-json'
+  state: current
 ---
 
 # Службова інформація навколо повідомлень: що виміряно і які правила з цього випливають

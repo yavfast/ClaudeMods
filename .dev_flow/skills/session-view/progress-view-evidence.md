@@ -6,8 +6,9 @@ source: research
 updated: 2026-11-25
 kind: knowledge
 promotion: candidate
-written_against: 'аналоги, відкриті 2026-11-25 (частина — за пошуковими підсумками, без повного тексту); живі заміри — Claude Code 2.1.330 (-p, opus 5.5 головний, sonnet ведучі) і 2.1.331 (VS Code)'
-state: current
+freshness:
+  written_against: 'аналоги, відкриті 2026-11-25 (частина — за пошуковими підсумками, без повного тексту); живі заміри — Claude Code 2.1.330 (-p, opus 5.5 головний, sonnet ведучі) і 2.1.331 (VS Code)'
+  state: current
 ---
 
 # Progress View Evidence

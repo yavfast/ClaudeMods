@@ -3,11 +3,12 @@ skill: RunMap
 domain: build
 topics: [build, test, run, tsc, plugin-test, plugin-validate, fixtures]
 source: task_20261124_163414_visual-concept
-updated: 2026-11-30
+updated: 2026-12-01
 kind: procedural
-promotion: candidate
-written_against: 'Claude Code 2.1.332 (CLI і розширення VS Code OSS), typescript 5.6.3 через npx'
-state: current
+promotion: established
+freshness:
+  written_against: 'Claude Code 2.1.332 (CLI і розширення VS Code OSS), typescript 5.6.3 через npx'
+  state: stale
 ---
 
 # Run Map
@@ -18,8 +19,8 @@ state: current
 
 - **when_to_use:** перед першим запуском тестів чи перевірки типів у фазі implement, test, fix, verify мода з `mods/`.
 - **when_not:** живі сценарії хоста (окремий `claude --debug`, GNU screen, stream-json) — `CLAUDE.md` § Live testing; пастки хоста — `claude-code/plugin-hooks.md`.
-- **version_or_context_scope:** Claude Code 2.1.332; мод працює як керований плагін (маркетплейс `claudemods`), тож `--plugin-dir` хост відкидає і тека типів `.claude-plugin/types/` не з'являється.
-- **promotion scope:** `candidate` — один мод (`mods/visual`, фази 1–2 PL_VIS); рядок `mods/context-editor` у цій задачі не запускався, його команди — у `CLAUDE.md` § Commands.
+- **version_or_context_scope:** Claude Code 2.1.332 (установлений хост 2.1.333 — не перезвірено, `state: stale`); мод працює як керований плагін (маркетплейс `claudemods`), тож `--plugin-dir` хост відкидає і тека типів `.claude-plugin/types/` не з'являється.
+- **promotion scope:** `established` — `mods/visual` у фазах 1–15 PL_VIS і 1–11 PL_SESS; рядка `mods/context-editor` у карті немає, його команди — у `CLAUDE.md` § Commands.
 
 ## Карта
 
@@ -50,10 +51,10 @@ state: current
 - **Малюнки поза хостом.** `sh .dev_flow/cache/live-test/vis-layout/dump.sh` (~15 с): `tsc` 5.6.3 компілює модулі нотації й малювання в CommonJS (CommonJS знаходить імпорти без розширення), `node` малює описи проби в `out/svg/*.svg` і `.alt.md`, `rsvg-convert` — PNG; код виходу 1, коли `rsvg-convert` відмовив. `npx` нового пакета (esbuild) дозволи сесії не пропускають. Пари «мод — модель» для планки §05_05: `sh .dev_flow/cache/live-test/vis-layout/preview.sh` (dump.sh, SVG моделі `vis-notation-probe/out/<task>.svg.opus.1.svg` → PNG, `magick` поруч) → `out/pairs/{flow,arch,seq,chart}.png`.
 - **Проби часу й мутацій поза тестами.** Модулі, скомпільовані `dump.sh` у CommonJS (`.dev_flow/cache/live-test/vis-layout/out/js/`), `require` з `node`-скрипта в робочій теці сесії: заміри `process.hrtime.bigint()` навколо `validate(parse(src), VOCAB_V1)` і `draw(tree)`, без `claude plugin test` (фільтра немає, а таймінг тестів містить запуск хоста). Знімок рецензії — та сама компіляція з тимчасовим `tsconfig` (`module: commonjs`, `outDir` у робочій теці).
 - **Модуль поза хостом.** `node --experimental-strip-types` відкидає параметри-властивості TypeScript (`parse.ts`), тож модулі мода запускати через `claude plugin test`, не через `node`.
-- **Вивід тестів у файл.** `claude plugin test` пише `console.log` тестів у stderr: `> файл 2>&1`, не `2>&1 > файл`.
+- **Вивід тестів.** `claude plugin test` пише `console.log` тестів у stderr, не в stdout.
 - **Навичка мода.** `sh mods/visual/tests/skill-check.sh` — межі й назви компонентів навички `visual:picture-design` (SP_VIS §02_19), менше секунди; запускати після кожної правки `skills/picture-design/SKILL.md` або словника (фаза 14 PL_VIS, 2026-12-01).
 - **Навантаження машини.** Тести з таймаутом раннера 5 с (картка, панель, «stream equals batch at every split: probe flow») і з межею часу 1 с («reads that place nothing count too…») під load average > 5 на 4 ядрах падають, щоразу різні, а прогін триває 20–30 с замість 8–14 (фаза 13 PL_VIS, 2026-11-30). Перш ніж шукати регресію — `uptime`; якщо навантаження високе, порівняти з базою: `git archive HEAD mods/visual | tar -x -C <тека>` і `claude plugin test <тека>/mods/visual` одразу поруч, або заміряти ту саму роботу поза хостом (модулі в CommonJS, як «Проби часу» вище).
-- **Підвішений тест.** Прогін без кінця обриває лише таймаут виконавця (120 с); для пошуку зациклення — `timeout 30 claude plugin test <тимчасова тека>`.
+- **Підвішений тест.** Прогін без кінця `claude plugin test` сам не обриває — лише таймаут виконавця (120 с).
 
 ## Check
 

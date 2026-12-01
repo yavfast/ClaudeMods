@@ -3,16 +3,17 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-11-26
+updated: 2026-12-01
 kind: procedural
-promotion: candidate
-written_against: Claude Code 2.1.296
-state: stale
+promotion: established
+freshness:
+  written_against: Claude Code 2.1.296
+  state: stale
 ---
 
 # Моди Claude Code: поведінка хоста, яку треба знати
 
-Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (124 пункти) лежать у семи тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
+Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (136 пунктів) лежать у восьми тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
 
 ## Contents
 
@@ -20,14 +21,15 @@ state: stale
 - [Context](#context) — звідки взялися пункти
 - [Key Concepts](#key-concepts) — форма хука, валідатор, `.catch`, тести, типи
 - [Usage in This Project](#usage-in-this-project) — де в `context-editor` застосовано компактизацію, команди і живі прогони
-- [Pitfalls](#pitfalls) — покажчик пунктів 1–124 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
-  - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, перезавантаження, підключення
+- [Pitfalls](#pitfalls) — покажчик пунктів 1–136 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
+  - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, `$.model`, `$.agent`, порядок хуків
   - [plugin-hooks-commands.md](plugin-hooks-commands.md) — Команди, ходи й промпти плагіна: `$.command.run`, неінтерактивний хост, події ходу, `$.prompt.submit`, `$.ui.log`
   - [plugin-hooks-compaction.md](plugin-hooks-compaction.md) — Компактизація від обробника, `handle`, злиття за `message.id`, `--resume` і ремонт
   - [plugin-hooks-views.md](plugin-hooks-views.md) — Подання розмови: `$.session.messages()`, `{ as: 'api' }`, `e.messages`, вікна, медіа, вкладення, доставки, рядки `isMeta`
   - [plugin-hooks-context.md](plugin-hooks-context.md) — Розмір контексту, кеш промпту, thinking, субагенти й класифікатор авто-режиму
   - [plugin-hooks-ui.md](plugin-hooks-ui.md) — Поверхні й малювання: VS Code, термінал, панелі, сторінка мода
   - [plugin-hooks-messaging.md](plugin-hooks-messaging.md) — Повідомлення між сесіями: `$.session.send`, `session.receive`, реєстр сесій, утримання, ліміт
+  - [plugin-hooks-dev.md](plugin-hooks-dev.md) — Розробка й живі прогони: підключення, перезавантаження, драйвери проб
 - [References](#references) — типи хоста, задача з раундами рев'ю
 
 ## Applicability Boundary
@@ -35,7 +37,7 @@ state: stale
 - **when_to_use:** пишете або змінюєте мод у `mods/` — хуки подій, виклики `$`, тести, живі сценарії.
 - **when_not:** класичні хуки `settings.json` (команди оболонки) — інший механізм.
 - **version_or_context_scope:** Claude Code ≥ 2.1.295 — старіші версії не підтримуються (рішення розробника 2026-10-09); пункти 1–15 перевірено на 2.1.294, 16–36 — на 2.1.295, інтерактивно й у stream-json; 37–38 — на 2.1.295 лише в stream-json, 39 — у `claude -p`, 40–42 — живі прогони фази 14, 43–45 — спайк вкладень (обидва хости), 46 — проба фази 15 (stream-json); 47–52 — спайк медіа в промптах на 2.1.296 (обидва хости, `docs/context_editor_media.spike.md`); 53–55 — спайк кешу промпту на 2.1.296 (`docs/context_editor_cache.spike.md`, проксі-журнал запитів); 56 — підключення мода до живої сесії у VS Code на 2.1.296 (частина (а) перевірено наживо, (б) — за документацією); 59 — спайк вкладень хоста на 2.1.296 (обидва хости, `docs/context_editor_host_attachments.spike.md`); 60 — живий прогін фази 25 PL_CTX на 2.1.296 (обидва хости); 61 — спайк авторства на 2.1.296 (stream-json і термінал, `docs/context_editor_authorship.spike.md`); 62 — проба `$.ui.log` і живий прогін фази 28 PL_CTX на 2.1.296 (термінал з `--resume`, stream-json; у VS Code — спостереження людини 2026-10-12); 78–83 — зонди й живі прогони на 2.1.325 (2026-11-14, stream-json, sonnet і opus; `docs/context_service_info.spike.md`, Entry 11–13, зонди `.dev_flow/proto/trailer/` і `.dev_flow/proto/recall/`); 84–87 — зонди спайку наглядача на 2.1.325 (2026-11-16, stream-json; `docs/context_supervisor.spike.md`, Entry 2); 88–90 і доповнення до 31, 80, 83 і 87 — зонди спайку помічника на 2.1.325 (2026-11-16, stream-json і термінал, sonnet, плагін рівня user; `docs/context_helper.spike.md`, Entry 2); 91–92 і доповнення до 89 — зонд DEC_10 керованого мода на 2.1.325 (2026-11-16, обидва хости; `docs/context_helper.batches.sp.md`, §02_11–02_12); 93–99 — проби спайку render_surfaces на 2.1.330 (термінал) і 2.1.331 (VS Code; 2026-11-24/25; `docs/render_surfaces.spike.md`); 100–103 — проби спайку session_view на 2.1.330 (`-p`) і 2.1.331 (VS Code; 2026-11-25; `docs/session_view.spike.md`); 104 — проба `submit-probe` фази spec SP_VIS на 2.1.331 (VS Code; 2026-11-25); решту пунктів на 2.1.325 не перезвірено, крім 7 і 63 (див. 82); після оновлення хоста факти нижче перевірити заново (типи в `.claude-plugin/types/claude-code/index.d.ts`).
-- **promotion scope:** `candidate` — підтверджено одним модом (`context-editor`).
+- **promotion scope:** `established` — підтверджено двома модами (`context-editor`, `visual`; аудит skills 2026-12-01).
 
 ## Context
 
@@ -58,7 +60,7 @@ state: stale
 
 ## Pitfalls
 
-Покажчик (поділ 2026-10-17): номер пункту → тематичний файл і якір. Номери не змінюються; новий пункт отримує наступний номер (84, …), додається в тематичний файл за темою і рядком у цю таблицю.
+Покажчик (поділ 2026-10-17): номер пункту → тематичний файл і якір. Номери не змінюються; новий пункт отримує наступний номер після найбільшого в таблиці, додається в тематичний файл за темою і рядком у цю таблицю.
 
 | № | Пункт (заголовок) | Файл |
 |---|-------------------|------|
@@ -92,7 +94,7 @@ state: stale
 | 28 | `$.model.fork` дає форкнутому агенту інструменти | [plugin-hooks-api.md#p28](plugin-hooks-api.md#p28) |
 | 29 | Після `--resume` сесії з вбудованою `/compact` `$.session.messages()` починається з рядка-підсумку | [plugin-hooks-compaction.md#p29](plugin-hooks-compaction.md#p29) |
 | 30 | Хост зливає рядки асистента з однаковим `message.id` (одна відповідь моделі) при побудові запиту — навіть через рядки з іншим id. | [plugin-hooks-compaction.md#p30](plugin-hooks-compaction.md#p30) |
-| 31 | Гаряче перезавантаження модуля — лише в терміналі й лише за зміни вмісту файлу | [plugin-hooks-api.md#p31](plugin-hooks-api.md#p31) |
+| 31 | Гаряче перезавантаження модуля — лише в терміналі й лише за зміни вмісту файлу | [plugin-hooks-dev.md#p31](plugin-hooks-dev.md#p31) |
 | 32 | Ідентичність процесу хоста | [plugin-hooks-api.md#p32](plugin-hooks-api.md#p32) |
 | 33 | Очищення старих результатів хостом | [plugin-hooks-context.md#p33](plugin-hooks-context.md#p33) |
 | 34 | Один модуль хуків на плагін | [plugin-hooks-api.md#p34](plugin-hooks-api.md#p34) |
@@ -103,7 +105,7 @@ state: stale
 | 39 | Плагін з function hooks може мати власні навички | [plugin-hooks-api.md#p39](plugin-hooks-api.md#p39) |
 | 40 | Паралельні виклики — окремі рядки, перезібрані рядки — окремі повідомлення | [plugin-hooks-compaction.md#p40](plugin-hooks-compaction.md#p40) |
 | 41 | Розбивка контексту одразу після `/compact` хоста | [plugin-hooks-context.md#p41](plugin-hooks-context.md#p41) |
-| 42 | Живі прогони: закріплюйте версію хоста. | [plugin-hooks-api.md#p42](plugin-hooks-api.md#p42) |
+| 42 | Живі прогони: закріплюйте версію хоста. | [plugin-hooks-dev.md#p42](plugin-hooks-dev.md#p42) |
 | 43 | Доставки посеред ходу — вкладення `queued_command`, а не рядки | [plugin-hooks-views.md#p43](plugin-hooks-views.md#p43) |
 | 44 | Обробник компактизації переносить вкладення лише разом з рядком з `handle`. | [plugin-hooks-compaction.md#p44](plugin-hooks-compaction.md#p44) |
 | 45 | Хуки `classic.*` у модулі можуть не отримати подію | [plugin-hooks-api.md#p45](plugin-hooks-api.md#p45) |
@@ -117,7 +119,7 @@ state: stale
 | 53 | Будова запиту головної розмови і мітки кешу | [plugin-hooks-context.md#p53](plugin-hooks-context.md#p53) |
 | 54 | Компактизація від обробника сама кешу не скидає | [plugin-hooks-context.md#p54](plugin-hooks-context.md#p54) |
 | 55 | Після apply кеш читається лише до ~20 позицій перед новими мітками | [plugin-hooks-context.md#p55](plugin-hooks-context.md#p55) |
-| 56 | Підключити мод до вже запущеної сесії | [plugin-hooks-api.md#p56](plugin-hooks-api.md#p56) |
+| 56 | Підключити мод до вже запущеної сесії | [plugin-hooks-dev.md#p56](plugin-hooks-dev.md#p56) |
 | 57 | Хост обгортає кожен промпт, який надсилає плагін | [plugin-hooks-commands.md#p57](plugin-hooks-commands.md#p57) |
 | 58 | `$.process.run`, схоже, обривається хостом за ~30 с | [plugin-hooks-api.md#p58](plugin-hooks-api.md#p58) |
 | 59 | `prompt.attachment`: коли хост питає вкладення і що дає відповідь | [plugin-hooks-views.md#p59](plugin-hooks-views.md#p59) |
@@ -151,13 +153,13 @@ state: stale
 | 87 | Відповідь `$.agent.spawn` головна модель не бачить у stream-json; у терміналі звіт будить основного агента | [plugin-hooks-api.md#p87](plugin-hooks-api.md#p87) |
 | 88 | `$.model.complete` і `$.model.classify` на sonnet: формат відповіді й ціна | [plugin-hooks-api.md#p88](plugin-hooks-api.md#p88) |
 | 89 | Таймер простою і `$.command.run('compact')` у простої | [plugin-hooks-commands.md#p89](plugin-hooks-commands.md#p89) |
-| 90 | Живий зонд, запущений із сесії агента, успадковує її змінні `CLAUDE_CODE_*` | [plugin-hooks-api.md#p90](plugin-hooks-api.md#p90) |
+| 90 | Живий зонд, запущений із сесії агента, успадковує її змінні `CLAUDE_CODE_*` | [plugin-hooks-dev.md#p90](plugin-hooks-dev.md#p90) |
 | 91 | Після переривання хост відмовляє кожну команду плагіна до першого введення | [plugin-hooks-commands.md#p91](plugin-hooks-commands.md#p91) |
 | 92 | Команда з таймера `session.start` виконується до першого промпту; повторного входу для неї не пропущено | [plugin-hooks-commands.md#p92](plugin-hooks-commands.md#p92) |
 | 93 | Розширення VS Code 2.1.331 малює дерева модів, але не всі компоненти | [plugin-hooks-ui.md#p93](plugin-hooks-ui.md#p93) |
 | 94 | Термінал малює дерева в рядках розмови, але не `Svg`; панель без запиту — від 144 колонок | [plugin-hooks-ui.md#p94](plugin-hooks-ui.md#p94) |
 | 95 | `$.ui.resolve(e)` під час виконання дає всі 14 елементів на будь-якій поверхні | [plugin-hooks-ui.md#p95](plugin-hooks-ui.md#p95) |
-| 96 | Мод із теки dev-mods сесії перезавантажується посеред ходу, не пізніше за наступний виклик його інструмента | [plugin-hooks-api.md#p96](plugin-hooks-api.md#p96) |
+| 96 | Мод із теки dev-mods сесії перезавантажується посеред ходу, не пізніше за наступний виклик його інструмента | [plugin-hooks-dev.md#p96](plugin-hooks-dev.md#p96) |
 | 97 | Панель у VS Code: натискання доходять, але накладання, прихований вміст за наведенням і події в SVG не працюють | [plugin-hooks-ui.md#p97](plugin-hooks-ui.md#p97) |
 | 98 | `turn.step` віддає вхід інструмента шматками ще до `tool.call` | [plugin-hooks-api.md#p98](plugin-hooks-api.md#p98) |
 | 99 | Сторінка з локального сервера мода у Simple Browser; посилання — у системний браузер; `prompt.submit` під час ходу чекає | [plugin-hooks-ui.md#p99](plugin-hooks-ui.md#p99) |
@@ -188,15 +190,15 @@ state: stale
 | 124 | Термінал: виклик вимкненого MCP-плагіна — `Called <server>`; `$.fs.write` нового файлу крізь sec-default — вкладений `fs.stat` дає `[ERROR] hooks chain failed` у журналі, запис вдається | [plugin-hooks-ui.md#p124](plugin-hooks-ui.md#p124) |
 | 125 | Субагент: `tool.call` і `turn.*` з `agentId`, вхід пласкими полями; `agent.spawn` — опис, тип, `parentAgentId`, `background` у вході, `agentId` у результаті, що приходить після `turn.start` субагента; Explore без `run_in_background` іде у фон | [plugin-hooks-api.md#p125](plugin-hooks-api.md#p125) |
 | 126 | `turn.complete.usage` головного — без субагентів; субагента переднього плану після ходу немає в `$.agent.list()`; `usage` запису — після завершення; `tokenCount` — розмір контексту; `$.session.usage().cost` — уся сесія | [plugin-hooks-api.md#p126](plugin-hooks-api.md#p126) |
-| 127 | `$.prompt.submit` під час ходу: злиття в один хід після нього, розв'язується лише останній проміс; повідомлення людини посеред ходу поглинає поточний хід | [plugin-hooks-messaging.md#p127](plugin-hooks-messaging.md#p127) |
-| 128 | Власний `prompt.submit` хук не бачить свого `$.prompt.submit` (відкликати не можна); змінні середовища `claude` не доходять до дочірнього процесу | [plugin-hooks-messaging.md#p128](plugin-hooks-messaging.md#p128) |
+| 127 | `$.prompt.submit` під час ходу: злиття в один хід після нього, розв'язується лише останній проміс; повідомлення людини посеред ходу поглинає поточний хід | [plugin-hooks-commands.md#p127](plugin-hooks-commands.md#p127) |
+| 128 | Власний `prompt.submit` хук не бачить свого `$.prompt.submit` (відкликати не можна); змінні середовища `claude` не доходять до дочірнього процесу | [plugin-hooks-commands.md#p128](plugin-hooks-commands.md#p128) |
 | 129 | `userConfig` мода з маркетплейсу-теки: на один процес — `--settings` з `pluginConfigs`; рядок `/config` — `<title> · <плагін>`; `{ deny }` власного MCP-інструмента — `<tool_use_error>`; підставні `{ value }` у тестовому кіті | [plugin-hooks-api.md#p129](plugin-hooks-api.md#p129) |
 | 130 | Хуки одного плагіна вкладаються в порядку реєстрації, перша — зовнішня; кидок після `next(e)` віддає відповідь `next`; у `claude -p` немає `TodoWrite`/`TaskCreate` | [plugin-hooks-api.md#p130](plugin-hooks-api.md#p130) |
 | 131 | Термінал: `AbovePrompt` — рядок над рамкою вводу, `[текст](url)` → `текст (url)`; запит і Enter під `screen` — окремо, довгий текст — частинами | [plugin-hooks-ui.md#p131](plugin-hooks-ui.md#p131) |
-| 132 | Термінал: діалог довіри до теки типово на «No, exit» — драйвер шле стрілку вниз перед Enter | [plugin-hooks-ui.md#p132](plugin-hooks-ui.md#p132) |
-| 133 | Термінал в авто-режимі: окрему команду `sleep N` хост блокує; довге очікування — `python3 -c "import time; time.sleep(N)"` на передньому плані | [plugin-hooks-ui.md#p133](plugin-hooks-ui.md#p133) |
-| 134 | `/reload-plugins` перевантажує лише змінені модулі хуків; незмінений лишається тим самим екземпляром (пам'ять, дочірні процеси) | [plugin-hooks-api.md#p134](plugin-hooks-api.md#p134) |
-| 135 | Термінальна проба в теці робочого простору VS Code перехоплює зв'язок VS Code з Claude Code (`/ide` повертає) | [plugin-hooks-ui.md#p135](plugin-hooks-ui.md#p135) |
+| 132 | Термінал: діалог довіри до теки типово на «No, exit» — драйвер шле стрілку вниз перед Enter | [plugin-hooks-dev.md#p132](plugin-hooks-dev.md#p132) |
+| 133 | Термінал в авто-режимі: окрему команду `sleep N` хост блокує; довге очікування — `python3 -c "import time; time.sleep(N)"` на передньому плані | [plugin-hooks-dev.md#p133](plugin-hooks-dev.md#p133) |
+| 134 | `/reload-plugins` перевантажує лише змінені модулі хуків; незмінений лишається тим самим екземпляром (пам'ять, дочірні процеси) | [plugin-hooks-dev.md#p134](plugin-hooks-dev.md#p134) |
+| 135 | Термінальна проба в теці робочого простору VS Code перехоплює зв'язок VS Code з Claude Code (`/ide` повертає) | [plugin-hooks-dev.md#p135](plugin-hooks-dev.md#p135) |
 | 136 | Вказівку моделі в описі інструмента — окремим рядком: у кінці довгого першого рядка частина сесій її пропускає | [plugin-hooks-api.md#p136](plugin-hooks-api.md#p136) |
 
 ## References
@@ -207,3 +209,4 @@ state: stale
 ## Structural events
 
 - 2026-10-17 — поділ: 7760 слів > `full_read_limit` 4000; пункти 1–75 дослівно перенесено в `plugin-hooks-{api,commands,compaction,views,context}.md` з тими самими номерами (якорі `#p<N>`), тут лишились межі, поняття, покажчик (audit 2026-10-17, `claude-session-c265a77e`).
+- 2026-12-01 — поділ `plugin-hooks-api.md` (4420 слів > `full_read_limit` 4000): пункти 31, 42, 56, 90, 96, 134 і з `plugin-hooks-ui.md` 132, 133, 135 — у новий [plugin-hooks-dev.md](plugin-hooks-dev.md); 127, 128 — з `plugin-hooks-messaging.md` у `plugin-hooks-commands.md`; номери й якорі збережено, рядки покажчика оновлено (audit skills 2026-12-01).

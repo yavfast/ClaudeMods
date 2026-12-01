@@ -1,14 +1,15 @@
 domain: context-editing
-description: Знання для дизайну мода context-editor — що виміряно про редагування агентом власної історії та про службову інформацію навколо повідомлень (згортки, згадування, вставки), правила й ризики
-updated: 2026-11-16
+description: 'Що виміряно для дизайну мода context-editor: редагування агентом власної історії, службова інформація, наглядач і помічник — ефекти, правила, ризики'
+updated: 2026-12-01
 
 skills:
   - file: history-editing-evidence.md
     skill: HistoryEditingEvidence
     topics: [context-editing, self-editing, history, summarize, collapse, rewrite, lessons, interference, self-conditioning, consolidation, provenance, trust-framing, prompt-injection, thinking-signatures, auto-mode, handoff]
     source: research
-    updated: 2026-10-16
+    updated: 2026-12-01
     written_against: 'література до 2026-09 (заморожені моделі); документація Claude API 2026-10; Claude Code 2.1.296'
+    state: current
     promotion: candidate
   - file: service-info-evidence.md
     skill: ServiceInfoEvidence
@@ -16,18 +17,21 @@ skills:
     source: research
     updated: 2026-11-15
     written_against: 'література й документація вендорів, відкриті 2026-11-14; документація Claude API 2026-11; канали хоста — з навички plugin-hooks (Claude Code 2.1.296, stale); живі зонди — Claude Code 2.1.325, stream-json'
+    state: current
     promotion: candidate
   - file: supervisor-evidence.md
     skill: SupervisorEvidence
     topics: [supervisor, monitor, critic, watcher, reminders, advice, interventions, loops, drift, model.fork, model.complete, agent.spawn, session.append, safe-point, prompt-cache, prompt-injection, role-framing]
     source: research
-    updated: 2026-11-16
+    updated: 2026-12-01
     written_against: 'препринти й документація, відкриті 2026-11-16; живі зонди — Claude Code 2.1.325, stream-json'
+    state: current
     promotion: candidate
   - file: helper-evidence.md
     skill: HelperEvidence
     topics: [helper, delegation, subagents, digests, observation-masking, tool-output, archive-questions, recall, structured-output, model.complete, model.classify, model.fork, agent.spawn, tool.call, clock, idle, conditions, prompt-cache, sonnet]
     source: research
-    updated: 2026-11-17
+    updated: 2026-12-01
     written_against: 'препринти й документація, відкриті 2026-11-16; живі зонди — Claude Code 2.1.325, stream-json і термінал; реалізація PL_HELP — керований мод, 2.1.325–2.1.326'
+    state: current
     promotion: candidate
