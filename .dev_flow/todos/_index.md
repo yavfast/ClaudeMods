@@ -20,7 +20,8 @@
 | TD_20261125_080243_visual-companion | Супутнє розширення VS Code як ще одна поверхня C_VIS (рішення C_VIS_DEC_11) | Architectural | concept | після верифікації першого плану C_VIS (частина VS Code), разом із TD_20261124_165923_visual-terminal; раніше — якщо власна розкладка діаграм виявиться непропорційно дорогою або знадобляться натискання всередині схеми | dropped |
 | TD_20261125_095218_session-view-lan | Сторінка представлення сесії з локальної мережі (C_SESS_DEC_04); захист — після аудиту безпеки TD_20261125_140833_session-view-security | Architectural | spec | перша потреба показати сторінку з іншого пристрою після того, як перший план SP_SESS перевірено на цій машині | candidate |
 | TD_20261125_140833_session-view-security | Аудит безпеки представлення сесії й сторінки C_VIS після робочого прототипу: привілеї підключень, прив'язка до хоста, код підтвердження, ізоляція скриптів секцій, обмеження частоти запитів, токен сторінки C_VIS в аргументах процесу сервера, перетворювачі `show` в обмежених режимах (C_SESS_DEC_03, DEC_16; SP_VIS §02_09, §02_15) | Architectural | audit | є робочий прототип сторінки представлення сесії | candidate |
-| TD_20261126_112039_phase-start-card-gaps | Рекомендації супровідникові dev-flow: 12 незакріплених поведінок картки `phase-start` v2, прогалини засіву без todo, оболонка в брифі ([повідомлення](TD_20261126_112039_phase-start-card-gaps.md)) | Standard | fix (репозиторій dev-flow) | перший старт фази після картки `phase-start` v3 (перезасів) | candidate |
+| TD_20261126_112039_phase-start-card-gaps | Рекомендації супровідникові dev-flow: 12 незакріплених поведінок картки `phase-start` v2, прогалини засіву без todo, оболонка в брифі ([повідомлення](TD_20261126_112039_phase-start-card-gaps.md)) | Standard | fix (репозиторій dev-flow) | коміт картки `phase-start` v3 у dev-flow → `/dev-flow audit tools` (перезасів відкладено 2026-11-26) | promoted |
+| TD_20261201_132147_phase-start-card-v3 | Рекомендації супровідникові dev-flow: картка `phase-start` v3 — дві блокувальні знахідки рецензії (нелокальний `upstream` поза `effects.network`; ключі злиття YAML), мінімум git, зразок без входу підміни мережі, відкритий 3.3, 14 прогалин засіву ([повідомлення](TD_20261201_132147_phase-start-card-v3.md)) | Standard | fix (репозиторій dev-flow) | наступна версія картки `phase-start` (v4) → `/dev-flow audit tools` | candidate |
 
 ## Entries
 
@@ -72,14 +73,30 @@
 
 ### TD_20261126_112039_phase-start-card-gaps — Рекомендації супровідникові dev-flow: картка `phase-start` v2
 
-> **Status:** candidate — **Created:** 2026-11-26 — **Передано:** 2026-11-26, супровідник dev-flow узяв у роботу (сесія `dev-flow-0b`, задача dev-flow `task_20261126_112949_phase-start-v3`: приймає 14 пунктів; картки phase-start v3 і gate-facts v3)
+> **Status:** promoted (2026-12-01) — **Created:** 2026-11-26 — **Передано:** 2026-11-26, супровідник dev-flow узяв у роботу (сесія `dev-flow-0b`, задача dev-flow `task_20261126_112949_phase-start-v3`: приймає 14 пунктів; картки phase-start v3 і gate-facts v3)
 
 - **Idea:** `improvement` для супровідника навички dev-flow (Seed, крок 4): картка `phase-start` v2 не закріплює 12 поведінок, 4 з них — суперечності тексту; засів не перетворює прогалини на todo; бриф делегата не називає оболонку. Розробник: «Напиши повідомлення з рекомендаціями для доопрацювання dev-flow». Повідомлення — [TD_20261126_112039_phase-start-card-gaps.md](TD_20261126_112039_phase-start-card-gaps.md).
 - **Relevant docs:** картка інструмента [`.dev_flow/tools/cards/phase-start.yaml`](../tools/cards/phase-start.yaml) (`seeded_from` v2, `unverified`); навичка dev-flow: `tools/cards/phase-start.yaml`, `references/project-tools.md` (Seed), `references/delegation.md`; задача [task_20261124_163414_visual-concept](../tasks/task_20261124_163414_visual-concept.md) (Activity 08:27)
 - **Feasibility (at capture):** feasible — правки тексту картки й двох довідок навички, кілька дешевих зразків; проєкт сам картку не змінює (поведінка засіяного інструмента належить картці).
 - **Scope / suggested phase:** Standard — `fix` у репозиторії dev-flow (картка v3); тут — перезасів `phase-start`
 - **Context snapshot:** реалізація ClaudeMods `.dev_flow/tools/phase-start.py` проходить 14/14 зразків і дає один узгоджений набір рішень для всіх 12 поведінок; після v3 її перезасіють, і `--phase=` з порожнім значенням, якщо пропозицію 1.4 приймуть, стане помилкою використання.
-- **Return trigger:** перший старт фази після картки `phase-start` v3 (SeedCheck → `seed (reseed)`), тоді `promoted` або `dropped`.
+- **Return trigger:** коміт картки `phase-start` v3 у репозиторії dev-flow (звіт `dev-flow-0b` або коміт у `git -C ~/.claude/skills/dev-flow log`). Тоді `/dev-flow audit tools`: перезасів `reseed v2 → v3` і повна перевірка, а todo стає `promoted` або `dropped`. Перезасів відкладено 2026-11-26 13:44 рішенням розробника «Чекати коміту v3»: незакомічена v3 провалила власний audit tools о 13:39. До коміту відповідь SeedCheck `reseed` на старті фази не виконується.
+- **Тригер настав (2026-11-27 16:06):** картки `phase-start` v3 і `gate-facts` v3 випущено, коміт навички `6276fee` (запушено в `origin/master`). Звіт `dev-flow-0b`: прийнято всі 14 пунктів, два з них у зміненій формі, серед них 3.2 — рядки брифу `Shell:`, `Cut limit:`, `Recovery points:`. Пункт 3.3 (вхід `--upstream`, призначений лише для зразків, у рядку запуску) в реєстрі не згадано: у v3 `invocation` досі містить `--upstream={upstream}`, тож пункт відкритий. Наступний крок за погодженням розробника — `/dev-flow audit tools`: перезасів `phase-start` v2 → v3 і повна перевірка; `gate-facts` тут не засіяний (засів при першій потребі).
+- **Закрито (2026-12-01, `/dev-flow audit tools: phase-start`, задача `task_20261201_124211_audit-phase-start`):** `promoted` — картка v3 закріплює 1.1–2.8 листа, а `references/project-tools.md` і `delegation.md` — 3.1 і 3.2; перезасів `reseed v2 → v3` виконано. Відкритий 3.3 перенесено в `TD_20261201_132147_phase-start-card-v3` разом зі знахідками рецензії v3 і прогалинами засіву.
+
+
+---
+
+### TD_20261201_132147_phase-start-card-v3 — Рекомендації супровідникові dev-flow: картка `phase-start` v3
+
+> **Status:** candidate — **Created:** 2026-12-01
+
+- **Idea:** `improvement` для супровідника навички dev-flow (Seed, «After the report»): засів `phase-start` v3 лишив 14 прогалин; незалежна рецензія аудиту — `fail`: нелокальний вхід `upstream` веде до хоста поза `effects.network` (текст картки, `amend` не виправить), ключі злиття YAML не розгортаються; обмеження — мінімум git 2.29 проти `--diff-merges`; зразок `glob-classes` без входу `upstream` (буква `references/project-tools.md` § Acceptance samples); відкритий пункт 3.3 листа до v2. Повідомлення — [TD_20261201_132147_phase-start-card-v3.md](TD_20261201_132147_phase-start-card-v3.md).
+- **Relevant docs:** картка [`.dev_flow/tools/cards/phase-start.yaml`](../tools/cards/phase-start.yaml) (`failing`, вердикт у `failure.ref`); навичка dev-flow: `tools/cards/phase-start.yaml` v3, `references/project-tools.md`; задача [task_20261201_124211_audit-phase-start](../tasks/task_20261201_124211_audit-phase-start.md); попередній лист — [TD_20261126_112039_phase-start-card-gaps.md](TD_20261126_112039_phase-start-card-gaps.md)
+- **Feasibility (at capture):** feasible — правки тексту картки (`effects.network`, речення про ключі злиття, мінімум git, `not_for` чи `run` для `upstream`), два дешеві зразки; проєкт сам картку не змінює (поведінка засіяного інструмента належить картці).
+- **Scope / suggested phase:** Standard — `fix` у репозиторії dev-flow (картка v4); тут — перезасів `phase-start`
+- **Context snapshot:** `phase-start` у ClaudeMods — `failing` (2026-12-01), SeedCheck відповідає `manual`: факти старту фази — вручну. Наступний `/dev-flow audit tools` до v4 почне Seed `amend`, який не виправить 1.1 і закінчиться запобіжником.
+- **Return trigger:** наступна версія картки `phase-start` (v4) у навичці dev-flow → `/dev-flow audit tools` (`reseed v3 → v4`, повна перевірка); тоді `promoted` або залишок відкритих пунктів.
 
 ---
 
