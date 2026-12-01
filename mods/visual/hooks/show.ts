@@ -6,7 +6,7 @@
 
 import { DRAW_WIDTH, MAX_ALT, MAX_SOURCE_CHARS, MAX_TITLE, SVG_HOST_LIMIT, VOCAB_VERSION } from './constants'
 import { convert, diagramsOf, type Programs } from './converters'
-import { draw, type Drawing } from './draw/draw'
+import { draw, type Converted, type Drawing } from './draw/draw'
 import { classOf, isNode } from './draw/nodes'
 import { THEME } from './draw/theme'
 import { cutText, isFatal, type VisError } from './errors'
@@ -41,7 +41,7 @@ export type PaneOpen = { placed: true } | { placed: false; reason: string }
 export type ShowCall = { id: string; input: Record<string, unknown>; startedAt?: number; view?: View; openPane?: () => Promise<PaneOpen> }
 
 /** What `show` gave: the result text, the record it saved (none for a refusal), the drawing and its tree. */
-export type ShowOutcome = { text: string; record: VisRecord | null; drawing: Drawing | null; tree: TreeNode | null }
+export type ShowOutcome = { text: string; record: VisRecord | null; drawing: Drawing | null; tree: TreeNode | null; converted: Converted }
 
 /** [SP_VIS_03_01] The input after its checks, or the refusal. */
 export type ShowInput =
@@ -118,10 +118,10 @@ function runName(id: string): string {
  * so both give the same bytes for the same description. `cacheOnly`: a card's restore, which takes the
  * converted copies from the cache and runs no program (§02_09).
  */
-export async function drawPicture(ctx: ToolContext, folder: Folder, callId: string, tree: TreeNode, startedAt: number, options: { cacheOnly?: boolean } = {}): Promise<{ drawing: Drawing; problems: VisError[] }> {
+export async function drawPicture(ctx: ToolContext, folder: Folder, callId: string, tree: TreeNode, startedAt: number, options: { cacheOnly?: boolean } = {}): Promise<{ drawing: Drawing; problems: VisError[]; converted: Converted }> {
   const diagrams = diagramsOf(tree)
   const conversion = diagrams.length === 0
-    ? { converted: new Map(), problems: [] }
+    ? { converted: new Map() as Converted, problems: [] }
     : await convert(ctx.io, diagrams, {
       dir: 'dir' in folder ? folder.dir : null,
       noFolder: 'reason' in folder ? folder.reason : undefined,
@@ -131,7 +131,7 @@ export async function drawPicture(ctx: ToolContext, folder: Folder, callId: stri
       cacheOnly: options.cacheOnly,
     })
   const drawing = draw(tree, THEME, DRAW_WIDTH, conversion.converted)
-  return { drawing, problems: [...conversion.problems, ...drawing.problems] }
+  return { drawing, problems: [...conversion.problems, ...drawing.problems], converted: conversion.converted }
 }
 
 /**
@@ -187,15 +187,17 @@ export async function show(call: ShowCall, ctx: ToolContext): Promise<ShowOutcom
 async function showIn(call: ShowCall, ctx: ToolContext, slot: GalleryPlace): Promise<ShowOutcome> {
   const startedAt = ctx.io.now()
   const input = checkShowInput(call.input)
-  if ('refusal' in input) return { text: refusalLine('drawn', input.refusal), record: null, drawing: null, tree: null }
+  if ('refusal' in input) return { text: refusalLine('drawn', input.refusal), record: null, drawing: null, tree: null, converted: new Map() }
 
   const validated = validate(parse(input.source), VOCAB_V1, { sessionOn: ctx.sessionOn === true })
   const problems = [...input.problems, ...validated.problems]
   const folder = await ctx.folder()
   let drawing: Drawing | null = null
+  let converted: Converted = new Map()
   if (validated.tree) {
     const pictured = await drawPicture(ctx, folder, call.id, validated.tree, startedAt)
     drawing = pictured.drawing
+    converted = pictured.converted
     problems.push(...pictured.problems)
     const large = tooLarge(drawing)
     if (large) problems.push(large)
@@ -219,12 +221,12 @@ async function showIn(call: ShowCall, ctx: ToolContext, slot: GalleryPlace): Pro
   const reported = unsaved ? [...problems, unsaved] : problems
   if (!drawing || !validated.tree) {
     const fatal = fatalOf(reported)
-    return { text: fatalText('drawn', fatal, reported), record: rec, drawing: null, tree: null }
+    return { text: fatalText('drawn', fatal, reported), record: rec, drawing: null, tree: null, converted }
   }
   const place = rec.target === 'pane' ? await placeOnPane(ctx, folder, rec, unsaved, call.openPane) : { record: rec, note: '', problem: null }
   const head = `visual: shown vis:${id8(call.id)} «${rec.title}» — ${counted(componentCount(validated.tree), 'component')}${rec.alt === null ? '; alt generated' : ''}${place.note}`
   const all = place.problem ? [...reported, place.problem] : reported
-  return { text: [head, ...sections(all)].join('\n'), record: place.record, drawing, tree: validated.tree }
+  return { text: [head, ...sections(all)].join('\n'), record: place.record, drawing, tree: validated.tree, converted }
 }
 
 /**

@@ -7,10 +7,11 @@ import { fenceLine, prepare } from '../hooks/notation/lex'
 import { MAX_NESTING, MAX_REPORTED, MAX_SOURCE_CHARS, MAX_EXPANDED_VALUES, TOOL_TEXT_MAX } from '../hooks/constants'
 import { draw } from '../hooks/draw/draw'
 import { parse, type Expr } from '../hooks/notation/parse'
-import { EXPORT_TEXT, TOOL_TEXT_BUDGET, TOOL_TEXT_HEAD, TOOL_TEXT_TAIL, toolText } from '../hooks/notation/tooltext'
+import { EXPORT_TEXT, TOOL_TEXT_BUDGET, TOOL_TEXT_HEAD, TOOL_TEXT_TAIL, TOOL_TEXT_VIEWS, toolText } from '../hooks/notation/tooltext'
 import { validate, type TreeNode, type Validated, type Value } from '../hooks/notation/validate'
 import { makeVocabulary, V1_ROWS, VOCAB_V1, type VocabRow } from '../hooks/notation/vocab'
 import { sections } from '../hooks/result'
+import { ganttData, timeValue } from '../hooks/notation/time'
 import { CASES, LIBRARY_ROWS, type OpenUiError } from './fixtures/openui'
 import { PROBE } from './fixtures/probe'
 
@@ -457,14 +458,19 @@ test('TOOL_TEXT is the same bytes for the same vocabulary and follows §02_06', 
   expect(toolText(makeVocabulary('1', V1_ROWS))).toBe(text)
   expect(text).toStartWith("Show a picture in the chat under this call (`target: chat`, the default) or on the mod's pane (`target: pane`: the pane opens and the chat keeps one line), and in the session gallery: diagrams, sequences, trees, charts, tables, metrics, progress, forms. Draw whenever the answer has a visual form")
   expect(text.startsWith(`${TOOL_TEXT_HEAD}\n- Card(title, children, note?) — framed block with a title; usual root\n`)).toBe(true)
-  expect(text).toEndWith(`\n${TOOL_TEXT_BUDGET}\n${TOOL_TEXT_TAIL}`)
+  expect(text).toEndWith(`\n${TOOL_TEXT_BUDGET}\n${TOOL_TEXT_VIEWS}\n${TOOL_TEXT_TAIL}`)
   const lines = text.split('\n')
-  expect(lines).toHaveLength(4 + V1_ROWS.length + 2)
+  expect(lines).toHaveLength(4 + V1_ROWS.length + 3)
   expect(lines).toContain('- Text(text, tone?: normal|muted|strong|warn) — a paragraph')
   expect(lines.filter(line => line.includes('; readable up to '))).toEqual([
     '- Flow(nodes, edges, direction?: right|down, groups?) — graph: steps, architecture, dependencies; the mod lays it out; readable up to 9 nodes (8 with groups) and 12 edges',
     '- Sequence(participants, messages) — message exchange over time; readable up to 5 participants',
+    '- Gantt(rows, unit?, views?: bar|table) — work over time: rows [name, start, end] as numbers in unit or "YYYY-MM-DD HH:MM", "HH:MM"; readable up to 12 rows',
   ])
+  // [SP_VIS_02_06] C_VIS_DEC_16: a chart's `views` shows its kinds; the line about `views` follows the budget line.
+  expect(lines).toContain('- BarChart(labels, series, unit?, views?: line|pie|table) — bars per label')
+  expect(lines).toContain('- PieChart(labels, values, views?: bar|line|table) — shares of a whole')
+  expect(TOOL_TEXT_VIEWS).toBe('`views` names other kinds the same data reads well in; the person can switch to them, you are not told.')
   expect(toolText(NO_BUDGET)).toBe(text.replace(/; readable up to [^\n]*/g, '').replace(`\n${TOOL_TEXT_BUDGET}`, ''))
   expect(EXPORT_TEXT).toStartWith('Write a picture to an SVG file in the project, for documents.')
   // C_VIS_DEC_05, C_VIS_DEC_14: the first line says when to draw and that the picture is the answer; SP_VIS_DEC_14: the second names the skill; the model reads TOOL_TEXT_MAX
@@ -491,9 +497,10 @@ const V1_ARGS: Record<string, string> = {
   Msg: 'from, to, text, kind?',
   Tree: 'root',
   Item: 'label, children?, tone?',
-  BarChart: 'labels, series, unit?',
-  LineChart: 'labels, series, unit?',
-  PieChart: 'labels, values',
+  BarChart: 'labels, series, unit?, views?',
+  LineChart: 'labels, series, unit?, views?',
+  PieChart: 'labels, values, views?',
+  Gantt: 'rows, unit?, views?',
   Series: 'name, values',
   Svg: 'source, alt',
   Diagram: 'format, source',
@@ -508,4 +515,43 @@ test('the v1 signatures keep their argument names and order [SP_VIS_03_04]', () 
   for (const spec of VOCAB_V1.components) actual[spec.name] = spec.args.map(a => (a.required ? a.name : `${a.name}?`)).join(', ')
   expect(actual).toEqual(V1_ARGS)
   expect(VOCAB_V1.components.map(c => c.name)).toEqual(Object.keys(V1_ARGS))
+})
+
+test('Gantt: values of time of three kinds, a row that gives no bar keeps its place with bad-interval, null rows, the budget of rows [SP_VIS_02_05] [SP_VIS_05_01]', () => {
+  // [SP_VIS_02_05] C_VIS_DEC_15, SP_VIS_DEC_15: numbers, `HH:MM[:SS]`, `YYYY-MM-DD[ HH:MM[:SS]]` with a zone dropped.
+  expect([timeValue(82), timeValue('23:59:59'), timeValue('24:00'), timeValue('2024-02-29'), timeValue('2023-02-29'), timeValue('12')])
+    .toEqual([{ kind: 'number', at: 82 }, { kind: 'clock', at: 86399 }, null, { kind: 'datetime', at: 1709164800 }, null, null])
+  expect(timeValue('2026-12-01T14:06:00+02:00')).toEqual(timeValue('2026-12-01 14:06'))
+  expect(timeValue('2026-11-30 14:06:12 +0200')).toEqual({ kind: 'datetime', at: Date.UTC(2026, 10, 30, 14, 6, 12) / 1000 })
+  expect(codes(run('root = Gantt([["a", 0, 82], ["b", 100, 161]], "min")'))).toEqual([])
+  expect(codes(run('root = Gantt([["a", "14:06", "15:28"], ["b", "15:45", "15:45"]])'))).toEqual([])
+  expect(codes(run('root = Gantt([["a", "2026-12-01 14:06", "2026-12-01T15:28:00Z"], ["b", "2026-12-01", "2026-12-02"]])'))).toEqual([])
+  const bad = run('root = Gantt([["first", 0, 10], ["mixed", 0, "14:06"], ["back", 20, 10], ["short", 5], null, ["word", "soon", 3], ["clock", "10:00", "11:00"], ["feb", "2026-02-30", 3]])')
+  expect(bad.problems.map(p => `${p.code}:${p.severity}${p.path}`)).toEqual([
+    'bad-interval:error/rows/1', 'bad-interval:error/rows/2', 'bad-interval:error/rows/3', 'bad-interval:error/rows/5', 'bad-interval:error/rows/6', 'bad-interval:error/rows/7',
+  ])
+  expect(bad.problems.map(p => p.message)).toEqual([
+    'row 1 of Gantt has no bar: its start and end are of different kinds',
+    'row 2 of Gantt has no bar: it ends before it starts',
+    'row 3 of Gantt has no bar: it needs [name, start, end]',
+    'row 5 of Gantt has no bar: "soon" is not a number, "YYYY-MM-DD HH:MM" or "HH:MM"',
+    'row 6 of Gantt has no bar: its times are not of the kind of the first row with a bar',
+    'row 7 of Gantt has no bar: "2026-02-30" is not a number, "YYYY-MM-DD HH:MM" or "HH:MM"',
+  ])
+  // Every row keeps its place: the names stay, the null row is an empty line.
+  expect((child(bad.tree, 'rows') as Value[]).length).toBe(8)
+  expect(ganttData(child(bad.tree, 'rows') as Value[]).rows.map(row => (row === null ? null : `${row.name}:${row.bar ? 'bar' : '-'}`)))
+    .toEqual(['first:bar', 'mixed:-', 'back:-', 'short:-', null, 'word:-', 'clock:-', 'feb:-'])
+  const rows = (n: number): string => `root = Gantt(${JSON.stringify(Array.from({ length: n }, (_, i) => [`r${i}`, i, i + 1]))})`
+  expect(codes(run(rows(12)))).toEqual([])
+  const over = run(rows(13))
+  expect(codes(over)).toEqual(['over-budget:warning'])
+  expect(over.problems[0]!.message).toBe('12 rows read well; this Gantt has 13 rows')
+  expect(codes(run('root = Gantt([])'))).toEqual(['empty:warning'])
+})
+
+test('views: a kind outside the chart list is type-mismatch and dropped, a repeat stays without an error [SP_VIS_02_05] [SP_VIS_05_01]', () => {
+  const result = run('root = LineChart(["a"], [Series("x", [1])], null, ["bar", "line", "bar"])')
+  expect(result.problems.map(p => `${p.code}:${p.severity}${p.path}`)).toEqual(['type-mismatch:error/views/1'])
+  expect(child(result.tree, 'views')).toEqual(['bar', 'bar'])
 })

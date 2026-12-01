@@ -14,6 +14,7 @@ import { paneState } from '../hooks/places/gallery'
 import { PlacesMemory } from '../hooks/places/port'
 import { CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_USAGE, UI_PENDING, UI_SENDING, UI_SENT } from '../hooks/places/texts'
 import { show } from '../hooks/show'
+import { asRecord } from '../hooks/model'
 import { DIR, FakePlaces, ROOT, settle, shown } from './fakehost'
 
 function record(io: FakePlaces, id: string) {
@@ -189,4 +190,44 @@ test('/visual: the pane, page with no server here, stop, usage for anything else
     .toEqual(['page failed: this host runs no page server', CMD_PAGE_STOPPED, CMD_USAGE])
   io.placed = 'unasked below 144 columns'
   expect(await visualCommand(io, mem, '  ')).toBe('pane not opened: unasked below 144 columns')
+})
+
+test('rep: an offered kind is drawn and written with the view back to the picture; As drawn returns; a kind not offered changes nothing; save takes what is seen [SP_VIS_02_14] [SP_VIS_02_20] [SP_VIS_05_04]', async () => {
+  const io = new FakePlaces()
+  const mem = new PlacesMemory()
+  const id = 'toolu_01REPREP1'
+  await shown(io, mem, id, 'Phases', 'root = BarChart(["a", "b"], [Series("x", [1, 2])], null, ["line", "table"])')
+  const props = { tool_use_id: id, input: {}, isRunning: false, isInterrupted: false }
+  const agents = (await cardState(io, mem, props))
+  expect([agents.views, agents.rep]).toEqual([['line', 'table'], null])
+  const warnings = mem.cards.get(id)!.record.warnings
+  await act(io, mem, { kind: 'view', id, view: 'data' })
+  await act(io, mem, { kind: 'rep', id, rep: 'line' })
+  await settle()
+  expect(record(io, id).state).toMatchObject({ view: 'picture', rep: 'line' })
+  const line = await cardState(io, mem, props)
+  expect(line.rep).toBe('line')
+  expect(line.picture!.drawing.svg).not.toBe(agents.picture!.drawing.svg)
+  expect(line.picture!.tree).toBe(agents.picture!.tree)
+  expect(mem.cards.get(id)!.record.warnings).toEqual(warnings)
+  await act(io, mem, { kind: 'save', id })
+  expect(io.host.files.get(`${ROOT}/${EXPORTS_DIR}/phases-01REPREP.svg`)).toBe(line.picture!.drawing.svg)
+  // A kind the visualization does not offer: nothing changes, one debug line.
+  await act(io, mem, { kind: 'rep', id, rep: 'pie' })
+  expect(record(io, id).state).toMatchObject({ rep: 'line' })
+  expect(io.host.debugs.some(text => text.includes('representation pie of vis:01REPREP is not offered'))).toBe(true)
+  await act(io, mem, { kind: 'rep', id, rep: null })
+  await settle()
+  const back = await cardState(io, mem, props)
+  expect([back.rep, back.picture!.drawing.svg]).toEqual([null, agents.picture!.drawing.svg])
+  // [SP_VIS_05_04] A record whose rep is not offered draws the agent's picture, `As drawn` marked.
+  mem.cards.set(id, { ...mem.cards.get(id)!, record: { ...mem.cards.get(id)!.record, state: { ...mem.cards.get(id)!.record.state, rep: 'pie' } } })
+  const stale = await cardState(io, mem, props)
+  expect([stale.rep, stale.picture!.drawing.svg]).toEqual([null, agents.picture!.drawing.svg])
+  // [SP_VIS_01_01] A record without `rep` (before phase 15) or with a value that is no kind reads as null.
+  const raw = JSON.parse(io.host.files.get(`${DIR}/vis/${id}.json`)!) as { state: Record<string, unknown> }
+  const { rep: _gone, ...state } = raw.state
+  expect(asRecord({ ...raw, state })?.state.rep).toBeNull()
+  expect(asRecord({ ...raw, state: { ...state, rep: 'gantt' } })?.state.rep).toBeNull()
+  expect(asRecord({ ...raw, state: { ...state, rep: 'table' } })?.state.rep).toBe('table')
 })

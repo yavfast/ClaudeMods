@@ -12,6 +12,7 @@ import { chartOf, drawnValues, pieOf } from './charts'
 import { listOf, nodesOf, optText, textOf } from './nodes'
 import { svgSize } from './ready'
 import { bandBlocks, noteFeedNotes, objectMapFlow } from './session'
+import { ganttTable } from './views'
 
 /** [SP_VIS_02_10] The text alternative of a visualization: the agent's `alt` when it has one, else the tree's. */
 export function textAlternative(tree: TreeNode, alt: string | null): string {
@@ -79,6 +80,15 @@ export function alternative(node: TreeNode, view?: SessionDraw): string {
       const slices = pieOf(node).slices
       if (slices.length === 0) return 'PieChart: empty'
       return markdownTable(['label', 'value', 'percent'], slices.map(s => [s.label, String(s.value), `${s.percent}%`]))
+    }
+    case 'Gantt': {
+      // [SP_VIS_02_10] ` | start | end | duration` under the table's limit; no bar — the frame's word.
+      const table = ganttTable(node)
+      const rows = table.rows.filter((row): row is string[] => row !== null)
+      if (!rows.some(row => row[3] !== '')) return 'Gantt: empty'
+      const keep = rowsWithin(table.columns.length, rows.length)
+      const text = markdownTable(table.columns, rows.slice(0, keep))
+      return rows.length > keep ? `${text}\n\n… ${rows.length - keep} more rows` : text
     }
     case 'Svg':
       // A removed Svg (its root is not <svg>) draws nothing, so its alt says nothing.

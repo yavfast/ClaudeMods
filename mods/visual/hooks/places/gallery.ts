@@ -106,7 +106,7 @@ export async function paneState(io: PlacesIO, mem: PlacesMemory, ctx: ToolContex
     shown,
     oldest: at <= 0,
     newest: at === gallery.order.length - 1,
-    card: entry ? recordState(entry, false, control => !mem.pending.has(pendingKey(shown, control))) : null,
+    card: entry ? recordState(entry, false, control => !mem.pending.has(pendingKey(shown, control)), io.debug) : null,
     page,
   }
 }

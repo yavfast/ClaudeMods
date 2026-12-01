@@ -91,3 +91,14 @@ export const CELL_PX = 6
 export const CARD_MEMORY = 64
 /** Latest `vis:<id8>` in the `ref-unknown` hint. */
 export const REF_HINT_IDS = 5
+
+/** [SP_VIS_02_20] The representations a chart may list in `views`, in the order of the card's row (C_VIS_DEC_16). */
+export const VIEW_KINDS = ['bar', 'line', 'pie', 'table'] as const
+
+/** [SP_VIS_02_20] One representation of a chart. */
+export type ViewKind = (typeof VIEW_KINDS)[number]
+
+/** [SP_VIS_01_01] A representation as read from a record, a tree or a page event: one of VIEW_KINDS, else null. */
+export function viewKindOf(value: unknown): ViewKind | null {
+  return typeof value === 'string' && (VIEW_KINDS as readonly string[]).includes(value) ? (value as ViewKind) : null
+}

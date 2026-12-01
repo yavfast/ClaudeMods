@@ -34,6 +34,7 @@ Pick by what the content is, not by what looks rich. When two kinds fit, follow 
 | Amounts compared across categories | `BarChart` | sorted by value unless the categories have their own order |
 | A trend over time | `LineChart` | one `Series` per measure; the labels are the time points |
 | Shares of a whole | `PieChart` | only for a few parts; with many, a `BarChart` |
+| Work over time: phases, tasks, steps with a start and an end | `Gantt` | rows in their order; take the times as the source gives them (commit times, log lines) |
 | A few headline numbers | `Metric` in a `Row` | `delta` for the change, `unit` for the unit |
 | Movement toward a target | `Progress` | the label says what moves |
 | Exact values, attributes, a matrix, before and after | `Table` | the column that matters first; units in the header |
@@ -41,7 +42,9 @@ Pick by what the content is, not by what looks rich. When two kinds fit, follow 
 | Code or configuration | `Code` | the language, for highlighting |
 | A choice the person makes | `Choices`, or a `Form` for values | short option texts |
 
-A kind the vocabulary has no component for (Venn, quadrant, Sankey, heatmap, timeline) takes the nearest one: usually a `Table`, a `BarChart` or a `Flow`. `Svg` is only for a free drawing no component gives. `Diagram` is only for showing an existing mermaid, dot, d2 or PlantUML text, and it needs an installed program.
+A kind the vocabulary has no component for (Venn, quadrant, Sankey, heatmap) takes the nearest one: usually a `Table`, a `BarChart` or a `Flow`. `Svg` is only for a free drawing no component gives. `Diagram` is only for showing an existing mermaid, dot, d2 or PlantUML text, and it needs an installed program.
+
+When the same data also reads well another way, list that kind in the chart's `views`: the person can switch the picture to it without asking you. A trend also as bars; one series of shares also as a pie; a `Gantt` also as bars of the durations; exact values also as a table. List only kinds the data holds: no pie for several series or for values below 0, no line for one label.
 
 ## Readable
 

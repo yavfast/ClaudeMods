@@ -3,10 +3,10 @@
 // choice's starts a model turn. A press handler starts the work and returns (`void act(…)`): the memory changes before the first wait, so a second press sees them; a
 // failure of the work writes the last action's line and one debug line (rule ERR-01).
 
-import { INPUT_SAVE_MS } from '../constants'
+import { INPUT_SAVE_MS, type ViewKind } from '../constants'
 import { id8, type View } from '../model'
 import { changeGallery, firstLine, messageOf, writeText } from '../store'
-import { setLast, withSent, withValue, withView, writeRecord, type CardEntry } from './cards'
+import { offeredReps, repPicture, setLast, withRepChoice, withSent, withValue, withView, writeRecord, type CardEntry } from './cards'
 import { choiceRequest, controlViews, cutValue, formRequest, pendingKey, type Place } from './forms'
 import { stepped, withSelected } from './gallery'
 import { checkPageSession, type PageEvents, type PageRun, startPage, stopPage } from './page'
@@ -31,6 +31,8 @@ export type Action =
   /** A form's button, or Enter in its field (`field`: that field's key and text, applied first). */
   | { kind: 'submit'; id: string; control: string; place: Place; field?: { key: string; value: string } }
   | { kind: 'choice'; id: string; control: string; option: string; place: Place }
+  /** [SP_VIS_02_14] A representation picked under the picture; null — the agent's kinds (`As drawn`). */
+  | { kind: 'rep'; id: string; rep: ViewKind | null }
   /** [SP_SESS_02_18] An event `sess.*` of the page, whole, for the session view part. */
   | { kind: 'session'; event: Record<string, unknown> }
 
@@ -68,6 +70,8 @@ export async function act(io: PlacesIO, mem: PlacesMemory, action: Action): Prom
   const entry = mem.cards.get(action.id)
   if (!entry || entry.refusal !== undefined || entry.record.stage !== 'shown') return
   switch (action.kind) {
+    case 'rep':
+      return pickRep(io, mem, entry, action.rep)
     case 'to-pane':
       return toPane(io, mem, action.id)
     case 'save':
@@ -93,6 +97,23 @@ async function pickView(io: PlacesIO, mem: PlacesMemory, id: string, view: View)
   const entry = mem.cards.get(id)
   if (!entry) return
   const picked = withView(entry, view, io.now())
+  if (picked === entry) return
+  mem.cards.set(id, picked)
+  io.invalidate()
+  if (picked.saved) await writeRecord(io, picked.record)
+}
+
+/**
+ * [SP_VIS_02_14] `rep`: the record's representation (§02_20), the view back to the picture, the file written, a
+ * redraw. A kind the visualization does not offer changes nothing and leaves a debug line.
+ */
+async function pickRep(io: PlacesIO, mem: PlacesMemory, entry: CardEntry, rep: ViewKind | null): Promise<void> {
+  const id = entry.record.id
+  if (rep !== null && !(entry.picture && offeredReps(entry.picture.tree).includes(rep))) {
+    io.debug(`visual: representation ${rep} of vis:${id8(id)} is not offered`)
+    return
+  }
+  const picked = withRepChoice(entry, rep, io.now())
   if (picked === entry) return
   mem.cards.set(id, picked)
   io.invalidate()
@@ -150,7 +171,10 @@ async function save(io: PlacesIO, mem: PlacesMemory, entry: CardEntry): Promise<
     io.debug(`visual: save of vis:${id8(id)} failed: ${reason}`)
     io.invalidate()
   }
-  const svg = entry.picture?.drawing.svg ?? ''
+  // [SP_VIS_02_14] What the person sees: the representation picked, when the picture offers it (§02_20).
+  const rep = entry.record.state.rep
+  const shown = entry.picture && rep !== null && offeredReps(entry.picture.tree).includes(rep) ? repPicture(entry.picture, rep, line => io.debug(line)) : entry.picture
+  const svg = shown?.drawing.svg ?? ''
   if (svg === '') return fail('the picture is empty')
   const root = (await io.root())?.replace(/\/+$/, '')
   if (!root) return fail('this session has no project root')

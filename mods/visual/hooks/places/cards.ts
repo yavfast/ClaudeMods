@@ -3,11 +3,14 @@
 // card shows by stage (CardState), and the card's side of a call and of the turn's end (settleShow,
 // endTurn). The elements are drawn by card.tsx; register.tsx only binds the port (rule STRUCT-02).
 
-import { CARD_ERROR_LINES, CARD_MEMORY, MAX_TITLE, VOCAB_VERSION } from '../constants'
+import { CARD_ERROR_LINES, CARD_MEMORY, DRAW_WIDTH, MAX_TITLE, VOCAB_VERSION, type ViewKind } from '../constants'
+import { draw, type Drawing } from '../draw/draw'
+import { THEME } from '../draw/theme'
+import { offeredViews, withRep } from '../draw/views'
 import { cutText, type VisError } from '../errors'
 import { defaultView, id8, isObj, type Stage, type Target, type View, type VisRecord } from '../model'
 import { parse } from '../notation/parse'
-import { validate } from '../notation/validate'
+import { validate, type TreeNode } from '../notation/validate'
 import { VOCAB_V1 } from '../notation/vocab'
 import { problemLine, refusalLine, refusalPrefix } from '../result'
 import { checkShowInput, cleanTitle, drawPicture, fatalOf, NO_RECORD_CODES, type ShowOutcome, tooLarge, type ToolContext } from '../show'
@@ -104,7 +107,7 @@ export async function loadCard(ctx: ToolContext, id: string, input: unknown, int
   let picture: CardPicture | null = null
   if (validated.tree) {
     const pictured = await drawPicture(ctx, folder, id, validated.tree, now, { cacheOnly: true })
-    picture = { drawing: pictured.drawing, tree: validated.tree, alt: checked.alt }
+    picture = { drawing: pictured.drawing, tree: validated.tree, alt: checked.alt, converted: pictured.converted }
     problems.push(...pictured.problems)
     const large = tooLarge(pictured.drawing)
     if (large) problems.push(large)
@@ -131,7 +134,7 @@ async function recordPicture(ctx: ToolContext, rec: VisRecord): Promise<CardPict
   if (!tree) return null
   const folder = await ctx.folder()
   const pictured = await drawPicture(ctx, folder, rec.id, tree, ctx.io.now(), { cacheOnly: true })
-  return { drawing: pictured.drawing, tree, alt: rec.alt }
+  return { drawing: pictured.drawing, tree, alt: rec.alt, converted: pictured.converted }
 }
 
 /**
@@ -175,6 +178,10 @@ export type CardState = {
   last: string | null
   /** [SP_VIS_02_12] A card of `target: pane` while written or shown: the title and one line, no picture. */
   onPane: boolean
+  /** [SP_VIS_02_20] The representations a shown picture offers, in order; empty — no list of representations. */
+  views: ViewKind[]
+  /** [SP_VIS_02_20] The representation drawn: `state.rep` when offered, else null (the agent's kinds). */
+  rep: ViewKind | null
 }
 
 /** [SP_VIS_02_12] The card's form of a state: `target: pane` and `shown` — the short card (the pane draws the full body). */
@@ -218,6 +225,8 @@ export function streamState(entry: StreamEntry, interrupted: boolean): CardState
     formWait: !interrupted && (entry.picture?.drawing.controls.length ?? 0) > 0,
     last: null,
     onPane: !interrupted && entry.target === 'pane',
+    views: [],
+    rep: null,
   }
 }
 
@@ -225,18 +234,24 @@ export function streamState(entry: StreamEntry, interrupted: boolean): CardState
  * [SP_VIS_02_12] The state of a card from memory; `interrupted`: the call row says so. `enabled` says
  * whether a control may send now (false while its request waits, §04_03).
  */
-export function recordState(entry: CardEntry, interrupted: boolean, enabled: (control: string) => boolean = () => true): CardState {
+export function recordState(entry: CardEntry, interrupted: boolean, enabled: (control: string) => boolean = () => true, debug?: (line: string) => void): CardState {
   const rec = entry.record
   const title = rec.title === '' ? NO_TITLE : rec.title
   const last = entry.last ?? null
   if (entry.refusal !== undefined) {
     return {
       id: rec.id, title, stage: 'refused', view: rec.state.view, picture: null, source: rec.source,
-      status: [uiFailed(entry.refusal)], controls: [], formWait: false, last, onPane: false,
+      status: [uiFailed(entry.refusal)], controls: [], formWait: false, last, onPane: false, views: [], rep: null,
     }
   }
   const stage: Stage = interrupted ? 'interrupted' : rec.stage
-  const picture = stage === 'failed' ? null : entry.picture
+  const agents = stage === 'failed' ? null : entry.picture
+  // [SP_VIS_02_20] Only a shown picture offers representations; the text alternative and the data view stay the agent's.
+  const views = stage === 'shown' && agents ? offeredReps(agents.tree) : []
+  const asked = rec.state.rep !== null && views.includes(rec.state.rep) ? rec.state.rep : null
+  const picture = agents && asked ? repPicture(agents, asked, debug) : agents
+  // A representation whose drawing failed leaves the agent's picture, and `As drawn` marked.
+  const rep = picture !== agents ? asked : null
   return {
     id: rec.id,
     title,
@@ -249,12 +264,43 @@ export function recordState(entry: CardEntry, interrupted: boolean, enabled: (co
     formWait: false,
     last,
     onPane: false,
+    views,
+    rep,
   }
+}
+
+const OFFERED = new WeakMap<TreeNode, ViewKind[]>()
+const REP_DRAWINGS = new WeakMap<CardPicture, Map<ViewKind, Drawing | null>>()
+
+/** [SP_VIS_02_20] The representations a tree offers, counted once per tree. */
+export function offeredReps(tree: TreeNode): ViewKind[] {
+  let views = OFFERED.get(tree)
+  if (!views) OFFERED.set(tree, (views = offeredViews(tree)))
+  return views
+}
+
+/**
+ * [SP_VIS_02_20] The picture with a representation the tree offers: the tree converted, drawn with the same
+ * converter outcomes, once per picture and kind; its problems go nowhere. A drawing that failed (`draw-failed`)
+ * leaves the agent's picture and one debug line. The tree, the alternative and the data view stay the agent's.
+ */
+export function repPicture(picture: CardPicture, rep: ViewKind, debug?: (line: string) => void): CardPicture {
+  let memo = REP_DRAWINGS.get(picture)
+  if (!memo) REP_DRAWINGS.set(picture, (memo = new Map()))
+  let drawing = memo.get(rep)
+  if (drawing === undefined) {
+    const drawn = draw(withRep(picture.tree, rep), THEME, DRAW_WIDTH, picture.converted)
+    const failed = drawn.problems.find(p => p.code === 'draw-failed')
+    if (failed) debug?.(`visual: representation ${rep} not drawn, the agent's picture stays: ${failed.message}`)
+    drawing = failed ? null : drawn
+    memo.set(rep, drawing)
+  }
+  return drawing ? { ...picture, drawing } : picture
 }
 
 /** [SP_VIS_02_12] A call still running with neither stream nor memory (another agent's call, a reloaded module). */
 export function runningState(id: string): CardState {
-  return { id, title: NO_TITLE, stage: 'writing', view: 'picture', picture: null, source: '', status: [UI_DRAWING], controls: [], formWait: false, last: null, onPane: false }
+  return { id, title: NO_TITLE, stage: 'writing', view: 'picture', picture: null, source: '', status: [UI_DRAWING], controls: [], formWait: false, last: null, onPane: false, views: [], rep: null }
 }
 
 /** [SP_VIS_02_12] The status lines by stage (the table of §02_12). */
@@ -281,6 +327,16 @@ function statusOf(stage: Stage, rec: VisRecord): string[] {
 export function withView(entry: CardEntry, view: View, now: number): CardEntry {
   if (entry.record.state.view === view) return entry
   const record: VisRecord = { ...entry.record, state: { ...entry.record.state, view }, updatedAt: Math.max(entry.record.updatedAt, now) }
+  return { ...entry, record }
+}
+
+/**
+ * [SP_VIS_02_14] A card after a representation was picked (`null` — the agent's kinds): the record's `rep`, the view
+ * back to the picture, `updatedAt` moved on. The caller checks the kind is offered and writes a `saved` record.
+ */
+export function withRepChoice(entry: CardEntry, rep: ViewKind | null, now: number): CardEntry {
+  if (entry.record.state.rep === rep && entry.record.state.view === 'picture') return entry
+  const record: VisRecord = { ...entry.record, state: { ...entry.record.state, rep, view: 'picture' }, updatedAt: Math.max(entry.record.updatedAt, now) }
   return { ...entry, record }
 }
 
@@ -339,7 +395,7 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
   const id = props.tool_use_id
   const enabled = (control: string): boolean => !mem.pending.has(pendingKey(id, control))
   const entry = mem.cards.get(id)
-  if (entry) return asCard(recordState(entry, props.isInterrupted, enabled), entry.record.target)
+  if (entry) return asCard(recordState(entry, props.isInterrupted, enabled, io.debug), entry.record.target)
   const stream = mem.streams.get(id)
   if (stream) return streamState(stream, props.isInterrupted)
   const refusal = refusalOf(props.output)
@@ -356,7 +412,7 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
     // the schema puts `title` first, so it is whole by then, while an input still written lacks `source`.
     const ctx = io.context(signal)
     const filed = await mem.cards.load(id, async () => fileCard(ctx, await ctx.folder(), id))
-    if (filed) return asCard(recordState(filed, false, enabled), filed.record.target)
+    if (filed) return asCard(recordState(filed, false, enabled, io.debug), filed.record.target)
     const input = isObj(props.input) ? props.input : {}
     const checked = typeof input.source === 'string' && input.source !== '' ? checkShowInput(input) : null
     if (checked && 'refusal' in checked) {
@@ -368,7 +424,7 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
     return runningState(id)
   }
   const loaded = await mem.cards.load(id, () => loadCard(io.context(signal), id, props.input, props.isInterrupted))
-  return loaded ? asCard(recordState(loaded, props.isInterrupted, enabled), loaded.record.target) : runningState(id)
+  return loaded ? asCard(recordState(loaded, props.isInterrupted, enabled, io.debug), loaded.record.target) : runningState(id)
 }
 
 /**
@@ -380,7 +436,7 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
 export function settleShow(io: PlacesIO, mem: PlacesMemory, id: string, input: unknown, out: ShowOutcome, aborted: boolean): void {
   const view = mem.streams.get(id)?.view
   if (out.record) {
-    const picture = out.drawing && out.tree ? { drawing: out.drawing, tree: out.tree, alt: out.record.alt } : null
+    const picture = out.drawing && out.tree ? { drawing: out.drawing, tree: out.tree, alt: out.record.alt, converted: out.converted } : null
     let entry: CardEntry = { record: out.record, picture, saved: !aborted }
     if (view !== undefined && view !== entry.record.state.view) {
       entry = withView(entry, view, io.now())

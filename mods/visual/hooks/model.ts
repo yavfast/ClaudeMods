@@ -3,7 +3,7 @@
 // them counts as missing). A record never holds a drawing: the drawing comes again from `source` and
 // `vocab` (§05_02).
 
-import { GALLERY_MAX, MAX_ALT, MAX_SOURCE_CHARS, MAX_TITLE } from './constants'
+import { GALLERY_MAX, MAX_ALT, MAX_SOURCE_CHARS, MAX_TITLE, viewKindOf, type ViewKind } from './constants'
 import type { VisError } from './errors'
 
 /** [SP_VIS_04_01] The stage of a visualization. */
@@ -21,6 +21,11 @@ export type ViewState = {
   sent: Record<string, number>
   /** `NodeBox.key` of the node picked on the page. */
   node: string | null
+  /**
+   * [SP_VIS_01_01] The representation the person picked (C_VIS_DEC_16); null — the agent's kinds. A record without
+   * it, or with a value that is no kind, reads as null; one the visualization does not offer draws as null (§02_20).
+   */
+  rep: ViewKind | null
 }
 
 /** [SP_VIS_01_01] [SP_VIS_02_01] Where `show` put a visualization: the card in the chat, or the pane. */
@@ -50,7 +55,7 @@ export type GalleryIndex = { order: string[]; selected: string | null }
 
 /** [SP_VIS_01_01] The view of a new record. */
 export function defaultView(): ViewState {
-  return { view: 'picture', values: {}, sent: {}, node: null }
+  return { view: 'picture', values: {}, sent: {}, node: null, rep: null }
 }
 
 /** [SP_VIS_01_03] The gallery of a session that has none yet. */
@@ -125,7 +130,9 @@ export function asRecord(value: unknown): VisRecord | null {
     && isView(v.state) && isText(v.vocab)
     && isCount(v.createdAt) && isCount(v.updatedAt) && v.updatedAt >= v.createdAt
     && (v.target === undefined || v.target === 'chat' || v.target === 'pane')
-  return ok ? ({ ...v, target: v.target ?? 'chat' } as VisRecord) : null
+  if (!ok) return null
+  const state = v.state as Record<string, unknown>
+  return { ...v, target: v.target ?? 'chat', state: { ...state, rep: viewKindOf(state.rep) } } as VisRecord
 }
 
 /** [SP_VIS_01_04] The gallery as read from `gallery.json`, or null when a field fails its check. */

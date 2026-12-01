@@ -12,6 +12,7 @@ import {
   MAX_EXPANDED_VALUES,
 } from '../constants'
 import { clip, isFatal, type VisError } from '../errors'
+import { ganttData } from './time'
 import type { NotationMode } from './lex'
 import { LAYOUT_SYNTAX_HINT, pathText, TEMPLATE_CALL, type Expr, type PathExpr, type Program, type Statement } from './parse'
 import {
@@ -679,6 +680,8 @@ function ownChecks(ctx: Ctx, node: TreeNode, spec: ComponentSpec): TreeNode {
     case 'PieChart':
       if (listOf(node.args.values).length === 0) warn(ctx, 'empty', node, spec, '/values', 'PieChart has no values')
       return node
+    case 'Gantt':
+      return ganttChecks(ctx, node, spec)
     case 'Form':
       return formChecks(ctx, node, spec)
     default:
@@ -839,7 +842,7 @@ function sequenceChecks(ctx: Ctx, seq: TreeNode, spec: ComponentSpec): TreeNode 
 const OVER_BUDGET_HINT = 'split it into an overview and a detail: two show calls, or a Card with two diagrams'
 
 /** [SP_VIS_02_05] A count of one element, for `this Flow has 1 node`. */
-const ONE: Readonly<Record<BudgetCount, string>> = { nodes: 'node', edges: 'edge', participants: 'participant' }
+const ONE: Readonly<Record<BudgetCount, string>> = { nodes: 'node', edges: 'edge', participants: 'participant', rows: 'row' }
 
 /** [SP_VIS_02_05] [SP_SESS_02_12] The budget of one component as counted: whether a rule is past, the limits and the counts in budget order. */
 export type BudgetCounts = { over: boolean; limits: string[]; counts: string[] }
@@ -954,6 +957,30 @@ function seriesChecks(ctx: Ctx, chart: TreeNode, spec: ComponentSpec): TreeNode 
     return { ...s, args: { ...s.args, values } }
   })
   return { ...chart, args: { ...chart.args, series: kept } }
+}
+
+/**
+ * [SP_VIS_02_05] Gantt (C_VIS_DEC_15): no rows is `empty`; past MAX_CHART_POINTS rows the first ones in description
+ * order stay (`limit-exceeded`); a row that gives no bar keeps its place and name with an error `bad-interval`
+ * (`ganttData`: the one reading of the rows the drawing shares).
+ */
+function ganttChecks(ctx: Ctx, gantt: TreeNode, spec: ComponentSpec): TreeNode {
+  const raw = listOf(gantt.args.rows)
+  if (raw.length === 0) warn(ctx, 'empty', gantt, spec, '/rows', 'Gantt has no rows')
+  const at = indexesOf(ctx, raw)
+  let node = gantt
+  let rows = raw
+  if (raw.length > MAX_CHART_POINTS) {
+    warn(ctx, 'limit-exceeded', gantt, spec, '/rows', `Gantt has ${raw.length} rows; the first ${MAX_CHART_POINTS} are drawn`)
+    rows = raw.slice(0, MAX_CHART_POINTS)
+    node = { ...gantt, args: { ...gantt.args, rows } }
+  }
+  ganttData(rows).rows.forEach((row, k) => {
+    if (row?.problem == null) return
+    report(ctx, originOf(ctx, gantt), validatorError('bad-interval', 'error', gantt.statement, spec.name, `/rows/${at[k]}`,
+      `row ${at[k]} of Gantt has no bar: ${row.problem}`, signatureOf(spec)))
+  })
+  return node
 }
 
 /** Form: a Field or Select named again in the same form is removed (`duplicate-field`). */

@@ -61,7 +61,7 @@ test('the page: /visual page starts the server with the mod constants, READY put
   // [SP_VIS_01_12] The fields exactly.
   expect([Object.keys(snap).sort(), Object.keys(snap.gallery[0]).sort(), Object.keys(snap.vis).sort()]).toEqual([
     ['gallery', 'selected', 'seq', 'status', 'vis'], ['at', 'id', 'id8', 'title'],
-    ['alt', 'controls', 'data', 'id', 'node', 'nodes', 'source', 'status', 'svg', 'title', 'view'],
+    ['alt', 'controls', 'data', 'id', 'node', 'nodes', 'rep', 'source', 'status', 'svg', 'title', 'view', 'views'],
   ])
   expect([snap.selected, snap.gallery.map((g: Json) => g.id), snap.vis.id, snap.vis.title, snap.vis.view, snap.vis.svg.startsWith('<svg'), snap.vis.source, snap.vis.status])
     .toEqual([A, [B, A], A, 'First', 'picture', true, 'root = Text("a")', null])
@@ -128,6 +128,10 @@ test('page events of the first version; the session check starts a wanted page a
   expect(pageAction('{"type":"select","id":"toolu_A"}', order)).toEqual({ kind: 'select', id: 'toolu_A' })
   expect(pageAction('{"type":"view","id":"toolu_A","view":"data"}', order)).toEqual({ kind: 'view', id: 'toolu_A', view: 'data' })
   expect(pageAction('{"type":"save","id":"toolu_A"}', order)).toEqual({ kind: 'save', id: 'toolu_A' })
+  // [SP_VIS_01_13] C_VIS_DEC_16: a representation or null; whether it is offered, the action checks.
+  expect(pageAction('{"type":"rep","id":"toolu_A","rep":"bar"}', order)).toEqual({ kind: 'rep', id: 'toolu_A', rep: 'bar' })
+  expect(pageAction('{"type":"rep","id":"toolu_A","rep":null}', order)).toEqual({ kind: 'rep', id: 'toolu_A', rep: null })
+  expect(pageAction('{"type":"rep","id":"toolu_A","rep":"gantt"}', order)).toEqual({ skip: 'rep with a wrong field' })
   const skipped = [
     ['nope', 'the body is no JSON'],
     ['{"type":"view","id":"toolu_A","view":"svg"}', 'view with a wrong field'],

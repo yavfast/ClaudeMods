@@ -5,7 +5,7 @@
 
 import { DRAW_WIDTH, MAX_SOURCE_CHARS, MAX_TITLE, REDRAW_MIN_MS, VOCAB_VERSION } from './constants'
 import { diagramsOf } from './converters'
-import { draw, type Drawing } from './draw/draw'
+import { draw, type Converted, type Drawing } from './draw/draw'
 import { diagramKey } from './draw/ready'
 import { THEME } from './draw/theme'
 import { cutText } from './errors'
@@ -20,8 +20,11 @@ import { cleanTitle } from './show'
 /** The tool name a `tool` chunk of `show` carries. */
 export const SHOW_NAME = 'mcp__visual__show'
 
-/** [SP_VIS_02_12] A picture of a card: the drawing, the tree it came from, the agent's `alt`. */
-export type CardPicture = { drawing: Drawing; tree: TreeNode; alt: string | null }
+/**
+ * [SP_VIS_02_12] A picture of a card: the drawing, the tree it came from, the agent's `alt`, and `converted` — what the
+ * converters gave each `Diagram` of the drawing, so a representation draws them the same (§02_20).
+ */
+export type CardPicture = { drawing: Drawing; tree: TreeNode; alt: string | null; converted: Converted }
 
 /** The chunk fields a stream reads (TurnStepChunk of the host, structurally). */
 export type StepChunk = { readonly kind: string; readonly index?: number; readonly id?: string; readonly name?: string; readonly json?: string }
@@ -140,7 +143,7 @@ export function streamPicture(notation: NotationStream, alt: string | null): Car
   const tree = validate(notation.program(), VOCAB_V1, { streaming: true }).tree
   if (!tree) return null
   const converted = new Map(diagramsOf(tree).map(d => [diagramKey(d.format, d.source), { reason: STREAM_DIAGRAM_REASON }] as const))
-  return { drawing: draw(tree, THEME, DRAW_WIDTH, converted), tree, alt }
+  return { drawing: draw(tree, THEME, DRAW_WIDTH, converted), tree, alt, converted }
 }
 
 /** [SP_VIS_02_18] The picture of a partial description (an `interrupted` record read back). */

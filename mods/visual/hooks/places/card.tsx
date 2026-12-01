@@ -9,12 +9,13 @@ import type {
   BoxProps, ButtonProps, CodeProps, ElementConstructor, InputProps, MarkdownProps, RenderElement, SelectProps, SvgProps, TextProps,
 } from 'claude-code'
 import { textAlternative, alternative } from '../draw/alt'
+import { viewKindOf } from '../constants'
 import type { View } from '../model'
 import type { Action } from './actions'
 import type { CardState } from './cards'
 import { type ControlView, fieldKey, type Place } from './forms'
 import { pictureSlot } from './surface'
-import { ACTION_LABELS, type ActionRole, TERMINAL_LABELS, UI_FORM_TERMINAL, UI_FORM_WAIT, UI_NOT_CHOSEN, UI_ON_PANE, viewLabel } from './texts'
+import { ACTION_LABELS, type ActionRole, REP_DRAWN, REP_DRAWN_VALUE, REP_LABELS, TERMINAL_LABELS, UI_FORM_TERMINAL, UI_FORM_WAIT, UI_NOT_CHOSEN, UI_ON_PANE, UI_REP_LABEL, viewLabel } from './texts'
 
 /** [SP_VIS_02_11] The elements a card draws with; `Svg` only where the surface draws it. */
 export type CardKit = {
@@ -56,6 +57,7 @@ export function visBody(kit: CardKit, state: CardState, on: CardHandlers): Rende
     titleRow(kit, state, key),
     viewBody(kit, state, key),
     ...controlsBody(kit, state, on, key),
+    repsRow(kit, state, on, key),
     <Box key={key('actions')} flexDirection="row" flexWrap="wrap" gap={1}>
       {VIEWS.map(view => (
         <Button key={key(`view-${view}`)} label={viewLabel(view, state.view)} variant={view === state.view ? 'primary' : 'secondary'}
@@ -70,6 +72,20 @@ export function visBody(kit: CardKit, state: CardState, on: CardHandlers): Rende
     state.last === null ? null : <Box key={key('last')}><Text>{state.last}</Text></Box>,
   ]
   return body.filter((el): el is RenderElement => el !== null)
+}
+
+/**
+ * [SP_VIS_02_12] The list of representations (§02_20): a drop-down of `As drawn` and the offered kinds, the drawn one
+ * chosen; none without representations, and none in the terminal (no picture there; the text alternative is the agent's).
+ */
+function repsRow(kit: CardKit, state: CardState, on: CardHandlers, key: (role: string) => string): RenderElement | null {
+  const { Select } = kit
+  if (kit.terminal || state.views.length === 0) return null
+  const options = [{ value: REP_DRAWN_VALUE, label: REP_DRAWN }, ...state.views.map(rep => ({ value: rep, label: REP_LABELS[rep] }))]
+  return (
+    <Select key={key('reps')} label={UI_REP_LABEL} options={options} value={state.rep ?? REP_DRAWN_VALUE}
+      onSelect={value => on.act({ kind: 'rep', id: state.id, rep: viewKindOf(value) })} />
+  )
 }
 
 /** [SP_VIS_02_12] The title row; none in the terminal, where the host's call row carries the title. */

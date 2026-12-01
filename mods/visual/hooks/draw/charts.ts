@@ -1,8 +1,9 @@
-// [SP_VIS_02_08] Charts: the shared scale, axes and legend, BarChart, LineChart, PieChart. The shared
+// [SP_VIS_02_08] Charts: the shared scale, axes and legend, BarChart, LineChart, PieChart, Gantt. The shared
 // readings of the data (series against labels, slices) live here, so the text alternative shows what is
 // drawn; the drawers report their problems, the alternative stays silent.
 
 import { MAX_PIE_SLICES } from '../constants'
+import { durationText, ganttData, type GanttData } from '../notation/time'
 import type { TreeNode } from '../notation/validate'
 import { noticeBlock } from './blocks'
 import type { Block, DrawCtx, Drawer } from './draw'
@@ -75,9 +76,9 @@ export type Scale = { lo: number; hi: number; step: number; ticks: number[] }
  * has no round step: its ends and their middle are the scale. Always returns: the inputs are finite
  * (`chartOf`), the tries bounded.
  */
-export function niceScale(min: number, max: number): Scale {
-  const lo0 = Math.min(0, min)
-  let hi0 = Math.max(0, max)
+export function niceScale(min: number, max: number, withZero: boolean = true): Scale {
+  const lo0 = withZero ? Math.min(0, min) : min
+  let hi0 = withZero ? Math.max(0, max) : max
   if (hi0 === lo0) hi0 = lo0 + 1
   const range = hi0 - lo0
   if (Number.isFinite(range)) {
@@ -346,9 +347,133 @@ const drawPieChart: Drawer = (node, width, ctx) => {
   return { w: width, h: PLOT_HEIGHT, svg }
 }
 
+const GANTT_ROW = 28
+const GANTT_BAR = 16
+const GANTT_GAP = 6
+/** [SP_VIS_02_08] Steps of a time axis in seconds: minutes, hours, days. Past the last, a multiple of it. */
+const TIME_STEPS: readonly number[] = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800, 1209600]
+const DAY = 86400
+
+/**
+ * [SP_VIS_02_08] The axis of a Gantt: for numbers the shared rule from the least start to the greatest end (0 not
+ * forced; where 12 significant digits cannot tell the ends apart — large offsets of a small span — the ends and their
+ * middle); for time the smallest step of TIME_STEPS (past 14 days, the least multiple of it) giving at most 6
+ * divisions, from the least start rounded down to the step (counted from 00:00) to the greatest end rounded up.
+ */
+export function ganttScale(data: GanttData): Scale | null {
+  const bars = data.rows.flatMap(row => (row?.bar ? [row.bar] : []))
+  if (bars.length === 0) return null
+  const min = Math.min(...bars.map(b => b.start.at))
+  const max = Math.max(...bars.map(b => b.end.at))
+  if (data.kind === 'number') {
+    const sc = niceScale(min, max, false)
+    if (sc.ticks.every((tick, i) => i === 0 || tick > sc.ticks[i - 1]!)) return sc
+    const hi = max > min ? max : min + 1
+    return { lo: min, hi, step: hi / 2 - min / 2, ticks: [min, min / 2 + hi / 2, hi] }
+  }
+  const divisions = (s: number): number => Math.ceil(max / s - 1e-9) - Math.floor(min / s + 1e-9)
+  const last = TIME_STEPS[TIME_STEPS.length - 1]!
+  let step = TIME_STEPS.find(s => divisions(s) <= 6)
+  if (step === undefined) {
+    let k = Math.max(1, Math.ceil((max - min) / (6 * last)))
+    while (divisions(k * last) > 6) k++
+    step = k * last
+  }
+  const lo = Math.floor(min / step + 1e-9) * step
+  const hi = Math.max(lo + step, Math.ceil(max / step - 1e-9) * step)
+  const n = Math.round((hi - lo) / step)
+  return { lo, hi, step, ticks: Array.from({ length: n + 1 }, (_, i) => lo + i * step) }
+}
+
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : String(n)
+}
+
+/**
+ * [SP_VIS_02_08] A tick of a time axis. Under a day's step: `HH:MM`, a datetime's midnight `MM-DD` (the day changes
+ * there), a clock's end of the day `24:00`. A day or more: `MM-DD`, or `YYYY-MM-DD` when the axis spans two years.
+ */
+export function timeTick(at: number, sc: Scale, kind: 'clock' | 'datetime'): string {
+  if (kind === 'clock') return at >= DAY ? '24:00' : `${pad2(Math.floor(at / 3600))}:${pad2(Math.floor((at % 3600) / 60))}`
+  const d = new Date(at * 1000)
+  const day = `${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`
+  if (sc.step < DAY) return at % DAY === 0 ? day : `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`
+  return new Date(sc.lo * 1000).getUTCFullYear() === new Date(sc.hi * 1000).getUTCFullYear() ? day : dateText(at)
+}
+
+/** The date `YYYY-MM-DD` of a datetime in seconds. */
+function dateText(at: number): string {
+  const d = new Date(at * 1000)
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`
+}
+
+/**
+ * [SP_VIS_02_08] Gantt (C_VIS_DEC_15): rows top down in description order, 28 high; the names on the left (the longest
+ * + 12, at most W/3, a longer one cut with `…`), the bars on the right to the edge − 24, under a time axis whose tick
+ * lines cross every row. A bar is 16 high in the first colour of the palette; a zero duration is a mark 2 wide. The
+ * duration labels the bar on its right, else on its left, else inside it, else nowhere. A row without a bar shows its name muted. No
+ * bar out of written rows — the `empty` frame (an empty list is the validator's).
+ */
+const drawGantt: Drawer = (node, width, ctx) => {
+  const t = ctx.theme
+  const data = ganttData(listOf(node.args.rows))
+  const sc = ganttScale(data)
+  if (!sc || data.kind === null) {
+    if (listOf(node.args.rows).length > 0) ctx.report(node, 'empty', 'warning', '/rows', 'Gantt has no row with a bar to draw')
+    return noticeBlock('empty', width, t)
+  }
+  const kind = data.kind
+  const unit = optText(node.args.unit)
+  const names = data.rows.map(row => row?.name ?? '')
+  const labelW = Math.min(width / 3, Math.max(0, ...names.map(name => textWidth(name, SMALL))) + 12)
+  const x0 = labelW
+  const areaW = Math.max(1, width - x0 - AXIS_RIGHT)
+  let svg = ''
+  let y = 0
+  if (kind === 'number' && unit) {
+    svg += textLines(x0, y, [ellipsize(unit, areaW, SMALL)], { size: SMALL, fill: t.muted })
+    y += lineHeight(SMALL) + 4
+  }
+  const ticks = sc.ticks.map(tick => (kind === 'number' ? tickText(tick, sc.step) : timeTick(tick, sc, kind)))
+  if (kind === 'datetime' && sc.step < DAY) {
+    svg += textLines(x0, y, [dateText(sc.lo)], { size: SMALL, fill: t.muted })
+    y += lineHeight(SMALL) + 2
+  }
+  // Halves keep the difference finite for numbers near the double range.
+  const xOf = (v: number): number => x0 + ((v / 2 - sc.lo / 2) / (sc.hi / 2 - sc.lo / 2)) * areaW
+  sc.ticks.forEach((tick, i) => {
+    svg += textLines(xOf(tick), y, [ticks[i]!], { size: SMALL, fill: t.muted, anchor: 'middle' })
+  })
+  y += lineHeight(SMALL) + 4
+  const top = y
+  const bottom = top + data.rows.length * GANTT_ROW
+  for (const tick of sc.ticks) svg += el('line', { x1: xOf(tick), y1: top - 2, x2: xOf(tick), y2: bottom, stroke: t.border })
+  const color = paletteColor(t, 0)
+  data.rows.forEach((row, i) => {
+    if (row === null) return
+    const ry = top + i * GANTT_ROW
+    const name = ellipsize(row.name, labelW - 12, SMALL)
+    svg += textLines(0, ry + (GANTT_ROW - lineHeight(SMALL)) / 2, [name], { size: SMALL, fill: row.bar ? t.text : t.muted })
+    if (!row.bar) return
+    const bx = xOf(row.bar.start.at)
+    const bw = Math.max(2, xOf(row.bar.end.at) - bx)
+    const by = ry + (GANTT_ROW - GANTT_BAR) / 2
+    svg += el('rect', { x: bx, y: by, width: bw, height: GANTT_BAR, rx: bw > 6 ? 3 : 0, fill: color })
+    const label = durationText(row.bar, kind === 'number' ? unit : null)
+    const lw = textWidth(label, SMALL)
+    const ly = ry + (GANTT_ROW - lineHeight(SMALL)) / 2
+    if (bx + bw + GANTT_GAP + lw <= x0 + areaW) svg += textLines(bx + bw + GANTT_GAP, ly, [label], { size: SMALL, fill: t.muted })
+    // A row holds one bar: left of it is free down to the names (live run of phase 15: the last rows lost their labels).
+    else if (bx - GANTT_GAP - lw >= x0) svg += textLines(bx - GANTT_GAP, ly, [label], { size: SMALL, fill: t.muted, anchor: 'end' })
+    else if (lw + 2 * GANTT_GAP <= bw) svg += textLines(bx + bw - GANTT_GAP, ly, [label], { size: SMALL, fill: t.background, anchor: 'end' })
+  })
+  return { w: Math.max(width, x0 + areaW + AXIS_RIGHT), h: bottom + 4, svg }
+}
+
 /** Drawers of the charts. */
 export const CHART_DRAWERS: Readonly<Record<string, Drawer>> = {
   BarChart: drawBarChart,
   LineChart: drawLineChart,
   PieChart: drawPieChart,
+  Gantt: drawGantt,
 }

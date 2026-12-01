@@ -1,6 +1,7 @@
 // [SP_VIS_02_12] The texts of the interface (English, as the service lines of the context-editor mod):
 // one home for every line and label the card, the pane and the command `/visual` show (rule STRUCT-01).
 
+import type { ViewKind } from '../constants'
 import type { View } from '../model'
 import { counted } from '../result'
 
@@ -73,6 +74,15 @@ export const VIEW_LABELS = { picture: 'Picture', source: 'Source', data: 'Data' 
 export function viewLabel(view: View, current: View): string {
   return view === current ? `• ${VIEW_LABELS[view]}` : VIEW_LABELS[view]
 }
+
+/**
+ * [SP_VIS_02_12] The list of representations (§02_20): its label, and its options — `As drawn` (value `drawn`, the
+ * agent's kinds), then the kinds. A drop-down, not a row of buttons: the developer's word on the live run of phase 15.
+ */
+export const UI_REP_LABEL = 'Show as'
+export const REP_DRAWN = 'As drawn'
+export const REP_DRAWN_VALUE = 'drawn'
+export const REP_LABELS: Readonly<Record<ViewKind, string>> = { bar: 'Bars', line: 'Line', pie: 'Pie', table: 'Table' }
 
 /** [SP_VIS_02_12] [SP_VIS_02_14] The actions after the views: key role → label. */
 export const ACTION_LABELS = { 'to-pane': 'To pane', 'open-page': 'Open interactively', save: 'Save', ask: 'Ask about it' } as const

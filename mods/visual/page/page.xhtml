@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <!-- [SP_VIS_02_15] The page of the visual mod, first version (the developer's decision of 2026-11-29):
      the gallery, the views, the picture, Save and the status line. The snapshot comes over SSE (§01_12);
-     the events go back by POST /event (§01_13: select, view, save). No outside resources.
+     the events go back by POST /event (§01_13: select, view, rep, save). No outside resources.
      [SP_SESS_02_16] With the session view's snapshot (SSE `session`, page/session.json) the page has two views,
      «Session» and «Visuals», and a chrome above them: the view switch, the mode, the level, the connection. The
      session view lives in its own <style> and <script> blocks; with no session snapshot the page is as before. -->
@@ -33,6 +33,9 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-b
 header h2 { font-size: 16px; margin: 0 12px 0 0; }
 .tab, #save { border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 4px; padding: 3px 10px; cursor: pointer; font: inherit; }
 .tab.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+#reps { display: block; margin: 6px 0; }
+#reps[hidden] { display: none; }
+#reps select { border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 4px; padding: 2px 6px; font: inherit; margin-left: 6px; }
 #picture { background: #ffffff; border: 1px solid var(--line); border-radius: 6px; padding: 8px; overflow: auto; }
 #picture img { max-width: 100%; height: auto; display: block; }
 pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px; margin: 0; font: 12.5px/1.45 ui-monospace, "Cascadia Code", Menlo, monospace; }
@@ -117,6 +120,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
         <button class="tab" type="button" data-view="data">Data</button>
         <button id="save" type="button">Save</button>
       </header>
+      <label id="reps" hidden="hidden">Show as<select id="rep"></select></label>
       <div id="body"></div>
       <div id="status"></div>
     </div>
@@ -697,6 +701,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   var current = null;
   function $(id) { return document.getElementById(id); }
   function el(tag, text) { var e = document.createElementNS('http://www.w3.org/1999/xhtml', tag); if (text !== undefined) e.textContent = text; return e; }
+  var REP_LABELS = { bar: 'Bars', line: 'Line', pie: 'Pie', table: 'Table' };
   function send(event) {
     fetch('/event?t=' + encodeURIComponent(T), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) })
       .catch(function () { $('band').className = 'on'; });
@@ -730,6 +735,16 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
       tab.className = tab.getAttribute('data-view') === current.view ? 'tab on' : 'tab';
     });
+    // [SP_VIS_02_15] The list of representations (§02_20): «As drawn» and the offered kinds, the drawn one chosen.
+    var kinds = current.views || [], list = $('rep');
+    $('reps').hidden = kinds.length === 0;
+    list.textContent = '';
+    ['drawn'].concat(kinds).forEach(function (rep) {
+      var o = el('option', rep === 'drawn' ? 'As drawn' : REP_LABELS[rep] || rep);
+      o.value = rep;
+      list.appendChild(o);
+    });
+    list.value = current.rep || 'drawn';
     var body = $('body');
     body.textContent = '';
     if (current.view === 'source') body.appendChild(el('pre', current.source));
@@ -751,6 +766,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     });
   });
   $('save').addEventListener('click', function () { if (current) send({ type: 'save', id: current.id }); });
+  $('rep').addEventListener('change', function () {
+    var v = $('rep').value;
+    if (current) send({ type: 'rep', id: current.id, rep: v === 'drawn' ? null : v });
+  });
   function online(on) { document.dispatchEvent(new CustomEvent('sv-online', { detail: on })); }
   function connect() {
     var es = new EventSource('/events?t=' + encodeURIComponent(T));

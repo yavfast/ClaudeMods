@@ -129,3 +129,34 @@ test('a drawing over SVG_HOST_LIMIT shows the text alternative and UI_TOO_LARGE;
   expect(svg.props.width).toBeGreaterThan(720)
   expect(box?.props.width).toBe(Math.ceil(svg.props.width / CELL_PX))
 })
+
+test('the list of representations: a drop-down of As drawn and the offered kinds, the drawn one chosen; a choice redraws the picture; none in the terminal, none without views [SP_VIS_02_12] [SP_VIS_02_20]', async $ => {
+  const CHART = 'root = BarChart(["a", "b"], [Series("x", [1, 2])], null, ["line", "table"])'
+  const sourceOf = async (ui: { find(q: { key: string }): Promise<{ children: unknown[] } | undefined> }, id: string): Promise<unknown> =>
+    ((await ui.find({ key: `${id}-picture` }))?.children[0] as { props: Record<string, unknown> } | undefined)?.props.source
+  for (const surface of SURFACES) {
+    const id = `toolu_reps_${surface}`
+    const ui = await $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: id, props: row(id, { title: 'Bars', source: CHART }) })
+    if (surface === 'terminal') {
+      expect(await ui.find({ key: `${id}-reps` })).toBeUndefined()
+      await ui.unmount()
+      continue
+    }
+    const list = async (): Promise<{ type: string; props: Record<string, unknown> } | undefined> => ui.find({ key: `${id}-reps` })
+    const first = await list()
+    expect([first?.type, first?.props.label, first?.props.value, first?.props.options]).toEqual(['Select', 'Show as', 'drawn', [
+      { value: 'drawn', label: 'As drawn' }, { value: 'line', label: 'Line' }, { value: 'table', label: 'Table' },
+    ]])
+    const agents = await sourceOf(ui, id)
+    await ui.select({ key: `${id}-reps`, value: 'line' })
+    expect((await list())?.props.value).toBe('line')
+    expect(await sourceOf(ui, id)).not.toBe(agents)
+    await ui.select({ key: `${id}-reps`, value: 'drawn' })
+    expect(await sourceOf(ui, id)).toBe(agents)
+    await ui.unmount()
+  }
+  const plain = 'toolu_reps_none'
+  const ui = await $.ui.mount({ plugin: 'visual', surface: 'vscode', component: 'ToolUse', requestId: plain, props: row(plain, { title: 'Hello', source: HELLO }) })
+  expect(await ui.find({ key: `${plain}-reps` })).toBeUndefined()
+  await ui.unmount()
+})

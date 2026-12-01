@@ -13,6 +13,7 @@ import { READY_DRAWERS } from './ready'
 import { drawFlow } from './flow'
 import { drawSequence } from './sequence'
 import { drawTree } from './tree'
+import { reportUnfit } from './views'
 import { SESSION_DRAWERS } from './session'
 import type { SessionDraw } from '../session/expand'
 import { MIN_SCALE, scale, svgDocument } from './svg'
@@ -130,7 +131,10 @@ function drawNode(node: TreeNode, width: number, ctx: DrawCtx): Block | null {
   try {
     const drawer = DRAWERS[node.component]
     if (!drawer) throw new Error(`no drawing for ${node.component} yet`)
-    return drawer(node, width, ctx)
+    const block = drawer(node, width, ctx)
+    // [SP_VIS_02_20] A chart's listed representations that its data does not fit.
+    reportUnfit(node, ctx)
+    return block
   } catch (e) {
     const reason = e instanceof Error ? e.message : String(e)
     ctx.report(node, 'draw-failed', 'error', null, `${node.component} could not be drawn: ${reason}`)

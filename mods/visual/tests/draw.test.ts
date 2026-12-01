@@ -3,15 +3,17 @@
 // outside the SVG, ready formats as images from data, the chart scale.
 
 import { expect, test } from 'claude-code/testing'
-import { MAX_TABLE_CELLS } from '../hooks/constants'
+import { MAX_TABLE_CELLS, VIEW_KINDS } from '../hooks/constants'
 import { alternative, textAlternative } from '../hooks/draw/alt'
-import { CHART_DRAWERS, niceScale } from '../hooks/draw/charts'
+import { CHART_DRAWERS, ganttScale, niceScale, timeTick } from '../hooks/draw/charts'
 import { draw, type DrawCtx, type Drawing } from '../hooks/draw/draw'
 import { base64, svgDataUri } from '../hooks/draw/svg'
 import { DARK, darkPairs, IMAGE_BACKING, THEME } from '../hooks/draw/theme'
 import { parse } from '../hooks/notation/parse'
 import { validate, type TreeNode } from '../hooks/notation/validate'
 import { VOCAB_V1 } from '../hooks/notation/vocab'
+import { fitOf, offeredOf, offeredViews, withRep } from '../hooks/draw/views'
+import { ganttData } from '../hooks/notation/time'
 import { PROBE } from './fixtures/probe'
 
 function treeOf(source: string): TreeNode {
@@ -200,4 +202,75 @@ test('the dark palette: one dark pair per light colour; the drawing maps each co
   expect(rules.some(([a, l]) => a === 'fill' && l === THEME.background)).toBe(true)
   // A theme without dark pairs draws no style.
   expect(draw(treeOf(source), { ...THEME, dark: undefined }).svg.includes('<style>')).toBe(false)
+})
+
+test('representations: the fit of each kind, the union a visualization offers, the conversions of §02_20, view-unfit; null or a kind not offered draws the same bytes [SP_VIS_02_20] [SP_VIS_05_01] [SP_VIS_05_02]', () => {
+  // [SP_VIS_02_20] C_VIS_DEC_16: the fit by the data as drawn; the first check that fails gives the reason.
+  const two = treeOf('root = BarChart(["a", "b"], [Series("x", [1, 2]), Series("y", [3, -1])], "ms", ["line", "pie", "table", "line"])')
+  expect(VIEW_KINDS.map(kind => fitOf(two, kind))).toEqual([null, null, 'it needs one series', null])
+  expect(offeredOf(two)).toEqual(['line', 'table'])
+  const d = draw(two)
+  expect(codes(d)).toEqual(['view-unfit/views/1'])
+  expect(d.problems[0]!.message).toBe('pie does not fit this BarChart: it needs one series')
+  expect(fitOf(treeOf('root = BarChart(["a", "b"], [Series("x", [1, -2])])'), 'pie')).toBe('it needs values of 0 or more, one of them above 0')
+  expect(fitOf(treeOf('root = BarChart(["a"], [Series("x", [1])])'), 'line')).toBe('it needs 2 labels or more')
+  expect(fitOf(treeOf('root = BarChart(["a", "b"], [Series("x", [null, null])])'), 'line')).toBe('there is nothing to draw')
+  // The conversions, by the table.
+  expect(withRep(two, 'line')).toEqual({ ...two, component: 'LineChart', args: { labels: ['a', 'b'], series: two.args.series!, unit: 'ms' } })
+  expect(withRep(two, 'table').args).toEqual({ columns: ['', 'x (ms)', 'y (ms)'], rows: [['a', 1, 3], ['b', 2, -1]] })
+  const pie = treeOf('root = PieChart(["a", "b", "c"], [2, 2, 4], ["bar", "table"])')
+  expect(withRep(pie, 'table').args).toEqual({ columns: ['', 'value', 'percent'], rows: [['a', 2, '25%'], ['b', 2, '25%'], ['c', 4, '50%']] })
+  const bars = withRep(pie, 'bar')
+  expect([bars.component, bars.args.labels, (bars.args.series as TreeNode[]).map(s => s.args)]).toEqual(['BarChart', ['a', 'b', 'c'], [{ name: '', values: [2, 2, 4] }]])
+  const gantt = treeOf('root = Gantt([["a", "14:00", "15:30"], ["b", "15:30", "15:40"], ["c", "x", 1]], null, ["bar", "table"])')
+  const durations = withRep(gantt, 'bar')
+  expect([durations.component, durations.args.labels, (durations.args.series as TreeNode[])[0]!.args, durations.args.unit])
+    .toEqual(['BarChart', ['a', 'b', 'c'], { name: 'duration', values: [90, 10, null] }, 'min'])
+  expect(withRep(gantt, 'table').args).toEqual({ columns: ['', 'start', 'end', 'duration'], rows: [['a', '14:00', '15:30', '1 h 30 min'], ['b', '15:30', '15:40', '10 min'], ['c', 'x', '1', '']] })
+  expect((withRep(treeOf('root = Gantt([["a", "2026-12-01", "2026-12-02 12:00"]], null, ["bar"])'), 'bar').args.series as TreeNode[])[0]!.args.values).toEqual([36])
+  expect(withRep(treeOf('root = Gantt([["a", "2026-12-01", "2026-12-05"]], null, ["bar"])'), 'bar').args.unit).toBe('d')
+  // A card of two charts offers the union in the order of first mention; the kind goes to each chart that offers it.
+  const card = treeOf('root = Card("c", [BarChart(["a", "b"], [Series("x", [1, 2])], null, ["table"]), LineChart(["a", "b"], [Series("x", [1, 2])], null, ["bar", "table"])])')
+  expect(offeredViews(card)).toEqual(['table', 'bar'])
+  expect((withRep(card, 'bar').args.children as TreeNode[]).map(c => c.component)).toEqual(['BarChart', 'BarChart'])
+  expect((withRep(card, 'table').args.children as TreeNode[]).map(c => c.component)).toEqual(['Table', 'Table'])
+  // [SP_VIS_05_02] null, or a kind the visualization does not offer: the agent's tree, the same bytes.
+  expect(withRep(two, null)).toBe(two)
+  expect(withRep(two, 'pie')).toBe(two)
+  expect(draw(withRep(two, 'bar')).svg).toBe(d.svg)
+})
+
+test('Gantt draws a bar per row with an interval, the durations as labels, a row without a bar by its name; its alternative is the table of §02_10 [SP_VIS_02_08] [SP_VIS_02_10]', () => {
+  const d = drawn('root = Gantt([["Phase 1", "2026-11-30 14:06", "2026-11-30 15:28"], ["Phase 2", "2026-11-30 15:45", "2026-11-30 16:36"], ["bad", "x", 1]])')
+  expect(codes(d)).toEqual([])
+  expect(d.svg).toContain('1 h 22 min')
+  expect(d.svg).toContain('51 min')
+  // A bar at the right edge keeps its label on its left (live run of phase 15).
+  const edge = drawn('root = Gantt([["a", "13:57", "15:28"], ["last", "23:15", "23:54"]])')
+  expect(edge.svg).toContain('39 min')
+  expect(d.svg).toContain('2026-11-30')
+  expect(d.svg.match(/<rect /g)!.length).toBeGreaterThanOrEqual(2)
+  expect(alternative(treeOf('root = Gantt([["a", 0, 82], ["b", 100, 161]], "min")'))).toBe('|  | start | end | duration |\n| --- | --- | --- | --- |\n| a | 0 | 82 | 82 min |\n| b | 100 | 161 | 61 min |')
+  expect(codes(drawn('root = Gantt([["a", "x", 1]])'))).toEqual(['empty/rows'])
+  expect(alternative(treeOf('root = Gantt([["a", "x", 1]])'))).toBe('Gantt: empty')
+})
+
+test('the axis of a Gantt: steps of time with at most 6 divisions (past 14 days a multiple of it), midnight and the year in the labels, 24:00, large numbers without NaN [SP_VIS_02_08]', () => {
+  const axis = (rows: unknown[][]): { divisions: number; step: number; labels: string[] } => {
+    const data = ganttData(rows as never)
+    const sc = ganttScale(data)!
+    const kind = data.kind!
+    return { divisions: sc.ticks.length - 1, step: sc.step, labels: kind === 'number' ? sc.ticks.map(String) : sc.ticks.map(t => timeTick(t, sc, kind)) }
+  }
+  expect(axis([['a', '10:00', '12:00']])).toEqual({ divisions: 4, step: 1800, labels: ['10:00', '10:30', '11:00', '11:30', '12:00'] })
+  expect(axis([['a', '08:00', '23:30']]).labels.at(-1)).toBe('24:00')
+  expect(axis([['a', '2026-11-29 10:00', '2026-12-01 18:00']])).toEqual({ divisions: 6, step: 43200, labels: ['11-29', '12:00', '11-30', '12:00', '12-01', '12:00', '12-02'] })
+  // Within one year (the axis rounded down to 28 days must not reach back into the year before).
+  const quarter = axis([['a', '2026-04-01', '2026-06-30']])
+  expect([quarter.step, quarter.divisions <= 6, quarter.labels.every(l => /^\d\d-\d\d$/.test(l))]).toEqual([28 * 86400, true, true])
+  const years = axis([['a', '2025-01-01', '2026-12-31']])
+  expect([years.step % (14 * 86400), years.divisions <= 6, years.labels.every(l => /^\d{4}-\d\d-\d\d$/.test(l))]).toEqual([0, true, true])
+  const big = ganttScale(ganttData([['a', 1764600000000, 1764600000003]]))!
+  expect(big.ticks.every((t, i) => i === 0 || t > big.ticks[i - 1]!)).toBe(true)
+  expect(drawn('root = Gantt([["a", 1764600000000, 1764600000003]])').svg).not.toContain('NaN')
 })

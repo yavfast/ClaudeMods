@@ -5,7 +5,7 @@
 // register.tsx. The actions an event leads to come in as `onEvent`, so this module imports only a type
 // from actions.ts (rule STRUCT-02).
 
-import { PAGE_EVENT_MAX_BYTES, PAGE_PING_MS, PAGE_POLL_MS, PAGE_READY_MS } from '../constants'
+import { PAGE_EVENT_MAX_BYTES, PAGE_PING_MS, PAGE_POLL_MS, PAGE_READY_MS, viewKindOf, type ViewKind } from '../constants'
 import { alternative, textAlternative } from '../draw/alt'
 import { id8, isObj } from '../model'
 import type { ToolContext } from '../show'
@@ -80,6 +80,10 @@ export type VisView = {
   nodes: { key: string; id: string; label: string; x: number; y: number; w: number; h: number }[]
   controls: ControlView[]
   view: 'picture' | 'source' | 'data'
+  /** [SP_VIS_02_20] The representations offered; [] — no list of representations. */
+  views: ViewKind[]
+  /** [SP_VIS_02_20] The representation `svg` is drawn with; null — the agent's kinds. */
+  rep: ViewKind | null
   node: string | null
   status: string | null
 }
@@ -429,6 +433,8 @@ export function snapshotOf(pane: PaneState, mem: PlacesMemory, status: PageStatu
     nodes: picture ? picture.drawing.nodes.map(n => ({ ...n })) : [],
     controls: card.controls,
     view: card.view,
+    views: [...card.views],
+    rep: card.rep,
     node: mem.cards.get(card.id)?.record.state.node ?? null,
     status: card.last,
   }
@@ -436,7 +442,7 @@ export function snapshotOf(pane: PaneState, mem: PlacesMemory, status: PageStatu
 }
 
 /**
- * [SP_VIS_01_13] An event of the page as an action: the first version takes `select`, `view` and `save`
+ * [SP_VIS_01_13] An event of the page as an action: the first version takes `select`, `view`, `rep` and `save`
  * (the developer's decision of 2026-11-29); an unknown `type`, an `id` outside the gallery, a field outside
  * the table or a wrong value is skipped with its reason. [SP_SESS_02_18] A type `sess.*` goes whole to the session
  * view part, which checks its form; its `id` names no visualization (the page sends `session`).
@@ -459,6 +465,9 @@ export function pageAction(text: string, order: readonly string[]): Action | { s
       return fields === '' ? { kind: type, id } : { skip: `${type} with fields ${fields}` }
     case 'view':
       return fields === 'view' && VIEWS.has(value.view as string) ? { kind: 'view', id, view: value.view as VisView['view'] } : { skip: 'view with a wrong field' }
+    case 'rep':
+      // [SP_VIS_01_13] A kind or null; whether the visualization offers it, the action checks (§02_14).
+      return fields === 'rep' && (value.rep === null || viewKindOf(value.rep) !== null) ? { kind: 'rep', id, rep: viewKindOf(value.rep) } : { skip: 'rep with a wrong field' }
     default:
       return { skip: `type ${firstLine(type, 40)} is not taken by the page` }
   }

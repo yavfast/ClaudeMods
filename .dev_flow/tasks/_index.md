@@ -29,6 +29,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261201_092633_alt-views](task_20261201_092633_alt-views.md) — `9e215f88` — `done` 2026-12-01 — Діаграма Ганта й альтернативні представлення мода visual: фаза 15 PL_VIS — `Gantt` з інтервалів (бюджет 12), `views` графіків, список «Show as» у картці, на панелі й на сторінці (C_VIS_DEC_15, DEC_16); PL_VIS completed
 - [task_20261201_081015_picture-design](task_20261201_081015_picture-design.md) — `9e215f88` — `done` 2026-12-01 — Навичка вибору малюнка мода visual (`visual:picture-design`), малюнок — сама відповідь, C_VIS_DEC_05 D (малювати щоразу, коли відповідь має візуальну форму); фаза 14 PL_VIS, PL_VIS completed
 - [task_20261125_093011_session-view](task_20261125_093011_session-view.md) — `a8d9cb89`, `353a45a5`, `9e215f88` — `done` 2026-12-01 — Представлення сесії: C_SESS і SP_SESS active, PL_SESS completed (фази 1–11: частина мода `visual` — ведучий, вимір, оповідач, карта, макет, сторінка, запити, діалог; живий прогін у терміналі; VS Code — беклог)
 - [task_20261130_101053_vis-budget](task_20261130_101053_vis-budget.md) — `9e215f88` — `done` 2026-11-30 — Бюджет складності діаграм мода visual: фаза 13 PL_VIS — бюджет у словнику, TOOL_TEXT і перевірці (`over-budget`); живий прогін, числа підтверджено; PL_VIS completed

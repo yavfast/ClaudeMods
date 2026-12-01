@@ -1,7 +1,7 @@
 // [SP_VIS_01_06] VocabularyModel: ComponentSpec, ArgSpec, TypeSpec; [SP_VIS_01_07] Vocabulary v1.
 // The vocabulary is the one source of TOOL_TEXT (§02_06), validation (§02_05), error hints and drawing.
 
-import { MAX_FLOW_EDGES, MAX_FLOW_NODES, VOCAB_VERSION } from '../constants'
+import { MAX_CHART_POINTS, MAX_FLOW_EDGES, MAX_FLOW_NODES, VOCAB_VERSION } from '../constants'
 
 /** [SP_VIS_01_06] Type of an argument. */
 export type TypeSpec =
@@ -41,8 +41,8 @@ export type ArgSpec = {
 /** [SP_VIS_01_06] [SP_SESS_02_16] `session`: a component of the session view, only in the layout. */
 export type ComponentClass = 'layout' | 'data' | 'diagram' | 'chart' | 'ready' | 'control' | 'part' | 'session'
 
-/** [SP_VIS_01_06] What a budget rule counts: nodes or edges of a Flow, participants of a Sequence. */
-export type BudgetCount = 'nodes' | 'edges' | 'participants'
+/** [SP_VIS_01_06] What a budget rule counts: nodes or edges of a Flow, participants of a Sequence, rows of a Gantt. */
+export type BudgetCount = 'nodes' | 'edges' | 'participants' | 'rows'
 
 /**
  * [SP_VIS_01_06] One rule of a complexity budget (C_VIS_DEC_12): advice, never a limit. `maxGrouped`
@@ -55,10 +55,10 @@ export type BudgetRule = {
 }
 
 /** [SP_VIS_01_06] The component each count belongs to. */
-const BUDGET_OWNER: Readonly<Record<BudgetCount, string>> = { nodes: 'Flow', edges: 'Flow', participants: 'Sequence' }
+const BUDGET_OWNER: Readonly<Record<BudgetCount, string>> = { nodes: 'Flow', edges: 'Flow', participants: 'Sequence', rows: 'Gantt' }
 
 /** [SP_VIS_01_06] The element limit of §01_11 a budget stays under, where the list has one. */
-const BUDGET_CEILING: Readonly<Partial<Record<BudgetCount, number>>> = { nodes: MAX_FLOW_NODES, edges: MAX_FLOW_EDGES }
+const BUDGET_CEILING: Readonly<Partial<Record<BudgetCount, number>>> = { nodes: MAX_FLOW_NODES, edges: MAX_FLOW_EDGES, rows: MAX_CHART_POINTS }
 
 /** [SP_VIS_01_06] One component of the vocabulary. */
 export type ComponentSpec = {
@@ -68,7 +68,7 @@ export type ComponentSpec = {
   args: readonly ArgSpec[]
   /** For the agent in TOOL_TEXT: ≤ 90 characters of English, one line. */
   description: string
-  /** Complexity budget, only for the class `diagram`; empty when the component has none. */
+  /** Complexity budget, only for the classes `diagram` and `chart` (of the charts, `Gantt`); empty when the component has none. */
   budget: readonly BudgetRule[]
 }
 
@@ -93,7 +93,8 @@ const COMPONENT_NAME = /^[A-Z][a-zA-Z0-9_]*$/
  * [SP_VIS_01_07] Vocabulary v1. Signature: `?` optional, `= x` default, `slots<T>` a positional list; the
  * description column is TOOL_TEXT word for word. Budget v1: the starting numbers of diagram-design's
  * layout-budget.md (C_VIS_DEC_12), confirmed or changed by the live run of PL_VIS_P13; a change of the
- * numbers keeps VOCAB_VERSION.
+ * numbers keeps VOCAB_VERSION. `Gantt` and the charts' `views` (C_VIS_DEC_15, C_VIS_DEC_16, PL_VIS_P15) are
+ * additions of §03_04: VOCAB_VERSION stays; `Gantt` rows ≤ 12 is the agent's starting number.
  */
 export const V1_ROWS: readonly VocabRow[] = [
   ['Card', 'layout', 'title: string, children: list<block>, note?: string', 'framed block with a title; usual root'],
@@ -114,9 +115,11 @@ export const V1_ROWS: readonly VocabRow[] = [
   ['Msg', 'part', 'from: string, to: string, text: string, kind?: enum(call|reply|note) = call', 'a Sequence message; shorthand ["a","b","text"]'],
   ['Tree', 'diagram', 'root: comp<Item>', 'hierarchy'],
   ['Item', 'part', 'label: string, children?: list<comp<Item>>, tone?: enum(normal|active|done|muted|error) = normal', 'a Tree item'],
-  ['BarChart', 'chart', 'labels: slots<string>, series: list<comp<Series>>, unit?: string', 'bars per label'],
-  ['LineChart', 'chart', 'labels: slots<string>, series: list<comp<Series>>, unit?: string', 'lines over labels'],
-  ['PieChart', 'chart', 'labels: slots<string>, values: slots<number>', 'shares of a whole'],
+  ['BarChart', 'chart', 'labels: slots<string>, series: list<comp<Series>>, unit?: string, views?: list<enum(line|pie|table)>', 'bars per label'],
+  ['LineChart', 'chart', 'labels: slots<string>, series: list<comp<Series>>, unit?: string, views?: list<enum(bar|pie|table)>', 'lines over labels'],
+  ['PieChart', 'chart', 'labels: slots<string>, values: slots<number>, views?: list<enum(bar|line|table)>', 'shares of a whole'],
+  ['Gantt', 'chart', 'rows: list<slots<string | number>>, unit?: string, views?: list<enum(bar|table)>', 'work over time: rows [name, start, end] as numbers in unit or "YYYY-MM-DD HH:MM", "HH:MM"',
+    [{ counts: 'rows', max: 12, maxGrouped: null }]],
   ['Series', 'part', 'name: string, values: slots<number>', 'one data series of a chart'],
   ['Svg', 'ready', 'source: string, alt: string', 'raw SVG, only for a free drawing no other component gives'],
   ['Diagram', 'ready', 'format: enum(mermaid|dot|d2|plantuml), source: string', 'a ready format drawn by an installed program'],
@@ -231,11 +234,17 @@ export function parseType(text: string): TypeSpec {
   throw new Error(`vocabulary: unknown type ${t}`)
 }
 
-/** [SP_VIS_02_06] Signature as TOOL_TEXT and error hints show it: `Name(arg, opt?, en?: a|b)`. */
+/** [SP_VIS_02_20] A chart that takes `views`, the list of its alternative representations (C_VIS_DEC_16). */
+export function takesViews(spec: ComponentSpec): boolean {
+  return spec.args.some(arg => arg.name === 'views')
+}
+
+/** [SP_VIS_02_06] Signature as TOOL_TEXT and error hints show it: `Name(arg, opt?, en?: a|b)`; a `list<enum(…)>` shows its values the same way. */
 export function signatureOf(spec: ComponentSpec): string {
   const args = spec.args.map(arg => {
     const name = arg.required ? arg.name : `${arg.name}?`
-    return arg.type.kind === 'enum' ? `${name}: ${arg.type.values.join('|')}` : name
+    const values = arg.type.kind === 'enum' ? arg.type.values : arg.type.kind === 'list' && arg.type.item.kind === 'enum' ? arg.type.item.values : null
+    return values ? `${name}: ${values.join('|')}` : name
   })
   return `${spec.name}(${args.join(', ')})`
 }
@@ -251,13 +260,13 @@ export function defaultsOf(spec: ComponentSpec): Record<string, Literal> {
 }
 
 /**
- * [SP_VIS_01_06] The invariants of a budget: only the class `diagram`; each count once and of its own
+ * [SP_VIS_01_06] The invariants of a budget: only the classes `diagram` and `chart`; each count once and of its own
  * component; `max` an integer ≥ 1 under the element limit of §01_11 where the list has one;
  * `maxGrouped` only for `nodes`, an integer from 1 to `max`.
  */
 function checkBudget(spec: ComponentSpec): void {
   if (spec.budget.length === 0) return
-  if (spec.class !== 'diagram') throw new Error(`vocabulary: budget of ${spec.name}, which is not a diagram`)
+  if (spec.class !== 'diagram' && spec.class !== 'chart') throw new Error(`vocabulary: budget of ${spec.name}, which is not a diagram or a chart`)
   const seen = new Set<BudgetCount>()
   for (const rule of spec.budget) {
     const at = `vocabulary: budget ${spec.name}.${rule.counts}`
