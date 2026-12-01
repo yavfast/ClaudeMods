@@ -97,6 +97,7 @@
 - **Scope / suggested phase:** Standard — `fix` у репозиторії dev-flow (картка v4); тут — перезасів `phase-start`
 - **Context snapshot:** `phase-start` у ClaudeMods — `failing` (2026-12-01), SeedCheck відповідає `manual`: факти старту фази — вручну. Наступний `/dev-flow audit tools` до v4 почне Seed `amend`, який не виправить 1.1 і закінчиться запобіжником.
 - **Return trigger:** наступна версія картки `phase-start` (v4) у навичці dev-flow → `/dev-flow audit tools` (`reseed v3 → v4`, повна перевірка); тоді `promoted` або залишок відкритих пунктів.
+- **Передано (2026-12-01):** у навичку dev-flow як пункт «Card findings and gaps from the ClaudeMods `phase-start` v3 seed and audit» у § Backlog плану PL_RTE (`docs/round_trip_economy.plan.md`, який володіє картками; тригер — наступна версія картки `phase-start`). Пункт стоїть одразу після власного пункту навички про прогалини засіву v3 і позначає, де вибір реалізації ClaudeMods від нього відрізняється. На дашборді навички додано рядок-позначку (план `done`).
 
 ---
 
