@@ -89,6 +89,8 @@ export const HINT_NAMES = 5
 export const CARD_ERROR_LINES = 5
 /** Pixels per cell the mod turns the width of a drawing wider than DRAW_WIDTH into cells of a `Box` with ([SP_VIS_DEC_13]); below the measured ≈ 7.2 (plugin-hooks 106), so the frame is never narrower than the drawing. */
 export const CELL_PX = 6
+/** Width in cells (`ch` in VS Code) of the `Box` around the list of representations under the button row (§02_12 п. 3): its label and VS Code's field of 16ch basis on one line. */
+export const REPS_CELLS = 25
 /** Cards whose pictures the module keeps in memory (§02_12). */
 export const CARD_MEMORY = 64
 /** Latest `vis:<id8>` in the `ref-unknown` hint. */

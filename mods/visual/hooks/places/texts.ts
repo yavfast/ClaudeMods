@@ -9,8 +9,6 @@ import { counted } from '../result'
 export const UI_DRAWING = 'Drawing…'
 /** [SP_VIS_02_12] Status of an interrupted card. */
 export const UI_INTERRUPTED = 'Interrupted — partial picture'
-/** [SP_VIS_02_12] [SP_VIS_03_02] Note under a drawing over SVG_HOST_LIMIT. */
-export const UI_TOO_LARGE = 'Picture too large for the card — open interactively'
 /** [SP_VIS_02_12] Title line while the stream has no title yet. */
 export const NO_TITLE = '…'
 /** [SP_VIS_02_11] Note under the text alternative on a surface without `Svg`. */
@@ -67,13 +65,40 @@ export function uiActionFailed(action: keyof typeof ACTION_NAMES, reason: string
   return `${ACTION_NAMES[action]} failed: ${reason}`
 }
 
-/** [SP_VIS_02_12] The views and their buttons, in the order of the button row. */
-export const VIEW_LABELS = { picture: 'Picture', source: 'Source', data: 'Data' } as const
-
-/** [SP_VIS_02_12] The label of a view's button; the current one is marked (VS Code draws `primary` as `secondary`, p118). */
-export function viewLabel(view: View, current: View): string {
-  return view === current ? `• ${VIEW_LABELS[view]}` : VIEW_LABELS[view]
+/** [SP_VIS_02_12] The views in the order of the button row: their icons (VS Code) and words (both surfaces). */
+const VIEW_ICONS: Readonly<Record<View, string>> = {
+  picture: '\u{1F5BC}\u{FE0F}', // framed picture, emoji presentation
+  source: '</>',
+  data: '\u{1F4CB}', // clipboard
 }
+const VIEW_WORDS: Readonly<Record<View, string>> = { picture: 'Picture', source: 'Source', data: 'Data' }
+
+/**
+ * [SP_VIS_02_12] The label of a view's button. VS Code: the icon and the word, the current one's word in bold
+ * letters (VS Code draws a button's `label` only, no `Text` style, and draws old-look `primary` as `secondary`,
+ * p118). The terminal: the word, the current one marked `• `.
+ */
+export function viewLabel(view: View, current: View, terminal = false): string {
+  const word = VIEW_WORDS[view]
+  if (terminal) return view === current ? `• ${word}` : word
+  return `${VIEW_ICONS[view]} ${view === current ? boldSans(word) : word}`
+}
+
+/** [SP_VIS_02_12] Latin letters and digits as Unicode Mathematical Sans-Serif Bold (U+1D5D4…); the rest unchanged. */
+function boldSans(text: string): string {
+  let out = ''
+  for (const ch of text) {
+    const c = ch.codePointAt(0) ?? 0
+    out += c >= 0x41 && c <= 0x5a ? String.fromCodePoint(0x1d5d4 + c - 0x41)
+      : c >= 0x61 && c <= 0x7a ? String.fromCodePoint(0x1d5ee + c - 0x61)
+        : c >= 0x30 && c <= 0x39 ? String.fromCodePoint(0x1d7ec + c - 0x30)
+          : ch
+  }
+  return out
+}
+
+/** [SP_VIS_02_12] UI_GROUP_SEP: the dim text between the views and the actions of the button row. */
+export const UI_GROUP_SEP = '│'
 
 /**
  * [SP_VIS_02_12] The list of representations (§02_20): its label, and its options — `As drawn` (value `drawn`, the
@@ -84,18 +109,35 @@ export const REP_DRAWN = 'As drawn'
 export const REP_DRAWN_VALUE = 'drawn'
 export const REP_LABELS: Readonly<Record<ViewKind, string>> = { bar: 'Bars', line: 'Line', pie: 'Pie', table: 'Table' }
 
-/** [SP_VIS_02_12] [SP_VIS_02_14] The actions after the views: key role → label. */
-export const ACTION_LABELS = { 'to-pane': 'To pane', 'open-page': 'Open interactively', save: 'Save', ask: 'Ask about it' } as const
+/** [SP_VIS_02_12] [SP_VIS_02_14] The actions after the views, in the order of the button row: key role → icon. */
+const ACTION_ICONS = {
+  'to-pane': '\u{1F4CC}', // pushpin
+  'open-page': '\u{1F310}', // globe with meridians
+  save: '\u{1F4BE}', // floppy disk
+  ask: '\u{1F4AC}', // speech balloon
+} as const
 
-export type ActionRole = keyof typeof ACTION_LABELS
+export type ActionRole = keyof typeof ACTION_ICONS
 
-/** [SP_VIS_02_12] The terminal's short labels of the button row, so it fits beside the pane (~88 columns). */
-export const TERMINAL_LABELS: Record<ActionRole, string> = { 'to-pane': 'Pane', 'open-page': 'Page', save: 'Save', ask: 'Ask' }
+/** [SP_VIS_02_12] The actions' words: the terminal's labels (short, so the row fits beside the pane, ~88 columns). */
+export const TERMINAL_LABELS: Readonly<Record<ActionRole, string>> = { 'to-pane': 'Pane', 'open-page': 'Page', save: 'Save', ask: 'Ask' }
 
-/** [SP_VIS_02_13] The pane: its id (`$.ui.open`, `requestId`), title and buttons. */
+/** [SP_VIS_02_12] VS Code's labels of the actions: the icon and the word, in the order of ACTION_ICONS. */
+export const ACTION_LABELS = Object.fromEntries(
+  (Object.keys(ACTION_ICONS) as ActionRole[]).map(role => [role, `${ACTION_ICONS[role]} ${TERMINAL_LABELS[role]}`]),
+) as Readonly<Record<ActionRole, string>>
+
+/** [SP_VIS_02_12] [SP_VIS_03_02] Note under a drawing over SVG_HOST_LIMIT (a surface that draws SVG): names the page button. */
+export const UI_TOO_LARGE = `Picture too large for the card — open the page (${ACTION_LABELS['open-page']})`
+
+/** [SP_VIS_02_13] The pane: its id (`$.ui.open`, `requestId`), title and buttons (words in the terminal, arrows beside them in VS Code). */
 export const PANE_ID = 'visual'
 export const PANE_TITLE = 'Visualizations'
-export const PANE_LABELS = { previous: 'Previous', next: 'Next' } as const
+export const TERMINAL_PANE_LABELS = { previous: 'Previous', next: 'Next' } as const
+export const PANE_LABELS: Readonly<Record<keyof typeof TERMINAL_PANE_LABELS, string>> = {
+  previous: `◀ ${TERMINAL_PANE_LABELS.previous}`,
+  next: `${TERMINAL_PANE_LABELS.next} ▶`,
+}
 
 /** [SP_VIS_01_09] The states of the page server. */
 export type PageStatus = 'stopped' | 'starting' | 'running' | 'failed'

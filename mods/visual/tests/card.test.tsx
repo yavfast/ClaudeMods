@@ -5,8 +5,10 @@
 // element tree each surface takes, short of a live run.
 
 import { expect, test } from 'claude-code/testing'
-import { CARD_ERROR_LINES, CELL_PX } from '../hooks/constants'
-import { NO_TITLE, TEXT_SURFACE_NOTE, UI_DRAWING, UI_INTERRUPTED, UI_ON_PANE, UI_TOO_LARGE } from '../hooks/places/texts'
+import { CARD_ERROR_LINES, CELL_PX, REPS_CELLS } from '../hooks/constants'
+import {
+  NO_TITLE, TEXT_SURFACE_NOTE, UI_DRAWING, UI_GROUP_SEP, UI_INTERRUPTED, UI_ON_PANE, UI_TOO_LARGE,
+} from '../hooks/places/texts'
 
 const SURFACES = ['vscode', 'terminal'] as const
 type Surface = (typeof SURFACES)[number]
@@ -25,7 +27,7 @@ const HELLO = 'root = Card("Hello", [Text("one"), Text("two")])'
 
 test('a shown card: the title, the picture by surface, the button row, no status; the views show the source and the data; target pane: the short card [SP_VIS_02_12] [SP_VIS_02_11] [SP_VIS_05_03]', async $ => {
   for (const surface of SURFACES) {
-    // [SP_VIS_02_12] `target: pane`: the title and UI_ON_PANE with `To pane`, no picture and no views. The
+    // [SP_VIS_02_12] `target: pane`: the title and UI_ON_PANE with `to-pane`, no picture and no views. The
     // terminal has no title row: the host's call row carries the title.
     const title = (text: string): string | undefined => (surface === 'terminal' ? undefined : text)
     const onPane = `toolu_pane_${surface}`
@@ -49,6 +51,14 @@ test('a shown card: the title, the picture by surface, the button row, no status
     }
     const buttons = await ui.findAll({ type: 'Button' })
     expect(buttons.map(b => b.key)).toEqual(['view-picture', 'view-source', 'view-data', 'to-pane', 'open-page', 'save', 'ask'].map(role => `${id}-${role}`))
+    // [SP_VIS_02_12] п. 2: icons in VS Code, words in the terminal; the separator between the groups; the row above the picture.
+    // VS Code: the icon and the word, the current view's word in Unicode sans-serif bold; the terminal: words, `• ` on the current.
+    expect(buttons.map(b => b.props.label)).toEqual(surface === 'vscode'
+      ? ['\u{1F5BC}\u{FE0F} \u{1D5E3}\u{1D5F6}\u{1D5F0}\u{1D601}\u{1D602}\u{1D5FF}\u{1D5F2}', '</> Source', '\u{1F4CB} Data', '\u{1F4CC} Pane', '\u{1F310} Page', '\u{1F4BE} Save', '\u{1F4AC} Ask']
+      : ['• Picture', 'Source', 'Data', 'Pane', 'Page', 'Save', 'Ask'])
+    expect((await ui.find({ key: `${id}-actions` }))?.text).toContain(UI_GROUP_SEP)
+    const boxes = (await ui.findAll({ type: 'Box' })).map(b => b.key)
+    expect(boxes.indexOf(`${id}-actions`)).toBeLessThan(boxes.indexOf(surface === 'vscode' ? `${id}-picture` : `${id}-note`))
     expect(await ui.find({ key: `${id}-status` })).toBeUndefined()
 
     await ui.press({ key: `${id}-view-source` })
@@ -143,6 +153,12 @@ test('the list of representations: a drop-down of As drawn and the offered kinds
       continue
     }
     const list = async (): Promise<{ type: string; props: Record<string, unknown> } | undefined> => ui.find({ key: `${id}-reps` })
+    // [SP_VIS_02_12] п. 3: a row of its own between the button row and the picture, in a Box REPS_CELLS wide.
+    expect(JSON.stringify((await ui.find({ key: `${id}-actions` }))?.children).includes(`"${id}-reps"`)).toBe(false)
+    const boxes = await ui.findAll({ type: 'Box' })
+    const at = (pred: (b: { key: string | undefined; props: Record<string, unknown> }) => boolean): number => boxes.findIndex(pred)
+    const reps = at(b => b.props.width === REPS_CELLS)
+    expect([at(b => b.key === `${id}-actions`) < reps, reps < at(b => b.key === `${id}-picture`)]).toEqual([true, true])
     const first = await list()
     expect([first?.type, first?.props.label, first?.props.value, first?.props.options]).toEqual(['Select', 'Show as', 'drawn', [
       { value: 'drawn', label: 'As drawn' }, { value: 'line', label: 'Line' }, { value: 'table', label: 'Table' },

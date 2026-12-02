@@ -3,7 +3,7 @@
 > **Code:** PL_VIS
 > **Status:** completed
 > **Created:** 2026-11-25
-> **Updated:** 2026-12-01
+> **Updated:** 2026-12-02
 >
 > **Concept:** [C_VIS](./visual.concept.md)
 > **Specification:** [SP_VIS](./visual.sp.md) (парасолька й дочірні [notation](./visual.notation.sp.md), [draw](./visual.draw.sp.md), [places](./visual.places.sp.md))
@@ -75,6 +75,7 @@
 - [x] [Phase 14 — Навичка вибору малюнка](./visual.p14.plan.md#PL_VIS_P14)
 - [x] [Phase 15 — Діаграма Ганта й альтернативні представлення](./visual.p15.plan.md#PL_VIS_P15)
 - [x] [Phase 16 — Відповідь `/visual page`: «Open» і «Copy»](./visual.p16.plan.md#PL_VIS_P16)
+- [x] [Phase 17 — Рядок кнопок картки й панелі: над малюнком, іконки, група видів](./visual.p17.plan.md#PL_VIS_P17)
 - [backlog] Малюнок у терміналі; вендорна бібліотека розкладки; іменовані джерела даних; мозаїка складених показів — [Backlog](#PL_VIS_BACKLOG)
 
 ## Phases
@@ -99,6 +100,7 @@
 | [Phase 14 — Навичка вибору малюнка](./visual.p14.plan.md#PL_VIS_P14) | `visual.p14.plan.md` | completed |
 | [Phase 15 — Діаграма Ганта й альтернативні представлення](./visual.p15.plan.md#PL_VIS_P15) | `visual.p15.plan.md` | completed |
 | [Phase 16 — Відповідь `/visual page`: «Open» і «Copy»](./visual.p16.plan.md#PL_VIS_P16) | `visual.p16.plan.md` | completed |
+| [Phase 17 — Рядок кнопок картки й панелі: над малюнком, іконки, група видів](./visual.p17.plan.md#PL_VIS_P17) | `visual.p17.plan.md` | completed |
 
 ## Backlog  {#PL_VIS_BACKLOG}
 

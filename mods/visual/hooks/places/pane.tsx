@@ -1,5 +1,5 @@
 // [SP_VIS_02_13] The pane `Visualizations`: the gallery as a list (newest first), `Previous`/`Next`, the
-// visualization it shows (the card's body, controls with the place `pane`, no `To pane`), the page line
+// visualization it shows (the card's body, controls with the place `pane`, no `to-pane`), the page line
 // (while the server runs: a Markdown link and a `Code` block with the address, §02_15).
 // Keys of its own: `gallery`, `previous`, `next`, `page`, `empty`; the visualization's are `<id>-<role>`
 // as in the card (§02_12). Elements come from the surface's table as a kit: this module never sees `$`.
@@ -7,7 +7,7 @@
 import type { RenderElement } from 'claude-code'
 import { type CardHandlers, type CardKit, visBody } from './card'
 import { itemLabel, type PaneState } from './gallery'
-import { PANE_LABELS, UI_EMPTY_GALLERY, uiGalleryLine, uiPageLink } from './texts'
+import { PANE_LABELS, TERMINAL_PANE_LABELS, UI_EMPTY_GALLERY, uiGalleryLine, uiPageLink } from './texts'
 
 /** [SP_VIS_02_15] The page line: a link and the address as code while the server runs, else UI_PAGE as text. */
 function pageBody(kit: CardKit, page: PaneState['page']): RenderElement {
@@ -32,6 +32,7 @@ function galleryLine(kit: CardKit, state: PaneState): RenderElement {
 /** [SP_VIS_02_13] The pane's body. */
 export function paneBody(kit: CardKit, state: PaneState, on: CardHandlers): RenderElement {
   const { Box, Text, Button, Select } = kit
+  const labels = kit.terminal ? TERMINAL_PANE_LABELS : PANE_LABELS
   if (state.shown === null) {
     return (
       <Box flexDirection="column" paddingX={1}>
@@ -47,8 +48,8 @@ export function paneBody(kit: CardKit, state: PaneState, on: CardHandlers): Rend
           onSelect={id => on.act({ kind: 'select', id })} />
       )}
       <Box flexDirection="row" gap={1}>
-        <Button key="previous" label={PANE_LABELS.previous} variant="secondary" dimColor={state.oldest} onPress={() => on.act({ kind: 'previous' })} />
-        <Button key="next" label={PANE_LABELS.next} variant="secondary" dimColor={state.newest} onPress={() => on.act({ kind: 'next' })} />
+        <Button key="previous" label={labels.previous} variant="secondary" dimColor={state.oldest} onPress={() => on.act({ kind: 'previous' })} />
+        <Button key="next" label={labels.next} variant="secondary" dimColor={state.newest} onPress={() => on.act({ kind: 'next' })} />
       </Box>
       {state.card ? <Box flexDirection="column">{visBody(kit, state.card, on)}</Box> : null}
       {pageBody(kit, state.page)}

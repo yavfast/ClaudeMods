@@ -1,6 +1,6 @@
 // [SP_VIS_02_12] The elements of a card under the row of a `show` call: in a round frame the title line,
-// the picture by surface or a view, the controls, the button row, the status lines and the last action's
-// line. The pane (pane.tsx) draws the visualization it shows with the same body. Keys are `<id>-<role>`
+// the button row (the views, the actions), the list of representations, the picture by surface or a view, the
+// controls, the status lines and the last action's line. The pane (pane.tsx) draws the visualization it shows with the same body. Keys are `<id>-<role>`
 // with the full id, the same between redraws; `Text`, `Svg` and `Code` take no `key` (the host drops it),
 // so a keyed `Box` holds them. Elements come from the surface's table (`$.ui.resolve(e)`), passed in as a
 // kit: this module never sees `$`.
@@ -9,13 +9,16 @@ import type {
   BoxProps, ButtonProps, CodeProps, ElementConstructor, InputProps, MarkdownProps, RenderElement, SelectProps, SvgProps, TextProps,
 } from 'claude-code'
 import { textAlternative, alternative } from '../draw/alt'
-import { viewKindOf } from '../constants'
+import { REPS_CELLS, viewKindOf } from '../constants'
 import type { View } from '../model'
 import type { Action } from './actions'
 import type { CardState } from './cards'
 import { type ControlView, fieldKey, type Place } from './forms'
 import { pictureSlot } from './surface'
-import { ACTION_LABELS, type ActionRole, REP_DRAWN, REP_DRAWN_VALUE, REP_LABELS, TERMINAL_LABELS, UI_FORM_TERMINAL, UI_FORM_WAIT, UI_NOT_CHOSEN, UI_ON_PANE, UI_REP_LABEL, viewLabel } from './texts'
+import {
+  ACTION_LABELS, type ActionRole, REP_DRAWN, REP_DRAWN_VALUE, REP_LABELS, TERMINAL_LABELS, UI_FORM_TERMINAL, UI_FORM_WAIT, UI_GROUP_SEP, UI_NOT_CHOSEN,
+  UI_ON_PANE, UI_REP_LABEL, viewLabel,
+} from './texts'
 
 /** [SP_VIS_02_11] The elements a card draws with; `Svg` only where the surface draws it. */
 export type CardKit = {
@@ -45,28 +48,18 @@ export function cardBody(kit: CardKit, state: CardState, on: CardHandlers): Rend
   return <Box flexDirection="column" borderStyle="round" paddingX={1}>{visBody(kit, state, on)}</Box>
 }
 
-/** [SP_VIS_02_12] [SP_VIS_02_13] The body of a visualization; the pane's has no `To pane`. */
+/** [SP_VIS_02_12] [SP_VIS_02_13] The body of a visualization; the pane's has no `to-pane`. */
 export function visBody(kit: CardKit, state: CardState, on: CardHandlers): RenderElement[] {
-  const { Box, Text, Button } = kit
+  const { Box, Text } = kit
   const key = (role: string): string => `${state.id}-${role}`
   if (state.onPane) return onPaneBody(kit, state, on, key)
   const [status, ...lines] = state.status
-  const roles = (Object.keys(ACTION_LABELS) as ActionRole[]).filter(role => on.place !== 'pane' || role !== 'to-pane')
-  const labels = kit.terminal ? TERMINAL_LABELS : ACTION_LABELS
   const body: (RenderElement | null)[] = [
     titleRow(kit, state, key),
+    buttonRow(kit, state, on, key),
+    repsRow(kit, state, on, key),
     viewBody(kit, state, key),
     ...controlsBody(kit, state, on, key),
-    repsRow(kit, state, on, key),
-    <Box key={key('actions')} flexDirection="row" flexWrap="wrap" gap={1}>
-      {VIEWS.map(view => (
-        <Button key={key(`view-${view}`)} label={viewLabel(view, state.view)} variant={view === state.view ? 'primary' : 'secondary'}
-          onPress={() => on.act({ kind: 'view', id: state.id, view })} />
-      ))}
-      {roles.map(role => (
-        <Button key={key(role)} label={labels[role]} variant="secondary" onPress={() => on.act({ kind: role, id: state.id })} />
-      ))}
-    </Box>,
     status === undefined ? null : <Box key={key('status')}><Text>{status}</Text></Box>,
     ...lines.map((line, i) => <Box key={key(`status/${i + 1}`)}><Text dimColor>{line}</Text></Box>),
     state.last === null ? null : <Box key={key('last')}><Text>{state.last}</Text></Box>,
@@ -75,16 +68,45 @@ export function visBody(kit: CardKit, state: CardState, on: CardHandlers): Rende
 }
 
 /**
+ * [SP_VIS_02_12] The button row above the picture: the views, the dim UI_GROUP_SEP, the actions (the pane's
+ * without `to-pane`). Each group is a row of its own, so a narrow chat wraps between the groups, not inside one.
+ */
+function buttonRow(kit: CardKit, state: CardState, on: CardHandlers, key: (role: string) => string): RenderElement {
+  const { Box, Text, Button } = kit
+  const roles = (Object.keys(ACTION_LABELS) as ActionRole[]).filter(role => on.place !== 'pane' || role !== 'to-pane')
+  const labels = kit.terminal ? TERMINAL_LABELS : ACTION_LABELS
+  return (
+    <Box key={key('actions')} flexDirection="row" flexWrap="wrap" gap={1}>
+      <Box flexDirection="row" gap={1}>
+        {VIEWS.map(view => (
+          <Button key={key(`view-${view}`)} label={viewLabel(view, state.view, kit.terminal)} variant={view === state.view ? 'primary' : 'secondary'}
+            onPress={() => on.act({ kind: 'view', id: state.id, view })} />
+        ))}
+      </Box>
+      <Text dimColor>{UI_GROUP_SEP}</Text>
+      <Box flexDirection="row" gap={1}>
+        {roles.map(role => (
+          <Button key={key(role)} label={labels[role]} variant="secondary" onPress={() => on.act({ kind: role, id: state.id })} />
+        ))}
+      </Box>
+    </Box>
+  )
+}
+
+/**
  * [SP_VIS_02_12] The list of representations (§02_20): a drop-down of `As drawn` and the offered kinds, the drawn one
  * chosen; none without representations, and none in the terminal (no picture there; the text alternative is the agent's).
+ * A row of its own under the button row, in a `Box` REPS_CELLS wide: VS Code's field grows to the whole row otherwise.
  */
 function repsRow(kit: CardKit, state: CardState, on: CardHandlers, key: (role: string) => string): RenderElement | null {
-  const { Select } = kit
+  const { Box, Select } = kit
   if (kit.terminal || state.views.length === 0) return null
   const options = [{ value: REP_DRAWN_VALUE, label: REP_DRAWN }, ...state.views.map(rep => ({ value: rep, label: REP_LABELS[rep] }))]
   return (
-    <Select key={key('reps')} label={UI_REP_LABEL} options={options} value={state.rep ?? REP_DRAWN_VALUE}
-      onSelect={value => on.act({ kind: 'rep', id: state.id, rep: viewKindOf(value) })} />
+    <Box width={REPS_CELLS}>
+      <Select key={key('reps')} label={UI_REP_LABEL} options={options} value={state.rep ?? REP_DRAWN_VALUE}
+        onSelect={value => on.act({ kind: 'rep', id: state.id, rep: viewKindOf(value) })} />
+    </Box>
   )
 }
 
@@ -96,7 +118,7 @@ function titleRow(kit: CardKit, state: CardState, key: (role: string) => string)
 
 /**
  * [SP_VIS_02_12] The card of `target: pane`: the title and one line — UI_DRAWING while written, UI_ON_PANE
- * with `To pane` once shown — then the last action's line. The picture is on the pane, not in the chat.
+ * with `to-pane` once shown — then the last action's line. The picture is on the pane, not in the chat.
  */
 function onPaneBody(kit: CardKit, state: CardState, on: CardHandlers, key: (role: string) => string): RenderElement[] {
   const { Box, Text, Button } = kit

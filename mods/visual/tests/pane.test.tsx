@@ -59,7 +59,7 @@ test('a form in a card: fields, the button, the request with the place card, UI_
     }
     expect((await ui.find({ key: `${id}-${form}#submit` }))?.text).toBe('Go')
     expect((await ui.findAll({ type: 'Button' })).map(b => b.key)).toContain(`${id}-choices:/children/1/1`)
-    expect((await ui.find({ key: `${id}-view-picture` }))?.text).toBe('• Picture')
+    expect((await ui.find({ key: `${id}-view-picture` }))?.text).toBe(surface === 'vscode' ? '\u{1F5BC}\u{FE0F} \u{1D5E3}\u{1D5F6}\u{1D5F0}\u{1D601}\u{1D602}\u{1D5FF}\u{1D5F2}' : '• Picture')
 
     if (surface === 'vscode') {
       await ui.input({ key: `${id}-${form}/name`, text: 'Ann', kind: 'change' })

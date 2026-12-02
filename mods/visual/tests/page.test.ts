@@ -75,7 +75,7 @@ test('the page: /visual page starts the server with the mod constants, READY put
   await refreshPage(io, mem)
   expect(json(io, snapshotPath(DIR)).seq).toBe(viewed.seq)
 
-  // [SP_VIS_02_14] `Open interactively` on a card while the server runs: the gallery selects it, the pane opens, no second server.
+  // [SP_VIS_02_14] `open-page` on a card while the server runs: the gallery selects it, the pane opens, no second server.
   const opens = io.opens
   await act(io, mem, { kind: 'open-page', id: B })
   await settle(600)
