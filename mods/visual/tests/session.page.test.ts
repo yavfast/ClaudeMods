@@ -141,3 +141,33 @@ test('the page server feeds the part: CLIENTS lines set the count, sess.mode and
   expect(written.length > 0 && written.every(p => p.startsWith(`${HOME}/.claude/visual/`) && !p.includes('.session-view'))).toBe(true)
   expect(host.files.get(`${ROOT}/.session-view/layout.vis`)).toBe('root = Page([s])\ns = Section("s", [TaskHeader()])')
 })
+
+test('sess.stageopen unfolds and folds a stage of the current plan: the list holds the plan\'s stages in its order; an unknown stage and a wrong form change nothing [SP_SESS_02_26] [SP_SESS_05_05]', async () => {
+  // Keep-Test: spec — SP_SESS_05_05 «02_26 стан розгорнутих етапів»: the list is rebuilt from the current plan's
+  // stages on every event, so a replaced plan leaves no id of a stage that is gone.
+  const { host, sess, sio, drain } = setup()
+  expect((await runOp(sio, sess, { op: 'plan', title: 'Page', stages: [{ id: 'a', title: 'Read' }, { id: 'b', title: 'Write' }] })).refused).toBe(false)
+  const open = async (event: Json): Promise<string[] | null> => {
+    await sessionEvent(sio, sess, { type: 'sess.stageopen', id: 'session', ...event })
+    await drain()
+    return sess.state.view.openStages ?? null
+  }
+  expect(await open({ stage: 'b', open: true })).toEqual(['b'])
+  expect(await open({ stage: 'a', open: true })).toEqual(['a', 'b'])
+  // A stage that is not in the plan, and a stage already open: nothing changes.
+  const written = host.files.get(`${DIR}/sess/view.json`)
+  expect([await open({ stage: 'nope', open: true }), await open({ stage: 'a', open: true }), host.files.get(`${DIR}/sess/view.json`) === written]).toEqual([['a', 'b'], ['a', 'b'], true])
+  // The plan replaced without `a`: the stage with the same id stays unfolded, the gone id leaves with the next action.
+  expect((await runOp(sio, sess, { op: 'plan', title: 'Page', stages: [{ id: 'b', title: 'Write' }, { id: 'c', title: 'Check' }] })).refused).toBe(false)
+  expect(sess.state.view.openStages).toEqual(['a', 'b'])
+  expect(await open({ stage: 'c', open: true })).toEqual(['b', 'c'])
+  expect(await open({ stage: 'b', open: false })).toEqual(['c'])
+  expect(await open({ stage: 'c', open: false })).toEqual([])
+  expect(json(host.files.get(`${DIR}/sess/view.json`)).openStages).toEqual([])
+  // Wrong forms are skipped with a debug line: no `open`, a value that is no bool, an id that is no stage id, a field more.
+  for (const bad of [{ stage: 'c' }, { stage: 'c', open: 'yes' }, { stage: 'C!', open: true }, { stage: 'c', open: true, x: 1 }]) {
+    expect(await sessionEvent(sio, sess, { type: 'sess.stageopen', id: 'session', ...bad })).toBe(false)
+  }
+  expect(host.debugs.filter(line => line === 'visual: page event skipped: sess.stageopen with a wrong field')).toHaveLength(4)
+  expect(sess.state.view.openStages).toEqual([])
+})

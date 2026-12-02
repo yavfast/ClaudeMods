@@ -102,7 +102,7 @@ test('stage: start while another runs, done with then, a then that cannot start,
 
   // c fails; a return without a reason is refused; a return reopens b as attempt 2 with its reason.
   await k.call({ op: 'stage', stage: 'c', action: 'fail', note: 'Two tests fail.' })
-  expect(k.stage('c').attempts[0]).toEqual({ n: 1, startedAt: k.host.clock, endedAt: k.host.clock, status: 'failed', reason: 'Two tests fail.', accepted: null })
+  expect(k.stage('c').attempts[0]).toEqual({ n: 1, startedAt: k.host.clock, endedAt: k.host.clock, status: 'failed', reason: 'Two tests fail.' })
   expect((await k.call({ op: 'stage', stage: 'b', action: 'return' })).text).toBe('session_view: stage refused — REASON_REQUIRED: return needs a reason')
   const ret = await k.call({ op: 'stage', stage: 'b', action: 'return', reason: 'The review failed.' })
   expect(ret.text).toBe('session_view: stage ok — b running (attempt 2); progress 33%')

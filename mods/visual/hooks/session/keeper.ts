@@ -218,9 +218,9 @@ function transition(plan: Plan, stage: Stage, action: string, now: Time, rev: nu
   const busy = runningStage(plan)
   if (action === 'start' && from === 'planned') {
     if (busy) return refused('STAGE_BUSY', `${busy.id} is running`, `finish ${busy.id} first, or use then`)
-    stage.attempts.push({ n: 1, startedAt: now, endedAt: null, status: 'running', reason: null, accepted: null })
+    stage.attempts.push({ n: 1, startedAt: now, endedAt: null, status: 'running', reason: null })
   } else if (action === 'skip' && from === 'planned') {
-    stage.attempts.push({ n: 1, startedAt: now, endedAt: now, status: 'skipped', reason: note, accepted: null })
+    stage.attempts.push({ n: 1, startedAt: now, endedAt: now, status: 'skipped', reason: note })
   } else if ((action === 'done' || action === 'skip' || action === 'fail') && from === 'running') {
     const a = lastAttempt(stage)
     if (a) {
@@ -230,7 +230,7 @@ function transition(plan: Plan, stage: Stage, action: string, now: Time, rev: nu
     }
   } else if (action === 'return' && (from === 'done' || from === 'skipped' || from === 'failed')) {
     if (busy) return refused('STAGE_BUSY', `${busy.id} is running`, `finish ${busy.id} first, or use then`)
-    stage.attempts.push({ n: stage.attempts.length + 1, startedAt: now, endedAt: null, status: 'running', reason, accepted: null })
+    stage.attempts.push({ n: stage.attempts.length + 1, startedAt: now, endedAt: null, status: 'running', reason })
   } else {
     return refused('BAD_TRANSITION', `${stage.id} is ${from}; ${action} is not allowed`, allowedFrom(from))
   }

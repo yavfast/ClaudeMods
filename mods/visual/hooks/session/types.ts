@@ -53,7 +53,6 @@ export type Attempt = {
   endedAt: Time | null
   status: 'running' | 'done' | 'skipped' | 'failed'
   reason: string | null
-  accepted: { at: Time; by: string; requestId: string } | null
 }
 
 /** [SP_SESS_01_06] A work item of a stage. */
@@ -167,6 +166,8 @@ export type ViewState = {
   mode: Mode
   /** [SP_SESS_02_24] The map view the person chose on the page; absent (a file of an earlier version) reads as `tree`. */
   mapView?: MapViewKind
+  /** [SP_SESS_02_26] The stages of the current plan the person unfolded on the page; absent in older files — none. */
+  openStages?: StageId[]
   keeper: KeeperLog
   budgetWarned: string[]
   sectionWarned: string[]
@@ -255,14 +256,13 @@ export type FixedData = {
   chosen?: string[]
   answers?: Record<string, string>
   about?: string
-  stage?: { id: StageId; n: number; title: string; attempt: number }
   object?: { name: string; bind: string }
   text?: string
 }
 
 /** [SP_SESS_01_18] [SP_SESS_01_19] The kinds of a page request, of its target, and its states. */
-export const REQUEST_KINDS = ['choice', 'dialog', 'accept', 'message'] as const
-export const TARGET_KINDS = ['offer', 'dialog', 'stage', 'object'] as const
+export const REQUEST_KINDS = ['choice', 'dialog', 'message'] as const
+export const TARGET_KINDS = ['offer', 'dialog', 'object'] as const
 export const REQUEST_STATES = ['sent', 'queued', 'taken', 'done', 'dialog', 'rejected'] as const
 
 /** [SP_SESS_01_18] A request from the page (PL_SESS phase 9). */

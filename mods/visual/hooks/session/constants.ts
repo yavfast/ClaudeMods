@@ -8,9 +8,9 @@ import type { ViewTone } from './viewdata'
 /** [SP_SESS_01_01] The AgentId of the main agent. */
 export const MAIN: AgentId = 'main'
 
-/** [SP_SESS_01_14] The sign of a stage's state: accepted, then by status (the data and the stage band read it). */
-export const STAGE_SIGN: Readonly<Record<Stage['status'] | 'accepted', string>> = {
-  planned: '○', running: '●', done: '✓', accepted: '✔', skipped: '↷', failed: '✕',
+/** [SP_SESS_01_14] The sign of a stage's state by its status (the data and the stage band read it). */
+export const STAGE_SIGN: Readonly<Record<Stage['status'], string>> = {
+  planned: '○', running: '●', done: '✓', skipped: '↷', failed: '✕',
 }
 
 /** [SP_SESS_01_13] The tone of a stage, and of an attempt, by its status. */
@@ -63,6 +63,8 @@ export const OUTSIDE_PATHS = 200
 export const STAGE_BAND_MAX = 7
 /** Rows of stages in the stage list before it folds. */
 export const STAGE_LIST_MAX = 12
+/** [SP_SESS_02_26] Lines of a folded stage's description in the stage list. */
+export const STAGE_DESC_LINES = 2
 /** Units of a chapter segment below which only the anchor stage (the running one, else the first planned, else the last) keeps its label. */
 export const CHAPTER_LABEL_MIN = 84
 /** [SP_SESS_01_14] The newest focus marks `Timeline(kind: focus)` draws. */

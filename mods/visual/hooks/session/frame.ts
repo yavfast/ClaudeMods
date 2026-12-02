@@ -49,12 +49,6 @@ function kindLines(r: PageRequest): string[] {
       if (f.object !== undefined) lines.push(`Object: ${objectText(f.object)}`)
       return lines
     }
-    case 'accept': {
-      const st = f.stage
-      if (st === undefined) return []
-      const what = `stage ${st.n} ${q(st.title)}, attempt ${st.attempt}.`
-      return [r.source.by === 'mod' ? `Accepted by the person: ${what}` : `Marked accepted by section script ${q(r.source.name)} (not a mod control): ${what}`]
-    }
     case 'message': {
       const lines = [`Message: ${q(f.text ?? '')}`]
       if (f.object !== undefined) lines.push(`About object: ${objectText(f.object)}`)

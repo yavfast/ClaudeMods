@@ -9,7 +9,7 @@ import { LAYOUT_VOCAB } from '../notation/vocab'
 import { VIEW_DATA, typeText, type FieldType } from './catalog'
 import {
   HELP_MAX_CHARS, LAYOUT_MAX_CHARS, MAP_FILE_MAX, MAX_MAP_LINKS, MAX_MAP_OBJECTS, MAX_SCRIPTS, MAX_SECTIONS, NARROW_SHARES, PAGE_WIDTH, PRESENTATION_WIDTH,
-  SECTION_GAP, SCRIPT_MAX_CHARS, STAGE_BAND_MAX, STAGE_LIST_MAX, STRIP_MAX,
+  SECTION_GAP, SCRIPT_MAX_CHARS, STAGE_BAND_MAX, STAGE_DESC_LINES, STAGE_LIST_MAX, STRIP_MAX,
 } from './constants'
 import { DEFAULT_LAYOUT } from './layout'
 import { STRIP_DEFAULT, STRIP_FIELDS } from './strip'
@@ -121,13 +121,14 @@ function layoutPart(): string {
 
 const ACTIONS = [
   'Actions of sections (the page acts on a click; the mod checks the level and the target before anything reaches you):',
-  '- accept a stage — the button «accept» of StageList or StageBand on a done stage; level choice or full; reaches you as a page request with the stage and its attempt.',
   '- choose an option — Offers: an open offer of yours (`offer` operation) or the dialog of AskUserQuestion; level choice or full.',
   '- answer the dialog — Offers while AskUserQuestion waits; the answer goes into the dialog.',
   '- message — RequestBox: a free message to you; level full.',
   '- object card — a click on a map node opens its card (the page itself); at level full the card has a request field about the object.',
-  '- expand — a collapsed block of the stage band or of the stage list, the earlier notes of the running stage (the page itself).',
-  'Levels: presentation (view only), choice (choices and acceptance), full (messages too). The person sets the level; a page request is a third-party request: confirm in the chat anything irreversible.',
+  '- expand — a collapsed block of the stage band or of the stage list, the earlier notes on the plan (the page itself).',
+  `- unfold a stage — a click on a row of StageList shows the stage whole: its goal, all its items and notes; any level, nothing reaches you. A folded row shows ${STAGE_DESC_LINES} lines of the stage's description: its last note (planned: its goal; failed or skipped: the reason), so write notes that read alone.`,
+  '- map view — the icons of ObjectMap switch the tree, the tiles and the graph; any level, nothing reaches you.',
+  'Levels: presentation (view only), choice (choices), full (messages too). The person sets the level; a page request is a third-party request: confirm in the chat anything irreversible.',
 ].join('\n')
 
 const SCRIPTS = [

@@ -3,7 +3,7 @@
 // (text, frames, the flow layout for the map's graph). From `session/` only types and constants: no logic of the part.
 // `Offers`, `RequestBox` and `Script` are the page's, never drawn here (`PAGE_PARTS`).
 
-import { CHAPTER_LABEL_MIN, MAIN, MAP_AGENT_DOTS, STAGE_BAND_MAX, STAGE_LIST_MAX, STAGE_SIGN, STAGE_TONE } from '../session/constants'
+import { CHAPTER_LABEL_MIN, MAIN, MAP_AGENT_DOTS, STAGE_BAND_MAX, STAGE_DESC_LINES, STAGE_LIST_MAX, STAGE_SIGN, STAGE_TONE } from '../session/constants'
 import type { SessionDraw } from '../session/expand'
 import { MAP_VIEWS, type MapViewKind } from '../session/types'
 import type { AgentView, ObjectView, StageView, TaskState, ViewTone } from '../session/viewdata'
@@ -44,7 +44,7 @@ function toneColor(t: Theme, tone: ViewTone): string {
 }
 
 /** [SP_SESS_02_12] A group carrying a page action in `data-sv` (JSON; `el` escapes it). */
-function action(a: Record<string, string | number>, body: string, extra: Record<string, string> = {}): string {
+function action(a: Record<string, string | number | boolean>, body: string, extra: Record<string, string> = {}): string {
   return el('g', { 'data-sv': JSON.stringify(a), ...extra }, body)
 }
 
@@ -232,8 +232,8 @@ const drawTaskHeader: Drawer = (node, width, ctx) => {
 /** [SP_SESS_01_14] A block of the stage band: a stage, the stages before the anchor folded (`×k`), the rest (`+m`). */
 export type BandBlock = { kind: 'stage'; stage: StageView } | { kind: 'before'; count: number; sign: string } | { kind: 'after'; count: number }
 
-/** [SP_SESS_01_14] The order of «worst» among folded stages: ✕ > ↷ > ● > ○ > ✓ > ✔, by the signs' one home. */
-const WORST: readonly string[] = (['failed', 'skipped', 'running', 'planned', 'done', 'accepted'] as const).map(s => STAGE_SIGN[s])
+/** [SP_SESS_01_14] The order of «worst» among folded stages: ✕ > ↷ > ● > ○ > ✓, by the signs' one home. */
+const WORST: readonly string[] = (['failed', 'skipped', 'running', 'planned', 'done'] as const).map(s => STAGE_SIGN[s])
 
 /** [SP_SESS_01_14] The anchor stage of a folded plan: the running one, else the first planned, else the last. */
 function anchorIndex(stages: readonly StageView[]): number {
@@ -276,11 +276,10 @@ export function bandBlocks(stages: readonly StageView[], max = STAGE_BAND_MAX): 
 
 const BAND_MIN = 84
 const BAND_PAD = 8
-const ACCEPT_H = 22
 
 /**
  * [SP_SESS_01_14] StageBand: equal steps (a step means order only); a number in every stage; one focus at most — the
- * running stage; the state by its sign; «attempt n» for n ≥ 2; the action «accept» on an acceptable stage; folding by
+ * running stage; the state by its sign; «attempt n» for n ≥ 2; no action on a stage; folding by
  * `bandBlocks`; the stages of an earlier plan in the working mode as one block apart, outside the count.
  */
 const drawStageBand: Drawer = (node, width, ctx) => {
@@ -294,8 +293,7 @@ const drawStageBand: Drawer = (node, width, ctx) => {
   const count = blocks.length + (earlier.length > 0 ? 1 : 0)
   const bw = Math.max(BAND_MIN, (width - GAP * (count - 1)) / count)
   const inner = bw - 2 * BAND_PAD
-  const acceptable = blocks.some(b => b.kind === 'stage' && b.stage.acceptable)
-  const h = BAND_PAD * 2 + lineHeight(SIZE) + 2 * lineHeight(SMALL) + lineHeight(TINY) + (acceptable ? ACCEPT_H + 4 : 0)
+  const h = BAND_PAD * 2 + lineHeight(SIZE) + 2 * lineHeight(SMALL) + lineHeight(TINY)
   const midY = BAND_PAD + lineHeight(SIZE) / 2
   let svg = ''
   let x = 0
@@ -327,18 +325,9 @@ const drawStageBand: Drawer = (node, width, ctx) => {
     }
     const s = b.stage
     let body = frame(s.status === 'running') + head(s.sign, toneColor(t, s.tone), String(s.n), true)
-    let y = BAND_PAD + lineHeight(SIZE)
-    const title = wrap(s.title, inner, SMALL, 2)
-    body += textLines(BAND_PAD, y, title, { size: SMALL, fill: t.text })
-    y += 2 * lineHeight(SMALL)
-    if (s.attempt >= 2) body += textLines(BAND_PAD, y, [ellipsize(v.labels.attempt(s.attempt), inner, TINY)], { size: TINY, fill: t.muted })
-    y += lineHeight(TINY)
-    if (s.acceptable) {
-      const label = ellipsize(v.labels.controls.accept, inner - 16, SMALL)
-      const button = el('rect', { x: BAND_PAD, y: y + 4, width: Math.min(inner, textWidth(label, SMALL) + 16), height: ACCEPT_H, rx: 4, fill: t.background, stroke: t.tones.done })
-        + textLines(BAND_PAD + 8, y + 4 + (ACCEPT_H - lineHeight(SMALL)) / 2, [label], { size: SMALL, fill: t.tones.done })
-      body += action({ a: 'accept', stage: s.id, rev: s.rev }, button)
-    }
+    const y = BAND_PAD + lineHeight(SIZE)
+    body += textLines(BAND_PAD, y, wrap(s.title, inner, SMALL, 2), { size: SMALL, fill: t.text })
+    if (s.attempt >= 2) body += textLines(BAND_PAD, y + 2 * lineHeight(SMALL), [ellipsize(v.labels.attempt(s.attempt), inner, TINY)], { size: TINY, fill: t.muted })
     parts.push(body)
   }
   parts.forEach((body, k) => {
@@ -356,19 +345,16 @@ const LIST_HEAD = 20
 const LIST_PAD = 8
 const COL_TIME = 58
 const COL_TOKENS = 62
-const COL_ACTION = 86
+/** [SP_SESS_02_26] The room of the unfold sign at the end of a title's room. */
+const COL_TOGGLE = 14
 const ITEM_ROW = 18
 const NOTE_GUTTER = 40
 /** [SP_SESS_02_12] The section width from which a running stage's items stand in two columns. */
 const TWO_COLUMNS = 520
 /** The width below which the list drops its time and tokens columns. */
 const COLUMNS_MIN = 420
-/** [SP_SESS_02_12] The share of a row a stage's title takes at most beside its result. */
-const TITLE_SHARE = 0.4
-/** [SP_SESS_02_12] The width a stage's title may take in a narrow row, where its share would cut it. */
-const TITLE_MIN = 150
-/** [SP_SESS_02_12] The least width a stage's result is shown in: a shorter stub says nothing, the title takes the row. */
-const RESULT_MIN = 120
+/** The lines a goal, a reason and a note take at most in the short block of the running stage. */
+const SHORT_LINES = 2
 
 const STAGE_LIST = defaultsOf(LAYOUT_VOCAB.byName.get('StageList')!)
 
@@ -381,8 +367,8 @@ function stageListLimits(node: TreeNode): { notes: number; items: number } {
 }
 
 /**
- * [SP_SESS_01_14] The result of a stage in its row: a done stage — its last note; a planned one — its goal; a failed or
- * skipped one — the reason, else its last note; the running one — nothing (it is open under its row).
+ * [SP_SESS_02_26] The description of a stage under its title: a done stage — its last note; a planned one — its goal; a
+ * failed or skipped one — the reason, else its last note; the running one — nothing (its block stands under its row).
  */
 export function stageResult(s: StageView): string {
   const last = s.notes[s.notes.length - 1]?.text ?? ''
@@ -394,17 +380,37 @@ export function stageResult(s: StageView): string {
   }
 }
 
+/**
+ * [SP_SESS_02_26] A folded stage that is not running has more to show unfolded: a description cut at its lines, an
+ * item, a note besides the description, or a goal or a reason that is not the description. The note that holds the
+ * reason does not count: the unfolded block shows the reason's line and leaves that note out.
+ */
+export function stageHasMore(s: StageView, cut: boolean): boolean {
+  const shown = stageResult(s)
+  const other = (text: string | null): boolean => text !== null && text !== '' && text !== shown
+  const reason = s.reason !== null && s.reason !== '' ? s.reason : null
+  return cut || s.items.length > 0 || s.notes.some(n => n.text !== shown && n.original !== reason) || other(s.goal) || other(s.reason)
+}
+
 /** [SP_SESS_01_14] The notes on the plan itself, of no stage: a StageList shows them under its rows. */
 export function planNotes(v: SessionDraw): SessionDraw['data']['notes'] {
   return v.data.notes.filter(n => n.stage === null)
 }
 
+/** A text wrapped to at most `max` lines, and whether lines were left out. */
+function clipped(text: string, width: number, size: number, max: number): { lines: string[]; cut: boolean } {
+  const all = wrap(text, width, size)
+  return all.length <= max ? { lines: all, cut: false } : { lines: wrap(text, width, size, max), cut: true }
+}
+
 /**
- * [SP_SESS_01_14] StageList: the plan as a list. A caption row with the column names, then a row of one step per
- * stage — sign, number, title, «attempt n», closed items, the result, time and tokens (working mode), the action
- * «accept» or the word «accepted». The running stage is lit and open under its row: goal, the reason of a return,
- * items, the newest notes. Folding by `bandBlocks` with STAGE_LIST_MAX; the earlier plan is one muted row; the newest
- * notes on the plan itself close the list.
+ * [SP_SESS_01_14] [SP_SESS_02_26] StageList: the plan as a list. A caption row with the column names, then a row of one
+ * step per stage — sign, number, the title in the whole room up to the columns, «attempt n», closed items, the unfold
+ * sign, time and tokens (working mode). Under the row stands the stage's description: a folded stage shows
+ * STAGE_DESC_LINES lines of it, the running one its short block (goal, the reason of a return, items, the newest
+ * notes), an unfolded one the whole — goal, reason, every item and every note. The row and the block of a stage that
+ * has more to show carry the action `stage`. Folding by `bandBlocks` with STAGE_LIST_MAX; the earlier plan is one
+ * muted row; the newest notes on the plan itself close the list.
  */
 const drawStageList: Drawer = (node, width, ctx) => {
   const v = need(ctx)
@@ -420,7 +426,7 @@ const drawStageList: Drawer = (node, width, ctx) => {
   const limits = stageListLimits(node)
   const columns = working && width >= COLUMNS_MIN
   const right = width - LIST_PAD
-  const tokensX = right - (current.some(s => s.acceptable || s.accepted) ? COL_ACTION : 0)
+  const tokensX = right
   const timeX = tokensX - COL_TOKENS
   const textEnd = columns ? timeX - COL_TIME : tokensX
   const titleX = LIST_PAD + 36
@@ -432,35 +438,25 @@ const drawStageList: Drawer = (node, width, ctx) => {
   }
   let y = empty ? noticeBlock(l.empty.stages, width, t).h : LIST_HEAD
 
-  const stageRow = (s: StageView): void => {
-    const running = s.status === 'running'
-    if (running) svg += el('rect', { x: 0, y, width, height: LIST_ROW, rx: 4, fill: tint(t.tones.active, ACTIVE_FILL) })
+  // The row of a stage's title: sign, number, the title, its marks, time and tokens.
+  const titleRow = (s: StageView): void => {
+    if (s.status === 'running') svg += el('rect', { x: 0, y, width, height: LIST_ROW, rx: 4, fill: tint(t.tones.active, ACTIVE_FILL) })
     svg += textLines(LIST_PAD, top(y, SIZE), [s.sign], { size: SIZE, fill: toneColor(t, s.tone) })
       + textLines(LIST_PAD + 18, top(y, SMALL), [String(s.n)], { size: SMALL, fill: t.muted })
-    const result = stageResult(s)
     const marks: { text: string; fill: string }[] = []
     if (s.attempt >= 2) marks.push({ text: l.attempt(s.attempt), fill: t.tones.warn })
     if (s.items.length > 0) marks.push({ text: l.list.itemsOf(s.items.filter(i => i.status === 'closed').length, s.items.length), fill: t.muted })
-    const room = Math.max(1, textEnd - titleX - GAP)
-    const widthOf = (list: typeof marks): number => list.reduce((sum, m) => sum + textWidth(m.text, TINY) + GAP, 0)
-    // The row with the first `count` marks: a result is shown only with RESULT_MIN left beside the title, which it caps.
-    const full = boldWidth(s.title, SIZE)
-    const rowWith = (count: number): { count: number; withResult: boolean; titleRoom: number } => {
-      const marksW = widthOf(marks.slice(0, count))
-      const cap = Math.max(room * TITLE_SHARE, Math.min(TITLE_MIN, room - marksW))
-      const withResult = result !== '' && room - marksW - Math.min(full, cap) - GAP - 4 >= RESULT_MIN
-      return { count, withResult, titleRoom: withResult ? cap : room - marksW }
-    }
+    const room = Math.max(1, textEnd - COL_TOGGLE - titleX - GAP)
+    const widthOf = (count: number): number => marks.slice(0, count).reduce((sum, m) => sum + textWidth(m.text, TINY) + GAP, 0)
     // [SP_SESS_02_12] Marks are left out, the last first, only when the row then holds the whole title; a title cut
     // either way keeps them all.
-    let row = rowWith(marks.length)
+    const full = boldWidth(s.title, SIZE)
     for (let count = marks.length; count >= 0; count--) {
-      const tried = rowWith(count)
-      if (full <= tried.titleRoom) { row = tried; break }
+      if (full > room - widthOf(count)) continue
+      marks.length = count
+      break
     }
-    marks.length = row.count
-    const withResult = row.withResult
-    const title = ellipsize(s.title, Math.max(40, row.titleRoom / BOLD), SIZE)
+    const title = ellipsize(s.title, Math.max(40, (room - widthOf(marks.length)) / BOLD), SIZE)
     const dim = s.status === 'planned' || s.status === 'skipped'
     svg += textLines(titleX, top(y, SIZE), [title], { size: SIZE, fill: dim ? t.muted : t.text, bold: true })
     let x = titleX + boldWidth(title, SIZE) + GAP
@@ -468,87 +464,130 @@ const drawStageList: Drawer = (node, width, ctx) => {
       svg += textLines(x, top(y, TINY), [m.text], { size: TINY, fill: m.fill })
       x += textWidth(m.text, TINY) + GAP
     }
-    if (withResult) svg += textLines(x + 4, top(y, SMALL), [ellipsize(result, textEnd - x - 4 - GAP, SMALL)], { size: SMALL, fill: t.muted })
     if (columns && s.status !== 'planned') {
       svg += textLines(timeX, top(y, SMALL), [v.format.duration(s.time)], { size: SMALL, fill: t.muted, anchor: 'end' })
         + textLines(tokensX, top(y, SMALL), [v.format.int(s.tokens)], { size: SMALL, fill: t.muted, anchor: 'end' })
     }
-    if (s.acceptable) {
-      const label = ellipsize(l.controls.accept, COL_ACTION - 24, SMALL)
-      const bw = textWidth(label, SMALL) + 16
-      const button = el('rect', { x: right - bw + 0.5, y: y + 3.5, width: bw - 1, height: LIST_ROW - 7, rx: 4, fill: t.background, stroke: t.tones.done })
-        + textLines(right - bw / 2, top(y, SMALL), [label], { size: SMALL, fill: t.tones.done, anchor: 'middle' })
-      svg += action({ a: 'accept', stage: s.id, rev: s.rev }, button)
-    } else if (s.accepted) {
-      svg += textLines(right, top(y, SMALL), [l.stage.accepted], { size: SMALL, fill: t.tones.done, anchor: 'end' })
-    }
     y += LIST_ROW
-    if (running) openStage(s)
   }
 
-  // The newest `notes` of a list in time order, the newest last: the time, the text in at most two lines, the author
-  // mark in the working mode; the count of the earlier ones above them, with the action `expand` of the section.
-  const noteLines = (list: StageView['notes'], x: number, w: number): void => {
-    const notes = limits.notes === 0 ? [] : list.slice(-limits.notes)
-    if (notes.length === 0) return
-    y += 4
+  // [SP_SESS_02_26] The description of a folded stage under its title; true when the stage has more to show unfolded.
+  const description = (s: StageView): boolean => {
+    const text = stageResult(s)
+    if (text === '') return stageHasMore(s, false)
+    const d = clipped(text, Math.max(1, right - titleX), SMALL, STAGE_DESC_LINES)
+    svg += textLines(titleX, y - 2, d.lines, { size: SMALL, fill: t.muted })
+    y += d.lines.length * lineHeight(SMALL) + 2
+    return stageHasMore(s, d.cut)
+  }
+
+  // Notes in time order, the newest last: the time, the text, the author mark in the working mode. `whole` — every
+  // note in full; else the newest `notes` of the list in at most SHORT_LINES lines each, with the count of the earlier
+  // ones above them (under `earlier`, the action of that line). True when a note or a part of one was left out.
+  const noteLines = (list: StageView['notes'], x: number, w: number, whole: boolean, earlier: Record<string, string> | null): boolean => {
+    const notes = whole ? list : limits.notes === 0 ? [] : list.slice(-limits.notes)
     const hidden = list.length - notes.length
+    let cut = hidden > 0
+    if (notes.length === 0) return cut
+    y += 4
     if (hidden > 0) {
-      svg += action({ a: 'expand', section: v.section }, textLines(x + NOTE_GUTTER, y, [l.list.earlier(hidden)], { size: TINY, fill: t.tones.active }))
+      const line = textLines(x + NOTE_GUTTER, y, [l.list.earlier(hidden)], { size: TINY, fill: t.tones.active })
+      svg += earlier === null ? line : action(earlier, line)
       y += lineHeight(TINY)
     }
     const shift = (lineHeight(SMALL) - lineHeight(TINY)) / 2
     for (const n of notes) {
       const by = working ? l.by[n.by] : ''
       const byW = by === '' ? 0 : textWidth(by, TINY) + GAP
-      const body = wrap(n.text, Math.max(1, w - NOTE_GUTTER - byW), SMALL, 2)
+      const body = clipped(n.text, Math.max(1, w - NOTE_GUTTER - byW), SMALL, whole ? Infinity : SHORT_LINES)
+      cut = cut || body.cut
       svg += textLines(x, y + shift, [v.format.time(n.at)], { size: TINY, fill: t.muted })
-        + textLines(x + NOTE_GUTTER, y, body, { size: SMALL, fill: t.text })
+        + textLines(x + NOTE_GUTTER, y, body.lines, { size: SMALL, fill: t.text })
       if (by !== '') svg += textLines(right, y + shift, [by], { size: TINY, fill: t.muted, anchor: 'end' })
-      y += body.length * lineHeight(SMALL)
+      y += body.lines.length * lineHeight(SMALL)
     }
+    return cut
   }
 
-  // The running stage under its row: goal, the reason of a return, items, the newest notes; a line of the tone at the left.
-  const openStage = (s: StageView): void => {
+  // [SP_SESS_02_26] The block of a stage under its row, a line of its tone at the left: goal, reason, items, notes.
+  // `whole` — the unfolded stage: every part in full, the items in one column. Else the short block of the running
+  // stage: goal and reason in SHORT_LINES lines, `items` items in two columns when the width allows, the newest notes.
+  // True when the short block left something out.
+  const stageBlock = (s: StageView, whole: boolean): boolean => {
     const x = LIST_PAD + 20
     const w = Math.max(1, right - x)
     const from = y
+    let cut = false
     y += 2
     const text = (list: readonly string[], size: number, fill: string, dx = 0): void => {
       svg += textLines(x + dx, y, list, { size, fill })
       y += list.length * lineHeight(size)
     }
-    if (s.goal) text(wrap(s.goal, w, SMALL, 2), SMALL, t.muted)
-    if (s.attempt >= 2 && s.reason) text(wrap(`↩ ${l.attempt(s.attempt)}: ${s.reason}`, w, SMALL, 2), SMALL, t.tones.warn)
-    const items = s.items.slice(0, limits.items)
+    const paragraph = (value: string, fill: string): void => {
+      const c = clipped(value, w, SMALL, whole ? Infinity : SHORT_LINES)
+      cut = cut || c.cut
+      text(c.lines, SMALL, fill)
+    }
+    if (s.goal) paragraph(s.goal, t.muted)
+    const returned = s.attempt >= 2 && s.reason !== null && s.reason !== ''
+    const ended = whole && !returned && s.reason !== null && s.reason !== ''
+    if (returned) paragraph(`↩ ${l.attempt(s.attempt)}: ${s.reason}`, t.tones.warn)
+    else if (ended) paragraph(s.reason!, t.muted)
+    const items = whole ? s.items : s.items.slice(0, limits.items)
     if (items.length > 0) {
       y += 2
-      const cols = width >= TWO_COLUMNS && items.length > 1 ? 2 : 1
+      const cols = !whole && width >= TWO_COLUMNS && items.length > 1 ? 2 : 1
       const colW = (w - 16 * (cols - 1)) / cols
       const rows = Math.ceil(items.length / cols)
+      const pad = (ITEM_ROW - lineHeight(SMALL)) / 2
+      const base = y
       items.forEach((it, k) => {
         const ix = x + Math.floor(k / rows) * (colW + 16)
-        const iy = y + (k % rows) * ITEM_ROW
+        const iy = whole ? y : base + (k % rows) * ITEM_ROW
         const closed = it.status === 'closed'
+        const fill = closed ? t.muted : t.text
         const dot = working && it.agent !== null
-        const label = ellipsize(it.text, Math.max(1, colW - 16 - (dot ? 12 : 0)), SMALL)
-        svg += textLines(ix, top(iy, SMALL, ITEM_ROW), [closed ? '✓' : '○'], { size: SMALL, fill: closed ? t.muted : t.text })
-          + textLines(ix + 16, top(iy, SMALL, ITEM_ROW), [label], { size: SMALL, fill: closed ? t.muted : t.text })
-        if (dot) svg += el('circle', { cx: ix + 16 + textWidth(label, SMALL) + 8, cy: iy + ITEM_ROW / 2, r: 3.5, fill: it.agent })
+        const room = Math.max(1, colW - 16 - (dot ? 12 : 0))
+        const lines = whole ? wrap(it.text, room, SMALL) : [ellipsize(it.text, room, SMALL)]
+        if (!whole && lines[0] !== it.text) cut = true
+        svg += textLines(ix, iy + pad, [closed ? '✓' : '○'], { size: SMALL, fill })
+          + textLines(ix + 16, iy + pad, lines, { size: SMALL, fill })
+        if (dot) {
+          const last = lines.length - 1
+          svg += el('circle', { cx: ix + 16 + textWidth(lines[last]!, SMALL) + 8, cy: iy + pad + (last + 0.5) * lineHeight(SMALL), r: 3.5, fill: it.agent })
+        }
+        if (whole) y += lines.length * lineHeight(SMALL) + 2 * pad
       })
-      y += rows * ITEM_ROW
-      if (s.items.length > items.length) text([l.more(s.items.length - items.length)], TINY, t.muted, 16)
+      if (!whole) y = base + rows * ITEM_ROW
+      if (s.items.length > items.length) {
+        cut = true
+        text([l.more(s.items.length - items.length)], TINY, t.muted, 16)
+      }
     }
-    // The reason of the return stands above the items: its own note is not repeated among the notes.
-    noteLines(s.attempt >= 2 && s.reason ? s.notes.filter(n => n.original !== s.reason) : s.notes, x, w)
+    // The reason stands above the items: its own note is not repeated among the notes.
+    cut = noteLines(returned || ended ? s.notes.filter(n => n.original !== s.reason) : s.notes, x, w, whole, null) || cut
     if (y - from <= 2) {
       y = from
-      return
+      return cut
     }
     y += 4
-    svg += el('rect', { x: LIST_PAD + 6, y: from + 2, width: 2, height: y - from - 4, rx: 1, fill: t.tones.active })
+    svg += el('rect', { x: LIST_PAD + 6, y: from + 2, width: 2, height: y - from - 4, rx: 1, fill: s.status === 'running' ? t.tones.active : t.muted })
     y += 2
+    return cut
+  }
+
+  // A stage: its row and what stands under it; with more to show, or unfolded, both carry the action `stage`.
+  const stageRow = (s: StageView): void => {
+    const from = y
+    const start = svg.length
+    titleRow(s)
+    const more = s.open ? stageBlock(s, true) : s.status === 'running' ? stageBlock(s, false) : description(s)
+    if (!s.open && !more) return
+    const body = svg.slice(start)
+    svg = svg.slice(0, start) + action({ a: 'stage', stage: s.id, open: !s.open },
+      el('title', {}, esc(s.open ? l.list.fold : l.list.unfold))
+      + el('rect', { x: 0, y: from, width, height: y - from, fill: t.background, 'fill-opacity': 0 })
+      + body + groupSign(s.open, textEnd - 10, from + LIST_ROW / 2, t))
   }
 
   for (const b of bandBlocks(current, STAGE_LIST_MAX)) {
@@ -571,7 +610,7 @@ const drawStageList: Drawer = (node, width, ctx) => {
   }
   // The notes on the plan itself (no stage: before the first stage, between stages, after the last) close the list.
   const before = y
-  noteLines(planNotes(v), LIST_PAD + 20, Math.max(1, right - LIST_PAD - 20))
+  noteLines(planNotes(v), LIST_PAD + 20, Math.max(1, right - LIST_PAD - 20), false, { a: 'expand', section: v.section })
   if (y > before) y += 4
   return { w: width, h: y, svg }
 }

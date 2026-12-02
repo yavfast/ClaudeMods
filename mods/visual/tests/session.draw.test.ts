@@ -5,7 +5,7 @@
 import { expect, test } from 'claude-code/testing'
 import { MAX_EXPANDED_VALUES } from '../hooks/constants'
 import { mapTiles, mapTree } from '../hooks/draw/maprows'
-import { bandBlocks, type BandBlock } from '../hooks/draw/session'
+import { bandBlocks, stageHasMore, type BandBlock } from '../hooks/draw/session'
 import { THEME } from '../hooks/draw/theme'
 import type { TreeNode } from '../hooks/notation/validate'
 import { VIEW_DATA, type FieldType } from '../hooks/session/catalog'
@@ -162,8 +162,8 @@ test('values format by the language; stages and objects take their tones and sig
   const asked = takeRequest(s, part, { cid: 'c1', kind: 'choice', target: { kind: 'offer', id: s.view.offers[0]!.id, rev: s.view.offers[0]!.rev }, option: 1 }, 502_000)
   const now = 520_000
   const view = sessionDraw(s, index, 'working', 'uk', now)
-  expect([view.data.stages.map(st => st.acceptable), view.data.requests.map(r => [r.label, r.state]), asked.fixed.object]).toEqual([
-    [true, true, false, false, false], [['Варіант «B»', 'queued']], { name: 'Page', bind: 'src/page/**' },
+  expect([view.data.stages.map(st => st.open), view.data.requests.map(r => [r.label, r.state]), asked.fixed.object]).toEqual([
+    [false, false, false, false, false], [['Варіант «B»', 'queued']], { name: 'Page', bind: 'src/page/**' },
   ])
   expect(tones(view.data.stages)).toEqual(['✓done', '✓done', '●active', '↷muted', '○normal'])
   expect(Object.fromEntries(view.data.map.objects.map(o => [o.id, o.tone]))).toEqual({ band: 'done', page: 'active', docs: 'muted' })
@@ -235,6 +235,9 @@ test('values format by the language; stages and objects take their tones and sig
   expect(Date.now() - started < SNAPSHOT_MIN_MS).toBe(true)
 })
 
+/** The unfold signs of a stage list: how many point right (a folded stage) and down (an unfolded one). */
+const unfoldSigns = (svg: string): [number, number] => [svg.split('l5 3.5l-5 3.5z').length - 1, svg.split('h7l-3.5 5z').length - 1]
+
 test('the task state; the task header with its chapter bar; the stage list with the open stage, its folding and the modes [SP_SESS_05_05] [SP_SESS_01_13] [SP_SESS_01_14]', () => {
   // «01_13 стан завдання»: waiting over working, working over the plan, a finished current plan, else idle.
   const st = (status: StageView['status'], earlierPlan = false) => ({ status, earlierPlan })
@@ -244,7 +247,7 @@ test('the task state; the task header with its chapter bar; the stage list with 
     taskState(false, 'person', []),
   ]).toEqual(['waiting', 'working', 'done', 'idle', 'idle'])
 
-  // A plan of five stages: the first accepted, the second done, the third returned and running with five items
+  // A plan of five stages: the first done with a note, the second done, the third returned and running with five items
   // (three closed) and five notes besides the reason of the return, the rest planned; one note on the plan itself.
   const s = emptyState()
   const step = (outcome: ReturnType<typeof opPlan>): void => {
@@ -267,11 +270,9 @@ test('the task state; the task header with its chapter bar; the stage list with 
   for (let k = 1; k <= 5; k++) step(opNote({ text: `note ${k}` }, s, 100_000 + k * 60_000))
   expect(s.view.notes.filter(n => n.stageId === 's3')).toHaveLength(6)
   s.view.level = 'choice'
-  const first = s.view.plan!.stages[0]!
-  takeRequest(s, new SessionMemory(), { cid: 'c1', kind: 'accept', target: { kind: 'stage', id: 's1', rev: first.rev } }, 400_000)
   const view = sessionDraw(s, null, 'working', 'en', 500_000)
-  expect(view.data.stages.map(x => [x.sign, x.acceptable, x.items.length])).toEqual([['✔', false, 0], ['✓', true, 0], ['●', false, 5], ['○', false, 0], ['○', false, 0]])
-  const page = bodies('root = Page([task, plan])\ntask = Section("task", TaskHeader())\nplan = Section("plan", StageList())')
+  expect(view.data.stages.map(x => [x.sign, x.open, x.items.length])).toEqual([['✓', false, 0], ['✓', false, 0], ['●', false, 5], ['○', false, 0], ['○', false, 0]])
+  const page = bodies('root = Page([task, plan, band])\ntask = Section("task", TaskHeader())\nplan = Section("plan", StageList())\nband = Section("band", StageBand())')
 
   // «01_14 шапка завдання»: the place in the plan, a segment per stage, the running one filled by its closed items.
   const header = renderSection('task', page.get('task')!, view, 1200)
@@ -296,13 +297,21 @@ test('the task state; the task header with its chapter bar; the stage list with 
   const idleHeader = renderSection('task', page.get('task')!, idle, 1200)
   expect(idleHeader.kind === 'svg' && idleHeader.svg.includes('done 0 of 3') && idleHeader.svg.includes('paused')).toBe(true)
 
-  // «01_14 список етапів»: «accept» on the second stage, the word on the first; under the third its goal, the reason
-  // of the return, the items, the newest three notes and «2 earlier» with the action `expand`.
+  // «01_14 список етапів», «02_26 дія розгортання»: the description under the title of the first stage; under the
+  // third its goal, the reason of the return, the items, the newest three notes and «2 earlier». The action `stage`
+  // stands on the stages with more to show — a goal besides the description (1), a goal alone (2), earlier notes
+  // (3, whose «2 earlier» has no action of its own) — and not on the planned ones, whose goal is all they have.
   const list = renderSection('plan', page.get('plan')!, view, 715)
   if (list.kind !== 'svg') throw new Error(list.error)
-  const actions = [...list.svg.matchAll(/data-sv="([^"]*)"/g)].map(m => JSON.parse(m[1]!.replaceAll('&quot;', '"')))
-  expect(actions).toEqual([{ a: 'accept', stage: 's2', rev: s.view.plan!.stages[1]!.rev }, { a: 'expand', section: 'plan' }])
-  for (const text of ['>accepted<', '>result one<', '>Goal 3<', '↩ attempt 2: no test yet', '>3 of 5<', '>item 5<', '>2 earlier<', '>note 3<', '>note 5<', '>Goal 4<', '>plan note<', '>tokens<']) {
+  const actionsOf = (svg: string) => [...svg.matchAll(/data-sv="([^"]*)"/g)].map(m => JSON.parse(m[1]!.replaceAll('&quot;', '"')))
+  expect(actionsOf(list.svg)).toEqual([{ a: 'stage', stage: 's1', open: true }, { a: 'stage', stage: 's2', open: true }, { a: 'stage', stage: 's3', open: true }])
+  // A sign per stage with the action, pointing right: none is unfolded.
+  expect(unfoldSigns(list.svg)).toEqual([3, 0])
+  // «01_14 без прийняття»: neither the list nor the band has the action, the words or the sign of an accepted stage.
+  const band = renderSection('band', page.get('band')!, view, 715)
+  if (band.kind !== 'svg') throw new Error(band.error)
+  expect([actionsOf(band.svg), /accept|✔/.test(list.svg + band.svg + list.alt + band.alt)]).toEqual([[], false])
+  for (const text of ['>result one<', '>Goal 3<', '↩ attempt 2: no test yet', '>3 of 5<', '>item 5<', '>2 earlier<', '>note 3<', '>note 5<', '>Goal 4<', '>plan note<', '>tokens<']) {
     expect([text, list.svg.includes(text)]).toEqual([text, true])
   }
   expect([list.svg.includes('>note 2<'), list.svg.includes('>no test yet<'), list.alt.includes('note 1'), list.alt.includes('○ item 4'), list.alt.includes('plan note')]).toEqual([false, false, true, true, true])
@@ -350,18 +359,18 @@ test('the task state; the task header with its chapter bar; the stage list with 
   const placeAt = (svg: string) => [svg.includes('>Token count for the lexer module<'), textTag(svg, 'stage 3 of 5').includes('text-anchor="end"'), textTag(svg, 'stage 3 of 5').includes(' x="0"')]
   expect([placeAt(headerAt(438)), placeAt(headerAt(1200))]).toEqual([[true, false, true], [true, true, false]])
 
-  // «02_12 рядок списку на вузькій ширині»: the title keeps its words — a result left with a stub is not shown, nor
-  // are the marks of the running stage that do not fit beside its title; the time and tokens columns stay. At the
-  // plan's own width the rows have all of them.
+  // «02_12 рядок списку на вузькій ширині»: the title keeps its words and the description stands under it at every
+  // width; the marks of the running stage that do not fit beside its title are left out; the time and tokens columns
+  // stay. At the plan's own width the rows have all of them.
   const listAt = (width: number): string => {
     const drawn = renderSection('plan', page.get('plan')!, tight, width)
     if (drawn.kind !== 'svg') throw new Error(drawn.error)
     return drawn.svg
   }
   const rowAt = (svg: string) => [svg.includes('>Read the lexer code<'), svg.includes('>result one<'), svg.includes('>tokens<'), svg.includes('>Implement the count<'), svg.includes('>3 of 5<')]
-  expect([rowAt(listAt(438)), rowAt(listAt(715))]).toEqual([[true, false, true, true, false], [true, true, true, true, true]])
-  // Marks go only for a whole title: a title cut either way keeps «attempt n» and the items count — a running stage
-  // with a long title, and the same stage done, whose result caps the title.
+  expect([rowAt(listAt(438)), rowAt(listAt(715))]).toEqual([[true, true, true, true, false], [true, true, true, true, true]])
+  // Marks go only for a whole title: at the plan's width the long title takes the row whole without them; where it
+  // is cut either way it keeps «attempt n» and the items count — a running stage, and the same stage done.
   const longTitle = 'Implement the count of tokens for every statement of the lexer module'
   s.view.plan!.stages[2]!.title = longTitle
   const marksAt = (width: number) => {
@@ -372,11 +381,79 @@ test('the task state; the task header with its chapter bar; the stage list with 
   }
   const runningRows = [715, 552, 438].map(width => marksAt(width).slice(0, 3))
   step(opStage({ stage: 's3', action: 'done' }, s, 600_000))
-  // Done: the last note is the row's result, shown at the plan's width and left out where under RESULT_MIN is left.
+  // Done: the last note is the stage's description under the title, at every width.
   expect([runningRows, [715, 552, 438].map(marksAt)]).toEqual([
-    [[false, true, true], [false, true, true], [false, true, true]],
-    [[false, true, true, true], [false, true, true, false], [false, true, true, false]],
+    [[true, false, false], [false, true, true], [false, true, true]],
+    [[true, false, false, true], [false, true, true, true], [false, true, true, true]],
   ])
+})
+
+test('a stage of the list shows its description under the title and unfolds to the whole of it [SP_SESS_05_05] [SP_SESS_02_26]', () => {
+  const s = emptyState()
+  const step = (outcome: ReturnType<typeof opPlan>): void => {
+    if (outcome.kind !== 'ok') throw new Error(`keeper: ${JSON.stringify(outcome)}`)
+    s.view = outcome.view
+  }
+  // Three stages: a done one with a goal, two items and five notes — the last one long, ending with a word of its
+  // own; a planned one with a goal; a planned one with nothing but its title.
+  const long = `${'the count of tokens goes through every statement of the lexer module and '.repeat(3)}ends with TAILWORD`
+  step(opPlan({ title: 'Task', stages: [{ id: 'd1', title: 'Count the tokens of the lexer', goal: 'Goal one' }, { id: 'p2', title: 'Planned', goal: 'Goal two' }, { id: 'p3', title: 'Bare' }] }, s, 1_000))
+  step(opStage({ stage: 'd1', action: 'start' }, s, 10_000))
+  step(opItem({ text: 'item one' }, s, 11_000))
+  step(opItem({ text: 'item two' }, s, 12_000))
+  step(opItem({ close: 'item one' }, s, 13_000))
+  for (let k = 1; k <= 4; k++) step(opNote({ text: `note ${k}` }, s, 20_000 + k * 60_000))
+  step(opNote({ text: long }, s, 400_000))
+  step(opStage({ stage: 'd1', action: 'done' }, s, 500_000))
+  const plan = bodies('root = Page([plan])\nplan = Section("plan", StageList())').get('plan')!
+  const drawn = (mode: 'working' | 'presentation' = 'working') => {
+    const out = renderSection('plan', plan, sessionDraw(s, null, mode, 'en', 600_000), 715)
+    if (out.kind !== 'svg') throw new Error(out.error)
+    return out
+  }
+  const actionsOf = (svg: string) => [...svg.matchAll(/data-sv="([^"]*)"/g)].map(m => JSON.parse(m[1]!.replaceAll('&quot;', '"')))
+  const texts = (svg: string) => [...svg.matchAll(/>([^<>]+)</g)].map(m => m[1]!)
+
+  // «02_26 опис під назвою»: the title whole; the description is the last note in two lines, the second cut with «…»;
+  // the goal of the planned stage under its title; the bare stage is its title row alone, with no action.
+  const folded = drawn()
+  const described = texts(folded.svg).filter(line => line.startsWith('the count of tokens') || line.endsWith('…'))
+  expect([folded.svg.includes('>Count the tokens of the lexer<'), described.length, described[1]!.endsWith('…'), folded.svg.includes('TAILWORD')]).toEqual([true, 2, true, false])
+  expect([folded.svg.includes('>Goal two<'), folded.svg.includes('>Goal one<'), folded.svg.includes('>note 1<'), folded.svg.includes('>item two<')]).toEqual([true, false, false, false])
+  expect([actionsOf(folded.svg), unfoldSigns(folded.svg)]).toEqual([[{ a: 'stage', stage: 'd1', open: true }], [1, 0]])
+  expect(stageHasMore(sessionDraw(s, null, 'working', 'en', 600_000).data.stages[1]!, false)).toBe(false)
+
+  // «02_26 розгорнутий етап»: the goal, both items, every note in full with its time; no «earlier» line; the action
+  // folds the stage back. The text alternative names the same in both states.
+  s.view.openStages = ['d1']
+  const open = drawn()
+  expect(sessionDraw(s, null, 'working', 'en', 600_000).data.stages.map(st => st.open)).toEqual([true, false, false])
+  for (const text of ['>Goal one<', '>item one<', '>item two<', '>note 1<', '>note 4<', 'TAILWORD', '>Goal two<']) {
+    expect([text, open.svg.includes(text)]).toEqual([text, true])
+  }
+  expect([open.svg.includes('earlier'), open.svg.includes('…'), actionsOf(open.svg), unfoldSigns(open.svg), open.alt === folded.alt]).toEqual([false, false, [{ a: 'stage', stage: 'd1', open: false }], [0, 1], true])
+  // The unfolded stage is the same in the presentation mode: unfolding is a view action of both modes.
+  expect([drawn('presentation').svg.includes('TAILWORD'), actionsOf(drawn('presentation').svg), unfoldSigns(drawn('presentation').svg)]).toEqual([true, [{ a: 'stage', stage: 'd1', open: false }], [0, 1]])
+  // An id of no stage in the list opens nothing.
+  s.view.openStages = ['d1', 'gone']
+  expect(sessionDraw(s, null, 'working', 'en', 600_000).data.stages.map(st => st.open)).toEqual([true, false, false])
+
+  // «02_26 дія розгортання», the reason's note: a failed stage whose only note is its reason, retold by the narrator.
+  // The row shows the reason and the unfolded block would show the same line without that note: no sign, no action.
+  const failed = emptyState()
+  for (const op of [
+    () => opPlan({ title: 'Task', stages: [{ id: 'f1', title: 'Failing' }] }, failed, 1_000),
+    () => opStage({ stage: 'f1', action: 'start' }, failed, 2_000),
+    () => opStage({ stage: 'f1', action: 'fail', note: 'the build is broken' }, failed, 3_000),
+  ]) {
+    const outcome = op()
+    if (outcome.kind !== 'ok') throw new Error(`keeper: ${JSON.stringify(outcome)}`)
+    failed.view = outcome.view
+  }
+  failed.view.notes[0]!.retold = 'The build broke'
+  const told = renderSection('plan', plan, sessionDraw(failed, null, 'presentation', 'en', 4_000), 715)
+  if (told.kind !== 'svg') throw new Error(told.error)
+  expect([failed.view.notes.length, told.svg.includes('>the build is broken<'), actionsOf(told.svg), unfoldSigns(told.svg)]).toEqual([1, true, [], [0, 0]])
 })
 
 /** A project map: the group Core with Lexer (uses Parser), Parser and `idle` untouched children; the untouched group UI; Readme. */

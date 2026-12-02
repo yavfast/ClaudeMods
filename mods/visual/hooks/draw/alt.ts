@@ -135,7 +135,6 @@ function sessionAlternative(node: TreeNode, v: SessionDraw): string {
         const marks = [
           s.attempt > 1 ? v.labels.attempt(s.attempt) : '',
           s.items.length > 0 ? v.labels.list.itemsOf(s.items.filter(i => i.status === 'closed').length, s.items.length) : '',
-          s.accepted ? v.labels.stage.accepted : '',
         ].filter(t => t !== '')
         const result = s.status === 'running' ? s.goal ?? '' : stageResult(s)
         const lines = [`- ${s.sign} ${s.n}. ${s.title}${marks.length > 0 ? ` (${marks.join(', ')})` : ''}${result === '' ? '' : ` — ${result}`}`]

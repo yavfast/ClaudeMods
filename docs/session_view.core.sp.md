@@ -3,7 +3,7 @@
 > **Code:** SP_SESS (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-11-30
-> **Updated:** 2026-12-01
+> **Updated:** 2026-12-02
 > **Umbrella:** [SP_SESS](./session_view.sp.md)
 > **Concept:** [ядро C_SESS](./session_view.core.concept.md)
 >
@@ -37,6 +37,7 @@
 | `level` | `Level` | так | `choice` | рівень сесії ([DEC_14](./session_view.interaction.sp.md#SP_SESS_DEC_14)) |
 | `mode` | `Mode` | так | `working` | режим сторінки ([DEC_11](./session_view.page.sp.md#SP_SESS_DEC_11)) |
 | `mapView` | `tree \| tiles \| graph` | ні | `tree` | подання карти, вибране людиною на сторінці ([02_24](./session_view.page.sp.md#SP_SESS_02_24)); файл без поля читається як `tree` |
+| `openStages` | `StageId[]` | ні | `[]` | етапи чинного плану, які людина розгорнула на сторінці ([02_26](./session_view.page.sp.md#SP_SESS_02_26)); файл без поля читається як порожній список |
 | `keeper` | `{ lastCallAt: Time \| null, calls: int, lastRemindAt: Time \| null, mapHintAt?: Time \| null }` | так | нулі | облік ведучого для нагадувань; `mapHintAt` — мить підказки про відсутню карту проєкту ([02_25](./session_view.page.sp.md#SP_SESS_02_25)), необов'язкове |
 | `budgetWarned` | `string[]` | так | `[]` | секції, про перевищення бюджету яких уже попереджено ([02_12](./session_view.page.sp.md#SP_SESS_02_12)) |
 | `sectionWarned` | `string[]` | так | `[]` | недоступні секції чинного макета, про які вже попереджено ([02_07](./session_view.page.sp.md#SP_SESS_02_07)) |
@@ -71,7 +72,7 @@
 | `goal` | `string \| null` | так | `null` | ≤ `GOAL_MAX` |
 | `status` | `planned \| running \| done \| skipped \| failed` | так | `planned` | [04_01](#SP_SESS_04_01) |
 | `attempts` | `Attempt[]` | так | `[]` | перша спроба з'являється на першому `start` або `skip` |
-| `rev` | Rev | так | — | ревізія цілі «етап»: нова з кожною зміною статусу й кожною заміною плану |
+| `rev` | Rev | так | — | ревізія етапу: нова з кожною зміною статусу й кожною заміною плану |
 | `earlierPlan` | bool | так | `false` | етап попереднього плану зі спробами, якого немає в чинному |
 | `items` | `Item[]` | так | `[]` | ≤ `MAX_ITEMS` |
 | `by` | `keeper \| narrator` | так | — | хто оголосив |
@@ -85,7 +86,8 @@
 | `endedAt` | `Time \| null` | так | `null`, поки спроба триває |
 | `status` | `running \| done \| skipped \| failed` | так | підсумок спроби |
 | `reason` | `string \| null` | так | для `n ≥ 2` — причина повернення; для `failed` і `skipped` — нотатка дії, якщо була; ≤ `NOTE_MAX` |
-| `accepted` | `{ at: Time, by: string, requestId: string } \| null` | так | позначка «прийнято» ([02_23](./session_view.interaction.sp.md#SP_SESS_02_23)); `by` — `person` або `script:<ім'я>` |
+
+Поле `accepted` (позначка «прийнято», до фази 15 PL_SESS) прибрано ([C_SESS_DEC_18](./session_view.interaction.concept.md#C_SESS_DEC_18)): у файлі попередньої версії перевірка полів його пропускає, нові спроби його не мають.
 
 **Item:** `id` string (`i<seq>`), `text` string ≤ `TITLE_MAX`, `status` `open | closed`, `by` `keeper | tasklist | agent`, `key` `string | null` (ідентифікатор задачі хоста для дзеркала; для `agent` — `AgentId` субагента), `at` Time, `closedAt` `Time | null`. Пункт `agent` — запуск субагента в етапі: текст — опис доручення, обрізаний до `TITLE_MAX` (до `agent.spawn` — тип агента, без нього `subagent`), `closed`, коли вузол у кінцевому стані ([04_02](#SP_SESS_04_02)); метрики пункту — метрики вузла. Етап, у якому вже `MAX_ITEMS` пунктів, нового пункту `agent` не дістає: вузол дерева є, а лічильник «ще N агентів» етапу показує сторінка.
 
@@ -411,11 +413,11 @@ on load(state):
 | `planned` | `start` | `running` | жоден етап не `running`, інакше `STAGE_BUSY` | спроба 1 (`running`); `rev`; кошик метрик спроби |
 | `planned` | `skip` | `skipped` | — | спроба 1 (`skipped`, `startedAt = endedAt = now`); `rev` |
 | `running` | `done` / `skip` / `fail` | `done` / `skipped` / `failed` | — | `endedAt` і статус спроби; `rev`; `time` спроби |
-| `done`, `skipped`, `failed` | `return` | `running` | `reason`; жоден етап не `running`, інакше `STAGE_BUSY` | нова спроба `n+1` з `reason`, без `accepted`; нотатка ведучого з `reason` до спроби `n+1`; `rev` |
+| `done`, `skipped`, `failed` | `return` | `running` | `reason`; жоден етап не `running`, інакше `STAGE_BUSY` | нова спроба `n+1` з `reason`; нотатка ведучого з `reason` до спроби `n+1`; `rev` |
 | будь-який | дія в той самий стан | той самий | — | `unchanged` |
 | інші пари | — | — | — | `BAD_TRANSITION` з дозволеними діями |
 
-Концепт дозволяє повернення, «коли жоден пізніший етап не виконується» ([C_SESS_DEC_17](./session_view.core.concept.md#C_SESS_DEC_17)). Разом з інваріантом це означає: повернення можливе, коли жоден етап не виконується. Наступні етапи ведучий повертає сам, коли до них доходить. Позначка «прийнято» попередньої спроби лишається в її записі.
+Концепт дозволяє повернення, «коли жоден пізніший етап не виконується» ([C_SESS_DEC_17](./session_view.core.concept.md#C_SESS_DEC_17)). Разом з інваріантом це означає: повернення можливе, коли жоден етап не виконується. Наступні етапи ведучий повертає сам, коли до них доходить.
 
 ### 04_02. Вузол агента  {#SP_SESS_04_02}
 
@@ -466,7 +468,7 @@ on load(state):
 | 02_05 | відмова інструмента | інший плагін відповів `deny` | відповідь без змін, `lastRemindAt` той самий; нагадування з наступним викликом | unit |
 | 02_06 | відновлення після перезавантаження модуля (L7) | `measure.savedAt` 5 хв тому, вузол `running`, діалог `open`, `batch` не порожній | проміжок `gap`, вузол `waiting`, діалог `closed`, `batch = null` | unit |
 | 02_06 | компактизація (C_SESS 3.9 «компактизація») | подія компактизації посеред задачі | стан на диску й у пам'яті без змін; модуль не перезавантажено | unit |
-| 02_06 | дія сторінки посеред операції | `accept` сторінки, поки `plan` пише `view.json` | обидві зміни в стані; жодна не загублена | unit, keep — порядок змін |
+| 02_06 | дія сторінки посеред операції | вибір варіанта на сторінці, поки `plan` пише `view.json` | обидві зміни в стані; жодна не загублена | unit, keep — порядок змін |
 | 02_06 | пошкоджений файл | `view.json` не JSON | `view.json.bad`, порожній стан, виклик ведучого працює | unit |
 
 ## Design Decisions
@@ -584,3 +586,4 @@ on load(state):
 | 2026-11-30 | Живий прогін фази 11 PL_SESS: 01_07 — `turnAt` вузла агента (початок поточного ходу); 02_03 — `turn.start` ставить, `turn.complete` знімає; 02_06 — відновлення знімає |
 | 2026-12-01 | Рішення розробника після живого прогону фази 11: 02_02 — дія `return` додає `reason` нотаткою ведучого до нової спроби (презентація пояснює падіння прогресу); статус `active` |
 | 2026-12-02 | Фаза 14 PL_SESS: 01_06 — необов'язкові `mapView` і `keeper.mapHintAt`; 02_05 — підказка про карту тим самим каналом ([02_25](./session_view.page.sp.md#SP_SESS_02_25)) |
+| 2026-12-02 | Фаза 15 PL_SESS: 01_06 — необов'язкове `view.openStages` (розгорнуті етапи), спроба без поля `accepted`; 04_01, 05_01 — без позначки «прийнято» |

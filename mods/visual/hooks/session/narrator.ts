@@ -222,7 +222,7 @@ function narratorPlan(s: SessionState, mem: TurnMemory, p: NonNullable<NarratorO
       a.status = status === 'done' ? 'done' : 'skipped'
       stampAttempt(m, stage)
     } else if (!open && status === 'running') {
-      stage.attempts = [...stage.attempts, { n: stage.attempts.length + 1, startedAt: now, endedAt: null, status: 'running', reason: null, accepted: null }]
+      stage.attempts = [...stage.attempts, { n: stage.attempts.length + 1, startedAt: now, endedAt: null, status: 'running', reason: null }]
       stampAttempt(m, stage)
     }
     return stage

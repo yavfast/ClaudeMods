@@ -1,4 +1,4 @@
-// [SP_SESS_02_19] [SP_SESS_02_20] [SP_SESS_02_23] [SP_SESS_04_04] [SP_SESS_DEC_13] [SP_SESS_DEC_15] The page's
+// [SP_SESS_02_19] [SP_SESS_02_20] [SP_SESS_02_23] [SP_SESS_04_04] [SP_SESS_DEC_13] The page's
 // requests: the check of a request (form → level → target, every refusal before the first change of its target),
 // the values the mod fixes at the action, the mod's own queue while the main agent's turn runs, the delivery as one
 // prompt of frames, the turn that took a request by its marker `req:<id>`, the end of that turn, the release of a
@@ -17,11 +17,10 @@ import type { SessionMemory } from './state'
 import { charCount, clipText } from './text'
 import {
   type Level, levelAllows, type PageRequest, REQUEST_KINDS as KINDS, type RequestLog, type SessionState, TARGET_KINDS as TARGETS, type Time, type ViewState,
-  lastAttemptOf,
 } from './types'
 
 /** [SP_SESS_03_05] The codes of a page request's refusal. */
-export type RequestCode = 'BAD_REQUEST' | 'LEVEL' | 'STALE' | 'ALREADY' | 'BUSY' | 'LEVEL_LOWERED' | 'HOST_REFUSED' | 'LOST' | 'ANSWERED_IN_CHAT'
+export type RequestCode = 'BAD_REQUEST' | 'LEVEL' | 'STALE' | 'BUSY' | 'LEVEL_LOWERED' | 'HOST_REFUSED' | 'LOST' | 'ANSWERED_IN_CHAT'
 
 
 /** [SP_SESS_02_18] A page request event after its event form (session/events.ts): the fields of the table. */
@@ -93,9 +92,6 @@ function formError(e: RequestEvent, target: Target | null | undefined): string |
       if (answersOf(e.answers) === null) return 'dialog needs answers: one per question, options or text'
       if (target?.kind !== 'dialog') return 'dialog needs a target dialog'
       return only('answers')
-    case 'accept':
-      if (target?.kind !== 'stage') return 'accept needs a target stage'
-      return only(null)
     case 'message': {
       if (typeof e.text !== 'string' || e.text.trim() === '') return 'message needs a non-empty text'
       if (charCount(e.text) > FREE_TEXT_MAX) return `text has ${charCount(e.text)} characters (at most ${FREE_TEXT_MAX})`
@@ -137,7 +133,7 @@ function find(log: RequestLog, id: string): PageRequest | undefined {
 
 /**
  * [SP_SESS_02_19] [SP_SESS_04_05] `reject`: the request is `rejected` with `<CODE>: <words>`; a choice whose offer it
- * answered opens that offer again with a new revision (the mark «accepted» stays: [SP_SESS_DEC_15]). True when the
+ * answered opens that offer again with a new revision. True when the
  * view changed.
  */
 function reject(view: ViewState, r: PageRequest, code: RequestCode, words: string): boolean {
@@ -161,8 +157,7 @@ function wouldHold(s: SessionState, mem: SessionMemory): boolean {
 
 /**
  * [SP_SESS_02_20] `чинна`: the target still carries this very request — a message without a target always; an object
- * that is there with the same revision; an offer answered by this request; the current attempt of a done stage of
- * the plan accepted by this request.
+ * that is there with the same revision; an offer answered by this request.
  */
 function stillValid(s: SessionState, mem: SessionMemory, r: PageRequest): boolean {
   const t = r.target
@@ -175,11 +170,6 @@ function stillValid(s: SessionState, mem: SessionMemory, r: PageRequest): boolea
     case 'offer': {
       const offer = s.view.offers.find(o => o.id === t.id)
       return offer !== undefined && offer.status === 'answered' && offer.answer?.requestId === r.id
-    }
-    case 'stage': {
-      const st = s.view.plan?.stages.find(x => x.id === t.id && !x.earlierPlan)
-      const last = st ? lastAttemptOf(st) : undefined
-      return st !== undefined && st.status === 'done' && last !== undefined && last.n === r.fixed.stage?.attempt && last.accepted?.requestId === r.id
     }
     case 'dialog':
       return false
@@ -315,21 +305,6 @@ function resolve(s: SessionState, mem: SessionMemory, e: RequestEvent, t: Target
         },
       }
     }
-    case 'stage': {
-      const st = view.plan?.stages.find(x => x.id === t.id && !x.earlierPlan)
-      if (st === undefined) return { code: 'STALE', words: 'gone' }
-      if (st.rev !== t.rev) return { code: 'STALE', words: 'changed' }
-      const last = lastAttemptOf(st)
-      if (st.status !== 'done' || last === undefined || last.status !== 'done') return { code: 'STALE', words: 'changed' }
-      if (last.accepted !== null) return { code: 'ALREADY', words: `attempt ${last.n} is already accepted` }
-      return {
-        fixed: { stage: { id: st.id, n: st.n, title: st.title, attempt: last.n } },
-        // [SP_SESS_DEC_15] The mark stands at the action.
-        apply: r => {
-          last.accepted = { at: now, by: r.source.by === 'mod' ? 'person' : `script:${r.source.name}`, requestId: r.id }
-        },
-      }
-    }
     case 'object': {
       const o = mem.maps?.objects.get(t.id)
       if (o === undefined) return { code: 'STALE', words: 'gone' }
@@ -383,7 +358,7 @@ function requestId(random: () => number): string {
 /**
  * [SP_SESS_02_19] `accept(e)` over the state (changed in place): a new request in the log, checked by its form, the
  * level and its target, in that order; a refusal is logged and changes no target. A request that passed fixes its
- * values from the mod's state, changes its target (the offer answered, the attempt accepted) and is queued or sent.
+ * values from the mod's state, changes its target (the offer answered) and is queued or sent.
  */
 export function takeRequest(s: SessionState, mem: SessionMemory, e: RequestEvent, now: Time, random: () => number = Math.random): PageRequest {
   const log = s.requests
@@ -605,8 +580,8 @@ export function requestViews(log: RequestLog, labels: Labels): RequestView[] {
 }
 
 /**
- * [SP_SESS_01_18] «Варіант «…»», «Прийнято: етап 3, спроба 2», «Повідомлення». A request refused before the mod fixed
- * its values (a closed offer, a gone stage) has nothing to name: «Варіант», «Прийняття» (live run of PL_SESS phase 11).
+ * [SP_SESS_01_18] «Варіант «…»», «Повідомлення». A request refused before the mod fixed its values (a closed offer)
+ * has nothing to name: «Варіант» (live run of PL_SESS phase 11).
  */
 function requestLabel(r: PageRequest, labels: Labels): string {
   const words = labels.request
@@ -615,7 +590,6 @@ function requestLabel(r: PageRequest, labels: Labels): string {
       const chosen = r.fixed.chosen?.[0]
       return chosen !== undefined ? words.choice(chosen) : words.choiceAny
     }
-    case 'accept': return r.fixed.stage ? words.accept(r.fixed.stage.n, r.fixed.stage.attempt) : words.acceptAny
     case 'message': return r.fixed.object ? words.about(r.fixed.object.name) : words.message
     case 'dialog': return words.dialog
   }

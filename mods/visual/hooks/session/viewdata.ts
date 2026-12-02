@@ -1,7 +1,7 @@
 // [PL_SESS_P6] [SP_SESS_01_13] [SP_SESS_02_03] ViewData: the session data the layout's paths read and the
 // session components draw, built from the state on each snapshot for the page's mode and language. The shape is
-// the catalog's (`catalog.ts`, one source); the TypeScript types here follow it field by field. Offers, the
-// page's requests and a stage's `acceptable` from PL_SESS phase 9; dialogs join the offers in phase 10.
+// the catalog's (`catalog.ts`, one source); the TypeScript types here follow it field by field. Offers and the
+// page's requests from PL_SESS phase 9; dialogs join the offers in phase 10; a stage's `open` from phase 15.
 
 import { paletteColor, THEME } from '../draw/theme'
 import { FOCUS_MARKS_DRAWN, MAIN, STAGE_SIGN, STAGE_TONE } from './constants'
@@ -15,7 +15,7 @@ import { activeStage, topFolder, tokenSum } from './measure'
 import { type OfferView, offerViews } from './offers'
 import { type RequestView, requestViews } from './requests'
 import {
-  lastAttemptOf, levelAllows, MAP_VIEWS, runningStageOf, type AgentNode, type Attempt, type AttemptMetric, type Duration, type Mode, type Note,
+  lastAttemptOf, MAP_VIEWS, runningStageOf, type AgentNode, type Attempt, type AttemptMetric, type Duration, type Mode, type Note,
   type SessionState, type Stage, type Time,
 } from './types'
 
@@ -27,8 +27,6 @@ export type AttemptView = {
   n: number
   status: Attempt['status']
   reason: string | null
-  accepted: boolean
-  acceptedBy: 'person' | 'script' | null
   startedAt: Time
   endedAt: Time | null
   time: Duration
@@ -64,7 +62,7 @@ export type NoteView = {
 export type StageView = {
   id: string
   n: number
-  /** [SP_SESS_01_19] The stage's revision: the target of `accept`. */
+  /** [SP_SESS_01_13] The stage's revision: a new one with every change the keeper makes to the stage. */
   rev: number
   title: string
   goal: string | null
@@ -74,9 +72,8 @@ export type StageView = {
   attempt: number
   attempts: number
   reason: string | null
-  accepted: boolean
-  acceptedBy: 'person' | 'script' | null
-  acceptable: boolean
+  /** [SP_SESS_02_26] The person unfolded the stage on the page (a stage of the current plan only). */
+  open: boolean
   from: 'keeper' | 'narrator'
   earlierPlan: boolean
   time: Duration
@@ -176,11 +173,6 @@ export function agentColor(node: AgentNode | undefined): string {
   return paletteColor(THEME, node?.color ?? 0)
 }
 
-/** [SP_SESS_01_14] The sign of a stage view: `✔` when the current attempt is accepted, else by status. */
-export function stageSign(status: Stage['status'], accepted: boolean): string {
-  return accepted ? STAGE_SIGN.accepted : STAGE_SIGN[status]
-}
-
 /** [SP_SESS_01_13] The state of the task as the header's mark says it. */
 export type TaskState = 'working' | 'waiting' | 'done' | 'idle'
 
@@ -193,12 +185,6 @@ export function taskState(waiting: boolean, kind: 'work' | 'person' | 'gap', sta
   if (kind === 'work') return 'working'
   const current = stages.filter(st => !st.earlierPlan)
   return current.length > 0 && current.every(st => st.status === 'done' || st.status === 'skipped') ? 'done' : 'idle'
-}
-
-/** Who accepted an attempt: a section script or the person. */
-function acceptedBy(a: Attempt | undefined): 'person' | 'script' | null {
-  if (!a?.accepted) return null
-  return a.accepted.by.startsWith('script') ? 'script' : 'person'
 }
 
 /** The time of an attempt: by the keeper's marks once it ended, else from its start to now. */
@@ -224,7 +210,7 @@ function noteText(n: Note, mode: Mode): string {
 export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time): ViewData {
   const labels = LABELS[lang]
   const { view, measure } = s
-  const canAccept = levelAllows(view.level, 'choice')
+  const open = new Set(view.openStages ?? [])
   const nodes = new Map(measure.agents.map(a => [a.id, a]))
   const stageTitles = new Map((view.plan?.stages ?? []).map(st => [st.id, st.title]))
   const noteView = (n: Note): NoteView => ({
@@ -236,11 +222,10 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
   const stageView = (st: Stage): StageView => {
     const metrics = measure.stages[st.id] ?? []
     const last = lastAttemptOf(st)
-    const accepted = last?.accepted != null
     const attemptList = st.attempts.map((a): AttemptView => {
       const m = metrics.find(x => x.n === a.n)
       return {
-        n: a.n, status: a.status, reason: a.reason, accepted: a.accepted !== null, acceptedBy: acceptedBy(a),
+        n: a.n, status: a.status, reason: a.reason,
         startedAt: a.startedAt, endedAt: a.endedAt, time: attemptTime(a, m, now),
         tokens: m ? tokenSum(m.mainUsage) + tokenSum(m.subUsage) : 0, tools: m?.tools ?? 0,
       }
@@ -257,10 +242,8 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
     }
     return {
       id: st.id, n: st.n, rev: st.rev, title: st.title, goal: st.goal, status: st.status, tone: STAGE_TONE[st.status],
-      sign: stageSign(st.status, accepted), attempt: last?.n ?? 0, attempts: st.attempts.length, reason: last?.reason ?? null,
-      // [SP_SESS_02_23] The action «accept»: a done stage of the plan whose current attempt has no mark, at a level ≥ choice.
-      accepted, acceptedBy: acceptedBy(last), acceptable: canAccept && !st.earlierPlan && st.status === 'done' && last !== undefined && last.status === 'done' && last.accepted === null,
-      from: st.by, earlierPlan: st.earlierPlan,
+      sign: STAGE_SIGN[st.status], attempt: last?.n ?? 0, attempts: st.attempts.length, reason: last?.reason ?? null,
+      open: !st.earlierPlan && open.has(st.id), from: st.by, earlierPlan: st.earlierPlan,
       time: attemptList.reduce((sum, a) => sum + a.time, 0), tokens: tokensMain + tokensSub, tokensMain, tokensSub, tools,
       attemptList,
       items: st.items.map((it): ItemView => {

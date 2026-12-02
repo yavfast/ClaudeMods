@@ -124,7 +124,7 @@ FieldView: `{ kind: 'field' | 'select', name: string, label: string, placeholder
 
 Перша версія сторінки (рішення розробника 2026-11-29: «Мінімум для C_SESS»): мод приймає `select`, `view`, `rep` (з 2026-12-01, [C_VIS_DEC_16](./visual.concept.md#C_VIS_DEC_16)) і `save`; `input`, `form`, `choice`, `ask` і `node` він пропускає як невідомий `type`, а документ їх не надсилає — пункт беклогу PL_VIS «Сторінка: форми, вузли й Ask». Таблиця лишається формою на потім.
 
-**Розширення представлення сесії** ([SP_SESS_02_18](./session_view.interaction.sp.md#SP_SESS_02_18)): типи `sess.mode`, `sess.level` і `sess.request` з тими самими межею розміру й обробкою невідомого. Коли частину представлення вимкнено, мод пропускає їх як невідомий `type`. Подія `sess.*` несе `id: "session"`: мод не шукає його в галереї й передає подію частині цілою — членом порту `PlacesIO.session`, який `register.tsx` прив'язує, коли частину ввімкнено (фаза 8 PL_SESS).
+**Розширення представлення сесії** ([SP_SESS_02_18](./session_view.interaction.sp.md#SP_SESS_02_18)): типи `sess.mode`, `sess.mapview`, `sess.stageopen`, `sess.level` і `sess.request` з тими самими межею розміру й обробкою невідомого. Коли частину представлення вимкнено, мод пропускає їх як невідомий `type`. Подія `sess.*` несе `id: "session"`: мод не шукає його в галереї й передає подію частині цілою — членом порту `PlacesIO.session`, який `register.tsx` прив'язує, коли частину ввімкнено (фаза 8 PL_SESS).
 
 ## 02. Contracts
 

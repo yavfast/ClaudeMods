@@ -55,9 +55,10 @@ function fields(v: unknown, checks: Record<string, (x: unknown) => boolean>): bo
   return true
 }
 
+// [SP_SESS_01_06] An attempt written before PL_SESS phase 15 also holds `accepted`: the field check passes over it.
 const isAttempt = (v: unknown) => fields(v, {
   n: isInt, startedAt: isNum, endedAt: orNull(isNum), status: oneOf('running', 'done', 'skipped', 'failed'),
-  reason: orNull(isStr), accepted: (a: unknown) => a === null || fields(a, { at: isNum, by: isStr, requestId: isStr }),
+  reason: orNull(isStr),
 })
 const isItem = (v: unknown) => fields(v, {
   id: isStr, text: isStr, status: oneOf('open', 'closed'), by: oneOf('keeper', 'tasklist', 'agent'),
@@ -120,6 +121,8 @@ export function asView(v: unknown): ViewState | null {
     mode: oneOf(...MODES),
     // [SP_SESS_02_24] [SP_SESS_02_25] Optional: a file written before PL_SESS phase 14 has neither.
     mapView: x => x === undefined || oneOf(...MAP_VIEWS)(x),
+    // [SP_SESS_02_26] Optional: a file written before PL_SESS phase 15 has none.
+    openStages: x => x === undefined || listOf(isStr)(x),
     keeper: x => fields(x, {
       lastCallAt: orNull(isNum), calls: isInt, lastRemindAt: orNull(isNum), mapHintAt: v => v === undefined || v === null || isNum(v),
     }),
@@ -171,13 +174,33 @@ const isRequest = (v: unknown) => fields(v, {
   turnId: orNull(isStr), turnsSeen: isInt,
 })
 
+/**
+ * [SP_SESS_01_18] A log written before PL_SESS phase 15 may hold requests of the kind `accept` (the mark «accepted»,
+ * gone since): they leave the log, and their ids leave `held` and `batch.ids`; a batch left without ids is null.
+ */
+function withoutAccepts(v: unknown): unknown {
+  if (!isObj(v) || !Array.isArray(v.requests)) return v
+  const isAccept = (r: unknown): boolean => isObj(r) && r.kind === 'accept'
+  const gone = new Set<unknown>(v.requests.filter(isAccept).map(r => (r as Obj).id))
+  if (gone.size === 0) return v
+  const kept = (ids: unknown): unknown => (Array.isArray(ids) ? ids.filter(id => !gone.has(id)) : ids)
+  const batch = isObj(v.batch) ? { ...v.batch, ids: kept(v.batch.ids) } : v.batch
+  return {
+    ...v,
+    requests: v.requests.filter(r => !isAccept(r)),
+    held: kept(v.held),
+    batch: isObj(batch) && Array.isArray(batch.ids) && batch.ids.length === 0 ? null : batch,
+  }
+}
+
 /** [SP_SESS_01_18] The request log through its field check, its requests by their fields (PL_SESS phase 9). */
 export function asRequests(v: unknown): RequestLog | null {
-  const ok = fields(v, {
+  const log = withoutAccepts(v)
+  const ok = fields(log, {
     version: x => x === STATE_VERSION, requests: listOf(isRequest), held: listOf(isStr),
     batch: x => x === null || fields(x, { ids: listOf(isStr), at: isNum }),
   })
-  return ok ? (v as RequestLog) : null
+  return ok ? (log as RequestLog) : null
 }
 
 /** One state file: its check and its empty form. */

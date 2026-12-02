@@ -10,26 +10,26 @@ export type Lang = 'en' | 'uk'
 export type Labels = {
   /** The names of the session components, for the help and empty states. */
   components: Readonly<Record<string, string>>
-  /** A stage's state; `accepted` — a done stage whose current attempt the person accepted. */
-  stage: Readonly<Record<'planned' | 'running' | 'done' | 'skipped' | 'failed' | 'accepted', string>>
+  /** A stage's state. */
+  stage: Readonly<Record<'planned' | 'running' | 'done' | 'skipped' | 'failed', string>>
   /** An agent's state. */
   agent: Readonly<Record<'running' | 'waiting' | 'done' | 'failed' | 'stopped', string>>
   /** The kind of the current interval in the time summary. */
   now: Readonly<Record<'work' | 'person' | 'gap', string>>
   /** [SP_SESS_01_14] The task header: the state mark by `task.state`, the place in the plan («етап 3 з 5», «виконано 2 з 5»). */
   task: { state: Readonly<Record<'working' | 'waiting' | 'done' | 'idle', string>>; stageOf: (k: number, n: number) => string; doneOf: (k: number, n: number) => string }
-  /** [SP_SESS_01_14] The stage list: its caption, the closed items of a stage («3 з 5»), the notes above the shown ones («ще 4 раніше»). */
-  list: { plan: string; itemsOf: (k: number, m: number) => string; earlier: (n: number) => string }
+  /** [SP_SESS_01_14] The stage list: its caption, the closed items of a stage («3 з 5»), the notes above the shown ones («ще 4 раніше»), the hints of the unfold action ([SP_SESS_02_26]). */
+  list: { plan: string; itemsOf: (k: number, m: number) => string; earlier: (n: number) => string; unfold: string; fold: string }
   /** The sum of work in the time summary: «робота 41 хв». */
   workSum: string
   /** The page chrome ([SP_SESS_02_16]): view switch, modes, levels, connection. */
   chrome: Readonly<Record<'session' | 'visuals' | 'presentation' | 'working' | 'levelPresentation' | 'levelChoice' | 'levelFull' | 'connected' | 'disconnected', string>>
   /** Controls and marks drawn in sections. */
-  controls: Readonly<Record<'accept' | 'expand' | 'earlierPlan' | 'fromEvents' | 'fromPlanMode' | 'outside' | 'unmatched', string>>
+  controls: Readonly<Record<'expand' | 'earlierPlan' | 'fromEvents' | 'fromPlanMode' | 'outside' | 'unmatched', string>>
   /** [SP_SESS_02_16] What the page draws itself: the chrome's captions, the object card, `Offers`, `RequestBox`. */
   page: Readonly<Record<PageLabel, string>>
-  /** [SP_SESS_01_18] A request's label in RequestView: «Варіант «…»», «Прийнято: етап 3, спроба 2», «Повідомлення». */
-  request: { choice: (label: string) => string; accept: (n: number, attempt: number) => string; message: string; about: (name: string) => string; dialog: string; choiceAny: string; acceptAny: string }
+  /** [SP_SESS_01_18] A request's label in RequestView: «Варіант «…»», «Повідомлення». */
+  request: { choice: (label: string) => string; message: string; about: (name: string) => string; dialog: string; choiceAny: string }
   /** «спроба 2». */
   attempt: (n: number) => string
   /** «ще 3». */
@@ -103,21 +103,21 @@ const EN: Labels = {
     TaskHeader: 'Task', StageBand: 'Stages', StageList: 'Plan', NowLine: 'Now', AgentTree: 'Agents', NoteFeed: 'Notes', ObjectMap: 'Project map',
     Timeline: 'Timeline', Metrics: 'Metrics', Offers: 'Offers', RequestBox: 'Message', Script: 'Script',
   },
-  stage: { planned: 'planned', running: 'running', done: 'done', skipped: 'skipped', failed: 'failed', accepted: 'accepted' },
+  stage: { planned: 'planned', running: 'running', done: 'done', skipped: 'skipped', failed: 'failed' },
   agent: { running: 'running', waiting: 'waiting', done: 'done', failed: 'failed', stopped: 'stopped' },
   now: { work: 'working', person: 'waiting for you', gap: 'pause' },
   task: {
     state: { working: 'working', waiting: 'waiting for you', done: 'done', idle: 'paused' },
     stageOf: (k, n) => `stage ${k} of ${n}`, doneOf: (k, n) => `done ${k} of ${n}`,
   },
-  list: { plan: 'Plan', itemsOf: (k, m) => `${k} of ${m}`, earlier: n => `${n} earlier` },
+  list: { plan: 'Plan', itemsOf: (k, m) => `${k} of ${m}`, earlier: n => `${n} earlier`, unfold: 'show the whole stage', fold: 'fold the stage' },
   workSum: 'work',
   chrome: {
     session: 'Session', visuals: 'Visuals', presentation: 'Presentation', working: 'Working', levelPresentation: 'view only',
     levelChoice: 'choices', levelFull: 'full', connected: 'connected', disconnected: 'disconnected',
   },
   controls: {
-    accept: 'accept', expand: 'expand', earlierPlan: 'from the earlier plan', fromEvents: 'from events',
+    expand: 'expand', earlierPlan: 'from the earlier plan', fromEvents: 'from events',
     fromPlanMode: "from the agent's plan", outside: 'outside the map', unmatched: 'no match',
   },
   page: {
@@ -131,8 +131,8 @@ const EN: Labels = {
     dialogOwn: 'Your own answer', dialogInChat: 'answer in the chat',
   },
   request: {
-    choice: label => `Option "${label}"`, accept: (n, a) => `Accepted: stage ${n}, attempt ${a}`, message: 'Message',
-    about: name => `About "${name}"`, dialog: 'Dialog answer', choiceAny: 'Option', acceptAny: 'Accept',
+    choice: label => `Option "${label}"`, message: 'Message',
+    about: name => `About "${name}"`, dialog: 'Dialog answer', choiceAny: 'Option',
   },
   attempt: n => `attempt ${n}`,
   more: n => `${n} more`,
@@ -159,21 +159,21 @@ const UK: Labels = {
     TaskHeader: 'Завдання', StageBand: 'Етапи', StageList: 'План', NowLine: 'Зараз', AgentTree: 'Агенти', NoteFeed: 'Нотатки', ObjectMap: 'Карта проєкту',
     Timeline: 'Шкала часу', Metrics: 'Метрики', Offers: 'Пропозиції', RequestBox: 'Повідомлення', Script: 'Скрипт',
   },
-  stage: { planned: 'заплановано', running: 'виконується', done: 'виконано', skipped: 'пропущено', failed: 'невдало', accepted: 'прийнято' },
+  stage: { planned: 'заплановано', running: 'виконується', done: 'виконано', skipped: 'пропущено', failed: 'невдало' },
   agent: { running: 'працює', waiting: 'чекає', done: 'завершив', failed: 'збій', stopped: 'зупинено' },
   now: { work: 'працює', person: 'чекає на вас', gap: 'перерва' },
   task: {
     state: { working: 'працює', waiting: 'чекає на вас', done: 'завершено', idle: 'пауза' },
     stageOf: (k, n) => `етап ${k} з ${n}`, doneOf: (k, n) => `виконано ${k} з ${n}`,
   },
-  list: { plan: 'План', itemsOf: (k, m) => `${k} з ${m}`, earlier: n => `ще ${n} раніше` },
+  list: { plan: 'План', itemsOf: (k, m) => `${k} з ${m}`, earlier: n => `ще ${n} раніше`, unfold: 'показати етап повністю', fold: 'згорнути етап' },
   workSum: 'робота',
   chrome: {
     session: 'Сесія', visuals: 'Візуалізації', presentation: 'Презентація', working: 'Робочий', levelPresentation: 'лише перегляд',
     levelChoice: 'вибір', levelFull: 'повний', connected: "з'єднано", disconnected: "немає з'єднання",
   },
   controls: {
-    accept: 'прийняти', expand: 'розгорнути', earlierPlan: 'з попереднього плану', fromEvents: 'з подій',
+    expand: 'розгорнути', earlierPlan: 'з попереднього плану', fromEvents: 'з подій',
     fromPlanMode: 'з плану агента', outside: 'поза картою', unmatched: 'без збігу',
   },
   page: {
@@ -187,8 +187,8 @@ const UK: Labels = {
     dialogOwn: 'Своя відповідь', dialogInChat: 'відповісти в чаті',
   },
   request: {
-    choice: label => `Варіант «${label}»`, accept: (n, a) => `Прийнято: етап ${n}, спроба ${a}`, message: 'Повідомлення',
-    about: name => `Про «${name}»`, dialog: 'Відповідь на діалог', choiceAny: 'Варіант', acceptAny: 'Прийняття',
+    choice: label => `Варіант «${label}»`, message: 'Повідомлення',
+    about: name => `Про «${name}»`, dialog: 'Відповідь на діалог', choiceAny: 'Варіант',
   },
   attempt: n => `спроба ${n}`,
   more: n => `ще ${n}`,
