@@ -1,6 +1,6 @@
 ---
 name: picture-design
-description: Open before your first diagram, chart or table drawn with the visual mod's show: whether to draw at all, which component fits the content and the place, how to make it readable, and what to write beside the picture.
+description: Open before your first diagram, chart or table drawn with the visual mod's show, and before changing the project's palette or picture recipes: whether to draw, which component fits, how to make it readable, what to write beside it.
 ---
 
 # Picture design
@@ -46,6 +46,17 @@ A kind the vocabulary has no component for (Venn, quadrant, Sankey, heatmap) tak
 
 When the same data also reads well another way, list that kind in the chart's `views`: the person can switch the picture to it without asking you. A trend also as bars; one series of shares also as a pie; a `Gantt` also as bars of the durations; exact values also as a table. List only kinds the data holds: no pie for several series or for values below 0, no line for one label.
 
+## Charts
+
+Rules of the host's `dataviz` skill that are yours to apply:
+
+- One number is a `Metric`, not a one-bar chart or a two-slice pie; a share of a target is a `Progress`.
+- More than seven classes that carry meaning: a `Table`, or a `Table` beside the chart.
+- Two measures on different scales: two charts, or both as an index to 100 at the first point; never one axis for both.
+- No more series than palette colours (eight, or as many as the project's theme has): fold the rest into an "other" series or a second chart rather than repeat colours.
+- A pie only for a few shares that differ visibly; close values read better as a `BarChart` sorted by value.
+- When the point is one series or one number, show that one, not every series.
+
 ## Readable
 
 The best move is usually deletion.
@@ -89,8 +100,15 @@ The tool's description gives each diagram's readable size. Above it, split into 
 - The picture is the answer. Do not retell, introduce or summarise it in text, not even with a line like "the picture above shows ...".
 - Write beside it only what it does not carry: a question to the person, a decision they must make, what you did.
 
+## Project
+
+**Recipes.** `.session-view/recipes.md` in the project root says how this project draws its recurring content. Read it before your first picture in a project when it exists; for the project's content a recipe wins over the table above. When the person settles how to draw such content (asks for another kind, approves a composition), add a recipe: a `##` heading naming the content, then the component, the composition, the `views` and a short sample description. Keep each recipe a few lines and the file short: it is read into context.
+
+**Theme.** `.session-view/theme.json` sets the series palette every picture of the project is drawn with: `{"palette": {"light": ["#257de0", "#f47230"], "dark": ["#338ced", "#e76624"]}}`, 1 to 8 `#rrggbb` colours in series order, `dark[i]` replacing `light[i]` in a dark theme. Write it when the person asks, or from colours the project already has (a brand, design tokens). The mod checks each palette as `dataviz` does: the lightness band, the chroma floor, and neighbours under colour blindness and under normal vision. After writing it, check with a picture: the `theme` block of the result says what the mod took. Fix a warning (a colour, or the order of the slots) unless the person chose to keep it. Delete the file to return to the mod's palette.
+
 ## Not here
 
 The layout of the session page is designed with the `session_view` op `help`, not with this skill.
 
 Adapted from the diagram-design skill by Cathryn Lavery (MIT License): https://github.com/cathrynlavery/diagram-design
+Chart form and colour rules retold from the dataviz skill built into Claude Code.

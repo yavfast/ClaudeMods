@@ -12,6 +12,7 @@ import { refreshPage } from './places/page'
 import { paneBody } from './places/pane'
 import { PlacesMemory, type PlacesIO } from './places/port'
 import { COMMAND, COMMAND_HINT_SESSION, PANE_ID, PANE_TITLE } from './places/texts'
+import { readTheme } from './projecttheme'
 import { refusalPrefix } from './result'
 import { existsProbe, onPath, PATH_TOOLS } from './session/focus'
 import {
@@ -28,7 +29,7 @@ import { turnEnded, turnStarted } from './session/requests'
 import { SessionMemory } from './session/state'
 import { internalText, runOp, SESSION_TOOL } from './session/tool'
 import { show } from './show'
-import { Chains, firstLine, type Folder, type HostIO, messageOf, openFolder, readOrMissing } from './store'
+import { Chains, firstLine, type Folder, type HostIO, messageOf, openFolder, orMissing, readOrMissing } from './store'
 import { SHOW_NAME, type StreamEntry } from './streams'
 import { EXPORT_TOOL, SHOW_TOOL } from './tools'
 
@@ -71,6 +72,7 @@ function hostIO($: EngineInterface): HostIO {
       () => $.fs.exists(path),
     ),
     write: (path, text) => $.fs.write(path, text),
+    stat: path => orMissing(() => $.fs.stat(path).then(st => ({ mtime: st.mtimeMs, size: st.size })), () => $.fs.exists(path)),
     list: dir => $.fs.list(dir).then(entries => entries.map(entry => entry.name), () => []),
     run: async (argv, options) => {
       const r = await $.process.run(argv, options)
@@ -99,6 +101,8 @@ function contextOf($: EngineInterface, signal: AbortSignal): ExportContext {
     aborted: () => signal.aborted,
     root: () => projectRoot($),
     sessionOn: sessionPart,
+    // [SP_VIS_02_21] The project theme: the module's one ThemeMemory (the places' memory holds it), root and session.
+    theme: { memory: mem.themes, root: () => projectRoot($), session: () => $.session.id() },
   }
 }
 
@@ -126,6 +130,7 @@ function sessionIO($: EngineInterface): SessionIO {
     after: (ms, fn) => {
       $.clock.after(ms, fn)
     },
+    theme: async () => (await readTheme(io, mem.themes, await projectRoot($))).theme,
   }
 }
 

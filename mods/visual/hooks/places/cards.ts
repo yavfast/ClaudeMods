@@ -5,7 +5,6 @@
 
 import { CARD_ERROR_LINES, CARD_MEMORY, DRAW_WIDTH, MAX_TITLE, VOCAB_VERSION, type ViewKind } from '../constants'
 import { draw, type Drawing } from '../draw/draw'
-import { THEME } from '../draw/theme'
 import { offeredViews, withRep } from '../draw/views'
 import { cutText, type VisError } from '../errors'
 import { defaultView, id8, isObj, type Stage, type Target, type View, type VisRecord } from '../model'
@@ -13,9 +12,10 @@ import { parse } from '../notation/parse'
 import { validate, type TreeNode } from '../notation/validate'
 import { VOCAB_V1 } from '../notation/vocab'
 import { problemLine, refusalLine, refusalPrefix } from '../result'
-import { checkShowInput, cleanTitle, drawPicture, fatalOf, NO_RECORD_CODES, type ShowOutcome, tooLarge, type ToolContext } from '../show'
+import { type Look, NO_THEME } from '../projecttheme'
+import { checkShowInput, cleanTitle, contextTheme, drawPicture, fatalOf, NO_RECORD_CODES, type ShowOutcome, tooLarge, type ToolContext } from '../show'
 import { readRecord, saveRecord, type Folder } from '../store'
-import { interruptedRecord, partialPicture, readStream, type CardPicture, type StreamEntry } from '../streams'
+import { inLook, interruptedRecord, partialPicture, readStream, type CardPicture, type StreamEntry } from '../streams'
 import { controlViews, type ControlView, pendingKey } from './forms'
 import type { PlacesIO, PlacesMemory } from './port'
 import { NO_TITLE, UI_DRAWING, UI_INTERRUPTED, uiFailed, uiProblems } from './texts'
@@ -32,17 +32,21 @@ export type CardEntry = { record: VisRecord; picture: CardPicture | null; saved:
 /**
  * [SP_VIS_02_12] The memory of the last CARD_MEMORY cards, the least recently used going first; a
  * card's file is read once while that read is in flight. A card set while its load runs keeps the set.
+ * [SP_VIS_02_21] `look` gives the current theme of ThemeMemory: a card whose picture was drawn with another key
+ * is drawn again with it, synchronously, as it is taken.
  */
 export class CardMemory {
   private readonly entries = new Map<string, CardEntry>()
   private readonly loads = new Map<string, Promise<CardEntry | null>>()
 
-  constructor(private readonly max: number = CARD_MEMORY) {}
+  constructor(private readonly max: number = CARD_MEMORY, private readonly look: () => Look = () => NO_THEME) {}
 
   get(id: string): CardEntry | undefined {
-    const entry = this.entries.get(id)
+    let entry = this.entries.get(id)
     if (entry) {
       this.entries.delete(id)
+      const picture = entry.picture && inLook(entry.picture, this.look())
+      if (picture !== entry.picture) entry = { ...entry, picture }
       this.entries.set(id, entry)
     }
     return entry
@@ -98,7 +102,7 @@ export async function loadCard(ctx: ToolContext, id: string, input: unknown, int
   const now = ctx.io.now()
   const record = inputRecord(id, input, now)
   // An interrupted call's input is partial: drawn as the stream would draw it.
-  if (interrupted) return { record: { ...record, stage: 'interrupted' }, picture: partialPicture(record.source, null), saved: false }
+  if (interrupted) return { record: { ...record, stage: 'interrupted' }, picture: partialPicture(record.source, null, await contextTheme(ctx)), saved: false }
   const checked = checkShowInput(isObj(input) ? input : {})
   if ('refusal' in checked) return { record: { ...record, errors: [checked.refusal] }, picture: null, saved: false }
   // [SP_SESS_02_16] As the call itself: with the part on, layout syntax hints at the layout.
@@ -107,7 +111,7 @@ export async function loadCard(ctx: ToolContext, id: string, input: unknown, int
   let picture: CardPicture | null = null
   if (validated.tree) {
     const pictured = await drawPicture(ctx, folder, id, validated.tree, now, { cacheOnly: true })
-    picture = { drawing: pictured.drawing, tree: validated.tree, alt: checked.alt, converted: pictured.converted }
+    picture = { drawing: pictured.drawing, tree: validated.tree, alt: checked.alt, converted: pictured.converted, look: pictured.theme }
     problems.push(...pictured.problems)
     const large = tooLarge(pictured.drawing)
     if (large) problems.push(large)
@@ -129,12 +133,12 @@ export async function loadCard(ctx: ToolContext, id: string, input: unknown, int
 
 /** [SP_VIS_02_18] The picture of a record read back: as the call drew it, an `interrupted` one as the stream did. */
 async function recordPicture(ctx: ToolContext, rec: VisRecord): Promise<CardPicture | null> {
-  if (rec.stage === 'interrupted') return partialPicture(rec.source, rec.alt)
+  if (rec.stage === 'interrupted') return partialPicture(rec.source, rec.alt, await contextTheme(ctx))
   const tree = validate(parse(rec.source), VOCAB_V1).tree
   if (!tree) return null
   const folder = await ctx.folder()
   const pictured = await drawPicture(ctx, folder, rec.id, tree, ctx.io.now(), { cacheOnly: true })
-  return { drawing: pictured.drawing, tree, alt: rec.alt, converted: pictured.converted }
+  return { drawing: pictured.drawing, tree, alt: rec.alt, converted: pictured.converted, look: pictured.theme }
 }
 
 /**
@@ -211,8 +215,8 @@ export function refusalOf(output: unknown): string | null {
 }
 
 /** [SP_VIS_02_12] The state of a card while its description is written (or its call runs). */
-export function streamState(entry: StreamEntry, interrupted: boolean): CardState {
-  readStream(entry)
+export function streamState(entry: StreamEntry, interrupted: boolean, look: Look = NO_THEME): CardState {
+  readStream(entry, look)
   return {
     id: entry.id,
     title: entry.title === '' ? NO_TITLE : entry.title,
@@ -289,7 +293,7 @@ export function repPicture(picture: CardPicture, rep: ViewKind, debug?: (line: s
   if (!memo) REP_DRAWINGS.set(picture, (memo = new Map()))
   let drawing = memo.get(rep)
   if (drawing === undefined) {
-    const drawn = draw(withRep(picture.tree, rep), THEME, DRAW_WIDTH, picture.converted)
+    const drawn = draw(withRep(picture.tree, rep), picture.look.theme, DRAW_WIDTH, picture.converted)
     const failed = drawn.problems.find(p => p.code === 'draw-failed')
     if (failed) debug?.(`visual: representation ${rep} not drawn, the agent's picture stays: ${failed.message}`)
     drawing = failed ? null : drawn
@@ -397,7 +401,7 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
   const entry = mem.cards.get(id)
   if (entry) return asCard(recordState(entry, props.isInterrupted, enabled, io.debug), entry.record.target)
   const stream = mem.streams.get(id)
-  if (stream) return streamState(stream, props.isInterrupted)
+  if (stream) return streamState(stream, props.isInterrupted, mem.themes.current())
   const refusal = refusalOf(props.output)
   if (refusal !== null) {
     const refused = refusedCard(id, refusal, props.input, io.now())
@@ -436,7 +440,7 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
 export function settleShow(io: PlacesIO, mem: PlacesMemory, id: string, input: unknown, out: ShowOutcome, aborted: boolean): void {
   const view = mem.streams.get(id)?.view
   if (out.record) {
-    const picture = out.drawing && out.tree ? { drawing: out.drawing, tree: out.tree, alt: out.record.alt, converted: out.converted } : null
+    const picture = out.drawing && out.tree ? { drawing: out.drawing, tree: out.tree, alt: out.record.alt, converted: out.converted, look: out.look } : null
     let entry: CardEntry = { record: out.record, picture, saved: !aborted }
     if (view !== undefined && view !== entry.record.state.view) {
       entry = withView(entry, view, io.now())
@@ -457,7 +461,7 @@ export async function endTurn(io: PlacesIO, mem: PlacesMemory): Promise<void> {
   const folder = await ctx.folder()
   if ('reason' in folder) io.debug(`visual: interrupted records not saved: ${folder.reason}`)
   for (const entry of left) {
-    const record = interruptedRecord(entry, io.now())
+    const record = interruptedRecord(entry, io.now(), mem.themes.current())
     if (!record) continue
     mem.cards.set(entry.id, { record, picture: entry.picture, saved: 'dir' in folder })
     if ('dir' in folder) await saveRecord(ctx.io, folder.dir, record, ctx.chains)

@@ -8,13 +8,13 @@ import { DRAW_WIDTH, MAX_ALT, MAX_SOURCE_CHARS, MAX_TITLE, SVG_HOST_LIMIT, VOCAB
 import { convert, diagramsOf, type Programs } from './converters'
 import { draw, type Converted, type Drawing } from './draw/draw'
 import { classOf, isNode } from './draw/nodes'
-import { THEME } from './draw/theme'
 import { cutText, isFatal, type VisError } from './errors'
 import { defaultView, id8, type Target, type View, type VisRecord } from './model'
 import { parse } from './notation/parse'
 import { validate, type TreeNode, type Value } from './notation/validate'
 import { VOCAB_V1 } from './notation/vocab'
-import { counted, fatalText, refusalLine, sections, toolError } from './result'
+import { type Look, NO_THEME, type ProjectTheme, readTheme, type ThemeContext } from './projecttheme'
+import { counted, fatalText, refusalLine, sections, themeBlock, toolError } from './result'
 import { addShown, type Chains, firstLine, type Folder, galleryPlace, type GalleryPlace, type HostIO, saveRecord } from './store'
 
 /** What the tools need: the host, the session folder (taken once per call: CONC-01), the module's memory. */
@@ -28,6 +28,8 @@ export type ToolContext = {
   aborted(): boolean
   /** [SP_SESS_02_16] The session view part is on: layout syntax hints at the layout, a layout component is `layout-only`. */
   sessionOn?: boolean
+  /** [SP_VIS_02_21] The project theme's memory, root and session; absent: THEME and no theme block (the tests' contexts). */
+  theme?: ThemeContext
 }
 
 /** [SP_VIS_02_13] Opening the pane: placed, or the host's reason why not. */
@@ -40,8 +42,8 @@ export type PaneOpen = { placed: true } | { placed: false; reason: string }
  */
 export type ShowCall = { id: string; input: Record<string, unknown>; startedAt?: number; view?: View; openPane?: () => Promise<PaneOpen> }
 
-/** What `show` gave: the result text, the record it saved (none for a refusal), the drawing and its tree. */
-export type ShowOutcome = { text: string; record: VisRecord | null; drawing: Drawing | null; tree: TreeNode | null; converted: Converted }
+/** What `show` gave: the result text, the record it saved (none for a refusal), the drawing, its tree and the theme it was drawn with. */
+export type ShowOutcome = { text: string; record: VisRecord | null; drawing: Drawing | null; tree: TreeNode | null; converted: Converted; look: Look }
 
 /** [SP_VIS_03_01] The input after its checks, or the refusal. */
 export type ShowInput =
@@ -112,13 +114,18 @@ function runName(id: string): string {
   return id.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64) || 'call'
 }
 
+/** [SP_VIS_02_21] ProjectTheme(root) of a context: read by its stamp; NO_THEME without a theme context. */
+export async function contextTheme(ctx: ToolContext): Promise<ProjectTheme> {
+  return ctx.theme ? readTheme(ctx.io, ctx.theme.memory, await ctx.theme.root().catch(() => undefined)) : NO_THEME
+}
+
 /**
- * [SP_VIS_02_07] [SP_VIS_02_09] The drawing of a tree: its `Diagram`s through the converters first (the
- * budget counts from `startedAt`), then Draw at DRAW_WIDTH with the theme. Shared by `show` and `export`,
- * so both give the same bytes for the same description. `cacheOnly`: a card's restore, which takes the
- * converted copies from the cache and runs no program (§02_09).
+ * [SP_VIS_02_07] [SP_VIS_02_09] [SP_VIS_02_21] The drawing of a tree: its `Diagram`s through the converters first (the
+ * budget counts from `startedAt`), then Draw at DRAW_WIDTH with the project theme read just before. Shared by `show`
+ * and `export`, so both give the same bytes for the same description and theme. `cacheOnly`: a card's restore,
+ * which takes the converted copies from the cache and runs no program (§02_09).
  */
-export async function drawPicture(ctx: ToolContext, folder: Folder, callId: string, tree: TreeNode, startedAt: number, options: { cacheOnly?: boolean } = {}): Promise<{ drawing: Drawing; problems: VisError[]; converted: Converted }> {
+export async function drawPicture(ctx: ToolContext, folder: Folder, callId: string, tree: TreeNode, startedAt: number, options: { cacheOnly?: boolean } = {}): Promise<{ drawing: Drawing; problems: VisError[]; converted: Converted; theme: ProjectTheme }> {
   const diagrams = diagramsOf(tree)
   const conversion = diagrams.length === 0
     ? { converted: new Map() as Converted, problems: [] }
@@ -130,8 +137,9 @@ export async function drawPicture(ctx: ToolContext, folder: Folder, callId: stri
       programs: ctx.programs,
       cacheOnly: options.cacheOnly,
     })
-  const drawing = draw(tree, THEME, DRAW_WIDTH, conversion.converted)
-  return { drawing, problems: [...conversion.problems, ...drawing.problems], converted: conversion.converted }
+  const theme = await contextTheme(ctx)
+  const drawing = draw(tree, theme.theme, DRAW_WIDTH, conversion.converted)
+  return { drawing, problems: [...conversion.problems, ...drawing.problems], converted: conversion.converted, theme }
 }
 
 /**
@@ -187,17 +195,19 @@ export async function show(call: ShowCall, ctx: ToolContext): Promise<ShowOutcom
 async function showIn(call: ShowCall, ctx: ToolContext, slot: GalleryPlace): Promise<ShowOutcome> {
   const startedAt = ctx.io.now()
   const input = checkShowInput(call.input)
-  if ('refusal' in input) return { text: refusalLine('drawn', input.refusal), record: null, drawing: null, tree: null, converted: new Map() }
+  if ('refusal' in input) return { text: refusalLine('drawn', input.refusal), record: null, drawing: null, tree: null, converted: new Map(), look: NO_THEME }
 
   const validated = validate(parse(input.source), VOCAB_V1, { sessionOn: ctx.sessionOn === true })
   const problems = [...input.problems, ...validated.problems]
   const folder = await ctx.folder()
   let drawing: Drawing | null = null
   let converted: Converted = new Map()
+  let theme: ProjectTheme = NO_THEME
   if (validated.tree) {
     const pictured = await drawPicture(ctx, folder, call.id, validated.tree, startedAt)
     drawing = pictured.drawing
     converted = pictured.converted
+    theme = pictured.theme
     problems.push(...pictured.problems)
     const large = tooLarge(drawing)
     if (large) problems.push(large)
@@ -221,12 +231,25 @@ async function showIn(call: ShowCall, ctx: ToolContext, slot: GalleryPlace): Pro
   const reported = unsaved ? [...problems, unsaved] : problems
   if (!drawing || !validated.tree) {
     const fatal = fatalOf(reported)
-    return { text: fatalText('drawn', fatal, reported), record: rec, drawing: null, tree: null, converted }
+    return { text: fatalText('drawn', fatal, reported), record: rec, drawing: null, tree: null, converted, look: theme }
   }
   const place = rec.target === 'pane' ? await placeOnPane(ctx, folder, rec, unsaved, call.openPane) : { record: rec, note: '', problem: null }
   const head = `visual: shown vis:${id8(call.id)} «${rec.title}» — ${counted(componentCount(validated.tree), 'component')}${rec.alt === null ? '; alt generated' : ''}${place.note}`
   const all = place.problem ? [...reported, place.problem] : reported
-  return { text: [head, ...sections(all)].join('\n'), record: place.record, drawing, tree: validated.tree, converted }
+  const block = await themeLines(ctx, theme)
+  return { text: [head, ...block, ...sections(all)].join('\n'), record: place.record, drawing, tree: validated.tree, converted, look: theme }
+}
+
+/**
+ * [SP_VIS_02_01] [SP_VIS_02_02] [SP_VIS_02_21] The theme block of a drawn result: the session id first, then the
+ * comparison with `reported` and its change in one synchronous step; none without a theme context or for an
+ * abandoned call (it leaves `reported` as it was).
+ */
+export async function themeLines(ctx: ToolContext, theme: ProjectTheme): Promise<string[]> {
+  if (!ctx.theme) return []
+  const session = await ctx.theme.session().catch(() => null)
+  if (session === null || ctx.aborted()) return []
+  return themeBlock(ctx.theme.memory, session, theme)
 }
 
 /**

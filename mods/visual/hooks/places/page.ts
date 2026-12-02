@@ -8,7 +8,7 @@
 import { PAGE_EVENT_MAX_BYTES, PAGE_PING_MS, PAGE_POLL_MS, PAGE_READY_MS, viewKindOf, type ViewKind } from '../constants'
 import { alternative, textAlternative } from '../draw/alt'
 import { id8, isObj } from '../model'
-import type { ToolContext } from '../show'
+import { contextTheme, type ToolContext } from '../show'
 import { nextSeq, noteWritten, queueWrite, SnapshotQueue, writeSnapshotFile } from '../snapshotfile'
 import { firstLine, readGallery, readJson, writeJson } from '../store'
 import type { Action } from './actions'
@@ -409,7 +409,10 @@ export function refreshPage(io: PlacesIO, mem: PlacesMemory): Promise<void> {
   return queueWrite(mem.page, () => writeSnapshot(io, mem), e => io.debug(`visual: page snapshot not saved: ${message(e)}`))
 }
 
-/** [SP_VIS_01_12] One snapshot write: skipped when its content (without `seq`) did not change. */
+/**
+ * [SP_VIS_01_12] One snapshot write: skipped when its content (without `seq`) did not change. [SP_VIS_02_21] The project
+ * theme is read once per snapshot first, so the cards the snapshot takes from memory are drawn in it.
+ */
 async function writeSnapshot(io: PlacesIO, mem: PlacesMemory): Promise<void> {
   const page = mem.page
   const run = page.run
@@ -417,6 +420,7 @@ async function writeSnapshot(io: PlacesIO, mem: PlacesMemory): Promise<void> {
   const ctx = io.context()
   const folder = await ctx.folder()
   if ('reason' in folder || folder.dir !== run.dir) return
+  await contextTheme(ctx)
   const snapshot = snapshotOf(await paneState(io, mem, ctx), mem, run.record.status)
   const written = await writeSnapshotFile(page, ctx.io, run.dir, snapshotPath(run.dir), snapshot, undefined, () => live(run) && page.run === run)
   if (written) page.last = snapshot

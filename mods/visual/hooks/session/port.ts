@@ -5,6 +5,7 @@
 // NarratorPort — the narrator's model and timer (phase 4). DeliveryPort — the prompt of page requests and its timer
 // (phase 9). register.tsx binds them to `$`.
 
+import type { Theme } from '../draw/theme'
 import type { Folder, HostIO } from '../store'
 
 /** [SP_SESS_01_16] The page server's status as the places part runs it (`none`: no server of this module). */
@@ -32,6 +33,11 @@ export type SessionIO = {
   redraw(): void
   /** [SP_SESS_02_12] A deferred action (`$.clock.after`): bind it to `$` of `session.start` (plugin-hooks 121). */
   after(ms: number, fn: () => void): void
+  /**
+   * [SP_VIS_02_21] The project theme, read by its stamp through the module's ThemeMemory (never rejects); absent: THEME
+   * (the tests' ports).
+   */
+  theme?(): Promise<Theme>
 }
 
 /**

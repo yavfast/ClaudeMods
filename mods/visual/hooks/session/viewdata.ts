@@ -3,7 +3,7 @@
 // the catalog's (`catalog.ts`, one source); the TypeScript types here follow it field by field. Offers and the
 // page's requests from PL_SESS phase 9; dialogs join the offers in phase 10; a stage's `open` from phase 15.
 
-import { paletteColor, THEME } from '../draw/theme'
+import { paletteColor, THEME, type Theme } from '../draw/theme'
 import { FOCUS_MARKS_DRAWN, MAIN, STAGE_SIGN, STAGE_TONE } from './constants'
 import type { MapIndex } from './map'
 import { duration, formatter, type FocusMarkView, type SessionDraw } from './expand'
@@ -168,9 +168,9 @@ const OBJECT_TONE: Readonly<Record<ObjectState, ViewTone>> = {
   hot: 'active', changed: 'done', read: 'normal', named: 'normal', idle: 'muted',
 }
 
-/** [SP_SESS_01_14] The colour of an agent: the eight series of the palette, `main` first (its colour index is 0). */
-export function agentColor(node: AgentNode | undefined): string {
-  return paletteColor(THEME, node?.color ?? 0)
+/** [SP_SESS_01_14] The colour of an agent: the series palette of the theme in turn (the project's, §02_21 of visual.draw.sp.md), `main` first (its colour index is 0). */
+export function agentColor(node: AgentNode | undefined, theme: Theme = THEME): string {
+  return paletteColor(theme, node?.color ?? 0)
 }
 
 /** [SP_SESS_01_13] The state of the task as the header's mark says it. */
@@ -207,7 +207,7 @@ function noteText(n: Note, mode: Mode): string {
  * [SP_SESS_01_13] [SP_SESS_02_03] [SP_SESS_02_14] ViewData of the state for a mode and a language at `now`.
  * `index` is the map index of the last read (null: no map, the folders «from events»).
  */
-export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time): ViewData {
+export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time, theme: Theme = THEME): ViewData {
   const labels = LABELS[lang]
   const { view, measure } = s
   const open = new Set(view.openStages ?? [])
@@ -249,7 +249,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
       items: st.items.map((it): ItemView => {
         const node = it.by === 'agent' && it.key !== null ? nodes.get(it.key) : undefined
         return {
-          text: it.text, status: it.status, by: it.by, agent: node ? agentColor(node) : null,
+          text: it.text, status: it.status, by: it.by, agent: node ? agentColor(node, theme) : null,
           time: node ? node.time : null, tokens: node ? tokenSum(node.usage) : null,
         }
       }),
@@ -260,7 +260,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
   const running = runningStageOf(view.plan)
   const current = running ? stages.find(st => st.id === running.id && !st.earlierPlan) ?? null : null
 
-  const agents = agentViews(measure.agents, now)
+  const agents = agentViews(measure.agents, now, theme)
   const since = view.task?.startedAt ?? measure.startedAt ?? now
   let work = 0
   let person = 0
@@ -311,7 +311,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
     map: {
       objects: map.objects.map(o => ({
         id: o.id, rev: o.rev, name: o.name, kind: o.kind, about: o.about, state: o.state, tone: OBJECT_TONE[o.state],
-        reads: o.reads, changes: o.changes, agents: o.agents.map(id => agentColor(nodes.get(id))), agentIds: [...o.agents], stages: o.stages, more: o.more,
+        reads: o.reads, changes: o.changes, agents: o.agents.map(id => agentColor(nodes.get(id), theme)), agentIds: [...o.agents], stages: o.stages, more: o.more,
         binding: o.binding, unmatched: o.unmatched,
       })),
       links: map.links.map(l => ({ ...l })),
@@ -325,7 +325,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
 }
 
 /** [SP_SESS_01_13] The agents in tree order: depth first from the roots, children by start; an orphan is a root. */
-function agentViews(list: readonly AgentNode[], now: Time): AgentView[] {
+function agentViews(list: readonly AgentNode[], now: Time, theme: Theme): AgentView[] {
   const ids = new Set(list.map(a => a.id))
   const children = new Map<string | null, AgentNode[]>()
   for (const a of list) {
@@ -342,7 +342,7 @@ function agentViews(list: readonly AgentNode[], now: Time): AgentView[] {
     seen.add(a.id)
     out.push({
       id: a.id, parent, depth, type: a.type, description: a.description, status: a.status, tone: AGENT_TONE[a.status],
-      color: agentColor(a), time: a.time + (a.status === 'running' && typeof a.turnAt === 'number' ? Math.max(0, now - a.turnAt) : 0),
+      color: agentColor(a, theme), time: a.time + (a.status === 'running' && typeof a.turnAt === 'number' ? Math.max(0, now - a.turnAt) : 0),
       tokens: tokenSum(a.usage), tools: a.tools, stage: a.stageId,
     })
     for (const kid of children.get(a.id) ?? []) visit(kid, depth + 1, a.id)
@@ -399,13 +399,13 @@ export function stageObjects(s: SessionState, index: MapIndex | null): Set<strin
  * [SP_SESS_01_14] The newest FOCUS_MARKS_DRAWN focus marks for `Timeline(kind: focus)`: the object's name (the path
  * outside the map, the folder «from events»), the kind and the agent's colour.
  */
-export function focusMarks(s: SessionState, index: MapIndex | null): FocusMarkView[] {
+export function focusMarks(s: SessionState, index: MapIndex | null, theme: Theme = THEME): FocusMarkView[] {
   const nodes = new Map(s.measure.agents.map(a => [a.id, a]))
   const events = fromEvents(index)
   return s.measure.recent.slice(-FOCUS_MARKS_DRAWN).map(m => {
     const named = m.objectId !== null ? index?.objects.get(m.objectId)?.object.name ?? m.objectId : null
     const label = named ?? (m.path === null ? '' : events ? s.view.narration.groups[topFolder(m.path)] ?? topFolder(m.path) : m.path)
-    return { at: m.at, label, kind: m.kind, color: agentColor(nodes.get(m.agent)) }
+    return { at: m.at, label, kind: m.kind, color: agentColor(nodes.get(m.agent), theme) }
   })
 }
 
@@ -413,11 +413,11 @@ export function focusMarks(s: SessionState, index: MapIndex | null): FocusMarkVi
  * [SP_SESS_02_12] What the session components of a snapshot draw from: ViewData for the mode and the language, its
  * labels and formatter, and the views the catalog does not carry (the map's structure and chosen view among them). `section` is set per section by RenderSection.
  */
-export function sessionDraw(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time): SessionDraw {
+export function sessionDraw(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time, theme: Theme = THEME): SessionDraw {
   const labels = LABELS[lang]
   return {
-    data: viewData(s, index, mode, lang, now), labels, format: formatter(labels), section: '', now,
-    stageObjects: stageObjects(s, index), marks: focusMarks(s, index),
+    data: viewData(s, index, mode, lang, now, theme), labels, format: formatter(labels), section: '', now, theme,
+    stageObjects: stageObjects(s, index), marks: focusMarks(s, index, theme),
     mapStructure: mapStructure(index), mapView: s.view.mapView ?? MAP_VIEWS[0],
     activity: s.measure.activity.map(i => ({ kind: i.kind, from: i.from, to: i.to })),
   }

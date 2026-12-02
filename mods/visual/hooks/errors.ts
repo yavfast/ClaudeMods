@@ -3,7 +3,8 @@
 // The codes are the table of §01_02; with the session view part on, `show` also gives `layout-only`
 // ([SP_SESS_02_16]), and the session layout the codes of [SP_SESS_03_04] (`session/layout.ts`, `catalog.ts`).
 
-export type ErrorSource = 'parser' | 'validator' | 'draw' | 'converter' | 'tool'
+/** `theme`: a problem of the project's theme file (§02_21 of visual.draw.sp.md), only in a result's theme block, never in a record. */
+export type ErrorSource = 'parser' | 'validator' | 'draw' | 'converter' | 'tool' | 'theme'
 
 /** [SP_VIS_01_02] An error (`error`) or a warning (`warning`: the picture is whole, something was dropped or added implicitly). */
 export type VisError = {

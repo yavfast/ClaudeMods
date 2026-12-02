@@ -96,6 +96,25 @@ export const CARD_MEMORY = 64
 /** Latest `vis:<id8>` in the `ref-unknown` hint. */
 export const REF_HINT_IDS = 5
 
+/** [SP_SESS_03_01] Time limit of one process that reads a project file of `.session-view/` (`realpath`), ms; the session view's map reads take the same (MAP_RUN_MS). */
+export const PROJECT_RUN_MS = 5_000
+
+/** [SP_VIS_01_14] The project theme's file in `<project root>/.session-view/` (§02_21 of visual.draw.sp.md). */
+export const THEME_FILE = 'theme.json'
+/** [SP_VIS_01_11] Bytes of the theme file: eight pairs of colours with indentation fit well within it. */
+export const THEME_MAX_BYTES = 8_192
+/** [SP_VIS_01_11] Colours of the project's series palette: the categorical ceiling of `dataviz` (past it series fold, hues do not multiply). */
+export const THEME_MAX_COLORS = 8
+/** [SP_VIS_01_11] The OKLCH lightness band of a light and of a dark series palette (`dataviz`): `[from, to]`. */
+export const THEME_L_LIGHT: readonly [number, number] = [0.43, 0.78]
+export const THEME_L_DARK: readonly [number, number] = [0.48, 0.7]
+/** [SP_VIS_01_11] The OKLCH chroma floor: below it a colour reads as gray (`dataviz`). */
+export const THEME_CHROMA_MIN = 0.1
+/** [SP_VIS_01_11] The least ΔE (OKLab ×100) of neighbours under protanopia and deuteranopia: the `dataviz` target ([SP_VIS_DEC_17]). */
+export const THEME_CVD_MIN = 8
+/** [SP_VIS_01_11] The least ΔE of neighbours under normal vision (`dataviz`). */
+export const THEME_NORMAL_MIN = 15
+
 /** [SP_VIS_02_20] The representations a chart may list in `views`, in the order of the card's row (C_VIS_DEC_16). */
 export const VIEW_KINDS = ['bar', 'line', 'pie', 'table'] as const
 

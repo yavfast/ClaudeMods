@@ -7,7 +7,7 @@ import { MAX_EXPANDED_VALUES } from '../constants'
 import type { VisError } from '../errors'
 import { alternative } from '../draw/alt'
 import { draw, type Converted } from '../draw/draw'
-import { THEME } from '../draw/theme'
+import type { Theme } from '../draw/theme'
 import { checkExpanded, isPathNode, isTemplateNode, type TreeNode, type Value } from '../notation/validate'
 import { LAYOUT_VOCAB, type TypeSpec } from '../notation/vocab'
 import { PAGE_WIDTH, SECTION_GAP } from './constants'
@@ -113,6 +113,8 @@ export type SessionDraw = {
   format: Formatter
   section: string
   now: Time
+  /** [SP_VIS_02_21] The theme the snapshot draws with: THEME with the project's series palette when it has one. */
+  theme: Theme
   stageObjects: ReadonlySet<string>
   /** [SP_SESS_02_24] The structure of the maps (empty without a map) and the map view the person chose. */
   mapStructure: MapStructure
@@ -259,7 +261,7 @@ function drawSection(section: string, body: TreeNode, view: SessionDraw, width: 
   const checked = checkExpanded(expanded.tree, LAYOUT_VOCAB)
   const error = checked.problems.find(p => p.severity === 'error')
   if (error) return { kind: 'error', error: error.message }
-  const drawing = draw(checked.tree, THEME, width, converted, { ...view, section })
+  const drawing = draw(checked.tree, view.theme, width, converted, { ...view, section })
   const failed = drawing.problems.find(p => p.code === 'draw-failed')
   if (failed) return { kind: 'error', error: failed.message }
   const own = { ...view, section }

@@ -1,7 +1,7 @@
 // [SP_SESS_01_05] The constants of the session view part: one home for each (rule STRUCT-01). The starting
 // numbers of time thresholds are confirmed or changed by the live run of the plan (PL_SESS phase 11).
 
-import { FORM_VALUE_MAX, MAX_SOURCE_CHARS } from '../constants'
+import { FORM_VALUE_MAX, MAX_SOURCE_CHARS, PROJECT_RUN_MS } from '../constants'
 import type { AgentId, Stage } from './types'
 import type { ViewTone } from './viewdata'
 
@@ -104,7 +104,7 @@ export const MAP_FILE_MAX = 1_048_576
 /** Files in the git listing for the mark «no match». */
 export const MAP_FILES_MAX = 50_000
 /** Time limit of one process of a map read (`realpath`, `git ls-files`, `grep`), ms. */
-export const MAP_RUN_MS = 5_000
+export const MAP_RUN_MS = PROJECT_RUN_MS
 /** Steps of the glob tests of one «no match» pass of a map read (≈1 s at worst); past it «no match» is off. */
 export const MAP_MATCH_WORK = 10_000_000
 /** Open offers. */

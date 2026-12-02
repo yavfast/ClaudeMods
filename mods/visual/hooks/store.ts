@@ -25,6 +25,11 @@ export type HostIO = {
   read(path: string, head?: number): Promise<string | null>
   /** Writes a whole file, making its folders. */
   write(path: string, text: string): Promise<void>
+  /**
+   * [SP_VIS_02_21] A file's modification time (ms) and size in bytes, following a symbolic link; null when it is
+   * missing; rejects when it is there but cannot be asked (bound through `orMissing`).
+   */
+  stat(path: string): Promise<{ mtime: number; size: number } | null>
   /** Names in a folder; [] when it is missing. */
   list(dir: string): Promise<string[]>
   /** Runs a command by its argument vector; rejects when it cannot start or outlives `timeoutMs`. */
@@ -46,9 +51,14 @@ export function isMissing(e: unknown): boolean {
  * any other one is missing only when the path is not there (`exists`), so the storage never depends on the
  * wording of the host's error (review of phase 10, F3). A file that is there but cannot be read rejects.
  */
-export async function readOrMissing(read: () => Promise<string | null>, exists: () => Promise<boolean>): Promise<string | null> {
+export function readOrMissing(read: () => Promise<string | null>, exists: () => Promise<boolean>): Promise<string | null> {
+  return orMissing(read, exists)
+}
+
+/** [SP_VIS_01_04] [SP_VIS_02_21] The rule of `readOrMissing` for any file operation (a read, a stat): only a missing path is null. */
+export async function orMissing<T>(op: () => Promise<T>, exists: () => Promise<boolean>): Promise<T | null> {
   try {
-    return await read()
+    return await op()
   } catch (e) {
     if (isMissing(e)) return null
     if (!(await exists().catch(() => true))) return null

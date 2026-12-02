@@ -35,7 +35,8 @@ const LIGHT: Theme = {
   text: '#1f2328',
   muted: '#6b7280',
   tones: { active: '#2563eb', done: '#16a34a', warn: '#b45309', error: '#dc2626', muted: '#9ca3af' },
-  palette: ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#0891b2', '#dc2626', '#4b5563', '#db2777'],
+  // The reference palette of the host's `dataviz` skill in its order (C_VIS_DEC_20): it passes the checks of §02_21 in both modes.
+  palette: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
   font: { family: 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif', size: 14 },
   code: { family: 'ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace', size: 13 },
 }
@@ -49,7 +50,7 @@ export const DARK: Theme = {
   text: '#e6e8eb',
   muted: '#9ba3af',
   tones: { active: '#60a5fa', done: '#4ade80', warn: '#f59e0b', error: '#f87171', muted: '#6b7280' },
-  palette: ['#60a5fa', '#4ade80', '#fbbf24', '#c084fc', '#22d3ee', '#f87171', '#9ca3af', '#f472b6'],
+  palette: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
   font: LIGHT.font,
   code: LIGHT.code,
 }
@@ -89,33 +90,61 @@ export function tint(color: string, share: number): string {
 }
 
 /**
- * [SP_VIS_01_08] The dark pair of every light colour a drawing may use: the table row by row, and each
- * tint as the same share of the dark colour over the dark background. `conflicts` names a light colour
- * two roles pair differently (the table must have none).
+ * [SP_VIS_01_08] [SP_VIS_02_21] A light colour two roles pair differently: the colour, the role that had it first
+ * (`the mod's background`, `the active tone`, `the active fill`, `slot <j>`) and the palette slot whose colour or
+ * tint met it (null for the mod's own roles, which must have none).
  */
-export function darkPairs(light: Theme, dark: Theme): { pairs: Map<string, string>; conflicts: string[] } {
+export type PairConflict = { color: string; role: string; slot: number | null }
+
+/** The roles of the mod's surfaces and texts, by the names a conflict gives them. */
+const ROLE_NAMES = { background: 'background', card: 'card', header: 'header', border: 'border', text: 'text', muted: 'muted text' } as const
+
+/**
+ * [SP_VIS_01_08] The dark pair of every light colour a drawing may use: the mod's roles first (surfaces, texts,
+ * tones, the note, the active fill), then each palette slot in order with its two group tints (each tint the
+ * same share of the dark colour over the dark background). A light colour already paired to another dark one,
+ * or IMAGE_BACKING (which never has a pair), is a conflict and keeps its first pair; the theme of §01_08 has none.
+ */
+export function darkPairs(light: Theme, dark: Theme): { pairs: Map<string, string>; conflicts: PairConflict[] } {
   const pairs = new Map<string, string>()
-  const conflicts: string[] = []
-  const pair = (l: string, d: string): void => {
+  const owners = new Map<string, string>()
+  const conflicts: PairConflict[] = []
+  const pair = (l: string, d: string, role: string, slot: number | null): void => {
+    if (l === IMAGE_BACKING) {
+      conflicts.push({ color: l, role: "the mod's image backing", slot })
+      return
+    }
     const had = pairs.get(l)
-    if (had === undefined) pairs.set(l, d)
-    else if (had !== d) conflicts.push(l)
+    if (had === undefined) {
+      pairs.set(l, d)
+      owners.set(l, role)
+    } else if (had !== d) conflicts.push({ color: l, role: owners.get(l)!, slot })
   }
-  for (const role of ['background', 'card', 'header', 'border', 'text', 'muted'] as const) pair(light[role], dark[role])
-  for (const tone of ['active', 'done', 'warn', 'error', 'muted'] as const) pair(light.tones[tone], dark.tones[tone])
-  light.palette.forEach((c, i) => pair(c, dark.palette[i % dark.palette.length]!))
-  pair(NOTE_FILL, NOTE_FILL_DARK)
-  pair(tint(light.tones.active, ACTIVE_FILL), mix(dark.background, dark.tones.active, ACTIVE_FILL))
+  for (const role of ['background', 'card', 'header', 'border', 'text', 'muted'] as const) pair(light[role], dark[role], `the mod's ${ROLE_NAMES[role]}`, null)
+  for (const tone of ['active', 'done', 'warn', 'error', 'muted'] as const) pair(light.tones[tone], dark.tones[tone], `the ${tone} tone`, null)
+  pair(NOTE_FILL, NOTE_FILL_DARK, "the mod's note", null)
+  pair(tint(light.tones.active, ACTIVE_FILL), mix(dark.background, dark.tones.active, ACTIVE_FILL), 'the active fill', null)
   light.palette.forEach((c, i) => {
     const d = dark.palette[i % dark.palette.length]!
-    pair(tint(c, GROUP_FILL), mix(dark.background, d, GROUP_FILL))
-    pair(tint(c, GROUP_STROKE), mix(dark.background, d, GROUP_STROKE))
+    pair(c, d, `slot ${i}`, i)
+    pair(tint(c, GROUP_FILL), mix(dark.background, d, GROUP_FILL), `slot ${i}`, i)
+    pair(tint(c, GROUP_STROKE), mix(dark.background, d, GROUP_STROKE), `slot ${i}`, i)
   })
   return { pairs, conflicts }
 }
 
 /** [SP_VIS_01_08] The theme of the table in §01_08: the light palette with its dark pairs. */
 export const THEME: Theme = { ...LIGHT, dark: darkPairs(LIGHT, DARK).pairs }
+
+/**
+ * [SP_VIS_01_14] THEME with the project's series palette (lower case, `light[i]` paired with `dark[i]`) and its
+ * dark pairs counted again from the same table; `conflicts` as in `darkPairs` (a theme with any is not drawn).
+ */
+export function projectTheme(light: readonly string[], dark: readonly string[]): { theme: Theme; conflicts: PairConflict[] } {
+  const palette = light.map(c => c.toLowerCase())
+  const { pairs, conflicts } = darkPairs({ ...LIGHT, palette }, { ...DARK, palette: dark.map(c => c.toLowerCase()) })
+  return { theme: { ...LIGHT, palette, dark: pairs }, conflicts }
+}
 
 /** A colour of the palette by position, in turn. */
 export function paletteColor(theme: Theme, index: number): string {

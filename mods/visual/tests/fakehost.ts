@@ -56,6 +56,15 @@ export class FakeHost implements HostIO {
     return text === undefined ? null : head === undefined ? text : text.slice(0, head)
   }
 
+  /** Modification times the tests set by path; a file without one has 0. */
+  mtimes = new Map<string, number>()
+
+  async stat(path: string): Promise<{ mtime: number; size: number } | null> {
+    if (this.unreadable.has(path)) throw new Error(`EACCES: permission denied, stat '${path}'`)
+    const text = this.files.get(path)
+    return text === undefined ? null : { mtime: this.mtimes.get(path) ?? 0, size: new TextEncoder().encode(text).length }
+  }
+
   async write(path: string, text: string): Promise<void> {
     if (this.refuseWrites !== null && path.startsWith(this.refuseWrites)) throw new Error(`EACCES: permission denied, open '${path}'`)
     this.files.set(path, text)

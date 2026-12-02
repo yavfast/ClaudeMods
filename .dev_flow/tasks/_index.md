@@ -29,6 +29,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261202_141831_dataviz-project-theme](task_20261202_141831_dataviz-project-theme.md) — `5f52d0ac` — `done` 2026-12-02 — Методи dataviz у моді visual (фаза 18 PL_VIS): палітра мода — еталонна `dataviz`, тема проєкту `.session-view/theme.json` з перевірками й звітом агентові, навичка з розділами `Charts` і `Project` (рецепти проєкту); план PL_VIS — completed
 - [task_20261202_142500_stage-descriptions](task_20261202_142500_stage-descriptions.md) — `05cdb6f3` — `done` 2026-12-02 — План на сторінці «Сесія» (фаза 15 PL_SESS): без прийняття етапів, опис етапу під назвою до двох рядків з розгортанням до повного опису (C_SESS_DEC_18 переглянуто, C_SESS_DEC_23, SP_SESS_02_26)
 - [task_20261202_084109_card-toolbar-icons](task_20261202_084109_card-toolbar-icons.md) — `0add5ec7` — `done` 2026-12-02 — Кнопки картки й панелі мода visual (фаза 17 PL_VIS): рядок над малюнком, мітки «іконка + слово», жирний поточний вид літерами Unicode, роздільник групи видів, «Show as» окремим рядком; висоту кнопки у VS Code не задати (спробу відкочено)
 - [task_20261202_085957_project-map](task_20261202_085957_project-map.md) — `aae3b45d`, `05cdb6f3` — `done` 2026-12-02 — Карта проєкту на сторінці «Сесія» (фаза 14 PL_SESS): карта репозиторію `.session-view/map.json`, навичка `visual:project-map` з підказкою ведучому, подання дерево / плитки / граф з перемикачем

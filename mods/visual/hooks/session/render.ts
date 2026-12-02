@@ -5,6 +5,7 @@
 // runs, written at most every SNAPSHOT_MIN_MS by the write mechanics of hooks/snapshotfile.ts.
 
 import { MAX_REPORTED } from '../constants'
+import { THEME } from '../draw/theme'
 import { clip, type VisError } from '../errors'
 import { queueWrite, writeSnapshotFile } from '../snapshotfile'
 import { LAYOUT_MAX_CHARS, LAYOUT_POLL_MS, NARROW_FIT, SCRIPT_MAX_CHARS, SNAPSHOT_MIN_MS } from './constants'
@@ -301,10 +302,13 @@ export async function render(io: SessionIO, mem: SessionMemory): Promise<void> {
   const live = (page.status === 'starting' || page.status === 'running') && page.dir === dir
   await loadLayout(io, mem)
   if (live) await pollLayout(io, mem)
+  // [SP_VIS_02_21] The project theme, read once per snapshot (agents' colours, the drawings of the sections); the
+  // strip alone draws no colour, so without a live page it is not read.
+  const theme = live && io.theme ? await io.theme() : THEME
   const layout = mem.layout.active!
   const s = mem.state
   const mode = s.view.mode
-  const draw = sessionDraw(s, mem.maps, mode, layout.page.lang, now)
+  const draw = sessionDraw(s, mem.maps, mode, layout.page.lang, now, theme)
   // The server of another session's folder is no page of this one.
   const status = page.dir === dir ? page.status : 'stopped'
   const strip = stripLine({ fields: layout.page.strip, data: draw.data, focus: newestHot(s, draw.data), page: pageState(status, mem.clients), lang: layout.page.lang })

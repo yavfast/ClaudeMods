@@ -4,8 +4,10 @@
 // gallery.ts and actions.ts (rule STRUCT-02).
 
 import type { RenderSurface } from 'claude-code'
+import { ThemeMemory } from '../projecttheme'
 import type { PaneOpen, ToolContext } from '../show'
 import { Streams } from '../streams'
+import { CARD_MEMORY } from '../constants'
 import { CardMemory } from './cards'
 import { type PageHost, PageMemory } from './page'
 
@@ -53,7 +55,8 @@ export type GalleryItem = { id: string; id8: string; title: string; at: number }
 
 /** The memory of the module the places share. */
 export class PlacesMemory {
-  readonly cards = new CardMemory()
+  /** [SP_VIS_02_21] The cards; each taken in the current theme of `themes`, the module's ThemeMemory. */
+  readonly cards: CardMemory
   readonly streams = new Streams()
   /** [SP_VIS_04_03] `<id>/<control key>` of each request waiting for the session. */
   readonly pending = new Set<string>()
@@ -66,4 +69,9 @@ export class PlacesMemory {
   readonly copied = new Map<string, 'copied' | 'failed'>()
   /** [SP_VIS_02_17] The page addresses whose last `Open` failed. */
   readonly openFailed = new Set<string>()
+
+  /** `themes`: the module's one ThemeMemory, shared with the tools (register.tsx); a test's memory has its own. */
+  constructor(readonly themes: ThemeMemory = new ThemeMemory()) {
+    this.cards = new CardMemory(CARD_MEMORY, () => themes.current())
+  }
 }

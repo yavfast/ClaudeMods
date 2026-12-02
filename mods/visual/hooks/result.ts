@@ -1,9 +1,11 @@
-// [SP_VIS_02_01] [SP_VIS_02_02] The result text of the tools `show` and `export`: the first line, then the
-// sections `errors (<k>):` and `warnings (<m>):`, each at most MAX_REPORTED items and `- … and <n> more`.
+// [SP_VIS_02_01] [SP_VIS_02_02] The result text of the tools `show` and `export`: the first line, the theme block
+// when due (§02_21 of visual.draw.sp.md), then the sections `errors (<k>):` and `warnings (<m>):`, each at most
+// MAX_REPORTED items and `- … and <n> more`.
 // Empty parts of an item (statement, component, path, hint) go with their separator.
 
 import { MAX_REPORTED } from './constants'
 import { clip, type VisError } from './errors'
+import { type ProjectTheme, THEME_PATH, type ThemeMemory } from './projecttheme'
 
 /** A problem the tools report themselves (source `tool`). */
 export function toolError(code: string, severity: 'error' | 'warning', message: string, path: string | null = null, hint: string | null = null): VisError {
@@ -36,6 +38,27 @@ export function sections(problems: readonly VisError[]): string[] {
     for (const p of list.slice(0, MAX_REPORTED)) out.push(problemLine(p))
     if (list.length > MAX_REPORTED) out.push(`- … and ${list.length - MAX_REPORTED} more`)
   }
+  return out
+}
+
+/** [SP_VIS_02_21] The state line of the theme block by status. */
+const THEME_STATES: Readonly<Record<ProjectTheme['status'], (pt: ProjectTheme) => string>> = {
+  used: pt => `the project's palette, ${counted(pt.theme.palette.length, 'colour')}`,
+  rejected: () => "not used, the mod's palette is drawn",
+  none: () => "no file, the mod's palette is drawn",
+}
+
+/**
+ * [SP_VIS_02_01] [SP_VIS_02_21] The theme block of a drawn result: `theme (.session-view/theme.json): <state>` and the
+ * theme's problems (at most MAX_REPORTED, then `- … and <n> more`) when the theme's key differs from the session's
+ * `reported` — compared and set in one synchronous step, so of parallel calls only the first to compose its text
+ * carries it; else none.
+ */
+export function themeBlock(memory: ThemeMemory, session: string, pt: ProjectTheme): string[] {
+  if (!memory.claim(session, pt.key)) return []
+  const out = [`theme (${THEME_PATH}): ${THEME_STATES[pt.status](pt)}`]
+  for (const p of pt.problems.slice(0, MAX_REPORTED)) out.push(problemLine(p))
+  if (pt.problems.length > MAX_REPORTED) out.push(`- … and ${pt.problems.length - MAX_REPORTED} more`)
   return out
 }
 

@@ -11,7 +11,7 @@ import { parse } from './notation/parse'
 import { validate } from './notation/validate'
 import { VOCAB_V1 } from './notation/vocab'
 import { fatalText, refusalLine, sections, toolError } from './result'
-import { drawPicture, type ToolContext } from './show'
+import { drawPicture, themeLines, type ToolContext } from './show'
 import { firstLine, type Folder, type HostIO, readGallery, readRecord, recordIds, writeText } from './store'
 
 /** What `export` needs besides `show`'s context: the project root (`$.session.root()`). */
@@ -119,5 +119,7 @@ export async function exportPicture(call: ExportCall, ctx: ExportContext): Promi
     return refuse(toolError('write-failed', 'error', firstLine(e instanceof Error ? e.message : String(e)) || 'the file system refused', '/path'))
   }
   const bytes = new TextEncoder().encode(svg).length
-  return { text: [`visual: exported ${target.rel} (${bytes} bytes)`, ...sections(problems)].join('\n'), written: { path: target.abs, svg } }
+  // [SP_VIS_02_21] The theme block only in a result that wrote the file.
+  const block = await themeLines(ctx, pictured.theme)
+  return { text: [`visual: exported ${target.rel} (${bytes} bytes)`, ...block, ...sections(problems)].join('\n'), written: { path: target.abs, svg } }
 }

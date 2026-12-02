@@ -58,6 +58,8 @@
 | `<корінь мода>/skills/project-map/SKILL.md` | навичка `visual:project-map` ([02_25](./session_view.page.sp.md#SP_SESS_02_25)) | частина мода | Markdown, опис ≤ 250, файл ≤ 9000 знаків |
 | `<корінь проєкту>/.session-view/scripts/<ім'я>.js` | скрипти секцій ([02_13](./session_view.page.sp.md#SP_SESS_02_13)) | агент за запитом розробника; мод лише читає | текст, ≤ `SCRIPT_MAX_CHARS` |
 | `<корінь проєкту>/.session-view/README.md` | документ макета: секції й для кого вони, джерела, скрипти й навіщо | агент; мод не читає | Markdown |
+| `<корінь проєкту>/.session-view/theme.json` | тема проєкту — палітра рядів усіх малюнків мода ([SP_VIS_01_14](./visual.draw.sp.md#SP_VIS_01_14)); мод читає її й з вимкненою частиною представлення сесії | агент чи людина; мод лише читає | JSON, ≤ `THEME_MAX_BYTES` байт ([SP_VIS_01_11](./visual.sp.md#SP_VIS_01_11)) |
+| `<корінь проєкту>/.session-view/recipes.md` | рецепти малюнків проєкту: як проєкт малює свій повторюваний зміст ([SP_VIS_02_19](./visual.notation.sp.md#SP_VIS_02_19)) | агент за навичкою `visual:picture-design`; мод не читає | Markdown |
 
 `<тека сесії мода>` — `$HOME/.claude/visual/<session_id>/` з [SP_VIS_01_04](./visual.sp.md#SP_VIS_01_04): ті самі права 700, атомарний запис через сусідній файл і перейменування, `.bad` для непрочитного файлу, запис понад `FS_WRITE_MAX` через `sh`. `<корінь проєкту>` — `$.session.root()`, а не робоча тека оболонки. Тека `.session-view/` — частина проєкту під git ([DEC_02](#SP_SESS_DEC_02)): мод нічого в ній не створює й не комітить.
 
@@ -358,3 +360,4 @@
 | 2026-12-02 | Фаза 13 PL_SESS: 01_05 — `NARROW_SHARES` і `NARROW_FIT` замість `NARROW_SHARE`; покажчик — DEC_24 |
 | 2026-12-02 | Фаза 14 PL_SESS: 01_05 — `MAP_ROWS_MAX`, `MAP_CLOSED_MAX`, `MAP_TILES_IDLE_MAX`, `MAP_AGENT_DOTS`, `MAP_SKILL`; файл навички в таблиці файлів; покажчик — DEC_25–DEC_27, розділи 02_24 і 02_25 у [сторінці й макеті](./session_view.page.sp.md) |
 | 2026-12-02 | Фаза 15 PL_SESS: 01_05 — `STAGE_DESC_LINES`; позначку «прийнято» прибрано з огляду, сценарію L6 і правил «хто що пише»; покажчик — DEC_28, DEC_29, розділ 02_26 у [сторінці й макеті](./session_view.page.sp.md); DEC_15 — `deprecated` |
+| 2026-12-02 | Тема проєкту C_VIS ([C_VIS_DEC_18](./visual.concept.md#C_VIS_DEC_18)): 01_02 — рядки `.session-view/theme.json` (мод лише читає, і з вимкненою частиною) і `.session-view/recipes.md` (мод не читає); [сторінка й макет](./session_view.page.sp.md) 01_14 — кольори агентів з палітри теми проєкту |

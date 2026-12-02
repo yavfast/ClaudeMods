@@ -7,7 +7,6 @@ import { DRAW_WIDTH, MAX_SOURCE_CHARS, MAX_TITLE, REDRAW_MIN_MS, VOCAB_VERSION }
 import { diagramsOf } from './converters'
 import { draw, type Converted, type Drawing } from './draw/draw'
 import { diagramKey } from './draw/ready'
-import { THEME } from './draw/theme'
 import { cutText } from './errors'
 import { defaultView, type Target, type View, type VisRecord } from './model'
 import { inputPrefix } from './notation/jsonprefix'
@@ -15,16 +14,27 @@ import { NotationStream } from './notation/stream'
 import { validate, type TreeNode } from './notation/validate'
 import { VOCAB_V1 } from './notation/vocab'
 import { STREAM_DIAGRAM_REASON } from './places/texts'
+import { type Look, NO_THEME } from './projecttheme'
 import { cleanTitle } from './show'
 
 /** The tool name a `tool` chunk of `show` carries. */
 export const SHOW_NAME = 'mcp__visual__show'
 
 /**
- * [SP_VIS_02_12] A picture of a card: the drawing, the tree it came from, the agent's `alt`, and `converted` — what the
- * converters gave each `Diagram` of the drawing, so a representation draws them the same (§02_20).
+ * [SP_VIS_02_12] A picture of a card: the drawing, the tree it came from, the agent's `alt`, `converted` — what the
+ * converters gave each `Diagram` of the drawing, so a representation draws them the same (§02_20) — and `look`, the
+ * theme it was drawn with and its key (§02_21: a picture whose key is not the current theme's is drawn again).
  */
-export type CardPicture = { drawing: Drawing; tree: TreeNode; alt: string | null; converted: Converted }
+export type CardPicture = { drawing: Drawing; tree: TreeNode; alt: string | null; converted: Converted; look: Look }
+
+/**
+ * [SP_VIS_02_12] [SP_VIS_02_21] The picture in `look`: itself when drawn with that key, else its tree drawn again with
+ * that theme and the same converter outputs (the drawing's problems go nowhere: only colours change).
+ */
+export function inLook(picture: CardPicture, look: Look): CardPicture {
+  if (picture.look.key === look.key) return picture
+  return { ...picture, drawing: draw(picture.tree, look.theme, DRAW_WIDTH, picture.converted), look }
+}
 
 /** The chunk fields a stream reads (TurnStepChunk of the host, structurally). */
 export type StepChunk = { readonly kind: string; readonly index?: number; readonly id?: string; readonly name?: string; readonly json?: string }
@@ -120,8 +130,11 @@ function newStream(id: string, now: number): StreamEntry {
  * `source` pushed to the streaming parse, the picture. Past MAX_SOURCE_CHARS the stream is no longer
  * read and keeps its last picture (the call refuses `source-too-large`).
  */
-export function readStream(entry: StreamEntry): void {
-  if (entry.tooLarge || entry.json.length === entry.read) return
+export function readStream(entry: StreamEntry, look: Look = NO_THEME): void {
+  if (entry.tooLarge || entry.json.length === entry.read) {
+    if (entry.picture) entry.picture = inLook(entry.picture, look)
+    return
+  }
   entry.read = entry.json.length
   const prefix = inputPrefix(entry.json)
   entry.title = cutText(cleanTitle(prefix.title), MAX_TITLE)
@@ -132,25 +145,25 @@ export function readStream(entry: StreamEntry): void {
   }
   entry.notation.push(prefix.source.slice(entry.source.length))
   entry.source = prefix.source
-  entry.picture = streamPicture(entry.notation, null) ?? entry.picture
+  entry.picture = streamPicture(entry.notation, null, look) ?? (entry.picture && inLook(entry.picture, look))
 }
 
 /**
  * [SP_VIS_02_06] The picture of a description being written: the streamed program, Validate in the
  * streaming mode, Draw with every `Diagram` unconverted; null when it gives no tree yet.
  */
-export function streamPicture(notation: NotationStream, alt: string | null): CardPicture | null {
+export function streamPicture(notation: NotationStream, alt: string | null, look: Look = NO_THEME): CardPicture | null {
   const tree = validate(notation.program(), VOCAB_V1, { streaming: true }).tree
   if (!tree) return null
   const converted = new Map(diagramsOf(tree).map(d => [diagramKey(d.format, d.source), { reason: STREAM_DIAGRAM_REASON }] as const))
-  return { drawing: draw(tree, THEME, DRAW_WIDTH, converted), tree, alt, converted }
+  return { drawing: draw(tree, look.theme, DRAW_WIDTH, converted), tree, alt, converted, look }
 }
 
 /** [SP_VIS_02_18] The picture of a partial description (an `interrupted` record read back). */
-export function partialPicture(source: string, alt: string | null): CardPicture | null {
+export function partialPicture(source: string, alt: string | null, look: Look = NO_THEME): CardPicture | null {
   const notation = new NotationStream()
   notation.push(source)
-  return streamPicture(notation, alt)
+  return streamPicture(notation, alt, look)
 }
 
 /**
@@ -158,8 +171,8 @@ export function partialPicture(source: string, alt: string | null): CardPicture 
  * the last read, the stream's view; no problems (the stream's are not shown), no gallery entry. A stream that
  * read no character of `source` leaves none: null (the host rewinds a turn interrupted before the input came).
  */
-export function interruptedRecord(entry: StreamEntry, now: number): VisRecord | null {
-  readStream(entry)
+export function interruptedRecord(entry: StreamEntry, now: number, look: Look = NO_THEME): VisRecord | null {
+  readStream(entry, look)
   if (entry.source === '') return null
   return {
     id: entry.id,
