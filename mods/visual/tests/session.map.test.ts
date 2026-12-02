@@ -4,13 +4,14 @@
 
 import { expect, test } from 'claude-code/testing'
 import type { RunOptions } from '../hooks/store'
-import { existsProbe, mapView, onPath, relativePath } from '../hooks/session/focus'
-import { buildIndex, matchPath } from '../hooks/session/map'
+import { existsProbe, mapView, onPath, refileOutside, relativePath } from '../hooks/session/focus'
+import { buildIndex, emptyMap, matchPath, type ProjectMap, unmatchedWarning } from '../hooks/session/map'
+import { MAP_HINT, mapHintAnswer, mapHintDue, markMapHinted } from '../hooks/session/remind'
 import { both, onTool } from '../hooks/session/measure'
 import type { SessionIO } from '../hooks/session/port'
 import { SessionMemory } from '../hooks/session/state'
 import { runOp } from '../hooks/session/tool'
-import type { MapObject } from '../hooks/session/types'
+import { emptyState, type MapObject } from '../hooks/session/types'
 import { openFolder } from '../hooks/store'
 import { FakeHost, HOME, NO_PAGE, ROOT } from './fakehost'
 
@@ -147,7 +148,8 @@ test('a map read: id: by one grep -o, the listing by git -z, failures and the li
   host.listing = ['docs/visual.concept.md', 'mods/a.ts']
   host.anchors = ['docs/visual.concept.md:{#C_VIS_01}', 'docs/visual.concept.md:{#C_VIS_DEC_12}', 'docs/other.md:{#C_VISION}']
   const out = await call({ op: 'map' })
-  expect(out.text).toBe('session_view: map unchanged — task map: 0 objects, 0 links; project map: 3 objects (ok)')
+  // [SP_SESS_02_25] The answer of `map` names the project objects whose binds match no file.
+  expect(out.text).toBe('session_view: map unchanged — task map: 0 objects, 0 links; project map: 3 objects (ok)\nwarning: no file matches the binds of 1 project object(s): old')
   const grep = host.runs.find(r => r[0] === 'grep')!
   expect(grep).toEqual(['grep', '-roE', '--include=*.md', '-e', '\\{#(C_VIS|C_VIS_DEC)(_[A-Za-z0-9_]+)?\\}', 'docs'])
   expect(host.runs.find(r => r[0] === 'git')).toEqual(['git', '-C', ROOT, 'ls-files', '-co', '--exclude-standard', '-z'])
@@ -214,7 +216,7 @@ test('focus of calls and of the keeper; the operation map; the objects shown in 
   const dup = await call({ op: 'map', objects: [{ id: 'visual', name: 'V', kind: 'module' }] })
   expect(dup.text).toBe('session_view: map refused — DUPLICATE_ID: objects[0].id "visual" is an object of the project map\nhint: edit .session-view/map.json to change a project object')
   const ok = await call({ op: 'map', objects: [{ id: 'spec', name: 'Spec', kind: 'document', bind: ['id:SP_SESS'] }], links: [{ from: 'spec', to: 'visual', kind: 'refines' }] })
-  expect(ok.text).toBe('session_view: map ok — task map: 1 objects, 1 links; project map: 2 objects (ok)')
+  expect(ok.text).toBe('session_view: map ok — task map: 1 objects, 1 links; project map: 2 objects (ok)\nwarning: no file matches the binds of 1 project object(s): old')
   expect((await call({ op: 'map', links: [{ from: 'spec', to: 'nope', kind: 'uses' }] })).text).toContain('UNKNOWN_OBJECT: links[0].to "nope" is no map object')
 
   // The keeper's focus: an unknown name refuses with close names and marks nothing; a name marks `named` of main.
@@ -268,4 +270,89 @@ test('a large map: only the touched objects with the links between them, `more` 
   const groups = mapView(bare.mem.state, bare.mem.maps, 'working', bare.host.clock)
   expect(groups.fromEvents).toBe(true)
   expect(groups.objects.map(o => [o.id, o.name, o.reads, o.changes, o.state])).toEqual([['docs', 'Documents', 1, 1, 'hot'], ['.', '.', 1, 0, 'hot']])
+})
+
+test('the hint about a missing project map goes once, only with the page open and no map file; `map` names the objects without a match [SP_SESS_02_25] [SP_SESS_DEC_27] [SP_SESS_05_05]', () => {
+  const none: ProjectMap = { status: 'none', map: emptyMap(), reason: null }
+  const index = buildIndex(ROOT, emptyMap(), emptyMap(), { files: null, docs: new Map() })
+  const s = emptyState()
+  const input = { clients: 1, project: none, maps: index, dir: '/store/s1', hintDir: null }
+  // keep — the conditions of the hint: each one alone turns it off.
+  expect(mapHintDue(s, input)).toBe(MAP_HINT)
+  expect(MAP_HINT.includes('.session-view/map.json') && MAP_HINT.includes('visual:project-map')).toBe(true)
+  expect([
+    mapHintDue(s, { ...input, clients: 0 }),
+    // The file is there with an empty map: the project's own choice.
+    mapHintDue(s, { ...input, project: { status: 'ok', map: emptyMap(), reason: null } }),
+    mapHintDue(s, { ...input, project: { status: 'invalid', map: emptyMap(), reason: 'bad' } }),
+    // No read of the maps yet (or no project root).
+    mapHintDue(s, { ...input, maps: null }),
+    // The hook's own mark, before the write of the state: the folder its last hint went in is this session's.
+    mapHintDue(s, { ...input, hintDir: '/store/s1' }),
+  ]).toEqual([null, null, null, null, null])
+  // The mark of another session's folder (a switch in the process) and a session without a folder yet hold nothing back.
+  expect([
+    mapHintDue(s, { ...input, hintDir: '/store/s0' }), mapHintDue(s, { ...input, dir: null }), mapHintDue(s, { ...input, dir: null, hintDir: null }),
+  ]).toEqual([MAP_HINT, MAP_HINT, MAP_HINT])
+  // The answer: beside a reminder's context, not for the person's dialog, not for a refusal.
+  expect(mapHintAnswer('Read', { context: ['earlier'] }, s, input)).toEqual({ context: ['earlier', MAP_HINT] })
+  expect([mapHintAnswer('AskUserQuestion', {}, s, input), mapHintAnswer('Read', { deny: 'no' }, s, input)]).toEqual([null, null])
+  // Once per session: the mark in the state stays across a reload of the module.
+  expect(markMapHinted(s, 5_000)).toEqual({ view: true, measure: false })
+  expect([s.view.keeper.mapHintAt, mapHintDue(s, input)]).toEqual([5_000, null])
+
+  // The check of a map just made: project objects whose binds match no file, eight ids and the count of the rest.
+  const lost = Array.from({ length: 10 }, (_, k) => obj(`lost${k}`, [`gone${k}/**`]))
+  const read = buildIndex(ROOT, { objects: [obj('src', ['src/**']), ...lost], links: [] }, { objects: [obj('task', ['nowhere/**'])], links: [] }, { files: ['src/a.ts'], docs: new Map() })
+  expect(unmatchedWarning(read)).toBe('no file matches the binds of 10 project object(s): lost0, lost1, lost2, lost3, lost4, lost5, lost6, lost7 (+2 more)')
+  expect([unmatchedWarning(index), unmatchedWarning(null)]).toEqual([null, null])
+})
+
+test('a map made in the session takes the paths touched before it: their counts, agents and marks go to the objects that bind them [SP_SESS_02_14] [SP_SESS_05_05]', async () => {
+  // keep — the page right after the keeper made the map on the mod's hint (live run r2 of phase 14 showed the touched
+  // files «outside the map» of a map that binds them).
+  const s = emptyState()
+  const bare = buildIndex(ROOT, emptyMap(), emptyMap(), { files: null, docs: new Map() })
+  onPath(s, bare, 'main', 'Read', { file_path: `${ROOT}/src/core/lexer.ts` }, true, 1_000)
+  onPath(s, bare, 'a1', 'Edit', { file_path: `${ROOT}/src/core/lexer.ts` }, true, 2_000)
+  onPath(s, bare, 'main', 'Read', { file_path: `${ROOT}/src/core/parser.ts` }, true, 3_000)
+  onPath(s, bare, 'main', 'Write', { file_path: `${ROOT}/.session-view/map.json` }, false, 4_000)
+  expect(Object.keys(s.measure.outside)).toEqual(['src/core/lexer.ts', 'src/core/parser.ts', '.session-view/map.json'])
+  const made = buildIndex(ROOT, {
+    objects: [
+      { id: 'core', name: 'Core', kind: 'module', bind: ['src/core/**'] },
+      { id: 'lexer', name: 'Lexer', kind: 'component', bind: ['src/core/lexer.ts'] },
+      { id: 'ui', name: 'UI', kind: 'module', bind: ['src/ui/**'] },
+    ],
+    links: [{ from: 'lexer', to: 'core', kind: 'partOf' }],
+  }, emptyMap(), { files: ['src/core/lexer.ts', 'src/core/parser.ts', 'src/ui/page.ts'], docs: new Map() })
+  expect(refileOutside(s.measure, made)).toBe(true)
+  const focus = (id: string) => { const f = s.measure.focus[id]; return f ? [f.reads, f.changes, f.lastAt, f.lastAgent, f.agents] : null }
+  expect([focus('core'), focus('lexer'), focus('ui'), Object.keys(s.measure.outside)]).toEqual([
+    [2, 1, 3_000, 'main', ['main', 'a1']], [1, 1, 2_000, 'a1', ['main', 'a1']], null, ['.session-view/map.json'],
+  ])
+  // A mark per matching object (in the order a call marks them: literal binds before globs), in the order of the calls;
+  // the path without an object keeps its mark.
+  expect(s.measure.recent.map(m => `${m.at} ${m.objectId} ${m.kind}`)).toEqual([
+    '1000 lexer read', '1000 core read', '2000 lexer change', '2000 core change', '3000 core read', '4000 null create',
+  ])
+  const shown = mapView(s, made, 'working', 5_000)
+  expect([shown.objects.map(o => [o.id, o.reads, o.changes]), shown.outside.map(o => o.path)]).toEqual([[['core', 2, 1], ['lexer', 1, 1]], ['.session-view/map.json']])
+  // Nothing left to move: no change, no write.
+  expect(refileOutside(s.measure, made)).toBe(false)
+
+  // keep — the same through the mod's own read of the maps: the paths move when the index is rebuilt (the keeper's
+  // `map` with no fields after it wrote the file), in the session's own state.
+  const { host, mem, call, tool } = setup()
+  await call({ op: 'note', text: 'n' })
+  await tool('main', 'Read', { file_path: `${ROOT}/src/core/lexer.ts` })
+  await tool('main', 'Edit', { file_path: `${ROOT}/notes/x.md` })
+  expect(Object.keys(mem.state.measure.outside)).toEqual(['src/core/lexer.ts', 'notes/x.md'])
+  host.files.set(MAP, projectFile([obj('core', ['src/core/**'], 'Core')]))
+  host.listing = ['src/core/lexer.ts', 'notes/x.md']
+  expect((await call({ op: 'map' })).text).toBe('session_view: map unchanged — task map: 0 objects, 0 links; project map: 1 objects (ok)')
+  expect([Object.keys(mem.state.measure.outside), mem.state.measure.focus.core?.reads, mem.state.measure.recent.map(m => m.objectId)]).toEqual([['notes/x.md'], 1, ['core', null]])
+  // A second read of the same map counts nothing twice.
+  await call({ op: 'map' })
+  expect([Object.keys(mem.state.measure.outside), mem.state.measure.focus.core?.reads]).toEqual([['notes/x.md'], 1])
 })

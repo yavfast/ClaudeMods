@@ -136,6 +136,53 @@ export function onPath(s: SessionState, index: MapIndex | null, agent: AgentId, 
   return MEASURE
 }
 
+/**
+ * [SP_SESS_02_14] A new index over paths already touched: a path «outside the map» that an object's bind matches now
+ * (the map was made or changed in the session) goes to that object — its reads and changes join the object's focus,
+ * its marks in the log take the object (one mark per matching object, as a call gives). Whether anything moved.
+ * One pass over the paths «outside» (at most OUTSIDE_PATHS) and one over the log.
+ */
+export function refileOutside(m: MeasureState, index: MapIndex): boolean {
+  const moved = new Map<string, ObjectId[]>()
+  for (const [path, o] of Object.entries(m.outside)) {
+    const ids = [...matchPath(index, path)]
+    if (ids.length === 0) continue
+    moved.set(path, ids)
+    delete m.outside[path]
+    for (const id of ids) {
+      const f: ObjectFocus = (m.focus[id] ??= {
+        reads: 0, changes: 0, creates: 0, named: 0, lastAt: o.lastAt, lastAgent: MAIN, lastStage: null, agents: [], stages: [],
+      })
+      f.reads += o.reads
+      f.changes += o.changes
+      index.unmatched.delete(id)
+    }
+  }
+  if (moved.size === 0) return false
+  const recent: FocusMark[] = []
+  for (const mark of m.recent) {
+    const ids = mark.objectId === null && mark.path !== null ? moved.get(mark.path) : undefined
+    if (!ids) {
+      recent.push(mark)
+      continue
+    }
+    for (const id of ids) {
+      recent.push({ ...mark, objectId: id })
+      // The agents, the stages and the last mark of the object, as `touch` keeps them.
+      const f = m.focus[id]!
+      if (!f.agents.includes(mark.agent)) f.agents.push(mark.agent)
+      if (mark.stageId !== null && !f.stages.includes(mark.stageId)) f.stages.push(mark.stageId)
+      if (mark.at >= f.lastAt) {
+        f.lastAt = mark.at
+        f.lastAgent = mark.agent
+        f.lastStage = mark.stageId
+      }
+    }
+  }
+  m.recent = recent.length > FOCUS_RECENT ? recent.slice(recent.length - FOCUS_RECENT) : recent
+  return true
+}
+
 /** The edit distance of two short texts, for the close names of UNKNOWN_OBJECT. */
 function distance(a: string, b: string): number {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
@@ -200,6 +247,65 @@ export function opFocus(input: OpInput, state: SessionState, now: Time, ctx: Map
 
 /** [SP_SESS_02_14] An object's state. */
 export type ObjectState = 'hot' | 'changed' | 'read' | 'named' | 'idle'
+
+/** [SP_SESS_02_24] A node of the map's structure: an object of the maps with its place among the others. */
+export type MapNode = {
+  id: ObjectId
+  name: string
+  parent: ObjectId | null
+  children: ObjectId[]
+  /** The targets of its outgoing links other than `partOf`, each once, in the order of the links. */
+  out: ObjectId[]
+}
+
+/** [SP_SESS_02_24] The structure of the maps: every object in the order of the index, the roots among them. */
+export type MapStructure = { nodes: ReadonlyMap<ObjectId, MapNode>; roots: readonly ObjectId[] }
+
+/** [SP_SESS_02_24] The structure of no map. */
+export const NO_STRUCTURE: MapStructure = { nodes: new Map(), roots: [] }
+
+/**
+ * [SP_SESS_02_24] [SP_SESS_DEC_26] The structure the tree and the tiles draw: the parent of an object is the `to` end
+ * of its first `partOf` link to another object of the maps; a link that closes a circle of parents is left out — the
+ * object of the circle a walk up reaches first (walks start in the order of the index) becomes a root. One pass over
+ * the links, one walk up per object that stops at an object already known to reach a root.
+ */
+export function mapStructure(index: MapIndex | null): MapStructure {
+  if (!index || index.objects.size === 0) return NO_STRUCTURE
+  const nodes = new Map<ObjectId, MapNode>()
+  for (const [id, { object }] of index.objects) nodes.set(id, { id, name: object.name, parent: null, children: [], out: [] })
+  const seen = new Set<string>()
+  for (const l of index.links) {
+    const from = nodes.get(l.from)
+    if (!from || l.from === l.to || !nodes.has(l.to)) continue
+    if (l.kind === 'partOf') {
+      if (from.parent === null) from.parent = l.to
+      continue
+    }
+    const key = `${l.from}\n${l.to}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    from.out.push(l.to)
+  }
+  const rooted = new Set<ObjectId>()
+  for (const node of nodes.values()) {
+    const walk = new Set<MapNode>()
+    let at: MapNode | undefined = node
+    while (at && !rooted.has(at.id) && !walk.has(at)) {
+      walk.add(at)
+      at = at.parent === null ? undefined : nodes.get(at.parent)
+    }
+    // The walk came back into itself: the circle is cut at the object it came back to.
+    if (at && !rooted.has(at.id)) at.parent = null
+    for (const seen of walk) rooted.add(seen.id)
+  }
+  const roots: ObjectId[] = []
+  for (const node of nodes.values()) {
+    if (node.parent === null) roots.push(node.id)
+    else nodes.get(node.parent)!.children.push(node.id)
+  }
+  return { nodes, roots }
+}
 
 /** [SP_SESS_01_12] An object as the map of the page needs it (the view data adds the tone and the agents' colours, PL_SESS phase 6). */
 export type ObjectEntry = {

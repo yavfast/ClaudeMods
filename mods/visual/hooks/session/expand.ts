@@ -14,7 +14,8 @@ import { PAGE_WIDTH, SECTION_GAP } from './constants'
 import { argFits, VIEW_DATA, type FieldType } from './catalog'
 import { sectionBudget, type BudgetEntry } from './budget'
 import type { Labels } from './labels'
-import type { Time } from './types'
+import type { MapStructure } from './focus'
+import type { MapViewKind, Time } from './types'
 import type { ViewData } from './viewdata'
 
 /**
@@ -101,9 +102,10 @@ export type FocusMarkView = { at: Time; label: string; kind: 'read' | 'change' |
 
 /**
  * [SP_SESS_02_12] What a session component draws from: the data, the labels and the formatter of the page's
- * language, the section's name (its `expand` action), the moment of the snapshot, and three views the catalog does
- * not carry — the objects of the running stage's current attempt (`ObjectMap(scope: stage)`), the focus marks
- * (`Timeline(kind: focus)`) and the activity intervals (`Timeline(kind: activity)`).
+ * language, the section's name (its `expand` action), the moment of the snapshot, and the views the catalog does
+ * not carry — the objects of the running stage's current attempt (`ObjectMap(scope: stage)`), the structure of the
+ * maps and the chosen map view ([SP_SESS_02_24]), the focus marks (`Timeline(kind: focus)`) and the activity
+ * intervals (`Timeline(kind: activity)`).
  */
 export type SessionDraw = {
   data: ViewData
@@ -112,6 +114,9 @@ export type SessionDraw = {
   section: string
   now: Time
   stageObjects: ReadonlySet<string>
+  /** [SP_SESS_02_24] The structure of the maps (empty without a map) and the map view the person chose. */
+  mapStructure: MapStructure
+  mapView: MapViewKind
   marks: readonly FocusMarkView[]
   activity: readonly { kind: 'work' | 'person' | 'gap'; from: Time; to: Time | null }[]
 }

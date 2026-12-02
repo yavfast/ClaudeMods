@@ -100,7 +100,7 @@ test('layout: an error refused with the layout kept, no file gives the default o
   expect(out.refused).toBe(false)
   expect(out.text.split('\n')[0]).toBe('session_view: layout ok — no project layout; the default layout is active')
   expect(out.text).toContain('layout: default · lang en · mode working')
-  expect(out.text).toContain('3 | plan [both] StageList — 3 stages, collapsed: no · side [working] Column(NowLine, AgentTree — 0 agents, ObjectMap — 0 objects, 0 links)')
+  expect(out.text).toContain('3 | plan [both] StageList — 3 stages, collapsed: no · side [working] Column(NowLine, AgentTree — 0 agents, ObjectMap — 0 objects, 0 links, view tree)')
   expect(out.text).toContain('5 | ask [working] RequestBox')
   expect(out.text).toContain('strip: stage · progress · agents · focus')
   expect(out.text.split('\n').at(-1)).toBe('hint: read help part layout, then write .session-view/layout.vis')
@@ -209,7 +209,8 @@ test('layout: an error refused with the layout kept, no file gives the default o
 
 test('the budget of a growing map warns once per crossing; the strip of a running stage and of a stopped server [SP_SESS_05_05] [SP_SESS_02_12] [SP_SESS_02_15] [SP_SESS_01_16]', async () => {
   const t = setup()
-  await t.writeLayout('root = Page([map])\nmap = Section("map", ObjectMap())')
+  // [SP_SESS_02_24] Only a map fixed to its graph has a budget.
+  await t.writeLayout('root = Page([map])\nmap = Section("map", ObjectMap(null, null, "graph"))')
   await t.call({ op: 'layout' })
   const objects = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `o${i + 1}`, name: `Object ${i + 1}`, kind: 'module' }))
 
@@ -221,7 +222,7 @@ test('the budget of a growing map warns once per crossing; the strip of a runnin
   await t.draw()
   out = await t.call({ op: 'note', text: 'over' })
   expect(out.text.split('\n').slice(1)).toEqual([
-    'warning: map: over-budget — 9 nodes and 12 edges read well; this ObjectMap has 11 nodes and 0 edges; split it into an overview and a detail section; add an ObjectMap(null, "stage") section for the current stage',
+    'warning: map: over-budget — 9 nodes and 12 edges read well; this ObjectMap has 11 nodes and 0 edges; split it into an overview and a detail section; add an ObjectMap(null, "stage", "graph") section for the current stage, or leave the map\'s view auto',
   ])
   out = await t.call({ op: 'note', text: 'still over' })
   expect(out.text.split('\n')).toHaveLength(1)

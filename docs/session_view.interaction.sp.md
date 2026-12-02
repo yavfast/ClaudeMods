@@ -95,6 +95,7 @@
 | Повідомлення агентові | `message` | `full` | `null` |
 | Запит про об'єкт карти | `message` з ціллю | `full` | `object`, ревізія об'єкта |
 | Перемкнути режим | подія `sess.mode` | `presentation` | — |
+| Перемкнути подання карти | подія `sess.mapview` | `presentation` | — |
 | Змінити рівень | подія `sess.level` | будь-який (людина) | — |
 
 **Ревізія об'єкта** — 31-бітна хеш-сума FNV-1a канонічного JSON об'єкта: масиву `[id, name, kind, about ?? null, bind ?? []]` за кодовими одиницями UTF-16; нуль стає 1. Вона не потребує запису й однакова після перезавантаження модуля. Ревізії пропозицій, діалогів і етапів — з лічильника `nextRev`, що лежить на диску ([01_06](./session_view.core.sp.md#SP_SESS_01_06)). Тож перевірку проходить і вкладка, відкрита до перезавантаження ([C_SESS 3.6](./session_view.interaction.concept.md#C_SESS_03_06)).
@@ -114,6 +115,7 @@
 | `type` | Поля | Дія |
 |--------|------|-----|
 | `sess.mode` | `mode: Mode` | `view.mode ← mode`; знімок |
+| `sess.mapview` | `view: tree \| tiles \| graph` | `view.mapView ← view`; знімок ([02_24](./session_view.page.sp.md#SP_SESS_02_24)) |
 | `sess.level` | `level: Level` | [02_23](#SP_SESS_02_23) |
 | `sess.request` | `cid: string`, `kind`, `target?: { kind, id, rev }`, `option?: int` (лише `choice`), `answers?: { options: int[], text: string \| null }[]` (лише `dialog`, по елементу на питання), `text?: string` (лише `message`), `script?: string` | [02_19](#SP_SESS_02_19) |
 
@@ -457,3 +459,4 @@ on tool.call AskUserQuestion без agentId:
 | 2026-11-30 | Живий прогін фази 11 PL_SESS: 01_18 — підпис запиту, відхиленого до фіксації значень: «Варіант», «Прийняття» (було `Option ""` і «Повідомлення») |
 | 2026-12-01 | Статус `active` (PL_SESS завершено) |
 | 2026-12-01 | Фаза 12 PL_SESS: 01_18 — серед власних елементів мода названо список етапів (дія «прийняти» тепер і в `StageList`) |
+| 2026-12-02 | Фаза 14 PL_SESS: 02_18 — подія сторінки `sess.mapview` (подання карти) |

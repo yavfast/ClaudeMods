@@ -525,6 +525,21 @@ function mapSummary(task: MapData, project: ProjectMap): string {
   return `task map: ${task.objects.length} objects, ${task.links.length} links; project map: ${project.map.objects.length} objects (${projectState(project)})`
 }
 
+/** [SP_SESS_02_25] Ids of unmatched objects the answer of `map` names. */
+const UNMATCHED_SHOWN = 8
+
+/**
+ * [SP_SESS_02_25] The warning of `map` after the index is built: the objects of the project map whose binds match no
+ * file — the check of a map just made (the keeper does not see the page's mark «no match»). Null with none.
+ */
+export function unmatchedWarning(index: MapIndex | null): string | null {
+  if (!index) return null
+  const ids = [...index.unmatched].filter(id => index.objects.get(id)?.from === 'project')
+  if (ids.length === 0) return null
+  const rest = ids.length - UNMATCHED_SHOWN
+  return `no file matches the binds of ${ids.length} project object(s): ${ids.slice(0, UNMATCHED_SHOWN).join(', ')}${rest > 0 ? ` (+${rest} more)` : ''}`
+}
+
 /** [SP_SESS_02_10] The warning of a broken `map.json`, in the answer of `map` (and `layout`, phase 7). */
 export function projectWarning(project: ProjectMap): string[] {
   return project.status === 'invalid' ? [`MAP_INVALID — ${PROJECT_DIR}/map.json: ${project.reason}; the project map is empty`] : []

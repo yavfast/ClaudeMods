@@ -86,6 +86,9 @@ test('the page server feeds the part: CLIENTS lines set the count, sess.mode and
   // checked and logged (no delivery port here: it waits in the mod's queue).
   server.push('stdout', [
     'EVENT {"type":"sess.mode","id":"session","mode":"presentation"}',
+    // [SP_SESS_02_24] The map view the person chose; an unknown view is skipped.
+    'EVENT {"type":"sess.mapview","id":"session","view":"tiles"}',
+    'EVENT {"type":"sess.mapview","id":"session","view":"list"}',
     'EVENT {"type":"sess.level","id":"session","level":"full"}',
     'EVENT {"type":"sess.level","id":"session","level":"all"}',
     'EVENT {"type":"sess.mode","id":"session","mode":"working","x":1}',
@@ -95,8 +98,9 @@ test('the page server feeds the part: CLIENTS lines set the count, sess.mode and
   ].join('\n'))
   await drain()
   const after = json(host.files.get(view))
-  expect([after.mode, after.level, after.plan.stages.map((s: Json) => s.status)]).toEqual(['presentation', 'full', ['running', 'planned']])
+  expect([after.mode, after.mapView, after.level, after.plan.stages.map((s: Json) => s.status)]).toEqual(['presentation', 'tiles', 'full', ['running', 'planned']])
   expect(host.debugs.filter(d => d.startsWith('visual: page event skipped:'))).toEqual([
+    'visual: page event skipped: sess.mapview with a wrong field',
     'visual: page event skipped: sess.level with a wrong field', 'visual: page event skipped: sess.mode with a wrong field',
     'visual: page event skipped: sess.request with a wrong cid', 'visual: page event skipped: type sess.foo is not taken by the page',
   ])

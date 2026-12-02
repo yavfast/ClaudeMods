@@ -1,6 +1,7 @@
 // [PL_SESS_P6] [SP_SESS_02_12] The complexity budget of a section after the expansion (C_VIS_DEC_12, D1): `Flow` and
-// `Sequence` by the same count as `show` ([SP_VIS_02_05], `budgetCounts`), `ObjectMap` — its shown objects as nodes
-// and links as edges with the budget of `Flow`. `StageBand` and `AgentTree` have their own grammar and no budget. The
+// `Sequence` by the same count as `show` ([SP_VIS_02_05], `budgetCounts`), `ObjectMap` with `view: graph` in the layout —
+// the objects of the session as nodes and their links as edges with the budget of `Flow` ([SP_SESS_02_24]: the tree,
+// the tiles and `auto` have none). `StageBand`, `StageList` and `AgentTree` have their own grammar and no budget. The
 // warnings and `budgetWarned` are PL_SESS phase 7: this module only counts.
 
 import { objectMapFlow } from '../draw/session'
@@ -22,8 +23,8 @@ export function sectionBudget(tree: TreeNode, view: SessionDraw): BudgetEntry[] 
     }
     if (typeof value !== 'object' || value === null) return
     const spec = LAYOUT_VOCAB.byName.get(value.component)
-    const counted = value.component === 'ObjectMap' && flow
-      ? budgetCounts(objectMapFlow(value, view).flow, flow)
+    const counted = value.component === 'ObjectMap'
+      ? value.args.view === 'graph' && flow ? budgetCounts(objectMapFlow(value, view).flow, flow) : null
       : spec ? budgetCounts(value, spec) : null
     if (counted) out.push({ component: value.component, path: value.path, ...counted })
     for (const arg of Object.values(value.args)) visit(arg)

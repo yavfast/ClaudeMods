@@ -29,6 +29,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261202_085957_project-map](task_20261202_085957_project-map.md) — `aae3b45d`, `05cdb6f3` — `done` 2026-12-02 — Карта проєкту на сторінці «Сесія» (фаза 14 PL_SESS): карта репозиторію `.session-view/map.json`, навичка `visual:project-map` з підказкою ведучому, подання дерево / плитки / граф з перемикачем
 - [task_20261202_074539_session-narrow-drawings](task_20261202_074539_session-narrow-drawings.md) — `aae3b45d` — `done` 2026-12-02 — Сторінка «Сесія» у вузькому вікні: драбина вузьких малюнків (фаза 13 PL_SESS, SP_SESS_DEC_24), текст у панелі 400–450 px у масштабі 0,82–0,91 замість 0,6
 - [task_20261201_192423_session-view-redesign](task_20261201_192423_session-view-redesign.md) — `aae3b45d` — `done` 2026-12-01 — Редизайн сторінки «Сесія»: типовий макет «пульт завдання» (фаза 12 PL_SESS, C_SESS_DEC_19–20, SP_SESS_DEC_20–23), сторінка вдвічі нижча й показує пункти, підсумки й вартість етапів
 - [task_20261201_182934_visual-page-link](task_20261201_182934_visual-page-link.md) — `742135fa` — `done` 2026-12-01 — Відповідь `/visual page` у чаті з кнопками Open і Copy (фікс → фаза 16 PL_VIS, C_VIS_DEC_17)

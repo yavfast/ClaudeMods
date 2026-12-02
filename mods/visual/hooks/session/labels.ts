@@ -44,6 +44,22 @@ export type Labels = {
   noTask: string
   /** Empty states of the components. */
   empty: Readonly<Record<'stages' | 'agents' | 'notes' | 'objects' | 'timeline', string>>
+  /**
+   * [SP_SESS_02_24] The project map: the block's title, the summary with a map («32 об'єкти · зачеплено 9») and without
+   * one, a closed group's count, the folded neighbours («ще 2: …»), the captions of the counter columns, the views.
+   */
+  map: {
+    title: string
+    noMap: string
+    summary: (objects: number, touched: number) => string
+    objects: (n: number) => string
+    more: (n: number, names: string) => string
+    reads: string
+    changes: string
+    views: Readonly<Record<'tree' | 'tiles' | 'graph', string>>
+    /** An object's state in the text alternative. */
+    state: Readonly<Record<'hot' | 'changed' | 'read' | 'named' | 'idle', string>>
+  }
   /** Tile captions of `Metrics`. */
   metrics: Readonly<Record<'time' | 'work' | 'tokens' | 'tools' | 'agents' | 'input' | 'output' | 'cacheRead' | 'cacheWrite' | 'perMinute', string>>
   /** [SP_SESS_02_12] The words of the value format. */
@@ -71,9 +87,20 @@ export type PageLabel =
   // [SP_SESS_02_22] The dialog of AskUserQuestion: its own answer field, and the note of a dialog without a race (PL_SESS phase 10).
   | 'dialogOwn' | 'dialogInChat'
 
+/** «1 object», «5 objects». */
+const enObjects = (n: number): string => `${n} ${n === 1 ? 'object' : 'objects'}`
+
+/** «1 об'єкт», «32 об'єкти», «10 об'єктів»: the form by the last digits of the count. */
+function ukObjects(n: number): string {
+  const ones = n % 10
+  const tens = n % 100
+  const word = ones === 1 && tens !== 11 ? "об'єкт" : ones >= 2 && ones <= 4 && (tens < 12 || tens > 14) ? "об'єкти" : "об'єктів"
+  return `${n} ${word}`
+}
+
 const EN: Labels = {
   components: {
-    TaskHeader: 'Task', StageBand: 'Stages', StageList: 'Plan', NowLine: 'Now', AgentTree: 'Agents', NoteFeed: 'Notes', ObjectMap: 'Map',
+    TaskHeader: 'Task', StageBand: 'Stages', StageList: 'Plan', NowLine: 'Now', AgentTree: 'Agents', NoteFeed: 'Notes', ObjectMap: 'Project map',
     Timeline: 'Timeline', Metrics: 'Metrics', Offers: 'Offers', RequestBox: 'Message', Script: 'Script',
   },
   stage: { planned: 'planned', running: 'running', done: 'done', skipped: 'skipped', failed: 'failed', accepted: 'accepted' },
@@ -114,6 +141,12 @@ const EN: Labels = {
   mainAgent: 'main',
   noTask: 'no task yet',
   empty: { stages: 'no stages yet', agents: 'no agents yet', notes: 'no notes yet', objects: 'no objects yet', timeline: 'nothing measured yet' },
+  map: {
+    title: 'Project map', noMap: 'no map: touched folders',
+    summary: (n, k) => `${enObjects(n)} · ${k} touched`, objects: enObjects, more: (n, names) => `${n} more: ${names}`,
+    reads: 'reads', changes: 'changes', views: { tree: 'Tree', tiles: 'Tiles', graph: 'Graph' },
+    state: { hot: 'in work', changed: 'changed', read: 'read', named: 'named', idle: 'untouched' },
+  },
   metrics: {
     time: 'time', work: 'work', tokens: 'tokens', tools: 'tool calls', agents: 'subagents', input: 'input', output: 'output',
     cacheRead: 'cache read', cacheWrite: 'cache write', perMinute: 'tokens per minute',
@@ -123,7 +156,7 @@ const EN: Labels = {
 
 const UK: Labels = {
   components: {
-    TaskHeader: 'Завдання', StageBand: 'Етапи', StageList: 'План', NowLine: 'Зараз', AgentTree: 'Агенти', NoteFeed: 'Нотатки', ObjectMap: 'Карта',
+    TaskHeader: 'Завдання', StageBand: 'Етапи', StageList: 'План', NowLine: 'Зараз', AgentTree: 'Агенти', NoteFeed: 'Нотатки', ObjectMap: 'Карта проєкту',
     Timeline: 'Шкала часу', Metrics: 'Метрики', Offers: 'Пропозиції', RequestBox: 'Повідомлення', Script: 'Скрипт',
   },
   stage: { planned: 'заплановано', running: 'виконується', done: 'виконано', skipped: 'пропущено', failed: 'невдало', accepted: 'прийнято' },
@@ -164,6 +197,12 @@ const UK: Labels = {
   mainAgent: 'головний',
   noTask: 'завдання ще не названо',
   empty: { stages: 'етапів ще немає', agents: 'агентів ще немає', notes: 'нотаток ще немає', objects: "об'єктів ще немає", timeline: 'ще нічого не виміряно' },
+  map: {
+    title: 'Карта проєкту', noMap: 'без карти: зачеплені теки',
+    summary: (n, k) => `${ukObjects(n)} · зачеплено ${k}`, objects: ukObjects, more: (n, names) => `ще ${n}: ${names}`,
+    reads: 'читань', changes: 'змін', views: { tree: 'Дерево', tiles: 'Плитки', graph: 'Граф' },
+    state: { hot: 'у роботі', changed: 'змінено', read: 'читано', named: 'названо', idle: 'не чіпано' },
+  },
   metrics: {
     time: 'час', work: 'робота', tokens: 'токени', tools: 'виклики', agents: 'субагенти', input: 'вхід', output: 'вихід',
     cacheRead: 'читання кешу', cacheWrite: 'запис кешу', perMinute: 'токени за хвилину',

@@ -13,6 +13,7 @@ import { MEASURE_SAVE_MS, STATE_VERSION } from './constants'
 import { LayoutMemory } from './layout'
 import { badBind, buildIndex, emptyMap, LINK_KINDS, type MapIndex, OBJECT_KINDS, type ProjectMap, readProjectMap, resolveMaps } from './map'
 import { closeLostDialogs, type DialogRace } from './dialog'
+import { refileOutside } from './focus'
 import { type Changed, recover, type TurnMemory } from './measure'
 import { emptyNarrator, type NarratorMemory } from './narrator'
 import type { DeliveryPort, SessionIO } from './port'
@@ -20,7 +21,7 @@ import { requestsLoaded } from './requests'
 import type { SessionSnapshot } from './snapshot'
 import { isObjectId } from './text'
 import {
-  emptyMeasure, emptyRequests, emptyState, emptyView, LEVELS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
+  emptyMeasure, emptyRequests, emptyState, emptyView, LEVELS, MAP_VIEWS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
   type SessionState, type StateFile, TARGET_KINDS, type Time, type ViewState,
 } from './types'
 
@@ -117,7 +118,11 @@ export function asView(v: unknown): ViewState | null {
     }),
     level: oneOf(...LEVELS),
     mode: oneOf(...MODES),
-    keeper: x => fields(x, { lastCallAt: orNull(isNum), calls: isInt, lastRemindAt: orNull(isNum) }),
+    // [SP_SESS_02_24] [SP_SESS_02_25] Optional: a file written before PL_SESS phase 14 has neither.
+    mapView: x => x === undefined || oneOf(...MAP_VIEWS)(x),
+    keeper: x => fields(x, {
+      lastCallAt: orNull(isNum), calls: isInt, lastRemindAt: orNull(isNum), mapHintAt: v => v === undefined || v === null || isNum(v),
+    }),
     budgetWarned: listOf(isStr),
     sectionWarned: listOf(isStr),
     nextRev: x => isInt(x) && x >= 1,
@@ -281,6 +286,8 @@ export class SessionMemory implements TurnMemory {
   readonly races = new Map<string, DialogRace>()
   /** [SP_SESS_02_05] The last reminder, set at once in the hook: two close calls never both remind. */
   remindAt: Time | null = null
+  /** [SP_SESS_02_25] The session folder whose hint about a missing map went, set at once in the hook as `remindAt` is. */
+  mapHintDir: string | null = null
   /** [SP_SESS_02_10] The project's map of the last read. */
   project: ProjectMap = { status: 'none', map: emptyMap(), reason: null }
   /** [SP_SESS_02_14] The index of the project's map and the loaded session's task map; null without a read or a root. */
@@ -443,6 +450,11 @@ export class SessionMemory implements TurnMemory {
       }
       const task = this.state.view.taskMap
       this.maps = buildIndex(root, this.project.map, task, await resolveMaps(io.host, root, this.project.map, task), text => io.host.debug(text))
+      // [SP_SESS_02_14] A map made or changed in the session takes the paths touched before it.
+      if (this.dir === dir && refileOutside(this.state.measure, this.maps)) {
+        this.save(io.host, dir, { view: false, measure: true }, false)
+        this.markDue()
+      }
     } catch (err) {
       io.host.debug(`visual: session view: the maps are not read: ${firstLine(messageOf(err))}`)
     }

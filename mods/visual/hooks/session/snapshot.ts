@@ -9,6 +9,7 @@ import type { VisError } from '../errors'
 import type { TreeNode } from '../notation/validate'
 import { PAGE_PARTS } from '../notation/vocab'
 import type { BudgetEntry } from './budget'
+import { mapKind } from '../draw/session'
 import { NARROW_FIT, NARROW_SHARES, PAGE_WIDTH, PRESENTATION_WIDTH, STAGE_BAND_MAX, STAGE_LIST_MAX } from './constants'
 import { renderSection, sectionWidths, type SessionDraw } from './expand'
 import type { Labels } from './labels'
@@ -186,7 +187,7 @@ export function budgetOver(budget: ReadonlyMap<string, readonly BudgetEntry[]>):
 /** [SP_SESS_02_12] The warning of a section over its budget; a map gets the hint of a section for the current stage. */
 export function budgetWarning(section: string, counts: string, entries: readonly BudgetEntry[]): string {
   const map = entries.some(e => e.over && e.component === 'ObjectMap')
-  return `${section}: over-budget — ${counts}; split it into an overview and a detail section${map ? '; add an ObjectMap(null, "stage") section for the current stage' : ''}`
+  return `${section}: over-budget — ${counts}; split it into an overview and a detail section${map ? '; add an ObjectMap(null, "stage", "graph") section for the current stage, or leave the map\'s view auto' : ''}`
 }
 
 /**
@@ -249,7 +250,7 @@ function countsOf(component: string, args: TreeNode['args'], view: SessionDraw):
     case 'ObjectMap': {
       const ids = args.scope === 'stage' ? view.stageObjects : new Set(data.map.objects.map(o => o.id))
       const links = data.map.links.filter(l => ids.has(l.from) && ids.has(l.to)).length
-      return `${args.scope === 'stage' ? ids.size : data.map.objects.length} objects, ${links} links`
+      return `${args.scope === 'stage' ? ids.size : data.map.objects.length} objects, ${links} links, view ${mapKind({ args }, view)}`
     }
     case 'NoteFeed': return `${data.notes.length} notes`
     default: return null

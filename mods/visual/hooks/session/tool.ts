@@ -6,11 +6,12 @@
 // step leaves the state as it was).
 
 import type { ToolSpec } from '../tools'
+import { MAP_SKILL } from './constants'
 import { FOCUS_OBJECTS_MAX, opFocus } from './focus'
 import { FRAME_HEAD } from './frame'
 import { HELP_PARTS, helpText, isHelpPart } from './help'
 import { opItem, opNote, opPlan, opStage, type OpInput, type OpOutcome, type Refusal, refused } from './keeper'
-import { LINK_KINDS, type MapContext, OBJECT_KINDS, opMap } from './map'
+import { LINK_KINDS, type MapContext, OBJECT_KINDS, opMap, unmatchedWarning } from './map'
 import { activeStage, sameActive, shareTaken, shareTurn, stillThere } from './measure'
 import { opOffer } from './offers'
 import type { SessionIO } from './port'
@@ -77,7 +78,7 @@ export const SESSION_OPS: readonly OpSpec[] = [
   {
     op: 'map',
     fields: [f('objects', 'mapObjects'), f('links', 'mapLinks'), f('remove', 'strings')],
-    line: "map {objects?, links?, remove?} — objects of this task (id, name, kind, about?, bind: path globs or id:<DOC_ID>) and their links; project-wide objects live in .session-view/map.json — edit that file with the task's changes.",
+    line: "map {objects?, links?, remove?} — objects of this task (id, name, kind, about?, bind: path globs or id:<DOC_ID>) and their links; project-wide objects live in .session-view/map.json — edit that file with the task's changes (the skill " + MAP_SKILL + " says how to make it; a call with no fields checks its binds).",
     run: opMap,
     keeperCall: true,
     maps: 'read',
@@ -336,8 +337,11 @@ export async function runOp(io: SessionIO, mem: SessionMemory, input: OpInput, a
     if (spec.maps === 'read') await mem.readProject(io)
     else if (spec.maps === 'current') await mem.mapsReady(io, dir)
     const answer = await change(io, mem, spec, input, dir, aborted)
-    if (spec.maps === 'read') await mem.indexMaps(io, dir)
-    return answer
+    if (spec.maps !== 'read') return answer
+    await mem.indexMaps(io, dir)
+    // [SP_SESS_02_25] The index is new: the project objects whose binds match no file, as one more warning line.
+    const unmatched = answer.refused ? null : unmatchedWarning(mem.maps)
+    return unmatched === null ? answer : { ...answer, text: `${answer.text}\nwarning: ${unmatched}` }
   })
 }
 

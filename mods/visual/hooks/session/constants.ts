@@ -87,6 +87,16 @@ export const MAX_MAP_LINKS = 2_000
 export const MAX_TASK_OBJECTS = 100
 /** Links of the task map. */
 export const MAX_TASK_LINKS = 200
+/** [SP_SESS_02_24] Rows of the map's tree past which it also folds the session objects that were only read or named. */
+export const MAP_ROWS_MAX = 30
+/** [SP_SESS_02_24] Rows of closed root groups in the tree and the tiles of the map. */
+export const MAP_CLOSED_MAX = 8
+/** [SP_SESS_02_24] Tiles of untouched objects per group in the tiles of the map. */
+export const MAP_TILES_IDLE_MAX = 12
+/** [SP_SESS_02_24] Agent colours in a row of the map's tree (a tile shows two). */
+export const MAP_AGENT_DOTS = 3
+/** [SP_SESS_02_25] The skill of making the project map, as the hint to the keeper names it. */
+export const MAP_SKILL = 'visual:project-map'
 /** Bytes of the project map file. */
 export const MAP_FILE_MAX = 1_048_576
 /** Files in the git listing for the mark «no match». */

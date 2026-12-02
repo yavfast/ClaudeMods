@@ -6,6 +6,9 @@
 # the show vocabulary V1_ROWS (layout-only components of the session view are refused).
 # `claude plugin test` runs *.test.ts without a file system, so no unit test can read
 # SKILL.md: run this beside it.
+# [SP_SESS_02_25] With no argument it also checks the project-map skill: its name and folder are MAP_SKILL without
+# the `visual:` prefix (hooks/session/constants.ts), with the same limits; its component names are the layout's, so
+# the vocabulary check is the picture skill's alone.
 #   sh mods/visual/tests/skill-check.sh [path/to/SKILL.md]
 export LC_ALL=C.UTF-8
 here="$(dirname "$0")"
@@ -35,4 +38,18 @@ for c in $(grep -o '`[A-Z][A-Za-z]*`' "$f" | tr -d '`' | sort -u); do
   printf '%s\n' "$rows" | grep -q "^ *\['$c', " || { echo "skill-check: $c is not a component of the show vocabulary"; status=1; }
 done
 [ "$status" -eq 0 ] && echo "skill-check: description $d/250, SKILL.md $b/9000 chars, $n component names"
+[ -z "$1" ] || exit "$status"
+mk=$(sed -n "s/^export const MAP_SKILL = 'visual:\(.*\)'$/\1/p" "$here/../hooks/session/constants.ts")
+[ -n "$mk" ] || { echo "skill-check: no MAP_SKILL in hooks/session/constants.ts"; exit 1; }
+mf="$here/../skills/$mk/SKILL.md"
+[ -f "$mf" ] || { echo "skill-check: $mf not found"; exit 1; }
+mname=$(sed -n '2,/^---$/s/^name: //p' "$mf" | head -n 1)
+mdesc=$(sed -n '2,/^---$/s/^description: //p' "$mf" | head -n 1)
+md=$(printf %s "$mdesc" | wc -m)
+mb=$(wc -m < "$mf")
+[ "$mname" = "$mk" ] || { echo "skill-check: name '$mname' is not MAP_SKILL '$mk'"; status=1; }
+[ -n "$mdesc" ] || { echo "skill-check: $mk has no description"; status=1; }
+[ "$md" -le 250 ] || { echo "skill-check: $mk description $md chars > 250"; status=1; }
+[ "$mb" -le 9000 ] || { echo "skill-check: $mk SKILL.md $mb chars > 9000"; status=1; }
+[ "$status" -eq 0 ] && echo "skill-check: $mk description $md/250, SKILL.md $mb/9000 chars"
 exit "$status"

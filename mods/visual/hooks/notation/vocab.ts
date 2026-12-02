@@ -149,7 +149,7 @@ export const LAYOUT_ROWS: readonly VocabRow[] = [
   ['NowLine', 'session', '', 'what is happening now'],
   ['AgentTree', 'session', 'collapse?: number = 6', 'tree of agents in their colours with their state, time and tokens'],
   ['NoteFeed', 'session', 'limit?: number = 8, scope?: enum(current|all) = current', 'notes, newest first'],
-  ['ObjectMap', 'session', 'direction?: enum(right|down) = right, scope?: enum(session|stage) = session', 'map of the project objects the work touches'],
+  ['ObjectMap', 'session', 'direction?: enum(right|down) = right, scope?: enum(session|stage) = session, view?: enum(auto|tree|tiles|graph) = auto', 'project map: the objects the work touches, as a tree, tiles or a graph'],
   ['Timeline', 'session', 'kind?: enum(activity|stages|focus) = activity', 'time scale: activity, stage attempts or focus'],
   ['Metrics', 'session', 'kind?: enum(basic|tokens|tools) = basic', 'tiles: time, tokens, tool calls, agents'],
   ['Offers', 'session', '', 'open offers and dialogs the person answers on the page'],

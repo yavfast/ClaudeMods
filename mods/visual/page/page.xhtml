@@ -758,6 +758,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     if (!action || typeof action !== 'object') return;
     if (action.a === 'card') { card = action.object; drawCard(); lit(); }
     else if (action.a === 'expand') expand(action.section);
+    // [SP_SESS_02_24] The switch of the map's view: the mod writes the choice and sends the snapshot with the new drawing.
+    else if (action.a === 'mapview') send({ type: 'sess.mapview', view: action.view }).catch(noop);
     else if (action.a === 'accept' && atLeast('choice')) {
       // [SP_SESS_02_23] The mod's own element: a request with no `script`.
       send({ type: 'sess.request', cid: newCid(), kind: 'accept', target: { kind: 'stage', id: action.stage, rev: action.rev } }).catch(noop);

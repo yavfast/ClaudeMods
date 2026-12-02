@@ -22,7 +22,7 @@ import { askDialog } from './session/dialog'
 import { pageClients, sessionEvent } from './session/events'
 import { checkNarrator, NARRATED_OPS } from './session/narrator'
 import type { DeliveryPort, NarratorPort, SessionIO } from './session/port'
-import { markReminded, remindAnswer } from './session/remind'
+import { mapHintAnswer, markMapHinted, markReminded, remindAnswer } from './session/remind'
 import { requestRender } from './session/render'
 import { turnEnded, turnStarted } from './session/requests'
 import { SessionMemory } from './session/state'
@@ -362,10 +362,19 @@ export const register: Register = (on, options) => {
         // [SP_SESS_02_05] The reminder: `remindAt` is set at once, so two close calls never both carry it.
         const at = io.host.now()
         const reminded = remindAnswer(tool, res, sess.state, io.clients(), sess.remindAt, at)
-        if (reminded === null) return res
-        sess.remindAt = at
-        void sess.react(io, s => markReminded(s, at))
-        return reminded
+        if (reminded !== null) {
+          sess.remindAt = at
+          void sess.react(io, s => markReminded(s, at))
+        }
+        // [SP_SESS_02_25] The hint about a missing project map, once per session; it may go beside the reminder.
+        const answer = reminded ?? res
+        const hinted = mapHintAnswer(tool, answer, sess.state, {
+          clients: io.clients(), project: sess.project, maps: sess.maps, dir: sess.dir, hintDir: sess.mapHintDir,
+        })
+        if (hinted === null) return answer
+        sess.mapHintDir = sess.dir
+        void sess.react(io, s => markMapHinted(s, at))
+        return hinted
       } catch (err) {
         measureFailed($, tool, err)
         return res

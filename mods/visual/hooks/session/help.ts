@@ -39,7 +39,8 @@ function componentsPart(): string {
   return [
     'Components of a layout (class in brackets). Positional arguments as in `show`; `data<T>` takes a path; any argument of a value type takes a path of a compatible type. Form, Field, Select and Choices are not allowed: the page talks to the agent through its own controls.',
     ...lines,
-    'A diagram (Flow, Sequence) and an ObjectMap bigger than the readable size are drawn anyway; `layout` and later calls warn with `over-budget`: split the section into an overview and a detail section, not a hidden disclosure (the presentation mode shows only what is shown). StageBand, StageList and AgentTree have their own grammar and no budget.',
+    'ObjectMap is the project map (.session-view/map.json and the task map; the skill visual:project-map says how to make and keep the file). Its view: a tree of the structure (the default), tiles, or a graph of the links; with `view` left `auto` the person switches it on the page, another value fixes it for the section. The tree and the tiles fold what the session did not touch and have no budget.',
+    'A diagram (Flow, Sequence) and an ObjectMap fixed to its graph (`view: graph`) bigger than the readable size are drawn anyway; `layout` and later calls warn with `over-budget`: split the section into an overview and a detail section, not a hidden disclosure (the presentation mode shows only what is shown). StageBand, StageList and AgentTree have their own grammar and no budget.',
   ].join('\n')
 }
 
@@ -99,7 +100,7 @@ const RECOMMENDATIONS = [
   '- Put the state and the progress at the top: the task header first, then the plan (StageList) with the current stage open.',
   '- Keep the screen readable: about 5–8 sections on one screen; a row of at most three sections.',
   '- Presentation shows the outcome (task, an open question, plan, map); paths, metrics, tokens and agent trees belong to working.',
-  '- One diagram per section within its budget; a bigger one becomes an overview section plus a detail section (for the map: add an ObjectMap(null, "stage") section for the current stage).',
+  '- One diagram per section within its budget; a bigger one becomes an overview section plus a detail section (a map fixed to its graph: add an ObjectMap(null, "stage", "graph") section for the current stage, or leave the view `auto`).',
   '- Contrast for a projector: few colours, the accent for the current stage only; no number without a comparison (a total beside a stage value, a time beside the elapsed time).',
   '- Typical mistakes: paths and tokens in the presentation; the same data twice (a metric tile and a chart of the same number); a section for every source.',
   '- A script section only when components cannot show it and the developer asks (a domain diagram, an interactive breakdown).',

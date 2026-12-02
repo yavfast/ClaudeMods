@@ -1,18 +1,20 @@
 // [PL_SESS_P6] [SP_SESS_01_14] [SP_SESS_02_12] The drawers of the session components (class `session`): they draw
 // from `ctx.view` — the session data, the labels and the formatter of the page's language — with the means of C_VIS
-// (text, frames, the flow layout for the map). From `session/` only types and `session/constants`: no logic of the part.
+// (text, frames, the flow layout for the map's graph). From `session/` only types and constants: no logic of the part.
 // `Offers`, `RequestBox` and `Script` are the page's, never drawn here (`PAGE_PARTS`).
 
-import { CHAPTER_LABEL_MIN, MAIN, STAGE_BAND_MAX, STAGE_LIST_MAX, STAGE_SIGN, STAGE_TONE } from '../session/constants'
+import { CHAPTER_LABEL_MIN, MAIN, MAP_AGENT_DOTS, STAGE_BAND_MAX, STAGE_LIST_MAX, STAGE_SIGN, STAGE_TONE } from '../session/constants'
 import type { SessionDraw } from '../session/expand'
+import { MAP_VIEWS, type MapViewKind } from '../session/types'
 import type { AgentView, ObjectView, StageView, TaskState, ViewTone } from '../session/viewdata'
 import type { TreeNode } from '../notation/validate'
 import { defaultsOf, LAYOUT_VOCAB } from '../notation/vocab'
 import { noticeBlock } from './blocks'
 import type { Block, DrawCtx, Drawer } from './draw'
 import { flowBlock } from './flow'
+import { mapTiles, mapTree, type MapRow, type MapTile, type MapTiles, type TileGroup } from './maprows'
 import { numberOf } from './nodes'
-import { MIN_SCALE, el, scale, translate } from './svg'
+import { MIN_SCALE, el, esc, scale, translate } from './svg'
 import { ellipsize, lineHeight, textLines, textWidth, wrap } from './text'
 import { ACTIVE_FILL, tint, type Theme } from './theme'
 
@@ -703,12 +705,12 @@ const SHAPE: Readonly<Record<string, string>> = {
 }
 
 /**
- * [SP_SESS_01_14] [SP_SESS_02_14] The map as a Flow: the shown objects (`scope: stage` — those with marks of the running
- * stage's current attempt) as nodes in their tone, the links between them as edges. One source for the drawing and
- * the budget of the section ([SP_SESS_02_12]).
+ * [SP_SESS_01_14] [SP_SESS_02_14] The map as a Flow (the view `graph`): the objects of the session (`scope: stage` — those
+ * with marks of the running stage's current attempt) as nodes in their tone, the links between them as edges. One
+ * source for the drawing and the budget of the section ([SP_SESS_02_12]).
  */
 export function objectMapFlow(node: TreeNode, v: SessionDraw): { flow: TreeNode; objects: ObjectView[] } {
-  const objects = node.args.scope === 'stage' ? v.data.map.objects.filter(o => v.stageObjects.has(o.id)) : v.data.map.objects
+  const objects = mapObjects(node, v)
   const ids = new Set(objects.map(o => o.id))
   const part = (component: string, args: TreeNode['args'], step: string): TreeNode => ({ component, args, statement: node.statement, path: `${node.path}/${step}` })
   const nodes = objects.map((o, k) => {
@@ -724,32 +726,307 @@ export function objectMapFlow(node: TreeNode, v: SessionDraw): { flow: TreeNode;
   return { flow: { component: 'Flow', args: { nodes, edges, direction }, statement: node.statement, path: node.path }, objects }
 }
 
+/** [SP_SESS_02_24] The objects of the session a map draws: the shown ones, with `scope: stage` those of the running stage's current attempt. */
+export function mapObjects(node: TreeNode, v: SessionDraw): ObjectView[] {
+  return node.args.scope === 'stage' ? v.data.map.objects.filter(o => v.stageObjects.has(o.id)) : v.data.map.objects
+}
+
+/** [SP_SESS_02_24] The view of a map: the layout's `view`, with `auto` (the default) the one the person chose on the page. */
+export function mapKind(node: Pick<TreeNode, 'args'>, v: SessionDraw): MapViewKind {
+  const fixed = node.args.view
+  return fixed === 'tree' || fixed === 'tiles' || fixed === 'graph' ? fixed : v.mapView
+}
+
+/** [SP_SESS_02_24] Nothing to draw: no object of the session, and the view is the graph or there is no map structure. */
+export function mapEmpty(node: TreeNode, v: SessionDraw): boolean {
+  return mapObjects(node, v).length === 0 && (mapKind(node, v) === 'graph' || v.mapStructure.nodes.size === 0)
+}
+
+/** [SP_SESS_02_24] The summary beside the map's title: the count of objects and of the touched ones, or that there is no map. */
+export function mapSummary(node: TreeNode, v: SessionDraw): string {
+  return v.data.map.fromEvents ? v.labels.map.noMap : v.labels.map.summary(v.mapStructure.nodes.size, mapObjects(node, v).length)
+}
+
+const MAP_HEAD = 22
+const MAP_ROW = 20
+const MAP_LINKS = 18
+const MAP_INDENT = 16
+/** [SP_SESS_02_24] Levels of indent in the tree: deeper rows stand at the last one. */
+const MAP_DEPTH = 4
+const MAP_PAD = 4
+/** The width of a counter column of the tree: its caption («changes») fits with a gap before the next one. */
+const MAP_COL = 52
+/** [SP_SESS_02_24] The width from which the tree shows the columns of reads and changes. */
+const MAP_COLUMNS_MIN = 380
+const MAP_ICON = 18
+const TILE_H = 20
+const TILE_PAD = 7
+const TILE_GAP = 4
+/** The agents' circles a tile shows (a row of the tree shows MAP_AGENT_DOTS). */
+const TILE_DOTS = 2
+/** The fill of a tile of a changed object: the share of its tone. */
+const TILE_FILL = 0.08
 /**
- * [SP_SESS_01_14] ObjectMap: the Flow layout of C_VIS over the shown objects; each node carries `data-sv-node` and the
- * action `card`, each edge `data-sv-edge`; a mark «from events» with no map; in the working mode, the paths outside
- * the map under it.
+ * The room a bold name of the map takes over its plain measure: the width model has one width for every letter, and a
+ * bold Cyrillic name runs wider than BOLD allows. Nothing stands after a name by its measure: the marks of a row are
+ * aligned at the right.
+ */
+const MAP_BOLD = 1.15
+
+/** The y of a text of `size` centred in a row of height `row` that starts at `y`. */
+const centred = (y: number, size: number, row: number): number => y + (row - lineHeight(size)) / 2
+
+/** [SP_SESS_02_24] The glyph of a map view, 14 units square, at (x, y). */
+function viewGlyph(kind: MapViewKind, x: number, y: number, color: string): string {
+  if (kind === 'tree') {
+    return [[2, 3], [5, 7], [5, 11]].map(([dx, dy]) => el('line', { x1: x + dx!, y1: y + dy!, x2: x + 12, y2: y + dy!, stroke: color, 'stroke-width': 1.5, 'stroke-linecap': 'round' })).join('')
+  }
+  if (kind === 'tiles') {
+    return [[2, 2], [7.5, 2], [2, 7.5], [7.5, 7.5]].map(([dx, dy]) => el('rect', { x: x + dx!, y: y + dy!, width: 4.5, height: 4.5, rx: 1, fill: color })).join('')
+  }
+  return el('line', { x1: x + 3, y1: y + 7, x2: x + 11, y2: y + 3.5, stroke: color })
+    + el('line', { x1: x + 3, y1: y + 7, x2: x + 11, y2: y + 10.5, stroke: color })
+    + [[3, 7], [11, 3.5], [11, 10.5]].map(([dx, dy]) => el('circle', { cx: x + dx!, cy: y + dy!, r: 2, fill: color })).join('')
+}
+
+/** [SP_SESS_02_24] The sign of an object's state, centred at (cx, cy). */
+function stateSign(o: ObjectView, cx: number, cy: number, t: Theme): string {
+  if (o.state === 'hot') return el('circle', { cx, cy, r: 4, fill: t.tones.active })
+  if (o.state === 'changed') return el('rect', { x: cx - 3.5, y: cy - 3.5, width: 7, height: 7, rx: 1.5, fill: t.tones.done })
+  if (o.state === 'idle') return el('circle', { cx, cy, r: 1.5, fill: t.muted })
+  return el('circle', { cx, cy, r: 3.5, fill: 'none', stroke: t.muted, 'stroke-width': 1.2 })
+}
+
+/** The triangle of a group at (x, cy): pointing down when open, right when closed. */
+function groupSign(open: boolean, x: number, cy: number, t: Theme): string {
+  return el('path', { d: open ? `M${x} ${cy - 2.5}h7l-3.5 5z` : `M${x + 1} ${cy - 3.5}l5 3.5l-5 3.5z`, fill: t.muted })
+}
+
+/** The colours of the agents that touched an object as circles from `x`; the width they take. */
+function agentDots(colors: readonly string[], max: number, x: number, cy: number): { svg: string; w: number } {
+  const shown = colors.slice(0, max)
+  return { svg: shown.map((c, k) => el('circle', { cx: x + 3 + k * 9, cy, r: 3, fill: c })).join(''), w: shown.length * 9 }
+}
+
+/**
+ * [SP_SESS_02_24] The head row of a map: the title, the switch of the views (the working mode, `view: auto`) with the
+ * view in force in the active tone, the summary cut to its room, and in a tree with counters the captions of the two
+ * columns at the right.
+ */
+function mapHead(node: TreeNode, v: SessionDraw, width: number, t: Theme, kind: MapViewKind, columns: boolean): string {
+  const l = v.labels.map
+  let svg = textLines(0, centred(0, SMALL, MAP_HEAD), [l.title], { size: SMALL, fill: t.muted, bold: true })
+  let x = boldWidth(l.title, SMALL) + 8
+  const fixed = node.args.view
+  if (v.data.view.mode === 'working' && fixed !== 'tree' && fixed !== 'tiles' && fixed !== 'graph') {
+    for (const k of MAP_VIEWS) {
+      const on = k === kind
+      const top = (MAP_HEAD - MAP_ICON) / 2
+      svg += action({ a: 'mapview', view: k }, el('title', {}, esc(l.views[k]))
+        + el('rect', { x, y: top, width: MAP_ICON, height: MAP_ICON, rx: 4, fill: on ? tint(t.tones.active, ACTIVE_FILL) : 'none', 'pointer-events': 'all' })
+        + viewGlyph(k, x + 2, top + 2, on ? t.tones.active : t.muted), { 'data-sv-view': k })
+      x += MAP_ICON + 2
+    }
+    x += 6
+  }
+  const end = columns ? width - MAP_PAD - 2 * MAP_COL : width
+  const summary = ellipsize(mapSummary(node, v), Math.max(1, end - x), TINY)
+  if (end - x >= 40) svg += textLines(x, centred(0, TINY, MAP_HEAD), [summary], { size: TINY, fill: t.muted })
+  if (columns) {
+    svg += textLines(width - MAP_PAD - MAP_COL, centred(0, TINY, MAP_HEAD), [l.reads], { size: TINY, fill: t.muted, anchor: 'end' })
+      + textLines(width - MAP_PAD, centred(0, TINY, MAP_HEAD), [l.changes], { size: TINY, fill: t.muted, anchor: 'end' })
+  }
+  return svg
+}
+
+/** An object of the session as a page target: `data-sv-node` and the action `card`. */
+function objectTarget(id: string, body: string): string {
+  return action({ a: 'card', object: id }, body, { 'data-sv-node': id })
+}
+
+/** A count in a counter column, right-aligned at `x`: a zero is dimmed. */
+function counter(n: number, x: number, y: number, v: SessionDraw, t: Theme): string {
+  const text = textLines(x, centred(y, SMALL, MAP_ROW), [v.format.int(n)], { size: SMALL, fill: t.muted, anchor: 'end' })
+  return n === 0 ? el('g', { opacity: 0.45 }, text) : text
+}
+
+/** [SP_SESS_02_24] A closed root group: the triangle, the name and the count of its objects. */
+function closedRow(c: { name: string; count: number }, x: number, y: number, width: number, v: SessionDraw, t: Theme): string {
+  const text = `${c.name} · ${v.labels.map.objects(c.count)}`
+  return groupSign(false, x, y + MAP_ROW / 2, t)
+    + textLines(x + 12, centred(y, SIZE, MAP_ROW), [ellipsize(text, Math.max(1, width - MAP_PAD - x - 12), SIZE)], { size: SIZE, fill: t.muted })
+}
+
+/**
+ * [SP_SESS_02_24] The tree of the map: a row per object of the session and per open group with the state sign, the
+ * name, the agents' colours and, with `columns`, the reads and the changes; the links under an object in work; the
+ * closed root groups and the rows «N more».
+ */
+function mapTreeBlock(rows: readonly MapRow[], width: number, v: SessionDraw, t: Theme, columns: boolean): Block {
+  const working = v.data.view.mode === 'working'
+  const right = width - MAP_PAD
+  let svg = ''
+  let y = 0
+  for (const r of rows) {
+    const x = MAP_PAD + Math.min(r.depth, MAP_DEPTH) * MAP_INDENT
+    const cy = y + MAP_ROW / 2
+    if (r.kind === 'links') {
+      let text = `→ ${r.names[0]}`
+      let shown = 1
+      const fits = (s: string, left: number): boolean => textWidth(left > 0 ? `${s} · ${v.labels.more(left)}` : s, SMALL) <= right - x
+      while (shown < r.names.length && fits(`${text}, ${r.names[shown]}`, r.names.length - shown - 1)) text += `, ${r.names[shown++]}`
+      if (shown < r.names.length) text += ` · ${v.labels.more(r.names.length - shown)}`
+      svg += textLines(x, centred(y, SMALL, MAP_LINKS), [ellipsize(text, Math.max(1, right - x), SMALL)], { size: SMALL, fill: t.muted })
+      y += MAP_LINKS
+      continue
+    }
+    if (r.kind === 'closed') svg += closedRow(r, x, y, width, v, t)
+    else if (r.kind === 'more') {
+      const text = v.labels.map.more(r.names.length, r.names.join(', '))
+      svg += textLines(x + 14, centred(y, SMALL, MAP_ROW), [ellipsize(text, Math.max(1, right - x - 14), SMALL)], { size: SMALL, fill: t.muted })
+    } else {
+      const o = r.view
+      const hot = o?.state === 'hot'
+      const bold = hot || r.group !== null
+      let body = el('rect', { x: 0, y, width, height: MAP_ROW, rx: 4, fill: hot ? tint(t.tones.active, ACTIVE_FILL) : 'none', 'pointer-events': 'all' })
+      let nameX = x
+      if (r.group !== null) {
+        body += groupSign(r.group === 'open', x, cy, t)
+        nameX += 12
+      }
+      if (o) {
+        body += stateSign(o, nameX + 5, cy, t)
+        nameX += 14
+      }
+      // The agents' colours and the mark «no match» stand at the right of the name's room, the mark before the colours.
+      const mark = o?.unmatched && working ? `(${v.labels.controls.unmatched})` : ''
+      const end = columns ? right - 2 * MAP_COL : right
+      const dots = agentDots(o?.agents ?? [], MAP_AGENT_DOTS, 0, cy)
+      const markEnd = end - (dots.w > 0 ? dots.w + 6 : 0)
+      const room = markEnd - nameX - (mark ? textWidth(mark, SMALL) + 8 : 0) - 6
+      const name = ellipsize(r.name, Math.max(1, room / (bold ? MAP_BOLD : 1)), SIZE)
+      body += textLines(nameX, centred(y, SIZE, MAP_ROW), [name], { size: SIZE, fill: t.text, bold })
+      if (mark) body += textLines(markEnd, centred(y, SMALL, MAP_ROW), [mark], { size: SMALL, fill: t.tones.warn, anchor: 'end' })
+      body += translate(end - dots.w, 0, dots.svg)
+      if (o && columns) body += counter(o.reads, right - MAP_COL, y, v, t) + counter(o.changes, right, y, v, t)
+      svg += o ? objectTarget(o.id, body) : body
+    }
+    y += MAP_ROW
+  }
+  return { w: width, h: y, svg }
+}
+
+/** [SP_SESS_02_24] A tile and its width: an object of the session in the look of its state, an untouched one muted. */
+function tile(m: MapTile, width: number, v: SessionDraw, t: Theme): Block {
+  const o = m.view
+  const working = v.data.view.mode === 'working'
+  const hot = o?.state === 'hot'
+  const dots = agentDots(o?.agents ?? [], TILE_DOTS, TILE_PAD, TILE_H / 2)
+  const counts = o && working && (o.reads > 0 || o.changes > 0) ? `${v.format.int(o.reads)} · ${v.format.int(o.changes)}` : ''
+  const fixed = 2 * TILE_PAD + (dots.w > 0 ? dots.w + 3 : 0) + (counts ? textWidth(counts, TINY) + 6 : 0)
+  const name = ellipsize(m.name, Math.max(1, (width - fixed) / (hot ? MAP_BOLD : 1)), SMALL)
+  const nameW = textWidth(name, SMALL) * (hot ? MAP_BOLD : 1)
+  const w = Math.min(width, fixed + nameW)
+  const tone = hot ? t.tones.active : o?.state === 'changed' ? t.tones.done : null
+  const lost = o?.unmatched === true && working
+  const nameX = TILE_PAD + (dots.w > 0 ? dots.w + 3 : 0)
+  const body = el('rect', {
+    x: 0.5, y: 0.5, width: w - 1, height: TILE_H - 1, rx: 4, fill: tone ?? 'none', 'fill-opacity': tone ? (hot ? ACTIVE_FILL : TILE_FILL) : null,
+    stroke: lost ? t.tones.warn : tone ?? t.border, 'stroke-dasharray': lost ? '3 2' : null, 'pointer-events': 'all',
+  })
+    + dots.svg
+    + textLines(nameX, centred(0, SMALL, TILE_H), [name], { size: SMALL, fill: o ? t.text : t.muted, bold: hot })
+    + (counts ? textLines(w - TILE_PAD, centred(0, TINY, TILE_H), [counts], { size: TINY, fill: t.muted, anchor: 'end' }) : '')
+  return { w, h: TILE_H, svg: o ? objectTarget(o.id, body) : body }
+}
+
+/** Tiles in rows wrapped at `width`, and after them the count of the ones left out. */
+function tileRows(group: TileGroup, width: number, v: SessionDraw, t: Theme): Block {
+  const blocks = group.tiles.map(m => tile(m, width, v, t))
+  if (group.more > 0) {
+    const text = v.labels.more(group.more)
+    blocks.push({ w: textWidth(text, SMALL) + 2 * TILE_PAD, h: TILE_H, svg: textLines(TILE_PAD, centred(0, SMALL, TILE_H), [text], { size: SMALL, fill: t.muted }) })
+  }
+  let svg = ''
+  let x = 0
+  let y = 0
+  for (const b of blocks) {
+    if (x > 0 && x + b.w > width) {
+      x = 0
+      y += TILE_H + TILE_GAP
+    }
+    svg += translate(x, y, b.svg)
+    x += b.w + TILE_GAP
+  }
+  return { w: width, h: blocks.length > 0 ? y + TILE_H : 0, svg }
+}
+
+/**
+ * [SP_SESS_02_24] The tiles of the map: under the caption of each expanded root group the tiles of its objects, the
+ * closed root groups as rows, the root objects without children as the last block.
+ */
+function mapTilesBlock(tiles: MapTiles, width: number, v: SessionDraw, t: Theme): Block {
+  let svg = ''
+  let y = 0
+  // The gap after the last block of tiles: taken back at the end.
+  let trail = 0
+  const place = (group: TileGroup): void => {
+    const rows = tileRows(group, width, v, t)
+    svg += translate(0, y, rows.svg)
+    trail = rows.h > 0 ? GAP : 0
+    y += rows.h + trail
+  }
+  for (const g of tiles.groups) {
+    const o = g.view
+    const x = o ? 14 : 0
+    const caption = (o ? stateSign(o, 5, y + MAP_ROW / 2, t) : '')
+      + el('rect', { x: 0, y, width, height: MAP_ROW, fill: 'none', 'pointer-events': o ? 'all' : null })
+      + textLines(x, centred(y, SMALL, MAP_ROW), [ellipsize(g.name ?? '', Math.max(1, (width - x) / MAP_BOLD), SMALL)], { size: SMALL, fill: t.text, bold: true })
+    svg += o ? objectTarget(o.id, caption) : caption
+    y += MAP_ROW
+    place(g)
+  }
+  for (const c of tiles.closed) {
+    svg += closedRow(c, 0, y, width, v, t)
+    y += MAP_ROW
+    trail = 0
+  }
+  if (tiles.rest) {
+    if (tiles.closed.length > 0) y += TILE_GAP
+    place(tiles.rest)
+  }
+  return { w: width, h: y - trail, svg }
+}
+
+/**
+ * [SP_SESS_01_14] [SP_SESS_02_24] ObjectMap, the project map: the head row (title, switch of the views, summary) and
+ * the view in force — the tree, the tiles, or the Flow layout of C_VIS over the objects of the session; an object of
+ * the session carries `data-sv-node` and the action `card`, an edge of the graph `data-sv-edge`; in the working
+ * mode, the paths outside the map under it.
  */
 const drawObjectMap: Drawer = (node, width, ctx) => {
   const v = need(ctx)
   const t = ctx.theme
-  const { flow, objects } = objectMapFlow(node, v)
-  const parts: Block[] = []
-  if (v.data.map.fromEvents) {
-    const mark = lines(0, 0, [ellipsize(v.labels.controls.fromEvents, width, SMALL)], SMALL, t.muted)
-    parts.push({ w: width, h: mark.h, svg: mark.svg })
-  }
-  if (objects.length === 0) parts.push(noticeBlock(v.labels.empty.objects, width, t))
+  const kind = mapKind(node, v)
+  const objects = mapObjects(node, v)
+  const working = v.data.view.mode === 'working'
+  const none = mapEmpty(node, v)
+  const columns = kind === 'tree' && working && !none && width >= MAP_COLUMNS_MIN
+  const parts: Block[] = [{ w: width, h: MAP_HEAD, svg: mapHead(node, v, width, t, kind, columns) }]
+  if (none) parts.push(noticeBlock(v.labels.empty.objects, width, t))
+  else if (kind === 'tree') parts.push(mapTreeBlock(mapTree(v.mapStructure, objects), width, v, t, columns))
+  else if (kind === 'tiles') parts.push(mapTilesBlock(mapTiles(v.mapStructure, objects), width, v, t))
   else {
-    const map = flowBlock(flow, width, ctx, {
+    const map = flowBlock(objectMapFlow(node, v).flow, width, ctx, {
       node: id => ({ 'data-sv-node': id, 'data-sv': JSON.stringify({ a: 'card', object: id }) }),
       edge: (from, to) => ({ 'data-sv-edge': `${from} ${to}` }),
     })
-    // [SP_SESS_02_12] A map wider than its place is scaled alone, as a drawing's root is (one decimal, not below
+    // [SP_SESS_02_12] A graph wider than its place is scaled alone, as a drawing's root is (one decimal, not below
     // MIN_SCALE): the components beside it in a Column keep their type size.
     const s = map.w > width ? Math.max(Math.floor((width / map.w) * 10) / 10, MIN_SCALE) : 1
     parts.push(s === 1 ? map : { w: map.w * s, h: map.h * s, svg: scale(s, map.svg) })
   }
-  const outside = v.data.view.mode === 'working' && node.args.scope !== 'stage' ? v.data.map.outside : []
+  const outside = working && node.args.scope !== 'stage' ? v.data.map.outside : []
   if (outside.length > 0) {
     const shown = outside.slice(0, 5).map(o => o.path).join(', ')
     const text = `${v.labels.controls.outside}: ${shown}${outside.length > 5 ? ` · ${v.labels.more(outside.length - 5)}` : ''}`
@@ -760,7 +1037,8 @@ const drawObjectMap: Drawer = (node, width, ctx) => {
   let svg = ''
   let w = width
   parts.forEach((b, k) => {
-    if (k > 0) y += GAP
+    // The head row carries its own space below; the other parts are a gap apart.
+    if (k > 1) y += GAP
     svg += translate(0, y, b.svg)
     y += b.h
     w = Math.max(w, b.w)

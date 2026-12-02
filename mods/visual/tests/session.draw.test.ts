@@ -4,13 +4,14 @@
 
 import { expect, test } from 'claude-code/testing'
 import { MAX_EXPANDED_VALUES } from '../hooks/constants'
+import { mapTiles, mapTree } from '../hooks/draw/maprows'
 import { bandBlocks, type BandBlock } from '../hooks/draw/session'
 import { THEME } from '../hooks/draw/theme'
 import type { TreeNode } from '../hooks/notation/validate'
 import { VIEW_DATA, type FieldType } from '../hooks/session/catalog'
-import { SNAPSHOT_MIN_MS, STAGE_LIST_MAX } from '../hooks/session/constants'
+import { MAP_ROWS_MAX, MAP_TILES_IDLE_MAX, SNAPSHOT_MIN_MS, STAGE_LIST_MAX } from '../hooks/session/constants'
 import { expand, formatter, renderSection, sectionWidths, type SessionDraw } from '../hooks/session/expand'
-import { onPath } from '../hooks/session/focus'
+import { mapStructure, onPath, opFocus } from '../hooks/session/focus'
 import { opItem, opNote, opPlan, opStage } from '../hooks/session/keeper'
 import { LABELS } from '../hooks/session/labels'
 import { checkLayout } from '../hooks/session/layout'
@@ -173,14 +174,14 @@ test('values format by the language; stages and objects take their tones and sig
   const page = bodies([
     'root = Page([band, map, rest])',
     'band = Section("band", StageBand())',
-    'map = Section("map", ObjectMap())',
+    'map = Section("map", ObjectMap(null, null, "graph"))',
     'rest = Section("rest", Column([TaskHeader(), NowLine(), AgentTree(), NoteFeed(), Timeline(), Timeline("stages"), Timeline("focus"), Metrics(), Metrics("tokens"), Metrics("tools")]))',
   ].join('\n'))
   const drawnBand = renderSection('band', page.get('band')!, view, 1200)
   if (drawnBand.kind !== 'svg') throw new Error(drawnBand.error)
   expect(drawnBand.svg.includes('спроба 2')).toBe(true)
 
-  // Actions: every data-sv parses as JSON; map nodes and edges carry their marks.
+  // Actions: every data-sv parses as JSON; the nodes and edges of the map's graph carry their marks.
   const drawnMap = renderSection('map', page.get('map')!, view, 1200)
   if (drawnMap.kind !== 'svg') throw new Error(drawnMap.error)
   const actions = [...drawnMap.svg.matchAll(/data-sv="([^"]*)"/g)].map(m => JSON.parse(m[1]!.replaceAll('&quot;', '"')))
@@ -189,14 +190,14 @@ test('values format by the language; stages and objects take their tones and sig
   expect(drawnMap.svg.includes('data-sv-edge="page band"')).toBe(true)
   expect(drawnMap.budget).toEqual([{ component: 'ObjectMap', path: drawnMap.budget[0]!.path, over: false, limits: ['9 nodes', '12 edges'], counts: ['3 nodes', '1 edge'] }])
 
-  // [SP_SESS_02_12] A map wider than its place is scaled alone: the «now» line and the agents beside it in a Column
+  // [SP_SESS_02_12] The graph of a map wider than its place is scaled alone: the «now» line and the agents beside it in a Column
   // keep their type size (one `scale`, the map's; the drawing is as wide as asked). keep — the default `side` section.
   const chain: MapData = {
     objects: ['Session page 0', 'Parser 1', 'Session page 2'].map((name, k) => ({ id: `c${k}`, name, kind: 'module' as const, bind: [`src/c${k}/**`] })),
     links: [{ from: 'c0', to: 'c1', kind: 'uses' }, { from: 'c1', to: 'c2', kind: 'uses' }],
   }
   const chained = sessionDraw(planned(1, 1), buildIndex(ROOT, emptyMap(), chain, { files: null, docs: new Map() }), 'working', 'en', 100_000)
-  const beside = bodies('root = Page([side, alone])\nside = Section("side", Column([NowLine(), AgentTree(), ObjectMap()]))\nalone = Section("alone", Column([NowLine(), AgentTree()]))')
+  const beside = bodies('root = Page([side, alone])\nside = Section("side", Column([NowLine(), AgentTree(), ObjectMap(null, null, "graph")]))\nalone = Section("alone", Column([NowLine(), AgentTree()]))')
   // The count of scaled groups, whether the first text stands outside them, the drawing's width.
   const scales = (name: string): (number | string | boolean)[] => {
     const drawn = renderSection(name, beside.get(name)!, chained, 477)
@@ -376,4 +377,182 @@ test('the task state; the task header with its chapter bar; the stage list with 
     [[false, true, true], [false, true, true], [false, true, true]],
     [[false, true, true, true], [false, true, true, false], [false, true, true, false]],
   ])
+})
+
+/** A project map: the group Core with Lexer (uses Parser), Parser and `idle` untouched children; the untouched group UI; Readme. */
+function projectMap(idle: readonly string[]): MapData {
+  const kids = ['Lexer', 'Parser', ...idle]
+  const id = (name: string): string => name.toLowerCase().replaceAll(' ', '-')
+  return {
+    objects: [
+      { id: 'core', name: 'Core', kind: 'module' },
+      ...kids.map(name => ({ id: id(name), name, kind: 'component' as const, bind: [`src/core/${id(name)}/**`] })),
+      { id: 'ui', name: 'UI', kind: 'module' },
+      { id: 'sheet', name: 'Sheet', kind: 'component', bind: ['src/ui/sheet/**'] },
+      { id: 'pane', name: 'Pane', kind: 'component', bind: ['src/ui/pane/**'] },
+      { id: 'readme', name: 'Readme', kind: 'document', bind: ['README.md'] },
+    ],
+    links: [
+      ...kids.map(name => ({ from: id(name), to: 'core', kind: 'partOf' as const })),
+      { from: 'sheet', to: 'ui', kind: 'partOf' }, { from: 'pane', to: 'ui', kind: 'partOf' },
+      { from: 'lexer', to: 'parser', kind: 'uses' },
+    ],
+  }
+}
+
+/** A session over `map`: Parser changed long ago, Lexer in work; the state, the index and the moment of the drawing. */
+function mapped(map: MapData): { s: SessionState; index: ReturnType<typeof buildIndex>; now: number } {
+  const s = planned(1, 1)
+  const index = buildIndex(ROOT, map, emptyMap(), { files: null, docs: new Map() })
+  onPath(s, index, MAIN, 'Edit', { file_path: `${ROOT}/src/core/parser/a.ts` }, true, 100_000)
+  onPath(s, index, MAIN, 'Edit', { file_path: `${ROOT}/src/core/lexer/a.ts` }, true, 690_000)
+  return { s, index, now: 700_000 }
+}
+
+/** The actions of a drawing, as the page reads them. */
+const actionsOf = (svg: string): { a: string; object?: string; view?: string }[] =>
+  [...svg.matchAll(/data-sv="([^"]*)"/g)].map(m => JSON.parse(m[1]!.replaceAll('&quot;', '"')))
+
+test('the project map: the structure by partOf, the tree with its folded rows, the tiles, the view and its switch, the folders of a session without a map [SP_SESS_05_05] [SP_SESS_02_24]', () => {
+  const l = LABELS.en.map
+  const auto = bodies('root = Page([m])\nm = Section("m", ObjectMap())').get('m')!
+  const draw = (body: TreeNode, v: SessionDraw, width = 600) => {
+    const out = renderSection('m', body, v, width)
+    if (out.kind !== 'svg') throw new Error(out.error)
+    return out
+  }
+
+  // «02_24 структура карти»: the parent by the first partOf; a circle (entered from W, an object outside it) cut at the object
+  // the walk comes back to; a link outside the maps and a link to itself left out.
+  // keep — the rule every view of the map stands on.
+  const tangled: MapData = {
+    objects: ['a', 'b', 'c', 'w', 'x', 'y', 'z'].map(id => ({ id, name: id.toUpperCase(), kind: 'module' as const })),
+    links: [
+      { from: 'a', to: 'b', kind: 'partOf' }, { from: 'a', to: 'c', kind: 'partOf' }, { from: 'b', to: 'c', kind: 'partOf' },
+      { from: 'w', to: 'x', kind: 'partOf' }, { from: 'x', to: 'y', kind: 'partOf' }, { from: 'y', to: 'x', kind: 'partOf' },
+      { from: 'z', to: 'ghost', kind: 'uses' }, { from: 'z', to: 'ghost', kind: 'partOf' }, { from: 'z', to: 'z', kind: 'partOf' }, { from: 'z', to: 'a', kind: 'uses' }, { from: 'z', to: 'a', kind: 'refines' },
+    ],
+  }
+  const structure = mapStructure(buildIndex(ROOT, tangled, emptyMap(), { files: null, docs: new Map() }))
+  expect([structure.roots, [...structure.nodes.values()].map(n => [n.id, n.parent, n.children, n.out])]).toEqual([
+    ['c', 'x', 'z'],
+    [['a', 'b', [], []], ['b', 'c', ['a'], []], ['c', null, ['b'], []], ['w', 'x', [], []], ['x', null, ['w', 'y'], []], ['y', 'x', [], []], ['z', null, [], ['a']]],
+  ])
+  expect(mapStructure(null).roots).toEqual([])
+
+  // «02_24 дерево»: an open group, its session objects with the links of the one in work, «2 more», a closed group, «1 more» of the root.
+  // keep — the grammar of the view.
+  const small = mapped(projectMap(['AST', 'Tokens']))
+  const working = sessionDraw(small.s, small.index, 'working', 'en', small.now)
+  const tree = draw(auto, working)
+  expect(tree.alt.split('\n')).toEqual([
+    `${l.title}: 9 objects · 2 touched`,
+    '- Core',
+    '  - Lexer — in work · 0 reads · 1 changes',
+    '    → Parser',
+    '  - Parser — changed · 0 reads · 1 changes',
+    '  2 more: AST, Tokens',
+    '+ UI (2 objects)',
+    '1 more: Readme',
+  ])
+  // Only the objects of the session are page targets; the switch offers the three views; the counters have their captions.
+  const nodesOf = (svg: string): string[] => [...svg.matchAll(/data-sv-node="([^"]*)"/g)].map(m => m[1]!)
+  expect([nodesOf(tree.svg), actionsOf(tree.svg).map(x => (x.a === 'card' ? x.object : `${x.a}:${x.view}`))]).toEqual([
+    ['lexer', 'parser'], ['mapview:tree', 'mapview:tiles', 'mapview:graph', 'lexer', 'parser'],
+  ])
+  const captions = (svg: string): boolean[] => [svg.includes(`>${l.reads}<`), svg.includes(`>${l.changes}<`)]
+  expect([captions(tree.svg), captions(draw(auto, working, 360).svg), tree.budget]).toEqual([[true, true], [false, false], []])
+  // Presentation: the same rows without the counters, the captions and the switch.
+  const shown = sessionDraw(small.s, small.index, 'presentation', 'en', small.now)
+  const quiet = draw(auto, shown)
+  expect([quiet.alt.split('\n').slice(2, 5), captions(quiet.svg), actionsOf(quiet.svg).map(x => x.a)]).toEqual([
+    ['  - Lexer — in work', '    → Parser', '  - Parser — changed'], [false, false], ['card', 'card'],
+  ])
+
+  // «02_24 згортання дерева»: past MAP_ROWS_MAX the read and the named objects join «N more», the changed one and the one in
+  // work stay rows; a quiet root object with children and no object of the session below it folds to a closed row.
+  // keep — the bound of the map's height.
+  const pack: MapData = {
+    objects: [
+      { id: 'pack', name: 'Pack', kind: 'module' },
+      ...Array.from({ length: 40 }, (_, k) => ({ id: `m${k}`, name: `M${k}`, kind: 'component' as const, bind: [`src/m${k}/**`] })),
+      { id: 'side', name: 'Side', kind: 'module', bind: ['side/README.md'] },
+      { id: 's0', name: 'S0', kind: 'component' }, { id: 's1', name: 'S1', kind: 'component' },
+    ],
+    links: [
+      ...Array.from({ length: 40 }, (_, k) => ({ from: `m${k}`, to: 'pack', kind: 'partOf' as const })),
+      { from: 's0', to: 'side', kind: 'partOf' }, { from: 's1', to: 'side', kind: 'partOf' },
+    ],
+  }
+  const packed = planned(1, 1)
+  const packIndex = buildIndex(ROOT, pack, emptyMap(), { files: null, docs: new Map() })
+  // m0 changed, m1 in work (a fresh mark), m2..m34 and Side read, m39 named by the keeper, m35..m38 untouched.
+  for (let k = 0; k < 35; k++) onPath(packed, packIndex, MAIN, k === 0 ? 'Edit' : 'Read', { file_path: `${ROOT}/src/m${k}/a.ts` }, true, k === 1 ? 690_000 : 100_000 + k)
+  onPath(packed, packIndex, MAIN, 'Read', { file_path: `${ROOT}/side/README.md` }, true, 100_100)
+  expect(opFocus({ objects: ['m39'] }, packed, 100_200, { project: { status: 'ok', map: pack, reason: null }, index: packIndex }).kind).toBe('ok')
+  const packView = sessionDraw(packed, packIndex, 'working', 'en', 700_000)
+  expect(['m0', 'm1', 'm2', 'm39', 'side'].map(id => packView.data.map.objects.find(o => o.id === id)?.state)).toEqual(['changed', 'hot', 'read', 'named', 'read'])
+  const rowsOf = (max: number): (string | number)[] => mapTree(packView.mapStructure, packView.data.map.objects, max).map(r => (r.kind === 'object' ? r.id : r.kind === 'more' ? r.names.length : r.kind))
+  // 39 rows unfolded: the group, 36 objects of the session under it, one row for the 4 untouched, Side with its closed sign.
+  const folded = ['pack', 'm0', 'm1', 38, 'closed']
+  expect([rowsOf(39).length, rowsOf(39).slice(-2), rowsOf(38), rowsOf(MAP_ROWS_MAX)]).toEqual([39, [4, 'side'], folded, folded])
+  expect([mapTree(packView.mapStructure, packView.data.map.objects, 39).at(-1), mapTree(packView.mapStructure, packView.data.map.objects).at(-1)]).toEqual([
+    { kind: 'object', depth: 0, id: 'side', name: 'Side', view: packView.data.map.objects.find(o => o.id === 'side'), group: 'closed' },
+    { kind: 'closed', depth: 0, id: 'side', name: 'Side', count: 2 },
+  ])
+  // The tiles of the same session: a root group that is an object of the session has its caption and tiles though no
+  // object of the session is below it.
+  const packTiles = mapTiles(packView.mapStructure, packView.data.map.objects)
+  expect([packTiles.groups.map(g => [g.id, g.view?.state ?? null, g.tiles.length, g.more]), packTiles.closed, packTiles.rest]).toEqual([
+    [['pack', null, 40, 0], ['side', 'read', 2, 0]], [], null,
+  ])
+
+  // «02_24 плитки»: the caption of the open group, the session's tiles first, «N more» past MAP_TILES_IDLE_MAX, the closed group a row.
+  // keep — the grammar of the view.
+  const idle = Array.from({ length: MAP_TILES_IDLE_MAX + 2 }, (_, k) => `Unit ${k}`)
+  const big = mapped(projectMap(idle))
+  big.s.view.mapView = 'tiles'
+  const bigView = sessionDraw(big.s, big.index, 'working', 'en', big.now)
+  const tiled = draw(auto, bigView)
+  expect(tiled.alt.split('\n')).toEqual([
+    `${l.title}: ${idle.length + 7} objects · 2 touched`,
+    '- Core',
+    '  - Lexer — in work · 0 reads · 1 changes',
+    '  - Parser — changed · 0 reads · 1 changes',
+    ...idle.slice(0, MAP_TILES_IDLE_MAX).map(name => `  - ${name}`),
+    `  - ${LABELS.en.more(2)}`,
+    '+ UI (2 objects)',
+    '- Readme',
+  ])
+  expect([nodesOf(tiled.svg), captions(tiled.svg), tiled.svg.includes('→ Parser'), tiled.budget]).toEqual([['lexer', 'parser'], [false, false], false, []])
+  const groups = mapTiles(bigView.mapStructure, bigView.data.map.objects)
+  expect([groups.groups.map(g => [g.id, g.tiles.length, g.more]), groups.closed, groups.rest?.tiles.map(m => m.id)]).toEqual([
+    [['core', 2 + MAP_TILES_IDLE_MAX, 2]], [{ id: 'ui', name: 'UI', count: 2 }], ['readme'],
+  ])
+
+  // «02_24 подання й перемикач»: `auto` follows the person's choice in both modes, a fixed view does not and has no switch;
+  // only a graph fixed by the layout has a budget. keep — the choice of the view.
+  const fixed = bodies('root = Page([m])\nm = Section("m", ObjectMap(null, null, "graph"))').get('m')!
+  const kindOf = (svg: string): string => (svg.includes('data-sv-edge=') ? 'graph' : svg.includes('→ Parser') ? 'tree' : 'tiles')
+  const chosen = (view: 'tree' | 'tiles' | 'graph' | undefined, mode: 'working' | 'presentation', body: TreeNode) => {
+    small.s.view.mapView = view
+    const out = draw(body, sessionDraw(small.s, small.index, mode, 'en', small.now))
+    return [kindOf(out.svg), actionsOf(out.svg).filter(x => x.a === 'mapview').length, out.budget.length]
+  }
+  expect([
+    chosen(undefined, 'working', auto), chosen('tree', 'working', auto), chosen('tiles', 'working', auto), chosen('graph', 'working', auto),
+    chosen('tiles', 'presentation', auto), chosen('tiles', 'working', fixed), chosen('tree', 'presentation', fixed),
+  ]).toEqual([['tree', 3, 0], ['tree', 3, 0], ['tiles', 3, 0], ['graph', 3, 0], ['tiles', 0, 0], ['graph', 0, 1], ['graph', 0, 1]])
+
+  // «02_24 без карти»: the folders of the touched paths as rows under the same title; no «from events» mark.
+  const bare = planned(1, 1)
+  const none = buildIndex(ROOT, emptyMap(), emptyMap(), { files: null, docs: new Map() })
+  onPath(bare, none, MAIN, 'Edit', { file_path: `${ROOT}/src/a.ts` }, true, 100_000)
+  onPath(bare, none, MAIN, 'Read', { file_path: `${ROOT}/docs/b.md` }, true, 100_001)
+  const folders = ['en', 'uk'].map(lang => draw(auto, sessionDraw(bare, none, 'working', lang as 'en' | 'uk', 700_000)))
+  expect(folders[0]!.alt.split('\n')).toEqual([`${l.title}: ${l.noMap}`, '- src — changed · 0 reads · 1 changes', '- docs — read · 1 reads · 0 changes'])
+  expect([nodesOf(folders[0]!.svg).length, folders[0]!.svg.includes('from events'), folders[1]!.svg.includes('з подій'), folders[1]!.svg.includes(LABELS.uk.map.title)]).toEqual([2, false, false, true])
+  // Nothing touched and no map: the notice under the title.
+  const empty = draw(auto, sessionDraw(planned(1, 1), none, 'working', 'en', 700_000))
+  expect(empty.alt.split('\n')).toEqual([`${l.title}: ${l.noMap}`, LABELS.en.empty.objects])
 })

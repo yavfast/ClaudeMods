@@ -1,0 +1,581 @@
+{
+ "version": 1,
+ "objects": [
+  {
+   "id": "repo",
+   "name": "Корінь репозиторію",
+   "kind": "other",
+   "about": "Інструкції проєкту, опис, встановлення й маркетплейс claudemods",
+   "bind": [
+    "CLAUDE.md",
+    "README.md",
+    "install.sh",
+    ".gitignore",
+    ".claude-plugin/**",
+    ".session-view/**"
+   ]
+  },
+  {
+   "id": "host",
+   "name": "Хост Claude Code",
+   "kind": "system",
+   "about": "Середовище, що вантажить моди: функціональні хуки, події, команди, поверхні інтерфейсу"
+  },
+  {
+   "id": "ctx",
+   "name": "Мод context-editor",
+   "kind": "component",
+   "about": "Агент редагує власний контекст: правки, етапи, згортки, передача сесії",
+   "bind": [
+    "mods/context-editor/hooks/register.ts",
+    "mods/context-editor/hooks/tools.ts",
+    "mods/context-editor/hooks/hooks.json",
+    "mods/context-editor/tsconfig.json",
+    "mods/context-editor/.claude-plugin/**"
+   ]
+  },
+  {
+   "id": "ctx.rows",
+   "name": "Ядро рядків",
+   "kind": "module",
+   "about": "Предикати рядків, розміри, тексти замін і маркери компактизації",
+   "bind": [
+    "mods/context-editor/hooks/rows.ts"
+   ]
+  },
+  {
+   "id": "ctx.edits",
+   "name": "Правки й черга",
+   "kind": "module",
+   "about": "Логіка правок і переліку, медіа, черга context_edit, слот стану",
+   "bind": [
+    "mods/context-editor/hooks/edits.ts",
+    "mods/context-editor/hooks/media.ts",
+    "mods/context-editor/hooks/queue.ts",
+    "mods/context-editor/hooks/state.ts"
+   ]
+  },
+  {
+   "id": "ctx.apply",
+   "name": "Застосування правок",
+   "kind": "module",
+   "about": "Обробник компактизації, Flush після ходу, /compact людини, пакети, простій, ціна кешу",
+   "bind": [
+    "mods/context-editor/hooks/compaction.ts",
+    "mods/context-editor/hooks/flush.ts",
+    "mods/context-editor/hooks/personcompact.ts",
+    "mods/context-editor/hooks/turns.ts",
+    "mods/context-editor/hooks/idle.ts",
+    "mods/context-editor/hooks/batches.ts",
+    "mods/context-editor/hooks/cache.ts",
+    "mods/context-editor/hooks/cacheclock.ts"
+   ]
+  },
+  {
+   "id": "ctx.resume",
+   "name": "Ремонт і передача",
+   "kind": "module",
+   "about": "Ремонт розмови після --resume і передача в нову сесію",
+   "bind": [
+    "mods/context-editor/hooks/repair.ts",
+    "mods/context-editor/hooks/handoff.ts"
+   ]
+  },
+  {
+   "id": "ctx.stages",
+   "name": "Теги, етапи, нотатки",
+   "kind": "module",
+   "about": "Теги й псевдоніми, етапи з міткою оптимізації, підказки, трейлери, нотатки, заголовок сесії",
+   "bind": [
+    "mods/context-editor/hooks/tags.ts",
+    "mods/context-editor/hooks/aliases.ts",
+    "mods/context-editor/hooks/stages.ts",
+    "mods/context-editor/hooks/hints.ts",
+    "mods/context-editor/hooks/trailers.ts",
+    "mods/context-editor/hooks/notes.ts",
+    "mods/context-editor/hooks/title.ts"
+   ]
+  },
+  {
+   "id": "ctx.folds",
+   "name": "Згортки й помічник",
+   "kind": "module",
+   "about": "Облік згорток і розгортання, помічник з перевіреними цитатами, доручення",
+   "bind": [
+    "mods/context-editor/hooks/folds.ts",
+    "mods/context-editor/hooks/helper.ts",
+    "mods/context-editor/hooks/ask.ts",
+    "mods/context-editor/hooks/errands.ts"
+   ]
+  },
+  {
+   "id": "ctx.host",
+   "name": "Рядки й вкладення хоста",
+   "kind": "module",
+   "about": "Доставки посеред ходу, вкладення й рядки хоста, результати субагентів, можливості хоста",
+   "bind": [
+    "mods/context-editor/hooks/deliveries.ts",
+    "mods/context-editor/hooks/hostattach.ts",
+    "mods/context-editor/hooks/hostrows.ts",
+    "mods/context-editor/hooks/subagents.ts",
+    "mods/context-editor/hooks/capabilities.ts"
+   ]
+  },
+  {
+   "id": "ctx.store",
+   "name": "Сховище й прибирання",
+   "kind": "module",
+   "about": "Сховище сесії з ланцюгами запису, журнал ефекту, дані старих сесій",
+   "bind": [
+    "mods/context-editor/hooks/store.ts",
+    "mods/context-editor/hooks/journal.ts",
+    "mods/context-editor/hooks/cleanup.ts"
+   ]
+  },
+  {
+   "id": "ctx.skill",
+   "name": "Навичка context-stages",
+   "kind": "document",
+   "about": "Настанова агентові: етапи, стиснення блоку, трейлери, правила кураторства",
+   "bind": [
+    "mods/context-editor/skills/**"
+   ]
+  },
+  {
+   "id": "ctx.tests",
+   "name": "Тести context-editor",
+   "kind": "module",
+   "about": "Тести чистих модулів з підставним вводом-виводом",
+   "bind": [
+    "mods/context-editor/tests/**"
+   ]
+  },
+  {
+   "id": "vis",
+   "name": "Мод visual",
+   "kind": "component",
+   "about": "Агент показує діаграми, графіки, таблиці й форми; мод сам розкладає й малює SVG",
+   "bind": [
+    "mods/visual/hooks/*",
+    "mods/visual/tsconfig.json",
+    "mods/visual/.claude-plugin/**"
+   ]
+  },
+  {
+   "id": "vis.notation",
+   "name": "Нотація",
+   "kind": "module",
+   "about": "Лексер, розбір і перевірка опису малюнка, словник компонентів",
+   "bind": [
+    "mods/visual/hooks/notation/**"
+   ]
+  },
+  {
+   "id": "vis.draw",
+   "name": "Малювання",
+   "kind": "module",
+   "about": "Розкладка й малювання компонентів у SVG, тема, текстова альтернатива",
+   "bind": [
+    "mods/visual/hooks/draw/**"
+   ]
+  },
+  {
+   "id": "vis.places",
+   "name": "Місця показу",
+   "kind": "module",
+   "about": "Картка під викликом, галерея панелі, дії, форми, запуск сторінки",
+   "bind": [
+    "mods/visual/hooks/places/**"
+   ]
+  },
+  {
+   "id": "vis.session",
+   "name": "Представлення сесії",
+   "kind": "module",
+   "about": "План, виміри, карта, макет і знімок сторінки «Сесія», запити зі сторінки",
+   "bind": [
+    "mods/visual/hooks/session/**",
+    "mods/visual/hooks/draw/session.ts"
+   ]
+  },
+  {
+   "id": "vis.page",
+   "name": "Сторінка й сервер",
+   "kind": "module",
+   "about": "Документ сторінки в браузері й локальний сервер з потоком знімків",
+   "bind": [
+    "mods/visual/page/**"
+   ]
+  },
+  {
+   "id": "vis.skill",
+   "name": "Навички visual",
+   "kind": "document",
+   "about": "Настанови агентові: вибір і оформлення малюнка, карта проєкту",
+   "bind": [
+    "mods/visual/skills/**"
+   ]
+  },
+  {
+   "id": "vis.tests",
+   "name": "Тести visual",
+   "kind": "module",
+   "about": "Тести нотації, малювання, місць показу й частини «Сесія»",
+   "bind": [
+    "mods/visual/tests/**"
+   ]
+  },
+  {
+   "id": "ui-probe",
+   "name": "Мод ui-probe",
+   "kind": "component",
+   "about": "Зонд поверхонь інтерфейсу хоста для живих перевірок",
+   "bind": [
+    "mods/ui-probe/**"
+   ]
+  },
+  {
+   "id": "docs",
+   "name": "Документи",
+   "kind": "document",
+   "about": "Концепти, специфікації й плани з простежуваними ідентифікаторами",
+   "bind": [
+    "docs/_index.md",
+    "docs/_glossary.md",
+    "docs/_framework.md",
+    "docs/ext_adoption/**",
+    "docs/render_surfaces.spike.md",
+    "docs/context_service_info.spike.md",
+    "docs/context_supervisor.spike.md"
+   ]
+  },
+  {
+   "id": "docs.ctx",
+   "name": "Документи context-editor",
+   "kind": "document",
+   "about": "C_CTX, SP_CTX, PL_CTX і дослідження редактора контексту",
+   "bind": [
+    "docs/context_editor*"
+   ]
+  },
+  {
+   "id": "docs.fold",
+   "name": "Документи згорток",
+   "kind": "document",
+   "about": "C_FOLD, SP_FOLD, PL_FOLD: згортки й пам'ять завдань",
+   "bind": [
+    "docs/context_folds.*"
+   ]
+  },
+  {
+   "id": "docs.help",
+   "name": "Документи помічника",
+   "kind": "document",
+   "about": "C_HELP, SP_HELP, PL_HELP: питання до архіву, доручення, відкладені пакети",
+   "bind": [
+    "docs/context_helper*"
+   ]
+  },
+  {
+   "id": "docs.vis",
+   "name": "Документи visual",
+   "kind": "document",
+   "about": "C_VIS, SP_VIS, PL_VIS: нотація, малювання, місця показу",
+   "bind": [
+    "docs/visual.*"
+   ]
+  },
+  {
+   "id": "docs.sess",
+   "name": "Документи представлення сесії",
+   "kind": "document",
+   "about": "C_SESS, SP_SESS, PL_SESS: ядро, сторінка й макет, взаємодія",
+   "bind": [
+    "docs/session_view*"
+   ]
+  },
+  {
+   "id": "docs.mail",
+   "name": "Документи пошти агентів",
+   "kind": "document",
+   "about": "C_MAIL і дослідження обміну повідомленнями між агентами",
+   "bind": [
+    "docs/agent_mail.*",
+    "docs/agent_messaging.*"
+   ]
+  },
+  {
+   "id": "devflow",
+   "name": "Стан dev-flow",
+   "kind": "other",
+   "about": "Робочий стан процесу розробки в .dev_flow",
+   "bind": [
+    ".dev_flow/active_context.md"
+   ]
+  },
+  {
+   "id": "devflow.tasks",
+   "name": "Завдання й відкладене",
+   "kind": "document",
+   "about": "Файли завдань з їхнім покажчиком і реєстр todos",
+   "bind": [
+    ".dev_flow/tasks/**",
+    ".dev_flow/todos/**"
+   ]
+  },
+  {
+   "id": "devflow.knowledge",
+   "name": "Правила, навички, інструменти",
+   "kind": "document",
+   "about": "Правила коду, навички про хост і збирання, інструменти процесу, аудити",
+   "bind": [
+    ".dev_flow/rules/**",
+    ".dev_flow/skills/**",
+    ".dev_flow/tools/**",
+    ".dev_flow/audit/**"
+   ]
+  }
+ ],
+ "links": [
+  {
+   "from": "ctx.rows",
+   "to": "ctx",
+   "kind": "partOf"
+  },
+  {
+   "from": "ctx.edits",
+   "to": "ctx",
+   "kind": "partOf"
+  },
+  {
+   "from": "ctx.apply",
+   "to": "ctx",
+   "kind": "partOf"
+  },
+  {
+   "from": "ctx.resume",
+   "to": "ctx",
+   "kind": "partOf"
+  },
+  {
+   "from": "ctx.stages",
+   "to": "ctx",
+   "kind": "partOf"
+  },
+  {
+   "from": "ctx.folds",
+   "to": "ctx",
+   "kind": "partOf"
+  },
+  {
+   "from": "ctx.host",
+   "to": "ctx",
+   "kind": "partOf"
+  },
+  {
+   "from": "ctx.store",
+   "to": "ctx",
+   "kind": "partOf"
+  },
+  {
+   "from": "ctx.skill",
+   "to": "ctx",
+   "kind": "partOf"
+  },
+  {
+   "from": "ctx.tests",
+   "to": "ctx",
+   "kind": "partOf"
+  },
+  {
+   "from": "vis.notation",
+   "to": "vis",
+   "kind": "partOf"
+  },
+  {
+   "from": "vis.draw",
+   "to": "vis",
+   "kind": "partOf"
+  },
+  {
+   "from": "vis.places",
+   "to": "vis",
+   "kind": "partOf"
+  },
+  {
+   "from": "vis.session",
+   "to": "vis",
+   "kind": "partOf"
+  },
+  {
+   "from": "vis.page",
+   "to": "vis",
+   "kind": "partOf"
+  },
+  {
+   "from": "vis.skill",
+   "to": "vis",
+   "kind": "partOf"
+  },
+  {
+   "from": "vis.tests",
+   "to": "vis",
+   "kind": "partOf"
+  },
+  {
+   "from": "docs.ctx",
+   "to": "docs",
+   "kind": "partOf"
+  },
+  {
+   "from": "docs.fold",
+   "to": "docs",
+   "kind": "partOf"
+  },
+  {
+   "from": "docs.help",
+   "to": "docs",
+   "kind": "partOf"
+  },
+  {
+   "from": "docs.vis",
+   "to": "docs",
+   "kind": "partOf"
+  },
+  {
+   "from": "docs.sess",
+   "to": "docs",
+   "kind": "partOf"
+  },
+  {
+   "from": "docs.mail",
+   "to": "docs",
+   "kind": "partOf"
+  },
+  {
+   "from": "devflow.tasks",
+   "to": "devflow",
+   "kind": "partOf"
+  },
+  {
+   "from": "devflow.knowledge",
+   "to": "devflow",
+   "kind": "partOf"
+  },
+  {
+   "from": "ctx",
+   "to": "host",
+   "kind": "uses"
+  },
+  {
+   "from": "vis",
+   "to": "host",
+   "kind": "uses"
+  },
+  {
+   "from": "ui-probe",
+   "to": "host",
+   "kind": "uses"
+  },
+  {
+   "from": "ctx.edits",
+   "to": "ctx.rows",
+   "kind": "uses"
+  },
+  {
+   "from": "ctx.apply",
+   "to": "ctx.edits",
+   "kind": "uses"
+  },
+  {
+   "from": "ctx.resume",
+   "to": "ctx.apply",
+   "kind": "uses"
+  },
+  {
+   "from": "ctx.stages",
+   "to": "ctx.edits",
+   "kind": "uses"
+  },
+  {
+   "from": "ctx.folds",
+   "to": "ctx.edits",
+   "kind": "uses"
+  },
+  {
+   "from": "ctx.host",
+   "to": "ctx.rows",
+   "kind": "uses"
+  },
+  {
+   "from": "ctx.apply",
+   "to": "ctx.store",
+   "kind": "uses"
+  },
+  {
+   "from": "vis.draw",
+   "to": "vis.notation",
+   "kind": "uses"
+  },
+  {
+   "from": "vis.places",
+   "to": "vis.draw",
+   "kind": "uses"
+  },
+  {
+   "from": "vis.session",
+   "to": "vis.draw",
+   "kind": "uses"
+  },
+  {
+   "from": "vis.session",
+   "to": "vis.notation",
+   "kind": "uses"
+  },
+  {
+   "from": "vis.places",
+   "to": "vis.page",
+   "kind": "uses"
+  },
+  {
+   "from": "vis.session",
+   "to": "vis.page",
+   "kind": "uses"
+  },
+  {
+   "from": "ctx",
+   "to": "docs.ctx",
+   "kind": "refines"
+  },
+  {
+   "from": "ctx.folds",
+   "to": "docs.fold",
+   "kind": "refines"
+  },
+  {
+   "from": "ctx.folds",
+   "to": "docs.help",
+   "kind": "refines"
+  },
+  {
+   "from": "vis",
+   "to": "docs.vis",
+   "kind": "refines"
+  },
+  {
+   "from": "vis.session",
+   "to": "docs.sess",
+   "kind": "refines"
+  },
+  {
+   "from": "repo",
+   "to": "ctx",
+   "kind": "uses"
+  },
+  {
+   "from": "repo",
+   "to": "vis",
+   "kind": "uses"
+  }
+ ]
+}

@@ -11,7 +11,8 @@ import { codeLines, progressOf, rowsWithin, tableOf } from './blocks'
 import { chartOf, drawnValues, pieOf } from './charts'
 import { listOf, nodesOf, optText, textOf } from './nodes'
 import { svgSize } from './ready'
-import { bandBlocks, currentPlan, headerCost, noteFeedNotes, objectMapFlow, planNotes, planPlace, stageResult } from './session'
+import { mapTiles, mapTree, type MapTile } from './maprows'
+import { bandBlocks, currentPlan, headerCost, mapEmpty, mapKind, mapObjects, mapSummary, noteFeedNotes, objectMapFlow, planNotes, planPlace, stageResult } from './session'
 import { ganttTable } from './views'
 
 /** [SP_VIS_02_10] The text alternative of a visualization: the agent's `alt` when it has one, else the tree's. */
@@ -156,10 +157,8 @@ function sessionAlternative(node: TreeNode, v: SessionDraw): string {
       const notes = noteFeedNotes(node, v)
       return notes.map(n => `- ${v.format.time(n.at)} ${n.text}`).join('\n') || v.labels.empty.notes
     }
-    case 'ObjectMap': {
-      const { flow, objects } = objectMapFlow(node, v)
-      return objects.length > 0 ? flowText(flow) : v.labels.empty.objects
-    }
+    case 'ObjectMap':
+      return mapText(node, v)
     case 'Metrics':
       return `${v.format.duration(d.metrics.time)} · ${v.format.int(d.metrics.tokens)} tokens · ${d.metrics.tools} tools · ${d.metrics.agents} agents`
     case 'Timeline':
@@ -167,6 +166,42 @@ function sessionAlternative(node: TreeNode, v: SessionDraw): string {
     default:
       return ''
   }
+}
+
+/**
+ * [SP_SESS_02_24] The text of a map: the title with the summary, then the view in force — the rows of the tree or the
+ * tiles by group with an indent per level (the name, the state, in the working mode the reads and the changes; the
+ * folded rows by their own text), or the graph as a flow.
+ */
+function mapText(node: TreeNode, v: SessionDraw): string {
+  const l = v.labels.map
+  const working = v.data.view.mode === 'working'
+  const kind = mapKind(node, v)
+  const objects = mapObjects(node, v)
+  const head = `${l.title}: ${mapSummary(node, v)}`
+  if (mapEmpty(node, v)) return `${head}\n${v.labels.empty.objects}`
+  if (kind === 'graph') return `${head}\n${flowText(objectMapFlow(node, v).flow)}`
+  const object = (name: string, o: MapTile['view']): string =>
+    o ? `${name} — ${l.state[o.state]}${working ? ` · ${o.reads} ${l.reads} · ${o.changes} ${l.changes}` : ''}` : name
+  const closed = (c: { name: string; count: number }): string => `+ ${c.name} (${l.objects(c.count)})`
+  if (kind === 'tree') {
+    const rows = mapTree(v.mapStructure, objects).map(r => {
+      const pad = '  '.repeat(r.depth)
+      if (r.kind === 'object') return `${pad}- ${object(r.name, r.view)}`
+      if (r.kind === 'links') return `${pad}→ ${r.names.join(', ')}`
+      return r.kind === 'closed' ? `${pad}${closed(r)}` : `${pad}${l.more(r.names.length, r.names.join(', '))}`
+    })
+    return [head, ...rows].join('\n')
+  }
+  const tiles = mapTiles(v.mapStructure, objects)
+  const block = (g: { tiles: readonly MapTile[]; more: number }, pad: string): string[] =>
+    [...g.tiles.map(m => `${pad}- ${object(m.name, m.view)}`), ...(g.more > 0 ? [`${pad}- ${v.labels.more(g.more)}`] : [])]
+  return [
+    head,
+    ...tiles.groups.flatMap(g => [`- ${object(g.name ?? '', g.view)}`, ...block(g, '  ')]),
+    ...tiles.closed.map(closed),
+    ...(tiles.rest ? block(tiles.rest, '') : []),
+  ].join('\n')
 }
 
 /** Non-empty parts joined by an empty line. */

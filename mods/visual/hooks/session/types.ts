@@ -35,6 +35,11 @@ export const MODES = ['working', 'presentation'] as const
 /** The page's mode. */
 export type Mode = (typeof MODES)[number]
 
+/** [SP_SESS_02_24] The views of the project map; the first is the default. */
+export const MAP_VIEWS = ['tree', 'tiles', 'graph'] as const
+/** [SP_SESS_02_24] A view of the project map. */
+export type MapViewKind = (typeof MAP_VIEWS)[number]
+
 /** [SP_SESS_01_06] The task. */
 export type Task = { title: string; goal: string | null; by: 'keeper' | 'narrator'; startedAt: Time }
 
@@ -139,7 +144,13 @@ export type Narration = {
 }
 
 /** [SP_SESS_01_06] The keeper's account for reminders. */
-export type KeeperLog = { lastCallAt: Time | null; calls: number; lastRemindAt: Time | null }
+export type KeeperLog = {
+  lastCallAt: Time | null
+  calls: number
+  lastRemindAt: Time | null
+  /** [SP_SESS_02_25] The moment of the hint that the project has no map file; absent in a file of an earlier version. */
+  mapHintAt?: Time | null
+}
 
 /** [SP_SESS_01_06] `sess/view.json`. */
 export type ViewState = {
@@ -154,6 +165,8 @@ export type ViewState = {
   narration: Narration
   level: Level
   mode: Mode
+  /** [SP_SESS_02_24] The map view the person chose on the page; absent (a file of an earlier version) reads as `tree`. */
+  mapView?: MapViewKind
   keeper: KeeperLog
   budgetWarned: string[]
   sectionWarned: string[]

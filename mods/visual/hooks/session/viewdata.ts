@@ -7,7 +7,7 @@ import { paletteColor, THEME } from '../draw/theme'
 import { FOCUS_MARKS_DRAWN, MAIN, STAGE_SIGN, STAGE_TONE } from './constants'
 import type { MapIndex } from './map'
 import { duration, formatter, type FocusMarkView, type SessionDraw } from './expand'
-import { fromEvents, mapView, type ObjectState } from './focus'
+import { fromEvents, mapStructure, mapView, type ObjectState } from './focus'
 import { progressOf } from './keeper'
 import type { Lang, Labels } from './labels'
 import { LABELS } from './labels'
@@ -15,7 +15,7 @@ import { activeStage, topFolder, tokenSum } from './measure'
 import { type OfferView, offerViews } from './offers'
 import { type RequestView, requestViews } from './requests'
 import {
-  lastAttemptOf, levelAllows, runningStageOf, type AgentNode, type Attempt, type AttemptMetric, type Duration, type Mode, type Note,
+  lastAttemptOf, levelAllows, MAP_VIEWS, runningStageOf, type AgentNode, type Attempt, type AttemptMetric, type Duration, type Mode, type Note,
   type SessionState, type Stage, type Time,
 } from './types'
 
@@ -428,13 +428,14 @@ export function focusMarks(s: SessionState, index: MapIndex | null): FocusMarkVi
 
 /**
  * [SP_SESS_02_12] What the session components of a snapshot draw from: ViewData for the mode and the language, its
- * labels and formatter, and the views the catalog does not carry. `section` is set per section by RenderSection.
+ * labels and formatter, and the views the catalog does not carry (the map's structure and chosen view among them). `section` is set per section by RenderSection.
  */
 export function sessionDraw(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time): SessionDraw {
   const labels = LABELS[lang]
   return {
     data: viewData(s, index, mode, lang, now), labels, format: formatter(labels), section: '', now,
     stageObjects: stageObjects(s, index), marks: focusMarks(s, index),
+    mapStructure: mapStructure(index), mapView: s.view.mapView ?? MAP_VIEWS[0],
     activity: s.measure.activity.map(i => ({ kind: i.kind, from: i.from, to: i.to })),
   }
 }
