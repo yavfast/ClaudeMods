@@ -282,14 +282,17 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   expect(first?.seq).toBe(1)
   expect(first?.layout).toEqual({ source: 'default', rev: 0, error: null })
   // [SP_SESS_05_05] «02_11 типовий макет за режимом»: the working mode on the grid of PAGE_WIDTH.
-  type Rows = { sections: { name: string; kind: string; controls: string[]; alt: string; svg: string | null; narrow: string | null }[] }[]
+  type Rows = { sections: { name: string; kind: string; controls: string[]; alt: string; svg: string | null; narrows: { width: number; svg: string }[] }[] }[]
   const names = (rows: Rows) => rows.map(r => r.sections.map(s => s.name))
   expect([names(first?.rows as Rows), first?.width]).toEqual([[['task'], ['attention'], ['plan', 'side'], ['ask']], PAGE_WIDTH])
   const controls = (first?.rows as Rows).flatMap(r => r.sections).filter(s => s.kind === 'control').map(s => [s.name, s.controls])
   expect(controls).toEqual([['attention', ['offers']], ['ask', ['requests']]])
-  // [SP_SESS_DEC_23] A section wider than the narrow width carries a second drawing at it; a narrower one does not.
-  const drawings = (first?.rows as Rows).flatMap(r => r.sections).filter(s => s.kind === 'svg').map(s => [s.name, /viewBox="0 0 (\d+)/.exec(s.svg!)?.[1], s.narrow === null ? null : /viewBox="0 0 (\d+)/.exec(s.narrow)?.[1]])
-  expect([first?.narrowWidth, drawings]).toEqual([660, [['task', '1200', '660'], ['plan', '715', '660'], ['side', '477', null]]])
+  // [SP_SESS_05_05] «01_10 вузькі малюнки»: a section carries a drawing per step of the narrow ladder it takes — a
+  // middle step no wider than NARROW_FIT of the width before it, the narrowest whenever it is narrower: the header the
+  // first and the last step, the plan the last two, the side column the last.
+  const unitsOf = (svg: string) => /viewBox="0 0 (\d+)/.exec(svg)?.[1]
+  const ladder = (rows: Rows) => rows.flatMap(r => r.sections).filter(s => s.kind === 'svg').map(s => [s.name, unitsOf(s.svg!), s.narrows.map(n => [n.width, unitsOf(n.svg)])])
+  expect([first?.narrowFit, ladder(first?.rows as Rows)]).toEqual([0.8, [['task', '1200', [[660, '660'], [438, '438']]], ['plan', '715', [[552, '552'], [438, '438']]], ['side', '477', [[438, '438']]]]])
 
   // Nothing changed: not written again (the data's durations follow the clock, so a later moment is a new snapshot).
   await t.draw()
@@ -320,6 +323,8 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   // The plan takes the whole row there.
   const wide = (t.snapshot()?.rows as { sections: { name: string; svg: string | null }[] }[]).flatMap(r => r.sections).find(s => s.name === 'plan')!
   expect(wide.svg?.includes(`viewBox="0 0 ${PRESENTATION_WIDTH} `)).toBe(true)
+  // The ladder follows the grid of the mode.
+  expect(ladder(t.snapshot()?.rows as Rows).filter(([name]) => name !== 'map')).toEqual([['task', '900', [[495, '495'], [329, '329']]], ['plan', '900', [[495, '495'], [329, '329']]]])
   t.mem.state.view.mode = 'working'
 
   // The help: each part within HELP_MAX_CHARS; `all` cut with its line; an unknown part; no keeper account.

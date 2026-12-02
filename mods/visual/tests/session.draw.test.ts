@@ -330,4 +330,50 @@ test('the task state; the task header with its chapter bar; the stage list with 
   const longHeader = renderSection('task', page.get('task')!, long, 1200)
   if (longHeader.kind !== 'svg') throw new Error(longHeader.error)
   expect([longHeader.svg.includes('3 Stage 3'), longHeader.svg.includes('4 Stage 4')]).toEqual([true, false])
+
+  // «01_14 шапка на вузькій ширині»: a title too long for its line beside the place keeps the whole line, and the
+  // place with the percent stands first in the cost; at the full width the place stays at the right of the title.
+  const textTag = (svg: string, text: string): string => {
+    const at = svg.indexOf(`>${text}</text>`)
+    return at < 0 ? '' : svg.slice(svg.lastIndexOf('<text', at), at)
+  }
+  s.view.task!.title = 'Token count for the lexer module'
+  s.view.plan!.stages[0]!.title = 'Read the lexer code'
+  s.view.plan!.stages[2]!.title = 'Implement the count'
+  const tight = sessionDraw(s, null, 'working', 'en', 500_000)
+  const headerAt = (width: number): string => {
+    const drawn = renderSection('task', page.get('task')!, tight, width)
+    if (drawn.kind !== 'svg') throw new Error(drawn.error)
+    return drawn.svg
+  }
+  const placeAt = (svg: string) => [svg.includes('>Token count for the lexer module<'), textTag(svg, 'stage 3 of 5').includes('text-anchor="end"'), textTag(svg, 'stage 3 of 5').includes(' x="0"')]
+  expect([placeAt(headerAt(438)), placeAt(headerAt(1200))]).toEqual([[true, false, true], [true, true, false]])
+
+  // «02_12 рядок списку на вузькій ширині»: the title keeps its words — a result left with a stub is not shown, nor
+  // are the marks of the running stage that do not fit beside its title; the time and tokens columns stay. At the
+  // plan's own width the rows have all of them.
+  const listAt = (width: number): string => {
+    const drawn = renderSection('plan', page.get('plan')!, tight, width)
+    if (drawn.kind !== 'svg') throw new Error(drawn.error)
+    return drawn.svg
+  }
+  const rowAt = (svg: string) => [svg.includes('>Read the lexer code<'), svg.includes('>result one<'), svg.includes('>tokens<'), svg.includes('>Implement the count<'), svg.includes('>3 of 5<')]
+  expect([rowAt(listAt(438)), rowAt(listAt(715))]).toEqual([[true, false, true, true, false], [true, true, true, true, true]])
+  // Marks go only for a whole title: a title cut either way keeps «attempt n» and the items count — a running stage
+  // with a long title, and the same stage done, whose result caps the title.
+  const longTitle = 'Implement the count of tokens for every statement of the lexer module'
+  s.view.plan!.stages[2]!.title = longTitle
+  const marksAt = (width: number) => {
+    const drawn = renderSection('plan', page.get('plan')!, sessionDraw(s, null, 'working', 'en', 700_000), width)
+    if (drawn.kind !== 'svg') throw new Error(drawn.error)
+    const svg = drawn.svg
+    return [svg.includes(`>${longTitle}<`), svg.includes('>attempt 2<'), svg.includes('>3 of 5<'), svg.includes('>note 5<')]
+  }
+  const runningRows = [715, 552, 438].map(width => marksAt(width).slice(0, 3))
+  step(opStage({ stage: 's3', action: 'done' }, s, 600_000))
+  // Done: the last note is the row's result, shown at the plan's width and left out where under RESULT_MIN is left.
+  expect([runningRows, [715, 552, 438].map(marksAt)]).toEqual([
+    [[false, true, true], [false, true, true], [false, true, true]],
+    [[false, true, true, true], [false, true, true, false], [false, true, true, false]],
+  ])
 })

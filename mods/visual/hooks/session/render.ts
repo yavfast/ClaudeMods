@@ -7,13 +7,13 @@
 import { MAX_REPORTED } from '../constants'
 import { clip, type VisError } from '../errors'
 import { queueWrite, writeSnapshotFile } from '../snapshotfile'
-import { LAYOUT_MAX_CHARS, LAYOUT_POLL_MS, SCRIPT_MAX_CHARS, SNAPSHOT_MIN_MS } from './constants'
+import { LAYOUT_MAX_CHARS, LAYOUT_POLL_MS, NARROW_FIT, SCRIPT_MAX_CHARS, SNAPSHOT_MIN_MS } from './constants'
 import { LABELS } from './labels'
 import { type ActiveLayout, checkLayout, defaultLayout, pageOptions, scriptsOf, type Unavailable } from './layout'
 import { projectWarning } from './map'
 import type { PageStatus, SessionIO } from './port'
 import { PROJECT_DIR, readProjectFile } from './project'
-import { budgetOver, drawPage, errorLines, gridWidth, narrowWidth, newestHot, type SessionSnapshot, snapshotKey, snapshotLabels, textPlan } from './snapshot'
+import { budgetOver, drawPage, errorLines, gridWidth, newestHot, type SessionSnapshot, snapshotKey, snapshotLabels, textPlan } from './snapshot'
 import type { SessionMemory } from './state'
 import { type PageState, stripLine, stripMarkdown } from './strip'
 import type { Mode } from './types'
@@ -327,7 +327,7 @@ export async function render(io: SessionIO, mem: SessionMemory): Promise<void> {
     level: s.view.level,
     lang: layout.page.lang,
     width: gridWidth(mode),
-    narrowWidth: narrowWidth(mode),
+    narrowFit: NARROW_FIT,
     accent: layout.page.accent,
     density: layout.page.density,
     labels: snapshotLabels(LABELS[layout.page.lang]),

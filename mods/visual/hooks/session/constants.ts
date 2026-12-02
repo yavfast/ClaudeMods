@@ -145,8 +145,14 @@ export const MAX_SECTIONS = 16
 export const PAGE_WIDTH = 1_200
 /** Width of the page grid in the presentation mode: the page stretches the narrower sections, so the type is larger. */
 export const PRESENTATION_WIDTH = 900
-/** The share of the grid width a section's second, narrow drawing has: the page shows it in a narrow window. */
-export const NARROW_SHARE = 0.55
+/** [SP_SESS_DEC_24] The shares of the grid width a wide section is drawn at once more, widest first: the ladder of its narrow drawings. */
+export const NARROW_SHARES: readonly number[] = [0.55, 0.46, 0.365]
+/**
+ * [SP_SESS_DEC_24] The smallest scale the page shows a section's drawing at while it has a narrower one; a middle
+ * step of the ladder is drawn for a section only when it is no wider than this share of the width before it, the
+ * narrowest one whenever it is narrower than that width.
+ */
+export const NARROW_FIT = 0.8
 /** The gap between sections of a row, in units of the grid. */
 export const SECTION_GAP = 8
 /** Characters of one section script. */

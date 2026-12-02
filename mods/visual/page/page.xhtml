@@ -161,8 +161,6 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   var SECTION_GAP = 8;
   // How long a request this tab sent may be missing from the snapshot and still count as unfinished, ms.
   var SENT_GRACE_MS = 10000;
-  // A section shows its narrow drawing while its box is narrower than this share of its width in grid units, px per unit.
-  var NARROW_BELOW = 0.75;
   var snap = null, seq = -1, chosen = null, online = false, shape = '', card = null;
   // `hint`: the object an offer's option names, lit on the map while the option has the pointer or the focus;
   // `cardCid`: the last request this tab sent from an object's card, by object id.
@@ -330,18 +328,22 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 
   // [SP_SESS_02_12] The mod's SVG of a section, inline so its `data-sv` actions take clicks; its text is escaped by
   // the mod. A snapshot with the same SVG keeps the element.
-  // [SP_SESS_DEC_23] A section whose box is narrower than NARROW_BELOW of its width in grid units shows its narrow
-  // drawing: the wide one would be shrunk past reading.
-  function svgOf(slot, s) {
-    var w = slot.body.clientWidth;
-    return s.narrow && w > 0 && slot.units > 0 && w < NARROW_BELOW * slot.units ? s.narrow : s.svg;
+  // [SP_SESS_DEC_24] A section shows the widest of its drawings (the wide one, then `narrows`, widest first) whose box
+  // is at least `narrowFit` of the drawing's width in grid units, px per unit; with none, the narrowest: a wider one
+  // would be shrunk past reading.
+  function drawingOf(slot, s) {
+    var w = slot.body.clientWidth, fit = snap.narrowFit > 0 ? snap.narrowFit : 1;
+    var list = [{ width: slot.units, svg: s.svg }].concat(s.narrows || []);
+    if (!(w > 0) || !(slot.units > 0)) return list[0];
+    for (var i = 0; i < list.length; i++) if (w >= fit * list[i].width) return list[i];
+    return list[list.length - 1];
   }
   function drawSvg(slot, s) {
-    var text = svgOf(slot, s);
+    var drawing = drawingOf(slot, s), text = drawing.svg;
     slot.section = s;
     // A drawing is not stretched past the page's own scale (the rows' width over the grid width, at least 1): a
     // section alone on a wrapped row keeps the type size of its neighbours instead of filling the row.
-    var units = s.narrow && text === s.narrow ? snap.narrowWidth : slot.units;
+    var units = drawing.width;
     var scale = Math.max(1, $('rows').clientWidth / (snap.width || 1200));
     slot.body.style.setProperty('--fit', units > 0 ? Math.ceil(units * scale) + 'px' : 'none');
     if (slot.svgText === text) {

@@ -112,7 +112,8 @@ const PAIR_GAP = 14
 /**
  * [SP_SESS_01_14] TaskHeader, three lines: the title with the state mark, the plan's source mark and, at the right, the
  * place in the plan with the percent; the goal with the cost; the chapter bar — a segment per stage of the current
- * plan, equal widths, the running one filled by the share of its closed items.
+ * plan, equal widths, the running one filled by the share of its closed items. A title too long for its line beside
+ * the place (a narrow drawing) keeps the line: the place and the percent go down as the first pair of the cost.
  */
 const drawTaskHeader: Drawer = (node, width, ctx) => {
   const v = need(ctx)
@@ -124,20 +125,22 @@ const drawTaskHeader: Drawer = (node, width, ctx) => {
 
   // Line 1: the title, the state, the source of the plan; at the right the place in the plan and the percent.
   const h1 = lineHeight(TITLE)
-  let rightW = 0
-  const place = progress ? planPlace(v) : null
-  if (place !== null) {
-    const percent = task.progress === null ? '' : `${task.progress} %`
-    const pw = percent === '' ? 0 : boldWidth(percent, SIZE) + GAP
-    if (percent !== '') svg += textLines(width, (h1 - lineHeight(SIZE)) / 2, [percent], { size: SIZE, fill: t.text, bold: true, anchor: 'end' })
-    svg += textLines(width - pw, (h1 - lineHeight(SMALL)) / 2, [place], { size: SMALL, fill: t.muted, anchor: 'end' })
-    rightW = pw + textWidth(place, SMALL) + 2 * GAP
-  }
   const tone = t.tones[TASK_TONE[task.state]]
   const word = v.labels.task.state[task.state]
   const pillW = 8 + 6 + 5 + boldWidth(word, SMALL) + 9
   const mark = task.source === 'events' ? v.labels.controls.fromEvents : task.source === 'planmode' ? v.labels.controls.fromPlanMode : null
   const markW = mark === null ? 0 : textWidth(mark, SMALL) + GAP
+  const place = progress ? planPlace(v) : null
+  const percent = place === null || task.progress === null ? '' : `${task.progress} %`
+  const pw = percent === '' ? 0 : boldWidth(percent, SIZE) + GAP
+  const placeW = place === null ? 0 : pw + textWidth(place, SMALL) + 2 * GAP
+  const placeDown = place !== null && boldWidth(task.title, TITLE) > width - placeW - pillW - markW - 10
+  let rightW = 0
+  if (place !== null && !placeDown) {
+    if (percent !== '') svg += textLines(width, (h1 - lineHeight(SIZE)) / 2, [percent], { size: SIZE, fill: t.text, bold: true, anchor: 'end' })
+    svg += textLines(width - pw, (h1 - lineHeight(SMALL)) / 2, [place], { size: SMALL, fill: t.muted, anchor: 'end' })
+    rightW = placeW
+  }
   const title = ellipsize(task.title, Math.max(60, (width - rightW - pillW - markW - 10) / BOLD), TITLE)
   svg += textLines(0, 0, [title], { size: TITLE, fill: t.text, bold: true })
   const pillX = textWidth(title, TITLE) + 10
@@ -149,7 +152,7 @@ const drawTaskHeader: Drawer = (node, width, ctx) => {
   let y = h1 + 2
 
   // Line 2: the goal and the cost; cost that does not fit beside the goal goes to the next line.
-  const cost = node.args.time === false ? [] : headerCost(v)
+  const cost = [...(place !== null && placeDown ? [{ label: place, value: percent }] : []), ...(node.args.time === false ? [] : headerCost(v))]
   const chunkW = (c: { label: string; value: string }): number =>
     c.label === '' ? textWidth(c.value, SMALL) : textWidth(c.label, SMALL) + 4 + boldWidth(c.value, SMALL)
   const chunk = (x: number, top: number, c: { label: string; value: string }): string => c.label === ''
@@ -360,6 +363,10 @@ const TWO_COLUMNS = 520
 const COLUMNS_MIN = 420
 /** [SP_SESS_02_12] The share of a row a stage's title takes at most beside its result. */
 const TITLE_SHARE = 0.4
+/** [SP_SESS_02_12] The width a stage's title may take in a narrow row, where its share would cut it. */
+const TITLE_MIN = 150
+/** [SP_SESS_02_12] The least width a stage's result is shown in: a shorter stub says nothing, the title takes the row. */
+const RESULT_MIN = 120
 
 const STAGE_LIST = defaultsOf(LAYOUT_VOCAB.byName.get('StageList')!)
 
@@ -432,9 +439,26 @@ const drawStageList: Drawer = (node, width, ctx) => {
     const marks: { text: string; fill: string }[] = []
     if (s.attempt >= 2) marks.push({ text: l.attempt(s.attempt), fill: t.tones.warn })
     if (s.items.length > 0) marks.push({ text: l.list.itemsOf(s.items.filter(i => i.status === 'closed').length, s.items.length), fill: t.muted })
-    const marksW = marks.reduce((sum, m) => sum + textWidth(m.text, TINY) + GAP, 0)
     const room = Math.max(1, textEnd - titleX - GAP)
-    const title = ellipsize(s.title, Math.max(40, (result === '' ? room - marksW : room * TITLE_SHARE) / BOLD), SIZE)
+    const widthOf = (list: typeof marks): number => list.reduce((sum, m) => sum + textWidth(m.text, TINY) + GAP, 0)
+    // The row with the first `count` marks: a result is shown only with RESULT_MIN left beside the title, which it caps.
+    const full = boldWidth(s.title, SIZE)
+    const rowWith = (count: number): { count: number; withResult: boolean; titleRoom: number } => {
+      const marksW = widthOf(marks.slice(0, count))
+      const cap = Math.max(room * TITLE_SHARE, Math.min(TITLE_MIN, room - marksW))
+      const withResult = result !== '' && room - marksW - Math.min(full, cap) - GAP - 4 >= RESULT_MIN
+      return { count, withResult, titleRoom: withResult ? cap : room - marksW }
+    }
+    // [SP_SESS_02_12] Marks are left out, the last first, only when the row then holds the whole title; a title cut
+    // either way keeps them all.
+    let row = rowWith(marks.length)
+    for (let count = marks.length; count >= 0; count--) {
+      const tried = rowWith(count)
+      if (full <= tried.titleRoom) { row = tried; break }
+    }
+    marks.length = row.count
+    const withResult = row.withResult
+    const title = ellipsize(s.title, Math.max(40, row.titleRoom / BOLD), SIZE)
     const dim = s.status === 'planned' || s.status === 'skipped'
     svg += textLines(titleX, top(y, SIZE), [title], { size: SIZE, fill: dim ? t.muted : t.text, bold: true })
     let x = titleX + boldWidth(title, SIZE) + GAP
@@ -442,7 +466,7 @@ const drawStageList: Drawer = (node, width, ctx) => {
       svg += textLines(x, top(y, TINY), [m.text], { size: TINY, fill: m.fill })
       x += textWidth(m.text, TINY) + GAP
     }
-    if (result !== '' && textEnd - x > 40) svg += textLines(x + 4, top(y, SMALL), [ellipsize(result, textEnd - x - 4 - GAP, SMALL)], { size: SMALL, fill: t.muted })
+    if (withResult) svg += textLines(x + 4, top(y, SMALL), [ellipsize(result, textEnd - x - 4 - GAP, SMALL)], { size: SMALL, fill: t.muted })
     if (columns && s.status !== 'planned') {
       svg += textLines(timeX, top(y, SMALL), [v.format.duration(s.time)], { size: SMALL, fill: t.muted, anchor: 'end' })
         + textLines(tokensX, top(y, SMALL), [v.format.int(s.tokens)], { size: SMALL, fill: t.muted, anchor: 'end' })

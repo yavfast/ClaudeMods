@@ -9,7 +9,7 @@ import type { VisError } from '../errors'
 import type { TreeNode } from '../notation/validate'
 import { PAGE_PARTS } from '../notation/vocab'
 import type { BudgetEntry } from './budget'
-import { NARROW_SHARE, PAGE_WIDTH, PRESENTATION_WIDTH, STAGE_BAND_MAX, STAGE_LIST_MAX } from './constants'
+import { NARROW_FIT, NARROW_SHARES, PAGE_WIDTH, PRESENTATION_WIDTH, STAGE_BAND_MAX, STAGE_LIST_MAX } from './constants'
 import { renderSection, sectionWidths, type SessionDraw } from './expand'
 import type { Labels } from './labels'
 import { type ActiveLayout, type LayoutSection, pagePartsOf, scriptsOf, sectionBroken } from './layout'
@@ -26,8 +26,8 @@ export type SnapSection = {
   weight: number
   kind: 'svg' | 'control' | 'script' | 'error'
   svg: string | null
-  /** [SP_SESS_DEC_23] The same section drawn at the narrow width, for a narrow window; null when the section is no wider than that. */
-  narrow: string | null
+  /** [SP_SESS_DEC_24] The same section drawn at the steps of the narrow ladder that fit it, widest first, for a narrow window. */
+  narrows: { width: number; svg: string }[]
   alt: string
   /** The controls the page draws in this section, in body order (the default `ask` holds one). */
   controls: SnapControl[]
@@ -44,8 +44,8 @@ export type SessionSnapshot = {
   lang: ActiveLayout['page']['lang']
   /** The width of the page grid of the mode, in the units the sections are drawn in. */
   width: number
-  /** [SP_SESS_DEC_23] The width of a section's narrow drawing, in the same units. */
-  narrowWidth: number
+  /** [SP_SESS_DEC_24] NARROW_FIT: the smallest scale the page shows a drawing at while the section has a narrower one. */
+  narrowFit: number
   accent: string
   density: string
   labels: Record<string, string>
@@ -67,9 +67,23 @@ export function gridWidth(mode: Mode): number {
   return mode === 'presentation' ? PRESENTATION_WIDTH : PAGE_WIDTH
 }
 
-/** [SP_SESS_DEC_23] The width of a section's narrow drawing in `mode`: NARROW_SHARE of the grid. */
-export function narrowWidth(mode: Mode): number {
-  return Math.round(gridWidth(mode) * NARROW_SHARE)
+/**
+ * [SP_SESS_DEC_24] The widths a section `width` wide is drawn at once more in `mode`: steps of the ladder (the grid by
+ * NARROW_SHARES, widest first). A middle step only fills a box better, so it is taken when it is no wider than
+ * NARROW_FIT of the width before it (the page shows a drawing down to that scale). The narrowest step sets the least
+ * scale of the section in a narrow window, so it is taken whenever it is narrower than the width before it.
+ */
+export function narrowWidths(width: number, mode: Mode): number[] {
+  const taken: number[] = []
+  let before = width
+  NARROW_SHARES.forEach((share, i) => {
+    const step = Math.round(gridWidth(mode) * share)
+    const narrowest = i === NARROW_SHARES.length - 1
+    if (narrowest ? step >= before : step > before * NARROW_FIT) return
+    taken.push(step)
+    before = step
+  })
+  return taken
 }
 
 /** True when a section of `show` is visible in `mode`. */
@@ -98,7 +112,7 @@ export function drawPage(layout: ActiveLayout, view: SessionDraw, mode: Mode): D
     let shown = names.map(n => byName.get(n)).filter((s): s is LayoutSection => s !== undefined && visibleIn(s, mode))
     const drawRow = () => {
       const widths = sectionWidths(shown.map(s => s.weight), gridWidth(mode))
-      return shown.map((section, i) => drawOne(layout, section, view, widths[i]!, narrowWidth(mode), scripts.get(section.name), budget))
+      return shown.map((section, i) => drawOne(layout, section, view, widths[i]!, narrowWidths(widths[i]!, mode), scripts.get(section.name), budget))
     }
     let sections = drawRow()
     // Presentation leaves out sections in error; the rest are drawn again at the widths of the row without them.
@@ -112,9 +126,9 @@ export function drawPage(layout: ActiveLayout, view: SessionDraw, mode: Mode): D
   return { rows, budget }
 }
 
-function drawOne(layout: ActiveLayout, section: LayoutSection, view: SessionDraw, width: number, narrow: number, script: ReturnType<typeof scriptsOf>[number] | undefined, budget: Map<string, BudgetEntry[]>): SnapSection {
+function drawOne(layout: ActiveLayout, section: LayoutSection, view: SessionDraw, width: number, narrow: readonly number[], script: ReturnType<typeof scriptsOf>[number] | undefined, budget: Map<string, BudgetEntry[]>): SnapSection {
   const base: SnapSection = {
-    name: section.name, title: section.title, weight: section.weight, kind: 'error', svg: null, narrow: null, alt: '', controls: [], script: null, error: null,
+    name: section.name, title: section.title, weight: section.weight, kind: 'error', svg: null, narrows: [], alt: '', controls: [], script: null, error: null,
     warnings: section.problems.filter(p => p.severity === 'warning').map(p => p.message),
   }
   const off = layout.unavailable.get(section.name)
@@ -135,11 +149,16 @@ function drawOne(layout: ActiveLayout, section: LayoutSection, view: SessionDraw
   const drawing = renderSection(section.name, body, view, width)
   if (drawing.kind === 'error') return { ...base, error: drawing.error }
   budget.set(section.name, drawing.budget)
-  // [SP_SESS_DEC_23] A section wider than the narrow width is drawn once more at it: in a narrow window the page shows
-  // that drawing instead of shrinking the wide one. Its budget and alternative are the wide drawing's.
-  const second = width > narrow ? renderSection(section.name, body, view, narrow) : null
+  // [SP_SESS_DEC_24] The section drawn once more at each narrow width: in a narrow window the page shows one of them
+  // instead of shrinking the wide drawing. The budget and the alternative are the wide drawing's; a step whose drawing
+  // failed is left out.
+  const narrows: SnapSection['narrows'] = []
+  for (const step of narrow) {
+    const again = renderSection(section.name, body, view, step)
+    if (again.kind === 'svg') narrows.push({ width: step, svg: again.svg })
+  }
   return {
-    ...base, kind: 'svg', svg: drawing.svg, narrow: second?.kind === 'svg' ? second.svg : null, alt: drawing.alt,
+    ...base, kind: 'svg', svg: drawing.svg, narrows, alt: drawing.alt,
     warnings: [...base.warnings, ...drawing.problems.filter(p => p.severity === 'warning' && p.code !== 'over-budget').map(p => p.message)],
   }
 }
