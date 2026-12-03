@@ -39,7 +39,7 @@ test('the page: /visual page starts the server with the mod constants, READY put
   const answer = visualCommand(io, mem, 'page')
   await settle(400)
   expect(server.argv).toEqual([['python3', '-u', '/mod/page/server.py', DIR, '0', TOKEN, '200', '15000', '16384', '0']])
-  expect(json(io, pagePath(DIR))).toEqual({ port: 0, token: TOKEN, wanted: true, status: 'starting', reason: null, startedAt: null })
+  expect(json(io, pagePath(DIR))).toEqual({ port: 0, token: TOKEN, wanted: true, status: 'starting', reason: null, startedAt: null, stopped: false, announced: null })
   expect([json(io, snapshotPath(DIR)).seq, json(io, snapshotPath(DIR)).selected, json(io, snapshotPath(DIR)).status]).toEqual([1, B, 'starting'])
 
   server.push('stdout', 'READY {"port":')
@@ -49,7 +49,7 @@ test('the page: /visual page starts the server with the mod constants, READY put
   expect(await answer).toBe(`page running\n${address}`)
   expect(io.opens).toBe(0)
   await settle(400)
-  expect(json(io, pagePath(DIR))).toEqual({ port: 40123, token: TOKEN, wanted: true, status: 'running', reason: null, startedAt: io.now() })
+  expect(json(io, pagePath(DIR))).toEqual({ port: 40123, token: TOKEN, wanted: true, status: 'running', reason: null, startedAt: io.now(), stopped: false, announced: address })
   expect((await paneState(io, mem)).page).toEqual({ line: `Page: ${address}`, address })
   expect(json(io, snapshotPath(DIR)).status).toBe('running')
 
@@ -83,7 +83,7 @@ test('the page: /visual page starts the server with the mod constants, READY put
 
   expect(await visualCommand(io, mem, 'stop')).toBe('page stopped')
   expect(server.returned).toBe(1)
-  expect(json(io, pagePath(DIR))).toEqual({ port: 40123, token: TOKEN, wanted: false, status: 'stopped', reason: null, startedAt: io.now() })
+  expect(json(io, pagePath(DIR))).toEqual({ port: 40123, token: TOKEN, wanted: false, status: 'stopped', reason: null, startedAt: io.now(), stopped: true, announced: address })
   const final = json(io, snapshotPath(DIR))
   expect([final.status, final.selected]).toEqual(['stopped', B])
   expect((await paneState(io, mem)).page).toEqual({ line: 'Page: stopped', address: null })
@@ -97,7 +97,7 @@ test('a start that fails: the last stderr line of an exit before READY, no READY
   server.end(1)
   expect(await first).toBe('page failed: FileNotFoundError: page.xhtml')
   await settle(200)
-  expect(json(io, pagePath(DIR))).toEqual({ port: 0, token: TOKEN, wanted: true, status: 'failed', reason: 'FileNotFoundError: page.xhtml', startedAt: null })
+  expect(json(io, pagePath(DIR))).toEqual({ port: 0, token: TOKEN, wanted: true, status: 'failed', reason: 'FileNotFoundError: page.xhtml', startedAt: null, stopped: false, announced: null })
   expect((await paneState(io, mem)).page).toEqual({ line: 'Page failed: FileNotFoundError: page.xhtml', address: null })
 
   const second = visualCommand(io, mem, 'page')

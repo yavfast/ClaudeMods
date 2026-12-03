@@ -18,11 +18,12 @@ import { type Changed, recover, type TurnMemory } from './measure'
 import { emptyNarrator, type NarratorMemory } from './narrator'
 import type { DeliveryPort, SessionIO } from './port'
 import { requestsLoaded } from './requests'
+import { loadedHostState } from './start'
 import type { SessionSnapshot } from './snapshot'
 import { isObjectId } from './text'
 import {
-  emptyMeasure, emptyRequests, emptyState, emptyView, LEVELS, MAP_VIEWS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
-  type SessionState, type StateFile, TARGET_KINDS, type Time, type ViewState,
+  emptyMeasure, emptyRequests, emptyState, emptyView, type HostState, LEVELS, MAP_VIEWS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
+  type SessionState, type StateFile, type StripMarks, TARGET_KINDS, type Time, type ViewState,
 } from './types'
 
 /** [SP_SESS_01_02] The path of a state file in the session folder. */
@@ -123,6 +124,8 @@ export function asView(v: unknown): ViewState | null {
     mapView: x => x === undefined || oneOf(...MAP_VIEWS)(x),
     // [SP_SESS_02_26] Optional: a file written before PL_SESS phase 15 has none.
     openStages: x => x === undefined || listOf(isStr)(x),
+    // [SP_SESS_01_06] Optional: a file written before PL_SESS phase 16 has none.
+    stripClosed: x => x === undefined || isBool(x),
     keeper: x => fields(x, {
       lastCallAt: orNull(isNum), calls: isInt, lastRemindAt: orNull(isNum), mapHintAt: v => v === undefined || v === null || isNum(v),
     }),
@@ -279,6 +282,16 @@ export class SessionMemory implements TurnMemory {
   strip = ''
   /** [SP_SESS_02_15] The band's Markdown: the strip with the page's state linked to this session's running page. */
   stripText = ''
+  /** [SP_SESS_01_08] [SP_SESS_01_16] The marks of the strip's buttons: a failed open until the next press, the address copied. */
+  stripMarks: StripMarks = { openFailed: false, copied: null }
+  /** [SP_SESS_01_08] [SP_SESS_02_27] The session's state by the last `session.state` event; null until the first one after a load. */
+  host: HostState | null = null
+  /** [SP_SESS_01_08] [SP_SESS_02_28] The first surface the part saw (`session.start` or `AbovePrompt`); null without one. */
+  surface: string | null = null
+  /** [SP_SESS_01_08] [SP_SESS_02_28] The session folder the part already started the page for by itself. */
+  autoStarted: string | null = null
+  /** [SP_SESS_02_28] The part's own start runs in this module instance (a second sign waits for none). */
+  autoRunning = false
   /** [SP_SESS_02_12] The last render and whether a render is planned. */
   lastRenderAt = Number.NEGATIVE_INFINITY
   renderArmed = false
@@ -327,6 +340,16 @@ export class SessionMemory implements TurnMemory {
   markDue(): void {
     this.snapshotDue = true
     this.wake?.()
+  }
+
+  /**
+   * [SP_SESS_02_27] [SP_SESS_DEC_32] The host's own record at the module's load (`$.session.info().state`): it fills
+   * `host` when no `session.state` came first, and a change marks the snapshot due.
+   */
+  loadHost(state: { status: HostState['status']; waitingFor?: string } | undefined, now: Time): void {
+    const before = this.host
+    this.host = loadedHostState(before, state, now)
+    if (this.host !== before) this.markDue()
   }
 
   /** [SP_SESS_02_06] Runs one change on the session's chain: a change waits for the one before it. */

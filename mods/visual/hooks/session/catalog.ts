@@ -93,7 +93,9 @@ const REQUEST_VIEW = record('RequestView', {
 export const VIEW_DATA: FieldType = record('ViewData', {
   task: record('task', {
     title: STRING, goal: opt(STRING), progress: opt(INT), elapsed: DURATION, summary: STRING,
-    source: enumOf('keeper', 'events', 'planmode', 'none'), state: enumOf('working', 'waiting', 'done', 'idle'),
+    source: enumOf('keeper', 'events', 'planmode', 'none'), state: enumOf('working', 'waiting', 'turn', 'done', 'idle'),
+    // [SP_SESS_02_27] What the session waits for, only while `state = waiting`.
+    waitingFor: opt(enumOf('answer', 'permission', 'input', 'dialog', 'goal', 'sandbox', 'worker')),
   }),
   stages: listOf(STAGE_VIEW),
   current: opt(STAGE_VIEW),
@@ -105,7 +107,7 @@ export const VIEW_DATA: FieldType = record('ViewData', {
     perMinute: listOf(record(null, { at: TIME, tokens: INT, tools: INT })),
     toolKinds: listOf(record(null, { name: STRING, count: INT })),
   }),
-  activity: record('activity', { line: STRING, summary: STRING, waiting: BOOL, kind: enumOf('work', 'person', 'gap') }),
+  activity: record('activity', { line: STRING, summary: STRING, waiting: BOOL, chat: opt(STRING), kind: enumOf('work', 'person', 'gap') }),
   map: record('map', {
     objects: listOf(OBJECT_VIEW),
     links: listOf(record(null, { from: STRING, to: STRING, kind: enumOf(...LINK_KINDS), lit: BOOL })),

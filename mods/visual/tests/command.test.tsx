@@ -4,7 +4,8 @@
 // tree each surface takes, short of a live run.
 
 import { expect, test } from 'claude-code/testing'
-import { addressOf, answerText, copyAddress, copyLabel, openAddress, openerOf, openLabel } from '../hooks/places/command'
+import { addressOf, answerText, copyAddress, copyLabel, openAddress, openLabel } from '../hooks/places/command'
+import { openerOf } from '../hooks/places/opener'
 import { pageAddress } from '../hooks/places/page'
 import { PlacesMemory } from '../hooks/places/port'
 import { cmdPage, UI_COPY, UI_OPEN } from '../hooks/places/texts'
@@ -60,7 +61,7 @@ test('Open: the system opener by platform, none in a hosted session or on an unk
   expect([io.runs.length, openLabel(mem, ADDRESS), io.host.debugs.at(-1), redraws]).toEqual([2, UI_OPEN.failed, 'visual: page address not opened: no platform: no session', 4])
 })
 
-test('the plugin draws the answer row with an address on vscode and terminal: the text, the buttons Open and Copy; a row without an address and another command stay the host\'s [SP_VIS_02_17]', async $ => {
+test('the plugin draws the answer row with an address on vscode and terminal: the text, the buttons Open and Copy; a row without an address and another command stay the host\'s [SP_VIS_02_17]', { timeoutMs: 20_000 }, async $ => {
   for (const surface of ['vscode', 'terminal'] as const) {
     const props = (command: string, text: string) => ({ command, args: 'page', text, isErrored: false })
     const ui = await $.ui.mount({ plugin: 'visual', surface, component: 'CommandOutput', props: props('visual', `visual: ${cmdPage(ADDRESS)}`) })

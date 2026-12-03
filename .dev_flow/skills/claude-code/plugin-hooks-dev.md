@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksDev
 domain: claude-code
 topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide]
 source: implementation
-updated: 2026-12-01
+updated: 2026-12-03
 kind: procedural
 promotion: candidate
 freshness:
@@ -55,6 +55,12 @@ freshness:
 
 <a id="p135"></a>
 135. **Термінальна проба під `screen` у теці робочого простору VS Code перехоплює зв'язок VS Code з Claude Code** (CLI 2.1.332, VS Code OSS із розширенням 2.1.332, живий прогін PL_SESS фази 11, 2026-11-30; `.dev_flow/cache/live-test/sess-live/out/c1`). Під рядком стану проби з'явилось `⚠ Code - OSS switched to another Claude Code session · /ide to switch back`: термінальний `claude`, запущений у підтеці відкритого робочого простору, сам під'єднався до IDE замість сесії, що вже з ним працювала. На роботу проби це не вплинуло. Для людини, що працює у VS Code, — побічна дія: після прогонів зв'язок IDE (відкритий файл, виділення, діагностика) варто повернути командою `/ide` у своїй сесії. Не перевірено: чи повертається зв'язок сам, коли проба завершилась.
+
+<a id="p141"></a>
+141. **Тести `claude plugin test` з деревами: хук тіла тесту — плагін `test`, рядок плагіна не змонтувати, перше монтування повільне** (2.1.334, 2026-12-03; task_20261203_125424_strip-page-waiting, `.dev_flow/cache/live-test/strip-probe/` (проби 1–3), `strip-l11/` (живий прогін L11)). (а) Хук `on('ui.render', …)` у тілі тесту належить плагіну `test`: кнопки його дерева натискаються `ui.press({ key, plugin: 'test' })`, без `plugin` `press` шукає кнопку плагіна під тестом. (б) `MountTarget.component` — лише `RenderComponent` хоста: іменований рядок плагіна (`{ plugin, component: '<name>' }`, [пункт 140](plugin-hooks-messaging.md#p140)) змонтувати не можна — тіло рядка виносять у чисту функцію і малюють у власній панелі тесту (`{ component: 'Pane', requestId: '<свій>' }`). (в) Перше `$.ui.mount` файла тестів під навантаженням (повний набір, load ≈ 4–9) займає 4–5,5 с і впирається в типову межу тесту 5 с: тестам монтування — `{ timeoutMs: 20_000 }`.
+
+<a id="p142"></a>
+142. **Смужка `AbovePrompt` з кнопками в терміналі** (CLI 2.1.334, GNU screen 80 колонок, 2026-12-03; task_20261203_125424_strip-page-waiting, `.dev_flow/cache/live-test/strip-probe/` (проби 1–3), `strip-l11/` (живий прогін L11)). Ряд `Box` з `Markdown` і `Button` хост малює одним рядком: кнопка — `[ мітка ]`, праворуч — `[-]` хоста; `e.props.bodyColumns` уже без п'яти колонок, де стоїть `[-]` (типи хоста). Посилання Markdown займає місце адреси ([пункт 131](plugin-hooks-ui.md#p131)), тож мод знімає його, коли не вміщується. Кнопки смужки натискаються мишею (SGR через `screen -X stuff`, [пункт 118](plugin-hooks-ui.md#p118)): `ui.press <plugin>/<key> in AbovePrompt from terminal`; `role="dismiss"` термінал малює звичайною кнопкою, `onPress` робить закриття сам; `$.ui.copy` у терміналі — OSC 52 (`path native, OSC 52 written; copied`). **VS Code 2.1.334** (знімок вікна після `/reload-plugins`, за кодом `webview/index.js`, `index.css`): смужку видно під заголовком хоста «From the visual plugin», `role="dismiss"` — звичайна кнопка; ряд `Box` там за замовчуванням `flexWrap: wrap`, блок `Markdown` із розміткою (`.root_…`) має `width:100%`, а `gap` — це й `rowGap` у рядок висоти, тож кнопки падали на окремий рядок після порожнього. Один рядок дають `flexWrap="nowrap"` і `columnGap` замість `gap` на ряді та `flexShrink={0}` на групі кнопок (`.box_…` має `min-width:0`, без цього стиснулася б і вона).
 
 ## Structural events
 

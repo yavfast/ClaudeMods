@@ -16,7 +16,7 @@ import { type OfferView, offerViews } from './offers'
 import { type RequestView, requestViews } from './requests'
 import {
   lastAttemptOf, MAP_VIEWS, runningStageOf, type AgentNode, type Attempt, type AttemptMetric, type Duration, type Mode, type Note,
-  type SessionState, type Stage, type Time,
+  type HostState, type SessionState, type Stage, type Time,
 } from './types'
 
 /** [SP_SESS_01_13] The tone the mod derives (the values of `Node.tone`). */
@@ -126,7 +126,12 @@ export type ObjectView = {
 
 /** [SP_SESS_01_13] ViewData. Offers and requests from PL_SESS phase 9; dialogs: phase 10. */
 export type ViewData = {
-  task: { title: string; goal: string | null; progress: number | null; elapsed: Duration; summary: string; source: 'keeper' | 'events' | 'planmode' | 'none'; state: TaskState }
+  task: {
+    title: string; goal: string | null; progress: number | null; elapsed: Duration; summary: string; source: 'keeper' | 'events' | 'planmode' | 'none'
+    state: TaskState
+    /** [SP_SESS_02_27] What the session waits for; only with `state = waiting`. */
+    waitingFor: WaitingFor | null
+  }
   stages: StageView[]
   current: StageView | null
   notes: NoteView[]
@@ -146,7 +151,8 @@ export type ViewData = {
     perMinute: { at: Time; tokens: number; tools: number }[]
     toolKinds: { name: string; count: number }[]
   }
-  activity: { line: string; summary: string; waiting: boolean; kind: 'work' | 'person' | 'gap' }
+  /** [SP_SESS_02_27] `chat`: the attention band's line while the host waits on the person in the chat. */
+  activity: { line: string; summary: string; waiting: boolean; chat: string | null; kind: 'work' | 'person' | 'gap' }
   map: {
     objects: ObjectView[]
     links: { from: string; to: string; kind: string; lit: boolean }[]
@@ -174,17 +180,50 @@ export function agentColor(node: AgentNode | undefined, theme: Theme = THEME): s
 }
 
 /** [SP_SESS_01_13] The state of the task as the header's mark says it. */
-export type TaskState = 'working' | 'waiting' | 'done' | 'idle'
+export type TaskState = 'working' | 'waiting' | 'turn' | 'done' | 'idle'
+
+/** [SP_SESS_01_13] [SP_SESS_02_27] What the session waits for: an open offer or dialog (`answer`), else the host's reason. */
+export const WAITING_FOR = ['answer', 'permission', 'input', 'dialog', 'goal', 'sandbox', 'worker'] as const
+export type WaitingFor = (typeof WAITING_FOR)[number]
+
+/** [SP_SESS_02_27] The host's `waitingFor` → the field's value; an unknown one is `input`. */
+const HOST_WAITING: Readonly<Record<string, WaitingFor>> = {
+  'permission prompt': 'permission', 'input needed': 'input', 'dialog open': 'dialog', 'goal proposal': 'goal', 'sandbox request': 'sandbox', 'worker request': 'worker',
+}
+
+/** [SP_SESS_02_27] The field's value of the host's reason. */
+export function hostWaitingFor(reason: string | null): WaitingFor {
+  return (reason !== null && Object.hasOwn(HOST_WAITING, reason) ? HOST_WAITING[reason] : undefined) ?? 'input'
+}
+
+/** [SP_SESS_02_27] What the rule of `task.state` reads. */
+export type StateInput = {
+  /** An offer or a dialog is open. */
+  open: boolean
+  /** The host's state by its last `session.state`; null without one since the load. */
+  host: HostState | null
+  /** The kind of the current interval of the measurement. */
+  kind: 'work' | 'person' | 'gap'
+  stages: readonly { status: Stage['status']; earlierPlan: boolean }[]
+  /** The main agent's finished turns. */
+  mainTurns: number
+}
 
 /**
- * [SP_SESS_01_13] `task.state`: waiting while an offer or a dialog is open; else working while the current interval is
- * work; else done when the current plan has stages and each is done or skipped; else idle.
+ * [SP_SESS_01_13] [SP_SESS_02_27] `task.state` by the first rule that holds: waiting — an open offer or dialog
+ * (`answer`), or the host waits (its reason); working — the host is busy, or without the host's state the current
+ * interval is work; done — the current plan has stages and each is done or skipped; turn — the main agent finished
+ * a turn and the host is idle (without its state: the current interval is the person's); else idle.
  */
-export function taskState(waiting: boolean, kind: 'work' | 'person' | 'gap', stages: readonly { status: Stage['status']; earlierPlan: boolean }[]): TaskState {
-  if (waiting) return 'waiting'
-  if (kind === 'work') return 'working'
-  const current = stages.filter(st => !st.earlierPlan)
-  return current.length > 0 && current.every(st => st.status === 'done' || st.status === 'skipped') ? 'done' : 'idle'
+export function taskState(input: StateInput): { state: TaskState; waitingFor: WaitingFor | null } {
+  const { open, host, kind } = input
+  if (open) return { state: 'waiting', waitingFor: 'answer' }
+  if (host?.status === 'waiting') return { state: 'waiting', waitingFor: hostWaitingFor(host.waitingFor) }
+  if (host?.status === 'busy' || (host === null && kind === 'work')) return { state: 'working', waitingFor: null }
+  const current = input.stages.filter(st => !st.earlierPlan)
+  if (current.length > 0 && current.every(st => st.status === 'done' || st.status === 'skipped')) return { state: 'done', waitingFor: null }
+  if (input.mainTurns >= 1 && (host?.status === 'idle' || (host === null && kind === 'person'))) return { state: 'turn', waitingFor: null }
+  return { state: 'idle', waitingFor: null }
 }
 
 /** The time of an attempt: by the keeper's marks once it ended, else from its start to now. */
@@ -207,7 +246,7 @@ function noteText(n: Note, mode: Mode): string {
  * [SP_SESS_01_13] [SP_SESS_02_03] [SP_SESS_02_14] ViewData of the state for a mode and a language at `now`.
  * `index` is the map index of the last read (null: no map, the folders «from events»).
  */
-export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time, theme: Theme = THEME): ViewData {
+export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time, theme: Theme = THEME, host: HostState | null = null): ViewData {
   const labels = LABELS[lang]
   const { view, measure } = s
   const open = new Set(view.openStages ?? [])
@@ -282,11 +321,16 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
   const subagents = measure.agents.filter(a => a.id !== MAIN)
   const lastInterval = measure.activity[measure.activity.length - 1]
   const kind = lastInterval?.kind ?? 'person'
-  const waiting = view.offers.some(o => o.status === 'open') || view.dialogs.some(d => d.status === 'open')
+  const asked = view.offers.some(o => o.status === 'open') || view.dialogs.some(d => d.status === 'open')
+  const mainTurns = measure.agents.find(a => a.id === MAIN)?.turns ?? 0
+  const state = taskState({ open: asked, host, kind, stages, mainTurns })
+  // [SP_SESS_02_27] The band's line of the host's wait in the chat: not while an offer or a dialog shows its own.
+  const chat = !asked && state.waitingFor !== null ? labels.line.chat(labels.waitingFor[state.waitingFor]) : null
   const activity = {
-    line: activityLine(s, mode, labels, waiting),
+    line: activityLine(s, mode, labels, asked, chat, state.state === 'turn'),
     summary: timeSummary(kind, lastInterval ? overlap(lastInterval.from, lastInterval.to, lastInterval.from, now) : 0, work, labels),
-    waiting,
+    waiting: state.state === 'waiting',
+    chat,
     kind,
   }
   const map = mapView(s, index, mode, now)
@@ -294,7 +338,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
   return {
     task: {
       title: view.task?.title ?? labels.noTask, goal: view.task?.goal ?? null, progress: progressOf(view.plan), elapsed,
-      summary: activity.summary, source: view.plan?.source ?? 'none', state: taskState(waiting, kind, stages),
+      summary: activity.summary, source: view.plan?.source ?? 'none', state: state.state, waitingFor: state.waitingFor,
     },
     stages,
     current,
@@ -354,10 +398,11 @@ function agentViews(list: readonly AgentNode[], now: Time, theme: Theme): AgentV
 }
 
 /**
- * [SP_SESS_02_03] «Рядок «зараз»»: who works (the main agent with the last note of the running stage, or «main is
- * working»), how many subagents run, whether someone waits for the person; nobody of these — «nobody is working».
+ * [SP_SESS_02_03] [SP_SESS_02_27] «Рядок «зараз»»: who works (the main agent with the last note of the running stage,
+ * or «main is working»), how many subagents run, whether someone waits for the person (an open offer or dialog, else
+ * the host's wait in the chat); nobody of these — «your turn» after a finished main turn, else «nobody is working».
  */
-function activityLine(s: SessionState, mode: Mode, labels: Labels, waiting: boolean): string {
+function activityLine(s: SessionState, mode: Mode, labels: Labels, waiting: boolean, chat: string | null, turn: boolean): string {
   const parts: string[] = []
   const main = s.measure.agents.find(a => a.id === MAIN)
   if (main?.status === 'running') {
@@ -368,7 +413,8 @@ function activityLine(s: SessionState, mode: Mode, labels: Labels, waiting: bool
   const subs = s.measure.agents.filter(a => a.id !== MAIN && a.status === 'running').length
   if (subs > 0) parts.push(labels.line.subagents(subs))
   if (waiting) parts.push(labels.line.waiting)
-  return parts.length > 0 ? parts.join(' · ') : labels.line.idle
+  else if (chat !== null) parts.push(chat)
+  return parts.length > 0 ? parts.join(' · ') : turn ? labels.line.turn : labels.line.idle
 }
 
 /** [SP_SESS_02_03] «Словесний підсумок часу»: the kind of the current interval with its length › the work since the task's start. */
@@ -413,10 +459,10 @@ export function focusMarks(s: SessionState, index: MapIndex | null, theme: Theme
  * [SP_SESS_02_12] What the session components of a snapshot draw from: ViewData for the mode and the language, its
  * labels and formatter, and the views the catalog does not carry (the map's structure and chosen view among them). `section` is set per section by RenderSection.
  */
-export function sessionDraw(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time, theme: Theme = THEME): SessionDraw {
+export function sessionDraw(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time, theme: Theme = THEME, host: HostState | null = null): SessionDraw {
   const labels = LABELS[lang]
   return {
-    data: viewData(s, index, mode, lang, now, theme), labels, format: formatter(labels), section: '', now, theme,
+    data: viewData(s, index, mode, lang, now, theme, host), labels, format: formatter(labels), section: '', now, theme,
     stageObjects: stageObjects(s, index), marks: focusMarks(s, index, theme),
     mapStructure: mapStructure(index), mapView: s.view.mapView ?? MAP_VIEWS[0],
     activity: s.measure.activity.map(i => ({ kind: i.kind, from: i.from, to: i.to })),

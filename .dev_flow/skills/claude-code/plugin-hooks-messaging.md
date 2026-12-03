@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksMessaging
 domain: claude-code
 topics: [session.send, session.receive, SendMessage, ListAgents, peer, cross-session, crossSessionInbound, sessions-registry, rename, rate-limit, prompt.submit]
 source: implementation
-updated: 2026-12-01
+updated: 2026-12-03
 kind: procedural
 promotion: candidate
 freshness:
@@ -50,6 +50,9 @@ freshness:
 
 <a id="p115"></a>
 115. **Хук `session.append` плагіна рівня користувача без матчера на рядку піра sec-default пропускає, і хост на кожну доставку кладе про це `task-notification` у розмову одержувача** (2.1.332, Entry 2). Модель коментує цей шум у своїй відповіді. Мод, що приймає листи, не вішає `session.append` без матчера. Окремо: сокет сесії приймає сирий рядок JSON (рецепт `socat` друкує debug при старті, «auth line optional here»); такий лист доходить до `session.receive` як `{ kind: 'peer' }` без конверта й без `from`. Сокет `0600` у теці `0700` — писати може лише той самий користувач.
+
+<a id="p140"></a>
+140. **Іменований рядок мода в чаті: `$.session.append` з `{ type: 'system', name: '<plugin>.<name>' }`** (CLI 2.1.334, термінал; VS Code 2.1.334 за кодом бандла; 2026-12-03; task_20261203_125424_strip-page-waiting, `.dev_flow/cache/live-test/strip-probe/` (проби 1–3), `strip-l11/` (живий прогін L11), проба 3 і L11). `name` — літерал `<plugin>.<name>`; рядок зберігається як `system`/`informational` з `pluginRow: { plugin, name, data }`, модель його не бачить. Термінал просить `ui.render` `{ plugin, component: '<name>' }` з `props { text, data? }` і `requestId` `row:<uuid>` і малює дерево мода (кнопки натискаються мишею); у пробі 3 рядок з'явився лише з наступним оновленням транскрипту, у L11 (рядок з `session.start` до першого запиту) — одразу. Відповідь `append` — `{ message, uuid }` або `{ deny }` (відмова плагіна вище): `deny` не кидає, тож його треба перевіряти. Розширення VS Code 2.1.334 `pluginRow` не обробляє (рядок `informational` пропускає) — там адреса йде рядком `$.ui.log` ([пункт 62](plugin-hooks-commands.md#p62)). Рядок, доданий з `session.start` у L11, ліг перед першим запитом, і наступний запит пройшов без `thinking_drop`; випадок посеред потокової відповіді ([пункт 86](plugin-hooks-context.md#p86)) для рядка `system` не перевірено.
 
 ## Structural events
 

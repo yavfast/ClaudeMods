@@ -1,10 +1,12 @@
 // [SP_VIS_02_17] [C_VIS_DEC_17] The row of a `/visual` answer that carries the page's address, drawn by the mod
 // in place of the host's row (`CommandOutput`): the answer's text and the buttons `Open` and `Copy`.
-// A row without an address stays the host's. Pure: register.tsx binds the hook and the port (rule STRUCT-02).
+// A row without an address stays the host's. [SP_SESS_02_28] The same row for the mod's own chat row `visual.page`,
+// the address of a start nobody asked for. Pure: register.tsx binds the hooks and the port (rule STRUCT-02).
 
 import type { BoxProps, ButtonProps, ElementConstructor, MarkdownProps, RenderElement, RenderSurface } from 'claude-code'
 import { addressIn } from './page'
 import type { PlacesIO, PlacesMemory } from './port'
+import { openUrl } from './opener'
 import { UI_COPY, UI_OPEN } from './texts'
 
 /** [SP_VIS_02_17] The elements the row takes from the surface's table. */
@@ -63,32 +65,48 @@ export async function copyAddress(io: PlacesIO, mem: PlacesMemory, address: stri
   io.invalidate()
 }
 
-/**
- * [SP_VIS_02_17] The system opener of a URL on the engine's platform, as one argv, or null where none runs (a hosted
- * session: the machine is not the person's; an unknown platform). Linux and WSL start it in the background through
- * `sh`, so the call returns at once and a missing opener is exit 127; the URL is only ever `$1`.
- */
-export function openerOf(platform: string, hosted: boolean, url: string): string[] | null {
-  if (hosted) return null
-  const viaShell = (openers: string[]): string[] =>
-    ['sh', '-c', `for o in ${openers.join(' ')}; do command -v "$o" >/dev/null 2>&1 && { ("$o" "$1" >/dev/null 2>&1 &); exit 0; }; done; exit 127`, 'sh', url]
-  switch (platform) {
-    case 'linux': return viaShell(['xdg-open'])
-    case 'wsl': return viaShell(['wslview', 'xdg-open'])
-    case 'macos': return ['open', url]
-    case 'windows': return ['rundll32', 'url.dll,FileProtocolHandler', url]
-    default: return null
-  }
-}
-
 /** [SP_VIS_02_17] `Open`: the address in the system's browser; a failure turns the label to `Open failed` and leaves a debug line (rule ERR-01). */
 export async function openAddress(io: PlacesIO, mem: PlacesMemory, address: string): Promise<void> {
-  const where = await io.platform().catch((err: unknown) => ({ failed: err instanceof Error ? err.message : String(err) }))
-  const argv = 'failed' in where ? null : openerOf(where.platform, where.hosted, address)
-  const done = argv !== null ? await io.run(argv)
-    : { ok: false as const, reason: 'failed' in where ? `no platform: ${where.failed}` : where.hosted ? 'a hosted session' : `no opener on ${where.platform}` }
+  const done = await openUrl(io, address)
   if (!done.ok) io.debug(`visual: page address not opened: ${done.reason}`)
   if (done.ok) mem.openFailed.delete(address)
   else mem.openFailed.add(address)
   io.invalidate()
+}
+
+/** [SP_SESS_02_28] The text of the address in the chat (the mod's row `visual.page`, the log line). */
+export function announceText(address: string): string {
+  return `Session page: ${address}`
+}
+
+/** [SP_SESS_02_28] The text of the mod's row as it draws it: the words and the address on a line of its own. */
+export function pageRowText(address: string): string {
+  return `Session page:\n${address}`
+}
+
+/**
+ * [SP_SESS_02_28] The address of the mod's row from its props: `data.address`, else the first address in its text;
+ * null — the host draws the row.
+ */
+export function rowAddress(props: { text?: unknown; data?: unknown }): string | null {
+  const data = props.data
+  const given = typeof data === 'object' && data !== null && typeof (data as { address?: unknown }).address === 'string'
+    ? addressIn((data as { address: string }).address)
+    : null
+  return given ?? (typeof props.text === 'string' ? addressIn(props.text) : null)
+}
+
+/**
+ * [SP_SESS_02_28] The mod's row `visual.page` (keys of commandBody): the words, the address, `Open` and `Copy` with
+ * the labels and the presses of a `/visual page` answer; null for a row without an address (the host draws it). A
+ * press that fails leaves a debug line (rule ERR-01).
+ */
+export function pageRowBody(kit: CommandKit, props: { text?: unknown; data?: unknown }, io: PlacesIO, mem: PlacesMemory): RenderElement | null {
+  const address = rowAddress(props)
+  if (address === null) return null
+  const fail = (what: string) => (err: unknown) => io.debug(`visual: page row ${what} failed: ${err instanceof Error ? err.message : String(err)}`)
+  return commandBody(kit, pageRowText(address), { open: openLabel(mem, address), copy: copyLabel(mem, address) }, {
+    open: () => void openAddress(io, mem, address).catch(fail('open')),
+    copy: surface => void copyAddress(io, mem, address, surface).catch(fail('copy')),
+  })
 }

@@ -3,9 +3,9 @@ import { OPEN_TIMEOUT_MS } from './constants'
 import { Programs } from './converters'
 import { exportPicture, type ExportContext } from './export'
 import { id8 } from './model'
-import { act, resumePage, visualCommand } from './places/actions'
+import { act, autoStartPage, openPageOutside, resumePage, visualCommand } from './places/actions'
 import { cardBody, type CardKit } from './places/card'
-import { addressOf, commandBody, copyAddress, copyLabel, openAddress, openLabel } from './places/command'
+import { addressOf, announceText, commandBody, copyAddress, copyLabel, openAddress, openLabel, pageRowBody } from './places/command'
 import { cardState, endTurn, settleShow } from './places/cards'
 import { paneState } from './places/gallery'
 import { refreshPage } from './places/page'
@@ -26,7 +26,10 @@ import type { DeliveryPort, NarratorPort, SessionIO } from './session/port'
 import { mapHintAnswer, markMapHinted, markReminded, remindAnswer } from './session/remind'
 import { requestRender } from './session/render'
 import { turnEnded, turnStarted } from './session/requests'
+import { announceWay, hostStateOf, setStripClosed, surfaceSign } from './session/start'
 import { SessionMemory } from './session/state'
+import { runningAddress, stripPresses, stripView } from './session/strip'
+import { stripBody } from './session/stripbody'
 import { internalText, runOp, SESSION_TOOL } from './session/tool'
 import { show } from './show'
 import { Chains, firstLine, type Folder, type HostIO, messageOf, openFolder, orMissing, readOrMissing } from './store'
@@ -192,6 +195,11 @@ function loadSession($: EngineInterface): void {
   narrate($)
 }
 
+/** [SP_SESS_02_27] [SP_SESS_DEC_32] At the module's load: a load in `idle` raises no `session.state`, the host's own record fills the gap. */
+function readHostState($: EngineInterface): void {
+  $.session.info().then(info => sess.loadHost(info.state, Date.now())).catch((err: unknown) => $.ui.log(`visual: session state not read: ${messageOf(err)}`, { to: 'debug' }))
+}
+
 /** [SP_VIS_02_14] The places' port bound to `$`; a redraw also queues the page's snapshot ([SP_VIS_02_15]). */
 function placesIO($: EngineInterface): PlacesIO {
   const io: PlacesIO = {
@@ -259,8 +267,49 @@ function placesIO($: EngineInterface): PlacesIO {
     io.onClients = count => pageClients(lifeNarrator ?? narratorPort($), sess, count)
     // [SP_SESS_02_18] The page's `sess.*` events; with the part off the places skip them.
     io.session = event => sessionEvent(sessionIO($), sess, event)
+    // [SP_SESS_02_28] The address of a start nobody asked for, in the chat.
+    io.announce = address => announceAddress($, address)
+    // [SP_SESS_02_15] `/visual strip`.
+    io.showStrip = () => stripClosed($, false)
   }
   return io
+}
+
+/**
+ * [SP_SESS_02_28] The page's address in the chat, unseen by the model: the mod's row `visual.page` where the surface is
+ * the terminal (it draws `Open` and `Copy`), else a log line. A row a plugin above refused (`deny`) is not shown.
+ * Never rejects.
+ */
+async function announceAddress($: EngineInterface, address: string): Promise<{ shown: true } | { shown: false; reason: string }> {
+  const text = announceText(address)
+  try {
+    if (announceWay(sess.surface) === 'row') {
+      const appended = await $.session.append({ message: { type: 'system', name: 'visual.page', content: [{ type: 'text', text }], data: { address } } })
+      if (appended.deny !== undefined) return { shown: false, reason: firstLine(appended.deny) || 'refused' }
+    } else {
+      $.ui.log(text)
+    }
+    return { shown: true }
+  } catch (err) {
+    return { shown: false, reason: firstLine(messageOf(err)) || 'the host refused' }
+  }
+}
+
+/** [SP_SESS_02_15] Closes the strip for the session or shows it again: a change on the session's chain, then a redraw. */
+async function stripClosed($: EngineInterface, closed: boolean): Promise<boolean> {
+  const ran = await sess.react(sessionIO($), setStripClosed(closed))
+  $.ui.invalidate('ui.render')
+  return ran
+}
+
+/** [SP_SESS_02_28] A sign of a surface: the part's own start of the page, once per session folder (session/start.ts). */
+function signSurface($: EngineInterface, surface: string | null | undefined): void {
+  const io = sessionIO($)
+  void surfaceSign(sess, surface, {
+    folder: () => io.folder(),
+    start: dir => autoStartPage(lifePlaces ?? placesIO($), mem, dir),
+    debug: text => $.ui.log(text, { to: 'debug' }),
+  })
 }
 
 /** [SP_VIS_02_18] The page's session check; a failure leaves one debug line (rule ERR-01). */
@@ -315,9 +364,24 @@ export const register: Register = (on, options) => {
       $.ui.log(`visual: tools or command not registered: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
     }
     checkPage($)
-    if (sessionOn) loadSession($)
+    if (sessionOn) {
+      loadSession($)
+      readHostState($)
+      // [SP_SESS_02_28] The terminal names its surface at the start; VS Code and the SDK name none (the strip's hook does).
+      signSurface($, e.surface)
+    }
     return next(e)
   })
+
+  // [SP_SESS_02_27] The host's session state: busy, waiting on the person (and why), idle. Module memory only; the
+  // snapshot and the strip are drawn again.
+  if (sessionOn) {
+    on('session.state', async ($, e, next) => {
+      sess.host = hostStateOf(e, Date.now())
+      sess.markDue()
+      return next(e)
+    })
+  }
 
   // [SP_VIS_02_18] [SP_SESS_02_06] `/clear` and `/resume` raise no `session.start`: the main agent's turn checks the session.
   on('turn.start', async ($, e, next) => {
@@ -539,12 +603,37 @@ export const register: Register = (on, options) => {
     )
   })
 
-  // [SP_SESS_02_15] The strip above the prompt: the line of the last render, the page's state a link to the page.
+  // [SP_SESS_02_15] The strip above the prompt: the line of the last render, the page's state a link to the page, and
+  // its buttons (open the page, copy its address while no tab is connected; close it for the session). The hook first
+  // gives the part the sign of a surface ([SP_SESS_02_28]), without waiting.
   if (sessionOn) {
     on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-      if (e.props.hasSurvey || sess.stripText === '') return next(e)
-      const { Box, Markdown } = $.ui.resolve(e)
-      return <Box><Markdown text={sess.stripText} /></Box>
+      signSurface($, e.surface)
+      const address = runningAddress(sessionIO($).page(), sess.dir)
+      const view = stripView({
+        hasSurvey: e.props.hasSurvey, strip: sess.strip, markdown: sess.stripText, closed: sess.state.view.stripClosed === true,
+        clients: sess.clients, address, marks: sess.stripMarks, lang: sess.layout.active?.page.lang ?? 'en',
+        bodyColumns: e.props.bodyColumns, surface: e.surface,
+      })
+      if (view === null) return next(e)
+      const { Box, Markdown, Button } = $.ui.resolve(e)
+      const io = placesIO($)
+      return stripBody({ Box, Markdown, Button }, view.markdown, view.buttons, stripPresses({
+        openPage: () => openPageOutside(io, mem),
+        copy: (text, surface) => io.copy(text, surface),
+        close: () => stripClosed($, true),
+        redraw: () => $.ui.invalidate('ui.render'),
+        debug: text => io.debug(text),
+      }, sess.stripMarks, address))
+    })
+  }
+
+  // [SP_SESS_02_28] The mod's row with the page's address (`visual.page`): the words, the address, `Open` and `Copy`, as
+  // the row of a `/visual page` answer.
+  if (sessionOn) {
+    on('ui.render', { plugin: 'visual', component: 'page' }, async ($, e, next) => {
+      const { Box, Markdown, Button } = $.ui.resolve(e)
+      return pageRowBody({ Box, Markdown, Button }, e.props as { text?: unknown; data?: unknown }, placesIO($), mem) ?? next(e)
     })
   }
 

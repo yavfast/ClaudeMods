@@ -173,10 +173,13 @@ export const CMD_PAGE_STOPPED = 'page stopped'
  * argument hint and usage while the part is on, and the answer with the part off ([SP_SESS_01_03]).
  */
 export const SESSION_LEVELS = ['presentation', 'choice', 'full'] as const
-export const COMMAND_HINT_SESSION = `[page | stop | level <${SESSION_LEVELS.join('|')}>]`
+export const COMMAND_HINT_SESSION = `[page | stop | strip | level <${SESSION_LEVELS.join('|')}>]`
 export const CMD_USAGE_SESSION = `usage: /visual ${COMMAND_HINT_SESSION}`
 export const CMD_SESSION_OFF = 'session view is off (/config → Session view)'
 export const CMD_LEVEL_FAILED = 'session level not changed (see the debug log)'
+/** [SP_SESS_02_15] `strip`: the strip closed for the session is back (also when it was not closed). */
+export const CMD_STRIP_SHOWN = 'strip shown'
+export const CMD_STRIP_FAILED = 'strip not shown (see the debug log)'
 
 /** [SP_SESS_02_23] `level <level>`: the session's level is set. */
 export function cmdLevel(level: string): string {

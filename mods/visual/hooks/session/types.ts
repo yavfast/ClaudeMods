@@ -168,12 +168,20 @@ export type ViewState = {
   mapView?: MapViewKind
   /** [SP_SESS_02_26] The stages of the current plan the person unfolded on the page; absent in older files — none. */
   openStages?: StageId[]
+  /** [SP_SESS_01_06] [SP_SESS_DEC_30] The person closed the strip for the rest of the session; absent in older files — false. */
+  stripClosed?: boolean
   keeper: KeeperLog
   budgetWarned: string[]
   sectionWarned: string[]
   nextRev: number
   nextSeq: number
 }
+
+/** [SP_SESS_01_08] [SP_SESS_02_27] The session's state as the host's `session.state` event last gave it (module memory only). */
+export type HostState = { status: 'busy' | 'waiting' | 'idle'; waitingFor: string | null; at: Time }
+
+/** [SP_SESS_01_08] [SP_SESS_01_16] The marks of the strip's buttons (module memory only). */
+export type StripMarks = { openFailed: boolean; copied: string | null }
 
 /** [SP_SESS_01_07] A node of the agent tree (PL_SESS phase 2). */
 export type AgentNode = {

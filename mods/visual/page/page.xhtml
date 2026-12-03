@@ -397,8 +397,14 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   var drafts = {};
   // [SP_SESS_DEC_22] True while the attention bar has something to show: an open offer or dialog, or a request this
   // tab sent from it that has not reached a final state (one not in the snapshot yet counts for SENT_GRACE_MS).
+  // [SP_SESS_02_27] Or the session waits for the person in the chat (`activity.chat`).
+  function chatLine() {
+    var a = snap.data.activity;
+    return a && typeof a.chat === 'string' && a.chat !== '' ? a.chat : null;
+  }
   function attention(box) {
     if ((snap.data.offers || []).some(function (o) { return o && o.open; })) return true;
+    if (chatLine() !== null) return true;
     var now = Date.now();
     return (box.svCids || []).some(function (cid) {
       var q = requestByCid(cid);
@@ -414,7 +420,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   function drawOffers(box, attn) {
     var open = (snap.data.offers || []).filter(function (o) { return o && o.open; });
     var can = atLeast('choice');
-    var key = JSON.stringify([snap.lang, open.map(function (o) {
+    var chat = attn ? chatLine() : null;
+    var key = JSON.stringify([snap.lang, chat, open.map(function (o) {
       return [o.id, o.rev, o.kind, (o.questions || []).map(function (q) {
         return [q.question, (q.options || []).map(function (x) { return [x.label, x.about || null, x.object || null]; })];
       })];
@@ -432,6 +439,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       open.forEach(function (o) { if (o.kind === 'dialog') live[o.id + ':' + o.rev] = true; });
       Object.keys(drafts).forEach(function (k) { if (!live[k]) delete drafts[k]; });
       if (open.length === 0 && !attn) box.appendChild(el('p', 'muted', L('noOffers')));
+      // [SP_SESS_02_27] The host's wait in the chat: one bold line, no buttons (none while an offer or a dialog is open).
+      if (open.length === 0 && chat !== null) box.appendChild(el('p', 'q', chat));
       open.forEach(function (o) {
         // [SP_SESS_02_22] A dialog is answered as a whole: an answer per question, then one request.
         if (o.kind === 'dialog') {
@@ -785,6 +794,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     if (!s || typeof s.seq !== 'number' || s.seq <= seq || !s.data || !Array.isArray(s.rows)) return;
     seq = s.seq;
     snap = s;
+    // [SP_SESS_02_27] The tab's title: a mark while the session waits for the person or it is their turn.
+    var task = snap.data.task || {};
+    var mark = task.state === 'waiting' ? '⚠ ' : task.state === 'turn' ? '● ' : '';
+    document.title = mark + (typeof task.title === 'string' && task.title !== '' ? task.title : 'Visualizations');
     renderChrome();
     renderRows();
     notifyScripts();

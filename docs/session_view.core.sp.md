@@ -3,7 +3,7 @@
 > **Code:** SP_SESS (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-11-30
-> **Updated:** 2026-12-02
+> **Updated:** 2026-12-03
 > **Umbrella:** [SP_SESS](./session_view.sp.md)
 > **Concept:** [ядро C_SESS](./session_view.core.concept.md)
 >
@@ -38,6 +38,7 @@
 | `mode` | `Mode` | так | `working` | режим сторінки ([DEC_11](./session_view.page.sp.md#SP_SESS_DEC_11)) |
 | `mapView` | `tree \| tiles \| graph` | ні | `tree` | подання карти, вибране людиною на сторінці ([02_24](./session_view.page.sp.md#SP_SESS_02_24)); файл без поля читається як `tree` |
 | `openStages` | `StageId[]` | ні | `[]` | етапи чинного плану, які людина розгорнула на сторінці ([02_26](./session_view.page.sp.md#SP_SESS_02_26)); файл без поля читається як порожній список |
+| `stripClosed` | bool | ні | `false` | людина закрила смужку до кінця сесії; `/visual strip` знімає ([02_15](./session_view.page.sp.md#SP_SESS_02_15), [DEC_30](./session_view.page.sp.md#SP_SESS_DEC_30)); файл без поля читається як `false` |
 | `keeper` | `{ lastCallAt: Time \| null, calls: int, lastRemindAt: Time \| null, mapHintAt?: Time \| null }` | так | нулі | облік ведучого для нагадувань; `mapHintAt` — мить підказки про відсутню карту проєкту ([02_25](./session_view.page.sp.md#SP_SESS_02_25)), необов'язкове |
 | `budgetWarned` | `string[]` | так | `[]` | секції, про перевищення бюджету яких уже попереджено ([02_12](./session_view.page.sp.md#SP_SESS_02_12)) |
 | `sectionWarned` | `string[]` | так | `[]` | недоступні секції чинного макета, про які вже попереджено ([02_07](./session_view.page.sp.md#SP_SESS_02_07)) |
@@ -155,6 +156,11 @@
 | `snapshotDue` | bool | знімок сторінки треба переписати |
 | `layout` | `{ active, rev: int, error: string \| null, stamp, watch: string[], polledAt: Time, budgetOver, budgetDrawn }` | чинний макет і його відлік `rev` ([04_03](./session_view.page.sp.md#SP_SESS_04_03)); `stamp` — часи зміни файлів робочої версії, `watch` — скрипти останнього прочитаного макета; `polledAt` — −∞ до першої звірки; `budgetOver` — секції понад бюджет з текстом попередження, `budgetDrawn` — секції, бюджет яких порахувало останнє малювання ([02_12](./session_view.page.sp.md#SP_SESS_02_12)) |
 | `strip`, `stripText` | string | останній рядок смужки і його Markdown з посиланням на сторінку цієї сесії ([02_15](./session_view.page.sp.md#SP_SESS_02_15)) |
+| `stripMarks` | `{ openFailed: bool, copied: string \| null }` | мітки кнопок смужки: невдале відкриття до наступного натискання, адреса, яку скопійовано ([01_16](./session_view.page.sp.md#SP_SESS_01_16)) |
+| `host` | `{ status: busy \| waiting \| idle, waitingFor: string \| null, at: Time } \| null` | стан сесії за останньою подією `session.state`, а на завантаженні — за записом хоста `$.session.info().state`; `null` без обох ([02_27](./session_view.page.sp.md#SP_SESS_02_27)) |
+| `surface` | string \| null | перша поверхня, яку побачила частина (`session.start` чи `AbovePrompt`) ([02_28](./session_view.page.sp.md#SP_SESS_02_28)) |
+| `autoStarted` | string \| null | тека сесії, для якої частина вже запускала сторінку сама; інша тека (зміна сесії) дозволяє новий старт ([02_28](./session_view.page.sp.md#SP_SESS_02_28)) |
+| `autoRunning` | bool | власний старт сторінки частиною вже йде в цьому екземплярі модуля; друга ознака поверхні тим часом нічого не запускає ([02_28](./session_view.page.sp.md#SP_SESS_02_28)) |
 | `lastRenderAt` | Time | мить останнього `render()`, −∞ до першого; наступний — не раніше за `lastRenderAt + SNAPSHOT_MIN_MS` |
 | `renderArmed`, `renderDueAt` | bool, Time | заплановано один таймер `render()` і його мить; позначку знімає сам `render()` на ланцюгу; таймер, що прострочив мить на `SNAPSHOT_MIN_MS`, плануємо знову |
 | `wake`, `pending`, `snap` | — | пробудження `render()` з `markDue`; останнє тіло знімка до запису; черга запису `page/session.json` ([SP_VIS_01_12](./visual.places.sp.md#SP_VIS_01_12)) |
@@ -587,3 +593,4 @@ on load(state):
 | 2026-12-01 | Рішення розробника після живого прогону фази 11: 02_02 — дія `return` додає `reason` нотаткою ведучого до нової спроби (презентація пояснює падіння прогресу); статус `active` |
 | 2026-12-02 | Фаза 14 PL_SESS: 01_06 — необов'язкові `mapView` і `keeper.mapHintAt`; 02_05 — підказка про карту тим самим каналом ([02_25](./session_view.page.sp.md#SP_SESS_02_25)) |
 | 2026-12-02 | Фаза 15 PL_SESS: 01_06 — необов'язкове `view.openStages` (розгорнуті етапи), спроба без поля `accepted`; 04_01, 05_01 — без позначки «прийнято» |
+| 2026-12-03 | Фаза 16 PL_SESS: 01_06 — необов'язкове `stripClosed` (закрита смужка); 01_08 — `stripMarks`, `host` (стан сесії хоста), `surface`, `autoStarted`, `autoRunning` ([02_27](./session_view.page.sp.md#SP_SESS_02_27), [02_28](./session_view.page.sp.md#SP_SESS_02_28)) |

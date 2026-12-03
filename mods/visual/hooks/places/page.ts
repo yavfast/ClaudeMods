@@ -25,7 +25,17 @@ export type PageRecord = {
   status: PageStatus
   reason: string | null
   startedAt: number | null
+  /** [SP_VIS_01_09] [SP_SESS_02_28] The person stopped the page in this session; absent in older records — false. */
+  stopped?: boolean
+  /** [SP_VIS_01_09] [SP_SESS_02_28] The address the mod already showed the person; absent in older records — null. */
+  announced?: string | null
 }
+
+/**
+ * [SP_SESS_02_28] Who asked for a start: `person` (`/visual page`, `open-page`, the strip's `strip-open`) shows the
+ * address itself; `auto` (the part's own start, the restore of a `wanted` page) has the mod show it in the chat.
+ */
+export type StartOrigin = 'person' | 'auto'
 
 /** A piece of the server's output (ProcessSpawnChunk of the host, structurally). */
 export type ServerChunk = { stream: 'stdout' | 'stderr'; text: string }
@@ -64,6 +74,8 @@ export type PageRun = {
   settle: () => void
   /** `/visual stop` or a session switch ended it: its loop's end changes nothing. */
   stopped: boolean
+  /** [SP_SESS_02_28] Nobody asked for it in person: its address goes to the chat once it runs. */
+  announce: boolean
 }
 
 /** [SP_VIS_01_12] A snapshot without its `seq`. */
@@ -103,6 +115,8 @@ export class PageMemory extends SnapshotQueue {
   starting: Promise<PageRun | { reason: string }> | null = null
   /** [SP_VIS_04_02] Why the last start ran no process (no session folder); the pane shows it while no run is there. */
   failed: string | null = null
+  /** [SP_SESS_02_28] A person asked for a start since the last one began: the start (or the run it joins) is theirs. */
+  personAsked = false
   readonly checked = new Set<string>()
 }
 
@@ -120,6 +134,9 @@ export function asPageRecord(value: unknown): PageRecord | null {
     && typeof wanted === 'boolean' && STATUSES.has(status as string)
     && (reason === null || (typeof reason === 'string' && reason.length <= REASON_MAX))
     && (startedAt === null || (typeof startedAt === 'number' && Number.isInteger(startedAt)))
+    // [SP_VIS_01_09] Optional: a record written before PL_SESS phase 16 has neither.
+    && (value.stopped === undefined || typeof value.stopped === 'boolean')
+    && (value.announced === undefined || value.announced === null || (typeof value.announced === 'string' && addressIn(value.announced) === value.announced))
   return ok ? (value as PageRecord) : null
 }
 
@@ -162,24 +179,43 @@ function live(run: PageRun | null): run is PageRun {
   return run !== null && !run.stopped && (run.record.status === 'starting' || run.record.status === 'running')
 }
 
+/** [SP_SESS_02_28] The reason of a start for a folder that is no longer the current session's. */
+export const ANOTHER_SESSION = 'another session'
+
 /**
  * [SP_VIS_04_02] Starts the server of the current session unless it is `starting` or `running` there; a
  * server of another session stops first (its `wanted` stays). `wanted` becomes true; the snapshot is
  * written before the process starts, so the server has something to serve at once. Resolves once the run
  * left `starting`: the run (running, or failed with its reason), or why there is none.
+ * [SP_SESS_02_28] A person's start clears `stopped` and shows the address itself; joining a start in progress, it
+ * takes the address from the chat as well. `dir`: the folder the caller read (rule CONC-01) — another current folder
+ * starts nothing (ANOTHER_SESSION).
  */
-export function startPage(io: PlacesIO, mem: PlacesMemory, onEvent: PageEvents): Promise<PageRun | { reason: string }> {
+export function startPage(io: PlacesIO, mem: PlacesMemory, onEvent: PageEvents, origin: StartOrigin = 'person', dir?: string): Promise<PageRun | { reason: string }> {
   const page = mem.page
-  if (page.starting) return page.starting
+  if (origin === 'person') {
+    // A start in progress that already made its run gets the mark on the run; else the run it makes reads it.
+    const made = page.run
+    if (page.starting && made !== null && !made.stopped && made.record.status === 'starting') made.announce = false
+    else page.personAsked = true
+  }
+  if (page.starting) {
+    // A person's start that joined the part's own start for a folder no longer current starts the current one.
+    if (origin !== 'person') return page.starting
+    return page.starting.then(r => ('reason' in r && r.reason === ANOTHER_SESSION ? startPage(io, mem, onEvent, 'person') : r))
+  }
   // Claimed before the first wait: a second press, `/visual page` or the session check joins this start.
-  const started: Promise<PageRun | { reason: string }> = startOnce(io, mem, onEvent).finally(() => {
-    if (page.starting === started) page.starting = null
+  const started: Promise<PageRun | { reason: string }> = startOnce(io, mem, onEvent, dir).finally(() => {
+    if (page.starting !== started) return
+    page.starting = null
+    // A start that made no run (no session folder) leaves no mark for the next one.
+    page.personAsked = false
   })
   page.starting = started
   return started
 }
 
-async function startOnce(caller: PlacesIO, mem: PlacesMemory, onEvent: PageEvents): Promise<PageRun | { reason: string }> {
+async function startOnce(caller: PlacesIO, mem: PlacesMemory, onEvent: PageEvents, dir?: string): Promise<PageRun | { reason: string }> {
   if (!caller.page) return { reason: 'this host runs no page server' }
   const io = caller.page.loop?.() ?? caller
   const host = io.page ?? caller.page
@@ -189,8 +225,12 @@ async function startOnce(caller: PlacesIO, mem: PlacesMemory, onEvent: PageEvent
   // [SP_VIS_04_02] No session folder: `failed` with its reason, no process (review of phase 9, P1).
   page.failed = 'reason' in folder ? folder.reason : null
   if ('reason' in folder) return { reason: folder.reason }
+  if (dir !== undefined && folder.dir !== dir) return { reason: ANOTHER_SESSION }
   const current = page.run
   if (live(current) && current.dir === folder.dir) {
+    // [SP_SESS_02_28] A person's start joins the run: its address is the person's, no line in the chat.
+    if (page.personAsked) current.announce = false
+    page.personAsked = false
     await current.ready
     return current
   }
@@ -200,10 +240,16 @@ async function startOnce(caller: PlacesIO, mem: PlacesMemory, onEvent: PageEvent
   const ready = new Promise<void>(resolve => {
     settle = resolve
   })
+  // [SP_SESS_02_28] A person's start clears `stopped`; the part's own start runs only with `stopped` false.
+  const person = page.personAsked
+  page.personAsked = false
   const run: PageRun = {
     dir: folder.dir,
-    record: { port: before?.port ?? 0, token: before?.token ?? tokenOf(host.random()), wanted: true, status: 'starting', reason: null, startedAt: null },
-    address: null, stream: null, ready, settle: () => settle(), stopped: false,
+    record: {
+      port: before?.port ?? 0, token: before?.token ?? tokenOf(host.random()), wanted: true, status: 'starting', reason: null, startedAt: null,
+      stopped: person ? false : before?.stopped ?? false, announced: before?.announced ?? null,
+    },
+    address: null, stream: null, ready, settle: () => settle(), stopped: false, announce: !person,
   }
   page.run = run
   try {
@@ -290,6 +336,10 @@ async function serverLine(io: PlacesIO, mem: PlacesMemory, ctx: ToolContext, run
     run.record = { ...run.record, port, status: 'running', reason: null, startedAt: io.now() }
     run.address = pageAddress(port, run.record.token)
     run.settle()
+    // The showing awaits the host: a stop meanwhile (`/visual stop`, a session switch) wrote its own record, kept.
+    const shown = await announced(io, run, run.address)
+    if (run.stopped) return
+    run.record = { ...run.record, announced: shown }
     await writeJson(ctx.io, pagePath(run.dir), run.record).catch((e: unknown) => io.debug(`visual: page.json not saved: ${message(e)}`))
     io.invalidate()
     return
@@ -319,6 +369,21 @@ async function serverLine(io: PlacesIO, mem: PlacesMemory, ctx: ToolContext, run
     return
   }
   io.debug(`visual: page server line ignored: ${firstLine(line, 80)}`)
+}
+
+/**
+ * [SP_SESS_02_28] The address the record keeps as shown, once a run reached `running`: a person's start shows it
+ * itself; a start nobody asked for has the part show it in the chat once per address (`PlacesIO.announce`; without
+ * the part, or when the showing failed, the record keeps what it had).
+ */
+async function announced(io: PlacesIO, run: PageRun, address: string): Promise<string | null> {
+  const before = run.record.announced ?? null
+  if (!run.announce) return address
+  if (before === address || !io.announce) return before
+  const shown = await io.announce(address).catch((e: unknown) => ({ shown: false as const, reason: message(e) }))
+  if (shown.shown) return address
+  io.debug(`visual: page address not shown in the chat: ${shown.reason}`)
+  return before
 }
 
 /** [SP_VIS_04_02] A run's new state: `page.json` written (its `wanted` kept), the waiters released, a redraw. */
@@ -373,10 +438,11 @@ export async function stopPage(io: PlacesIO, mem: PlacesMemory): Promise<void> {
   if (mem.page.run) await stopRun(io, mem, mem.page.run)
   if ('reason' in folder) return
   const before = await readJson(ctx.io, pagePath(folder.dir), asPageRecord)
-  if (before && !before.wanted && before.status === 'stopped') return
+  if (before && !before.wanted && before.status === 'stopped' && before.stopped === true) return
+  // [SP_VIS_01_09] [SP_SESS_02_28] `stopped`: the part starts no server of this session by itself until a person's start.
   const record: PageRecord = before
-    ? { ...before, wanted: false, status: 'stopped', reason: null }
-    : { port: 0, token: tokenOf(io.page?.random() ?? new Uint8Array(16)), wanted: false, status: 'stopped', reason: null, startedAt: null }
+    ? { ...before, wanted: false, status: 'stopped', reason: null, stopped: true }
+    : { port: 0, token: tokenOf(io.page?.random() ?? new Uint8Array(16)), wanted: false, status: 'stopped', reason: null, startedAt: null, stopped: true }
   await writeJson(ctx.io, pagePath(folder.dir), record)
 }
 

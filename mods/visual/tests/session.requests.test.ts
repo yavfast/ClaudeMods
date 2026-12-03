@@ -193,7 +193,7 @@ test('a page request is checked by its form, the level and its target before any
   expect(await visualCommand(places, pmem, 'level presentation')).toBe('session level presentation')
   await t.drain()
   expect(sess.state.view.level).toBe('presentation')
-  expect(await visualCommand(places, pmem, 'level all')).toBe('usage: /visual [page | stop | level <presentation|choice|full>]')
+  expect(await visualCommand(places, pmem, 'level all')).toBe('usage: /visual [page | stop | strip | level <presentation|choice|full>]')
   places.session = undefined
   expect(await visualCommand(places, pmem, 'level full')).toBe('session view is off (/config → Session view)')
   // The files hold what the memory holds.

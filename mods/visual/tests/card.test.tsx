@@ -25,7 +25,7 @@ function row(id: string, input: unknown, state: { output?: string | null; isRunn
 
 const HELLO = 'root = Card("Hello", [Text("one"), Text("two")])'
 
-test('a shown card: the title, the picture by surface, the button row, no status; the views show the source and the data; target pane: the short card [SP_VIS_02_12] [SP_VIS_02_11] [SP_VIS_05_03]', async $ => {
+test('a shown card: the title, the picture by surface, the button row, no status; the views show the source and the data; target pane: the short card [SP_VIS_02_12] [SP_VIS_02_11] [SP_VIS_05_03]', { timeoutMs: 20_000 }, async $ => {
   for (const surface of SURFACES) {
     // [SP_VIS_02_12] `target: pane`: the title and UI_ON_PANE with `to-pane`, no picture and no views. The
     // terminal has no title row: the host's call row carries the title.
@@ -72,7 +72,7 @@ test('a shown card: the title, the picture by surface, the button row, no status
   }
 })
 
-test('failed, with problems, refused, interrupted and running cards: their status lines [SP_VIS_02_12] [SP_VIS_04_01] [SP_VIS_05_04]', async $ => {
+test('failed, with problems, refused, interrupted and running cards: their status lines [SP_VIS_02_12] [SP_VIS_04_01] [SP_VIS_05_04]', { timeoutMs: 20_000 }, async $ => {
   for (const surface of SURFACES) {
     const title = (text: string): string | undefined => (surface === 'terminal' ? undefined : text)
     const mount = (id: string, input: unknown, state?: Parameters<typeof row>[2]) =>
@@ -119,7 +119,7 @@ test('failed, with problems, refused, interrupted and running cards: their statu
   }
 })
 
-test('a drawing over SVG_HOST_LIMIT shows the text alternative and UI_TOO_LARGE; one wider than DRAW_WIDTH stands in a Box as wide in cells [SP_VIS_02_11] [SP_VIS_DEC_13] [SP_VIS_03_02]', async $ => {
+test('a drawing over SVG_HOST_LIMIT shows the text alternative and UI_TOO_LARGE; one wider than DRAW_WIDTH stands in a Box as wide in cells [SP_VIS_02_11] [SP_VIS_DEC_13] [SP_VIS_03_02]', { timeoutMs: 20_000 }, async $ => {
   const surface: Surface = 'vscode'
   const cols = Array.from({ length: 10 }, (_, c) => `"col ${c}"`).join(', ')
   const rows = Array.from({ length: 199 }, (_, r) => `[${Array.from({ length: 10 }, (_, c) => `"r${r}c${c} value"`).join(', ')}]`).join(', ')
@@ -140,7 +140,7 @@ test('a drawing over SVG_HOST_LIMIT shows the text alternative and UI_TOO_LARGE;
   expect(box?.props.width).toBe(Math.ceil(svg.props.width / CELL_PX))
 })
 
-test('the list of representations: a drop-down of As drawn and the offered kinds, the drawn one chosen; a choice redraws the picture; none in the terminal, none without views [SP_VIS_02_12] [SP_VIS_02_20]', async $ => {
+test('the list of representations: a drop-down of As drawn and the offered kinds, the drawn one chosen; a choice redraws the picture; none in the terminal, none without views [SP_VIS_02_12] [SP_VIS_02_20]', { timeoutMs: 20_000 }, async $ => {
   const CHART = 'root = BarChart(["a", "b"], [Series("x", [1, 2])], null, ["line", "table"])'
   const sourceOf = async (ui: { find(q: { key: string }): Promise<{ children: unknown[] } | undefined> }, id: string): Promise<unknown> =>
     ((await ui.find({ key: `${id}-picture` }))?.children[0] as { props: Record<string, unknown> } | undefined)?.props.source

@@ -16,12 +16,12 @@ import { opItem, opNote, opPlan, opStage } from '../hooks/session/keeper'
 import { LABELS } from '../hooks/session/labels'
 import { checkLayout } from '../hooks/session/layout'
 import { buildIndex, emptyMap } from '../hooks/session/map'
-import { MAIN } from '../hooks/session/measure'
+import { MAIN, onTurnEnd, onTurnStart } from '../hooks/session/measure'
 import { opOffer } from '../hooks/session/offers'
 import { takeRequest } from '../hooks/session/requests'
 import { SessionMemory } from '../hooks/session/state'
-import { emptyState, type MapData, type SessionState } from '../hooks/session/types'
-import { sessionDraw, taskState, type StageView } from '../hooks/session/viewdata'
+import { emptyState, type HostState, type MapData, type SessionState } from '../hooks/session/types'
+import { sessionDraw, type StateInput, taskState, type StageView } from '../hooks/session/viewdata'
 
 const ROOT = '/work/proj'
 
@@ -241,11 +241,45 @@ const unfoldSigns = (svg: string): [number, number] => [svg.split('l5 3.5l-5 3.5
 test('the task state; the task header with its chapter bar; the stage list with the open stage, its folding and the modes [SP_SESS_05_05] [SP_SESS_01_13] [SP_SESS_01_14]', () => {
   // «01_13 стан завдання»: waiting over working, working over the plan, a finished current plan, else idle.
   const st = (status: StageView['status'], earlierPlan = false) => ({ status, earlierPlan })
+  const rule = (input: Partial<StateInput>) => taskState({ open: false, host: null, kind: 'person', stages: [], mainTurns: 0, ...input })
   expect([
-    taskState(true, 'work', [st('running')]), taskState(false, 'work', [st('done')]),
-    taskState(false, 'person', [st('done'), st('skipped'), st('planned', true)]), taskState(false, 'gap', [st('done'), st('planned')]),
-    taskState(false, 'person', []),
-  ]).toEqual(['waiting', 'working', 'done', 'idle', 'idle'])
+    rule({ open: true, kind: 'work', stages: [st('running')] }), rule({ kind: 'work', stages: [st('done')] }),
+    rule({ stages: [st('done'), st('skipped'), st('planned', true)] }), rule({ kind: 'gap', stages: [st('done'), st('planned')] }),
+    rule({}),
+  ].map(r => r.state)).toEqual(['waiting', 'working', 'done', 'idle', 'idle'])
+  // «02_27 очікування хоста»: the host's wait and its reason, an open dialog first, busy over the measurement, the
+  // main agent's finished turn with the host idle or (without its state) the person's interval, an unknown reason.
+  const host = (status: HostState['status'], waitingFor: string | null = null): HostState => ({ status, waitingFor, at: 0 })
+  expect([
+    rule({ host: host('waiting', 'permission prompt') }), rule({ open: true, host: host('waiting', 'permission prompt') }),
+    rule({ host: host('busy') }), rule({ host: host('idle'), mainTurns: 1, stages: [st('planned')] }), rule({ mainTurns: 1 }),
+    rule({ host: host('waiting', 'a reason of a later host') }),
+  ]).toEqual([
+    { state: 'waiting', waitingFor: 'permission' }, { state: 'waiting', waitingFor: 'answer' }, { state: 'working', waitingFor: null },
+    { state: 'turn', waitingFor: null }, { state: 'turn', waitingFor: null }, { state: 'waiting', waitingFor: 'input' },
+  ])
+  // The data and the header's mark: the band's line of the chat, «your turn» in the line «now»; «02_27 шапка й вкладка».
+  const asked = emptyState()
+  const turns = new SessionMemory()
+  onTurnStart(asked, turns, MAIN, 't1', 1_000)
+  onTurnEnd(asked, turns, MAIN, 't1', 9_000, 10_000)
+  const permission = sessionDraw(asked, null, 'working', 'uk', 20_000, THEME, host('waiting', 'permission prompt'))
+  expect([permission.data.task.state, permission.data.task.waitingFor, permission.data.activity.chat, permission.data.activity.waiting])
+    .toEqual(['waiting', 'permission', 'Сесія чекає на вас у чаті: дозвіл', true])
+  expect(permission.data.activity.line).toBe('Сесія чекає на вас у чаті: дозвіл')
+  const taskBody = bodies('root = Page([t])\nt = Section("task", TaskHeader())').get('task')!
+  const mark = (view: SessionDraw): string => {
+    const drawn = renderSection('task', taskBody, view, 1200)
+    if (drawn.kind !== 'svg') throw new Error(drawn.error)
+    return drawn.svg
+  }
+  expect(mark(permission)).toContain('чекає на вас: дозвіл')
+  expect(mark(permission)).toContain(THEME.tones.warn)
+  const turn = sessionDraw(asked, null, 'working', 'uk', 20_000, THEME, host('idle'))
+  expect([turn.data.task.state, turn.data.activity.chat, turn.data.activity.line]).toEqual(['turn', null, 'ваш хід'])
+  expect(mark(turn)).toContain('ваш хід')
+  const unknown = sessionDraw(asked, null, 'working', 'en', 20_000, THEME, null)
+  expect([unknown.data.task.state, unknown.data.activity.line]).toEqual(['turn', 'your turn'])
 
   // A plan of five stages: the first done with a note, the second done, the third returned and running with five items
   // (three closed) and five notes besides the reason of the return, the rest planned; one note on the plan itself.

@@ -45,6 +45,13 @@ export type PlacesIO = {
   onClients?(count: number): void
   /** [SP_SESS_02_18] An event `sess.*` of the page for the session view part; absent: the part is off (skipped). */
   session?(event: Record<string, unknown>): Promise<boolean>
+  /**
+   * [SP_SESS_02_28] Shows the page's address in the chat for a start nobody asked for (the mod's row in the terminal,
+   * a log line elsewhere); absent: the part is off. Never rejects.
+   */
+  announce?(address: string): Promise<{ shown: true } | { shown: false; reason: string }>
+  /** [SP_SESS_02_15] `/visual strip`: the strip closed for the session comes back; absent: the part is off. */
+  showStrip?(): Promise<boolean>
 }
 
 /** [SP_VIS_02_14] The input writes of one visualization: when the last one ran, and whether one is due. */

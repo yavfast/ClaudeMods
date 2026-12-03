@@ -67,7 +67,20 @@ function lines(x: number, y: number, list: readonly string[], size: number, fill
 // --- TaskHeader ---
 
 /** [SP_SESS_01_14] The tone of the state mark by `task.state`. */
-const TASK_TONE: Readonly<Record<TaskState, keyof Theme['tones']>> = { working: 'active', waiting: 'warn', done: 'done', idle: 'muted' }
+const TASK_TONE: Readonly<Record<TaskState, keyof Theme['tones'] | 'normal'>> = { working: 'active', waiting: 'warn', turn: 'normal', done: 'done', idle: 'muted' }
+
+/** [SP_SESS_01_14] The colour of the state mark: `normal` (`turn`) in the text's colour, the rest in their tone. */
+function stateColor(t: Theme, state: TaskState): string {
+  const tone = TASK_TONE[state]
+  return tone === 'normal' ? t.text : t.tones[tone]
+}
+
+/** [SP_SESS_01_14] [SP_SESS_02_27] The word of the state mark: `waiting` names what the session waits for. */
+export function stateWord(v: SessionDraw): string {
+  const task = v.data.task
+  const word = v.labels.task.state[task.state]
+  return task.state === 'waiting' && task.waitingFor !== null ? `${word}: ${v.labels.waitingFor[task.waitingFor]}` : word
+}
 
 /** [SP_SESS_01_14] The stages of the current plan: the header and the stage list count only them. */
 export function currentPlan(stages: readonly StageView[]): StageView[] {
@@ -127,8 +140,8 @@ const drawTaskHeader: Drawer = (node, width, ctx) => {
 
   // Line 1: the title, the state, the source of the plan; at the right the place in the plan and the percent.
   const h1 = lineHeight(TITLE)
-  const tone = t.tones[TASK_TONE[task.state]]
-  const word = v.labels.task.state[task.state]
+  const tone = stateColor(t, task.state)
+  const word = stateWord(v)
   const pillW = 8 + 6 + 5 + boldWidth(word, SMALL) + 9
   const mark = task.source === 'events' ? v.labels.controls.fromEvents : task.source === 'planmode' ? v.labels.controls.fromPlanMode : null
   const markW = mark === null ? 0 : textWidth(mark, SMALL) + GAP

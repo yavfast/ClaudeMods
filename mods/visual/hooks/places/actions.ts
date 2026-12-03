@@ -5,14 +5,15 @@
 
 import { INPUT_SAVE_MS, type ViewKind } from '../constants'
 import { id8, type View } from '../model'
-import { changeGallery, firstLine, messageOf, writeText } from '../store'
+import { changeGallery, firstLine, messageOf, readJson, writeText } from '../store'
 import { offeredReps, repPicture, setLast, withRepChoice, withSent, withValue, withView, writeRecord, type CardEntry } from './cards'
 import { choiceRequest, controlViews, cutValue, formRequest, pendingKey, type Place } from './forms'
 import { stepped, withSelected } from './gallery'
-import { checkPageSession, type PageEvents, type PageRun, startPage, stopPage } from './page'
+import { openUrl } from './opener'
+import { ANOTHER_SESSION, asPageRecord, checkPageSession, type PageEvents, type PageRun, pagePath, startPage, stopPage } from './page'
 import type { PlacesIO, PlacesMemory } from './port'
 import {
-  CMD_LEVEL_FAILED, CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_SESSION_OFF, CMD_USAGE, CMD_USAGE_SESSION, cmdLevel, cmdPage, cmdPageFailed, cmdPaneNotOpened,
+  CMD_LEVEL_FAILED, CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_SESSION_OFF, CMD_STRIP_FAILED, CMD_STRIP_SHOWN, CMD_USAGE, CMD_USAGE_SESSION, cmdLevel, cmdPage, cmdPageFailed, cmdPaneNotOpened,
   SESSION_LEVELS, UI_PENDING, UI_SENDING, UI_SENT, uiActionFailed, uiNotSent, uiSaved,
 } from './texts'
 
@@ -305,9 +306,40 @@ function pageEvents(mem: PlacesMemory): PageEvents {
   }
 }
 
-/** [SP_VIS_02_18] The page's session check (`session.start`, `turn.start`): see checkPageSession. */
+/** [SP_VIS_02_18] The page's session check (`session.start`, `turn.start`): see checkPageSession; its start is not the person's. */
 export async function resumePage(io: PlacesIO, mem: PlacesMemory): Promise<void> {
-  await checkPageSession(io, mem, () => startPage(io, mem, pageEvents(mem)))
+  await checkPageSession(io, mem, () => startPage(io, mem, pageEvents(mem), 'auto'))
+}
+
+/**
+ * [SP_SESS_02_28] The part's own start of the page of the session folder `dir`: none while the person stopped it
+ * (`stopped`) or it starts or runs, none once the current session is another (rule CONC-01: the caller read `dir`);
+ * the address goes to the chat once it runs. What it did, for the debug line of the caller.
+ */
+export async function autoStartPage(io: PlacesIO, mem: PlacesMemory, dir: string): Promise<'started' | 'stopped' | 'running' | 'failed' | 'no folder' | 'another session'> {
+  if (!io.page) return 'no folder'
+  const ctx = io.context()
+  const folder = await ctx.folder()
+  if ('reason' in folder) return 'no folder'
+  if (folder.dir !== dir) return 'another session'
+  const run = mem.page.run
+  if (run !== null && !run.stopped && run.dir === folder.dir && (run.record.status === 'starting' || run.record.status === 'running')) return 'running'
+  const record = await readJson(ctx.io, pagePath(folder.dir), asPageRecord)
+  if (record?.stopped === true) return 'stopped'
+  const started = await startPage(io, mem, pageEvents(mem), 'auto', dir)
+  if ('reason' in started) return started.reason === ANOTHER_SESSION ? 'another session' : 'failed'
+  return started.record.status !== 'running' ? 'failed' : 'started'
+}
+
+/**
+ * [SP_SESS_01_16] The strip's `strip-open`: the current session's page starts as `/visual page` does (a person's
+ * start) and its address opens in the system's browser. Never rejects.
+ */
+export async function openPageOutside(io: PlacesIO, mem: PlacesMemory): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const run = await openPage(io, mem, null, false)
+  if ('reason' in run) return { ok: false, reason: run.reason }
+  if (run.record.status !== 'running' || run.address === null) return { ok: false, reason: run.record.reason ?? run.record.status }
+  return openUrl(io, run.address)
 }
 
 /** [SP_VIS_02_17] `/visual [page | stop]` (and `level <level>` of the session view part, [SP_SESS_02_23]): the line the command answers. */
@@ -321,6 +353,11 @@ export async function visualCommand(io: PlacesIO, mem: PlacesMemory, args: strin
     const run = await openPage(io, mem, null, false)
     if ('reason' in run) return cmdPageFailed(run.reason)
     return run.record.status === 'running' && run.address !== null ? cmdPage(run.address) : cmdPageFailed(run.record.reason ?? run.record.status)
+  }
+  // [SP_SESS_02_15] The strip the person closed for the session comes back.
+  if (arg === 'strip') {
+    if (!io.showStrip) return CMD_SESSION_OFF
+    return (await io.showStrip()) ? CMD_STRIP_SHOWN : CMD_STRIP_FAILED
   }
   if (arg === 'stop') {
     // The server stops before any write; a `page.json` the file system refused leaves a debug line.

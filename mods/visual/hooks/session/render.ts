@@ -225,7 +225,7 @@ export async function opLayout(io: SessionIO, mem: SessionMemory, dir: string, a
   const memory = mem.layout
   const now = io.host.now()
   const mode = mem.state.view.mode
-  const plan = (layout: ActiveLayout) => textPlan(layout, sessionDraw(mem.state, mem.maps, mode, layout.page.lang, now), mode)
+  const plan = (layout: ActiveLayout) => textPlan(layout, sessionDraw(mem.state, mem.maps, mode, layout.page.lang, now, THEME, mem.host), mode)
   const lines = (head: string, extra: readonly string[], layout: ActiveLayout) => [head, ...extra.map(w => `warning: ${w}`), plan(layout)].join('\n')
   if (read === null || read.kind === 'missing') {
     const active = memory.active?.source === 'default' ? memory.active : activate(mem, null)
@@ -261,7 +261,7 @@ export async function opLayout(io: SessionIO, mem: SessionMemory, dir: string, a
   const over = new Map<string, string>()
   const counted = new Set<string>()
   for (const m of ['working', 'presentation'] as const satisfies readonly Mode[]) {
-    const drawn = drawPage(candidate, sessionDraw(mem.state, mem.maps, m, candidate.page.lang, now), m)
+    const drawn = drawPage(candidate, sessionDraw(mem.state, mem.maps, m, candidate.page.lang, now, THEME, mem.host), m)
     for (const section of drawn.budget.keys()) counted.add(section)
     for (const [section, warning] of budgetOver(drawn.budget)) if (!over.has(section)) over.set(section, warning)
   }
@@ -308,7 +308,7 @@ export async function render(io: SessionIO, mem: SessionMemory): Promise<void> {
   const layout = mem.layout.active!
   const s = mem.state
   const mode = s.view.mode
-  const draw = sessionDraw(s, mem.maps, mode, layout.page.lang, now, theme)
+  const draw = sessionDraw(s, mem.maps, mode, layout.page.lang, now, theme, mem.host)
   // The server of another session's folder is no page of this one.
   const status = page.dir === dir ? page.status : 'stopped'
   const strip = stripLine({ fields: layout.page.strip, data: draw.data, focus: newestHot(s, draw.data), page: pageState(status, mem.clients), lang: layout.page.lang })

@@ -183,6 +183,8 @@ export class FakePlaces implements PlacesIO {
   /** [SP_SESS_02_16] The session view part's members, as register.tsx binds them; absent: the part is off. */
   onClients?: (count: number) => void
   session?: (event: Record<string, unknown>) => Promise<boolean>
+  announce?: (address: string) => Promise<{ shown: true } | { shown: false; reason: string }>
+  showStrip?: () => Promise<boolean>
   invalidate() {
     this.onInvalidate?.()
   }

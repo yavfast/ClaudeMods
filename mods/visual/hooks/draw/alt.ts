@@ -12,7 +12,7 @@ import { chartOf, drawnValues, pieOf } from './charts'
 import { listOf, nodesOf, optText, textOf } from './nodes'
 import { svgSize } from './ready'
 import { mapTiles, mapTree, type MapTile } from './maprows'
-import { bandBlocks, currentPlan, headerCost, mapEmpty, mapKind, mapObjects, mapSummary, noteFeedNotes, objectMapFlow, planNotes, planPlace, stageResult } from './session'
+import { bandBlocks, currentPlan, headerCost, mapEmpty, mapKind, mapObjects, mapSummary, noteFeedNotes, objectMapFlow, planNotes, planPlace, stageResult, stateWord } from './session'
 import { ganttTable } from './views'
 
 /** [SP_VIS_02_10] The text alternative of a visualization: the agent's `alt` when it has one, else the tree's. */
@@ -122,7 +122,7 @@ function sessionAlternative(node: TreeNode, v: SessionDraw): string {
       const progress = place === null || d.task.progress === null ? '' : `${d.task.progress} %`
       const cost = a.time === false ? [] : headerCost(v).map(c => (c.label === '' ? c.value : `${c.label} ${c.value}`))
       return paragraphs([
-        `**${d.task.title || v.labels.noTask}** — ${v.labels.task.state[d.task.state]}`, d.task.goal ?? '',
+        `**${d.task.title || v.labels.noTask}** — ${stateWord(v)}`, d.task.goal ?? '',
         [place ?? '', progress, ...cost].filter(t => t !== '').join(' · '),
       ])
     }

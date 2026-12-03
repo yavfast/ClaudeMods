@@ -17,7 +17,9 @@ export type Labels = {
   /** The kind of the current interval in the time summary. */
   now: Readonly<Record<'work' | 'person' | 'gap', string>>
   /** [SP_SESS_01_14] The task header: the state mark by `task.state`, the place in the plan («етап 3 з 5», «виконано 2 з 5»). */
-  task: { state: Readonly<Record<'working' | 'waiting' | 'done' | 'idle', string>>; stageOf: (k: number, n: number) => string; doneOf: (k: number, n: number) => string }
+  task: { state: Readonly<Record<'working' | 'waiting' | 'turn' | 'done' | 'idle', string>>; stageOf: (k: number, n: number) => string; doneOf: (k: number, n: number) => string }
+  /** [SP_SESS_02_27] The word of what the session waits for (`task.waitingFor`). */
+  waitingFor: Readonly<Record<'answer' | 'permission' | 'input' | 'dialog' | 'goal' | 'sandbox' | 'worker', string>>
   /** [SP_SESS_01_14] The stage list: its caption, the closed items of a stage («3 з 5»), the notes above the shown ones («ще 4 раніше»), the hints of the unfold action ([SP_SESS_02_26]). */
   list: { plan: string; itemsOf: (k: number, m: number) => string; earlier: (n: number) => string; unfold: string; fold: string }
   /** The sum of work in the time summary: «робота 41 хв». */
@@ -35,7 +37,8 @@ export type Labels = {
   /** «ще 3». */
   more: (n: number) => string
   /** The activity line ([SP_SESS_02_03] «Рядок «зараз»»). */
-  line: { main: string; mainWorks: string; subagents: (n: number) => string; waiting: string; idle: string; noteAge: (age: string) => string }
+  /** [SP_SESS_02_27] `turn`: nobody works after a finished main turn; `chat`: the band's line of the host's wait in the chat. */
+  line: { main: string; mainWorks: string; subagents: (n: number) => string; waiting: string; idle: string; turn: string; chat: (word: string) => string; noteAge: (age: string) => string }
   /** The author mark of a note in the working mode. */
   by: Readonly<Record<'keeper' | 'narrator', string>>
   /** The main agent in the agent tree. */
@@ -107,9 +110,10 @@ const EN: Labels = {
   agent: { running: 'running', waiting: 'waiting', done: 'done', failed: 'failed', stopped: 'stopped' },
   now: { work: 'working', person: 'waiting for you', gap: 'pause' },
   task: {
-    state: { working: 'working', waiting: 'waiting for you', done: 'done', idle: 'paused' },
+    state: { working: 'working', waiting: 'waiting for you', turn: 'your turn', done: 'done', idle: 'paused' },
     stageOf: (k, n) => `stage ${k} of ${n}`, doneOf: (k, n) => `done ${k} of ${n}`,
   },
+  waitingFor: { answer: 'answer', permission: 'permission', input: 'input', dialog: 'dialog', goal: 'goal', sandbox: 'sandbox', worker: 'worker request' },
   list: { plan: 'Plan', itemsOf: (k, m) => `${k} of ${m}`, earlier: n => `${n} earlier`, unfold: 'show the whole stage', fold: 'fold the stage' },
   workSum: 'work',
   chrome: {
@@ -136,7 +140,7 @@ const EN: Labels = {
   },
   attempt: n => `attempt ${n}`,
   more: n => `${n} more`,
-  line: { main: 'main', mainWorks: 'main is working', subagents: n => `subagents running: ${n}`, waiting: 'waiting for your answer', idle: 'nobody is working', noteAge: age => `last note ${age} ago` },
+  line: { main: 'main', mainWorks: 'main is working', subagents: n => `subagents running: ${n}`, waiting: 'waiting for your answer', idle: 'nobody is working', turn: 'your turn', chat: word => `The session waits for you in the chat: ${word}`, noteAge: age => `last note ${age} ago` },
   by: { keeper: 'agent', narrator: 'narrator' },
   mainAgent: 'main',
   noTask: 'no task yet',
@@ -163,9 +167,10 @@ const UK: Labels = {
   agent: { running: 'працює', waiting: 'чекає', done: 'завершив', failed: 'збій', stopped: 'зупинено' },
   now: { work: 'працює', person: 'чекає на вас', gap: 'перерва' },
   task: {
-    state: { working: 'працює', waiting: 'чекає на вас', done: 'завершено', idle: 'пауза' },
+    state: { working: 'працює', waiting: 'чекає на вас', turn: 'ваш хід', done: 'завершено', idle: 'пауза' },
     stageOf: (k, n) => `етап ${k} з ${n}`, doneOf: (k, n) => `виконано ${k} з ${n}`,
   },
+  waitingFor: { answer: 'відповідь', permission: 'дозвіл', input: 'введення', dialog: 'діалог', goal: 'ціль', sandbox: 'пісочниця', worker: 'запит воркера' },
   list: { plan: 'План', itemsOf: (k, m) => `${k} з ${m}`, earlier: n => `ще ${n} раніше`, unfold: 'показати етап повністю', fold: 'згорнути етап' },
   workSum: 'робота',
   chrome: {
@@ -192,7 +197,7 @@ const UK: Labels = {
   },
   attempt: n => `спроба ${n}`,
   more: n => `ще ${n}`,
-  line: { main: 'головний', mainWorks: 'головний працює', subagents: n => `субагентів працює: ${n}`, waiting: 'чекає на вашу відповідь', idle: 'ніхто не працює', noteAge: age => `остання нотатка ${age} тому` },
+  line: { main: 'головний', mainWorks: 'головний працює', subagents: n => `субагентів працює: ${n}`, waiting: 'чекає на вашу відповідь', idle: 'ніхто не працює', turn: 'ваш хід', chat: word => `Сесія чекає на вас у чаті: ${word}`, noteAge: age => `остання нотатка ${age} тому` },
   by: { keeper: 'агент', narrator: 'оповідач' },
   mainAgent: 'головний',
   noTask: 'завдання ще не названо',

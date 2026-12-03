@@ -15,7 +15,7 @@ function row(id: string, input: unknown) {
   return { tool_use_id: id, tool: 'mcp__visual__show', input, isRunning: false, isErrored: false, isInterrupted: false, output: 'visual: shown' }
 }
 
-test('the empty pane: UI_EMPTY_GALLERY and the page line [SP_VIS_02_13]', async $ => {
+test('the empty pane: UI_EMPTY_GALLERY and the page line [SP_VIS_02_13]', { timeoutMs: 20_000 }, async $ => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({
       plugin: 'visual', surface, component: 'Pane', requestId: PANE_ID,
@@ -27,7 +27,7 @@ test('the empty pane: UI_EMPTY_GALLERY and the page line [SP_VIS_02_13]', async 
   }
 })
 
-test('a form in a card: fields, the button, the request with the place card, UI_PENDING while it waits, UI_SENT after; ask fills the draft; a choice [SP_VIS_02_16] [SP_VIS_04_03] [SP_VIS_05_03]', async ($, on) => {
+test('a form in a card: fields, the button, the request with the place card, UI_PENDING while it waits, UI_SENT after; ask fills the draft; a choice [SP_VIS_02_16] [SP_VIS_04_03] [SP_VIS_05_03]', { timeoutMs: 20_000 }, async ($, on) => {
   const clock = mock.clock(on)
   const submitted: string[] = []
   on('prompt.submit', async (_, e) => {

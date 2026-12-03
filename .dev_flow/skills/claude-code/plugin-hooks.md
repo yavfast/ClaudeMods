@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-12-01
+updated: 2026-12-03
 kind: procedural
 promotion: established
 freshness:
@@ -201,6 +201,11 @@ freshness:
 | 135 | Термінальна проба в теці робочого простору VS Code перехоплює зв'язок VS Code з Claude Code (`/ide` повертає) | [plugin-hooks-dev.md#p135](plugin-hooks-dev.md#p135) |
 | 136 | Вказівку моделі в описі інструмента — окремим рядком: у кінці довгого першого рядка частина сесій її пропускає | [plugin-hooks-api.md#p136](plugin-hooks-api.md#p136) |
 | 137 | VS Code: однорядкова відповідь команди мода — роздільник без Markdown і посилань (обрізано `…`); з `\n` — Markdown з автопосиланнями; 2.1.333 просить `CommandOutput` мода (Button, `$.ui.copy`; `Link` — простим текстом) | [plugin-hooks-ui.md#p137](plugin-hooks-ui.md#p137) |
+| 138 | Мод не може запустити власну команду: `$.command.run` своєї ж — `skipped: re-entry`, заглушка хоста в розмові як команда людини | [plugin-hooks-commands.md#p138](plugin-hooks-commands.md#p138) |
+| 139 | `session.state`: `busy`/`waiting` (`waitingFor`)/`idle`, лише на зміну; на завантаженні в `idle` — `$.session.info().state` | [plugin-hooks-commands.md#p139](plugin-hooks-commands.md#p139) |
+| 140 | Іменований рядок мода в чаті (`$.session.append`, `system`, `<plugin>.<name>`): малює термінал, не VS Code; `deny` не кидає | [plugin-hooks-messaging.md#p140](plugin-hooks-messaging.md#p140) |
+| 141 | Тести з деревами: хук тіла тесту — плагін `test`; рядок плагіна не змонтувати; перше монтування 4–5,5 с під навантаженням | [plugin-hooks-dev.md#p141](plugin-hooks-dev.md#p141) |
+| 142 | Смужка `AbovePrompt` з кнопками в терміналі: один рядок, `bodyColumns` без `[-]`, натискання мишею, `dismiss` звичайною кнопкою | [plugin-hooks-dev.md#p142](plugin-hooks-dev.md#p142) |
 
 ## References
 
