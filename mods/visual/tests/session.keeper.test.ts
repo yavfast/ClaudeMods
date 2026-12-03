@@ -6,7 +6,7 @@ import { expect, test } from 'claude-code/testing'
 import type { SessionIO } from '../hooks/session/port'
 import { SessionMemory } from '../hooks/session/state'
 import { runOp } from '../hooks/session/tool'
-import type { Stage, ViewState } from '../hooks/session/types'
+import type { MeasureState, Stage, ViewState } from '../hooks/session/types'
 import { openFolder } from '../hooks/store'
 import { DIR, FakeHost, HOME, NO_PAGE } from './fakehost'
 
@@ -51,7 +51,7 @@ test('plan: a new plan, a repeat, a replacement that keeps the running stage and
   const bBefore = k.stage('b')
   k.host.clock += 1_000
   const replaced = await k.call({ op: 'plan', title: 'Ship the parser', stages: [{ id: 'b', title: 'Write it' }, { id: 'c', title: 'Test' }, { id: 'd', title: 'Docs' }] })
-  expect(replaced.text).toBe('session_view: plan ok — plan rev 5: 3 stages (2 kept from the earlier plan)')
+  expect(replaced.text).toBe('session_view: plan ok — plan rev 5: 3 stages (2 kept from the earlier plan with their status: b running, c planned)')
   const plan = k.view().plan!
   expect(plan.stages.map(s => [s.id, s.n, s.status, s.earlierPlan])).toEqual([['b', 1, 'running', false], ['c', 2, 'planned', false], ['d', 3, 'planned', false], ['a', 4, 'done', true]])
   expect(k.stage('b').attempts).toEqual(bBefore.attempts)
@@ -70,8 +70,65 @@ test('plan: a new plan, a repeat, a replacement that keeps the running stage and
   // An earlier plan's stage named again comes back into the current plan with its attempts.
   await k.call({ op: 'stage', stage: 'b', action: 'done' })
   const back = await k.call({ op: 'plan', title: 'Ship the parser', stages: [{ id: 'a', title: 'Read' }, { id: 'c', title: 'Test' }] })
-  expect(back.text).toBe('session_view: plan ok — plan rev 7: 2 stages (2 kept from the earlier plan)')
+  expect(back.text).toBe('session_view: plan ok — plan rev 7: 2 stages (2 kept from the earlier plan with their status: a done, c planned)')
   expect(k.view().plan!.stages.map(s => [s.id, s.status, s.earlierPlan, s.attempts.length])).toEqual([['a', 'done', false, 1], ['c', 'planned', false, 0], ['b', 'done', true, 1]])
+})
+
+test('plan: a new task with new: true starts every stage anew and leaves the earlier task behind, over a keeper\'s or the narrator\'s plan; a new title without it warns [SP_SESS_05_01] [SP_SESS_02_02] [SP_SESS_DEC_33]', async () => {
+  // Keep: the regression of the 4sharedFlutter session of 2026-12-03 (C_SESS_DEC_27): a new task's plan came with
+  // the earlier task's stages done.
+  const k = keeper()
+  await k.call(PLAN)
+  await k.call({ op: 'stage', stage: 'a', action: 'start', note: 'Reading.' })
+  k.host.clock += 5_000
+  await k.call({ op: 'stage', stage: 'a', action: 'done', then: 'b' })
+  await k.call({ op: 'item', text: 'Write the lexer' })
+  // The person opened a on the page (the page event `sess.stageopen`); an object was read in a and in b.
+  const st = k.mem.state
+  st.view.openStages = ['a']
+  st.measure.focus.lexer = { reads: 2, changes: 0, creates: 0, named: 0, lastAt: k.host.clock, lastAgent: 'main', lastStage: 'b', agents: ['main'], stages: ['a', 'b'] }
+  st.measure.recent.push({ at: k.host.clock, agent: 'main', objectId: 'lexer', path: 'src/lexer.ts', kind: 'read', stageId: 'b' })
+
+  // A new title without new: true keeps the statuses, names them, and warns.
+  const renamed = await k.call({ op: 'plan', title: 'Fix the review findings', stages: [{ id: 'a', title: 'Read' }, { id: 'b', title: 'Write' }, { id: 'e', title: 'Check' }] })
+  expect(renamed.text).toBe('session_view: plan ok — plan rev 5: 3 stages (2 kept from the earlier plan with their status: a done, b running)\nwarning: the task\'s title changed, but 2 stages kept their status; if a new task started, call plan again with new: true')
+
+  // new: true without b, which runs: no PLAN_DROPS_RUNNING; a and c planned with no attempts, no earlier plan's stage.
+  k.host.clock += 60_000
+  const fresh = await k.call({ op: 'plan', title: 'Fix the review findings', stages: [{ id: 'a', title: 'Read' }, { id: 'c', title: 'Test' }], new: true })
+  expect(fresh).toEqual({ text: "session_view: plan ok — plan rev 6: new task, 2 stages planned; the earlier task's stages and notes left the page", refused: false })
+  const view = k.view()
+  expect(view.plan!.stages.map(s => [s.id, s.status, s.attempts.length, s.earlierPlan, s.items.length])).toEqual([['a', 'planned', 0, false, 0], ['c', 'planned', 0, false, 0]])
+  expect([view.notes, view.openStages]).toEqual([[], []])
+  expect(view.task).toEqual({ title: 'Fix the review findings', goal: null, by: 'keeper', startedAt: k.host.clock })
+  // The earlier task's stages own no metrics and no focus: a new attempt 1 of a starts from zero.
+  const measure = JSON.parse(k.host.files.get(`${DIR}/sess/measure.json`)!) as MeasureState
+  expect(Object.keys(measure.stages).filter(id => id !== '')).toEqual([])
+  expect([measure.focus.lexer!.stages, measure.focus.lexer!.lastStage, measure.focus.lexer!.reads, measure.recent.map(r => r.stageId)]).toEqual([[], null, 2, [null]])
+
+  // The new task's stages run from planned, as the keeper of that session tried.
+  expect((await k.call({ op: 'stage', stage: 'a', action: 'start' })).refused).toBe(false)
+  // A repeat with new: true starts the plan again rather than answering unchanged.
+  expect((await k.call({ op: 'plan', title: 'Fix the review findings', stages: [{ id: 'a', title: 'Read' }], new: true })).text).toBe("session_view: plan ok — plan rev 8: new task, 1 stage planned; the earlier task's stages and notes left the page")
+  // new is a boolean.
+  expect((await k.call({ op: 'plan', title: 'T', stages: [{ id: 'a', title: 'Read' }], new: 'yes' })).text).toBe('session_view: plan refused — BAD_INPUT: new is not true or false\nhint: new: true or false')
+
+  // Over the narrator's plan: its notes go and the task's time starts again.
+  const n = keeper()
+  await n.call({ op: 'plan', title: 'Load the state', stages: [{ id: 'z', title: 'Z' }] })
+  n.mem.state.view.plan = { rev: 1, source: 'events', stages: [{ id: 'e1', n: 1, title: 'Look around', goal: null, status: 'done', attempts: [], rev: 1, earlierPlan: false, items: [], by: 'narrator' }], replacedAt: null }
+  n.mem.state.view.task = { title: 'From events', goal: null, by: 'narrator', startedAt: 0 }
+  n.mem.state.view.notes = [{ id: 'n1', stageId: 'e1', attempt: null, text: 'The agent read the parser.', by: 'narrator', at: 0, retold: null, retoldAt: null }]
+  n.host.clock += 1_000
+  expect((await n.call({ op: 'plan', title: 'Next task', stages: [{ id: 'a', title: 'Read' }], new: true })).text).toBe("session_view: plan ok — plan rev 2: new task, 1 stage planned; the earlier task's stages and notes left the page")
+  expect([n.view().notes, n.view().task!.startedAt]).toEqual([[], n.host.clock])
+
+  // Over notes taken without a plan (the keeper's note on the plan is accepted with none): they go too.
+  const q = keeper()
+  expect((await q.call({ op: 'note', text: 'Fixed the parser.' })).refused).toBe(false)
+  q.host.clock += 1_000
+  expect((await q.call({ op: 'plan', title: 'Next task', stages: [{ id: 'a', title: 'Read' }], new: true })).text).toBe("session_view: plan ok — plan rev 1: new task, 1 stage planned; the earlier task's stages and notes left the page")
+  expect([q.view().notes, q.view().task!.startedAt]).toEqual([[], q.host.clock])
 })
 
 test('stage: start while another runs, done with then, a then that cannot start, a return with and without a reason; progress drops on a return, its reason is a note [SP_SESS_05_01] [SP_SESS_04_01] [SP_SESS_02_02]', async () => {

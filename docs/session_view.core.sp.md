@@ -16,7 +16,7 @@
 - [03. Validation Rules](#03-validation-rules) — вхід ведучого
 - [04. State Transitions](#04-state-transitions) — етап, вузол агента
 - [05. Verification](#05-verification) — функціональні перевірки ядра
-- [Design Decisions](#design-decisions) — DEC_04–DEC_07, DEC_19
+- [Design Decisions](#design-decisions) — DEC_04–DEC_07, DEC_19, DEC_33
 - [Changelog](#changelog)
 
 ## 01. Data Structures
@@ -204,7 +204,7 @@ MCP-інструмент мода `visual`, зареєстрований лиш�
 
 | `op` | Поля | Контракт |
 |------|------|----------|
-| `plan` | `title`, `goal?`, `stages: { id, title, goal? }[]` | [02_02](#SP_SESS_02_02) |
+| `plan` | `title`, `goal?`, `stages: { id, title, goal? }[]`, `new?: bool` | [02_02](#SP_SESS_02_02) |
 | `stage` | `stage: StageRef`, `action: start \| done \| skip \| fail \| return`, `note?`, `reason?`, `then?: StageRef` | [02_02](#SP_SESS_02_02) |
 | `item` | `text`, `stage?` — або `close: string`, `stage?` | [02_02](#SP_SESS_02_02) |
 | `note` | `text`, `stage?: StageRef \| null` | [02_02](#SP_SESS_02_02) |
@@ -221,7 +221,7 @@ MCP-інструмент мода `visual`, зареєстрований лиш�
 > Keep the session view: the plan of the task with stages and their status, work items and short progress notes, shown on the session page and in the strip above the prompt. The mod measures agents, time, tokens and tool calls itself; you publish what only you know.
 > Call it at boundaries, not after every step: declare the plan at the start, change a stage's status when it starts or ends, add a note on a decision, a result or an obstacle. One or two plain sentences a person outside the task understands; no paths or ids unless the audience needs them.
 > op (one per call):
-> - plan {title, goal?, stages:[{id, title, goal?}]} — declare or replace the plan; stage ids are short slugs you reuse.
+> - plan {title, goal?, stages:[{id, title, goal?}], new?} — declare or replace the plan; stage ids are short slugs you reuse, and a stage keeps its status in a replaced plan. new: true starts a new task: every stage starts as planned, and the earlier task's stages and notes leave the page.
 > - stage {stage, action: start|done|skip|fail|return, note?, reason?, then?} — one stage runs at a time; `then` starts the next stage in the same call; `return` reopens a finished stage as a new attempt with a reason when its work must be redone (a review failed) — do not replace the plan for that.
 > - item {text, stage?} or {close, stage?} — a work item of the running stage.
 > - note {text, stage?} — a progress note.
@@ -241,29 +241,36 @@ MCP-інструмент мода `visual`, зареєстрований лиш�
 
 ```
 plan(input):
-  перевірити: title, goal?, 1 ≤ |stages| ≤ MAX_STAGES, id за формою й унікальні, title кожного
+  перевірити: title, goal?, new?, 1 ≤ |stages| ≤ MAX_STAGES, id за формою й унікальні, title кожного
   keeperPlan ← plan і plan.source = keeper
-  running ← етап чинного плану зі status = running
-  якщо keeperPlan і running і running.id ∉ input.stages.id → відмова PLAN_DROPS_RUNNING
-  якщо keeperPlan і task, goal і перелік (id, title, goal) не змінились → unchanged
+  fresh ← input.new = true і (plan або notes ≠ [])   // нове завдання (C_SESS_DEC_27): план будь-якого джерела чи нотатки без плану; без жодного — перший план, як без new
+  keptFrom ← keeperPlan і не fresh ? keeperPlan : немає
+  running ← етап keptFrom зі status = running
+  якщо keptFrom і running і running.id ∉ input.stages.id → відмова PLAN_DROPS_RUNNING
+  якщо keptFrom і task, goal і перелік (id, title, goal) не змінились → unchanged
   rev ← nextRev++
   stages ← []
   для (i, s) у input.stages:
-    old ← keeperPlan ? етап плану ведучого з тим самим id (чинний чи збережений з попереднього плану) : немає
+    old ← keptFrom ? етап плану ведучого з тим самим id (чинний чи збережений з попереднього плану) : немає
     stages += old ? {...old, n: i+1, title, goal, earlierPlan: false, rev} : новий Stage(planned, by keeper, rev)
-  якщо keeperPlan:
+  якщо keptFrom:
     для old у plan.stages, яких немає в input і в яких attempts ≠ []:
       stages += {...old, earlierPlan: true, n: продовження, rev}
-  інакше якщо plan:                           // план оповідача: його етапи не зберігаються
+  інакше якщо plan:                           // план оповідача чи попереднього завдання: його етапи не зберігаються
     running → спроба running закрита на now зі status done
-    метрики етапів плану оповідача → кошик "" у measure.stages; їхні записи вилучено;
-      вузли субагентів, запущених у цих етапах, далі міряються в кошик "" (stageId ← null)
+    метрики етапів цього плану → кошик "" у measure.stages; їхні записи вилучено;
+      вузли субагентів, запущених у цих етапах, далі міряються в кошик "" (stageId ← null);
+      позначки фокусу без цих етапів: їх вилучено з ObjectFocus.stages, lastStage і FocusMark.stageId цих етапів ← null
+  якщо fresh:
+    notes ← []; openStages ← []               // нотатки попереднього завдання зі сторінки зникають
   plan ← { rev, source: keeper, stages, replacedAt: plan ? now : null }
-  task ← { title, goal, by: keeper, startedAt: task?.startedAt ?? measure.startedAt ?? now }
+  task ← { title, goal, by: keeper, startedAt: fresh ? now : task?.startedAt ?? measure.startedAt ?? now }
   planDraft ← null
+  keptStages ← етапи нового плану, що прийшли з keptFrom; carried ← ті з них, що мають status ≠ planned
+  якщо keptFrom і task.title (до виклику) ≠ title і carried ≠ [] → попередження NEW_TASK_HINT
 ```
 
-Підсумок відповіді: `plan rev <rev>: <K> stages (<M> kept from the earlier plan)`, для одного етапу — `1 stage`; `M` — етапи нового плану, що прийшли з плану ведучого разом зі статусом і спробами. Етап попереднього плану (`earlierPlan`), який ведучий назвав знову, повертається в чинний план зі своїми спробами: інакше вони б загубились. Перший план ведучого замінює план оповідача цілком, навіть коли етап того плану виконується ([C_SESS 3.9](./session_view.core.concept.md#C_SESS_03_09)): ведучий не знає `id` етапів `e1…`. Метрики етапів плану з подій лишаються в загальних підсумках, але жодному етапу не належать: мод переносить їх у кошик «поза етапами», тож етап ведучого з тим самим `id`, що й `e1`, починає з нуля.
+Підсумок відповіді: `plan rev <rev>: <K> stages (<M> kept from the earlier plan)`, для одного етапу — `1 stage`; `M` — етапи нового плану, що прийшли з плану ведучого разом зі статусом і спробами. Коли `M > 0`, дужки називають кожен такий етап з його статусом: `(<M> kept from the earlier plan with their status: <id> <status>, …)` — щоб ведучий не прочитав «kept» як збережені лише визначення етапів (сесія 4sharedFlutter 2026-12-03, [C_SESS_DEC_27](./session_view.core.concept.md#C_SESS_DEC_27)). Нове завдання (`fresh`): `plan rev <rev>: new task, <K> stages planned; the earlier task's stages and notes left the page`. Попередження NEW_TASK_HINT — рядок `warning: the task's title changed, but <N> stages kept their status; if a new task started, call plan again with new: true`, `N` = |carried| ([DEC_33](#SP_SESS_DEC_33)). Нове завдання не відмовляє `PLAN_DROPS_RUNNING` і не буває `unchanged`: попереднє завдання скінчилось чи покинуте, повтор того самого виклику з `new: true` починає план знову. Карта завдання, пропозиції й діалоги з новим завданням не змінюються. Етап попереднього плану (`earlierPlan`), який ведучий назвав знову, повертається в чинний план зі своїми спробами: інакше вони б загубились. Перший план ведучого замінює план оповідача цілком, навіть коли етап того плану виконується ([C_SESS 3.9](./session_view.core.concept.md#C_SESS_03_09)): ведучий не знає `id` етапів `e1…`. Метрики етапів плану з подій лишаються в загальних підсумках, але жодному етапу не належать: мод переносить їх у кошик «поза етапами», тож етап ведучого з тим самим `id`, що й `e1`, починає з нуля; позначки фокусу об'єктів карти теж їх більше не називають.
 
 **`stage`** — змінити статус ([04_01](#SP_SESS_04_01)).
 
@@ -451,6 +458,10 @@ on load(state):
 | 02_02 plan | заміна зі збереженням | старий: a (`done`), b (`running`), c; новий: b, c, d | b лишився `running` з тими самими спробами; a — `earlierPlan`; d — `planned`; `rev` кожного етапу новий | unit, keep — складне злиття |
 | 02_02 plan | план без етапу, що виконується | b `running`; новий без b | `PLAN_DROPS_RUNNING`, стан без змін | unit |
 | 02_02 plan | повтор | той самий вхід двічі | друга відповідь `unchanged`, `rev` той самий | unit |
+| 02_02 plan | нове завдання | старий план ведучого: a (`done`), b (`running`), нотатки, метрики a, фокус об'єкта в a; новий з `new: true`: a, c | без `PLAN_DROPS_RUNNING`; a й c `planned` без спроб, b зник, `earlierPlan` немає; нотаток немає; метрики a — у кошику `""`; фокус без a; `task.startedAt` = now; підсумок `new task` | unit, keep — регресія сесії 4sharedFlutter 2026-12-03 |
+| 02_02 plan | нове завдання над планом оповідача | план оповідача з нотатками; план ведучого з `new: true` | нотаток немає, `task.startedAt` = now, підсумок `new task` | unit |
+| 02_02 plan | нове завдання над нотатками без плану | нотатка ведучого без плану; план з `new: true` | нотаток немає, `task.startedAt` = now, підсумок `new task` | unit |
+| 02_02 plan | нова назва без `new` | старий: a (`done`); новий з іншою назвою: a, b | a лишився `done`; підсумок називає `a done`; рядок `warning:` NEW_TASK_HINT | unit |
 | 04_01 | `start`, коли інший виконується | b `running`, `start c` | `STAGE_BUSY` з `id` b | unit |
 | 04_01 | `done` з `then` | b `running`, `done b then c` | b `done`, c `running`, обидва `rev` нові | unit |
 | 04_01 | `then` не можна | b `running`, `done b then a` (a `done`) | відмова всього виклику, b досі `running` | unit |
@@ -568,6 +579,24 @@ on load(state):
 **Rationale:** токени вже діляться за запитами; час має ділитися так само за межами етапу, інакше розбивка часу етапу на сторінці хибна для найчастішого випадку — одного довгого ходу.
 **Rejected because:** A — нуль для етапів, які головний агент вів у ході, що триває далі; C — губить час інструментів.
 
+### DEC_33 — Що забирає з собою попереднє завдання і як мод ловить забуту позначку  {#SP_SESS_DEC_33}
+
+> **Status:** resolved
+> **Date:** 2026-12-03
+
+**Question:** розробник обрав явну позначку нового завдання `new: true` і прибирання нотаток попереднього завдання ([C_SESS_DEC_27](./session_view.core.concept.md#C_SESS_DEC_27)). Відкрито: що ще стає з етапами попереднього завдання, чи діє `new` над планом оповідача, і чим мод ловить план нового завдання, що прийшов без позначки.
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — Етапи попереднього завдання йдуть шляхом плану оповідача: спроба, що виконується, закрита, метрики — у кошик `""`, вузли субагентів і позначки фокусу без етапу; `new` діє над планом будь-якого джерела, без плану — як перший план; попередження, коли назва змінилась, а етапи зберегли статус | Одна гілка коду для обох замін «цілком»; новий етап з тим самим `id` починає метрики й позначки на карті з нуля; підсумки сесії нічого не гублять; забута позначка видна в першій відповіді |
+| B — Етапи попереднього завдання лишаються як `earlierPlan` | Сторінка нового завдання показує чужі виконані етапи — та сама плутанина, що й у помилці |
+| C — Без попередження | Забута позначка мовчки дає ту саму помилку |
+
+**Decision:** A. `fresh` вимагає лише чогось від попереднього завдання на сторінці — плану будь-якого джерела чи нотаток (нотатку ведучого без `stage` і нотатку оповідача мод приймає й без плану): позначка ведучого — явне слово, що почалось нове завдання, тож над планом оповідача й над нотатками без плану вона так само прибирає нотатки й починає відлік часу знову. Без позначки перший план ведучого замінює план і завдання оповідача, а нотатки оповідача лишає. Без плану й нотаток `new` нічого не скидає: це перший план, і відлік часу йде від початку сесії. `openStages` очищено разом з етапами, щоб етап нового плану з тим самим `id` не прийшов розгорнутим. Позначки фокусу втрачають етапи, що пішли, у спільному кроці обох замін «цілком» (і в перегляді плану оповідачем): інакше об'єкт карти показував би етапи попереднього завдання під етапом нового з тим самим `id`.
+**Rationale:** перша редакція вимагала плану ведучого й лишала нотатки й відлік часу над планом оповідача — рецензія раунду 1 знайшла розбіжність з концептом і рішенням розробника («Прибрати зі сторінки»), умову знято; раунд 2 — нотатки бувають і без плану, тож умова — план або нотатки. Ризик варіанта B розробника — ведучий забуде поле; ведучий тієї сесії назвав змінену назву своїм природним сигналом нового завдання, тож попередження саме на ній ловить забуту позначку, не роблячи назву ознакою.
+**Rejected because:** B — повторює помилку; C — лишає ризик обраного варіанта без запобіжника.
+
 ## Changelog
 
 | Date | Change |
@@ -594,3 +623,4 @@ on load(state):
 | 2026-12-02 | Фаза 14 PL_SESS: 01_06 — необов'язкові `mapView` і `keeper.mapHintAt`; 02_05 — підказка про карту тим самим каналом ([02_25](./session_view.page.sp.md#SP_SESS_02_25)) |
 | 2026-12-02 | Фаза 15 PL_SESS: 01_06 — необов'язкове `view.openStages` (розгорнуті етапи), спроба без поля `accepted`; 04_01, 05_01 — без позначки «прийнято» |
 | 2026-12-03 | Фаза 16 PL_SESS: 01_06 — необов'язкове `stripClosed` (закрита смужка); 01_08 — `stripMarks`, `host` (стан сесії хоста), `surface`, `autoStarted`, `autoRunning` ([02_27](./session_view.page.sp.md#SP_SESS_02_27), [02_28](./session_view.page.sp.md#SP_SESS_02_28)) |
+| 2026-12-03 | Нове завдання в тій самій сесії ([C_SESS_DEC_27](./session_view.core.concept.md#C_SESS_DEC_27), DEC_33): 02_01 — поле `new` операції `plan` і рядок опису інструмента; 02_02 — гілка `fresh`, підсумок з переліком збережених статусів, підсумок нового завдання, попередження NEW_TASK_HINT; 05_01 — «нове завдання», «нова назва без `new`»; рецензія раундів 1–2: `new` діє над планом будь-якого джерела чи нотатками без плану, позначки фокусу без етапів, що пішли, імена псевдокоду `keptFrom`, `keptStages`, `carried` |

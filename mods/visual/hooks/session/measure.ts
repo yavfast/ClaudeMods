@@ -81,13 +81,29 @@ function agentWords(node: AgentNode): string {
 }
 
 /**
- * [SP_SESS_02_02] [SP_SESS_02_04] Stages that leave the plan without being kept (the narrator's plan replaced): the
- * metrics of their attempts go to the bucket "" (the totals keep them, no stage owns them) and their records go;
- * a subagent launched in one of them measures into the bucket "" from now on. A stage of a later plan with the
- * same id starts from zero.
+ * [SP_SESS_02_02] [SP_SESS_02_04] Stages that leave the plan without being kept (the narrator's plan replaced, a
+ * new task, SP_SESS_DEC_33): the metrics of their attempts go to the bucket "" (the totals keep them, no stage owns
+ * them) and their records go; a subagent launched in one of them measures into the bucket "" from now on; the focus
+ * on map objects names them no more. A stage of a later plan with the same id starts from zero.
  */
 export function dropStages(m: MeasureState, ids: readonly StageId[]): boolean {
   let changed = false
+  const gone = new Set(ids)
+  for (const f of Object.values(m.focus)) {
+    if (f.stages.some(id => gone.has(id))) {
+      f.stages = f.stages.filter(id => !gone.has(id))
+      changed = true
+    }
+    if (f.lastStage !== null && gone.has(f.lastStage)) {
+      f.lastStage = null
+      changed = true
+    }
+  }
+  for (const mark of m.recent) {
+    if (mark.stageId === null || !gone.has(mark.stageId)) continue
+    mark.stageId = null
+    changed = true
+  }
   for (const id of ids) {
     const list = m.stages[id]
     if (list) {

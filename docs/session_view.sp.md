@@ -342,6 +342,7 @@
 | [DEC_30](./session_view.page.sp.md#SP_SESS_DEC_30) | Де живе закрита смужка | сторінка |
 | [DEC_31](./session_view.page.sp.md#SP_SESS_DEC_31) | Як мод знає, що стартувати сторінку можна | сторінка |
 | [DEC_32](./session_view.page.sp.md#SP_SESS_DEC_32) | Звідки «ваш хід» | сторінка |
+| [DEC_33](./session_view.core.sp.md#SP_SESS_DEC_33) | Що забирає з собою попереднє завдання і як мод ловить забуту позначку | ядро |
 
 ## Changelog
 
@@ -367,3 +368,4 @@
 | 2026-12-02 | Фаза 15 PL_SESS: 01_05 — `STAGE_DESC_LINES`; позначку «прийнято» прибрано з огляду, сценарію L6 і правил «хто що пише»; покажчик — DEC_28, DEC_29, розділ 02_26 у [сторінці й макеті](./session_view.page.sp.md); DEC_15 — `deprecated` |
 | 2026-12-02 | Тема проєкту C_VIS ([C_VIS_DEC_18](./visual.concept.md#C_VIS_DEC_18)): 01_02 — рядки `.session-view/theme.json` (мод лише читає, і з вимкненою частиною) і `.session-view/recipes.md` (мод не читає); [сторінка й макет](./session_view.page.sp.md) 01_14 — кольори агентів з палітри теми проєкту |
 | 2026-12-03 | Фаза 16 PL_SESS ([C_SESS_DEC_24](./session_view.page.concept.md#C_SESS_DEC_24)–[DEC_26](./session_view.page.concept.md#C_SESS_DEC_26)): покажчик — розділи 02_27, 02_28 і DEC_30–DEC_32 у [сторінці й макеті](./session_view.page.sp.md); 05_03 — L11; 06_01 — відкат фази 16 |
+| 2026-12-03 | Нове завдання в тій самій сесії ([C_SESS_DEC_27](./session_view.core.concept.md#C_SESS_DEC_27)): покажчик — DEC_33 і зміни 02_01, 02_02, 05_01 у [ядрі](./session_view.core.sp.md) |

@@ -143,42 +143,49 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
   const view = s.view
   const old = view.plan
   const keeperPlan = old?.source === 'keeper' ? old : null
-  const running = runningStage(keeperPlan)
+  // [SP_SESS_02_02] [C_SESS_DEC_27] [SP_SESS_DEC_33] `new: true` over a plan of any source, or over notes taken
+  // without a plan, starts a new task: nothing of the earlier task is kept. With neither it is the first plan as
+  // without `new` (the task's time counts from the session's start).
+  const fresh = input.new === true && (old !== null || view.notes.length > 0)
+  const keptFrom = fresh ? null : keeperPlan
+  const running = runningStage(keptFrom)
   if (running && !stages.some(st => st.id === running.id)) {
     return refused('PLAN_DROPS_RUNNING', `the new plan has no stage ${running.id}, which is running`, `keep ${running.id} in the plan, or finish it first`)
   }
-  if (keeperPlan && view.task && view.task.title === title && view.task.goal === goal) {
-    const now_ = currentStages(keeperPlan)
+  if (keptFrom && view.task && view.task.title === title && view.task.goal === goal) {
+    const now_ = currentStages(keptFrom)
     const same = now_.length === stages.length && now_.every((st, i) => st.id === stages[i]!.id && st.title === stages[i]!.title && st.goal === stages[i]!.goal)
     if (same) return { kind: 'unchanged', why: 'the same task and stages' }
   }
 
   const rev = view.nextRev++
   const next: Stage[] = []
-  let kept = 0
+  const keptStages: Stage[] = []
   for (let i = 0; i < stages.length; i++) {
     const st = stages[i]!
     // A stage of the keeper's plan keeps its status, attempts and items; one kept from an earlier plan comes
     // back into the current plan with them (agent's reading of §02_02: dropping it would lose its attempts).
-    const before = keeperPlan?.stages.find(x => x.id === st.id)
+    const before = keptFrom?.stages.find(x => x.id === st.id)
     if (before) {
-      kept++
-      next.push({ ...before, n: i + 1, title: st.title, goal: st.goal, earlierPlan: false, rev })
+      const stage = { ...before, n: i + 1, title: st.title, goal: st.goal, earlierPlan: false, rev }
+      keptStages.push(stage)
+      next.push(stage)
     } else {
       next.push({ id: st.id, n: i + 1, title: st.title, goal: st.goal, status: 'planned', attempts: [], rev, earlierPlan: false, items: [], by: 'keeper' })
     }
   }
-  if (keeperPlan) {
+  if (keptFrom) {
     // Stages of the earlier plans with attempts stay after the current ones, numbered on.
-    for (const before of keeperPlan.stages) {
+    for (const before of keptFrom.stages) {
       if (stages.some(st => st.id === before.id) || before.attempts.length === 0) continue
       next.push({ ...before, earlierPlan: true, n: next.length + 1, rev })
     }
   }
-  // [SP_SESS_02_02] The narrator's plan is replaced whole, even with a stage running (the keeper does not know the
-  // ids `e1…`): its running attempt closes as done, its stages' metrics go to the bucket "" with their records.
+  // [SP_SESS_02_02] The narrator's plan, or the earlier task's on `new`, is replaced whole, even with a stage
+  // running (the keeper does not know the ids `e1…`; the earlier task ended or was left): its running attempt
+  // closes as done, its stages' metrics go to the bucket "" with their records.
   let measure: MeasureState | undefined
-  if (old && !keeperPlan) {
+  if (old && !keptFrom) {
     const running = runningStage(old)
     const a = running ? lastAttempt(running) : undefined
     if (running && a) {
@@ -189,10 +196,28 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
     dropStages(s.measure, old.stages.map(st => st.id))
     measure = s.measure
   }
+  if (fresh) {
+    // [C_SESS_DEC_27] The earlier task's notes leave the page; an open stage of it must not open a new one.
+    view.notes = []
+    view.openStages = []
+  }
+  const renamed = keptFrom !== null && view.task !== null && view.task.title !== title
   view.plan = { rev, source: 'keeper', stages: next, replacedAt: old ? now : null }
-  view.task = { title, goal, by: 'keeper', startedAt: view.task?.startedAt ?? s.measure.startedAt ?? now }
+  view.task = { title, goal, by: 'keeper', startedAt: fresh ? now : view.task?.startedAt ?? s.measure.startedAt ?? now }
   view.planDraft = null
-  return { kind: 'ok', view, measure, summary: `plan rev ${rev}: ${counted(stages.length, 'stage')} (${kept} kept from the earlier plan)` }
+  if (fresh) {
+    return { kind: 'ok', view, measure, summary: `plan rev ${rev}: new task, ${counted(stages.length, 'stage')} planned; the earlier task's stages and notes left the page` }
+  }
+  // [SP_SESS_02_02] The kept stages are named with their status: «kept» alone read as kept definitions (C_SESS_DEC_27).
+  const statuses = keptStages.length === 0 ? '' : ` with their status: ${keptStages.map(st => `${st.id} ${st.status}`).join(', ')}`
+  const summary = `plan rev ${rev}: ${counted(stages.length, 'stage')} (${keptStages.length} kept from the earlier plan${statuses})`
+  // [SP_SESS_DEC_33] NEW_TASK_HINT: a new title with stages that kept their status is most likely a new task
+  // declared without `new`.
+  const carried = keptStages.filter(st => st.status !== 'planned').length
+  const warnings = renamed && carried > 0
+    ? [`the task's title changed, but ${counted(carried, 'stage')} kept their status; if a new task started, call plan again with new: true`]
+    : undefined
+  return { kind: 'ok', view, measure, summary, warnings }
 }
 
 // --- stage ---

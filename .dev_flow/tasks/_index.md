@@ -29,6 +29,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261203_160950_new-task-stages](task_20261203_160950_new-task-stages.md) — `21643c58` — `done` 2026-12-03 — Сторінка «Сесія»: `plan` з `new: true` починає нове завдання без статусів, нотаток, метрик і фокусу етапів попереднього (C_SESS_DEC_27, SP_SESS_DEC_33); правило STRUCT-07
 - [task_20261203_152135_summary-limit](task_20261203_152135_summary-limit.md) — `e8e0a15f` — `done` 2026-12-03 — Ліміт тексту правки `context_edit`: порада 8000 у схемі, не відмова (SP_CTX_DEC_47); Fit брифу `/compact` хоста; правило STRUCT-06
 - [task_20261203_125424_strip-page-waiting](task_20261203_125424_strip-page-waiting.md) — `3a2dfc47` — `done` 2026-12-03 — Смужка з кнопками сторінки й закриттям, «чекає на вас»/«ваш хід» на сторінці «Сесія», сервер сторінки на старті сесії й адреса в чаті (фаза 16 PL_SESS, C_SESS_DEC_24–26, SP_SESS_02_27–02_28)
 - [task_20261202_141831_dataviz-project-theme](task_20261202_141831_dataviz-project-theme.md) — `5f52d0ac` — `done` 2026-12-02 — Методи dataviz у моді visual (фаза 18 PL_VIS): палітра мода — еталонна `dataviz`, тема проєкту `.session-view/theme.json` з перевірками й звітом агентові, навичка з розділами `Charts` і `Project` (рецепти проєкту); план PL_VIS — completed

@@ -22,7 +22,7 @@ import { clipText } from './text'
 import type { SessionState, Time } from './types'
 
 /** The kinds of input fields the generic check knows. */
-type FieldKind = 'string' | 'stageRef' | 'stageRefOrNull' | 'stages' | 'strings' | 'mapObjects' | 'mapLinks' | 'offerOptions'
+type FieldKind = 'string' | 'boolean' | 'stageRef' | 'stageRefOrNull' | 'stages' | 'strings' | 'mapObjects' | 'mapLinks' | 'offerOptions'
 
 /** A field of an operation. */
 type Field = { name: string; kind: FieldKind; required: boolean }
@@ -49,8 +49,8 @@ const f = (name: string, kind: FieldKind, required = false): Field => ({ name, k
 export const SESSION_OPS: readonly OpSpec[] = [
   {
     op: 'plan',
-    fields: [f('title', 'string', true), f('goal', 'string'), f('stages', 'stages', true)],
-    line: 'plan {title, goal?, stages:[{id, title, goal?}]} — declare or replace the plan; stage ids are short slugs you reuse.',
+    fields: [f('title', 'string', true), f('goal', 'string'), f('stages', 'stages', true), f('new', 'boolean')],
+    line: "plan {title, goal?, stages:[{id, title, goal?}], new?} — declare or replace the plan; stage ids are short slugs you reuse, and a stage keeps its status in a replaced plan. new: true starts a new task: every stage starts as planned, and the earlier task's stages and notes leave the page.",
     run: opPlan,
     keeperCall: true,
   },
@@ -128,6 +128,7 @@ export const TOOL_TEXT_SESS = [
 function schemaOf(kind: FieldKind): Record<string, unknown> {
   switch (kind) {
     case 'string': return { type: 'string' }
+    case 'boolean': return { type: 'boolean' }
     case 'stageRef': return { type: ['string', 'integer'] }
     case 'stageRefOrNull': return { type: ['string', 'integer', 'null'] }
     case 'stages': return {
@@ -159,6 +160,7 @@ const FIELD_TEXT: Record<string, string> = {
   title: 'plan: the task\'s title.',
   goal: 'plan: the task\'s goal.',
   stages: 'plan: the stages in order: id (a short slug), title, goal?.',
+  new: 'plan: true when a new task starts (every stage starts as planned); leave it out to revise the current task\'s plan.',
   stage: 'stage: the stage (its id or its number); item, note: the stage they belong to (note: null for the plan).',
   action: 'stage: start, done, skip, fail or return.',
   note: 'stage: a note on this change.',
@@ -210,6 +212,7 @@ export const SESSION_TOOL: ToolSpec = {
 /** What a field of a kind must be, for BAD_INPUT. */
 const EXPECTED: Record<FieldKind, string> = {
   string: 'a string',
+  boolean: 'true or false',
   stageRef: 'a stage id or a stage number from 1',
   stageRefOrNull: 'a stage id, a stage number from 1, or null',
   stages: 'a list of {id, title, goal?}',
@@ -233,6 +236,7 @@ function badField(field: Field, value: unknown): Misfit | null {
   const whole = { path: field.name, expected: EXPECTED[field.kind] }
   switch (field.kind) {
     case 'string': return typeof value === 'string' ? null : whole
+    case 'boolean': return typeof value === 'boolean' ? null : whole
     case 'stageRef': return isRef(value) ? null : whole
     case 'stageRefOrNull': return value === null || isRef(value) ? null : whole
     case 'mapObjects':

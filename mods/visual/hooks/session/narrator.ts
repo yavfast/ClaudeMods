@@ -196,7 +196,7 @@ export function parseOutput(text: string): NarratorOutput | string {
  * planned); the mod keeps their attempts on each change of `current` — the running stage's attempt closes (done,
  * or skipped when the stage went back to planned) and the stage that runs now opens one. A stage of the
  * narrator's earlier plan keeps its attempts and items under its id; one that is gone takes its metrics to the
- * bucket "" (dropStages). A moved active stage shares the main agent's turn as a keeper's boundary does
+ * bucket "" and leaves the focus marks (dropStages). A moved active stage shares the main agent's turn as a keeper's boundary does
  * ([SP_SESS_DEC_19]). The source is `planmode` from the plan mode's draft (or while the plan came from one),
  * else `events`; the draft is used up unless a newer one came during the call.
  */

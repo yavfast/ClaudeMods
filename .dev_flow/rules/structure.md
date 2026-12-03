@@ -148,3 +148,27 @@ summary: { type: 'string' }   // while checkShape refuses `summary is too long (
 ```
 
 **Provenance:** task `task_20261203_152135_summary-limit` (fix), [SP_CTX_DEC_47](../../docs/context_editor.decisions-21.sp.md#SP_CTX_DEC_47).
+
+## STRUCT-07 — Let a tool's answer name the state a call carried over, with its values, not only a count (should)  {#STRUCT-07}
+
+**Applies to:** `mods/*/hooks/**` — the answer text of a plugin tool (`$.tool.register`) whose call replaces state and keeps part of the earlier state.
+
+When a call keeps part of what was there before (statuses, attempts, items), the answer names each kept entry with the value it kept, e.g. `kept from the earlier plan with their status: a done, b running`. A bare count (`5 kept`) lets the agent read the word as "kept the definitions" and act on a state it does not know it has.
+
+### Why
+In 4sharedFlutter (2026-12-03) the keeper declared the plan of a new task and got `6 stages (5 kept from the earlier plan)`; it read "kept" as kept stage definitions, not statuses, and worked on with five stages already done until a refusal two calls later ([C_SESS_DEC_27](../../docs/session_view.core.concept.md#C_SESS_DEC_27), [SP_SESS_DEC_33](../../docs/session_view.core.sp.md#SP_SESS_DEC_33)).
+
+### Examples
+
+**Correct:**
+```ts
+// mods/visual/hooks/session/keeper.ts — opPlan
+const statuses = keptStages.length === 0 ? '' : ` with their status: ${keptStages.map(st => `${st.id} ${st.status}`).join(', ')}`
+```
+
+**Incorrect:**
+```ts
+summary: `plan rev ${rev}: ${counted(stages.length, 'stage')} (${kept} kept from the earlier plan)`
+```
+
+**Provenance:** task `task_20261203_160950_new-task-stages` (fix), [SP_SESS_DEC_33](../../docs/session_view.core.sp.md#SP_SESS_DEC_33).

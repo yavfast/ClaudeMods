@@ -38,6 +38,9 @@ categories:
       - name: STRUCT-06
         severity: should
         summary: Name every limit a tool puts on the agent's input in the tool's schema, not only in its refusal
+      - name: STRUCT-07
+        severity: should
+        summary: Let a tool's answer name the state a call carried over, with its values, not only a count
   - category: error-handling
     file: errors.md
     summary: How background hook work records the failures it swallows.
