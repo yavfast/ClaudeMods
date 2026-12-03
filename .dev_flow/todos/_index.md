@@ -22,6 +22,7 @@
 | TD_20261125_140833_session-view-security | Аудит безпеки представлення сесії й сторінки C_VIS після робочого прототипу: привілеї підключень, прив'язка до хоста, код підтвердження, ізоляція скриптів секцій, обмеження частоти запитів, токен сторінки C_VIS в аргументах процесу сервера, перетворювачі `show` в обмежених режимах (C_SESS_DEC_03, DEC_16; SP_VIS §02_09, §02_15) | Architectural | audit | є робочий прототип сторінки представлення сесії | candidate |
 | TD_20261126_112039_phase-start-card-gaps | Рекомендації супровідникові dev-flow: 12 незакріплених поведінок картки `phase-start` v2, прогалини засіву без todo, оболонка в брифі ([повідомлення](TD_20261126_112039_phase-start-card-gaps.md)) | Standard | fix (репозиторій dev-flow) | коміт картки `phase-start` v3 у dev-flow → `/dev-flow audit tools` (перезасів відкладено 2026-11-26) | promoted |
 | TD_20261201_132147_phase-start-card-v3 | Рекомендації супровідникові dev-flow: картка `phase-start` v3 — дві блокувальні знахідки рецензії (нелокальний `upstream` поза `effects.network`; ключі злиття YAML), мінімум git, зразок без входу підміни мережі, відкритий 3.3, 14 прогалин засіву ([повідомлення](TD_20261201_132147_phase-start-card-v3.md)) | Standard | fix (репозиторій dev-flow) | наступна версія картки `phase-start` (v4) → `/dev-flow audit tools` | candidate |
+| TD_20261203_165141_task-file-times | Рекомендація супровідникові dev-flow: час у файлах задач (Activity, `Last updated`, рядок старту фази, тривалості run-map) ставить інструмент, а не агент; пара на сторінці «Сесія» — `TD_20261203_165141_stage-times` у backlog PL_SESS | Standard | fix (репозиторій dev-flow) | наступна версія навички dev-flow з інструментом часу або картка `phase-start` v4 → `/dev-flow audit tools`; раніше — третій випадок вигаданого часу в задачі ClaudeMods (тоді — пропозиція проєктного хука) | candidate |
 
 ## Entries
 
@@ -98,6 +99,19 @@
 - **Context snapshot:** `phase-start` у ClaudeMods — `failing` (2026-12-01), SeedCheck відповідає `manual`: факти старту фази — вручну. Наступний `/dev-flow audit tools` до v4 почне Seed `amend`, який не виправить 1.1 і закінчиться запобіжником.
 - **Return trigger:** наступна версія картки `phase-start` (v4) у навичці dev-flow → `/dev-flow audit tools` (`reseed v3 → v4`, повна перевірка); тоді `promoted` або залишок відкритих пунктів.
 - **Передано (2026-12-01):** у навичку dev-flow як пункт «Card findings and gaps from the ClaudeMods `phase-start` v3 seed and audit» у § Backlog плану PL_RTE (`docs/round_trip_economy.plan.md`, який володіє картками; тригер — наступна версія картки `phase-start`). Пункт стоїть одразу після власного пункту навички про прогалини засіву v3 і позначає, де вибір реалізації ClaudeMods від нього відрізняється. На дашборді навички додано рядок-позначку (план `done`).
+
+---
+
+### TD_20261203_165141_task-file-times — Рекомендація супровідникові dev-flow: час у файлах задач ставить інструмент
+
+> **Status:** candidate — **Created:** 2026-12-03
+
+- **Idea:** `improvement` для супровідника навички dev-flow: час у файлах задач — рядки Activity, `Last updated`, рядок `Phase start`, тривалості в run-map — агент вписує сам і помиляється. Правило [PROC-01](../rules/process.md#PROC-01) (`should`) велить брати час з `date` чи `git log`, але в [task_20261203_160950_new-task-stages](../tasks/task_20261203_160950_new-task-stages.md) агент двічі вписав оцінений час (виправлено за `date` і часом транскрипту). Розробник, 2026-12-03: «час повинен виставлятися автоматично інструментом, а не агентом». Хід: інструмент ставить час сам — напр. `phase-start` чи окремий інструмент запису кроку видає поточний час і пише `Last updated` і рядок Activity; тривалості — з часу транскрипту чи `git log`; PROC-01 піднімається сходинкою перевірності (`references/experience-capture.md`, Checkability rung).
+- **Relevant docs:** правило [PROC-01](../rules/process.md#PROC-01); картка [`phase-start`](../tools/cards/phase-start.yaml) (`failing`); навичка dev-flow: `phases/status.md` (After a step, Activity), `references/experience-capture.md` (Checkability rung), `references/run-economy.md` (run map); пара на сторінці «Сесія» — `TD_20261203_165141_stage-times` у [backlog PL_SESS](../../docs/session_view.plan.md#PL_SESS_BACKLOG)
+- **Feasibility (at capture):** здійсненне — інструмент чи скрипт у навичці dev-flow; у проєкті без нової версії навички — лише проєктний хук (сходинка перевірності, ставиться тільки з «так» розробника).
+- **Scope / suggested phase:** Standard — `fix` у репозиторії dev-flow; тут — перезасів інструмента або правка PROC-01
+- **Context snapshot:** `phase-start` у ClaudeMods — `failing`, факти старту фази агент збирає вручну, час бере своїм викликом `date`; порушення PROC-01 ловить лише рецензія чи розробник.
+- **Return trigger:** наступна версія навички dev-flow з інструментом часу або картка `phase-start` v4 → `/dev-flow audit tools`; раніше — третій випадок вигаданого часу в задачі ClaudeMods (тоді — пропозиція проєктного хука).
 
 ---
 
