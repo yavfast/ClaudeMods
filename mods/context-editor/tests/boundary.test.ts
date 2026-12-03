@@ -5,6 +5,7 @@ import {
   currentRows,
   fingerprint,
   HEAD_ROWS,
+  ADVISED_TEXT,
   MAX_DESCRIPTION,
   newHostIdMemo,
   newHostToken,
@@ -110,6 +111,9 @@ test('EDIT_DESCRIPTION — last (phase 21), поля (phase 40)', async () => {
   expect(ref).toContain('"last" for your latest call')
   expect(ref).toContain('id cN')
   expect(schema.properties.resume_prompt!.description).toContain(DEFAULT_RESUME)
+  // [SP_CTX_DEC_47] the advised length is in the text fields, as advice
+  const collapse = schema.properties.edits!.items!.oneOf.find(o => o.properties.keep)!.properties.summary!.description!
+  expect(collapse).toBe(`Recommended: at most ${ADVISED_TEXT} chars; it stays in every later request.`)
 })
 
 // [SP_CTX_02_58] [SP_CTX_02_68] [SP_CTX_02_69] phase 40: the person's words and the pins

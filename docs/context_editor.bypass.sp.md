@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-14
-> **Updated:** 2026-11-17
+> **Updated:** 2026-12-03
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §02 Contracts 02_53–02_57 специфікації [SP_CTX](./context_editor.sp.md): можливості хоста, від яких залежить мод, їх перевірка процесом-зондом раз на версію хоста і живими ознаками, і що мод вимикає, коли хост пропускає його хуки ([C_CTX_03_11](./context_editor.core.concept.md#C_CTX_03_11), [C_CTX_DEC_31](./context_editor.core.concept.md#C_CTX_DEC_31), [SP_CTX_DEC_38](./context_editor.decisions-21.sp.md#SP_CTX_DEC_38); спайк [context_editor_probe](./context_editor_probe.spike.md)). Читати перед зміною `hooks/capabilities.ts`, хуків `prompt.attachment`, `session.start`, `turn.complete`, `command.run`, `session.compact` чи перевірок перед компактизацією мода.
@@ -119,7 +119,7 @@ Input: рядки основної розмови (CurrentRows), реєстр т
         IF pins: lines += "Keep verbatim: " + join(Preview(r) for r in pins, "; ")
         IF notes: lines += "The agent's notes: " + join(n.text + " (on " + Preview(target) + ")" for n in notes, "; ")
         lines += BRIEF_RECORDS
-        RETURN Fit(lines, BRIEF_MAX)                                            # BRIEF_HEAD і BRIEF_RECORDS завжди; пункти між ними цілими в цьому порядку; що не влізло — рядок "(<n> more item(s) left out)"
+        RETURN Fit(lines, BRIEF_MAX)                                            # BRIEF_HEAD і BRIEF_RECORDS завжди; пункти між ними цілими в цьому порядку; пункт, що не влазить, пропускається, а наступні пробуються далі (текст правки без межі довжини, SP_CTX_DEC_47); пропущені — рядок "(<n> more item(s) left out)"
 
     Targets(e) = for a call or result: CallLabel of the call (SP_CTX_01_12); for a row: "the row \"" + Preview(row) + "\""; for a range: "the rows from \"" + Preview(first) + "\" to \"" + Preview(last) + "\""   # Preview = oneLine(text, 70); ціль, якої в рядках немає, — пункт пропускається
 
@@ -240,3 +240,4 @@ Errors: запис PROBE_FILE не вдався — ParseProbe бере лічи
 | 2026-11-17 | PL_HELP фаза 5 ([SP_HELP_02_11](./context_helper.batches.sp.md#SP_HELP_02_11)): 02_53 — від `compact` залежить застосування в простої; IdleRun, як Flush, при `unknown` чекає зонда, що йде; 02_54 — IdleRun при `compact = passed` команди не запускає й позначки не ставить, рядок стану `context-editor: deferred edits wait: this host passes over the mod's compaction`; 02_57 — у ProbeMode хук `turn.complete` повертається до AfterTurn: таймера простою немає |
 | 2026-11-17 | PL_HELP фаза 6 ([SP_HELP_02_12](./context_helper.batches.sp.md#SP_HELP_02_12)): 02_53 — від `compact` залежить застосування в новому процесі; StartRun, на відміну від інших дій, бере лише `reached` (на старті — кеш за версією хоста) і зонда не чекає; 02_54 — рядок StartRun (`start run: not-reached`, без позначки, команди й таймера), речення про `unknown` з винятком; 02_57 — у ProbeMode StartRun немає |
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_02_06](./context_helper.errands.sp.md#SP_HELP_02_06)): 02_53 — від `compact` залежать доручення з `ask` і `apply`; 02_54 — `errand_add` з `ask`/`apply` відмовляє HELPER_PASSED_OVER з текстом ERRAND_PASSED_OVER першою перевіркою операції, `remind` і решта операцій працюють; доручення, поставлені до вердикту; 02_57 — у ProbeMode доручень немає: ні CheckErrands у кінці ходу, ні вердикту з дорученнями й блоку на промпті, ні BigOutput і блоку на виклику |
+| 2026-12-03 | 02_55 — Fit пропускає пункт, що не влазить, і пробує наступні: текст правки більше не обмежено MAX_TEXT, тож один довгий запис не витісняє з брифу решту пунктів ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |

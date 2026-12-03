@@ -3,7 +3,7 @@
 > **Code:** SP_CTX
 > **Status:** active
 > **Created:** 2026-10-08
-> **Updated:** 2026-11-17
+> **Updated:** 2026-12-03
 >
 > **Concept:** [C_CTX](./context_editor.concept.md)
 > **Depends on:** none
@@ -115,7 +115,7 @@
 | [context_editor.scenarios.sp.md](./context_editor.scenarios.sp.md) | §05_02–05_03: перевірки інваріантів, інтеграційні (живі) сценарії | active |
 | [context_editor.edges.sp.md](./context_editor.edges.sp.md) | §05_04 Edge Cases and Boundaries: граничні випадки | active |
 | [context_editor.decisions-01.sp.md](./context_editor.decisions-01.sp.md) | §07 рішення SP_CTX_DEC_01–DEC_20 (покажчик — у [§07](#SP_CTX_DEC)) | active |
-| [context_editor.decisions-21.sp.md](./context_editor.decisions-21.sp.md) | §07 рішення SP_CTX_DEC_21–DEC_38 | active |
+| [context_editor.decisions-21.sp.md](./context_editor.decisions-21.sp.md) | §07 рішення SP_CTX_DEC_21–DEC_38, DEC_45, DEC_47 | active |
 
 ## 06. Reversibility  {#SP_CTX_06}
 
@@ -140,13 +140,14 @@
 - фаза 23 додає до черги поле `keepCache`, яке версія фази 22 не перевіряє (черга зберігає його, доки пакет не застосують, і його не читає); формату реєстру вона не змінює, крім поля `hint.proposed`: відкат до фази 22 повертає злитий рядок нагадування, перший запис файлу як другий момент і перезбирання всього відрізка при застосуванні; поле `hint` версія фази 22 читає як є. Рядки `[context-editor: suggestion]` і власні виклики `context_*`, які заморожений префікс лишив у розмові, лишаються текстом; наступне застосування фази 22 прибере ці виклики.
 - фаза 24 додає файл `hostattach.json` і хук `prompt.attachment`; версія фази 23 файла не знає, хука не реєструє, тож хост знову надсилає всі копії файлів інструкцій і переліків у кожному запиті (відповіді процесу, що вже йде, тримаються до наступної компактизації чи `--resume`; перше перепитування після відкату переписує кеш від першої пропущеної копії). Вимкнути лише відповіді без відкату коду — видалити `hostattach.json` сесії: хук тоді лишає все з наступного перепитування; речення звіту й рядок телеметрії зникають разом з кодом.
 - фаза 32 додає файл `ledger.json` (ланцюжок `ledger`) і компактизацію ремонту з REPAIR_MARKER; версія фази 31 файла не знає і не пише, ремонту не запускає, тож після `--resume` дублікати повертаються, як до фази 32; власні рядки команди ремонту в уже відремонтованих сесіях лишаються текстом без дії. Результат ToolSearch, перебудований фазою 32 текстом TOOLREF_TEXT, лишається текстом.
+- [SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47) (2026-12-03) знімає межу довжини `summary`, `text`, `description` правки: версія до нього читає `pending.json` з таким текстом, довшим за 8000, як нечитабельний (`bad edit N`), наступний `context_edit` переносить чергу вбік разом з відкладеними пакетами, а Flush зупиняється з `queue-unreadable`. Перед відкатом застосувати чи викинути правки з довшим текстом або видалити `pending.json`.
 - Повертається Nudge з порогами 80k / +40k, і заміни з тегів знову ставляться на порозі.
 
 Повернення до двох розширень: відкотити код мода до коміту b090f48 (`mods/context-editor`, `mods/context-editor-trigger`, `scripts/check-shared.sh`) і запускати хост з обома `--plugin-dir`. Формат файлів сховища (Queue з полем `handoff`, TagRegistry, AliasRegistry, Boundary, архіви) не змінювався, крім необов'язкового поля `HandoffRequest.owner`, якого стара версія не перевіряє й не використовує, тож вона читає файли як є; файли засіву вона ігнорує, а файл `editor-ready` створить заново. Версія b090f48 не працює в неінтерактивному хості: правки там лишаються в черзі ([C_CTX_DEC_02](./context_editor.core.concept.md#C_CTX_DEC_02)).
 
 ## 07. Design Decisions  {#SP_CTX_DEC}
 
-Рішення SP_CTX_DEC_01–DEC_38 лежать у двох дочірніх файлах дослівно, з тими самими якорями (поділ 2026-10-15, як покажчик рішень концепту, [C_CTX_DEC_32](./context_editor.concept.md#C_CTX_DEC_32)); рішення курування історії SP_CTX_DEC_39–DEC_44 — у [специфікації курування](./context_editor.curation.sp.md#SP_CTX_DEC_39); SP_CTX_DEC_45 (тека проєкту мода) — у [decisions-21](./context_editor.decisions-21.sp.md#SP_CTX_DEC_45), після DEC_38.
+Рішення SP_CTX_DEC_01–DEC_38 лежать у двох дочірніх файлах дослівно, з тими самими якорями (поділ 2026-10-15, як покажчик рішень концепту, [C_CTX_DEC_32](./context_editor.concept.md#C_CTX_DEC_32)); рішення курування історії SP_CTX_DEC_39–DEC_44 — у [специфікації курування](./context_editor.curation.sp.md#SP_CTX_DEC_39); SP_CTX_DEC_45 (тека проєкту мода) і SP_CTX_DEC_47 (довжина тексту правки) — у [decisions-21](./context_editor.decisions-21.sp.md#SP_CTX_DEC_45), після DEC_38.
 
 | Рішення | Питання | Status | Файл |
 |---------|---------|--------|------|
@@ -190,6 +191,7 @@
 | [DEC_38](./context_editor.decisions-21.sp.md#SP_CTX_DEC_38) | Можливості хоста: зонд, компактизація без спостерігача, поради | resolved — розробник 2026-10-14 («Ок. Продовжуй.» на design sign-off: A в кожному пункті) | `context_editor.decisions-21.sp.md` |
 | [DEC_45](./context_editor.decisions-21.sp.md#SP_CTX_DEC_45) | Тека проєкту мода: корінь сесії, а не поточна тека оболонки | resolved — розробник 2026-10-21 («Так, впроваджуй» на design sign-off фази 47; напрям — «Виправ мод context-editor через $.session.root()») | `context_editor.decisions-21.sp.md` |
 | [DEC_46](./context_editor.title.sp.md#SP_CTX_DEC_46) | Як прибрати рядки перейменування мода | resolved (agent) | `context_editor.title.sp.md` |
+| [DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47) | Довжина тексту правки: порада в схемі, не відмова | resolved — розробник 2026-12-03 («помилок при порушенні не повинно бути»; порада — 8000) | `context_editor.decisions-21.sp.md` |
 
 ## Changelog
 
@@ -224,3 +226,4 @@
 | 2026-11-17 | PL_HELP фаза 6 ([SP_HELP_03_03](./context_helper.sp.md#SP_HELP_03_03)): преамбула §02, «Походження команди» — виняток: команда StartRun і таймер простою, який він взводить на теплому кеші, починають ланцюжок у `session.start` (хук чекає запуску команди не довше START_WAIT_MS, самої команди не чекає); порядок хука `session.start`: ідентичність хоста → інструменти й `/handoff` → PrepareStorage → можливості → план ремонту → StartRun → прибирання → `next` ([SP_HELP_02_12](./context_helper.batches.sp.md#SP_HELP_02_12)) |
 | 2026-11-17 | PL_HELP фаза 8 ([SP_HELP_02_08](./context_helper.errands.sp.md#SP_HELP_02_08)): преамбула §02 — крок (3б) кінця ходу: WakeCheck після взведення таймера простою, лише завершений хід; ланцюжок `turn.complete` — початок промпту пробудження й повторної перевірки WAKE_RECHECK_MS; Flush без промпту й IdleRun, взведений ходом, закінчуються WakeCheck |
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_03_03](./context_helper.sp.md#SP_HELP_03_03)): преамбула §02 — крок (2б) кінця ходу: CheckErrands на TurnEnd після запису годинника, лише в кінці завершеного ходу, до ремонту й планування Flush (позначку доручення `apply` бере Flush цього ходу; Size — лише за відкритого доручення `size`); у ProbeMode й без теки доручень не перевіряють; новий вердикт «холодний» DeliverReport чи таймера простою запускає CheckErrands ([SP_HELP_02_07](./context_helper.errands.sp.md#SP_HELP_02_07)) |
+| 2026-12-03 | [SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47): довжину `summary`, `text`, `description` правки не обмежено, схема `context_edit` радить ADVISED_TEXT = 8000; MAX_TEXT лишається для note, resume_prompt, слота стану (01_02, 01_12, 02_02, 02_03) |

@@ -317,6 +317,11 @@ test('CompactBrief — межа і ціль без рядка: whole items up to
   expect(text.endsWith(BRIEF_RECORDS)).toBe(true)
   const gone = compactBrief(rows, undefined, { ...EMPTY_QUEUE, edits: [{ op: 'drop', tool_use_id: 'zz' }] })
   expect(gone).toBe(`${BRIEF_HEAD}\n\n${BRIEF_RECORDS}`)
+  // [SP_CTX_DEC_47] an item over the room is skipped, a later one still goes in
+  const huge = compactBrief(rows, undefined, { ...EMPTY_QUEUE, edits: [{ op: 'summarize', tool_use_id: 'a', summary: 'x'.repeat(BRIEF_MAX) }, { op: 'drop', tool_use_id: 'a' }] })
+  expect(huge).toContain('Leave out ')
+  expect(huge).toContain('(1 more item(s) left out)')
+  expect(huge).not.toContain('xxxx')
 })
 
 // ---- [SP_CTX_02_55] ObservePassedCompact

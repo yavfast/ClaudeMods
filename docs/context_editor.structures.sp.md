@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-11
-> **Updated:** 2026-11-17
+> **Updated:** 2026-12-03
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §01 Data Structures 01_01–01_11 специфікації [SP_CTX](./context_editor.sp.md): рядок розмови, правка, черга, звіт, архів, сховище, медіа-ресурс, теги та реєстр, автоправила. Константи (01_12) — у [constants](./context_editor.constants.sp.md), реєстри і стан сесії (01_13–01_26) — у [records](./context_editor.records.sp.md). Читати перед зміною цих структур.
@@ -66,7 +66,7 @@ Invariants:
 | `rewrite` | `index: int`, `text: string` | Замінити текст рядка агента без викликів інструментів |
 | `describe` | `index: int`, `description: string` | Замінити медіа в рядку промпту людини описом; текст промпту зберігається дослівно |
 
-Обмеження: `summary`, `text`, `description` — непорожні після обрізання пробілів, не довші за MAX_TEXT. `keep` (PL_FOLD, фаза 3) — єдине необов'язкове поле варіанта: масив цілих, не більше MAX_KEEP, кожен індекс один раз, кожен — рядок людини (PersonRow) усередині `from_index..to_index`; інакше BAD_KEEP ([SP_CTX_02_03](./context_editor.edits.sp.md#SP_CTX_02_03)). Для `summarize` і `drop` задається рівно одне з `tool_use_id` і `ref`; `ref` — псевдонім виклику або `last` ([SP_CTX_02_17](./context_editor.tags.sp.md#SP_CTX_02_17)), у черзі правка зберігається вже з `tool_use_id`. Індекси — позиції в переліку [SP_CTX_02_01](./context_editor.edits.sp.md#SP_CTX_02_01).
+Обмеження: `summary`, `text`, `description` — непорожні після обрізання пробілів; довжину не обмежено: схема радить не довше за ADVISED_TEXT, розмір черги тримає MAX_QUEUE_BYTES ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)). `keep` (PL_FOLD, фаза 3) — єдине необов'язкове поле варіанта: масив цілих, не більше MAX_KEEP, кожен індекс один раз, кожен — рядок людини (PersonRow) усередині `from_index..to_index`; інакше BAD_KEEP ([SP_CTX_02_03](./context_editor.edits.sp.md#SP_CTX_02_03)). Для `summarize` і `drop` задається рівно одне з `tool_use_id` і `ref`; `ref` — псевдонім виклику або `last` ([SP_CTX_02_17](./context_editor.tags.sp.md#SP_CTX_02_17)), у черзі правка зберігається вже з `tool_use_id`. Індекси — позиції в переліку [SP_CTX_02_01](./context_editor.edits.sp.md#SP_CTX_02_01).
 
 ### 01_03. QueuedEdit  {#SP_CTX_01_03}
 
@@ -265,6 +265,7 @@ Invariants:
 
 | Date | Change |
 |------|--------|
+| 2026-12-03 | 01_02 — довжину `summary`, `text`, `description` не обмежено, схема радить ADVISED_TEXT ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_01_05](./context_helper.errands.sp.md#SP_HELP_01_05)): 01_10 — поля `errands` і `nextErrand`: хто пише, умови нечитного реєстру, перенесення передачею |
 | 2026-11-17 | PL_HELP фаза 4 ([SP_HELP_01_06](./context_helper.batches.sp.md#SP_HELP_01_06)): 01_04 — HandedOff і ObservePassedCompact пишуть чергу WithoutDeferred (відкладені правки, `deferredSince`, `applyDeferred`, `coldSince` прибрано, `nextBatch` лишається) замість обіцянки «з фази 4» |
 | 2026-11-16 | PL_HELP фаза 3 ([SP_HELP_01_06](./context_helper.batches.sp.md#SP_HELP_01_06), код `hooks/batches.ts`): 01_03 — поле `deferred` (id пакета, ніколи з `via`); 01_04 — поля `nextBatch`, `deferredSince`, `applyDeferred`, `coldSince` і їхні умови нечитної черги; розподіл KeepOtherSteps: відкладені правки, `deferredSince`, `nextBatch` — іншого кроку, `applyDeferred`, `coldSince` — пакета; HasBatchChoices рахує й їх; 01_05 — поле `deferred` ApplyReport і речення `Deferred: …` |

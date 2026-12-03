@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-11-16
+> **Updated:** 2026-12-03
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §01_12 Constants специфікації [SP_CTX](./context_editor.sp.md): повна таблиця констант мода (назва, значення, зміст), крім констант курування — вони в [SP_CTX_01_32](./context_editor.curation.sp.md#SP_CTX_01_32). Читати, коли змінюєте межу чи текст мода.
@@ -37,7 +37,8 @@
 | BIG_ROW | 4000 | Поріг позначки «великий рядок», символи. Разом із SEARCH_TOOLS — політика WorthEditing (`size ≥ BIG_ROW` або інструмент із SEARCH_TOOLS і результат не помилка — фаза 31, CF-52): умова псевдоніма MarkCall ([SP_CTX_02_16](./context_editor.tags.sp.md#SP_CTX_02_16)) і, правило за правилом, R2/R3 ([SP_CTX_01_11](./context_editor.structures.sp.md#SP_CTX_01_11)); дім обох констант і політики — `hooks/rows.ts` |
 | MEDIA_FLAG | `@` | Позначка рядка з медіа в перегляді |
 | LIST_COUNT / MAX_LIST_COUNT | 60 / 200 | Рядків на сторінці перегляду: типово / найбільше |
-| MAX_TEXT | 8000 | Найбільша довжина summary, text, description, note, resume_prompt |
+| MAX_TEXT | 8000 | Найбільша довжина note, resume_prompt, тексту продовження звіту; межа зібраного тексту слота стану. Для summary, text, description правки — лише порада ADVISED_TEXT ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |
+| ADVISED_TEXT | 8000 | Рекомендована довжина summary, text, description правки `context_edit`: опис цих полів у схемі — `Recommended: at most <ADVISED_TEXT> chars; it stays in every later request.`; довший текст приймається ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |
 | MAX_QUEUE_EDITS | 200 | Найбільше правок у черзі |
 | MAX_QUEUE_BYTES | 3 MiB | Найбільший розмір файлу черги; межа читання файлів хоста — 4 MiB |
 | MAX_REGISTRY_BYTES | = MAX_QUEUE_BYTES | Найбільший розмір файлу реєстру тегів (TAGS_FULL, NOTES_FULL; [SP_CTX_01_10](./context_editor.structures.sp.md#SP_CTX_01_10)) |
@@ -193,6 +194,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-03 | [SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47): MAX_TEXT більше не межа summary, text, description правки; нова константа ADVISED_TEXT — порада довжини в схемі `context_edit` (задача task_20261203_152135_summary-limit) |
 | 2026-11-14 | PL_FOLD, фаза 1: CHAIN_RANK — `folds` 4; рядок констант згорток з посиланням на [SP_FOLD_01_06](./context_folds.sp.md#SP_FOLD_01_06) |
 | 2026-11-14 | PL_FOLD, фаза 2: рядок констант розгортання; INTRO_TEXT і EDIT_DESCRIPTION називають `context_recall`; шостий інструмент |
 | 2026-11-14 | PL_FOLD, фаза 3: рядок констант згортки зі словами людини (MAX_KEEP 50, BAD_KEEP, KEEP_SPLITS_PAIR, NOTHING_TO_FOLD, HEAD_ROW, KEPT_GONE, PERSON_WORDS_NOW, KEEP); INTRO_TEXT — 997 символів, STAGE_ADVICE і COMPACT_REPLY без «stay verbatim»; EDIT_DESCRIPTION — 2043 з 2048; MAX_WARNED_ROWS — межа відмови, не попередження |

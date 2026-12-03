@@ -19,7 +19,7 @@ import {
   listRows,
   MAX_FULL_ROW,
   MAX_LIST_COUNT,
-  MAX_TEXT,
+  ADVISED_TEXT,
   mergeCallRows,
   NO_REFS,
   ownerKey,
@@ -1333,7 +1333,8 @@ test('ApplyEdits — collapse, медіа не заархівовано: a span 
 })
 
 // TST-15
-test('PrepareEdits — форма правки: a non-object, a missing tool_use_id, from_index or index, an empty description and a text over MAX_TEXT are refused; a summary of exactly MAX_TEXT chars is queued', async () => {
+// [SP_CTX_DEC_47] a text over ADVISED_TEXT is queued: the length is advice, not a limit
+test('PrepareEdits — форма правки: a non-object, a missing tool_use_id, from_index or index and an empty description are refused; a summary or text over ADVISED_TEXT is queued', async () => {
   const { queued, errors } = prepare(rows(), [
     null,
     7,
@@ -1343,13 +1344,11 @@ test('PrepareEdits — форма правки: a non-object, a missing tool_use
     { op: 'collapse', from_index: 1.5, to_index: 3, summary: 's' },
     { op: 'rewrite', text: 't' },
     { op: 'describe', description: 'd' },
-    { op: 'summarize', tool_use_id: 'a', summary: 'x'.repeat(MAX_TEXT + 1) },
+    { op: 'summarize', tool_use_id: 'a', summary: 'x'.repeat(ADVISED_TEXT * 2) },
     { op: 'describe', index: 0, description: '' },
-    { op: 'rewrite', index: 6, text: 'y'.repeat(MAX_TEXT + 1) },
-    { op: 'collapse', from_index: 6, to_index: 8, summary: 'z'.repeat(MAX_TEXT + 1) },
-    { op: 'summarize', tool_use_id: 'a', summary: 'z'.repeat(MAX_TEXT) },
+    { op: 'rewrite', index: 1, text: 'y'.repeat(ADVISED_TEXT * 2) },
+    { op: 'collapse', from_index: 6, to_index: 8, summary: 'z'.repeat(ADVISED_TEXT * 2) },
   ])
-  expect(MAX_TEXT).toBe(8000)
   expect(errors).toEqual([
     'edit 1: edit must be an object',
     'edit 2: edit must be an object',
@@ -1359,12 +1358,9 @@ test('PrepareEdits — форма правки: a non-object, a missing tool_use
     'edit 6: from_index is required',
     'edit 7: index is required',
     'edit 8: index is required',
-    'edit 9: summary is too long (max 8000 chars)',
     'edit 10: description is required',
-    'edit 11: text is too long (max 8000 chars)',
-    'edit 12: summary is too long (max 8000 chars)',
   ])
-  expect(queued.map(e => e.op)).toEqual(['summarize'])
+  expect(queued.map(e => e.op)).toEqual(['summarize', 'rewrite', 'collapse'])
 })
 
 // TST-16

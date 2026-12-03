@@ -471,14 +471,16 @@ function tagRow(rows: readonly SessionMessage[], target: { anchor: string; hint:
 }
 
 // Whole items in order between the head and the records line (both always
-// there); what does not fit is counted in one line.
+// there); an item that does not fit is skipped and the later ones are still
+// tried ([SP_CTX_DEC_47]: an edit's text has no length limit); the skipped
+// ones are counted in one line.
 export function fit(items: readonly string[], max = BRIEF_MAX): string {
   const sep = '\n\n'
   let text = BRIEF_HEAD
   let left = 0
   const room = max - BRIEF_RECORDS.length - sep.length
   for (const item of items) {
-    if (left === 0 && text.length + sep.length + item.length <= room - 40) text += sep + item
+    if (text.length + sep.length + item.length <= room - 40) text += sep + item
     else left++
   }
   if (left) text += `${sep}(${left} more item(s) left out)`

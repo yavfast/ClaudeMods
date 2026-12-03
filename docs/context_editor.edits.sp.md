@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-11
-> **Updated:** 2026-11-17
+> **Updated:** 2026-12-03
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 > **Used by:** [курування історії](./context_editor.curation.sp.md) — спирається на [SP_CTX_02_02](#SP_CTX_02_02), [SP_CTX_02_05](#SP_CTX_02_05)
 >
@@ -71,7 +71,7 @@ Purpose: інструмент агента; перевіряє правки і �
 Input:
 | Parameter | Type | Required | Constraints |
 |-----------|------|----------|-------------|
-| edits | list<Edit> | yes | 1..MAX_QUEUE_EDITS |
+| edits | list<Edit> | yes | 1..MAX_QUEUE_EDITS; опис полів `summary`, `text`, `description` у схемі (TEXT у `hooks/tools.ts`) — порада довжини: `Recommended: at most <ADVISED_TEXT> chars; it stays in every later request.` ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |
 | resume | bool | no | задає `Queue.resume` поточного пакета; без нього непорожній `resume_prompt` ставить `true` у будь-якому ході, а без обох у ході оптимізації — правило нижче ([SP_CTX_DEC_16](./context_editor.decisions-01.sp.md#SP_CTX_DEC_16)) |
 | resume_prompt | string | no | ≤ MAX_TEXT; непорожній після обрізання задає `Queue.resumePrompt` і, коли виклик не передав `resume`, `Queue.resume = true` (останній явний вибір пакета, нотатка 2026-11-10); порожній ігнорується. Опис поля в схемі: `What the resumed turn is told (default: "<DEFAULT_RESUME>"); a non-empty one also resumes the batch, unless this call passes "resume": false.` |
 | keep_cache | bool | no | задає `Queue.keepCache` пакета; останнє явне значення в пакеті виграє, виклик без поля лишає вибір (типово `false`). Опис поля в схемі (з фази 32): `Keep the prompt cache up to the first edit (default false): cheaper when the earliest edit is within your last few calls and you end the turn soon.` ([SP_CTX_DEC_22](./context_editor.decisions-21.sp.md#SP_CTX_DEC_22); фаза 23). До фази 32 опис ще казав `but if this session is later resumed (--resume, reopening it), earlier answers may show twice` — хибно: дублікати дає і типове застосування (спайк [context_editor_resume](./context_editor_resume.spike.md)), і лікує їх ремонт після відновлення ([SP_CTX_02_47](./context_editor.resume.sp.md#SP_CTX_02_47)) для обох виборів |
@@ -167,7 +167,7 @@ Purpose: перевірити правки на поточній розмові 
 
 | Правка | Приймається, якщо | Інакше (причина) |
 |--------|-------------------|------------------|
-| будь-яка | `op` — один з п'яти; обов'язкові поля варіанта присутні і мають свій тип; текстові поля непорожні і ≤ MAX_TEXT | `edit must be an object` / `unknown op <op as JSON>` / `<field> is required` / `<field> is too long (max <MAX_TEXT> chars)` |
+| будь-яка | `op` — один з п'яти; обов'язкові поля варіанта присутні і мають свій тип; текстові поля непорожні, довжина не перевіряється ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) | `edit must be an object` / `unknown op <op as JSON>` / `<field> is required` |
 | summarize, drop з `ref` | `ref` розв'язується ([SP_CTX_02_17](./context_editor.tags.sp.md#SP_CTX_02_17)) | `unknown ref <ref> (<REF_HINT>)` ([SP_CTX_02_17](./context_editor.tags.sp.md#SP_CTX_02_17)); для `c<n>`, який реєстр уже видавав, — ALIAS_GONE (фаза 31) / `ref and tool_use_id are exclusive`; для `last` — причина ResolveLast: LAST_NONE / LAST_PENDING / LAST_ORPHAN (LAST_TEXTS, фаза 21) |
 | summarize, drop | існують і виклик, і результат з `tool_use_id` | `no completed tool call with that id` |
 | collapse | `0 ≤ from ≤ to < len`; рядок `to` не є рядком асистента лише з thinking (без тексту і викликів: його відбиток `assistant||` — якір діапазону, LocateSpan, — нічого не розрізняє; промпт людини з самих медіа кінцем бути може, як і раніше: жоден сусідній рядок його не замінить); діапазон містить кожен виклик разом з його результатом | `indexes out of range (0..<len − 1>)` / `row #<to> holds only thinking and cannot end a range; end it at a row with text or a tool call` / `range #<from>..#<to> splits a tool call from its result (<ids>); widen or narrow it` |
@@ -229,6 +229,7 @@ Output: рядки і `removed` — кількість прибраних слу
 
 | Date | Change |
 |------|--------|
+| 2026-12-03 | 02_02 — опис полів `summary`, `text`, `description` у схемі радить ADVISED_TEXT; 02_03 — CheckShape не відхиляє довгий текст (відмови `<field> is too long` немає) ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |
 | 2026-11-17 | PL_HELP фаза 5 ([SP_HELP_02_10](./context_helper.batches.sp.md#SP_HELP_02_10)): 02_02 — опис поля `defer` у схемі й речення `Deferred as <batch>…` з частиною `when the cache turns cold in idle, ` (застосування в простої, [SP_HELP_02_11](./context_helper.batches.sp.md#SP_HELP_02_11)) |
 | 2026-11-17 | PL_HELP фаза 4 ([SP_HELP_02_10](./context_helper.batches.sp.md#SP_HELP_02_10)): 02_02 — поле `defer` (DENIED_DEFER, пакет `b<n>`, `deferredSince`, DEFER_RETURN, без повернень, виборів пакета й замін з тегів), результат виклику з `defer`, обіцянка застосування лише за NonDeferred, рядок стану QueueStatus, прив'язка невибраних правок замість `listedKey` для наступних застосувань; рецензія фази 4 — DEFER_STATE для правок слота стану у виклику з `defer`, текст DENIED_QUEUE_FULL для черги, де всі правки відкладені |
 | 2026-11-15 | PL_FOLD, фаза 5 ([SP_FOLD_02_07](./context_folds.sp.md#SP_FOLD_02_07)): 02_01 — ланцюжок областей у заголовку, позначка `[task ▶ …]` і позначка на кожну відкриту область |

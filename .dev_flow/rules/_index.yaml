@@ -35,6 +35,9 @@ categories:
       - name: STRUCT-05
         severity: should
         summary: Let a tool that keeps the main conversation's state refuse a subagent's call
+      - name: STRUCT-06
+        severity: should
+        summary: Name every limit a tool puts on the agent's input in the tool's schema, not only in its refusal
   - category: error-handling
     file: errors.md
     summary: How background hook work records the failures it swallows.

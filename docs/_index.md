@@ -90,7 +90,7 @@
 | `SP_CTX_05_02`–`05_03` (інваріанти, сценарії) | [context_editor.scenarios.sp.md](context_editor.scenarios.sp.md) |
 | `SP_CTX_05_04` (граничні випадки) | [context_editor.edges.sp.md](context_editor.edges.sp.md) |
 | `SP_CTX_DEC_01`–`DEC_20` | [context_editor.decisions-01.sp.md](context_editor.decisions-01.sp.md) |
-| `SP_CTX_DEC_21`–`DEC_38`, `DEC_45` | [context_editor.decisions-21.sp.md](context_editor.decisions-21.sp.md) |
+| `SP_CTX_DEC_21`–`DEC_38`, `DEC_45`, `DEC_47` | [context_editor.decisions-21.sp.md](context_editor.decisions-21.sp.md) |
 | `SP_CTX_02`, `SP_CTX_03`, `SP_CTX_05`, `SP_CTX_06`, `SP_CTX_DEC` (покажчик рішень) | [context_editor.sp.md](context_editor.sp.md) |
 | `PL_CTX` | [context_editor.plan.md](context_editor.plan.md) |
 | `C_FOLD`, `C_FOLD_01`–`C_FOLD_04`, `C_FOLD_DEC_01`–`15` | [context_folds.concept.md](context_folds.concept.md) |

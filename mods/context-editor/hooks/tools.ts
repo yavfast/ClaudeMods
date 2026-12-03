@@ -1,9 +1,9 @@
 // [SP_CTX_02_01] [SP_CTX_02_02] [SP_CTX_02_11] [SP_CTX_02_19] [SP_CTX_02_32]
 // The static metadata of the mod's tools and its command: names,
 // descriptions and JSON schemas. The limits they name come from the
-// constants that enforce them. Pure data; register.ts registers it (audit
+// constants that enforce them; ADVISED_TEXT is advice, never enforced. Pure data; register.ts registers it (audit
 // PL_AUD_CTX, CF-20).
-import { LIST_COUNT, MAX_FULL_ROW, MAX_KEEP, MAX_LIST_COUNT, MAX_QUEUE_EDITS, MAX_TEXT, ROW_WINDOW } from './edits'
+import { ADVISED_TEXT, LIST_COUNT, MAX_FULL_ROW, MAX_KEEP, MAX_LIST_COUNT, MAX_QUEUE_EDITS, MAX_TEXT, ROW_WINDOW } from './edits'
 import { MAX_NOTE, MAX_NOTES, MAX_REMIND } from './notes'
 import { DEFAULT_RESUME, MAX_DOCUMENT } from './queue'
 import { HELPER_TOOL, MARK, RECALL_TOOL } from './rows'
@@ -95,6 +95,13 @@ const HOST = {
   description: `Instead of tool_use_id or ref: the id of a host row (an expanded skill, a subagent's report) from the "Host rows" list of ${LIST}. The row before it comes back without its handle.`,
 }
 
+// [SP_CTX_01_02] [SP_CTX_DEC_47] A summary, text or description: the
+// length it is advised, never refused.
+const TEXT = {
+  type: 'string',
+  description: `Recommended: at most ${ADVISED_TEXT} chars; it stays in every later request.`,
+}
+
 // [SP_CTX_01_30] [SP_CTX_02_67] The changes of a state edit; the details
 // live here, not in EDIT_DESCRIPTION ([SP_CTX_02_69]).
 const CHANGES = {
@@ -121,18 +128,18 @@ const EDIT_SCHEMA = {
       maxItems: MAX_QUEUE_EDITS,
       items: {
         oneOf: [
-          { type: 'object', properties: { op: { const: 'summarize' }, tool_use_id: { type: 'string' }, summary: { type: 'string' } }, required: ['op', 'tool_use_id', 'summary'] },
-          { type: 'object', properties: { op: { const: 'summarize' }, ref: REF, summary: { type: 'string' } }, required: ['op', 'ref', 'summary'] },
+          { type: 'object', properties: { op: { const: 'summarize' }, tool_use_id: { type: 'string' }, summary: TEXT }, required: ['op', 'tool_use_id', 'summary'] },
+          { type: 'object', properties: { op: { const: 'summarize' }, ref: REF, summary: TEXT }, required: ['op', 'ref', 'summary'] },
           { type: 'object', properties: { op: { const: 'drop' }, tool_use_id: { type: 'string' } }, required: ['op', 'tool_use_id'] },
           { type: 'object', properties: { op: { const: 'drop' }, ref: REF }, required: ['op', 'ref'] },
           { type: 'object', properties: { op: { const: 'drop' }, host: HOST }, required: ['op', 'host'] },
           {
             type: 'object',
-            properties: { op: { const: 'collapse' }, from_index: { type: 'integer' }, to_index: { type: 'integer' }, summary: { type: 'string' }, keep: KEEP },
+            properties: { op: { const: 'collapse' }, from_index: { type: 'integer' }, to_index: { type: 'integer' }, summary: TEXT, keep: KEEP },
             required: ['op', 'from_index', 'to_index', 'summary'],
           },
-          { type: 'object', properties: { op: { const: 'rewrite' }, index: { type: 'integer' }, text: { type: 'string' } }, required: ['op', 'index', 'text'] },
-          { type: 'object', properties: { op: { const: 'describe' }, index: { type: 'integer' }, description: { type: 'string' } }, required: ['op', 'index', 'description'] },
+          { type: 'object', properties: { op: { const: 'rewrite' }, index: { type: 'integer' }, text: TEXT }, required: ['op', 'index', 'text'] },
+          { type: 'object', properties: { op: { const: 'describe' }, index: { type: 'integer' }, description: TEXT }, required: ['op', 'index', 'description'] },
           { type: 'object', properties: { op: { const: 'state' }, changes: CHANGES }, required: ['op', 'changes'] },
         ],
       },

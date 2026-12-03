@@ -124,3 +124,27 @@ on('tool.call', { tool: 'mcp__visual__session_view' }, async ($, e, next) => ({ 
 ```
 
 **Provenance:** [session_view.p01.plan.md](../../docs/session_view.p01.plan.md) (PL_SESS_P1), [SP_SESS_02_01](../../docs/session_view.core.sp.md#SP_SESS_02_01) and code `NOT_KEEPER` of [SP_SESS_01_09](../../docs/session_view.core.sp.md#SP_SESS_01_09); [task_20261125_093011_session-view](../tasks/task_20261125_093011_session-view.md) block «implement — PL_SESS фаза 1» (claude-session-9e215f88), 2026-11-30; earlier the same guard in context-editor `register.ts` (`context_*`, `context_helper`).
+
+## STRUCT-06 — Name every limit a tool puts on the agent's input in the tool's schema, not only in its refusal (should)  {#STRUCT-06}
+
+**Applies to:** `mods/*/hooks/**` — the input schema and description of a plugin tool (`$.tool.register`) and the checks that answer its call.
+
+A length, count or range the tool checks on what the agent sends goes into the field's `description` (or the tool's description), interpolated from the constant the check uses, so the agent sees it before the call. A limit that has no function of its own is advice there, not a refusal. Do not rely on `maxLength` alone: whether the host enforces it is unknown, and a host refusal would drop the whole call with a generic error.
+
+### Why
+`context_edit` refused a `summary` over MAX_TEXT that its schema never named: in 4sharedFlutter 8 refusals in 4 sessions (2026-11-25…12-03), each a task card resent shorter, one extra round-trip per task close ([SP_CTX_DEC_47](../../docs/context_editor.decisions-21.sp.md#SP_CTX_DEC_47)).
+
+### Examples
+
+**Correct:**
+```ts
+// mods/context-editor/hooks/tools.ts — EDIT_SCHEMA
+const TEXT = { type: 'string', description: `Recommended: at most ${ADVISED_TEXT} chars; it stays in every later request.` }
+```
+
+**Incorrect:**
+```ts
+summary: { type: 'string' }   // while checkShape refuses `summary is too long (max 8000 chars)`
+```
+
+**Provenance:** task `task_20261203_152135_summary-limit` (fix), [SP_CTX_DEC_47](../../docs/context_editor.decisions-21.sp.md#SP_CTX_DEC_47).

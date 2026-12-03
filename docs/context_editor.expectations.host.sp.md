@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-10-21
+> **Updated:** 2026-12-03
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (вкладення хоста, можливості, субагенти, старі сесії, структури). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -37,7 +37,7 @@
 | RunProbe | очікування дією | Flush при `unknown`, зонд `running`, кінець через 3 с; окремо — зонд довше PROBE_WAIT_MS | Flush іде за вердиктом зонда; після PROBE_WAIT_MS — як `unknown` |
 | ProbeMode | лічильники і відповідь | `CONTEXT_EDITOR_PROBE=1`; вкладення, двері, кінець ходу, `session.compact` з PROBE_MARKER | сховища немає; PROBE_FILE з версією й лічильниками; `{ skip: "context-editor-probe: {…}" }`; інструменти `context_*` і `/handoff` не зареєстровані; нових тек у `~/.claude/context-editor` немає [live only: ProbeMode is the binding in `register.ts` (`CONTEXT_EDITOR_PROBE`), which no unit test runs; the live scenario «Зонд на 2.1.296 і 2.1.299» of SP_CTX_05_03 is the evidence; the answer's text is read by «ParseProbe — результати»] |
 | CompactBrief | зміст і порядок | рядок `state`, collapse і drop у черзі, `pin` на виклику, дві нотатки | BRIEF_HEAD; стан; «Use this summary for the rows from … to …» з підсумком; «Leave out <CallLabel>.»; «Keep verbatim: …»; нотатки з прев'ю цілей; BRIEF_RECORDS — у цьому порядку |
-| CompactBrief | межа | пункти разом > BRIEF_MAX | пункти цілими до межі, далі `(<n> more item(s) left out)`; результат ≤ BRIEF_MAX |
+| CompactBrief | межа | пункти разом > BRIEF_MAX; пункт довший за решту місця, а за ним короткий | пункти цілими, поки влазять; пункт, що не влазить, пропущено, наступні пробуються далі; пропущені — `(<n> more item(s) left out)`; результат ≤ BRIEF_MAX |
 | CompactBrief | ціль без рядка | правка, чиєї цілі немає в рядках | пункт пропущено [тест: «CompactBrief — межа і ціль без рядка»] |
 | ObservePassedCompact | оригінали + копії | `after` = `before` + 3 рядки підсумку | межа за трьома рядками; теги рядків, яких немає в копіях, зняті; `lastApply` знято; `introduced` → `reintroduce`; черга порожня |
 | ObservePassedCompact | інший порядок | `after` не починається з `before` | межа не пишеться (OBSERVE_NO_PREFIX); теги чистяться за `after`; черга порожня |
@@ -100,3 +100,4 @@
 | 2026-10-15 | Рядки §05_01 перенесено дослівно з [context_editor.expectations.sp.md](./context_editor.expectations.sp.md): поділ таблиці за модулями (structural-event) |
 | 2026-10-17 | Аудит коду (TST-5): рядки без тесту за правилом [SP_CTX_05_01](./context_editor.expectations.sp.md#SP_CTX_05_01) — `[тест: «…»]` на наявні тести (ShapeSubagentResult, SweepSessions, PackSession, Packer, RestoreSession: назви `Contract: scenario` англійською; RunProbe, CompactBrief); ProbeMode і ArchiveRoot — `[live only]` |
 | 2026-10-21 | Фаза 47 ([SP_CTX_DEC_45](./context_editor.decisions-21.sp.md#SP_CTX_DEC_45)): ArchiveRoot від `$.session.root()`, випадок «оболонка після `cd`»; шляхи ShapeSubagentResult і SweepSessions — `<project>` |
+| 2026-12-03 | CompactBrief, межа: пункт, що не влазить, пропускається, наступні пробуються далі ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |

@@ -153,6 +153,9 @@ export const HELPER_CALL = `${OWN_TOOLS}${HELPER_TOOL}`
 export const LIST_COUNT = 60
 export const MAX_LIST_COUNT = 200
 export const MAX_TEXT = 8000
+// [SP_CTX_01_02] [SP_CTX_DEC_47] The length the schema advises for a summary,
+// text or description; a longer one is queued all the same.
+export const ADVISED_TEXT = 8000
 export const MAX_QUEUE_EDITS = 200
 export const HEAD_ROWS = 8
 // The most rows a read of the conversation gives, and the most messages of its API form.
@@ -1102,9 +1105,11 @@ export function describeEdit(edit: Edit): string {
   }
 }
 
+// [SP_CTX_01_02] [SP_CTX_DEC_47] A summary, text or description has no
+// length limit: the schema advises ADVISED_TEXT, and the queue's size stays
+// bounded by MAX_QUEUE_BYTES.
 function textError(value: unknown, field: string): string | undefined {
   if (typeof value !== 'string' || value.trim() === '') return `${field} is required`
-  if (value.length > MAX_TEXT) return `${field} is too long (max ${MAX_TEXT} chars)`
   return undefined
 }
 
