@@ -6,7 +6,9 @@
 
 import { expect, test } from 'claude-code/testing'
 import { opPlan, opStage } from '../hooks/session/keeper'
-import { MAIN, onReport, onRequest, onSpawn, onTool, onTurnEnd, onTurnStart, recover, tokenSum, type TurnMemory } from '../hooks/session/measure'
+import { AGENT_PLAN_AFTER } from '../hooks/session/constants'
+import { MAIN, newTokens, onReport, onRequest, onSpawn, onTool, onTurnEnd, onTurnStart, onWindow, recover, type TurnMemory } from '../hooks/session/measure'
+import { AGENT_BRIEF, AGENT_HINT, agentRemindAnswer, briefPrompt, markAgentHinted } from '../hooks/session/remind'
 import type { SessionIO } from '../hooks/session/port'
 import { asMeasure, SessionMemory } from '../hooks/session/state'
 import { runOp } from '../hooks/session/tool'
@@ -54,7 +56,7 @@ test('a stage holds the main agent\'s and the subagent\'s tokens without subtrac
   expect(metric('b').mainUsage).toEqual(main)
   expect(metric('b').subUsage).toEqual(sub)
   // The main agent's usage holds no subagent's (probe Q2): the stage's total is the plain sum.
-  expect(tokenSum(metric('b').mainUsage) + tokenSum(metric('b').subUsage)).toBe(tokenSum(main) + tokenSum(sub))
+  expect(newTokens(metric('b').mainUsage) + newTokens(metric('b').subUsage)).toBe(newTokens(main) + newTokens(sub))
 
   // A turn across the boundary: the request after `done b then c` goes to c; the subagent's stays in b; the
   // main agent's turn gives b its time up to the boundary and c the rest.
@@ -66,8 +68,8 @@ test('a stage holds the main agent\'s and the subagent\'s tokens without subtrac
   await react((s, m) => onTurnEnd(s, m, SUB, 't-sub', 14_541, 28_000))
   await react((s, m) => onTurnEnd(s, m, MAIN, 't-main', 32_392, 33_824))
   expect(metric('c').mainUsage).toEqual(late)
-  expect(tokenSum(metric('c').subUsage)).toBe(0)
-  expect(tokenSum(metric('b').subUsage)).toBe(tokenSum(sub) + tokenSum(late))
+  expect(newTokens(metric('c').subUsage)).toBe(0)
+  expect(newTokens(metric('b').subUsage)).toBe(newTokens(sub) + newTokens(late))
   expect(metric('b').subTime).toBe(14_541)
   expect([metric('b').mainTime, metric('c').mainTime]).toEqual([26_000 - 1_655, 32_392 - (26_000 - 1_655)])
   // The keeper's marks give the attempt's length.
@@ -133,3 +135,71 @@ test('a running node shows its turn in progress: finished turns + now − turnAt
   expect([at(200_000)[0], s.measure.agents.map(a => a.turnAt ?? null)]).toEqual([[MAIN, 'waiting', 0], [null, null]])
 })
 
+test('token measure: a minute and every page number count new tokens, never the cache read; the main agent\'s context is its last request\'s input [SP_SESS_05_01] [SP_SESS_02_03] [SP_SESS_DEC_36]', () => {
+  const { s, mem } = setup()
+  onTurnStart(s, mem, MAIN, 't1', 2_000)
+  const first = { input: 10, output: 400, cacheRead: 300_000, cacheWrite: 2_000 }
+  onRequest(s, MAIN, first, 60_100)
+  expect([newTokens(first), s.measure.minutes.at(-1)!.tokens]).toEqual([2_410, 2_410])
+  expect(s.measure.context).toEqual({ tokens: 302_010, window: null, at: 60_100 })
+  // [SP_SESS_05_02] The stage's total is the new tokens of its sums; the node keeps all four fields.
+  const node = s.measure.agents.find(a => a.id === MAIN)!
+  expect([node.usage.cacheRead, newTokens(node.usage)]).toEqual([300_000, 2_410])
+  // A subagent's request gives no context of its own.
+  onRequest(s, SUB, { input: 5, output: 50, cacheRead: 9_000, cacheWrite: 100 }, 60_200)
+  expect(s.measure.context!.tokens).toBe(302_010)
+  // The window from the host at the turn's end; a missing or bad one leaves it.
+  expect(onWindow(s, 1_000_000, 61_000)).toEqual({ view: false, measure: true })
+  expect(onWindow(s, 0, 61_100)).toEqual({ view: false, measure: false })
+  expect(onWindow(s, undefined, 61_100)).toEqual({ view: false, measure: false })
+  expect(s.measure.context).toEqual({ tokens: 302_010, window: 1_000_000, at: 60_100 })
+  // The next request keeps the window; with no context yet, the window comes with zero tokens.
+  onRequest(s, MAIN, { input: 1, output: 1, cacheRead: 100, cacheWrite: 0 }, 62_000)
+  expect(s.measure.context).toEqual({ tokens: 101, window: 1_000_000, at: 62_000 })
+  const fresh = setup()
+  onWindow(fresh.s, 200_000, 5_000)
+  expect(fresh.s.measure.context).toEqual({ tokens: 0, window: 200_000, at: 5_000 })
+})
+
+test('reminder to a subagent: once, after AGENT_PLAN_AFTER calls without a plan, while the page is open; never with a refusal [SP_SESS_05_01] [SP_SESS_02_05]', () => {
+  const { s, mem } = setup()
+  onSpawn(s, SUB, { description: 'Review' }, 2_000)
+  onTurnStart(s, mem, SUB, 't-sub', 2_010)
+  const none = new Set<string>()
+  type Res = { deny?: string; context?: readonly string[]; result?: string }
+  const ok: Res = { result: 'x' }
+  const withContext: Res = { result: 'x', context: ['other'] }
+  const denied: Res = { deny: 'no' }
+  for (let i = 1; i < AGENT_PLAN_AFTER; i++) onTool(s, SUB, 'Read', { file_path: `f${i}` }, 2_100 + i)
+  expect(agentRemindAnswer(ok, s, SUB, 1, none)).toBe(null)
+  onTool(s, SUB, 'Read', { file_path: 'last' }, 2_200)
+  expect(agentRemindAnswer(ok, s, SUB, 0, none)).toBe(null)
+  expect(agentRemindAnswer(denied, s, SUB, 1, none)).toBe(null)
+  expect(agentRemindAnswer(withContext, s, SUB, 1, none)).toEqual({ result: 'x', context: ['other', AGENT_HINT] })
+  // The module's mark at once, the state's on the chain: either stops a second reminder.
+  expect(agentRemindAnswer(ok, s, SUB, 1, new Set([SUB]))).toBe(null)
+  expect(markAgentHinted(s, SUB)).toEqual({ view: true, measure: false })
+  expect(markAgentHinted(s, SUB)).toEqual({ view: false, measure: false })
+  expect(agentRemindAnswer(ok, s, SUB, 1, none)).toBe(null)
+  // The main agent never gets it; a subagent with a plan or a final node neither.
+  for (let i = 0; i < AGENT_PLAN_AFTER; i++) onTool(s, MAIN, 'Read', {}, 3_000 + i)
+  expect(agentRemindAnswer(ok, s, MAIN, 1, none)).toBe(null)
+  const other = 'b9'
+  for (let i = 0; i < AGENT_PLAN_AFTER; i++) onTool(s, other, 'Read', {}, 4_000 + i)
+  s.view.agentPlans = [{ agent: other, rev: 9, title: 'x', goal: null, stages: [{ id: 'a', title: 'A', goal: null, status: 'planned', attempt: 0, startedAt: null, endedAt: null, reason: null }], at: 1, updatedAt: 1 }]
+  expect(agentRemindAnswer(ok, s, other, 1, none)).toBe(null)
+  s.view.agentPlans = []
+  onReport(s, { agentId: other, status: 'completed' }, 5_000)
+  expect(agentRemindAnswer(ok, s, other, 1, none)).toBe(null)
+})
+
+test('the brief line: appended to a subagent\'s launch prompt while the page is open; never twice, never to a resumed run or an empty prompt [SP_SESS_05_01] [SP_SESS_02_05] [SP_SESS_DEC_35]', () => {
+  expect(briefPrompt('Review the parser.  \n', 1, false)).toBe(`Review the parser.\n\n${AGENT_BRIEF}`)
+  expect(AGENT_BRIEF.includes('mcp__visual__session_view')).toBe(true)
+  // The page closed, a resumed run (the host ignores a rewrite), an empty prompt, a prompt that already names the
+  // tool, a prompt that is no text: unchanged.
+  expect([briefPrompt('Review the parser.', 0, false), briefPrompt('Go on.', 1, true), briefPrompt('   ', 2, false), briefPrompt('Keep your plan with session_view.', 1, false), briefPrompt(undefined, 1, false)])
+    .toEqual([null, null, null, null, null])
+  // A rewritten prompt names the tool: a second pass leaves it.
+  expect(briefPrompt(briefPrompt('x', 1, false), 1, false)).toBe(null)
+})

@@ -105,7 +105,7 @@ const done = edits.filter(...).map(e => (applied.kept.has(e) ? { ...e, kept: app
 
 **Applies to:** `mods/*/hooks/**` — a plugin tool (`$.tool.register`) whose call changes state of the main conversation or the session: its context, its plan, its view.
 
-A plugin's MCP tool is offered to subagents too, and its description invites any agent to call it. When the tool's state belongs to the main agent, the hook that answers it refuses a call whose event carries `agentId` (a subagent's) with `{ deny }` and its own code, before any change.
+A plugin's MCP tool is offered to subagents too, and its description invites any agent to call it. When the tool's state belongs to the main agent, the hook that answers it refuses a call whose event carries `agentId` (a subagent's) with `{ deny }` and its own code, before any change. A tool may give a subagent operations over state of its own (`session_view`: a subagent's own plan, PL_SESS phase 17); the refusal then covers every operation that changes the main agent's state, and the subagent's operations write none of the main agent's plan, items, offers, maps or layout (shared bounds such as `MAX_NOTES` aside).
 
 ### Why
 context-editor refuses a subagent's `context_*` calls (`register.ts`, «a subagent's context cannot be edited»); the first version of `session_view` (PL_SESS phase 1) took a subagent's `op plan` as the keeper's, so a general-purpose subagent following the tool's description could replace the main agent's plan (review of phase 1, S1; [C_SESS_DEC_02](../../docs/session_view.core.concept.md#C_SESS_DEC_02): the main agent is the keeper).
@@ -114,8 +114,10 @@ context-editor refuses a subagent's `context_*` calls (`register.ts`, «a subage
 
 **Correct:**
 ```ts
-// mods/visual/hooks/session/tool.ts — runOp
-if (typeof input.agentId === 'string') return refusedAnswer('NOT_KEEPER', 'only the main agent keeps the session view')
+// mods/visual/hooks/session/tool.ts — runOp: a subagent keeps only its own plan (SP_SESS_02_29)
+const sub = typeof input.agentId === 'string'
+const spec = sub ? AGENT_OPS.get(name) : OPS.get(name)   // plan, stage, note over the subagent's own plan
+if (sub && !spec && OPS.has(name)) return refusalText(shown, refused('NOT_KEEPER', `${shown} belongs to the main agent`, '…'))
 ```
 
 **Incorrect:**

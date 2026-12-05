@@ -31,8 +31,9 @@ function runningCount(view: ViewState): number {
 
 test('plan: a new plan, a repeat, a replacement that keeps the running stage and earlier attempts, a plan without the running stage [SP_SESS_05_01] [SP_SESS_02_02]', async () => {
   const k = keeper()
-  // [SP_SESS_02_01] Only the main agent keeps the view: a subagent's call (it carries `agentId`) changes nothing.
-  expect(await k.call({ ...PLAN, agentId: 'a1' })).toEqual({ text: 'session_view: plan refused — NOT_KEEPER: only the main agent keeps the session view\nhint: report your progress to the main agent instead', refused: true })
+  // [SP_SESS_02_01] [SP_SESS_02_29] A subagent (its call carries `agentId`) keeps only its own plan: the task's
+  // operations refuse it and change nothing (session.agentplan.test.ts holds its own plan).
+  expect(await k.call({ op: 'item', text: 'x', agentId: 'a1' })).toEqual({ text: 'session_view: item refused — NOT_KEEPER: item belongs to the main agent\nhint: a subagent keeps only its own plan: op plan, stage, note; report the rest to the main agent', refused: true })
   expect(k.host.files.has(`${DIR}/sess/view.json`)).toBe(false)
   // A new plan: rev 1, every stage planned, the task set.
   const first = await k.call({ ...PLAN, stages: [...PLAN.stages, { id: 'd0', title: 'Ship' }] })

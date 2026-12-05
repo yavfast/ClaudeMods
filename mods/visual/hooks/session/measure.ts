@@ -11,6 +11,7 @@ import {
   ACTIVITY_KEPT, DESCRIPTION_MAX, FIRST_PROMPT_MAX, GAP_MIN_MS, MAIN, MAX_ITEMS, MINUTES_KEPT, NARRATOR_EVENTS, NOTE_MAX, PLAN_DRAFT_MAX,
   TITLE_MAX,
 } from './constants'
+import { addAction, closeActions, endAction } from './actions'
 import { cleanText, clipText } from './text'
 import {
   type AgentId, type AgentNode, type AttemptMetric, type Item, lastAttemptOf, type MeasureState, noTokens, runningStageOf,
@@ -151,9 +152,13 @@ function addTokens(a: Tokens, b: Tokens): void {
   a.cacheWrite += b.cacheWrite
 }
 
-/** [SP_SESS_01_01] «Tokens» on the page: the sum of the four fields. */
-export function tokenSum(t: Tokens): number {
-  return t.input + t.output + t.cacheRead + t.cacheWrite
+/**
+ * [SP_SESS_02_03] «Міра токенів» [C_SESS_DEC_30]: the new tokens of a usage — input without the cache, the cache
+ * write and the output; never the cache read, which every request of a conversation repeats. Every token number
+ * of the page and the strip is this of its sum; only the working mode's split shows the four fields.
+ */
+export function newTokens(t: Tokens): number {
+  return t.input + t.cacheWrite + t.output
 }
 
 // --- Stages and buckets ---
@@ -245,7 +250,7 @@ function minuteOf(m: MeasureState, now: Time): { at: Time; tokens: number; tools
 // --- The agent tree ---
 
 /** True for a final status of a node. */
-function isFinal(status: AgentNode['status']): boolean {
+export function isFinal(status: AgentNode['status']): boolean {
   return status === 'done' || status === 'failed' || status === 'stopped'
 }
 
@@ -283,7 +288,7 @@ function mainNode(s: SessionState, now: Time): { node: AgentNode; changed: Chang
  * before `agent.spawn` resolves, [SP_SESS_01_04]) in the stage and attempt that are active then, with its item
  * `agent` there while the stage has room ([SP_SESS_01_06]).
  */
-function subNode(s: SessionState, id: AgentId, status: AgentNode['status'], now: Time): { node: AgentNode; changed: Changed } {
+export function subNode(s: SessionState, id: AgentId, status: AgentNode['status'], now: Time): { node: AgentNode; changed: Changed } {
   const m = s.measure
   m.startedAt ??= now
   const found = nodeOf(m, id)
@@ -322,6 +327,8 @@ function setStatus(s: SessionState, node: AgentNode, status: AgentNode['status']
   if (isFinal(status)) {
     node.endedAt = now
     node.turnAt = null
+    // [SP_SESS_02_30] The report, or the host's list's final status, closes the agent's open action notes.
+    closeActions(s.measure, node.id, now)
     if (item && item.status !== 'closed') {
       item.status = 'closed'
       item.closedAt = now
@@ -385,16 +392,30 @@ export function onTurnStart(s: SessionState, mem: TurnMemory, agent: AgentId, tu
 
 /**
  * [SP_SESS_02_03] The end of a request with `usage` (`turn.step`): to the node, to the main agent's active
- * attempt (`mainUsage`) or the subagent's attempt (`subUsage`), and to the minute bucket. The main agent's
- * usage holds no subagent's ([SP_SESS_01_04]), so nothing is subtracted.
+ * attempt (`mainUsage`) or the subagent's attempt (`subUsage`), its new tokens to the minute bucket. The main
+ * agent's usage holds no subagent's ([SP_SESS_01_04]), so nothing is subtracted. [SP_SESS_DEC_36] The main
+ * agent's request also gives its context: the request's whole input, as the status line and `/context` count it.
  */
 export function onRequest(s: SessionState, agent: AgentId, usage: Tokens, now: Time): Changed {
   const { node, changed } = anyNode(s, agent, now)
   addTokens(node.usage, usage)
   const bucket = bucketOf(s, node)
   addTokens(agent === MAIN ? bucket.mainUsage : bucket.subUsage, usage)
-  minuteOf(s.measure, now).tokens += tokenSum(usage)
+  minuteOf(s.measure, now).tokens += newTokens(usage)
+  if (agent === MAIN) s.measure.context = { tokens: usage.input + usage.cacheRead + usage.cacheWrite, window: s.measure.context?.window ?? null, at: now }
   return both(changed, MEASURE)
+}
+
+/**
+ * [SP_SESS_02_03] «Контекст головного агента» [SP_SESS_DEC_36]: the model's window from `$.session.usage()` at the
+ * main agent's turn end; a window that is not a positive number leaves it as it was.
+ */
+export function onWindow(s: SessionState, window: unknown, now: Time): Changed {
+  if (typeof window !== 'number' || !Number.isFinite(window) || window <= 0) return NONE
+  const context = s.measure.context
+  if (context && context.window === window) return NONE
+  s.measure.context = context ? { ...context, window } : { tokens: 0, window, at: now }
+  return MEASURE
 }
 
 /**
@@ -416,6 +437,8 @@ export function onTurnEnd(s: SessionState, mem: TurnMemory, agent: AgentId, turn
   } else {
     delete mem.agentTurns[agent]
   }
+  // [SP_SESS_02_30] A call the host cut off with the turn is no current action any more.
+  closeActions(s.measure, agent, now)
   const { node, changed } = anyNode(s, agent, now)
   node.time += ms
   node.turnAt = null
@@ -467,6 +490,9 @@ export function onTool(s: SessionState, agent: AgentId, tool: string, input: Too
   bucketOf(s, node).tools += 1
   if (agent === MAIN) s.measure.mainTools += 1
   minuteOf(s.measure, now).tools += 1
+  // [SP_SESS_02_30] The call's action note, in the attempt its count went to (the bucket "" — none).
+  const active = agent === MAIN ? activeStage(s.view) : node.stageId !== null && node.attempt !== null ? { id: node.stageId, attempt: node.attempt } : null
+  addAction(s.measure, agent, tool, input, active ? { stageId: active.id, attempt: active.attempt } : null, now)
   let out = both(changed, MEASURE)
   if (agent === MAIN && tool === 'TodoWrite') out = both(out, mirrorTodos(s.view, input.todos, now))
   return out
@@ -474,6 +500,13 @@ export function onTool(s: SessionState, agent: AgentId, tool: string, input: Too
 
 /** What `next(e)` of a `tool.call` answered, as the measurement reads it. */
 export type ToolAnswer = { deny?: string; isError?: true; result?: unknown; text?: string }
+
+/** [SP_SESS_02_30] «on end»: `next(e)` of any agent's call (but `session_view`) answered — its action note ends. */
+export function onToolEnd(s: SessionState, agent: AgentId, tool: string, input: ToolInput, res: ToolAnswer, now: Time): Changed {
+  if (tool === SESSION_TOOL_NAME) return NONE
+  const id = typeof input.tool_use_id === 'string' ? input.tool_use_id : ''
+  return endAction(s.measure, agent, id, tool, res.deny !== undefined || res.isError === true, now) ? MEASURE : NONE
+}
 
 /** The text of a call's result: its `text`, a string result, or the result as JSON. */
 function resultText(res: ToolAnswer): string {
@@ -665,5 +698,7 @@ export function recover(s: SessionState, mem: TurnMemory, now: Time): Changed {
     node.turnAt = null
     out = MEASURE
   }
+  // [SP_SESS_02_06] [SP_SESS_02_30] No call of before the reload is still running.
+  if (closeActions(m, null, now)) out = MEASURE
   return out
 }

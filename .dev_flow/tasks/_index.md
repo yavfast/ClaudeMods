@@ -23,6 +23,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Active Tasks
 
+- [task_20261205_090810_session-view-additions](task_20261205_090810_session-view-additions.md) — `311bda71` — `done` — Сторінка «Сесія»: плани субагентів, нотатки викликів, крапки дії, лічильники токенів, заголовок завдання
 - [task_20261126_113903_agent-messaging](task_20261126_113903_agent-messaging.md) — `a8d9cb89` — `concept` — Обмін повідомленнями між агентами різних проєктів (спайк agent_messaging concluded; концепт мода «пошта агентів», C_MAIL)
 - [task_C_CTX](task_C_CTX.md) — `bd80217a, 8e44a3be, a3902d56, decd4bc6, d5614704, 4118db51, 4cdf50ec, 355660b2, af2d71e6, a477d71d` — `plan` — Редактор контексту агента: фази PL_CTX 1–48 закомічені, відкрите — backlog PL_CTX
 - [task_20261010_083402_stage-cleanup](task_20261010_083402_stage-cleanup.md) — `decd4bc6, d5614704, 355660b2` — `verify` — Динамічна оптимізація частини контексту за етапами; практика на реальних задачах (P1–P25)

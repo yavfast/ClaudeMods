@@ -43,6 +43,10 @@ export type Labels = {
   by: Readonly<Record<'keeper' | 'narrator', string>>
   /** The main agent in the agent tree. */
   mainAgent: string
+  /** [SP_SESS_01_13] A subagent with neither a type nor a description, in an author mark. */
+  subagent: string
+  /** [SP_SESS_01_14] [SP_SESS_02_30] The caption of the running stage's trail of actions. */
+  actions: string
   /** A task with no title yet. */
   noTask: string
   /** Empty states of the components. */
@@ -64,7 +68,7 @@ export type Labels = {
     state: Readonly<Record<'hot' | 'changed' | 'read' | 'named' | 'idle', string>>
   }
   /** Tile captions of `Metrics`. */
-  metrics: Readonly<Record<'time' | 'work' | 'tokens' | 'tools' | 'agents' | 'input' | 'output' | 'cacheRead' | 'cacheWrite' | 'perMinute', string>>
+  metrics: Readonly<Record<'time' | 'work' | 'tokens' | 'context' | 'tools' | 'agents' | 'input' | 'output' | 'cacheRead' | 'cacheWrite' | 'perMinute', string>>
   /** [SP_SESS_02_12] The words of the value format. */
   format: {
     second: string
@@ -143,6 +147,8 @@ const EN: Labels = {
   line: { main: 'main', mainWorks: 'main is working', subagents: n => `subagents running: ${n}`, waiting: 'waiting for your answer', idle: 'nobody is working', turn: 'your turn', chat: word => `The session waits for you in the chat: ${word}`, noteAge: age => `last note ${age} ago` },
   by: { keeper: 'agent', narrator: 'narrator' },
   mainAgent: 'main',
+  subagent: 'subagent',
+  actions: 'actions:',
   noTask: 'no task yet',
   empty: { stages: 'no stages yet', agents: 'no agents yet', notes: 'no notes yet', objects: 'no objects yet', timeline: 'nothing measured yet' },
   map: {
@@ -152,7 +158,7 @@ const EN: Labels = {
     state: { hot: 'in work', changed: 'changed', read: 'read', named: 'named', idle: 'untouched' },
   },
   metrics: {
-    time: 'time', work: 'work', tokens: 'tokens', tools: 'tool calls', agents: 'subagents', input: 'input', output: 'output',
+    time: 'time', work: 'work', tokens: 'tokens', context: 'context', tools: 'tool calls', agents: 'subagents', input: 'input', output: 'output',
     cacheRead: 'cache read', cacheWrite: 'cache write', perMinute: 'tokens per minute',
   },
   format: { second: 's', minute: 'min', hour: 'h', thousand: 'k', million: 'M', decimal: '.', yes: 'yes', no: 'no' },
@@ -200,6 +206,8 @@ const UK: Labels = {
   line: { main: 'головний', mainWorks: 'головний працює', subagents: n => `субагентів працює: ${n}`, waiting: 'чекає на вашу відповідь', idle: 'ніхто не працює', turn: 'ваш хід', chat: word => `Сесія чекає на вас у чаті: ${word}`, noteAge: age => `остання нотатка ${age} тому` },
   by: { keeper: 'агент', narrator: 'оповідач' },
   mainAgent: 'головний',
+  subagent: 'субагент',
+  actions: 'дії:',
   noTask: 'завдання ще не названо',
   empty: { stages: 'етапів ще немає', agents: 'агентів ще немає', notes: 'нотаток ще немає', objects: "об'єктів ще немає", timeline: 'ще нічого не виміряно' },
   map: {
@@ -209,7 +217,7 @@ const UK: Labels = {
     state: { hot: 'у роботі', changed: 'змінено', read: 'читано', named: 'названо', idle: 'не чіпано' },
   },
   metrics: {
-    time: 'час', work: 'робота', tokens: 'токени', tools: 'виклики', agents: 'субагенти', input: 'вхід', output: 'вихід',
+    time: 'час', work: 'робота', tokens: 'токени', context: 'контекст', tools: 'виклики', agents: 'субагенти', input: 'вхід', output: 'вихід',
     cacheRead: 'читання кешу', cacheWrite: 'запис кешу', perMinute: 'токени за хвилину',
   },
   format: { second: 'с', minute: 'хв', hour: 'год', thousand: ' тис.', million: ' млн', decimal: ',', yes: 'так', no: 'ні' },

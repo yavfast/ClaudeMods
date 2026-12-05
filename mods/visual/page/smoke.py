@@ -5,12 +5,14 @@
 # and after a change, `: ping`, POST /event (204 + an EVENT line, 400, 413), a busy port, the exit on a
 # `stopped` snapshot and when the parent process is gone. [SP_SESS_02_16] [PL_SESS_P8]: no SSE `session` while
 # `page/session.json` is missing, the event after the file is written and after its change, `CLIENTS <n>` lines on
-# a connection and a disconnection of the event stream.
+# a connection and a disconnection of the event stream. [SP_SESS_02_31] [PL_SESS_P17]: the action dots' style — the
+# period DOTS_PERIOD_MS of hooks/session/constants.ts, the delays of 1/6 and 2/6 of it, the reduced-motion rule.
 
 import http.client
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +26,19 @@ SERVER = os.path.join(HERE, 'server.py')
 TOKEN = 'ab' * 16
 POLL_MS, PING_MS, MAX_BYTES = 50, 300, 16384
 failures = []
+
+
+def check_dots(page):
+    # [SP_SESS_02_31] The page's style moves the dots with the period of the constant the drawers and the spec name.
+    with open(os.path.join(HERE, '..', 'hooks', 'session', 'constants.ts'), encoding='utf-8') as f:
+        found = re.search(r'export const DOTS_PERIOD_MS = ([0-9_]+)', f.read())
+    period = int(found.group(1).replace('_', '')) / 1000 if found else None
+    secs = lambda v: f'{v:g}s'
+    check('the dots move with DOTS_PERIOD_MS', period is not None and f'.sv-dots circle {{ animation: sv-dot {secs(period)} ' in page, f'period {period}')
+    check('the second and third dot lag 1/6 and 2/6 of it', period is not None
+          and f':nth-child(2) {{ animation-delay: {secs(round(period / 6, 3))}; }}' in page
+          and f':nth-child(3) {{ animation-delay: {secs(round(2 * period / 6, 3))}; }}' in page)
+    check('reduced motion stops the dots', re.search(r'@media \(prefers-reduced-motion: reduce\) \{ \.sv-dots circle \{ animation: none; opacity: 0\.7; \} \}', page) is not None)
 
 
 def check(name, ok, detail=''):
@@ -114,6 +129,7 @@ def main():
         check('the document is well-formed XML', True)
     except ET.ParseError as e:
         check('the document is well-formed XML', False, str(e))
+    check_dots(data.decode('utf-8'))
 
     lines = lines_of(proc)
     resp, _, conn = request(port, 'GET', '/events?t=' + TOKEN)

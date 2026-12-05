@@ -116,6 +116,13 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 /* The mod's SVG of a section carries its own light and dark palette: no backing. */
 #zoom svg { width: 100%; height: auto; display: block; }
 #zoom pre { margin-top: 10px; }
+/* [SP_SESS_02_31] The action dots: the only motion of the page. Opacity 0.35 -> 1 -> 0.35 over DOTS_PERIOD_MS (1.2 s),
+   the second and the third circle 1/6 and 2/6 of the period later; with reduced motion they stand at 0.7. */
+@keyframes sv-dot { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.sv-dots circle { animation: sv-dot 1.2s ease-in-out infinite; }
+.sv-dots circle:nth-child(2) { animation-delay: 0.2s; }
+.sv-dots circle:nth-child(3) { animation-delay: 0.4s; }
+@media (prefers-reduced-motion: reduce) { .sv-dots circle { animation: none; opacity: 0.7; } }
 ]]></style>
 </head>
 <body>
@@ -771,6 +778,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     else if (action.a === 'mapview') send({ type: 'sess.mapview', view: action.view }).catch(noop);
     // [SP_SESS_02_26] A stage of the plan unfolded or folded: the mod writes the choice and sends the new drawing.
     else if (action.a === 'stage') send({ type: 'sess.stageopen', stage: action.stage, open: action.open === true }).catch(noop);
+    // [SP_SESS_02_32] A subagent's node unfolded or folded: the same way as a stage.
+    else if (action.a === 'agent') send({ type: 'sess.agentopen', agent: action.agent, open: action.open === true }).catch(noop);
   });
   $('cardClose').addEventListener('click', closeCard);
   $('zoomClose').addEventListener('click', function () { $('zoom').hidden = true; });

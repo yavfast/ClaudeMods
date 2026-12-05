@@ -1,22 +1,26 @@
 // [PL_SESS_P6] [SP_SESS_01_13] [SP_SESS_02_03] ViewData: the session data the layout's paths read and the
 // session components draw, built from the state on each snapshot for the page's mode and language. The shape is
 // the catalog's (`catalog.ts`, one source); the TypeScript types here follow it field by field. Offers and the
-// page's requests from PL_SESS phase 9; dialogs join the offers in phase 10; a stage's `open` from phase 15.
+// page's requests from PL_SESS phase 9; dialogs join the offers in phase 10; a stage's `open` from phase 15; the
+// subagents' plans and notes, the action notes and the main agent's context from phase 17.
 
 import { paletteColor, THEME, type Theme } from '../draw/theme'
-import { FOCUS_MARKS_DRAWN, MAIN, STAGE_SIGN, STAGE_TONE } from './constants'
+import { currentAction, trailOf } from './actions'
+import { agentPlanOf, runningAgentStage } from './agentplan'
+import { AGENT_NAME_MAX, FOCUS_MARKS_DRAWN, MAIN, STAGE_SIGN, STAGE_TONE } from './constants'
 import type { MapIndex } from './map'
 import { duration, formatter, type FocusMarkView, type SessionDraw } from './expand'
 import { fromEvents, mapStructure, mapView, type ObjectState } from './focus'
 import { progressOf } from './keeper'
 import type { Lang, Labels } from './labels'
 import { LABELS } from './labels'
-import { activeStage, topFolder, tokenSum } from './measure'
+import { activeStage, newTokens, topFolder } from './measure'
 import { type OfferView, offerViews } from './offers'
 import { type RequestView, requestViews } from './requests'
+import { clipText } from './text'
 import {
-  lastAttemptOf, MAP_VIEWS, runningStageOf, type AgentNode, type Attempt, type AttemptMetric, type Duration, type Mode, type Note,
-  type HostState, type SessionState, type Stage, type Time,
+  lastAttemptOf, MAP_VIEWS, runningStageOf, type ActionMark, type AgentNode, type AgentPlan, type Attempt, type AttemptMetric, type Duration,
+  type Mode, type Note, type HostState, type SessionState, type Stage, type Time,
 } from './types'
 
 /** [SP_SESS_01_13] The tone the mod derives (the values of `Node.tone`). */
@@ -43,6 +47,8 @@ export type ItemView = {
   agent: string | null
   time: Duration | null
   tokens: number | null
+  /** [SP_SESS_02_29] An `agent` item of a subagent with a plan: «k of N · the running stage's title». */
+  plan: string | null
 }
 
 /** [SP_SESS_01_13] NoteView. */
@@ -53,9 +59,39 @@ export type NoteView = {
   /** In presentation: the retelling when there is one. */
   text: string
   original: string
-  by: 'keeper' | 'narrator'
+  by: 'keeper' | 'narrator' | 'agent'
   at: Time
   age: Duration
+  /** [SP_SESS_02_29] The subagent's colour; only for `by: agent`. */
+  agent: string | null
+  /** [SP_SESS_02_29] The subagent's name for the author mark; only for `by: agent`. */
+  agentName: string | null
+}
+
+/** [SP_SESS_01_13] [SP_SESS_02_30] ActionView: an action note as the page shows it. */
+export type ActionView = {
+  text: string
+  /** The agent's colour. */
+  agent: string
+  /** The agent's name: «main» for the main agent, a subagent's as in NoteView. */
+  agentName: string
+  from: ActionMark['from']
+  /** No end yet, and the agent's node runs. */
+  running: boolean
+  at: Time
+}
+
+/** [SP_SESS_01_13] [SP_SESS_02_29] AgentPlanView: a subagent's own plan as the agent tree shows it. */
+export type AgentPlanView = {
+  title: string
+  n: number
+  /** The running stage's number; without one, the stages done or skipped. */
+  k: number
+  running: boolean
+  /** «k of N» with a running stage, else «done k of N». */
+  place: string
+  current: string | null
+  stages: { id: string; n: number; title: string; goal: string | null; status: Stage['status']; tone: ViewTone; sign: string; attempt: number; reason: string | null }[]
 }
 
 /** [SP_SESS_01_13] StageView. */
@@ -84,6 +120,8 @@ export type StageView = {
   attemptList: AttemptView[]
   items: ItemView[]
   notes: NoteView[]
+  /** [SP_SESS_02_30] The trail of the current attempt: only of the running stage of the current plan, in the working mode. */
+  trail: ActionView[]
 }
 
 /** [SP_SESS_01_13] AgentView. */
@@ -100,6 +138,16 @@ export type AgentView = {
   tokens: number
   tools: number
   stage: string | null
+  /** [SP_SESS_01_13] The agent's name for the «now» line and author marks: «main», a subagent's as in NoteView. */
+  agentName: string
+  /** [SP_SESS_02_30] The current action of a running node. */
+  action: string | null
+  /** [SP_SESS_02_29] A subagent's own plan. */
+  plan: AgentPlanView | null
+  /** [SP_SESS_02_32] The person unfolded the node on the page. */
+  open: boolean
+  /** [SP_SESS_02_29] The subagent's notes in time order; empty in presentation. */
+  notes: NoteView[]
 }
 
 /** [SP_SESS_01_13] ObjectView. */
@@ -145,6 +193,10 @@ export type ViewData = {
     tokensOut: number
     cacheRead: number
     cacheWrite: number
+    /** [SP_SESS_02_03] The main agent's context by its last request, with the model's window and its share (0–100) when known. */
+    context: number | null
+    contextWindow: number | null
+    contextPercent: number | null
     tools: number
     agents: number
     running: number
@@ -243,6 +295,38 @@ function noteText(n: Note, mode: Mode): string {
 }
 
 /**
+ * [SP_SESS_01_13] The name of an agent for an author mark: «main» for the main agent; a subagent's type, else its
+ * description cut to AGENT_NAME_MAX, else «subagent».
+ */
+export function agentName(node: AgentNode | undefined, id: string, labels: Labels): string {
+  if (id === MAIN) return labels.mainAgent
+  if (node?.type) return node.type
+  if (node?.description) return clipText(node.description, AGENT_NAME_MAX)
+  return labels.subagent
+}
+
+/** [SP_SESS_01_13] [SP_SESS_02_29] AgentPlanView of a subagent's plan: the place in it and its stages. */
+export function agentPlanView(plan: AgentPlan, labels: Labels): AgentPlanView {
+  const running = runningAgentStage(plan)
+  const n = plan.stages.length
+  const k = running ? plan.stages.indexOf(running) + 1 : plan.stages.filter(st => st.status === 'done' || st.status === 'skipped').length
+  return {
+    title: plan.title, n, k, running: running !== undefined,
+    place: running ? labels.list.itemsOf(k, n) : labels.task.doneOf(k, n),
+    current: running?.title ?? null,
+    stages: plan.stages.map((st, i) => ({
+      id: st.id, n: i + 1, title: st.title, goal: st.goal, status: st.status, tone: STAGE_TONE[st.status], sign: STAGE_SIGN[st.status],
+      attempt: st.attempt, reason: st.reason,
+    })),
+  }
+}
+
+/** [SP_SESS_02_29] The line of a subagent's plan beside its item and under its node: the place, « · » and the running stage. */
+export function planLine(plan: AgentPlanView): string {
+  return plan.current !== null ? `${plan.place} · ${plan.current}` : plan.place
+}
+
+/**
  * [SP_SESS_01_13] [SP_SESS_02_03] [SP_SESS_02_14] ViewData of the state for a mode and a language at `now`.
  * `index` is the map index of the last read (null: no map, the folders «from events»).
  */
@@ -252,11 +336,37 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
   const open = new Set(view.openStages ?? [])
   const nodes = new Map(measure.agents.map(a => [a.id, a]))
   const stageTitles = new Map((view.plan?.stages ?? []).map(st => [st.id, st.title]))
-  const noteView = (n: Note): NoteView => ({
-    id: n.id, stage: n.stageId, stageTitle: n.stageId === null ? null : stageTitles.get(n.stageId) ?? null,
-    text: noteText(n, mode), original: n.text, by: n.by, at: n.at, age: Math.max(0, now - n.at),
+  const noteView = (n: Note): NoteView => {
+    const sub = n.by === 'agent' && n.agent !== undefined ? n.agent : null
+    return {
+      id: n.id, stage: n.stageId, stageTitle: n.stageId === null ? null : stageTitles.get(n.stageId) ?? null,
+      text: noteText(n, mode), original: n.text, by: n.by, at: n.at, age: Math.max(0, now - n.at),
+      agent: sub === null ? null : agentColor(nodes.get(sub), theme), agentName: sub === null ? null : agentName(nodes.get(sub), sub, labels),
+    }
+  }
+  // [C_SESS_DEC_28] Presentation shows no subagent's notes; their plans stay.
+  const shown = view.notes.filter(n => mode === 'working' || n.by !== 'agent')
+  const notes = shown.map(noteView)
+  const agentNotes = new Map<string, NoteView[]>()
+  shown.forEach((n, i) => {
+    if (n.by !== 'agent' || n.agent === undefined) return
+    const list = agentNotes.get(n.agent) ?? []
+    list.push(notes[i]!)
+    agentNotes.set(n.agent, list)
   })
-  const notes = view.notes.map(noteView)
+  const plans = new Map<string, AgentPlanView>()
+  for (const a of measure.agents) {
+    const plan = a.id === MAIN ? undefined : agentPlanOf(view, a.id)
+    if (plan) plans.set(a.id, agentPlanView(plan, labels))
+  }
+  const actionView = (m: ActionMark): ActionView => {
+    const node = nodes.get(m.agent)
+    return {
+      text: m.text, agent: agentColor(node, theme), agentName: agentName(node, m.agent, labels), from: m.from,
+      running: m.endedAt === null && node?.status === 'running', at: m.at,
+    }
+  }
+  const trail = mode === 'working' ? trailOf(measure, activeStage(view)).map(actionView) : []
 
   const stageView = (st: Stage): StageView => {
     const metrics = measure.stages[st.id] ?? []
@@ -266,7 +376,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
       return {
         n: a.n, status: a.status, reason: a.reason,
         startedAt: a.startedAt, endedAt: a.endedAt, time: attemptTime(a, m, now),
-        tokens: m ? tokenSum(m.mainUsage) + tokenSum(m.subUsage) : 0, tools: m?.tools ?? 0,
+        tokens: m ? newTokens(m.mainUsage) + newTokens(m.subUsage) : 0, tools: m?.tools ?? 0,
       }
     })
     let tokensMain = 0
@@ -275,10 +385,11 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
     for (const a of st.attempts) {
       const m = metrics.find(x => x.n === a.n)
       if (!m) continue
-      tokensMain += tokenSum(m.mainUsage)
-      tokensSub += tokenSum(m.subUsage)
+      tokensMain += newTokens(m.mainUsage)
+      tokensSub += newTokens(m.subUsage)
       tools += m.tools
     }
+    const ranNow = st.status === 'running' && !st.earlierPlan
     return {
       id: st.id, n: st.n, rev: st.rev, title: st.title, goal: st.goal, status: st.status, tone: STAGE_TONE[st.status],
       sign: STAGE_SIGN[st.status], attempt: last?.n ?? 0, attempts: st.attempts.length, reason: last?.reason ?? null,
@@ -287,19 +398,29 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
       attemptList,
       items: st.items.map((it): ItemView => {
         const node = it.by === 'agent' && it.key !== null ? nodes.get(it.key) : undefined
+        const plan = node ? plans.get(node.id) : undefined
         return {
           text: it.text, status: it.status, by: it.by, agent: node ? agentColor(node, theme) : null,
-          time: node ? node.time : null, tokens: node ? tokenSum(node.usage) : null,
+          time: node ? node.time : null, tokens: node ? newTokens(node.usage) : null, plan: plan ? planLine(plan) : null,
         }
       }),
       notes: notes.filter(n => n.stage === st.id),
+      trail: ranNow ? trail : [],
     }
   }
   const stages = (view.plan?.stages ?? []).map(stageView)
   const running = runningStageOf(view.plan)
   const current = running ? stages.find(st => st.id === running.id && !st.earlierPlan) ?? null : null
 
-  const agents = agentViews(measure.agents, now, theme)
+  const openAgents = new Set(view.openAgents ?? [])
+  const agents = agentViews(measure.agents, now, theme).map((a): AgentView => {
+    // [C_SESS_DEC_29] Presentation shows only the main agent's current action, in the «now» line.
+    const action = mode === 'working' ? currentAction(measure, a.id) : undefined
+    return {
+      ...a, agentName: agentName(nodes.get(a.id), a.id, labels), action: action?.text ?? null, plan: plans.get(a.id) ?? null, open: openAgents.has(a.id),
+      notes: agentNotes.get(a.id) ?? [],
+    }
+  })
   const since = view.task?.startedAt ?? measure.startedAt ?? now
   let work = 0
   let person = 0
@@ -335,6 +456,8 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
   }
   const map = mapView(s, index, mode, now)
   const elapsed = Math.max(0, now - since)
+  const context = measure.context ?? null
+  const contextWindow = context !== null && context.window !== null && context.window > 0 ? context.window : null
   return {
     task: {
       title: view.task?.title ?? labels.noTask, goal: view.task?.goal ?? null, progress: progressOf(view.plan), elapsed,
@@ -345,8 +468,11 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
     notes,
     agents,
     metrics: {
-      time: elapsed, work, person, tokens: tokenSum(tokens), tokensIn: tokens.input, tokensOut: tokens.output,
-      cacheRead: tokens.cacheRead, cacheWrite: tokens.cacheWrite, tools, agents: subagents.length,
+      time: elapsed, work, person, tokens: newTokens(tokens), tokensIn: tokens.input, tokensOut: tokens.output,
+      cacheRead: tokens.cacheRead, cacheWrite: tokens.cacheWrite,
+      context: context?.tokens ?? null, contextWindow,
+      contextPercent: context !== null && contextWindow !== null ? Math.min(100, Math.max(0, Math.round((context.tokens / contextWindow) * 100))) : null,
+      tools, agents: subagents.length,
       running: subagents.filter(a => a.status === 'running').length,
       perMinute: measure.minutes.map(m => ({ at: m.at, tokens: m.tokens, tools: m.tools })),
       toolKinds: [...kinds].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1)),
@@ -368,8 +494,11 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
   }
 }
 
+/** The fields of AgentView the tree order gives; the rest (action, plan, unfold, notes) `viewData` adds. */
+type TreeOrderView = Omit<AgentView, 'agentName' | 'action' | 'plan' | 'open' | 'notes'>
+
 /** [SP_SESS_01_13] The agents in tree order: depth first from the roots, children by start; an orphan is a root. */
-function agentViews(list: readonly AgentNode[], now: Time, theme: Theme): AgentView[] {
+function agentViews(list: readonly AgentNode[], now: Time, theme: Theme): TreeOrderView[] {
   const ids = new Set(list.map(a => a.id))
   const children = new Map<string | null, AgentNode[]>()
   for (const a of list) {
@@ -379,7 +508,7 @@ function agentViews(list: readonly AgentNode[], now: Time, theme: Theme): AgentV
     children.set(parent, kids)
   }
   for (const kids of children.values()) kids.sort((a, b) => (a.id === MAIN ? -1 : b.id === MAIN ? 1 : a.startedAt - b.startedAt || (a.id < b.id ? -1 : 1)))
-  const out: AgentView[] = []
+  const out: TreeOrderView[] = []
   const seen = new Set<string>()
   const visit = (a: AgentNode, depth: number, parent: string | null): void => {
     if (seen.has(a.id)) return
@@ -387,7 +516,7 @@ function agentViews(list: readonly AgentNode[], now: Time, theme: Theme): AgentV
     out.push({
       id: a.id, parent, depth, type: a.type, description: a.description, status: a.status, tone: AGENT_TONE[a.status],
       color: agentColor(a, theme), time: a.time + (a.status === 'running' && typeof a.turnAt === 'number' ? Math.max(0, now - a.turnAt) : 0),
-      tokens: tokenSum(a.usage), tools: a.tools, stage: a.stageId,
+      tokens: newTokens(a.usage), tools: a.tools, stage: a.stageId,
     })
     for (const kid of children.get(a.id) ?? []) visit(kid, depth + 1, a.id)
   }
@@ -406,9 +535,12 @@ function activityLine(s: SessionState, mode: Mode, labels: Labels, waiting: bool
   const parts: string[] = []
   const main = s.measure.agents.find(a => a.id === MAIN)
   if (main?.status === 'running') {
+    // [SP_SESS_02_30] The main agent's current action; in presentation only one the agent described ([C_SESS_DEC_29]).
+    const action = currentAction(s.measure, MAIN)
     const stage = runningStageOf(s.view.plan)
-    const note = stage ? [...s.view.notes].reverse().find(n => n.stageId === stage.id) : undefined
-    parts.push(note ? `${labels.line.main}: ${noteText(note, mode)}` : labels.line.mainWorks)
+    const note = stage ? [...s.view.notes].reverse().find(n => n.stageId === stage.id && n.by !== 'agent') : undefined
+    if (action && (mode === 'working' || action.from === 'call')) parts.push(`${labels.line.main}: ${action.text}`)
+    else parts.push(note ? `${labels.line.main}: ${noteText(note, mode)}` : labels.line.mainWorks)
   }
   const subs = s.measure.agents.filter(a => a.id !== MAIN && a.status === 'running').length
   if (subs > 0) parts.push(labels.line.subagents(subs))

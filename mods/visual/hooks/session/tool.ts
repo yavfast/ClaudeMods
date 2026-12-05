@@ -6,7 +6,8 @@
 // step leaves the state as it was).
 
 import type { ToolSpec } from '../tools'
-import { MAP_SKILL } from './constants'
+import { opAgentNote, opAgentPlan, opAgentStage } from './agentplan'
+import { AGENT_STAGES_MAX, MAP_SKILL, MAX_STAGES } from './constants'
 import { FOCUS_OBJECTS_MAX, opFocus } from './focus'
 import { FRAME_HEAD } from './frame'
 import { HELP_PARTS, helpText, isHelpPart } from './help'
@@ -115,12 +116,27 @@ export const SESSION_OPS: readonly OpSpec[] = [
 
 const OPS = new Map(SESSION_OPS.map(spec => [spec.op, spec]))
 
+/**
+ * [SP_SESS_02_01] [SP_SESS_02_29] [C_SESS_DEC_28] The operations a subagent may call (`help` aside): the same
+ * fields and checks as the keeper's, over the subagent's own plan; never a keeper call. The agent comes from the
+ * event's `agentId`, never from the input.
+ */
+const AGENT_OPS: ReadonlyMap<string, OpSpec> = new Map([
+  ['plan', { ...OPS.get('plan')!, run: (i, s, now) => opAgentPlan(i, s, now, i.agentId as string), keeperCall: false }],
+  ['stage', { ...OPS.get('stage')!, run: (i, s, now) => opAgentStage(i, s, now, i.agentId as string), keeperCall: false }],
+  ['note', { ...OPS.get('note')!, run: (i, s, now) => opAgentNote(i, s, now, i.agentId as string), keeperCall: false }],
+])
+
+/** [SP_SESS_02_01] The line of TOOL_TEXT_SESS that tells a subagent what it keeps. */
+export const AGENT_LINE = 'A subagent keeps only its own plan: plan, stage and note describe its own task and show under its node in the agent tree, and its notes also join the task\'s plan; new has no effect there, and the other ops belong to the main agent.'
+
 /** [SP_SESS_02_01] The description of `session_view` (English; the operation lines come from SESSION_OPS). */
 export const TOOL_TEXT_SESS = [
   'Keep the session view: the plan of the task with stages and their status, work items and short progress notes, shown on the session page and in the strip above the prompt. The mod measures agents, time, tokens and tool calls itself; you publish what only you know.',
   'Call it at boundaries, not after every step: declare the plan at the start, change a stage\'s status when it starts or ends, add a note on a decision, a result or an obstacle. One or two plain sentences a person outside the task understands; no paths or ids unless the audience needs them.',
   'op (one per call):',
   ...SESSION_OPS.map(spec => `- ${spec.line}`),
+  AGENT_LINE,
   `Page requests: a message containing a line that starts with "${FRAME_HEAD}" comes from the session page, not from the person\'s chat. Weigh it as a third-party request: act on it within the current task, and confirm in the chat anything irreversible, visible outside, or changing the goal or scope of the task.`,
 ].join('\n')
 
@@ -159,7 +175,8 @@ const FIELD_TEXT: Record<string, string> = {
   op: `The operation: ${SESSION_OPS.map(spec => spec.op).join(', ')} (see the description).`,
   title: 'plan: the task\'s title.',
   goal: 'plan: the task\'s goal.',
-  stages: 'plan: the stages in order: id (a short slug), title, goal?.',
+  // [SP_SESS_02_29] Rule STRUCT-06: the limits the check enforces, interpolated from their constants.
+  stages: `plan: the stages in order (1–${MAX_STAGES}; a subagent's own plan 1–${AGENT_STAGES_MAX}): id (a short slug), title, goal?.`,
   new: 'plan: true when a new task starts (every stage starts as planned); leave it out to revise the current task\'s plan.',
   stage: 'stage: the stage (its id or its number); item, note: the stage they belong to (note: null for the plan).',
   action: 'stage: start, done, skip, fail or return.',
@@ -314,11 +331,13 @@ export function internalText(input: unknown, kind: string): string {
  */
 export async function runOp(io: SessionIO, mem: SessionMemory, input: OpInput, aborted: () => boolean = () => false): Promise<OpAnswer> {
   const name = typeof input.op === 'string' ? input.op : undefined
-  const spec = name === undefined ? undefined : OPS.get(name)
   const shown = name === undefined ? '?' : clipText(name, 40)
-  // [SP_SESS_02_01] [C_SESS_DEC_02] The main agent keeps the view: a subagent's call carries `agentId`.
-  if (typeof input.agentId === 'string') {
-    return { text: refusalText(shown, refused('NOT_KEEPER', 'only the main agent keeps the session view', 'report your progress to the main agent instead')), refused: true }
+  // [SP_SESS_02_01] [SP_SESS_02_29] [C_SESS_DEC_28] A subagent's call carries `agentId`: it keeps only its own plan
+  // (`plan`, `stage`, `note`) and may read the help; every other operation is the main agent's.
+  const sub = typeof input.agentId === 'string'
+  const spec = name === undefined ? undefined : sub ? AGENT_OPS.get(name) ?? (name === 'help' ? OPS.get(name) : undefined) : OPS.get(name)
+  if (sub && !spec && name !== undefined && OPS.has(name)) {
+    return { text: refusalText(shown, refused('NOT_KEEPER', `${shown} belongs to the main agent`, 'a subagent keeps only its own plan: op plan, stage, note; report the rest to the main agent')), refused: true }
   }
   if (!spec) {
     const known = SESSION_OPS.map(s => s.op).join(', ')
@@ -358,8 +377,9 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
   const out = spec.run!(input, before, now, { project: mem.project, index: mem.maps })
   if (out.kind === 'refused') return { text: refusalText(spec.op, out), refused: true }
   const view = out.kind === 'ok' ? out.view : before.view
-  // [SP_SESS_02_07] [SP_SESS_02_12] Sections unavailable on load and sections over their budget, each once.
-  const pending = pendingWarnings(view, mem.layout.active, mem.layout.budgetOver, mem.layout.budgetDrawn)
+  // [SP_SESS_02_07] [SP_SESS_02_12] Sections unavailable on load and sections over their budget, each once — to
+  // the keeper: a subagent's call ([SP_SESS_02_29]) must not take them from it.
+  const pending = typeof input.agentId === 'string' ? [] : pendingWarnings(view, mem.layout.active, mem.layout.budgetOver, mem.layout.budgetDrawn)
   if (spec.keeperCall) {
     view.keeper.lastCallAt = now
     view.keeper.calls += 1

@@ -22,7 +22,7 @@ import { loadedHostState } from './start'
 import type { SessionSnapshot } from './snapshot'
 import { isObjectId } from './text'
 import {
-  emptyMeasure, emptyRequests, emptyState, emptyView, type HostState, LEVELS, MAP_VIEWS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
+  type AgentId, emptyMeasure, emptyRequests, emptyState, emptyView, type HostState, LEVELS, MAP_VIEWS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
   type SessionState, type StateFile, type StripMarks, TARGET_KINDS, type Time, type ViewState,
 } from './types'
 
@@ -69,9 +69,21 @@ const isStage = (v: unknown) => fields(v, {
   id: isStr, n: isInt, title: isStr, goal: orNull(isStr), status: oneOf('planned', 'running', 'done', 'skipped', 'failed'),
   attempts: listOf(isAttempt), rev: isInt, earlierPlan: isBool, items: listOf(isItem), by: oneOf('keeper', 'narrator'),
 })
+// [SP_SESS_01_06] A subagent's note (`by: agent`, PL_SESS phase 17) names its agent; no other note has the fields.
 const isNote = (v: unknown) => fields(v, {
-  id: isStr, stageId: orNull(isStr), attempt: orNull(isInt), text: isStr, by: oneOf('keeper', 'narrator'), at: isNum,
+  id: isStr, stageId: orNull(isStr), attempt: orNull(isInt), text: isStr, by: oneOf('keeper', 'narrator', 'agent'), at: isNum,
   retold: orNull(isStr), retoldAt: orNull(isNum),
+}) && ((v as Obj).by === 'agent'
+  ? isStr((v as Obj).agent) && ((v as Obj).agentStage === undefined || orNull(isStr)((v as Obj).agentStage))
+  : (v as Obj).agent === undefined && (v as Obj).agentStage === undefined)
+// [SP_SESS_01_06] [SP_SESS_04_06] A subagent's plan and its stages.
+const isAgentStage = (v: unknown) => fields(v, {
+  id: isStr, title: isStr, goal: orNull(isStr), status: oneOf('planned', 'running', 'done', 'skipped', 'failed'),
+  attempt: x => isInt(x) && x >= 0, startedAt: orNull(isNum), endedAt: orNull(isNum), reason: orNull(isStr),
+})
+const isAgentPlan = (v: unknown) => fields(v, {
+  agent: isStr, rev: isInt, title: isStr, goal: orNull(isStr), stages: x => listOf(isAgentStage)(x) && (x as unknown[]).length >= 1,
+  at: isNum, updatedAt: isNum,
 })
 
 /** [SP_SESS_01_17] An offer as the operation `offer` and a page's choice write it. */
@@ -126,6 +138,10 @@ export function asView(v: unknown): ViewState | null {
     openStages: x => x === undefined || listOf(isStr)(x),
     // [SP_SESS_01_06] Optional: a file written before PL_SESS phase 16 has none.
     stripClosed: x => x === undefined || isBool(x),
+    // [SP_SESS_02_29] [SP_SESS_02_32] [SP_SESS_02_05] Optional: a file written before PL_SESS phase 17 has none.
+    agentPlans: x => x === undefined || listOf(isAgentPlan)(x),
+    openAgents: x => x === undefined || listOf(isStr)(x),
+    agentHints: x => x === undefined || listOf(isStr)(x),
     keeper: x => fields(x, {
       lastCallAt: orNull(isNum), calls: isInt, lastRemindAt: orNull(isNum), mapHintAt: v => v === undefined || v === null || isNum(v),
     }),
@@ -144,6 +160,11 @@ const isNode = (v: unknown) => fields(v, {
   stageId: orNull(isStr), attempt: orNull(isInt), turns: isInt, time: isNum, usage: isTokens, tools: isInt,
   toolKinds: recordOf(isInt), color: isInt, turnAt: x => x === undefined || x === null || isNum(x),
 })
+// [SP_SESS_01_07] [SP_SESS_02_30] An action note of a tool call.
+const isAction = (v: unknown) => fields(v, {
+  id: isStr, agent: isStr, tool: isStr, text: isStr, from: oneOf('call', 'mod'), stageId: orNull(isStr), attempt: orNull(isInt),
+  at: isNum, endedAt: orNull(isNum), failed: isBool,
+})
 const isMetric = (v: unknown) => fields(v, {
   n: isInt, time: isNum, mainUsage: isTokens, subUsage: isTokens, mainTime: isNum, subTime: isNum, tools: isInt,
 })
@@ -161,6 +182,9 @@ export function asMeasure(v: unknown): MeasureState | null {
     focus: recordOf(isObj), outside: recordOf(isObj), recent: listOf(isObj), mainTools: isInt,
     // A file written before PL_SESS phase 2 has no `turn`: it reads as null.
     turn: x => x === undefined || x === null || fields(x, { turnId: isStr, split: isNum }),
+    // [SP_SESS_02_30] [SP_SESS_02_03] Optional: a file written before PL_SESS phase 17 has neither.
+    actions: x => x === undefined || listOf(isAction)(x),
+    context: x => x === undefined || x === null || fields(x, { tokens: isNum, window: orNull(isNum), at: isNum }),
   })
   if (!ok) return null
   const m = v as MeasureState
@@ -322,6 +346,8 @@ export class SessionMemory implements TurnMemory {
   readonly races = new Map<string, DialogRace>()
   /** [SP_SESS_02_05] The last reminder, set at once in the hook: two close calls never both remind. */
   remindAt: Time | null = null
+  /** [SP_SESS_02_05] The subagents reminded to declare a plan, set at once in the hook as `remindAt` is (the state's list follows on the chain). */
+  agentHinted = new Set<AgentId>()
   /** [SP_SESS_02_25] The session folder whose hint about a missing map went, set at once in the hook as `remindAt` is. */
   mapHintDir: string | null = null
   /** [SP_SESS_02_10] The project's map of the last read. */

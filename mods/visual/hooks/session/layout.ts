@@ -20,7 +20,7 @@ export const DEFAULT_LAYOUT = [
   'task = Section("task", TaskHeader())',
   'attention = Section("attention", Offers())',
   'plan = Section("plan", StageList(), null, "both", 3)',
-  'side = Section("side", Column([NowLine(), AgentTree(), ObjectMap()]), null, "working", 2)',
+  'side = Section("side", Column([NowLine(), AgentTree(6, false), ObjectMap()]), null, "working", 2)',
   'map = Section("map", ObjectMap(), null, "presentation")',
   'ask = Section("ask", RequestBox(), null, "working")',
 ].join('\n')

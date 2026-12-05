@@ -4,11 +4,14 @@
 // call on, adds the text to the answer unless it is a refusal, and records the moment.
 // [SP_SESS_02_25] [SP_SESS_DEC_27] The hint about a missing project map goes the same way, once per session.
 
-import { KEEPER_STALE_MS, MAP_SKILL, REMIND_EVERY_MS } from './constants'
+// [SP_SESS_02_05] [C_SESS_DEC_28] [SP_SESS_DEC_35] The reminder to a subagent to declare its own plan goes the
+// same way, with the answer of its own call, once per subagent per session.
+
+import { AGENT_HINTS_KEPT, AGENT_PLAN_AFTER, KEEPER_STALE_MS, MAIN, MAP_SKILL, REMIND_EVERY_MS } from './constants'
 import type { MapIndex, ProjectMap } from './map'
-import type { Changed } from './measure'
+import { type Changed, isFinal, SESSION_TOOL_NAME } from './measure'
 import { PROJECT_DIR } from './project'
-import type { SessionState, Time } from './types'
+import type { AgentId, SessionState, Time } from './types'
 
 /** One minute. */
 const MINUTE_MS = 60_000
@@ -45,6 +48,53 @@ export function remindAnswer<R extends Answer>(tool: string, res: R, s: SessionS
   if (tool === 'AskUserQuestion' || res.deny !== undefined) return null
   const text = reminderDue(s, clients, remindAt, now)
   return text === null ? null : { ...res, context: [...(res.context ?? []), text] }
+}
+
+/**
+ * [SP_SESS_02_05] «Рядок доручення» ([SP_SESS_DEC_35] C): the line the mod appends to a subagent's launch prompt
+ * while the page is open, verbatim. Words of the brief are the task's own: the live run L12 showed a subagent reads
+ * the reminder of a call's `context` and leaves it (twice, a dictated brief and a loose one).
+ */
+export const AGENT_BRIEF = `(The session page is open and shows your work under your node in its agent tree. If your task has several steps, first declare your own plan with the session_view tool (${SESSION_TOOL_NAME}), op plan, then mark each stage with op stage as you go and add op note for a finding. The task's plan belongs to the main agent.)`
+
+/**
+ * [SP_SESS_02_05] The launch prompt of a subagent with the brief line, or null when it stays: the page closed, a
+ * resumed run (`resume`: the host ignores a rewrite and says so), an empty prompt (a resume without a message, a fork
+ * with no text after its command), or a prompt that already names `session_view` (the main agent asked itself).
+ */
+export function briefPrompt(prompt: unknown, clients: number, resumed: boolean): string | null {
+  if (clients < 1 || resumed || typeof prompt !== 'string' || prompt.trim() === '' || prompt.includes('session_view')) return null
+  return `${prompt.trimEnd()}\n\n${AGENT_BRIEF}`
+}
+
+/** [SP_SESS_02_05] The reminder to a subagent after its calls, verbatim: the fallback of the brief line. */
+export const AGENT_HINT = 'The session page is open and shows your work under your node in the agent tree. Declare your own plan now with session_view op plan (the stages of your task), then mark each stage with op stage as you go and add op note for a finding; skip it only for a task of one or two steps. The task\'s plan belongs to the main agent.'
+
+/**
+ * [SP_SESS_02_05] «Нагадування субагентові»: due when the page is open, the subagent has no plan, its node has
+ * made AGENT_PLAN_AFTER calls or more and is not final, and it was not reminded yet — neither in the state nor in
+ * the module's memory `hinted`, which the hook sets at once.
+ */
+export function agentReminderDue(s: SessionState, agent: AgentId, clients: number, hinted: ReadonlySet<AgentId>): boolean {
+  if (agent === MAIN || clients < 1 || hinted.has(agent) || s.view.agentHints?.includes(agent)) return false
+  if (s.view.agentPlans?.some(p => p.agent === agent)) return false
+  const node = s.measure.agents.find(a => a.id === agent)
+  return node !== undefined && !isFinal(node.status) && node.tools >= AGENT_PLAN_AFTER
+}
+
+/** [SP_SESS_02_05] The answer to a subagent's call with its reminder in `context`, or null: never for a refusal, only when due. */
+export function agentRemindAnswer<R extends Answer>(res: R, s: SessionState, agent: AgentId, clients: number, hinted: ReadonlySet<AgentId>): R | null {
+  if (res.deny !== undefined || !agentReminderDue(s, agent, clients, hinted)) return null
+  return { ...res, context: [...(res.context ?? []), AGENT_HINT] }
+}
+
+/** [SP_SESS_02_05] The subagent was reminded: into `view.agentHints` (a reaction on the chain); the oldest go past AGENT_HINTS_KEPT. */
+export function markAgentHinted(s: SessionState, agent: AgentId): Changed {
+  const hints = s.view.agentHints ?? (s.view.agentHints = [])
+  if (hints.includes(agent)) return { view: false, measure: false }
+  hints.push(agent)
+  if (hints.length > AGENT_HINTS_KEPT) hints.splice(0, hints.length - AGENT_HINTS_KEPT)
+  return { view: true, measure: false }
 }
 
 /** [SP_SESS_02_05] The reminder went with a call's answer: `keeper.lastRemindAt` (a reaction on the session's chain). */

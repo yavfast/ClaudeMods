@@ -3,10 +3,12 @@
 // (text, frames, the flow layout for the map's graph). From `session/` only types and constants: no logic of the part.
 // `Offers`, `RequestBox` and `Script` are the page's, never drawn here (`PAGE_PARTS`).
 
-import { CHAPTER_LABEL_MIN, MAIN, MAP_AGENT_DOTS, STAGE_BAND_MAX, STAGE_DESC_LINES, STAGE_LIST_MAX, STAGE_SIGN, STAGE_TONE } from '../session/constants'
+import {
+  AGENT_NOTES_SHOWN, CHAPTER_LABEL_MIN, GOAL_LINES, MAIN, MAP_AGENT_DOTS, NOW_LINES, STAGE_BAND_MAX, STAGE_DESC_LINES, STAGE_LIST_MAX, STAGE_SIGN, STAGE_TONE,
+} from '../session/constants'
 import type { SessionDraw } from '../session/expand'
 import { MAP_VIEWS, type MapViewKind } from '../session/types'
-import type { AgentView, ObjectView, StageView, TaskState, ViewTone } from '../session/viewdata'
+import type { ActionView, AgentView, NoteView, ObjectView, StageView, TaskState, ViewTone } from '../session/viewdata'
 import type { TreeNode } from '../notation/validate'
 import { defaultsOf, LAYOUT_VOCAB } from '../notation/vocab'
 import { noticeBlock } from './blocks'
@@ -59,6 +61,11 @@ function at(data: unknown, pointer: string): unknown {
   return v
 }
 
+/** [SP_SESS_01_14] The author mark of a note in the working mode: a subagent's note — its name in its colour. */
+function noteBy(n: NoteView, v: SessionDraw, t: Theme): { text: string; fill: string } {
+  return n.by === 'agent' ? { text: n.agentName ?? v.labels.subagent, fill: n.agent ?? t.muted } : { text: v.labels.by[n.by], fill: t.muted }
+}
+
 /** Lines of text and their height. */
 function lines(x: number, y: number, list: readonly string[], size: number, fill: string, bold = false): { svg: string; h: number } {
   return { svg: textLines(x, y, list, { size, fill, bold }), h: list.length * lineHeight(size) }
@@ -107,9 +114,11 @@ export function headerCost(v: SessionDraw): { label: string; value: string }[] {
   }
   const l = v.labels.metrics
   const f = v.format
+  // [SP_SESS_02_03] The tokens are the new ones; the context — the main agent's last request, with its share of the window.
+  const context = m.context === null ? [] : [{ label: l.context, value: m.contextPercent === null ? f.int(m.context) : `${f.int(m.context)} · ${m.contextPercent} %` }]
   return [
     { label: l.time, value: f.duration(m.time) }, { label: l.work, value: f.duration(m.work) },
-    { label: l.tokens, value: f.int(m.tokens) }, { label: l.tools, value: f.int(m.tools) },
+    { label: l.tokens, value: f.int(m.tokens) }, ...context, { label: l.tools, value: f.int(m.tools) },
     { label: l.agents, value: `${f.int(m.running)} / ${f.int(m.agents)}` },
   ]
 }
@@ -119,16 +128,38 @@ function closedShare(s: StageView): number | null {
   return s.items.length === 0 ? null : s.items.filter(i => i.status === 'closed').length / s.items.length
 }
 
+/** [SP_SESS_02_31] The radius of an action dot, as a share of the line height of the text beside it. */
+const DOT_R = 0.12
+
+/**
+ * [SP_SESS_02_31] The action dots: three circles of one radius on an even step in the tone of the text beside them,
+ * each at opacity 0.35 by attribute — still outside the page's style, which moves them. `cy` is their centre line.
+ */
+export function actionDots(x: number, cy: number, size: number, fill: string): { svg: string; w: number } {
+  const r = Math.max(1, lineHeight(size) * DOT_R)
+  const step = r * 3
+  let body = ''
+  for (let k = 0; k < 3; k++) body += el('circle', { cx: x + r + k * step, cy, r, fill, opacity: 0.35 })
+  return { svg: el('g', { class: 'sv-dots', 'aria-hidden': 'true' }, body), w: 2 * r + 2 * step }
+}
+
+/** [SP_SESS_02_31] The width the action dots take beside a text of `size`. */
+function dotsWidth(size: number): number {
+  return actionDots(0, 0, size, '').w
+}
+
 const PILL_H = 18
 const SEG_H = 6
 const SEG_GAP = 3
 const PAIR_GAP = 14
 
 /**
- * [SP_SESS_01_14] TaskHeader, three lines: the title with the state mark, the plan's source mark and, at the right, the
- * place in the plan with the percent; the goal with the cost; the chapter bar — a segment per stage of the current
- * plan, equal widths, the running one filled by the share of its closed items. A title too long for its line beside
- * the place (a narrow drawing) keeps the line: the place and the percent go down as the first pair of the cost.
+ * [SP_SESS_01_14] TaskHeader, four parts top down, a part without data left out: the title with the state mark (the
+ * action dots while working), the plan's source mark and, at the right, the place in the plan with the percent; the
+ * goal across the whole width in at most GOAL_LINES lines; the chapter bar — a segment per stage of the current plan,
+ * equal widths, the running one filled by the share of its closed items; the cost under the bar, pairs «label value»
+ * left to right, a pair that does not fit going to the next line. A title too long for its line beside the place (a
+ * narrow drawing) keeps the line: the place and the percent go down as the first pair of the cost.
  */
 const drawTaskHeader: Drawer = (node, width, ctx) => {
   const v = need(ctx)
@@ -138,11 +169,12 @@ const drawTaskHeader: Drawer = (node, width, ctx) => {
   const stages = progress ? currentPlan(v.data.stages) : []
   let svg = ''
 
-  // Line 1: the title, the state, the source of the plan; at the right the place in the plan and the percent.
+  // Part 1: the title, the state, the source of the plan; at the right the place in the plan and the percent.
   const h1 = lineHeight(TITLE)
   const tone = stateColor(t, task.state)
   const word = stateWord(v)
-  const pillW = 8 + 6 + 5 + boldWidth(word, SMALL) + 9
+  const working = task.state === 'working'
+  const pillW = 8 + 6 + 5 + boldWidth(word, SMALL) + (working ? 5 + dotsWidth(SMALL) : 0) + 9
   const mark = task.source === 'events' ? v.labels.controls.fromEvents : task.source === 'planmode' ? v.labels.controls.fromPlanMode : null
   const markW = mark === null ? 0 : textWidth(mark, SMALL) + GAP
   const place = progress ? planPlace(v) : null
@@ -160,51 +192,21 @@ const drawTaskHeader: Drawer = (node, width, ctx) => {
   svg += textLines(0, 0, [title], { size: TITLE, fill: t.text, bold: true })
   const pillX = textWidth(title, TITLE) + 10
   const pillY = (h1 - PILL_H) / 2
-  svg += el('rect', { x: pillX + 0.5, y: pillY + 0.5, width: pillW - 1, height: PILL_H - 1, rx: PILL_H / 2, fill: task.state === 'working' ? tint(tone, ACTIVE_FILL) : t.card, stroke: tone })
+  svg += el('rect', { x: pillX + 0.5, y: pillY + 0.5, width: pillW - 1, height: PILL_H - 1, rx: PILL_H / 2, fill: working ? tint(tone, ACTIVE_FILL) : t.card, stroke: tone })
     + el('circle', { cx: pillX + 11, cy: pillY + PILL_H / 2, r: 3, fill: tone })
     + textLines(pillX + 19, pillY + (PILL_H - lineHeight(SMALL)) / 2, [word], { size: SMALL, fill: tone, bold: true })
+  if (working) svg += actionDots(pillX + 19 + boldWidth(word, SMALL) + 5, pillY + PILL_H / 2, SMALL, tone).svg
   if (mark !== null) svg += textLines(pillX + pillW + GAP, (h1 - lineHeight(SMALL)) / 2, [mark], { size: SMALL, fill: t.muted })
   let y = h1 + 2
 
-  // Line 2: the goal and the cost; cost that does not fit beside the goal goes to the next line.
-  const cost = [...(place !== null && placeDown ? [{ label: place, value: percent }] : []), ...(node.args.time === false ? [] : headerCost(v))]
-  const chunkW = (c: { label: string; value: string }): number =>
-    c.label === '' ? textWidth(c.value, SMALL) : textWidth(c.label, SMALL) + 4 + boldWidth(c.value, SMALL)
-  const chunk = (x: number, top: number, c: { label: string; value: string }): string => c.label === ''
-    ? textLines(x, top, [ellipsize(c.value, width - x, SMALL)], { size: SMALL, fill: t.muted })
-    : textLines(x, top, [c.label], { size: SMALL, fill: t.muted })
-      + textLines(x + textWidth(c.label, SMALL) + 4, top, [c.value], { size: SMALL, fill: t.text, bold: true })
-  const total = cost.reduce((sum, c) => sum + chunkW(c), 0) + PAIR_GAP * Math.max(0, cost.length - 1)
-  const goal = task.goal ?? ''
-  const h2 = lineHeight(SIZE)
-  const costTop = (h2 - lineHeight(SMALL)) / 2
-  const beside = goal !== '' && cost.length > 0 && width - total - 2 * GAP >= Math.min(textWidth(goal, SIZE), 200)
-  if (goal !== '') {
-    svg += textLines(0, y, [ellipsize(goal, beside ? width - total - 2 * GAP : width, SIZE)], { size: SIZE, fill: t.muted })
-    if (!beside) y += h2
-  }
-  if (beside) {
-    let x = width - total
-    for (const c of cost) {
-      svg += chunk(x, y + costTop, c)
-      x += chunkW(c) + PAIR_GAP
-    }
-    y += h2
-  } else if (cost.length > 0) {
-    let x = 0
-    for (const c of cost) {
-      const w = chunkW(c)
-      if (x > 0 && x + w > width) {
-        x = 0
-        y += h2
-      }
-      svg += chunk(x, y + costTop, c)
-      x += w + PAIR_GAP
-    }
-    y += h2
+  // Part 2: the goal across the whole width, at most GOAL_LINES lines, a cut text ending with «…».
+  if (task.goal) {
+    const goal = wrap(task.goal, width, SIZE, GOAL_LINES)
+    svg += textLines(0, y, goal, { size: SIZE, fill: t.muted })
+    y += goal.length * lineHeight(SIZE)
   }
 
-  // Line 3: the chapter bar with the stages' labels under it.
+  // Part 3: the chapter bar with the stages' labels under it.
   if (stages.length > 0) {
     y += 6
     const n = stages.length
@@ -236,6 +238,29 @@ const drawTaskHeader: Drawer = (node, width, ctx) => {
       }
     })
     y = labelTop + lineHeight(TINY)
+  }
+
+  // Part 4: the cost under the bar (without one, under the goal), pairs left to right, wrapping by pairs.
+  const cost = [...(place !== null && placeDown ? [{ label: place, value: percent }] : []), ...(node.args.time === false ? [] : headerCost(v))]
+  if (cost.length > 0) {
+    y += 4
+    const h = lineHeight(SMALL)
+    const chunkW = (c: { label: string; value: string }): number =>
+      c.label === '' ? textWidth(c.value, SMALL) : textWidth(c.label, SMALL) + 4 + boldWidth(c.value, SMALL)
+    let x = 0
+    for (const c of cost) {
+      const w = chunkW(c)
+      if (x > 0 && x + w > width) {
+        x = 0
+        y += h
+      }
+      svg += c.label === ''
+        ? textLines(x, y, [ellipsize(c.value, width - x, SMALL)], { size: SMALL, fill: t.muted })
+        : textLines(x, y, [c.label], { size: SMALL, fill: t.muted })
+          + textLines(x + textWidth(c.label, SMALL) + 4, y, [c.value], { size: SMALL, fill: t.text, bold: true })
+      x += w + PAIR_GAP
+    }
+    y += h
   }
   return { w: width, h: y, svg }
 }
@@ -459,7 +484,9 @@ const drawStageList: Drawer = (node, width, ctx) => {
     const marks: { text: string; fill: string }[] = []
     if (s.attempt >= 2) marks.push({ text: l.attempt(s.attempt), fill: t.tones.warn })
     if (s.items.length > 0) marks.push({ text: l.list.itemsOf(s.items.filter(i => i.status === 'closed').length, s.items.length), fill: t.muted })
-    const room = Math.max(1, textEnd - COL_TOGGLE - titleX - GAP)
+    // [SP_SESS_02_31] The running stage's row has the action dots after its marks while the task works.
+    const dots = s.status === 'running' && !s.earlierPlan && v.data.task.state === 'working'
+    const room = Math.max(1, textEnd - COL_TOGGLE - titleX - GAP - (dots ? dotsWidth(SMALL) + GAP : 0))
     const widthOf = (count: number): number => marks.slice(0, count).reduce((sum, m) => sum + textWidth(m.text, TINY) + GAP, 0)
     // [SP_SESS_02_12] Marks are left out, the last first, only when the row then holds the whole title; a title cut
     // either way keeps them all.
@@ -477,6 +504,7 @@ const drawStageList: Drawer = (node, width, ctx) => {
       svg += textLines(x, top(y, TINY), [m.text], { size: TINY, fill: m.fill })
       x += textWidth(m.text, TINY) + GAP
     }
+    if (dots) svg += actionDots(x, y + LIST_ROW / 2, SMALL, t.tones.active).svg
     if (columns && s.status !== 'planned') {
       svg += textLines(timeX, top(y, SMALL), [v.format.duration(s.time)], { size: SMALL, fill: t.muted, anchor: 'end' })
         + textLines(tokensX, top(y, SMALL), [v.format.int(s.tokens)], { size: SMALL, fill: t.muted, anchor: 'end' })
@@ -510,13 +538,14 @@ const drawStageList: Drawer = (node, width, ctx) => {
     }
     const shift = (lineHeight(SMALL) - lineHeight(TINY)) / 2
     for (const n of notes) {
-      const by = working ? l.by[n.by] : ''
+      const mark = working ? noteBy(n, v, t) : null
+      const by = mark?.text ?? ''
       const byW = by === '' ? 0 : textWidth(by, TINY) + GAP
       const body = clipped(n.text, Math.max(1, w - NOTE_GUTTER - byW), SMALL, whole ? Infinity : SHORT_LINES)
       cut = cut || body.cut
       svg += textLines(x, y + shift, [v.format.time(n.at)], { size: TINY, fill: t.muted })
         + textLines(x + NOTE_GUTTER, y, body.lines, { size: SMALL, fill: t.text })
-      if (by !== '') svg += textLines(right, y + shift, [by], { size: TINY, fill: t.muted, anchor: 'end' })
+      if (by !== '') svg += textLines(right, y + shift, [by], { size: TINY, fill: mark!.fill, anchor: 'end' })
       y += body.lines.length * lineHeight(SMALL)
     }
     return cut
@@ -565,11 +594,27 @@ const drawStageList: Drawer = (node, width, ctx) => {
         if (!whole && lines[0] !== it.text) cut = true
         svg += textLines(ix, iy + pad, [closed ? '✓' : '○'], { size: SMALL, fill })
           + textLines(ix + 16, iy + pad, lines, { size: SMALL, fill })
+        const last = lines.length - 1
+        let after = ix + 16 + textWidth(lines[last]!, SMALL)
         if (dot) {
-          const last = lines.length - 1
-          svg += el('circle', { cx: ix + 16 + textWidth(lines[last]!, SMALL) + 8, cy: iy + pad + (last + 0.5) * lineHeight(SMALL), r: 3.5, fill: it.agent })
+          svg += el('circle', { cx: after + 8, cy: iy + pad + (last + 0.5) * lineHeight(SMALL), r: 3.5, fill: it.agent })
+          after += 12
         }
-        if (whole) y += lines.length * lineHeight(SMALL) + 2 * pad
+        // [SP_SESS_02_29] A subagent's item with a plan: « · » and the plan after the text, muted, cut to the column.
+        let planLines = 0
+        if (it.plan !== null) {
+          const planText = `· ${it.plan}`
+          const left = ix + colW - after - 4
+          if (!whole || left >= textWidth(planText, SMALL)) {
+            if (left > 12) svg += textLines(after + 4, iy + pad + last * lineHeight(SMALL), [ellipsize(planText, left, SMALL)], { size: SMALL, fill: t.muted })
+            if (!whole && textWidth(planText, SMALL) > left) cut = true
+          } else {
+            const wrapped = wrap(planText, room, SMALL)
+            svg += textLines(ix + 16, iy + pad + lines.length * lineHeight(SMALL), wrapped, { size: SMALL, fill: t.muted })
+            planLines = wrapped.length
+          }
+        }
+        if (whole) y += (lines.length + planLines) * lineHeight(SMALL) + 2 * pad
       })
       if (!whole) y = base + rows * ITEM_ROW
       if (s.items.length > items.length) {
@@ -579,6 +624,12 @@ const drawStageList: Drawer = (node, width, ctx) => {
     }
     // The reason stands above the items: its own note is not repeated among the notes.
     cut = noteLines(returned || ended ? s.notes.filter(n => n.original !== s.reason) : s.notes, x, w, whole, null) || cut
+    // [SP_SESS_02_30] The trail of actions closes the running stage's short block (working mode; empty otherwise).
+    if (!whole && s.trail.length > 0) {
+      y += 4
+      svg += trailLine(s.trail, x, y, w, v, t)
+      y += lineHeight(SMALL)
+    }
     if (y - from <= 2) {
       y = from
       return cut
@@ -628,41 +679,135 @@ const drawStageList: Drawer = (node, width, ctx) => {
   return { w: width, h: y, svg }
 }
 
+/**
+ * [SP_SESS_01_14] [SP_SESS_02_30] The trail of a running stage in one line: «actions:», then the actions through « · »,
+ * muted, each with a circle of its agent's colour; the running one last, with the action dots. A line that does not
+ * fit is cut at the left — the newest stay, «…» at the start.
+ */
+function trailLine(trail: readonly ActionView[], x: number, y: number, width: number, v: SessionDraw, t: Theme): string {
+  const list = [...trail.filter(a => !a.running), ...trail.filter(a => a.running)]
+  const sep = ' · '
+  const sepW = textWidth(sep, SMALL)
+  const lead = `${v.labels.actions} `
+  const leadW = textWidth(lead, SMALL)
+  // The dots of a running action stand 4 units after its text and 6 before the next separator, so « · » never reads as a fourth dot.
+  const dotsW = dotsWidth(SMALL) + 10
+  const cy = y + lineHeight(SMALL) / 2
+  const itemW = (a: ActionView, text = a.text): number => 10 + textWidth(text, SMALL) + (a.running ? dotsW : 0)
+  const ellipsisW = textWidth('… · ', SMALL)
+  // From the newest back: the actions that fit; with one left out, «…» at the start.
+  const room = width - leadW
+  const kept: ActionView[] = []
+  let used = 0
+  for (let k = list.length - 1; k >= 0; k--) {
+    const a = list[k]!
+    const w = itemW(a) + (kept.length > 0 ? sepW : 0)
+    const reserve = k > 0 ? ellipsisW : 0
+    if (used + w + reserve > room && kept.length > 0) break
+    kept.unshift(a)
+    used += w
+  }
+  let svg = textLines(x, y, [lead], { size: SMALL, fill: t.muted })
+  let cx = x + leadW
+  if (kept.length < list.length) {
+    svg += textLines(cx, y, ['… · '], { size: SMALL, fill: t.muted })
+    cx += ellipsisW
+  }
+  kept.forEach((a, k) => {
+    if (k > 0) {
+      svg += textLines(cx, y, [sep], { size: SMALL, fill: t.muted })
+      cx += sepW
+    }
+    svg += el('circle', { cx: cx + 3.5, cy, r: 3.5, fill: a.agent })
+    cx += 10
+    const left = x + width - cx - (a.running ? dotsW : 0)
+    const text = ellipsize(a.text, Math.max(1, left), SMALL)
+    svg += textLines(cx, y, [text], { size: SMALL, fill: t.muted })
+    cx += textWidth(text, SMALL)
+    if (a.running) {
+      svg += actionDots(cx + 4, cy, SMALL, t.muted).svg
+      cx += dotsW
+    }
+  })
+  return svg
+}
+
 // --- NowLine ---
 
-/** [SP_SESS_01_14] NowLine: the activity line in bold; while agents work, the age of the last note under it. */
+/** [SP_SESS_01_14] The running agents of the «now» line: the main agent first, then in tree order. */
+export function nowAgents(v: SessionDraw): AgentView[] {
+  const running = v.data.agents.filter(a => a.status === 'running')
+  return [...running.filter(a => a.id === MAIN), ...running.filter(a => a.id !== MAIN)]
+}
+
+/**
+ * [SP_SESS_01_14] NowLine. In the working mode a line per running agent (at most NOW_LINES, then «N more»): its name
+ * in its colour and its current action with the action dots, without one «working» with the dots; nobody running —
+ * the activity line. In presentation the activity line. While agents work, the age of the last note under it.
+ */
 const drawNowLine: Drawer = (_node, width, ctx) => {
   const v = need(ctx)
   const t = ctx.theme
-  const first = lines(0, 0, wrap(v.data.activity.line, width / BOLD, SIZE, 2), SIZE, t.text, true)
+  const running = v.data.view.mode === 'working' ? nowAgents(v) : []
+  let svg = ''
+  let y = 0
+  if (running.length === 0) {
+    const first = lines(0, 0, wrap(v.data.activity.line, width / BOLD, SIZE, 2), SIZE, t.text, true)
+    svg += first.svg
+    y = first.h
+  } else {
+    const h = lineHeight(SIZE)
+    const shown = running.slice(0, NOW_LINES)
+    for (const a of shown) {
+      const name = `${a.agentName}:`
+      const nameW = boldWidth(name, SIZE)
+      const nameText = ellipsize(name, Math.max(1, width / 2 / BOLD), SIZE)
+      svg += textLines(0, y, [nameText], { size: SIZE, fill: a.color, bold: true })
+      const x = Math.min(nameW, width / 2) + 6
+      const text = a.action ?? v.labels.agent.running
+      const room = Math.max(1, width - x - dotsWidth(SIZE) - 6)
+      const body = ellipsize(text, room, SIZE)
+      svg += textLines(x, y, [body], { size: SIZE, fill: t.text })
+      svg += actionDots(x + textWidth(body, SIZE) + 5, y + h / 2, SIZE, t.text).svg
+      y += h
+    }
+    if (shown.length < running.length) {
+      svg += textLines(0, y, [v.labels.more(running.length - shown.length)], { size: SMALL, fill: t.muted })
+      y += lineHeight(SMALL)
+    }
+  }
   const last = v.data.notes[v.data.notes.length - 1]
-  if (v.data.activity.kind !== 'work' || !last) return { w: width, h: first.h, svg: first.svg }
-  const age = lines(0, first.h, [ellipsize(v.labels.line.noteAge(v.format.duration(last.age)), width, SMALL)], SMALL, t.muted)
-  return { w: width, h: first.h + age.h, svg: first.svg + age.svg }
+  if (v.data.activity.kind !== 'work' || !last) return { w: width, h: y, svg }
+  const age = lines(0, y, [ellipsize(v.labels.line.noteAge(v.format.duration(last.age)), width, SMALL)], SMALL, t.muted)
+  return { w: width, h: y + age.h, svg: svg + age.svg }
 }
 
 // --- AgentTree ---
 
 const ROW = 22
+const SUB_ROW = 18
 const INDENT = 15
 const COLUMN_GAP = 12
+/** [SP_SESS_01_14] The mini bar of a subagent's plan: its widest width, its segments' height and gap. */
+const MINI_W = 72
+const MINI_H = 6
+const MINI_GAP = 2
 
 /** [SP_SESS_01_14] The rows of an agent tree: an agent, or the children of one parent past `collapse` as «N more». */
 type TreeRow = { depth: number; agent: AgentView } | { depth: number; more: number }
 
-/**
- * [SP_SESS_01_14] AgentTree: rows in tree order with the agents' colours and, at the right, three aligned columns — the
- * state in its tone, the time, the tokens (a narrow section drops the tokens, then the time); children of one parent
- * past `collapse` fold to one row «N more» at their depth.
- */
-const drawAgentTree: Drawer = (node, width, ctx) => {
-  const v = need(ctx)
-  const t = ctx.theme
-  const agents = v.data.agents
-  if (agents.length === 0) return noticeBlock(v.labels.empty.agents, width, t)
-  const collapse = Math.max(1, Math.floor(numberOf(node.args.collapse) ?? 6))
+const AGENT_TREE = defaultsOf(LAYOUT_VOCAB.byName.get('AgentTree')!)
+
+/** [SP_SESS_01_14] [SP_SESS_02_32] A node with the unfold action: a subagent with a plan or notes. */
+export function agentFoldable(a: AgentView): boolean {
+  return a.id !== MAIN && (a.plan !== null || a.notes.length > 0)
+}
+
+/** [SP_SESS_01_14] The rows of an agent tree: children of one parent past `collapse` fold to «N more». */
+export function agentRows(node: TreeNode, v: SessionDraw): TreeRow[] {
+  const collapse = Math.max(1, Math.floor(numberOf(node.args.collapse) ?? (AGENT_TREE.collapse as number)))
   const kids = new Map<string | null, AgentView[]>()
-  for (const a of agents) {
+  for (const a of v.data.agents) {
     const list = kids.get(a.parent) ?? []
     list.push(a)
     kids.set(a.parent, list)
@@ -677,10 +822,31 @@ const drawAgentTree: Drawer = (node, width, ctx) => {
     if (list.length > collapse) rows.push({ depth, more: list.length - collapse })
   }
   visit(null, 0)
-  const cells = (a: AgentView): string[] => [v.labels.agent[a.status], v.format.duration(a.time), v.format.int(a.tokens)].slice(0, width >= 300 ? 3 : width >= 220 ? 2 : 1)
+  return rows
+}
+
+/**
+ * [SP_SESS_01_14] AgentTree: a row per node in tree order with the agent's colour and, at the right, three aligned
+ * columns — the state in its tone (a running node with the action dots), the time, the tokens (a narrow section drops
+ * the tokens, then the time); children of one parent past `collapse` fold to one row «N more». Under a node, muted:
+ * the current action of a running node (`action`), the line of a subagent's plan with its mini bar, and for an unfolded
+ * node the plan's stages and the subagent's newest notes. A subagent's node with a plan or notes carries the action
+ * `agent` ([SP_SESS_02_32]) and the unfold sign at the end of its name's room.
+ */
+const drawAgentTree: Drawer = (node, width, ctx) => {
+  const v = need(ctx)
+  const t = ctx.theme
+  const l = v.labels
+  if (v.data.agents.length === 0) return noticeBlock(l.empty.agents, width, t)
+  const showAction = node.args.action !== false
+  const working = v.data.view.mode === 'working'
+  const rows = agentRows(node, v)
+  const dotsW = dotsWidth(SMALL) + 4
+  const cells = (a: AgentView): string[] => [l.agent[a.status], v.format.duration(a.time), v.format.int(a.tokens)].slice(0, width >= 300 ? 3 : width >= 220 ? 2 : 1)
   const widths: number[] = []
   for (const r of rows) {
-    if ('agent' in r) cells(r.agent).forEach((c, k) => { widths[k] = Math.max(widths[k] ?? 0, textWidth(c, SMALL)) })
+    if (!('agent' in r)) continue
+    cells(r.agent).forEach((c, k) => { widths[k] = Math.max(widths[k] ?? 0, textWidth(c, SMALL) + (k === 0 && r.agent.status === 'running' ? dotsW : 0)) })
   }
   // Right edges of the columns from the right: tokens, time, then the state, which is aligned at its left edge.
   const edges: number[] = []
@@ -690,35 +856,107 @@ const drawAgentTree: Drawer = (node, width, ctx) => {
     edge -= widths[k]! + COLUMN_GAP
   }
   const stateX = edges[0]! - widths[0]!
+  const top = (y: number, size: number, row: number): number => y + (row - lineHeight(size)) / 2
   let svg = ''
-  rows.forEach((r, k) => {
-    const y = k * ROW
+  let y = 0
+  for (const r of rows) {
     const x = r.depth * INDENT
     if ('more' in r) {
-      svg += textLines(x + 14, y + (ROW - lineHeight(SMALL)) / 2, [v.labels.more(r.more)], { size: SMALL, fill: t.muted })
-      return
+      svg += textLines(x + 14, top(y, SMALL, ROW), [l.more(r.more)], { size: SMALL, fill: t.muted })
+      y += ROW
+      continue
     }
     const a = r.agent
+    const from = y
+    const start = svg.length
+    const foldable = agentFoldable(a)
     const bold = a.status === 'running'
-    const name = a.id === MAIN ? v.labels.mainAgent : a.description !== '' ? `${a.type}: ${a.description}` : a.type
-    const room = Math.max(1, (stateX - GAP - x - 14) / (bold ? BOLD : 1))
+    const name = a.id === MAIN ? l.mainAgent : a.description !== '' ? `${a.type}: ${a.description}` : a.type
+    const room = Math.max(1, (stateX - GAP - x - 14 - (foldable ? COL_TOGGLE : 0)) / (bold ? BOLD : 1))
     svg += el('circle', { cx: x + 5, cy: y + ROW / 2, r: 4, fill: a.color })
-      + textLines(x + 14, y + (ROW - lineHeight(SIZE)) / 2, [ellipsize(name, room, SIZE)], { size: SIZE, fill: t.text, bold })
+      + textLines(x + 14, top(y, SIZE, ROW), [ellipsize(name, room, SIZE)], { size: SIZE, fill: t.text, bold })
     cells(a).forEach((c, i) => {
-      svg += i === 0
-        ? textLines(stateX, y + (ROW - lineHeight(SMALL)) / 2, [c], { size: SMALL, fill: toneColor(t, a.tone) })
-        : textLines(edges[i]!, y + (ROW - lineHeight(SMALL)) / 2, [c], { size: SMALL, fill: t.muted, anchor: 'end' })
+      if (i > 0) {
+        svg += textLines(edges[i]!, top(y, SMALL, ROW), [c], { size: SMALL, fill: t.muted, anchor: 'end' })
+        return
+      }
+      svg += textLines(stateX, top(y, SMALL, ROW), [c], { size: SMALL, fill: toneColor(t, a.tone) })
+      if (a.status === 'running') svg += actionDots(stateX + textWidth(c, SMALL) + 4, y + ROW / 2, SMALL, toneColor(t, a.tone)).svg
     })
-  })
-  return { w: width, h: rows.length * ROW, svg }
+    y += ROW
+    const sx = x + 14
+    const sw = Math.max(1, width - sx)
+    // The current action of a running node.
+    if (showAction && a.status === 'running' && a.action !== null) {
+      const text = ellipsize(a.action, Math.max(1, sw - dotsW), SMALL)
+      svg += textLines(sx, top(y, SMALL, SUB_ROW), [text], { size: SMALL, fill: t.muted })
+        + actionDots(sx + textWidth(text, SMALL) + 4, y + SUB_ROW / 2, SMALL, t.muted).svg
+      y += SUB_ROW
+    }
+    // The line of a subagent's plan: the place, « · » and the running stage; at the right its mini bar.
+    if (a.plan !== null) {
+      const p = a.plan
+      const miniW = Math.min(MINI_W, sw / 3)
+      const segW = Math.max(1, (miniW - MINI_GAP * (p.n - 1)) / p.n)
+      const dots = a.status === 'running' && p.current !== null
+      const text = ellipsize(p.current !== null ? `${p.place} · ${p.current}` : p.place, Math.max(1, sw - miniW - GAP - (dots ? dotsW : 0)), SMALL)
+      svg += textLines(sx, top(y, SMALL, SUB_ROW), [text], { size: SMALL, fill: t.muted })
+      if (dots) svg += actionDots(sx + textWidth(text, SMALL) + 4, y + SUB_ROW / 2, SMALL, t.muted).svg
+      const barY = y + (SUB_ROW - MINI_H) / 2
+      p.stages.forEach((st, k) => {
+        const bx = width - miniW + k * (segW + MINI_GAP)
+        svg += st.status === 'running'
+          ? el('rect', { x: bx + 0.5, y: barY + 0.5, width: Math.max(1, segW - 1), height: MINI_H - 1, rx: 1.5, fill: t.background, stroke: t.tones.active })
+          : el('rect', { x: bx, y: barY, width: segW, height: MINI_H, rx: 1.5, fill: st.status === 'planned' ? t.header : toneColor(t, st.tone) })
+      })
+      y += SUB_ROW
+    }
+    // [SP_SESS_02_32] An unfolded node: the plan's title and stages; the subagent's newest notes (working mode).
+    if (a.open && foldable) {
+      if (a.plan !== null) {
+        svg += textLines(sx, top(y, SMALL, SUB_ROW), [ellipsize(a.plan.title, sw / BOLD, SMALL)], { size: SMALL, fill: t.text, bold: true })
+        y += SUB_ROW
+        for (const st of a.plan.stages) {
+          const lead = `${st.n}`
+          svg += textLines(sx, top(y, SMALL, SUB_ROW), [st.sign], { size: SMALL, fill: toneColor(t, st.tone) })
+            + textLines(sx + 16, top(y, TINY, SUB_ROW), [lead], { size: TINY, fill: t.muted })
+          const attempt = st.attempt >= 2 ? l.attempt(st.attempt) : ''
+          const attemptW = attempt === '' ? 0 : textWidth(attempt, TINY) + GAP
+          const title = ellipsize(st.title, Math.max(1, sw - 32 - attemptW), SMALL)
+          svg += textLines(sx + 32, top(y, SMALL, SUB_ROW), [title], { size: SMALL, fill: st.status === 'planned' || st.status === 'skipped' ? t.muted : t.text })
+          if (attempt !== '') svg += textLines(sx + 32 + textWidth(title, SMALL) + GAP, top(y, TINY, SUB_ROW), [attempt], { size: TINY, fill: t.tones.warn })
+          y += SUB_ROW
+        }
+      }
+      if (working && a.notes.length > 0) {
+        const notes = a.notes.slice(-AGENT_NOTES_SHOWN)
+        const hidden = a.notes.length - notes.length
+        if (hidden > 0) {
+          svg += textLines(sx + NOTE_GUTTER, y, [l.list.earlier(hidden)], { size: TINY, fill: t.muted })
+          y += lineHeight(TINY)
+        }
+        const shift = (lineHeight(SMALL) - lineHeight(TINY)) / 2
+        for (const n of notes) {
+          const body = wrap(n.text, Math.max(1, sw - NOTE_GUTTER), SMALL, SHORT_LINES)
+          svg += textLines(sx, y + shift, [v.format.time(n.at)], { size: TINY, fill: t.muted })
+            + textLines(sx + NOTE_GUTTER, y, body, { size: SMALL, fill: t.text })
+          y += body.length * lineHeight(SMALL)
+        }
+        y += 4
+      }
+    }
+    if (!foldable) continue
+    const body = svg.slice(start)
+    svg = svg.slice(0, start) + action({ a: 'agent', agent: a.id, open: !a.open },
+      el('title', {}, esc(a.open ? l.list.fold : l.list.unfold))
+      + el('rect', { x: 0, y: from, width, height: y - from, fill: t.background, 'fill-opacity': 0 })
+      + body + groupSign(a.open, stateX - GAP - 10, from + ROW / 2, t))
+  }
+  return { w: width, h: y, svg }
 }
 
 // --- NoteFeed ---
 
-/**
- * [SP_SESS_01_14] NoteFeed: the newest notes first, at most `limit`; `scope: current` — the notes of the running
- * stage (with none, of the whole task); the author mark in the working mode.
- */
 /** [SP_SESS_01_14] The `limit` of a NoteFeed without one: the vocabulary's default. */
 const NOTE_FEED_LIMIT = defaultsOf(LAYOUT_VOCAB.byName.get('NoteFeed')!).limit as number
 
@@ -729,20 +967,36 @@ export function noteFeedNotes(node: TreeNode, v: SessionDraw): SessionDraw['data
   return [...source].reverse().slice(0, limit)
 }
 
+/**
+ * [SP_SESS_01_14] NoteFeed: the newest notes first, at most `limit`; `scope: current` — the notes of the running
+ * stage (with none, of the whole task); the author mark in the working mode, a subagent's name in its colour.
+ */
 const drawNoteFeed: Drawer = (node, width, ctx) => {
   const v = need(ctx)
   const t = ctx.theme
   const notes = noteFeedNotes(node, v)
   if (notes.length === 0) return noticeBlock(v.labels.empty.notes, width, t)
   const working = v.data.view.mode === 'working'
+  const sep = ' · '
   let svg = ''
   let y = 0
   notes.forEach((n, k) => {
     if (k > 0) y += GAP
-    const head = [v.format.time(n.at), working ? v.labels.by[n.by] : null, node.args.scope === 'all' ? n.stageTitle : null].filter(Boolean).join(' · ')
-    const top = lines(0, y, [ellipsize(head, width, SMALL)], SMALL, t.muted)
-    svg += top.svg
-    y += top.h
+    const parts: { text: string; fill: string }[] = [{ text: v.format.time(n.at), fill: t.muted }]
+    if (working) parts.push(noteBy(n, v, t))
+    if (node.args.scope === 'all' && n.stageTitle) parts.push({ text: n.stageTitle, fill: t.muted })
+    let x = 0
+    for (const [i, p] of parts.entries()) {
+      if (i > 0) {
+        if (x + textWidth(`${sep}…`, SMALL) > width) break
+        svg += textLines(x, y, [sep], { size: SMALL, fill: t.muted })
+        x += textWidth(sep, SMALL)
+      }
+      const shown = ellipsize(p.text, Math.max(1, width - x), SMALL)
+      svg += textLines(x, y, [shown], { size: SMALL, fill: p.fill })
+      x += textWidth(shown, SMALL)
+    }
+    y += lineHeight(SMALL)
     const body = lines(0, y, wrap(n.text, width, SIZE, 4), SIZE, t.text)
     svg += body.svg
     y += body.h

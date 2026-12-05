@@ -16,14 +16,14 @@ import { readTheme } from './projecttheme'
 import { refusalPrefix } from './result'
 import { existsProbe, onPath, PATH_TOOLS } from './session/focus'
 import {
-  both, listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolResult, RESULT_TOOLS,
+  both, listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolEnd, onToolResult, onWindow, RESULT_TOOLS,
   SESSION_TOOL_NAME, type ToolAnswer, tokensOf,
 } from './session/measure'
 import { askDialog } from './session/dialog'
 import { pageClients, sessionEvent } from './session/events'
 import { checkNarrator, NARRATED_OPS } from './session/narrator'
 import type { DeliveryPort, NarratorPort, SessionIO } from './session/port'
-import { mapHintAnswer, markMapHinted, markReminded, remindAnswer } from './session/remind'
+import { agentRemindAnswer, briefPrompt, mapHintAnswer, markAgentHinted, markMapHinted, markReminded, remindAnswer } from './session/remind'
 import { requestRender } from './session/render'
 import { turnEnded, turnStarted } from './session/requests'
 import { announceWay, hostStateOf, setStripClosed, surfaceSign } from './session/start'
@@ -422,7 +422,22 @@ export const register: Register = (on, options) => {
       const paths = PATH_TOOLS.has(tool)
       void sess.react(io, (s, m) => both(onTool(s, agent, tool, input, now), onPath(s, m.maps, agent, tool, input, existed, now)), false, paths)
       const res = await next(e)
-      if (agent !== MAIN) return res
+      // [SP_SESS_02_30] The call's action note ends, for every agent.
+      const ended = io.host.now()
+      void sess.react(io, s => onToolEnd(s, agent, tool, input, res as ToolAnswer, ended))
+      if (agent !== MAIN) {
+        // [SP_SESS_02_05] [SP_SESS_DEC_35] A subagent without a plan: one reminder, the module's mark set at once.
+        try {
+          const reminded = agentRemindAnswer(res, sess.state, agent, io.clients(), sess.agentHinted)
+          if (reminded === null) return res
+          sess.agentHinted.add(agent)
+          void sess.react(io, s => markAgentHinted(s, agent))
+          return reminded
+        } catch (err) {
+          measureFailed($, tool, err)
+          return res
+        }
+      }
       try {
         if (RESULT_TOOLS.has(tool)) {
           const at = io.host.now()
@@ -537,6 +552,12 @@ export const register: Register = (on, options) => {
       void sess.react(io, (s, m) => turnEnded(s, m, agent, e.turnId, e.durationMs, e.isAborted, now), agent === MAIN)
       // [SP_SESS_02_04] «Коли»: a check point at each main agent's turn end, after its reaction.
       if (agent === MAIN) narrate($)
+      // [SP_SESS_02_03] [SP_SESS_DEC_36] The model's window of the main agent's context, read outside the chain.
+      if (agent === MAIN) {
+        $.session.usage()
+          .then(u => sess.react(io, s => onWindow(s, u.context.window, io.host.now())))
+          .catch((err: unknown) => measureFailed($, 'the context window', err))
+      }
       if (listDue(agent, io.clients())) {
         // Flushed too: the statuses of the turn's end go to disk with it (§02_06).
         io.agents()
@@ -553,10 +574,12 @@ export const register: Register = (on, options) => {
   })
 
   // [SP_SESS_02_03] «Поява субагента»: `agent.spawn` resolves once the subagent started (its `turn.start` came
-  // first); the node gets its parent, type and description. `agent.report`: its final status.
+  // first); the node gets its parent, type and description. `agent.report`: its final status. While the page is open
+  // the subagent's launch prompt gets the brief line (SP_SESS_02_05, SP_SESS_DEC_35 C).
   if (sessionOn) {
     on('agent.spawn', async ($, e, next) => {
-      const r = await next(e)
+      const prompt = briefPrompt(e.prompt, sess.clients, e.resume !== undefined)
+      const r = await next(prompt === null ? e : { ...e, prompt })
       try {
         const id = r.agentId
         if (typeof id === 'string' && id !== '') {

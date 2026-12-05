@@ -1,17 +1,17 @@
 // [SP_SESS_02_18] The page's events of the session view part (`sess.mode`, `sess.mapview`, `sess.stageopen`,
-// `sess.level`, `sess.request`), as the places hand them over (PlacesIO.session, bound in register.tsx): their form ([SP_VIS_01_13]: an unknown type, a
+// `sess.agentopen`, `sess.level`, `sess.request`), as the places hand them over (PlacesIO.session, bound in register.tsx): their form ([SP_VIS_01_13]: an unknown type, a
 // field outside the table or a wrong value is skipped with a debug line) and their action on the session's chain.
-// The page changes only the mode, the map view, the unfolded stages and the level, and makes requests ([SP_SESS_03_05]; session/requests.ts).
+// The page changes only the mode, the map view, the unfolded stages and agents and the level, and makes requests ([SP_SESS_03_05]; session/requests.ts).
 
 import { firstLine } from '../store'
-import { CID_MAX } from './constants'
+import { AGENT_ID_MAX, CID_MAX, MAIN } from './constants'
 import type { Changed } from './measure'
 import { setClients } from './narrator'
 import type { NarratorPort, SessionIO } from './port'
 import { acceptRequest, REQUEST_KINDS, type RequestEvent, setLevel } from './requests'
 import type { SessionMemory } from './state'
 import { isStageId } from './text'
-import { type Level, LEVELS as LEVEL_LIST, MAP_VIEWS, type MapViewKind, type Mode, MODES as MODE_LIST, type StageId } from './types'
+import { type AgentId, type Level, LEVELS as LEVEL_LIST, MAP_VIEWS, type MapViewKind, type Mode, MODES as MODE_LIST, type StageId } from './types'
 
 /** [SP_SESS_01_19] The values a page may set. */
 const MODES: ReadonlySet<string> = new Set<string>(MODE_LIST)
@@ -25,6 +25,7 @@ export type SessionEvent =
   | { kind: 'mode'; mode: Mode }
   | { kind: 'mapview'; view: MapViewKind }
   | { kind: 'stageopen'; stage: StageId; open: boolean }
+  | { kind: 'agentopen'; agent: AgentId; open: boolean }
   | { kind: 'level'; level: Level }
   | { kind: 'request'; event: RequestEvent }
   | { skip: string }
@@ -43,6 +44,13 @@ export function sessionEventOf(event: Record<string, unknown>): SessionEvent {
       const { stage, open } = event
       if (fields.join(',') !== 'open,stage' || typeof stage !== 'string' || !isStageId(stage) || typeof open !== 'boolean') return { skip: 'sess.stageopen with a wrong field' }
       return { kind: 'stageopen', stage, open }
+    }
+    case 'sess.agentopen': {
+      const { agent, open } = event
+      if (fields.join(',') !== 'agent,open' || typeof agent !== 'string' || agent === '' || agent.length > AGENT_ID_MAX || typeof open !== 'boolean') {
+        return { skip: 'sess.agentopen with a wrong field' }
+      }
+      return { kind: 'agentopen', agent, open }
     }
     case 'sess.level':
       if (fields.join(',') !== 'level' || !LEVELS.has(event.level as string)) return { skip: 'sess.level with a wrong field' }
@@ -105,9 +113,26 @@ function setStageOpen(stage: StageId, open: boolean): (s: SessionMemory['state']
 }
 
 /**
+ * [SP_SESS_02_32] The change of the unfolded agents: nothing for an agent outside the measurement's nodes (or `main`);
+ * else the list is the unfolded agents still measured, with this one or without it; nothing when it stays the same.
+ */
+export function setAgentOpen(agent: AgentId, open: boolean): (s: SessionMemory['state']) => Changed {
+  return s => {
+    const ids = new Set(s.measure.agents.filter(a => a.id !== MAIN).map(a => a.id))
+    if (!ids.has(agent)) return { view: false, measure: false }
+    const was = s.view.openAgents ?? []
+    const kept = was.filter(id => ids.has(id) && id !== agent)
+    const next = open ? [...kept, agent] : kept
+    if (next.length === was.length && next.every((id, i) => id === was[i])) return { view: false, measure: false }
+    s.view.openAgents = next
+    return { view: true, measure: false }
+  }
+}
+
+/**
  * [SP_SESS_02_18] [SP_SESS_02_23] An event of the page: `sess.mode` → `view.mode` and a snapshot; `sess.mapview` →
  * `view.mapView` and a snapshot ([SP_SESS_02_24]); `sess.stageopen` → `view.openStages` and a snapshot
- * ([SP_SESS_02_26]); `sess.level` →
+ * ([SP_SESS_02_26]); `sess.agentopen` → `view.openAgents` and a snapshot ([SP_SESS_02_32]); `sess.level` →
  * `view.level`, a lower one rejecting the held requests it no longer allows; `sess.request` → the check of the
  * request ([SP_SESS_02_19]). A change is a step of the session's chain (the folder taken at the event, rule CONC-01).
  * It resolves true when the event's change ran (a refused request ran too: it is in the log).
@@ -125,6 +150,8 @@ export async function sessionEvent(io: SessionIO, mem: SessionMemory, event: Rec
       return mem.react(io, setMapView(taken.view))
     case 'stageopen':
       return mem.react(io, setStageOpen(taken.stage, taken.open))
+    case 'agentopen':
+      return mem.react(io, setAgentOpen(taken.agent, taken.open))
     case 'level': {
       const level = taken.level
       return mem.react(io, s => setLevel(s, level))

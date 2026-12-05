@@ -110,7 +110,7 @@ function fieldGaps(type: FieldType, value: unknown, at: string): string[] {
 }
 
 function noteOf(k: number) {
-  return { id: `n${k}`, stage: null, stageTitle: null, text: `note ${k}`, original: `note ${k}`, by: 'keeper' as const, at: k, age: 0 }
+  return { id: `n${k}`, stage: null, stageTitle: null, text: `note ${k}`, original: `note ${k}`, by: 'keeper' as const, at: k, age: 0, agent: null, agentName: null }
 }
 
 test('values format by the language; stages and objects take their tones and signs; actions parse; one data gives one SVG; a full page draws within SNAPSHOT_MIN_MS', () => {

@@ -65,6 +65,34 @@ export const STAGE_BAND_MAX = 7
 export const STAGE_LIST_MAX = 12
 /** [SP_SESS_02_26] Lines of a folded stage's description in the stage list. */
 export const STAGE_DESC_LINES = 2
+/** [SP_SESS_01_14] Lines of the task's goal in the task header. */
+export const GOAL_LINES = 2
+/** [SP_SESS_02_30] Characters of an action note. */
+export const ACTION_MAX = 80
+/** [SP_SESS_02_30] Characters of a search pattern in the mod's label of a call. */
+export const ACTION_ARG_MAX = 40
+/** [SP_SESS_02_30] Action notes kept in the measurement; the oldest go first. */
+export const ACTIONS_KEPT = 200
+/** [SP_SESS_02_30] Action notes in the trail of the running stage. */
+export const ACTION_TRAIL = 6
+/** [SP_SESS_01_14] Agent lines of the «now» line. */
+export const NOW_LINES = 4
+/** [SP_SESS_02_29] Stages of a subagent's plan. */
+export const AGENT_STAGES_MAX = 12
+/** [SP_SESS_02_29] Subagents' plans kept in the state; the one updated longest ago goes. */
+export const AGENT_PLANS_KEPT = 50
+/** [SP_SESS_02_05] Calls of a subagent without a plan after which the mod reminds it once to declare one. */
+export const AGENT_PLAN_AFTER = 3
+/** [SP_SESS_02_05] Subagents already reminded; the oldest go first. */
+export const AGENT_HINTS_KEPT = 200
+/** [SP_SESS_02_32] A subagent's notes in its unfolded node of the agent tree. */
+export const AGENT_NOTES_SHOWN = 8
+/** [SP_SESS_01_13] Characters of a subagent's description when it names the subagent (`agentName`) for want of a type. */
+export const AGENT_NAME_MAX = 24
+/** [SP_SESS_02_32] Characters of an agent's id in the page's event `sess.agentopen`. */
+export const AGENT_ID_MAX = 200
+/** [SP_SESS_02_31] The period of the action dots on the page. */
+export const DOTS_PERIOD_MS = 1_200
 /** Units of a chapter segment below which only the anchor stage (the running one, else the first planned, else the last) keeps its label. */
 export const CHAPTER_LABEL_MIN = 84
 /** [SP_SESS_01_14] The newest focus marks `Timeline(kind: focus)` draws. */

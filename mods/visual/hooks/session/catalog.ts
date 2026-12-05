@@ -47,8 +47,22 @@ const ATTEMPT_VIEW = record('AttemptView', {
 })
 
 const NOTE_VIEW = record('NoteView', {
-  id: STRING, stage: opt(STRING), stageTitle: opt(STRING), text: STRING, original: STRING, by: enumOf('keeper', 'narrator'),
-  at: TIME, age: DURATION,
+  id: STRING, stage: opt(STRING), stageTitle: opt(STRING), text: STRING, original: STRING, by: enumOf('keeper', 'narrator', 'agent'),
+  at: TIME, age: DURATION, agent: opt(STRING), agentName: opt(STRING),
+})
+
+/** [SP_SESS_02_30] An action note as the page shows it. */
+const ACTION_VIEW = record('ActionView', {
+  text: STRING, agent: STRING, agentName: STRING, from: enumOf('call', 'mod'), running: BOOL, at: TIME,
+})
+
+/** [SP_SESS_02_29] A subagent's own plan. */
+const AGENT_PLAN_VIEW = record('AgentPlanView', {
+  title: STRING, n: INT, k: INT, running: BOOL, place: STRING, current: opt(STRING),
+  stages: listOf(record(null, {
+    id: STRING, n: INT, title: STRING, goal: opt(STRING), status: enumOf('planned', 'running', 'done', 'skipped', 'failed'),
+    tone: TONE, sign: STRING, attempt: INT, reason: opt(STRING),
+  })),
 })
 
 const STAGE_VIEW = record('StageView', {
@@ -58,15 +72,16 @@ const STAGE_VIEW = record('StageView', {
   time: DURATION, tokens: INT, tokensMain: INT, tokensSub: INT, tools: INT, attemptList: listOf(ATTEMPT_VIEW),
   items: listOf(record(null, {
     text: STRING, status: enumOf('open', 'closed'), by: enumOf('keeper', 'tasklist', 'agent'), agent: opt(STRING),
-    time: opt(DURATION), tokens: opt(INT),
+    time: opt(DURATION), tokens: opt(INT), plan: opt(STRING),
   })),
   notes: listOf(NOTE_VIEW),
+  trail: listOf(ACTION_VIEW),
 })
 
 const AGENT_VIEW = record('AgentView', {
   id: STRING, parent: opt(STRING), depth: INT, type: STRING, description: STRING,
   status: enumOf('running', 'waiting', 'done', 'failed', 'stopped'), tone: TONE, color: STRING, time: DURATION, tokens: INT,
-  tools: INT, stage: opt(STRING),
+  tools: INT, stage: opt(STRING), agentName: STRING, action: opt(STRING), plan: opt(AGENT_PLAN_VIEW), open: BOOL, notes: listOf(NOTE_VIEW),
 })
 
 const OBJECT_VIEW = record('ObjectView', {
@@ -103,7 +118,7 @@ export const VIEW_DATA: FieldType = record('ViewData', {
   agents: listOf(AGENT_VIEW),
   metrics: record('metrics', {
     time: DURATION, work: DURATION, person: DURATION, tokens: INT, tokensIn: INT, tokensOut: INT, cacheRead: INT,
-    cacheWrite: INT, tools: INT, agents: INT, running: INT,
+    cacheWrite: INT, context: opt(INT), contextWindow: opt(INT), contextPercent: opt(INT), tools: INT, agents: INT, running: INT,
     perMinute: listOf(record(null, { at: TIME, tokens: INT, tools: INT })),
     toolKinds: listOf(record(null, { name: STRING, count: INT })),
   }),

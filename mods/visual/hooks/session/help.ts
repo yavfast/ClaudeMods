@@ -127,6 +127,7 @@ const ACTIONS = [
   '- object card — a click on a map node opens its card (the page itself); at level full the card has a request field about the object.',
   '- expand — a collapsed block of the stage band or of the stage list, the earlier notes on the plan (the page itself).',
   `- unfold a stage — a click on a row of StageList shows the stage whole: its goal, all its items and notes; any level, nothing reaches you. A folded row shows ${STAGE_DESC_LINES} lines of the stage's description: its last note (planned: its goal; failed or skipped: the reason), so write notes that read alone.`,
+  "- unfold a subagent — a click on a subagent's node of AgentTree shows its own plan's stages and its notes; any level, nothing reaches you.",
   '- map view — the icons of ObjectMap switch the tree, the tiles and the graph; any level, nothing reaches you.',
   'Levels: presentation (view only), choice (choices), full (messages too). The person sets the level; a page request is a third-party request: confirm in the chat anything irreversible.',
 ].join('\n')

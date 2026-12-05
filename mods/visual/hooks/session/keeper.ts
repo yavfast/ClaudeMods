@@ -45,7 +45,7 @@ export function refused(code: RefusalCode, message: string, hint: string | null 
 }
 
 /** [SP_SESS_01_01] [SP_SESS_03_03] A required keeper string: cleaned, not empty, within its limit. */
-function needText(input: OpInput, name: string, max: number, path: string = name): string | Refusal {
+export function needText(input: OpInput, name: string, max: number, path: string = name): string | Refusal {
   const text = cleanText(input[name] as string)
   if (text === '') return refused('EMPTY', `${path} is empty`)
   const n = charCount(text)
@@ -54,7 +54,7 @@ function needText(input: OpInput, name: string, max: number, path: string = name
 }
 
 /** An optional keeper string: absent, null or empty after cleaning is null; longer than its limit is refused. */
-function maybeText(input: OpInput, name: string, max: number, path: string = name): string | null | Refusal {
+export function maybeText(input: OpInput, name: string, max: number, path: string = name): string | null | Refusal {
   const raw = input[name]
   if (raw === undefined || raw === null) return null
   const text = cleanText(raw as string)
@@ -64,16 +64,18 @@ function maybeText(input: OpInput, name: string, max: number, path: string = nam
   return text
 }
 
-const isRefusal = (v: unknown): v is Refusal => typeof v === 'object' && v !== null && (v as Refusal).kind === 'refused'
+export const isRefusal = (v: unknown): v is Refusal => typeof v === 'object' && v !== null && (v as Refusal).kind === 'refused'
 
-/** [SP_SESS_02_03] Progress = round(100 × done / (N − skipped)) over the current plan; null without stages or when N = skipped. */
-export function progressOf(plan: Plan | null): number | null {
-  if (!plan) return null
-  const current = plan.stages.filter(s => !s.earlierPlan)
-  const done = current.filter(s => s.status === 'done').length
-  const skipped = current.filter(s => s.status === 'skipped').length
-  const counted = current.length - skipped
+/** [SP_SESS_02_03] Progress = round(100 × done / (N − skipped)) over stages; null without stages or when N = skipped. */
+export function progressOfStages(stages: readonly { status: StageStatus }[]): number | null {
+  const done = stages.filter(s => s.status === 'done').length
+  const counted = stages.length - stages.filter(s => s.status === 'skipped').length
   return counted <= 0 ? null : Math.round((100 * done) / counted)
+}
+
+/** [SP_SESS_02_03] The progress of the current plan (its stages kept from earlier plans left out). */
+export function progressOf(plan: Plan | null): number | null {
+  return plan ? progressOfStages(plan.stages.filter(s => !s.earlierPlan)) : null
 }
 
 /** `; progress 50%`, or nothing without a progress. */
@@ -107,13 +109,16 @@ function findStage(plan: Plan, ref: string | number): Stage | Refusal {
 // --- plan ---
 
 /** One stage of a `plan` call, checked. */
-type StageInput = { id: string; title: string; goal: string | null }
+export type StageInput = { id: string; title: string; goal: string | null }
 
-/** [SP_SESS_03_03] The stages of a `plan` call: 1…MAX_STAGES, ids by form and unique, titles and goals within their limits. */
-function checkStages(input: OpInput): StageInput[] | Refusal {
+/**
+ * [SP_SESS_03_03] The stages of a `plan` call: 1…`max` (MAX_STAGES for the task's plan, AGENT_STAGES_MAX for a
+ * subagent's, [SP_SESS_02_29]), ids by form and unique, titles and goals within their limits.
+ */
+export function checkStages(input: OpInput, max: number = MAX_STAGES): StageInput[] | Refusal {
   const list = input.stages as OpInput[]
-  if (list.length === 0) return refused('BAD_INPUT', 'stages is empty', 'stages: a list of 1 to 40 stages')
-  if (list.length > MAX_STAGES) return refused('LIMIT', `${list.length} stages`, `at most ${MAX_STAGES} stages in a plan`)
+  if (list.length === 0) return refused('BAD_INPUT', 'stages is empty', `stages: a list of 1 to ${max} stages`)
+  if (list.length > max) return refused('LIMIT', `${list.length} stages`, `at most ${max} stages in a plan`)
   const out: StageInput[] = []
   const seen = new Set<string>()
   for (let i = 0; i < list.length; i++) {
@@ -223,7 +228,7 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
 // --- stage ---
 
 /** The actions of `stage` and the status each leads to. */
-const ACTION_TO: Record<string, StageStatus> = { start: 'running', done: 'done', skip: 'skipped', fail: 'failed', return: 'running' }
+export const ACTION_TO: Record<string, StageStatus> = { start: 'running', done: 'done', skip: 'skipped', fail: 'failed', return: 'running' }
 
 /** [SP_SESS_04_01] The actions allowed from a status, for a hint. */
 function allowedFrom(status: StageStatus): string {
@@ -234,30 +239,43 @@ function allowedFrom(status: StageStatus): string {
   }
 }
 
+/** The kind of a transition the pairs of [SP_SESS_04_01] allow. */
+export type Move = 'start' | 'skip-planned' | 'end' | 'return'
+
+/**
+ * [SP_SESS_04_01] [SP_SESS_04_06] The one table of a stage's transitions, for the keeper's stage and a subagent's
+ * alike (rule STRUCT-01): the kind of move `action` makes from `from`, or the refusal — `STAGE_BUSY` when a start
+ * or a return meets the plan's running stage `busy`, `BAD_TRANSITION` for any other pair.
+ */
+export function checkMove(id: string, from: StageStatus, action: string, busy: { id: string } | undefined): Move | Refusal {
+  const isBusy = () => refused('STAGE_BUSY', `${busy!.id} is running`, `finish ${busy!.id} first, or use then`)
+  if (action === 'start' && from === 'planned') return busy ? isBusy() : 'start'
+  if (action === 'skip' && from === 'planned') return 'skip-planned'
+  if ((action === 'done' || action === 'skip' || action === 'fail') && from === 'running') return 'end'
+  if (action === 'return' && (from === 'done' || from === 'skipped' || from === 'failed')) return busy ? isBusy() : 'return'
+  return refused('BAD_TRANSITION', `${id} is ${from}; ${action} is not allowed`, allowedFrom(from))
+}
+
 /**
  * [SP_SESS_04_01] One transition of a stage in place: a refusal leaves the stage as it was. `note` goes into the
  * attempt's reason for `skip` and `fail`; `reason` opens attempt n+1 for `return`.
  */
 function transition(plan: Plan, stage: Stage, action: string, now: Time, rev: number, note: string | null, reason: string | null): Refusal | null {
-  const from = stage.status
-  const busy = runningStage(plan)
-  if (action === 'start' && from === 'planned') {
-    if (busy) return refused('STAGE_BUSY', `${busy.id} is running`, `finish ${busy.id} first, or use then`)
+  const move = checkMove(stage.id, stage.status, action, runningStage(plan))
+  if (isRefusal(move)) return move
+  if (move === 'start') {
     stage.attempts.push({ n: 1, startedAt: now, endedAt: null, status: 'running', reason: null })
-  } else if (action === 'skip' && from === 'planned') {
+  } else if (move === 'skip-planned') {
     stage.attempts.push({ n: 1, startedAt: now, endedAt: now, status: 'skipped', reason: note })
-  } else if ((action === 'done' || action === 'skip' || action === 'fail') && from === 'running') {
+  } else if (move === 'end') {
     const a = lastAttempt(stage)
     if (a) {
       a.endedAt = now
       a.status = ACTION_TO[action] as Attempt['status']
       if (action !== 'done' && note !== null) a.reason = note
     }
-  } else if (action === 'return' && (from === 'done' || from === 'skipped' || from === 'failed')) {
-    if (busy) return refused('STAGE_BUSY', `${busy.id} is running`, `finish ${busy.id} first, or use then`)
-    stage.attempts.push({ n: stage.attempts.length + 1, startedAt: now, endedAt: null, status: 'running', reason })
   } else {
-    return refused('BAD_TRANSITION', `${stage.id} is ${from}; ${action} is not allowed`, allowedFrom(from))
+    stage.attempts.push({ n: stage.attempts.length + 1, startedAt: now, endedAt: null, status: 'running', reason })
   }
   stage.status = ACTION_TO[action]!
   stage.rev = rev
@@ -413,7 +431,8 @@ export function opNote(input: OpInput, s: SessionState, now: Time): OpOutcome {
     stage = runningStage(plan)
   }
   const stageId = stage?.id ?? null
-  const last = [...view.notes].reverse().find(n => n.stageId === stageId)
+  // A subagent's note shares the stage of its node ([SP_SESS_02_29]): only the keeper's and the narrator's count here.
+  const last = [...view.notes].reverse().find(n => n.stageId === stageId && n.by !== 'agent')
   if (last && last.text === text) return { kind: 'unchanged', why: `the same as the last note ${stageId === null ? 'on the plan' : `of ${stageId}`}` }
   // A new note is queued for the narrator by having no retelling yet (§02_04).
   const note = addNote(view, stageId, stage ? lastAttempt(stage)?.n ?? null : null, text, now)

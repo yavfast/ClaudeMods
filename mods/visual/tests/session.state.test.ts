@@ -4,9 +4,9 @@
 
 import { expect, test } from 'claude-code/testing'
 import type { SessionIO } from '../hooks/session/port'
-import { SessionMemory, statePath } from '../hooks/session/state'
+import { asMeasure, asView, SessionMemory, statePath } from '../hooks/session/state'
 import { runOp } from '../hooks/session/tool'
-import { emptyView, type ViewState } from '../hooks/session/types'
+import { emptyMeasure, emptyView, type ViewState } from '../hooks/session/types'
 import { openFolder } from '../hooks/store'
 import { DIR, FakeHost, HOME, NO_PAGE } from './fakehost'
 
@@ -122,4 +122,22 @@ test('a session switch reads the new folder; the old session\'s file stays as it
   await call({ op: 'note', text: 'New session.' })
   expect(host.files.get(VIEW)).toBe(old)
   expect(viewOf(host, statePath(`${HOME}/.claude/visual/sess2`, 'view')).notes.map(n => n.text)).toEqual(['New session.'])
+})
+
+test('the fields of phase 17: an older file without them reads; a subagent\'s note names its agent, no other note does [SP_SESS_01_06] [SP_SESS_01_07] [SP_SESS_06_01]', () => {
+  // A file of before PL_SESS phase 17 has no agentPlans, openAgents, agentHints, actions or context.
+  expect(asView(JSON.parse(JSON.stringify(emptyView()))) !== null).toBe(true)
+  expect(asMeasure(JSON.parse(JSON.stringify(emptyMeasure()))) !== null).toBe(true)
+  const note = { id: 'n1', stageId: null, attempt: null, text: 'x', at: 1, retold: null, retoldAt: null }
+  const view = (n: object) => asView({ ...emptyView(), notes: [{ ...note, ...n }] })
+  expect(view({ by: 'agent', agent: 'a1', agentStage: null }) !== null).toBe(true)
+  expect(view({ by: 'agent' })).toBe(null)
+  expect(view({ by: 'keeper', agent: 'a1' })).toBe(null)
+  const stage = { id: 'a', title: 'A', goal: null, status: 'running', attempt: 1, startedAt: 1, endedAt: null, reason: null }
+  const plan = { agent: 'a1', rev: 1, title: 'T', goal: null, stages: [stage], at: 1, updatedAt: 1 }
+  expect(asView({ ...emptyView(), agentPlans: [plan], openAgents: ['a1'], agentHints: ['a1'] }) !== null).toBe(true)
+  expect(asView({ ...emptyView(), agentPlans: [{ ...plan, stages: [] }] })).toBe(null)
+  const mark = { id: 'u1', agent: 'main', tool: 'Read', text: 'Read: a.ts', from: 'mod', stageId: null, attempt: null, at: 1, endedAt: null, failed: false }
+  expect(asMeasure({ ...emptyMeasure(), actions: [mark], context: { tokens: 5, window: null, at: 1 } }) !== null).toBe(true)
+  expect(asMeasure({ ...emptyMeasure(), actions: [{ ...mark, from: 'host' }] })).toBe(null)
 })

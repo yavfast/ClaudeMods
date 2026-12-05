@@ -83,16 +83,48 @@ export type Stage = {
 /** [SP_SESS_01_06] The current plan. */
 export type Plan = { rev: Rev; source: 'keeper' | 'events' | 'planmode'; stages: Stage[]; replacedAt: Time | null }
 
-/** [SP_SESS_01_06] A progress note. */
+/**
+ * [SP_SESS_01_06] A progress note. A subagent's note (`by: agent`, [SP_SESS_02_29]) names its agent and the stage of
+ * its own plan, takes the task stage and attempt of its node and is never retold ([C_SESS_DEC_28]).
+ */
 export type Note = {
   id: string
   stageId: StageId | null
   attempt: number | null
   text: string
-  by: 'keeper' | 'narrator'
+  by: 'keeper' | 'narrator' | 'agent'
   at: Time
   retold: string | null
   retoldAt: Time | null
+  /** Only and always for `by: agent`: the subagent that gave the note. */
+  agent?: AgentId
+  /** Only for `by: agent`: the stage of the subagent's own plan, or null. */
+  agentStage?: StageId | null
+}
+
+/** [SP_SESS_01_06] [SP_SESS_04_06] A stage of a subagent's plan: no attempt records and no items. */
+export type AgentStage = {
+  id: StageId
+  title: string
+  goal: string | null
+  status: StageStatus
+  /** 0 until the first `start` or `skip`, then the number of the current attempt. */
+  attempt: number
+  startedAt: Time | null
+  endedAt: Time | null
+  /** The reason of the current attempt's return. */
+  reason: string | null
+}
+
+/** [SP_SESS_01_06] [SP_SESS_DEC_34] A subagent's own plan ([SP_SESS_02_29]): one per agent. */
+export type AgentPlan = {
+  agent: AgentId
+  rev: Rev
+  title: string
+  goal: string | null
+  stages: AgentStage[]
+  at: Time
+  updatedAt: Time
 }
 
 /** [SP_SESS_01_17] An offer of the keeper (PL_SESS phase 9). */
@@ -170,6 +202,12 @@ export type ViewState = {
   openStages?: StageId[]
   /** [SP_SESS_01_06] [SP_SESS_DEC_30] The person closed the strip for the rest of the session; absent in older files — false. */
   stripClosed?: boolean
+  /** [SP_SESS_02_29] The subagents' own plans; absent in older files — none. */
+  agentPlans?: AgentPlan[]
+  /** [SP_SESS_02_32] The subagent nodes the person unfolded on the page; absent in older files — none. */
+  openAgents?: AgentId[]
+  /** [SP_SESS_02_05] The subagents the mod already reminded to declare a plan; absent in older files — none. */
+  agentHints?: AgentId[]
   keeper: KeeperLog
   budgetWarned: string[]
   sectionWarned: string[]
@@ -254,9 +292,32 @@ export type MeasureState = {
   outside: Record<string, { reads: number; changes: number; lastAt: Time }>
   recent: FocusMark[]
   mainTools: number
+  /** [SP_SESS_02_30] The action notes of tool calls; absent in older files — none. */
+  actions?: ActionMark[]
+  /** [SP_SESS_02_03] [SP_SESS_DEC_36] The main agent's context: its last request's input and the model's window. */
+  context?: ContextMark | null
   /** [SP_SESS_DEC_19] The main agent's running turn: the part of it already given to stages at boundaries; survives a reload. */
   turn: { turnId: string; split: Duration } | null
 }
+
+/** [SP_SESS_01_07] [SP_SESS_02_30] The action note of one tool call. */
+export type ActionMark = {
+  /** The call's `tool_use_id`; empty when the event carried none. */
+  id: string
+  agent: AgentId
+  tool: string
+  text: string
+  /** The description the agent gave the call, or the mod's label. */
+  from: 'call' | 'mod'
+  stageId: StageId | null
+  attempt: number | null
+  at: Time
+  endedAt: Time | null
+  failed: boolean
+}
+
+/** [SP_SESS_01_07] [SP_SESS_DEC_36] The main agent's context: input of its last request, the model's window. */
+export type ContextMark = { tokens: number; window: number | null; at: Time }
 
 /** [SP_SESS_01_18] Values the mod fixed at the moment of a page action (PL_SESS phase 9). */
 export type FixedData = {

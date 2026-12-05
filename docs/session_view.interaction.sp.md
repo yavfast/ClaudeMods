@@ -3,7 +3,7 @@
 > **Code:** SP_SESS (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-11-30
-> **Updated:** 2026-12-02
+> **Updated:** 2026-12-05
 > **Umbrella:** [SP_SESS](./session_view.sp.md)
 > **Concept:** [взаємодія C_SESS](./session_view.interaction.concept.md)
 > **Criticality:** supporting — канал, яким сторонній текст доходить до агента ([C_SESS 3.6](./session_view.interaction.concept.md#C_SESS_03_06))
@@ -98,6 +98,7 @@
 | Перемкнути режим | подія `sess.mode` | `presentation` | — |
 | Перемкнути подання карти | подія `sess.mapview` | `presentation` | — |
 | Розгорнути чи згорнути етап плану | подія `sess.stageopen` | `presentation` | — |
+| Розгорнути чи згорнути вузол агента | подія `sess.agentopen` | `presentation` | — |
 | Змінити рівень | подія `sess.level` | будь-який (людина) | — |
 
 **Ревізія об'єкта** — 31-бітна хеш-сума FNV-1a канонічного JSON об'єкта: масиву `[id, name, kind, about ?? null, bind ?? []]` за кодовими одиницями UTF-16; нуль стає 1. Вона не потребує запису й однакова після перезавантаження модуля. Ревізії пропозицій, діалогів і етапів — з лічильника `nextRev`, що лежить на диску ([01_06](./session_view.core.sp.md#SP_SESS_01_06)). Тож перевірку проходить і вкладка, відкрита до перезавантаження ([C_SESS 3.6](./session_view.interaction.concept.md#C_SESS_03_06)).
@@ -119,6 +120,7 @@
 | `sess.mode` | `mode: Mode` | `view.mode ← mode`; знімок |
 | `sess.mapview` | `view: tree \| tiles \| graph` | `view.mapView ← view`; знімок ([02_24](./session_view.page.sp.md#SP_SESS_02_24)) |
 | `sess.stageopen` | `stage: string`, `open: bool` | `view.openStages` дістає чи втрачає `stage`; знімок ([02_26](./session_view.page.sp.md#SP_SESS_02_26)) |
+| `sess.agentopen` | `agent: string`, `open: bool` | `view.openAgents` дістає чи втрачає `agent`; знімок ([02_32](./session_view.page.sp.md#SP_SESS_02_32)) |
 | `sess.level` | `level: Level` | [02_23](#SP_SESS_02_23) |
 | `sess.request` | `cid: string`, `kind`, `target?: { kind, id, rev }`, `option?: int` (лише `choice`), `answers?: { options: int[], text: string \| null }[]` (лише `dialog`, по елементу на питання), `text?: string` (лише `message`), `script?: string` | [02_19](#SP_SESS_02_19) |
 
@@ -456,3 +458,4 @@ on tool.call AskUserQuestion без agentId:
 | 2026-12-01 | Фаза 12 PL_SESS: 01_18 — серед власних елементів мода названо список етапів (дія «прийняти» тепер і в `StageList`) |
 | 2026-12-02 | Фаза 14 PL_SESS: 02_18 — подія сторінки `sess.mapview` (подання карти) |
 | 2026-12-02 | Фаза 15 PL_SESS: вид запиту `accept`, ціль `stage`, `fixed.stage`, код `ALREADY` і позначку «прийнято» прибрано (01_18, 01_19, 02_19–02_21, 02_23, 03_05, 05_06; DEC_15 — `deprecated`); читання журналу викидає записи `accept`; 02_18 — подія `sess.stageopen` |
+| 2026-12-05 | Фаза 17 PL_SESS: 01_19, 02_18 — подія сторінки `sess.agentopen` (розгортання вузла агента, [02_32](./session_view.page.sp.md#SP_SESS_02_32)) |

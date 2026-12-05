@@ -7,12 +7,13 @@
 import type { TreeNode } from '../notation/validate'
 import { MAIN } from '../session/constants'
 import type { SessionDraw } from '../session/expand'
+import type { NoteView } from '../session/viewdata'
 import { codeLines, progressOf, rowsWithin, tableOf } from './blocks'
 import { chartOf, drawnValues, pieOf } from './charts'
 import { listOf, nodesOf, optText, textOf } from './nodes'
 import { svgSize } from './ready'
 import { mapTiles, mapTree, type MapTile } from './maprows'
-import { bandBlocks, currentPlan, headerCost, mapEmpty, mapKind, mapObjects, mapSummary, noteFeedNotes, objectMapFlow, planNotes, planPlace, stageResult, stateWord } from './session'
+import { bandBlocks, currentPlan, headerCost, mapEmpty, mapKind, mapObjects, mapSummary, noteFeedNotes, nowAgents, objectMapFlow, planNotes, planPlace, stageResult, stateWord } from './session'
 import { ganttTable } from './views'
 
 /** [SP_VIS_02_10] The text alternative of a visualization: the agent's `alt` when it has one, else the tree's. */
@@ -108,6 +109,11 @@ export function alternative(node: TreeNode, view?: SessionDraw): string {
   }
 }
 
+/** [SP_SESS_01_14] A note in words: its time, a subagent's name for its note, the text. */
+function noteLine(n: NoteView, v: SessionDraw): string {
+  return `${v.format.time(n.at)} ${n.by === 'agent' && n.agentName !== null ? `${n.agentName}: ` : ''}${n.text}`
+}
+
 /**
  * [SP_SESS_01_10] [SP_SESS_02_12] The alternative of a session component from the section's data: what its drawer
  * shows, in the page's words (review of PL_SESS phase 6). Other components say nothing here.
@@ -117,7 +123,7 @@ function sessionAlternative(node: TreeNode, v: SessionDraw): string {
   const a = node.args
   switch (node.component) {
     case 'TaskHeader': {
-      // [SP_SESS_01_14] The header's three lines in words: title and state, the goal, the place in the plan and the cost.
+      // [SP_SESS_01_14] The header's parts in words: title and state, the goal, the place in the plan and the cost.
       const place = a.progress === false ? null : planPlace(v)
       const progress = place === null || d.task.progress === null ? '' : `${d.task.progress} %`
       const cost = a.time === false ? [] : headerCost(v).map(c => (c.label === '' ? c.value : `${c.label} ${c.value}`))
@@ -139,8 +145,9 @@ function sessionAlternative(node: TreeNode, v: SessionDraw): string {
         const result = s.status === 'running' ? s.goal ?? '' : stageResult(s)
         const lines = [`- ${s.sign} ${s.n}. ${s.title}${marks.length > 0 ? ` (${marks.join(', ')})` : ''}${result === '' ? '' : ` — ${result}`}`]
         if (s.attempt > 1 && s.reason) lines.push(`  ↩ ${v.labels.attempt(s.attempt)}: ${s.reason}`)
-        for (const i of s.items) lines.push(`  - ${i.status === 'closed' ? '✓' : '○'} ${i.text}`)
-        for (const n of s.notes) lines.push(`  - ${v.format.time(n.at)} ${n.text}`)
+        for (const i of s.items) lines.push(`  - ${i.status === 'closed' ? '✓' : '○'} ${i.text}${i.plan === null ? '' : ` · ${i.plan}`}`)
+        for (const n of s.notes) lines.push(`  - ${noteLine(n, v)}`)
+        if (s.trail.length > 0) lines.push(`  ${v.labels.actions} ${s.trail.map(t => t.text).join(' · ')}`)
         return lines.join('\n')
       }), ...onPlan].join('\n')
     }
@@ -148,13 +155,27 @@ function sessionAlternative(node: TreeNode, v: SessionDraw): string {
       return bandBlocks(d.stages).map(b => b.kind === 'stage'
         ? `- ${b.stage.sign} ${b.stage.n}. ${b.stage.title}${b.stage.attempt > 1 ? ` (${v.labels.attempt(b.stage.attempt)})` : ''}`
         : b.kind === 'before' ? `- ${b.sign} ×${b.count}` : `- +${b.count}`).join('\n') || v.labels.empty.stages
-    case 'NowLine':
-      return d.activity.line
+    case 'NowLine': {
+      // [SP_SESS_01_14] In the working mode each running agent with its current action; else the activity line.
+      const running = d.view.mode === 'working' ? nowAgents(v) : []
+      return running.length === 0 ? d.activity.line : running.map(g => `- ${g.agentName}: ${g.action ?? v.labels.agent.running}`).join('\n')
+    }
     case 'AgentTree':
-      return d.agents.map(g => `${'  '.repeat(g.depth)}- ${g.id === MAIN ? v.labels.mainAgent : `${g.type}: ${g.description}`} — ${v.labels.agent[g.status]} · ${v.format.duration(g.time)}`).join('\n') || v.labels.empty.agents
+      // [SP_SESS_01_14] Every node with its state, its current action, its plan's stages and its notes, unfolded or not.
+      return d.agents.map(g => {
+        const pad = '  '.repeat(g.depth)
+        const lines = [`${pad}- ${g.id === MAIN ? v.labels.mainAgent : `${g.type}: ${g.description}`} — ${v.labels.agent[g.status]} · ${v.format.duration(g.time)}`]
+        if (g.action !== null && g.status === 'running') lines.push(`${pad}  ${g.action}`)
+        if (g.plan !== null) {
+          lines.push(`${pad}  ${g.plan.title} — ${g.plan.place}`)
+          for (const st of g.plan.stages) lines.push(`${pad}  - ${st.sign} ${st.n}. ${st.title}${st.attempt > 1 ? ` (${v.labels.attempt(st.attempt)})` : ''}`)
+        }
+        for (const n of g.notes) lines.push(`${pad}  - ${v.format.time(n.at)} ${n.text}`)
+        return lines.join('\n')
+      }).join('\n') || v.labels.empty.agents
     case 'NoteFeed': {
       const notes = noteFeedNotes(node, v)
-      return notes.map(n => `- ${v.format.time(n.at)} ${n.text}`).join('\n') || v.labels.empty.notes
+      return notes.map(n => `- ${noteLine(n, v)}`).join('\n') || v.labels.empty.notes
     }
     case 'ObjectMap':
       return mapText(node, v)
