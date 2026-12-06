@@ -3,6 +3,7 @@
 // into `.zip` once nobody opened it for PACK_IDLE_MS, restored before the mod
 // or the agent reads it again. Pure: register.ts binds CleanupIO to `$`.
 
+import { releaseLock, takeLock, type LockIO } from './lock'
 import { PACKED_REASON, SESSION_ID } from './store'
 
 export { PACKED_REASON }
@@ -22,22 +23,15 @@ export type CleanupEntry = { name: string; kind: 'file' | 'dir' | 'other' }
 
 // What the sweep needs from the host. Every call resolves: a failure is
 // `undefined` or `false`, never a throw.
-export type CleanupIO = {
+// The lock's fields (lock, mtime, rename, remove) come from LockIO [SP_ENV_02_02].
+export type CleanupIO = LockIO & {
   now: () => number
   // the entries of a folder; undefined when it cannot be listed
   list: (dir: string) => Promise<readonly CleanupEntry[] | undefined>
-  // the mtime of a path; undefined when it is missing
-  mtime: (path: string) => Promise<number | undefined>
   exists: (path: string) => Promise<boolean>
   // the non-empty lines of a text file; none when it is missing
   lines: (path: string) => Promise<string[]>
   write: (path: string, text: string) => Promise<boolean>
-  // an atomic mkdir: false when the folder exists already
-  lock: (path: string) => Promise<boolean>
-  // rm -rf: a missing path is no failure
-  remove: (path: string) => Promise<boolean>
-  // an atomic rename: false when `from` is gone or `to` exists
-  rename: (from: string, to: string) => Promise<boolean>
   packer: () => Promise<Packer>
   // writes `zip` with the whole content of `folder`, then checks it
   pack: (packer: Packer, folder: string, zip: string) => Promise<boolean>
@@ -127,24 +121,6 @@ async function sessionsOf(io: CleanupIO, root: string, entries: readonly Cleanup
   return out.filter(s => !s.zip || !out.some(o => !o.zip && o.id === s.id)).sort((a, b) => a.touched - b.touched)
 }
 
-// [SP_CTX_02_50] The sweeper's lock: a fresh mkdir, or a stale lock taken over
-// by an atomic rename, so two takers never both win.
-async function takeLock(io: CleanupIO, lock: string, now: number): Promise<boolean> {
-  if (await io.lock(lock)) return true
-  const held = await io.mtime(lock)
-  if (held === undefined || now - held < SWEEP_LOCK_MS) return false
-  const stale = `${lock}.stale-${now}-${Math.random().toString(36).slice(2, 10)}`
-  if (!(await io.rename(lock, stale))) return false
-  // another taker may have made a fresh lock meanwhile: then it is theirs
-  const moved = await io.mtime(stale)
-  if (moved === undefined || now - moved < SWEEP_LOCK_MS) {
-    await io.rename(stale, lock)
-    return false
-  }
-  await io.remove(stale)
-  return io.lock(lock)
-}
-
 export type SweepWhere = { home: string; config: string; current: string }
 
 // [SP_CTX_02_50] Sweep: at most once per SWEEP_EVERY_MS on the machine, one
@@ -157,7 +133,7 @@ export async function sweepSessions(io: CleanupIO, where: SweepWhere): Promise<S
   const last = await io.mtime(`${root}/.sweep`)
   if (last !== undefined && now - last < SWEEP_EVERY_MS) return { skipped: 'swept recently' }
   const lock = `${root}/.sweep.lock`
-  if (!(await takeLock(io, lock, now))) return { skipped: 'another sweep runs' }
+  if (!(await takeLock(io, lock, now, SWEEP_LOCK_MS))) return { skipped: 'another sweep runs' }
   try {
     await io.write(`${root}/.sweep`, String(now))
     const entries = await io.list(root)
@@ -179,7 +155,7 @@ export async function sweepSessions(io: CleanupIO, where: SweepWhere): Promise<S
     }
     return { removed, packed }
   } finally {
-    await io.remove(lock)
+    await releaseLock(io, lock)
   }
 }
 

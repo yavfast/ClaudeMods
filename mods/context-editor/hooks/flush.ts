@@ -194,6 +194,9 @@ export type TurnEndIO = {
   // [SP_HELP_02_08] WakeCheck and the recheck timer, last (a completed turn
   // only: an interrupt is no idle to wake the agent in); absent: none
   wake?: () => Promise<unknown>
+  // [SP_ENV_02_05] EnvCheck, after WakeCheck (a completed turn only); AfterTurn
+  // does not wait on it: a refresh it starts runs on in the background; absent: none
+  environment?: () => Promise<unknown>
   // [SP_CTX_02_21] the handoff's step of the end of the turn
   handoff: (aborted: boolean) => Promise<unknown>
 }
@@ -204,7 +207,8 @@ export type TurnEndIO = {
 // aborted turn too, [SP_HELP_02_09]), the repair's timer after a
 // switch in the process ([SP_CTX_02_46]), Flush (once the mark's block
 // waits, so its resume prompt carries WaitingAdvice), the idle timer
-// ([SP_HELP_02_11]) and WakeCheck ([SP_HELP_02_08]); the handoff besides. The deferred
+// ([SP_HELP_02_11]), WakeCheck ([SP_HELP_02_08]) and EnvCheck
+// ([SP_ENV_02_05], started, not awaited); the handoff besides. The deferred
 // actions these plan come from the turn.complete hook, an origin the host
 // queues commands from.
 export async function afterTurn(io: TurnEndIO, e: { aborted: boolean; answer?: unknown }): Promise<void> {
@@ -222,6 +226,7 @@ export async function afterTurn(io: TurnEndIO, e: { aborted: boolean; answer?: u
     await step(() => io.flush(e.aborted))
     if (io.idle) await step(() => io.idle!(e.aborted))
     if (io.wake && !e.aborted) await step(io.wake)
+    if (io.environment && !e.aborted) void step(io.environment)
   })()
   const handoff = step(() => io.handoff(e.aborted))
   await Promise.all([steps, handoff])

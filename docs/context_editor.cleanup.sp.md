@@ -24,6 +24,8 @@
 
 Purpose: раз на SWEEP_EVERY_MS прибрати дані сесій, які вже не відновити, і запакувати дані сесій, що давно не відкривались.
 
+Тека сховища середовища `.environment` у корені — не сесія: її ім'я не проходить SESSION_ID, тож прибирання її не бере ([SP_ENV_03_02](./context_environment.sp.md#SP_ENV_03_02)). Замок прибирання (`.sweep.lock`) — спільний модуль `hooks/lock.ts` (TakeLock з межею SWEEP_LOCK_MS, ReleaseLock), той самий, що в актуалізації середовища ([SP_ENV_02_02](./context_environment.sp.md#SP_ENV_02_02)); поведінка та сама.
+
 Processing logic (pseudocode):
     ON session.start (main session):                         # не з хука: відкладена дія $.clock.after(SWEEP_DELAY_MS)
         SCHEDULE Sweep(current = session_id)

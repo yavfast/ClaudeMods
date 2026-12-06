@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-12-03
+updated: 2026-12-06
 kind: procedural
 promotion: established
 freshness:
@@ -21,7 +21,7 @@ freshness:
 - [Context](#context) — звідки взялися пункти
 - [Key Concepts](#key-concepts) — форма хука, валідатор, `.catch`, тести, типи
 - [Usage in This Project](#usage-in-this-project) — де в `context-editor` застосовано компактизацію, команди і живі прогони
-- [Pitfalls](#pitfalls) — покажчик пунктів 1–137 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
+- [Pitfalls](#pitfalls) — покажчик пунктів 1–147 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
   - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, `$.model`, `$.agent`, порядок хуків
   - [plugin-hooks-commands.md](plugin-hooks-commands.md) — Команди, ходи й промпти плагіна: `$.command.run`, неінтерактивний хост, події ходу, `$.prompt.submit`, `$.ui.log`
   - [plugin-hooks-compaction.md](plugin-hooks-compaction.md) — Компактизація від обробника, `handle`, злиття за `message.id`, `--resume` і ремонт
@@ -30,6 +30,7 @@ freshness:
   - [plugin-hooks-ui.md](plugin-hooks-ui.md) — Поверхні й малювання: VS Code, термінал, панелі, сторінка мода
   - [plugin-hooks-messaging.md](plugin-hooks-messaging.md) — Повідомлення між сесіями: `$.session.send`, `session.receive`, реєстр сесій, утримання, ліміт
   - [plugin-hooks-dev.md](plugin-hooks-dev.md) — Розробка й живі прогони: підключення, перезавантаження, драйвери проб
+  - [plugin-hooks-lists.md](plugin-hooks-lists.md) — Переліки хоста й текст навичок: `$.tool.list()`, `$.command.list()`, `tool.describe`, engine state, `skill.prompt`
 - [References](#references) — типи хоста, задача з раундами рев'ю
 
 ## Applicability Boundary
@@ -206,6 +207,11 @@ freshness:
 | 140 | Іменований рядок мода в чаті (`$.session.append`, `system`, `<plugin>.<name>`): малює термінал, не VS Code; `deny` не кидає | [plugin-hooks-messaging.md#p140](plugin-hooks-messaging.md#p140) |
 | 141 | Тести з деревами: хук тіла тесту — плагін `test`; рядок плагіна не змонтувати; перше монтування 4–5,5 с під навантаженням | [plugin-hooks-dev.md#p141](plugin-hooks-dev.md#p141) |
 | 142 | Смужка `AbovePrompt` з кнопками в терміналі: один рядок, `bodyColumns` без `[-]`, натискання мишею, `dismiss` звичайною кнопкою | [plugin-hooks-dev.md#p142](plugin-hooks-dev.md#p142) |
+| 143 | `skill.prompt`: до плагіна рівня `prepend` доходить (Skill tool, `/name`, субагент; термінал і stream-json), плагіна рівня `user` `sec-default` пропускає; `skill` = `<plugin>:<name>`, матчер лише з повною назвою; текст починається з `Base directory for this skill:` | [plugin-hooks-lists.md#p143](plugin-hooks-lists.md#p143) |
+| 144 | `$.tool.list()`: відкладені й власні інструменти плагіна є, позначки відкладеного немає, `$.tool.register` має `mcp: true`; на `session.start` неповний; `$.command.list()` несе навички (`<plugin>:<name>`, `source`) | [plugin-hooks-lists.md#p144](plugin-hooks-lists.md#p144) |
+| 145 | `tool.describe` раз на інструмент за процес (коли вперше описано моделі): `isDeferred`, `provider` `mcp:<сервер>`, `mcpServer` без назви; engine state `servers`/`plugins` на `session.start` (`pending`), `scope` `claudeai` | [plugin-hooks-lists.md#p145](plugin-hooks-lists.md#p145) |
+| 146 | `$.command.register` з іменем власної навички плагіна — виняток «refused: it is the plugin's /<plugin>:<name>», без `try` обриває весь `session.start`; рядок `$.ui.log` у терміналі — `∷ <плагін>: <text>` | [plugin-hooks-lists.md#p146](plugin-hooks-lists.md#p146) |
+| 147 | Переліки сесії залежать від поверхні: термінал (більше інструментів, вбудованих команд, серверів `ide`/`claude-artifacts`, плагінів термінала) ≠ stream-json; вбудований хост VS Code — своєї версії | [plugin-hooks-lists.md#p147](plugin-hooks-lists.md#p147) |
 
 ## References
 

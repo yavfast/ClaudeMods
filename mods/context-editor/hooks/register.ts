@@ -91,7 +91,10 @@ import {
   type AttachIO,
   type HostAttachState,
 } from './hostattach'
-import { HANDOFF_COMMAND, NOTE, TAG, TOOLS } from './tools'
+import { ENV_COMMAND, HANDOFF_COMMAND, NOTE, PLUGIN, TAG, TOOLS } from './tools'
+import { ENV_NO_ROOT, envCheck, envDir, envMemory, environmentCommand, openSkill, pointerFor, rememberDescribed, withPointer, type EnvIO } from './environment'
+import { collectMachine, collectSession, currentOf, diskFreeOf, type MachinePort, type SessionPort } from './envcollect'
+import type { LockIO } from './lock'
 import { newTurns, turnCompleted, turnStarted } from './turns'
 import { armAtTurnEnd, newIdleMemory, startRun, type IdleIO, type StartIO } from './idle'
 import {
@@ -935,25 +938,42 @@ async function removeFile($: EngineInterface, path: string): Promise<void> {
   if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `rm: exit ${ran.exitCode}`)
 }
 
+// A command run owner-only (umask 077): whether it exited 0; a failure to run is false.
+function shellOk($: EngineInterface, argv: readonly string[], cwd?: string): Promise<boolean> {
+  return $.process
+    .run(['sh', '-c', 'umask 077 && exec "$@"', 'sh', ...argv], { timeoutMs: 120_000, ...(cwd ? { cwd } : {}) })
+    .then(r => r.exitCode === 0, () => false)
+}
+
+// [SP_CTX_02_50] [SP_ENV_02_02] The lock folders of the sweep and of the
+// environment's refresh: every call resolves, a failure is undefined or false.
+function lockIO($: EngineInterface): LockIO {
+  const ok = (argv: readonly string[]) => shellOk($, argv)
+  return {
+    lock: path => ok(['mkdir', '--', path]),
+    mtime: path => $.fs.stat(path).then(st => st.mtimeMs, () => undefined),
+    remove: path => ok(['rm', '-rf', '--', path]),
+    // never over an existing `to`: mv would replace a file or move into a folder
+    rename: (from, to) => ok(['sh', '-c', '[ ! -e "$2" ] && mv -- "$1" "$2"', 'sh', from, to]),
+  }
+}
+
 // [SP_CTX_02_50] [SP_CTX_02_51] [SP_CTX_02_52] The sweep's ports: every call
 // resolves, a failure is undefined or false; commands run owner-only (umask 077).
 function cleanupIO($: EngineInterface): CleanupIO {
-  const ok = (argv: readonly string[], cwd?: string) =>
-    $.process
-      .run(['sh', '-c', 'umask 077 && exec "$@"', 'sh', ...argv], { timeoutMs: 120_000, ...(cwd ? { cwd } : {}) })
-      .then(r => r.exitCode === 0, () => false)
+  const ok = (argv: readonly string[], cwd?: string) => shellOk($, argv, cwd)
   const runs = async (cmds: { argv: string[]; cwd?: string }[]) => {
     if (!cmds.length) return false
     for (const c of cmds) if (!(await ok(c.argv, c.cwd))) return false
     return true
   }
   return {
+    ...lockIO($),
     now: () => Date.now(),
     list: dir => $.fs.list(dir).then(
       es => es.map(e => ({ name: e.name, kind: e.kind })),
       () => undefined,
     ),
-    mtime: path => $.fs.stat(path).then(st => st.mtimeMs, () => undefined),
     exists: path => $.fs.exists(path).catch(() => false),
     lines: path =>
       $.fs.read(path).then(
@@ -961,10 +981,6 @@ function cleanupIO($: EngineInterface): CleanupIO {
         () => [],
       ),
     write: (path, text) => writeText($, path, text),
-    lock: path => ok(['mkdir', '--', path]),
-    remove: path => ok(['rm', '-rf', '--', path]),
-    // never over an existing `to`: mv would replace a file or move into a folder
-    rename: (from, to) => ok(['sh', '-c', '[ ! -e "$2" ] && mv -- "$1" "$2"', 'sh', from, to]),
     packer: () =>
       (packer ??= (async () => {
         const probe = (argv: string[]) => $.process.run(argv).catch(() => undefined)
@@ -985,6 +1001,120 @@ async function runSweep($: EngineInterface): Promise<void> {
   const config = (await $.env.get('CLAUDE_CONFIG_DIR'))?.replace(/\/+$/, '') || `${base}/.claude`
   const out = await sweepSessions(cleanupIO($), { home: base, config, current: await $.session.id() })
   $.ui.log(modText('skipped' in out ? `old sessions not swept: ${out.skipped}` : `old sessions: ${out.removed} removed, ${out.packed} packed`), { to: 'debug' })
+}
+
+// [SP_ENV_01_06] The environment's memory of this module instance: the
+// sessions checked, the refresh it runs, the tools `tool.describe` described.
+const envMem = envMemory()
+
+// [SP_ENV_01_01] The home folder as the host's environment gives it, or null.
+async function homeOf($: EngineInterface): Promise<string | null> {
+  const home = await $.env.get('HOME').catch(err => {
+    quietFailure($, 'environment home')(err)
+    return undefined
+  })
+  return home || null
+}
+
+// [SP_ENV_02_04] One process of the machine: undefined when it could not
+// start or outlived `timeoutMs` (the host rejects then).
+function runOn($: EngineInterface): MachinePort['run'] {
+  return (argv, timeoutMs) =>
+    $.process.run([...argv], { timeoutMs }).then(
+      r => ({ exitCode: r.exitCode, stdout: r.stdout, stderr: r.stderr }),
+      () => undefined,
+    )
+}
+
+// [SP_ENV_02_03] An engine state list's value; the key is spelled out for the validator.
+async function engineValue($: EngineInterface, key: 'servers' | 'plugins'): Promise<unknown> {
+  const read = key === 'servers' ? await $.state.get({ plugin: 'engine', key: 'servers' }) : await $.state.get({ plugin: 'engine', key: 'plugins' })
+  return read.value
+}
+
+// [SP_ENV_02_03] CollectSession's port over the host's lists.
+function sessionPort($: EngineInterface, home: string | null): SessionPort {
+  return {
+    version: () => hostVersion($),
+    tools: async () =>
+      (await $.tool.list()).map(t => ({
+        name: t.name,
+        description: t.description,
+        mcp: t.mcp,
+        ...(t.registeredBy ? { registeredBy: { plugin: t.registeredBy.plugin } } : {}),
+      })),
+    commands: async () =>
+      (await $.command.list()).map(c => ({ name: c.name, description: c.description, source: c.source, ...(c.plugin ? { plugin: c.plugin } : {}) })),
+    engine: key => engineValue($, key),
+    described: envMem.described,
+    home,
+    diskFree: root => diskFreeOf(runOn($), root),
+    now: () => Date.now(),
+  }
+}
+
+// [SP_ENV_02_04] CollectMachine's port: the three variables it reads are
+// taken first (literal names for the validator); files through `cat`, which
+// reads /proc as it is.
+async function machinePort($: EngineInterface): Promise<MachinePort> {
+  const get = (p: Promise<string | undefined>) => p.catch(() => undefined)
+  const [display, wayland, shell] = await Promise.all([get($.env.get('DISPLAY')), get($.env.get('WAYLAND_DISPLAY')), get($.env.get('SHELL'))])
+  const vars = { DISPLAY: display, WAYLAND_DISPLAY: wayland, SHELL: shell }
+  const run = runOn($)
+  return {
+    run,
+    read: async path => {
+      const r = await run(['cat', '--', path], 5_000)
+      return r && r.exitCode === 0 ? r.stdout : null
+    },
+    env: name => vars[name] || undefined,
+    version: () => hostVersion($),
+    now: () => Date.now(),
+  }
+}
+
+// [SP_ENV_02_05] [SP_ENV_02_06] The environment's ports for one operation:
+// the root and the home folder taken once (rules CONC-01, STRUCT-03);
+// undefined without a project root.
+async function envIO($: EngineInterface): Promise<EnvIO | undefined> {
+  const [root, home] = await Promise.all([projectRoot($), homeOf($)])
+  if (!root) return undefined
+  const ok = (argv: readonly string[]) => shellOk($, argv)
+  return {
+    dir: envDir(home),
+    root,
+    files: {
+      read: async path => ((await $.fs.exists(path)) ? $.fs.read(path) : null),
+      write: (path, text) => writeText($, path, text),
+      move: (from, to) => ok(['mv', '-f', '--', from, to]),
+      mkdir: path => ok(['mkdir', '-p', '--', path]),
+    },
+    lock: lockIO($),
+    collectSession: (r, previous) => collectSession(sessionPort($, home), r, previous),
+    collectMachine: async () => collectMachine(await machinePort($)),
+    advice: { complete: req => completeOn($, req) },
+    hostVersion: () => hostVersion($),
+    log: line => $.ui.log(line),
+    debug: line => $.ui.log(modText(line), { to: 'debug' }),
+    now: () => Date.now(),
+  }
+}
+
+// [SP_ENV_02_05] EnvCheck from the end of a completed main turn, in the background.
+async function envAtTurnEnd($: EngineInterface): Promise<void> {
+  const [io, session] = await Promise.all([envIO($), $.session.id()])
+  if (io) await envCheck(io, envMem, session, false)
+}
+
+// [SP_ENV_02_10] The pointer the intro carries; none on a failure (ERR-01 trace).
+async function envPointerOf($: EngineInterface): Promise<string | null> {
+  try {
+    const io = await envIO($)
+    return io ? await pointerFor(io) : null
+  } catch (err) {
+    quietFailure($, 'environment pointer')(err)
+    return null
+  }
 }
 
 // [SP_CTX_01_07] /clear or /resume in the same process change the session
@@ -1738,6 +1868,13 @@ export const register: Register = on => {
     void hostIdOf($)
     for (const tool of TOOLS) await $.tool.register(tool)
     await $.command.register(HANDOFF_COMMAND)
+    // [SP_ENV_02_11] the person's /refresh-environment; a refusal costs only
+    // the command, never the rest of the start (plugin-hooks 146)
+    try {
+      await $.command.register(ENV_COMMAND)
+    } catch (err) {
+      quietFailure($, 'environment command')(err)
+    }
     await prepareStorage($)
     // [SP_CTX_02_53] [SP_CTX_02_56] the cached verdicts of this host version, or a probe
     await loadCapabilities($).catch(() => undefined)
@@ -1943,6 +2080,32 @@ export const register: Register = on => {
     next.called ? next(e) : { text: `handoff failed: ${next.error.kind}` },
   )
 
+  // [SP_ENV_02_11] The person's /refresh-environment (ENV_COMMAND_NAME): the
+  // answer at once, the refresh in the background, its line through $.ui.log.
+  on('command.run', { command: 'refresh-environment' }, async ($, e, next) => {
+    // ProbeMode registers no /refresh-environment: another plugin's goes on unchanged
+    if (await isProbe($)) return next(e)
+    const io = await envIO($)
+    return { text: io ? environmentCommand(io, envMem, e.args) : ENV_NO_ROOT }
+  }).catch(($, e, next) => (next.called ? next(e) : { text: `environment refresh failed: ${next.error.kind}` }))
+
+  // [SP_ENV_02_09] SkillDelivery A: the overview in place of the skill's
+  // static body, for any agent; the key is ENV_SKILL_KEY (plugin-hooks 143).
+  // A failure leaves the static body.
+  on('skill.prompt', { skill: 'context-editor:environment' }, async ($, e, next) => {
+    if ((await isProbe($)) || e.pluginName !== PLUGIN) return next(e)
+    const io = await envIO($)
+    if (!io) return next(e)
+    return { text: await openSkill(io, () => currentOf(sessionPort($, null)), envMem.described) }
+  }).catch(($, e, next) => next(e))
+
+  // [SP_ENV_01_06] The deferred mark and the server of each tool described to
+  // the model, for the overview; the description goes on unchanged.
+  on('tool.describe', async ($, e, next) => {
+    rememberDescribed(envMem, e.tool, e.isDeferred, e.provider?.plugin)
+    return next(e)
+  })
+
   // [SP_CTX_02_71] The person's /rename wins over the agent's titles for the
   // rest of the session; the command always goes on. The mod's own
   // $.command.run('rename') never reaches this hook (spike); another
@@ -2056,6 +2219,8 @@ export const register: Register = on => {
         idle: aborted => armAtTurnEnd(idleIO($), idleMem, aborted),
         // [SP_HELP_02_08] WakeCheck last, then the recheck of a running question with `wake`
         wake: () => wakeWithRecheck(wakeIO($), wakeMem, turns0),
+        // [SP_ENV_02_05] EnvCheck last; a refresh it starts runs in the background
+        environment: () => envAtTurnEnd($).catch(quietFailure($, 'environment check')),
         handoff: aborted => handoffAfterTurn(handoffIO($), handoff, aborted),
       },
       { aborted: e.isAborted, answer: e.answer },
@@ -2354,7 +2519,9 @@ export const register: Register = on => {
       readQueue: s.queue.read,
       intro: async () => {
         const reg = await s.tags.cached()
-        return introFor(reg, reg.state !== 'unreadable' && !reg.value.introduced ? await skillGuide($) : undefined)
+        const text = introFor(reg, reg.state !== 'unreadable' && !reg.value.introduced ? await skillGuide($) : undefined)
+        // [SP_ENV_02_10] the pointer to the environment's skill rides with the intro
+        return text ? withPointer(text, await envPointerOf($)) : text
       },
       // [SP_CTX_02_54] no WaitingAdvice of a tool that refuses; the block stays marked
       advice: async () => (isPassed(caps) ? undefined : adviceFor(await s.tags.cached())),

@@ -855,6 +855,29 @@ test('AfterTurn — пробудження: WakeCheck is the last step of a comp
   expect(aborted.calls).not.toContain('wake')
 })
 
+// [SP_ENV_02_05] EnvCheck: the last step, a completed turn only, not awaited
+test('AfterTurn — середовище: EnvCheck starts after WakeCheck and AfterTurn does not wait on it; a failure stays inside; an aborted turn runs none', async () => {
+  let release: () => void = () => undefined
+  const { io, calls } = turnEnd({
+    wake: async () => void calls.push('wake'),
+    environment: () => (calls.push('environment'), new Promise<void>(r => (release = r))),
+  })
+  await afterTurn(io, { aborted: false, answer: '' })
+  expect(steps(calls)).toEqual(['storage', 'detect /s false ""', 'count /s', 'flush false', 'wake', 'environment'])
+  release()
+  const failing = turnEnd({ environment: async () => Promise.reject(new Error('x')) })
+  await afterTurn(failing.io, { aborted: false, answer: '' })
+  const thrown = turnEnd({
+    environment: () => {
+      throw new Error('sync')
+    },
+  })
+  await afterTurn(thrown.io, { aborted: false, answer: '' })
+  const aborted = turnEnd({ environment: async () => void aborted.calls.push('environment') })
+  await afterTurn(aborted.io, { aborted: true, answer: '' })
+  expect(aborted.calls).not.toContain('environment')
+})
+
 test('Flush — пробудження: a Flush that sent no prompt ends with WakeCheck at its turn count, `scheduled` down; one that sent the resume prompt runs none', async () => {
   const seen: { turns0: number; scheduled: boolean }[] = []
   const quiet = harness(ok({ edits: EDITS }), { wake: async t => void seen.push({ turns0: t, scheduled: quiet.state.scheduled }) }, log => void (log.queue = ok({ report: 'r', reportId: 7, reportResume: false })))

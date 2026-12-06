@@ -15,6 +15,7 @@ import { MAX_ERRANDS, MAX_SIZE_TOKENS } from './errands'
 import { MAX_STATE_ITEM, MAX_STATE_ITEMS, STATE_KINDS } from './state'
 import { MAX_TAGS } from './tags'
 import { MAX_TITLE } from './title'
+import { ENV_COMMAND_NAME, ENV_SKILL_KEY } from './environment'
 
 export const PLUGIN = 'context-editor'
 export const LIST = 'context_list'
@@ -358,4 +359,10 @@ export const HANDOFF_COMMAND = {
   name: 'handoff',
   description: 'Move this conversation into a new session: cleaned transcript, or a handoff document',
   argumentHint: '[document|cancel]',
+}
+
+// [SP_ENV_02_11] The person's refresh of the environment overview.
+export const ENV_COMMAND = {
+  name: ENV_COMMAND_NAME,
+  description: `Refresh the environment overview of skill ${ENV_SKILL_KEY} now`,
 }

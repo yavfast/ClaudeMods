@@ -110,6 +110,17 @@ test('SweepSessions: a session without a transcript, idle past the grace, goes w
   expect(fs.nodes.has(`${ROOT}/.sweep`)).toBe(true)
 })
 
+// [SP_ENV_05_02] the environment storage beside the sessions is not one of them
+test('SweepSessions: .environment in the storage root is neither removed nor packed', async () => {
+  const fs = fakeFs()
+  fs.file(`${ROOT}/.environment/machine.json`, '{}', NOW - 30 * DAY)
+  fs.nodes.get(`${ROOT}/.environment`)!.mtime = NOW - 30 * DAY
+  transcripts(fs, 'other')
+  expect(await sweepSessions(fs.io, W)).toEqual({ removed: 0, packed: 0 })
+  expect(fs.nodes.has(`${ROOT}/.environment/machine.json`)).toBe(true)
+  expect(fs.nodes.has(`${ROOT}/.environment.zip`)).toBe(false)
+})
+
 test('SweepSessions: a transcript, a fresh session or the current one stay', async () => {
   const fs = fakeFs()
   session(fs, 'live', 2 * DAY)

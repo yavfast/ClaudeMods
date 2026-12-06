@@ -37,6 +37,8 @@
 | L10 | `personcompact` (власна `/compact` людини) | capabilities, flush, rows, t: queue, store |
 | L11 | `register` | 23 з 26: усі, крім cache, media, state |
 
+Після знімка (PL_ENV, 2026-12-06): `lock` (замок-тека; не імпортує модулів мода) — під `cleanup` і `environment`; `environment` (огляд середовища: rows, helper, lock, t: envcollect) і `envcollect` (збір: rows, environment) — над `helper`, під `tools` (бере ENV_SKILL_KEY) і `register`.
+
 Хаби за fan-in (значення й типи): `rows` (22), `store` (17), `edits` (16), `queue` (12), `tags` (10), `stages`, `notes`, `deliveries` (по 8). Відомі відхилення від шарів:
 
 - цикл L6 виріс до чотирьох модулів: `capabilities` у ньому лише тому, що `stages` бере з нього текст PASSED_ADVICE, а він — операції реєстру з `tags` (CF2-44 виводить його з циклу; агрегат реєстру — CF2-58);

@@ -109,6 +109,16 @@
    ]
   },
   {
+   "id": "ctx.env",
+   "name": "Огляд середовища",
+   "kind": "module",
+   "about": "Інвентар сесії й машини, поради помічника, текст навички context-editor:environment, вказівка у вступі, /refresh-environment",
+   "bind": [
+    "mods/context-editor/hooks/environment.ts",
+    "mods/context-editor/hooks/envcollect.ts"
+   ]
+  },
+  {
    "id": "ctx.host",
    "name": "Рядки й вкладення хоста",
    "kind": "module",
@@ -125,18 +135,19 @@
    "id": "ctx.store",
    "name": "Сховище й прибирання",
    "kind": "module",
-   "about": "Сховище сесії з ланцюгами запису, журнал ефекту, дані старих сесій",
+   "about": "Сховище сесії з ланцюгами запису, журнал ефекту, дані старих сесій, спільний замок-тека",
    "bind": [
     "mods/context-editor/hooks/store.ts",
     "mods/context-editor/hooks/journal.ts",
-    "mods/context-editor/hooks/cleanup.ts"
+    "mods/context-editor/hooks/cleanup.ts",
+    "mods/context-editor/hooks/lock.ts"
    ]
   },
   {
    "id": "ctx.skill",
-   "name": "Навичка context-stages",
+   "name": "Навички context-stages і environment",
    "kind": "document",
-   "about": "Настанова агентові: етапи, стиснення блоку, трейлери, правила кураторства",
+   "about": "Настанова агентові (етапи, стиснення блоку, трейлери, правила кураторства) і навичка огляду середовища, текст якої мод підставляє при відкритті",
    "bind": [
     "mods/context-editor/skills/**"
    ]
@@ -274,6 +285,15 @@
    "about": "C_HELP, SP_HELP, PL_HELP: питання до архіву, доручення, відкладені пакети",
    "bind": [
     "docs/context_helper*"
+   ]
+  },
+  {
+   "id": "docs.env",
+   "name": "Документи середовища",
+   "kind": "document",
+   "about": "C_ENV, SP_ENV, PL_ENV: огляд можливостей середовища з актуалізацією",
+   "bind": [
+    "docs/context_environment*"
    ]
   },
   {
@@ -576,6 +596,31 @@
    "from": "repo",
    "to": "vis",
    "kind": "uses"
+  },
+  {
+   "from": "ctx.env",
+   "to": "ctx",
+   "kind": "partOf"
+  },
+  {
+   "from": "docs.env",
+   "to": "docs",
+   "kind": "partOf"
+  },
+  {
+   "from": "ctx.env",
+   "to": "ctx.folds",
+   "kind": "uses"
+  },
+  {
+   "from": "ctx.env",
+   "to": "ctx.store",
+   "kind": "uses"
+  },
+  {
+   "from": "ctx.env",
+   "to": "docs.env",
+   "kind": "refines"
   }
  ]
 }

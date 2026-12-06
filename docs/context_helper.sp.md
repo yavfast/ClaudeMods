@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_HELP](./context_helper.concept.md)
 > **Depends on:** [SP_CTX](./context_editor.sp.md) — черга, застосування, реєстр сесії, нотатки, телеметрія, журнал, передача, обхід хуків, які ця специфікація розширює й у названих місцях змінює (§03_03); [SP_FOLD](./context_folds.sp.md) — облік згорток, рівні, розгортання й повернення згаданого
-> **Used by:** —
+> **Used by:** [SP_ENV](./context_environment.sp.md) — середовище агента (draft): AdviceCall бере дисципліну HelperCall (§02_01) і ціну (§02_13)
 > **Plan:** [PL_HELP](./context_helper.plan.md) (completed)
 > **Children:** три дочірні файли за механізмами — таблиця «Дочірні файли набору» в [§02](#SP_HELP_02)
 >

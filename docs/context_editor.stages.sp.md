@@ -33,6 +33,8 @@
 ### 02_27. SessionIntro  {#SP_CTX_02_27}
 
 > **Курування:** зміни SKILL.md і INTRO_TEXT, файл правил `curation.md` — [SP_CTX_02_69](./context_editor.curation.edits.sp.md#SP_CTX_02_69).
+>
+> **Змінено C_ENV:** текст вступу закінчується рядком-вказівкою на навичку середовища — EnvPointer [SP_ENV_02_10](./context_environment.sp.md#SP_ENV_02_10).
 
 Purpose: на початку кожної сесії сказати агенту, що він може позначати етапи, просити оптимізацію міткою і бачити телеметрію, а м'яке нагадування ([SP_CTX_02_37](./context_editor.telemetry.sp.md#SP_CTX_02_37)) лише інформує ([C_CTX_DEC_15](./context_editor.methods.concept.md#C_CTX_DEC_15); [SP_CTX_DEC_11](./context_editor.decisions-01.sp.md#SP_CTX_DEC_11)): з фази 33 ([SP_CTX_DEC_36](./context_editor.decisions-21.sp.md#SP_CTX_DEC_36)) — повний посібник навички мода прихованим контекстом першого промпту, а після чужої компактизації, що лишилась, — коротка інструкція INTRO_TEXT з наступним промптом (до фази 33 — лише INTRO_TEXT на першому промпті, а посібник — навичкою, яку агент мав відкрити сам).
 

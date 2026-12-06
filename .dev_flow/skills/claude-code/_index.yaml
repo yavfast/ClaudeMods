@@ -89,3 +89,12 @@ skills:
     state: stale        # установлений хост 2.1.333 новіший за всі пункти файлу
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
+  - file: plugin-hooks-lists.md
+    skill: ClaudeCodePluginHooksLists      # пункти 143–145 (проба фази 1 PL_ENV, 2026-12-06)
+    topics: [skill.prompt, tool.list, command.list, tool.describe, isDeferred, engine-state, servers, plugins, session.version, sec-default, skills]
+    source: implementation
+    updated: 2026-12-06
+    written_against: Claude Code 2.1.337
+    state: current
+    promotion: candidate
+    applies_to: { paths: ["mods/**"] }
