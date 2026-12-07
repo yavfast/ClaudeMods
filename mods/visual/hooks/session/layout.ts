@@ -10,17 +10,18 @@ import { parse, pathText, TEMPLATE_CALL, type Expr, type Program, type Statement
 import { isPathNode, orphansOf, TEMPLATE_NODE, validateEntry, type TreeNode, type Value } from '../notation/validate'
 import { defaultsOf, LAYOUT_VOCAB } from '../notation/vocab'
 import { CATALOG_PATHS } from './catalog'
-import { LAYOUT_MAX_CHARS, MAX_SCRIPTS, MAX_SECTIONS } from './constants'
+import { LAYOUT_MAX_CHARS, MAX_SCRIPTS, MAX_SECTIONS, SECTION_HEIGHT_MAX, SECTION_HEIGHT_MIN } from './constants'
 import type { Lang } from './labels'
 import { STRIP_DEFAULT, STRIP_FIELDS, type StripField } from './strip'
 
 /** [SP_SESS_02_11] The default layout, word for word: active while the project has no valid `.session-view/layout.vis`. */
 export const DEFAULT_LAYOUT = [
-  'root = Page([task, attention, Row([plan, side]), map, ask])',
+  'root = Page([task, attention, Row([plan, Column([side, objects])]), map, ask])',
   'task = Section("task", TaskHeader())',
   'attention = Section("attention", Offers())',
   'plan = Section("plan", StageList(), null, "both", 3)',
-  'side = Section("side", Column([NowLine(), AgentTree(6, false), ObjectMap()]), null, "working", 2)',
+  'side = Section("side", Column([NowLine(), AgentTree(30, false)]), null, "working", 2, 360)',
+  'objects = Section("objects", ObjectMap(), null, "working", 2)',
   'map = Section("map", ObjectMap(), null, "presentation")',
   'ask = Section("ask", RequestBox(), null, "working")',
 ].join('\n')
@@ -47,7 +48,12 @@ export type LayoutSection = {
   title: string | null
   show: SectionShow
   weight: number
+  /** [SP_SESS_01_11] [SP_SESS_DEC_40] The fixed height of the section's body in px (its content scrolls); null: as tall as its content. */
+  height: number | null
 }
+
+/** [SP_SESS_DEC_40] One column of a row: the names of its sections, top to bottom (a section alone is a column of one). */
+export type LayoutColumn = string[]
 
 /** [SP_SESS_02_07] A checked layout. */
 export type CheckedLayout = {
@@ -57,8 +63,8 @@ export type CheckedLayout = {
   warnings: VisError[]
   /** The page's own arguments as validated (`rows` empty); null with a structural error at the root. */
   page: TreeNode | null
-  /** The rows of the page: the names of their sections, side by side. */
-  rows: string[][]
+  /** [SP_SESS_DEC_40] The rows of the page: their columns side by side. */
+  rows: LayoutColumn[][]
   sections: LayoutSection[]
 }
 
@@ -74,9 +80,11 @@ function layoutError(code: string, severity: 'error' | 'warning', statement: str
 /** An expression with its references followed: the value and the statement whose text holds it. */
 type Held = { expr: Expr; holder: string }
 
-function deref(byName: ReadonlyMap<string, Statement>, expr: Expr, holder: string): Held {
+function deref(byName: ReadonlyMap<string, Statement>, expr: Expr, holder: string, walk?: Walk): Held {
   const seen = new Set<string>()
   while (expr.kind === 'ref' && !seen.has(expr.name)) {
+    // [PERF-02] A reference followed on the walk of the top level is a read of its budget.
+    if (walk) walk.budget.left -= 1
     seen.add(expr.name)
     const target = byName.get(expr.name)
     if (!target) break
@@ -93,7 +101,7 @@ const callOf = (expr: Expr, component: string): Call | null => (expr.kind === 'c
 
 /**
  * [SP_SESS_02_07] Checks a layout source. Structure (item 3): `root` is `Page`; the top level of `rows` holds
- * `Section` and `Row` of `Section` only; names of the form NAME_FORM, unique; `Section` and `Page` nowhere
+ * `Section` and `Row` of `Section` or of `Column` of `Section` only (SP_SESS_DEC_40); names of the form NAME_FORM, unique; `Section` and `Page` nowhere
  * else; at most MAX_SECTIONS sections and MAX_SCRIPTS scripts. Each section is validated by LAYOUT_VOCAB with
  * the catalog's path check (items 1, 2, 4, 5).
  */
@@ -118,13 +126,15 @@ export function checkLayout(source: string): CheckedLayout {
   // [PERF-02] One read budget for the whole layout: the page's arguments and every section draw from it.
   const budget = { left: MAX_EXPANDED_VALUES }
   pageArgs(program, page, out, budget)
-  const entries = topSections(byName, page, out)
+  const entries = topSections(byName, page, out, budget)
   if (entries.length > MAX_SECTIONS) {
     out.structural.push(layoutError('TOO_MANY', 'error', page.holder, 'Page', '/rows',
-      `${entries.length} sections; at most ${MAX_SECTIONS}`, null))
+      `more than ${MAX_SECTIONS} sections; at most ${MAX_SECTIONS}`, null))
     // The layout is broken: its sections are not read.
     return out
   }
+  // The walk spent the read budget (its TOO_MANY is written): the layout is broken, its sections are not read.
+  if (budget.left < 0) return out
   let scripts = 0
   for (const entry of entries) {
     const section = checkSection(program, entry, out, budget)
@@ -157,49 +167,99 @@ function pageArgs(program: Program, page: Held, out: CheckedLayout, budget: { le
 /** A section call at the top level and the statement that holds it. */
 type Entry = { call: Call; holder: string }
 
-/** [SP_SESS_02_07] Item 3: the sections of the top level by rows, or SECTION_PLACE. */
-function topSections(byName: ReadonlyMap<string, Statement>, page: Held, out: CheckedLayout): Entry[] {
+/**
+ * [PERF-02] The walk of the top level: every item of Page.rows, of a Row and of a Column and every reference followed
+ * is a read of the layout's budget; the walk stops once the budget is spent or more than MAX_SECTIONS sections are
+ * found, so a layout of many nested references costs no more than its budget (a Column in a Row made the walk cubic).
+ */
+type Walk = { budget: { left: number }; sections: number }
+
+/** One read of the walk; false: stop. */
+function read(walk: Walk): boolean {
+  walk.budget.left -= 1
+  return walk.budget.left >= 0 && walk.sections <= MAX_SECTIONS
+}
+
+/** [SP_SESS_02_07] Item 3: the sections of the top level by rows, or SECTION_PLACE; TOO_MANY for a spent budget. */
+function topSections(byName: ReadonlyMap<string, Statement>, page: Held, out: CheckedLayout, budget: { left: number }): Entry[] {
+  const walk: Walk = { budget, sections: 0 }
   const call = page.expr as Call
-  const rows = call.args[0] ? deref(byName, call.args[0], page.holder) : null
+  const rows = call.args[0] ? deref(byName, call.args[0], page.holder, walk) : null
   if (!rows || rows.expr.kind !== 'list') {
     out.structural.push(layoutError('SECTION_PLACE', 'error', page.holder, 'Page', '/rows',
-      'Page.rows is not a list of Section and Row of Section', null))
+      `Page.rows is not a list of ${TOP_LEVEL}`, null))
     return []
   }
   const entries: Entry[] = []
   for (const [i, item] of rows.expr.items.entries()) {
-    const held = deref(byName, item, rows.holder)
-    const group = rowGroup(byName, held)
+    if (!read(walk)) break
+    const held = deref(byName, item, rows.holder, walk)
+    const group = rowGroup(byName, held, walk)
     if (group === null) {
       // A name that leads nowhere says so, not that its kind is wrong.
       const why = held.expr.kind === 'ref'
         ? (byName.has(held.expr.name) ? `"${held.expr.name}" closes a cycle` : `"${held.expr.name}" is not defined`)
-        : 'the top level of Page.rows holds only Section and Row of Section'
+        : `the top level of Page.rows holds only ${TOP_LEVEL}`
       out.structural.push(layoutError('SECTION_PLACE', 'error', rows.holder, 'Page', `/rows/${i}`, why, null))
       continue
     }
-    entries.push(...group)
-    if (group.length > 0) out.rows.push(group.map(e => sectionName(e) ?? ''))
+    for (const column of group) entries.push(...column)
+    if (group.length > 0) out.rows.push(group.map(column => column.map(e => sectionName(e) ?? '')))
+  }
+  if (walk.budget.left < 0 && walk.sections <= MAX_SECTIONS) {
+    out.structural.push(layoutError('TOO_MANY', 'error', page.holder, 'Page', '/rows',
+      `the top level of Page.rows takes more than ${MAX_EXPANDED_VALUES} reads (items and references)`, null))
   }
   return entries
 }
 
-/** The sections of one top-level item: a Section alone, or the sections of a Row of Sections; null for anything else. */
-function rowGroup(byName: ReadonlyMap<string, Statement>, item: Held): Entry[] | null {
+/** [SP_SESS_02_07] What the top level of Page.rows may hold, for SECTION_PLACE. */
+const TOP_LEVEL = 'Section and Row of Section or of Column of Section'
+
+/**
+ * [SP_SESS_DEC_40] The columns of one top-level item: a Section alone is one column; a Row of Sections and Columns
+ * of Sections gives a column per Section and one per non-empty Column; null for anything else.
+ */
+function rowGroup(byName: ReadonlyMap<string, Statement>, item: Held, walk: Walk): Entry[][] | null {
   const section = callOf(item.expr, 'Section')
-  if (section) return [{ call: section, holder: item.holder }]
-  const row = callOf(item.expr, 'Row')
-  if (!row || row.args.length !== 1) return null
-  const children = deref(byName, row.args[0]!, item.holder)
-  if (children.expr.kind !== 'list') return null
-  const group: Entry[] = []
-  for (const child of children.expr.items) {
-    const c = deref(byName, child, children.holder)
+  if (section) {
+    walk.sections += 1
+    return [[{ call: section, holder: item.holder }]]
+  }
+  const row = listOf(byName, item, 'Row', walk)
+  if (!row) return null
+  const group: Entry[][] = []
+  for (const child of row.items) {
+    if (!read(walk)) break
+    const c = deref(byName, child, row.holder, walk)
     const call = callOf(c.expr, 'Section')
-    if (!call) return null
-    group.push({ call, holder: c.holder })
+    if (call) {
+      walk.sections += 1
+      group.push([{ call, holder: c.holder }])
+      continue
+    }
+    const column = listOf(byName, c, 'Column', walk)
+    if (!column) return null
+    const entries: Entry[] = []
+    for (const inner of column.items) {
+      if (!read(walk)) break
+      const held = deref(byName, inner, column.holder, walk)
+      const sectionCall = callOf(held.expr, 'Section')
+      if (!sectionCall) return null
+      walk.sections += 1
+      entries.push({ call: sectionCall, holder: held.holder })
+    }
+    if (entries.length > 0) group.push(entries)
   }
   return group
+}
+
+/** The items of `component(children)` the expression is, with the statement that holds the list; null otherwise. */
+function listOf(byName: ReadonlyMap<string, Statement>, item: Held, component: string, walk: Walk): { items: Expr[]; holder: string } | null {
+  const call = callOf(item.expr, component)
+  if (!call || call.args.length !== 1) return null
+  const children = deref(byName, call.args[0]!, item.holder, walk)
+  return children.expr.kind === 'list' ? { items: children.expr.items, holder: children.holder } : null
 }
 
 /** The literal name of a section, or null. */
@@ -212,7 +272,8 @@ function sectionName(entry: Entry): string | null {
  * [SP_SESS_01_11] [SP_SESS_02_07] One section: its name (SECTION_NAME, structural), then the section validated
  * by the layout's vocabulary and the catalog; inside its body `Section` and `Page` are SECTION_PLACE
  * (structural), a script name not of NAME_FORM is SCRIPT_NAME, a script in the row of a template is
- * SCRIPT_IN_TEMPLATE (one script per element would pass MAX_SCRIPTS), a weight outside 1–4 a warning.
+ * SCRIPT_IN_TEMPLATE (one script per element would pass MAX_SCRIPTS), a weight outside 1–4 and a height outside
+ * SECTION_HEIGHT_MIN–SECTION_HEIGHT_MAX a warning (SP_SESS_DEC_40).
  */
 function checkSection(program: Program, entry: Entry, out: CheckedLayout, budget: { left: number }): LayoutSection | null {
   const name = sectionName(entry)
@@ -251,8 +312,16 @@ function checkSection(program: Program, entry: Entry, out: CheckedLayout, budget
     problems.push(layoutError('limit-exceeded', 'warning', entry.holder, 'Section', '/weight',
       `the weight of a section is ${WEIGHT_MIN} to ${WEIGHT_MAX}; ${raw} is taken as ${weight}`, null))
   }
+  let height: number | null = null
+  if (typeof args.height === 'number') {
+    height = Math.min(SECTION_HEIGHT_MAX, Math.max(SECTION_HEIGHT_MIN, Math.round(args.height)))
+    if (height !== Math.round(args.height)) {
+      problems.push(layoutError('limit-exceeded', 'warning', entry.holder, 'Section', '/height',
+        `the height of a section is ${SECTION_HEIGHT_MIN} to ${SECTION_HEIGHT_MAX} px; ${args.height} is taken as ${height}`, null))
+    }
+  }
   const show = args.show === 'presentation' || args.show === 'working' ? args.show : 'both'
-  return { name, holder: entry.holder, tree, problems, title: typeof args.title === 'string' ? args.title : null, show, weight }
+  return { name, holder: entry.holder, tree, problems, title: typeof args.title === 'string' ? args.title : null, show, weight, height }
 }
 
 /** The component nodes under a value, the rows of templates too (`inTemplate`: under the row of a template). */

@@ -195,6 +195,10 @@ export const NARROW_SHARES: readonly number[] = [0.55, 0.46, 0.365]
 export const NARROW_FIT = 0.8
 /** The gap between sections of a row, in units of the grid. */
 export const SECTION_GAP = 8
+
+/** [SP_SESS_01_05] [SP_SESS_01_11] [SP_SESS_DEC_40] The bounds of `Section.height`, in px. */
+export const SECTION_HEIGHT_MIN = 80
+export const SECTION_HEIGHT_MAX = 1600
 /** Characters of one section script. */
 export const SCRIPT_MAX_CHARS = 60_000
 /** Scripts in a layout. */

@@ -4,7 +4,7 @@
 
 import { expect, test } from 'claude-code/testing'
 import { isTemplateNode, type TreeNode, type Value } from '../hooks/notation/validate'
-import { LAYOUT_MAX_CHARS, MAX_SCRIPTS, MAX_SECTIONS } from '../hooks/session/constants'
+import { LAYOUT_MAX_CHARS, MAX_SCRIPTS, MAX_SECTIONS, SECTION_HEIGHT_MAX } from '../hooks/session/constants'
 import { checkLayout, sectionBroken, type CheckedLayout } from '../hooks/session/layout'
 
 const codesOf = (l: CheckedLayout, name: string): string[] => l.sections.find(s => s.name === name)!.problems.map(p => p.code).sort()
@@ -38,7 +38,7 @@ test('a layout: paths and templates checked by the catalog without data, each er
     'unused = Text("x")',
   ].join('\n'))
   expect(l.structural).toEqual([])
-  expect(l.rows).toEqual([['stages'], ['bad-path', 'bad-type'], ['outside'], ['more'], ['wide'], ['half'], ['tpl-script'], ['no-row'], ['path-name']])
+  expect(l.rows).toEqual([[['stages']], [['bad-path'], ['bad-type']], [['outside']], [['more']], [['wide']], [['half']], [['tpl-script']], [['no-row']], [['path-name']]])
   expect(l.page!.args.lang).toBe('uk')
 
   // The path and the template pass; the tree keeps the template for the expansion of phase 6.
@@ -102,4 +102,34 @@ test('the page structure: root, places and names of sections, their number and t
   // A syntax error is structural: the layout is broken as a whole.
   const broken = checkLayout('root = Page([Section("a", Text(@x))])')
   expect([broken.structural.length > 0, broken.sections]).toEqual([true, []])
+})
+
+test('a column of sections in a Row and a section height: one column of the row, bounds as warnings [SP_SESS_05_05] [SP_SESS_01_11] [SP_SESS_DEC_40]', () => {
+  // Keep: the structure of the layout — the default layout stands on it (SP_SESS_02_11).
+  const l = checkLayout([
+    'root = Page([Row([a, Column([b, c]), Column([])]), d])',
+    'a = Section("a", Text("a"), null, null, 3)',
+    'b = Section("b", Text("b"), null, null, 2, 360)',
+    'c = Section("c", Text("c"))',
+    'd = Section("d", Text("d"), null, null, null, 5000.4)',
+  ].join('\n'))
+  expect(l.structural).toEqual([])
+  expect(l.rows).toEqual([[['a'], ['b', 'c']], [['d']]])
+  expect(l.sections.map(s => [s.name, s.weight, s.height])).toEqual([['a', 3, null], ['b', 2, 360], ['c', 1, null], ['d', 1, SECTION_HEIGHT_MAX]])
+  expect(l.sections[3]!.problems.map(p => [p.code, p.path])).toEqual([['limit-exceeded', '/height']])
+  // A Column holds only sections; a Column at the top level of Page.rows is no place either.
+  for (const root of ['root = Page([Row([Column([Section("x", Text("x")), Text("y")])])])', 'root = Page([Column([Section("x", Text("x"))])])']) {
+    expect(checkLayout(root).structural.map(p => p.code)).toEqual(['SECTION_PLACE'])
+  }
+})
+
+test('the walk of the top level reads within the layout\'s budget: nested references stop at TOO_MANY in time [SP_SESS_02_07] [PERF-02]', () => {
+  // Keep: PERF-02 — a Column in a Row made the walk over references cubic before the MAX_SECTIONS check.
+  const refs = (name: string, k: number) => Array.from({ length: k }, () => name).join(', ')
+  const started = Date.now()
+  const many = checkLayout([`root = Page([${refs('r', 180)}])`, `r = Row([${refs('c', 180)}])`, `c = Column([${refs('s', 180)}])`, 's = Section("s", Text("x"))'].join('\n'))
+  // Columns with no section place nothing, but every reference read counts.
+  const empty = checkLayout([`root = Page([${refs('r', 300)}])`, `r = Row([${refs('e', 300)}])`, 'e = Column([])'].join('\n'))
+  expect([many.structural.map(p => p.code), empty.structural.map(p => p.code), empty.sections]).toEqual([['TOO_MANY'], ['TOO_MANY'], []])
+  expect(Date.now() - started).toBeLessThan(1_000)
 })

@@ -30,6 +30,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261207_110100_map-block](task_20261207_110100_map-block.md) — `53d04612` — `done` 2026-12-07 — Сторінка «Сесія»: карта проєкту окремим блоком у правій колонці, блок агентів фіксованої висоти з прокруткою, активні й нові субагенти першими (SP_SESS_DEC_40)
 - [task_20261207_092630_adopt-ontolive](task_20261207_092630_adopt-ontolive.md) — `53d04612` — `done` 2026-12-07 — Аналіз запозичень з ontolive і RDF 1.1 Turtle: high 0; medium M1–M3 defer (Pele для `Diagram` mermaid, околиця в `graph` карти, запобіжники карти), M4 decline, M5–M6 defer (з RDF: підстава `uses` з імпортів, зворотний рядок `←`); похідна D1
 - [task_20261207_084515_last-action](task_20261207_084515_last-action.md) — `7e0887f0` — `done` 2026-12-07 — Сторінка «Сесія»: остання інформативна дія агента замість «running» у рядку «зараз» і дереві агентів, без дії — лише крапки; тема субагента у два рядки в дереві й пунктах етапу (SP_SESS_DEC_39)
 - [task_20261206_083232_env-skill](task_20261206_083232_env-skill.md) — `dcf48886` — `done` 2026-12-06 — Огляд середовища агента (C_ENV, SP_ENV, PL_ENV completed): навичка `context-editor:environment` з оглядом сесії й машини та порадами sonnet, актуалізація з новою версією хоста й `/refresh-environment`, вказівка у вступі сесії

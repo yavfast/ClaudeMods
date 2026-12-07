@@ -9,14 +9,16 @@
 import { expect, test } from 'claude-code/testing'
 import { HELP_MAX_CHARS, PAGE_WIDTH, PRESENTATION_WIDTH, SNAPSHOT_MIN_MS } from '../hooks/session/constants'
 import { HELP_PARTS, helpText } from '../hooks/session/help'
-import { checkLayout, DEFAULT_LAYOUT } from '../hooks/session/layout'
+import { checkLayout, DEFAULT_LAYOUT, pageOptions, type ActiveLayout } from '../hooks/session/layout'
 import { LAYOUT_VOCAB } from '../hooks/notation/vocab'
 import { MAIN, onTurnStart } from '../hooks/session/measure'
 import type { PageStatus, SessionIO } from '../hooks/session/port'
 import { render, requestRender, sessionSnapshotPath } from '../hooks/session/render'
-import { pendingWarnings } from '../hooks/session/snapshot'
+import { drawPage, pendingWarnings } from '../hooks/session/snapshot'
 import { SessionMemory } from '../hooks/session/state'
 import { STRIP_FIELDS } from '../hooks/session/strip'
+import { emptyState } from '../hooks/session/types'
+import { sessionDraw } from '../hooks/session/viewdata'
 import { runOp } from '../hooks/session/tool'
 import { openFolder, type RunOptions } from '../hooks/store'
 import { DIR, FakeHost, HOME, ROOT } from './fakehost'
@@ -100,7 +102,7 @@ test('layout: an error refused with the layout kept, no file gives the default o
   expect(out.refused).toBe(false)
   expect(out.text.split('\n')[0]).toBe('session_view: layout ok — no project layout; the default layout is active')
   expect(out.text).toContain('layout: default · lang en · mode working')
-  expect(out.text).toContain('3 | plan [both] StageList — 3 stages, collapsed: no · side [working] Column(NowLine, AgentTree — 0 agents, ObjectMap — 0 objects, 0 links, view tree)')
+  expect(out.text).toContain('3 | plan [both] StageList — 3 stages, collapsed: no · [side [working · height 360] Column(NowLine, AgentTree — 0 agents) / objects [working] ObjectMap — 0 objects, 0 links, view tree]')
   expect(out.text).toContain('5 | ask [working] RequestBox')
   expect(out.text).toContain('strip: stage · progress · agents · focus')
   expect(out.text.split('\n').at(-1)).toBe('hint: read help part layout, then write .session-view/layout.vis')
@@ -283,17 +285,19 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   expect(first?.seq).toBe(1)
   expect(first?.layout).toEqual({ source: 'default', rev: 0, error: null })
   // [SP_SESS_05_05] «02_11 типовий макет за режимом»: the working mode on the grid of PAGE_WIDTH.
-  type Rows = { sections: { name: string; kind: string; controls: string[]; alt: string; svg: string | null; narrows: { width: number; svg: string }[] }[] }[]
+  type Rows = { sections: { name: string; kind: string; controls: string[]; alt: string; svg: string | null; narrows: { width: number; svg: string }[]; weight: number; column: number; height: number | null }[] }[]
   const names = (rows: Rows) => rows.map(r => r.sections.map(s => s.name))
-  expect([names(first?.rows as Rows), first?.width]).toEqual([[['task'], ['attention'], ['plan', 'side'], ['ask']], PAGE_WIDTH])
+  expect([names(first?.rows as Rows), first?.width]).toEqual([[['task'], ['attention'], ['plan', 'side', 'objects'], ['ask']], PAGE_WIDTH])
+  // [SP_SESS_DEC_40] The agents' block and the map: one column of the plan's row, the agents' block of a fixed height.
+  expect((first?.rows as Rows)[2]!.sections.map(s => [s.name, s.column, s.weight, s.height])).toEqual([['plan', 0, 3, null], ['side', 1, 2, 360], ['objects', 1, 2, null]])
   const controls = (first?.rows as Rows).flatMap(r => r.sections).filter(s => s.kind === 'control').map(s => [s.name, s.controls])
   expect(controls).toEqual([['attention', ['offers']], ['ask', ['requests']]])
   // [SP_SESS_05_05] «01_10 вузькі малюнки»: a section carries a drawing per step of the narrow ladder it takes — a
   // middle step no wider than NARROW_FIT of the width before it, the narrowest whenever it is narrower: the header the
-  // first and the last step, the plan the last two, the side column the last.
+  // first and the last step, the plan the last two, each section of the side column the last.
   const unitsOf = (svg: string) => /viewBox="0 0 (\d+)/.exec(svg)?.[1]
   const ladder = (rows: Rows) => rows.flatMap(r => r.sections).filter(s => s.kind === 'svg').map(s => [s.name, unitsOf(s.svg!), s.narrows.map(n => [n.width, unitsOf(n.svg)])])
-  expect([first?.narrowFit, ladder(first?.rows as Rows)]).toEqual([0.8, [['task', '1200', [[660, '660'], [438, '438']]], ['plan', '715', [[552, '552'], [438, '438']]], ['side', '477', [[438, '438']]]]])
+  expect([first?.narrowFit, ladder(first?.rows as Rows)]).toEqual([0.8, [['task', '1200', [[660, '660'], [438, '438']]], ['plan', '715', [[552, '552'], [438, '438']]], ['side', '477', [[438, '438']]], ['objects', '477', [[438, '438']]]]])
 
   // Nothing changed: not written again (the data's durations follow the clock, so a later moment is a new snapshot).
   await t.draw()
@@ -345,4 +349,23 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   // The strip's fields are the vocabulary's enum of `Page.strip` (the notation keeps its own copy: it imports nothing from session/).
   const strip = LAYOUT_VOCAB.byName.get('Page')!.args.find(a => a.name === 'strip')!.type
   expect(strip.kind === 'list' && strip.item.kind === 'enum' ? strip.item.values : null).toEqual([...STRIP_FIELDS])
+})
+
+test('a column of sections: one column of the row at the largest weight of its shown sections, the height carried [SP_SESS_05_05] [SP_SESS_01_11] [SP_SESS_02_12] [SP_SESS_DEC_40]', () => {
+  // Keep: the width rule of a column (SP_SESS_02_12) — the default layout's column has equal weights and does not show it.
+  const text = [
+    'root = Page([Row([a, Column([b, c])])])',
+    'a = Section("a", Text("a"), null, "both", 3)',
+    'b = Section("b", Text("b"), null, "working", 2, 360)',
+    'c = Section("c", Text("c"))',
+  ].join('\n')
+  const checked = checkLayout(text)
+  expect(checked.structural).toEqual([])
+  const layout: ActiveLayout = { source: 'project', rev: 1, text, scripts: new Map(), checked, page: pageOptions(checked), unavailable: new Map() }
+  const units = (svg: string | null) => Number(/viewBox="0 0 (\d+)/.exec(svg ?? '')?.[1])
+  const row = (mode: 'working' | 'presentation') => drawPage(layout, sessionDraw(emptyState(), null, mode, 'en', 1_000), mode).rows[0]!.sections
+    .map(s => [s.name, s.column, s.weight, s.height, units(s.svg)])
+  expect(row('working')).toEqual([['a', 0, 3, null, 715], ['b', 1, 2, 360, 477], ['c', 1, 2, null, 477]])
+  // Presentation hides b: the column takes c's own weight.
+  expect(row('presentation')).toEqual([['a', 0, 3, null, 669], ['c', 1, 1, null, 223]])
 })

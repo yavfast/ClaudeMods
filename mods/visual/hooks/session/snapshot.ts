@@ -24,7 +24,12 @@ export type SnapControl = 'offers' | 'requests'
 export type SnapSection = {
   name: string
   title: string | null
+  /** The share of the row's width: in a column of several sections, the largest weight of its shown sections. */
   weight: number
+  /** [SP_SESS_DEC_40] The row's column the section stands in, from 0; the sections of one column follow each other, top to bottom. */
+  column: number
+  /** [SP_SESS_DEC_40] `Section.height`: the body's fixed height in px, its content scrolls; null: as tall as its content. */
+  height: number | null
   kind: 'svg' | 'control' | 'script' | 'error'
   svg: string | null
   /** [SP_SESS_DEC_24] The same section drawn at the steps of the narrow ladder that fit it, widest first, for a narrow window. */
@@ -99,27 +104,35 @@ function unavailableText(section: LayoutSection): string {
 }
 
 /**
- * [SP_SESS_02_12] Draws the sections of the layout in force visible in `mode`, row by row at their widths: a page part
- * (Offers, RequestBox) makes the section a control, a Script a script (its text from the layout's scripts), other
- * components beside a page part are not drawn (a section warning); a broken section of a loaded layout is an
- * error «unavailable»; the rest is RenderSection. Presentation leaves out sections in error.
+ * [SP_SESS_02_12] Draws the sections of the layout in force visible in `mode`, row by row at the widths of their
+ * columns: a page part (Offers, RequestBox) makes the section a control, a Script a script (its text from the layout's
+ * scripts), other components beside a page part are not drawn (a section warning); a broken section of a loaded
+ * layout is an error «unavailable»; the rest is RenderSection. Presentation leaves out sections in error.
+ * [SP_SESS_DEC_40] A column's weight is the largest of its shown sections; a column with none shown takes no width.
  */
 export function drawPage(layout: ActiveLayout, view: SessionDraw, mode: Mode): DrawnPage {
   const byName = new Map(layout.checked.sections.map(s => [s.name, s] as const))
   const scripts = new Map(scriptsOf(layout.checked).map(r => [r.section, r] as const))
   const budget = new Map<string, BudgetEntry[]>()
   const rows: SessionSnapshot['rows'] = []
-  for (const names of layout.checked.rows) {
-    let shown = names.map(n => byName.get(n)).filter((s): s is LayoutSection => s !== undefined && visibleIn(s, mode))
-    const drawRow = () => {
-      const widths = sectionWidths(shown.map(s => s.weight), gridWidth(mode))
-      return shown.map((section, i) => drawOne(layout, section, view, widths[i]!, narrowWidths(widths[i]!, mode), scripts.get(section.name), budget))
+  for (const columns of layout.checked.rows) {
+    let shown = columns
+      .map(names => names.map(n => byName.get(n)).filter((s): s is LayoutSection => s !== undefined && visibleIn(s, mode)))
+      .filter(column => column.length > 0)
+    const drawRow = (): SnapSection[] => {
+      const weights = shown.map(column => Math.max(...column.map(s => s.weight)))
+      const widths = sectionWidths(weights, gridWidth(mode))
+      return shown.flatMap((column, i) => column.map(section => ({
+        ...drawOne(layout, section, view, widths[i]!, narrowWidths(widths[i]!, mode), scripts.get(section.name), budget),
+        weight: weights[i]!, column: i,
+      })))
     }
     let sections = drawRow()
     // Presentation leaves out sections in error; the rest are drawn again at the widths of the row without them.
     if (mode === 'presentation' && sections.some(s => s.kind === 'error')) {
-      shown = shown.filter((_, i) => sections[i]!.kind !== 'error')
-      for (const section of shown) budget.delete(section.name)
+      const failed = new Set(sections.filter(s => s.kind === 'error').map(s => s.name))
+      shown = shown.map(column => column.filter(s => !failed.has(s.name))).filter(column => column.length > 0)
+      for (const column of shown) for (const section of column) budget.delete(section.name)
       sections = drawRow().filter(s => s.kind !== 'error')
     }
     if (sections.length > 0) rows.push({ sections })
@@ -129,7 +142,8 @@ export function drawPage(layout: ActiveLayout, view: SessionDraw, mode: Mode): D
 
 function drawOne(layout: ActiveLayout, section: LayoutSection, view: SessionDraw, width: number, narrow: readonly number[], script: ReturnType<typeof scriptsOf>[number] | undefined, budget: Map<string, BudgetEntry[]>): SnapSection {
   const base: SnapSection = {
-    name: section.name, title: section.title, weight: section.weight, kind: 'error', svg: null, narrows: [], alt: '', controls: [], script: null, error: null,
+    name: section.name, title: section.title, weight: section.weight, column: 0, height: section.height,
+    kind: 'error', svg: null, narrows: [], alt: '', controls: [], script: null, error: null,
     warnings: section.problems.filter(p => p.severity === 'warning').map(p => p.message),
   }
   const off = layout.unavailable.get(section.name)
@@ -270,19 +284,22 @@ function planOf(node: TreeNode, view: SessionDraw): string {
 
 /**
  * [SP_SESS_02_08] The text plan of a layout: its head (source, rev, language, mode), a line per row of the grid with
- * its sections ` · ` (name, visibility, the body's component and the counts of its data), and the strip's fields.
+ * its sections ` · ` (name, visibility with the height when it has one, the body's component and the counts of its
+ * data), the sections of one column ` / ` in `[` `]` (SP_SESS_DEC_40), and the strip's fields.
  */
 export function textPlan(layout: ActiveLayout, view: SessionDraw, mode: Mode): string {
   const head = layout.source === 'project'
     ? `layout: project .session-view/layout.vis rev ${layout.rev} · lang ${layout.page.lang} · mode ${mode}`
     : `layout: default · lang ${layout.page.lang} · mode ${mode}`
   const byName = new Map(layout.checked.sections.map(s => [s.name, s] as const))
-  const lines = layout.checked.rows.map((names, i) => {
-    const parts = names.map(name => {
-      const section = byName.get(name)
-      const body = section?.tree?.args.body as TreeNode | undefined
-      return `${name} [${section?.show ?? 'both'}] ${body && typeof body === 'object' && !Array.isArray(body) ? planOf(body, view) : '?'}`
-    })
+  const part = (name: string): string => {
+    const section = byName.get(name)
+    const body = section?.tree?.args.body as TreeNode | undefined
+    const height = section?.height != null ? ` · height ${section.height}` : ''
+    return `${name} [${section?.show ?? 'both'}${height}] ${body && typeof body === 'object' && !Array.isArray(body) ? planOf(body, view) : '?'}`
+  }
+  const lines = layout.checked.rows.map((columns, i) => {
+    const parts = columns.map(names => (names.length === 1 ? part(names[0]!) : `[${names.map(part).join(' / ')}]`))
     return `${i + 1} | ${parts.join(' · ')}`
   })
   return [head, ...lines, `strip: ${layout.page.strip.join(' · ')}`].join('\n')

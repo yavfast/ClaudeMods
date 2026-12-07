@@ -142,7 +142,7 @@ export const FORM_COMPONENTS: ReadonlySet<string> = new Set(['Form', 'Field', 'S
  */
 export const LAYOUT_ROWS: readonly VocabRow[] = [
   ['Page', 'layout', 'rows: list<comp<Row|Section>>, lang?: enum(en|uk) = en, accent?: enum(blue|green|violet|orange|teal|gray) = blue, density?: enum(comfortable|compact) = comfortable, strip?: list<enum(stage|progress|agents|focus|time)>', 'the session page; only as root'],
-  ['Section', 'layout', 'name: string, body: block, title?: string, show?: enum(both|presentation|working) = both, weight?: number = 1', 'a named section; only in Page rows or a Row of sections'],
+  ['Section', 'layout', 'name: string, body: block, title?: string, show?: enum(both|presentation|working) = both, weight?: number = 1, height?: number', 'a named section in Page rows, a top-level Row or its Column; height: fixed, in px, scrolls'],
   ['TaskHeader', 'session', 'progress?: bool = true, time?: bool = true', 'task title and state, goal, a chapter bar of stages, the cost under it'],
   ['StageBand', 'session', 'stages?: data<list<StageView>>', 'stages in order: the current one in focus, attempts'],
   ['StageList', 'session', 'stages?: data<list<StageView>>, notes?: number = 3, items?: number = 8', 'the plan as a list: a row per stage with its description and cost; a stage unfolds'],

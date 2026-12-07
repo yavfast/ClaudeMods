@@ -497,7 +497,20 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
 /** The fields of AgentView the tree order gives; the rest (action, plan, unfold, notes) `viewData` adds. */
 type TreeOrderView = Omit<AgentView, 'agentName' | 'action' | 'plan' | 'open' | 'notes'>
 
-/** [SP_SESS_01_13] The agents in tree order: depth first from the roots, children by start; an orphan is a root. */
+/** [SP_SESS_DEC_40] The statuses of an active agent: it stands above the others of its parent in the tree. */
+const ACTIVE_AGENT: ReadonlySet<AgentNode['status']> = new Set(['running', 'waiting'])
+
+/** [SP_SESS_01_13] [SP_SESS_DEC_40] Siblings in tree order: `main` first, then the active ones, then the rest, each group newest first by start. */
+function treeSiblingOrder(a: AgentNode, b: AgentNode): number {
+  if (a.id === MAIN || b.id === MAIN) return a.id === MAIN ? (b.id === MAIN ? 0 : -1) : 1
+  const active = Number(ACTIVE_AGENT.has(b.status)) - Number(ACTIVE_AGENT.has(a.status))
+  return active || b.startedAt - a.startedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+}
+
+/**
+ * [SP_SESS_01_13] The agents in tree order: depth first from the roots, children by `treeSiblingOrder` (active and new
+ * subagents first, SP_SESS_DEC_40); an orphan is a root. A node's colour comes from its launch order, not from this one.
+ */
 function agentViews(list: readonly AgentNode[], now: Time, theme: Theme): TreeOrderView[] {
   const ids = new Set(list.map(a => a.id))
   const children = new Map<string | null, AgentNode[]>()
@@ -507,7 +520,7 @@ function agentViews(list: readonly AgentNode[], now: Time, theme: Theme): TreeOr
     kids.push(a)
     children.set(parent, kids)
   }
-  for (const kids of children.values()) kids.sort((a, b) => (a.id === MAIN ? -1 : b.id === MAIN ? 1 : a.startedAt - b.startedAt || (a.id < b.id ? -1 : 1)))
+  for (const kids of children.values()) kids.sort(treeSiblingOrder)
   const out: TreeOrderView[] = []
   const seen = new Set<string>()
   const visit = (a: AgentNode, depth: number, parent: string | null): void => {

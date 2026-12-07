@@ -68,6 +68,9 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 /* A row wraps: a window narrower than the sections' base widths stacks them at full width (SP_SESS_DEC_21). */
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .sv { min-width: 0; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; }
+/* [SP_SESS_DEC_40] A column of sections: one block of the row, its sections top to bottom; a section with `height` scrolls its body. */
+.col { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 100%; }
+.sv-body.sv-scroll { overflow-y: auto; scrollbar-gutter: stable; }
 /* [SP_SESS_DEC_22] The attention bar: a section of offers alone, shown only while something waits for the person. */
 .sv.attn { border-color: var(--attn); background: color-mix(in srgb, var(--attn) 9%, var(--panel)); }
 .attn .offer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
@@ -264,7 +267,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   function dispose(slot) { slot.listeners = []; slot.scriptText = null; slot.scriptName = null; }
   function renderRows() {
     var rows = snap.rows || [];
-    var key = JSON.stringify([snap.width, rows.map(function (r) { return r.sections.map(function (s) { return [s.name, s.weight]; }); })]);
+    var key = JSON.stringify([snap.width, rows.map(function (r) { return r.sections.map(function (s) { return [s.name, s.weight, s.column]; }); })]);
     var names = {};
     rows.forEach(function (r) { r.sections.forEach(function (s) { names[s.name] = true; slotOf(s.name); }); });
     Object.keys(slots).forEach(function (name) { if (!names[name]) { dispose(slots[name]); delete slots[name]; } });
@@ -274,15 +277,24 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       var box = $('rows'), made = [];
       rows.forEach(function (r) {
         var row = el('div', 'row');
-        // [SP_SESS_DEC_21] A section's base width is 0.8 of its width in grid units, in px: a window narrower than
-        // the row's base widths wraps the sections, each at full width, instead of shrinking their text.
-        var total = r.sections.reduce(function (sum, s) { return sum + s.weight; }, 0) || 1;
-        var room = (snap.width || 1200) - SECTION_GAP * (r.sections.length - 1);
-        r.sections.forEach(function (s) {
-          var slot = slots[s.name];
-          slot.units = Math.round(room * s.weight / total);
-          slot.root.style.flex = s.weight + ' 1 ' + (r.sections.length > 1 ? Math.round(0.8 * slot.units) + 'px' : '0');
-          row.appendChild(slot.root);
+        var cols = columnsOf(r.sections);
+        // [SP_SESS_DEC_21] A column's base width is 0.8 of its width in grid units, in px: a window narrower than
+        // the row's base widths wraps the columns, each at full width, instead of shrinking their text.
+        var total = cols.reduce(function (sum, c) { return sum + c.weight; }, 0) || 1;
+        var room = (snap.width || 1200) - SECTION_GAP * (cols.length - 1);
+        cols.forEach(function (c) {
+          var units = Math.round(room * c.weight / total);
+          var flex = c.weight + ' 1 ' + (cols.length > 1 ? Math.round(0.8 * units) + 'px' : '0');
+          // [SP_SESS_DEC_40] The sections of one column stand in one block, top to bottom; the block wraps whole.
+          var holder = c.sections.length > 1 ? el('div', 'col') : null;
+          if (holder) holder.style.flex = flex;
+          c.sections.forEach(function (s) {
+            var slot = slots[s.name];
+            slot.units = units;
+            slot.root.style.flex = holder ? '' : flex;
+            (holder || row).appendChild(slot.root);
+          });
+          if (holder) row.appendChild(holder);
         });
         made.push(row);
       });
@@ -291,13 +303,27 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     }
     // [SP_SESS_02_13] Filled once in the document: a section's script measures its `el` and finds what it built.
     rows.forEach(function (r) { r.sections.forEach(function (s) { updateSlot(slots[s.name], s); }); });
-    // A row whose sections are all hidden (the attention bar with nothing open) takes no gap.
+    // A row (or a column) whose sections are all hidden (the attention bar with nothing open) takes no gap.
+    var allHidden = function (box) { return Array.prototype.every.call(box.children, function (c) { return c.hidden; }); };
     Array.prototype.forEach.call($('rows').children, function (row) {
-      row.hidden = Array.prototype.every.call(row.children, function (c) { return c.hidden; });
+      Array.prototype.forEach.call(row.children, function (c) { if (c.classList.contains('col')) c.hidden = allHidden(c); });
+      row.hidden = allHidden(row);
     });
     var err = snap.mode === 'working' && snap.layout && snap.layout.error;
     $('layoutError').hidden = !err;
     $('layoutError').textContent = err ? L('layoutError') + ' ' + snap.layout.error : '';
+  }
+  // [SP_SESS_DEC_40] The columns of a row: consecutive sections with the same `column` (a section without one is its
+  // own); a column's weight is its sections' (the mod gives each the column's).
+  function columnsOf(sections) {
+    var cols = [];
+    sections.forEach(function (s, i) {
+      var id = typeof s.column === 'number' ? s.column : 'own' + i;
+      var last = cols[cols.length - 1];
+      if (last && last.id === id) last.sections.push(s);
+      else cols.push({ id: id, weight: s.weight, sections: [s] });
+    });
+    return cols;
   }
   function updateSlot(slot, s) {
     slot.title.textContent = s.title || '';
@@ -321,6 +347,11 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       slot.body.style.removeProperty('--fit');
       slot.fail.hidden = true;
     }
+    // [SP_SESS_DEC_40] A section with `height`: its body has that height and scrolls; the body element stays, so does
+    // the scroll position across snapshots.
+    var fixed = s.height > 0 ? s.height + 'px' : '';
+    if (slot.body.style.height !== fixed) slot.body.style.height = fixed;
+    slot.body.classList.toggle('sv-scroll', fixed !== '');
     // [SP_SESS_DEC_22] The attention bar: a control section of offers alone.
     var attn = s.kind === 'control' && (s.controls || []).length === 1 && s.controls[0] === 'offers';
     slot.root.classList.toggle('attn', attn);

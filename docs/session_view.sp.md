@@ -3,7 +3,7 @@
 > **Code:** SP_SESS
 > **Status:** active
 > **Created:** 2026-11-30
-> **Updated:** 2026-12-05
+> **Updated:** 2026-12-07
 > **Concept:** [C_SESS](./session_view.concept.md) (набір: [ядро](./session_view.core.concept.md), [сторінка й макет](./session_view.page.concept.md), [взаємодія](./session_view.interaction.concept.md))
 > **Depends on:** [SP_VIS](./visual.sp.md) — тека сесії мода ([01_04](./visual.sp.md#SP_VIS_01_04)), помилки ([01_02](./visual.sp.md#SP_VIS_01_02)), нотація й словник ([01_05–01_07](./visual.notation.sp.md#SP_VIS_01_05)), малювання ([02_07](./visual.draw.sp.md#SP_VIS_02_07)), сервер і події сторінки ([02_15](./visual.places.sp.md#SP_VIS_02_15), [01_13](./visual.places.sp.md#SP_VIS_01_13))
 > **Used by:** —
@@ -172,6 +172,7 @@
 | `PAGE_WIDTH` | 1200 | ширина сітки сторінки в одиницях SVG у робочому режимі, з якої мод рахує ширину секції |
 | `PRESENTATION_WIDTH` | 900 | ширина сітки в режимі презентації ([DEC_21](./session_view.page.sp.md#SP_SESS_DEC_21)) |
 | `SECTION_GAP` | 8 | проміжок між секціями рядка в одиницях SVG |
+| `SECTION_HEIGHT_MIN`, `SECTION_HEIGHT_MAX` | 80, 1600 | межі `Section.height` у px ([01_11](./session_view.page.sp.md#SP_SESS_01_11), [DEC_40](./session_view.page.sp.md#SP_SESS_DEC_40)) |
 | `NARROW_SHARES` | 0,55; 0,46; 0,365 | частки ширини сітки — драбина ширин вузьких малюнків широкої секції ([DEC_24](./session_view.page.sp.md#SP_SESS_DEC_24)) |
 | `NARROW_FIT` | 0,8 | найменший масштаб малюнка секції, поки є вужчий; проміжний щабель драбини береться, коли він не ширший за цю частку попередньої ширини, найвужчий — коли вужчий за неї ([DEC_24](./session_view.page.sp.md#SP_SESS_DEC_24)) |
 | `SCRIPT_MAX_CHARS` | 60000 | символів одного скрипта секції |
@@ -370,6 +371,7 @@
 | [DEC_37](./session_view.page.sp.md#SP_SESS_DEC_37) | Поточна дія: у рядку «зараз» і в дереві агентів | сторінка |
 | [DEC_38](./session_view.page.sp.md#SP_SESS_DEC_38) | Чим рухаються крапки дії | сторінка |
 | [DEC_39](./session_view.page.sp.md#SP_SESS_DEC_39) | Остання дія замість слова стану; тема субагента у два рядки | сторінка |
+| [DEC_40](./session_view.page.sp.md#SP_SESS_DEC_40) | Стовпець секцій у рядку, висота секції, активні й нові субагенти першими | сторінка |
 
 ## Changelog
 
@@ -399,3 +401,4 @@
 | 2026-12-05 | Плани субагентів, нотатки дій, крапки дії, міра токенів, шапка ([C_SESS_DEC_28](./session_view.core.concept.md#C_SESS_DEC_28)–[DEC_31](./session_view.page.concept.md#C_SESS_DEC_31)): 01_04 — `tokenCount`, субагент і MCP-інструменти, `tool_use_id` і `description`, `$.session.usage().context`; 01_05 — `GOAL_LINES`, `ACTION_*`, `NOW_LINES`, `AGENT_*`, `DOTS_PERIOD_MS`; 03_01 — субагент пише лише свій план; 05_02 — нові токени, виклик субагента; 05_03 — L12, L13; 06_01 — відкат фази 17; покажчик — DEC_34–DEC_38, розділи 02_29, 02_30 у [ядрі](./session_view.core.sp.md), 02_31, 02_32 у [сторінці й макеті](./session_view.page.sp.md) |
 | 2026-12-05 | Живий прогін L12, L13 фази 17: `AGENT_PLAN_AFTER` 5 → 3; L12 — рядок доручення ([DEC_35](./session_view.core.sp.md#SP_SESS_DEC_35) C); константи `AGENT_NAME_MAX`, `AGENT_ID_MAX` (рецензія r1) |
 | 2026-12-07 | Остання дія агента замість слова стану, тема субагента у два рядки ([C_SESS_DEC_29](./session_view.core.concept.md#C_SESS_DEC_29), доповнення): 02_30 у [ядрі](./session_view.core.sp.md); NowLine, граматика дерева, пункти етапу в [сторінці й макеті](./session_view.page.sp.md); покажчик — DEC_39 |
+| 2026-12-07 | Карта проєкту окремим блоком у правій колонці, блок агентів фіксованої висоти, активні й нові субагенти першими (запит розробника, `/dev-flow fix`): 01_05 — `SECTION_HEIGHT_MIN`, `SECTION_HEIGHT_MAX`; покажчик — DEC_40 |

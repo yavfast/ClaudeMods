@@ -4,7 +4,7 @@
 // page's event `sess.agentopen` ([SP_SESS_02_32]).
 
 import { expect, test } from 'claude-code/testing'
-import { THEME } from '../hooks/draw/theme'
+import { paletteColor, THEME } from '../hooks/draw/theme'
 import type { TreeNode } from '../hooks/notation/validate'
 import { opAgentNote, opAgentPlan, opAgentStage } from '../hooks/session/agentplan'
 import { VIEW_DATA, type FieldType } from '../hooks/session/catalog'
@@ -208,7 +208,7 @@ test('the page: the header of four parts, the «now» line per agent, the tree w
   // NoteFeed: the subagent's name in the head.
   expect(texts(draw('NoteFeed()', working)).map(l => l.text).includes('Explore')).toBe(true)
   // The default layout: the tree without its action lines (the «now» line carries them).
-  expect(DEFAULT_LAYOUT.includes('AgentTree(6, false)')).toBe(true)
+  expect(DEFAULT_LAYOUT.includes('AgentTree(30, false)')).toBe(true)
 })
 
 test('the last action stays between calls, no action yet — the dots alone; a subagent\'s task in two lines in the tree and the stage block [SP_SESS_05_05] [SP_SESS_DEC_39]', () => {
@@ -224,7 +224,8 @@ test('the last action stays between calls, no action yet — the dots alone; a s
   const view = sessionDraw(s, null, 'working', 'uk', 3_000, THEME, BUSY)
   const fresh = draw('NowLine()', view)
   const freshWords = texts(fresh).map(l => l.text)
-  expect([freshWords[4], freshWords.includes(LABELS.uk.agent.running), dotsIn(fresh)]).toEqual(['Plan:', false, 3])
+  // The newest running subagent stands above the older one (SP_SESS_DEC_40).
+  expect([freshWords.slice(0, 5), freshWords.includes(LABELS.uk.agent.running), dotsIn(fresh)]).toEqual([['головний:', 'Run the tests', 'Plan:', 'Explore:', 'Read: lexer.ts'], false, 3])
   // The tree: the subagent's name in two lines, its state on the first, the rows under it pushed down.
   const tree = texts(draw('AgentTree()', view, 300))
   const k = tree.findIndex(l => l.text.startsWith('Explore:'))
@@ -248,4 +249,24 @@ test('sess.agentopen: its form, and the unfolded agents kept to the measured sub
   // A gone node leaves the list at the next change.
   s.view.openAgents = ['gone', SUB]
   expect([setAgentOpen(SUB, false)(s), s.view.openAgents]).toEqual([{ view: true, measure: false }, []])
+})
+
+test('the tree order: active subagents first, then the rest, each group newest first; colours by launch [SP_SESS_05_05] [SP_SESS_01_13] [SP_SESS_DEC_40]', () => {
+  // Keep: the order of the tree is the developer's request (SP_SESS_DEC_40) and every agent list of the page follows it.
+  const s = emptyState()
+  const mem: TurnMemory = { mainTurn: null, agentTurns: {}, turnSeen: false }
+  onTurnStart(s, mem, MAIN, 't1', 500)
+  for (const [id, at] of [['a', 1_000], ['b', 2_000], ['c', 3_000], ['d', 4_000]] as const) onSpawn(s, id, { subagentType: 'Explore', description: `task ${id}` }, at)
+  onSpawn(s, 'e', { subagentType: 'Explore', description: 'task e', parentAgentId: 'b' }, 5_000)
+  onReport(s, { agentId: 'a', status: 'completed' }, 6_000)
+  onReport(s, { agentId: 'c', status: 'completed' }, 6_100)
+  s.measure.agents.find(a => a.id === 'd')!.status = 'waiting'
+  const d = sessionDraw(s, null, 'working', 'uk', 7_000).data
+  expect(d.agents.map(a => [a.id, a.depth])).toEqual([[MAIN, 0], ['d', 1], ['b', 1], ['e', 2], ['c', 1], ['a', 1]])
+  // The colours keep the launch order: main the palette's first, then a, b, c, d, e.
+  const colorOf = (id: string) => d.agents.find(a => a.id === id)!.color
+  expect([MAIN, 'a', 'b', 'c', 'd', 'e'].map(colorOf)).toEqual([0, 1, 2, 3, 4, 5].map(i => paletteColor(THEME, i)))
+  // «N more» folds the last of the order: the oldest of the finished.
+  const lines = texts(draw('AgentTree(2, false)', sessionDraw(s, null, 'working', 'uk', 7_000))).map(l => l.text)
+  expect([lines.some(t => t.includes('task d')), lines.some(t => t.includes('task b')), lines.some(t => t.includes('task c')), lines.some(t => t.includes('task a')), lines.some(t => t.includes('ще 2'))]).toEqual([true, true, false, false, true])
 })

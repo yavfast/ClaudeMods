@@ -9,7 +9,7 @@ import { LAYOUT_VOCAB } from '../notation/vocab'
 import { VIEW_DATA, typeText, type FieldType } from './catalog'
 import {
   HELP_MAX_CHARS, LAYOUT_MAX_CHARS, MAP_FILE_MAX, MAX_MAP_LINKS, MAX_MAP_OBJECTS, MAX_SCRIPTS, MAX_SECTIONS, NARROW_SHARES, PAGE_WIDTH, PRESENTATION_WIDTH,
-  SECTION_GAP, SCRIPT_MAX_CHARS, STAGE_BAND_MAX, STAGE_DESC_LINES, STAGE_LIST_MAX, STRIP_MAX,
+  SECTION_GAP, SECTION_HEIGHT_MAX, SECTION_HEIGHT_MIN, SCRIPT_MAX_CHARS, STAGE_BAND_MAX, STAGE_DESC_LINES, STAGE_LIST_MAX, STRIP_MAX,
 } from './constants'
 import { DEFAULT_LAYOUT } from './layout'
 import { STRIP_DEFAULT, STRIP_FIELDS } from './strip'
@@ -85,9 +85,9 @@ function sourcesPart(): string {
 
 const LAYOUT_TEXT = [
   'Layout language: the notation of `show` with paths and templates.',
-  '- root = Page(rows, lang?, accent?, density?, strip?): rows are Section and Row([Section, …]) only, at the top level; lang en|uk labels the mod\'s words (the keeper\'s text is never translated); accent and density style the page; strip lists the fields of the strip above the prompt',
+  '- root = Page(rows, lang?, accent?, density?, strip?): rows are Section and Row([Section or Column([Section, …]), …]) only, at the top level (a Column in such a Row stacks its sections in one column of the row); lang en|uk labels the mod\'s words (the keeper\'s text is never translated); accent and density style the page; strip lists the fields of the strip above the prompt',
   `  (${STRIP_FIELDS.join('|')}; default ${STRIP_DEFAULT.join(', ')}; the page state is always last; at most ${STRIP_MAX} characters).`,
-  '- Section(name, body, title?, show?, weight?): name [a-z][a-z0-9-]*, unique; show both|presentation|working; weight 1–4 is the share of the row\'s width. Sections exist only in Page rows.',
+  `- Section(name, body, title?, show?, weight?, height?): name [a-z][a-z0-9-]*, unique; show both|presentation|working; weight 1–4 is the share of the row\'s width (a column takes the largest weight of its shown sections); height ${SECTION_HEIGHT_MIN}–${SECTION_HEIGHT_MAX} fixes the section\'s height in px and its content scrolls inside it. Sections exist only in Page rows.`,
   `- Grid: a row is ${PAGE_WIDTH} units wide in the working mode and ${PRESENTATION_WIDTH} in presentation (the page stretches a section to the window, so presentation has larger type); sections of a Row share it by weight with gaps of ${SECTION_GAP} between them; in a window too narrow for a row its sections stack, and a wide section is also drawn at ${NARROW_SHARES.map(s => Math.round(PAGE_WIDTH * s)).join(', ')} units (${NARROW_SHARES.map(s => Math.round(PRESENTATION_WIDTH * s)).join(', ')} in presentation) for a narrow window (the steps that fit it); the page stacks rows top to bottom.`,
   '- Paths: `Metric("Tokens", $/metrics/tokens)`, `Text($/task/title)`, `StageBand($/stages)`. Templates: `Table(["Stage", "Status"], _template($/stages, row))` with `row = [$title, $status]` — one row per element, paths in the row relative to the element. A path that does not exist, a type that does not fit, a relative path outside a template, a template over a non-list are section errors with a hint from the catalog.',
   '- Visibility: presentation is for an audience (a projector, a review): the task, an open question of yours, the plan and the map; working adds the cost, agents, the outside-of-map group, the message field, binds and section errors.',
