@@ -224,8 +224,8 @@ function mapText(node: TreeNode, v: SessionDraw): string {
   ].join('\n')
 }
 
-/** Non-empty parts joined by an empty line. */
-function paragraphs(parts: readonly string[]): string {
+/** Non-empty parts joined by an empty line (the native table's too, native.ts). */
+export function paragraphs(parts: readonly string[]): string {
   return parts.filter(p => p !== '').join('\n\n')
 }
 

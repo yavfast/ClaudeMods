@@ -1,8 +1,9 @@
 // [SP_VIS_02_02] The tool `export`: write a picture to an SVG file of the project, for documents. The
 // checks run in the order of the error table (arguments, size, path, reference); the path is normalized
-// before the root check and symbolic links are not resolved (§03_01). For `ref` the description, the
-// vocabulary and the width are the card's, so the file is the card's drawing byte for byte (converter
-// outputs from the cache, §02_09). No record is made and the gallery does not change.
+// before the root check and symbolic links are not resolved (§03_01). For `ref` the description and the
+// vocabulary are the card's and the width is DRAW_WIDTH, so the file is the card's drawing byte for byte when
+// the card has no width of its place (§05_02; a card laid out at its place's width, §02_22, differs only in
+// width; converter outputs from the cache, §02_09). No record is made and the gallery does not change.
 
 import { MAX_SOURCE_CHARS, REF_HINT_IDS } from './constants'
 import { isFatal, type VisError } from './errors'

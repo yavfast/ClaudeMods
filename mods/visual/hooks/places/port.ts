@@ -10,6 +10,7 @@ import { Streams } from '../streams'
 import { CARD_MEMORY } from '../constants'
 import { CardMemory } from './cards'
 import { type PageHost, PageMemory } from './page'
+import { WidthMemory } from './width'
 
 /** [SP_VIS_02_14] The host as the places use it. */
 export type PlacesIO = {
@@ -76,6 +77,8 @@ export class PlacesMemory {
   readonly copied = new Map<string, 'copied' | 'failed'>()
   /** [SP_VIS_02_17] The page addresses whose last `Open` failed. */
   readonly openFailed = new Set<string>()
+  /** [SP_VIS_01_15] The width memory: one per module instance, shared by its sessions (the width is the window's). */
+  readonly width = new WidthMemory()
 
   /** `themes`: the module's one ThemeMemory, shared with the tools (register.tsx); a test's memory has its own. */
   constructor(readonly themes: ThemeMemory = new ThemeMemory()) {

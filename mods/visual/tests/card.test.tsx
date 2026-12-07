@@ -124,8 +124,9 @@ test('a drawing over SVG_HOST_LIMIT shows the text alternative and UI_TOO_LARGE;
   const cols = Array.from({ length: 10 }, (_, c) => `"col ${c}"`).join(', ')
   const rows = Array.from({ length: 199 }, (_, r) => `[${Array.from({ length: 10 }, (_, c) => `"r${r}c${c} value"`).join(', ')}]`).join(', ')
   const largeId = 'toolu_large'
+  // In a Row, so it stays a picture (a table alone is the host's own table, §02_23).
   const large = await $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: largeId,
-    props: row(largeId, { title: 'Large', source: `root = Table([${cols}], [${rows}])` }) })
+    props: row(largeId, { title: 'Large', source: `root = Row([Table([${cols}], [${rows}])])` }) })
   expect((await large.find({ key: `${largeId}-picture` }))?.type).toBe('Markdown')
   expect((await large.find({ key: `${largeId}-note` }))?.text).toBe(UI_TOO_LARGE)
   expect((await large.find({ key: `${largeId}-status` }))?.text).toBe('0 errors, 1 warning — see the tool result')
@@ -138,6 +139,28 @@ test('a drawing over SVG_HOST_LIMIT shows the text alternative and UI_TOO_LARGE;
   const svg = box?.children[0] as { props: { width: number } }
   expect(svg.props.width).toBeGreaterThan(720)
   expect(box?.props.width).toBe(Math.ceil(svg.props.width / CELL_PX))
+})
+
+test('a card with a measured width draws its picture at the width of its place; a table picture is the host\'s Markdown; the terminal is as before [SP_VIS_02_22] [SP_VIS_02_23] [SP_VIS_05_01]', { timeoutMs: 20_000 }, async $ => {
+  const CHART = 'root = BarChart(["a", "b", "c"], [Series("x", [1, 2, 3])])'
+  const TABLE = 'root = Card("People", [Table(["name", "n"], [["a_b", 1]])])'
+  const chartId = 'toolu_width_chart'
+  const chart = await $.ui.mount({ plugin: 'visual', surface: 'vscode', component: 'ToolUse', requestId: chartId,
+    viewport: { columns: 53, rows: 40, isFullscreen: false }, props: row(chartId, { title: 'Bars', source: CHART }) })
+  const svg = (await chart.find({ key: `${chartId}-picture` }))?.children[0] as { type: string; props: Record<string, unknown> }
+  expect([svg.type, svg.props.width]).toEqual(['Svg', 440])
+  await chart.unmount()
+  for (const surface of SURFACES) {
+    const id = `toolu_width_table_${surface}`
+    const ui = await $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: id,
+      viewport: { columns: 53, rows: 40, isFullscreen: false }, props: row(id, { title: 'People', source: TABLE }) })
+    const picture = await ui.find({ key: `${id}-picture` })
+    expect([picture?.type, picture?.props.text]).toEqual(['Markdown', surface === 'vscode'
+      ? '**People**\n\n| name | n |\n| --- | ---: |\n| a\\_b | 1 |'
+      : '**People**\n\n| name | n |\n| --- | --- |\n| a_b | 1 |'])
+    expect((await ui.find({ key: `${id}-note` }))?.text).toBe(surface === 'vscode' ? undefined : TEXT_SURFACE_NOTE)
+    await ui.unmount()
+  }
 })
 
 test('the list of representations: a drop-down of As drawn and the offered kinds, the drawn one chosen; a choice redraws the picture; none in the terminal, none without views [SP_VIS_02_12] [SP_VIS_02_20]', { timeoutMs: 20_000 }, async $ => {

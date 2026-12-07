@@ -63,7 +63,7 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-ui.md
-    skill: ClaudeCodePluginHooksUi      # пункти 93, 94, 95, 97, 99 (поділ plugin-hooks-api.md 2026-11-25), 104–107, 116–124, 131 (живі прогони PL_SESS); 132, 133, 135 — у plugin-hooks-dev.md (аудит skills 2026-12-01)
+    skill: ClaudeCodePluginHooksUi      # пункти 93, 94, 95, 97, 99 (поділ plugin-hooks-api.md 2026-11-25), 104–107, 116–124, 131 (живі прогони PL_SESS), 148, 149 (спайк visual_adaptive_width, 2026-12-07); 132, 133, 135 — у plugin-hooks-dev.md (аудит skills 2026-12-01)
     topics: [ui.render, surfaces, vscode, terminal, svg, pane, markdown, mermaid, ui.press, simple-browser, local-server, prompt.submit, prompt.fill]
     source: implementation
     updated: 2026-12-01

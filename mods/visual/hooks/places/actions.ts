@@ -3,10 +3,10 @@
 // choice's starts a model turn. A press handler starts the work and returns (`void act(…)`): the memory changes before the first wait, so a second press sees them; a
 // failure of the work writes the last action's line and one debug line (rule ERR-01).
 
-import { INPUT_SAVE_MS, type ViewKind } from '../constants'
+import { DRAW_WIDTH, INPUT_SAVE_MS, type ViewKind } from '../constants'
 import { id8, type View } from '../model'
 import { changeGallery, firstLine, messageOf, readJson, writeText } from '../store'
-import { offeredReps, repPicture, setLast, withRepChoice, withSent, withValue, withView, writeRecord, type CardEntry } from './cards'
+import { offeredReps, placedPicture, setLast, withRepChoice, withSent, withValue, withView, writeRecord, type CardEntry } from './cards'
 import { choiceRequest, controlViews, cutValue, formRequest, pendingKey, type Place } from './forms'
 import { stepped, withSelected } from './gallery'
 import { openUrl } from './opener'
@@ -172,9 +172,11 @@ async function save(io: PlacesIO, mem: PlacesMemory, entry: CardEntry): Promise<
     io.debug(`visual: save of vis:${id8(id)} failed: ${reason}`)
     io.invalidate()
   }
-  // [SP_VIS_02_14] What the person sees: the representation picked, when the picture offers it (§02_20).
+  // [SP_VIS_02_14] What the person sees: the representation picked, when the picture offers it (§02_20), at DRAW_WIDTH
+  // whatever the width of the place ([SP_VIS_01_15]: a stream's picture in memory may have a card's width).
   const rep = entry.record.state.rep
-  const shown = entry.picture && rep !== null && offeredReps(entry.picture.tree).includes(rep) ? repPicture(entry.picture, rep, line => io.debug(line)) : entry.picture
+  const asked = entry.picture && rep !== null && offeredReps(entry.picture.tree).includes(rep) ? rep : null
+  const shown = entry.picture && placedPicture(entry.picture, asked, DRAW_WIDTH, line => io.debug(line))
   const svg = shown?.drawing.svg ?? ''
   if (svg === '') return fail('the picture is empty')
   const root = (await io.root())?.replace(/\/+$/, '')

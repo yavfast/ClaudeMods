@@ -137,7 +137,7 @@ test('a card in memory drawn in another theme is drawn again in the current one;
 
   const themes = new ThemeMemory()
   const mem = new PlacesMemory(themes)
-  const picture = { drawing: draw(tree, THEME), tree, alt: null, converted: new Map(), look: NO_THEME }
+  const picture = { drawing: draw(tree, THEME), tree, alt: null, converted: new Map(), look: NO_THEME, width: 720 }
   mem.cards.set('toolu_c', { record: {} as never, picture, saved: true })
   expect(mem.cards.get('toolu_c')!.picture).toBe(picture)
   const host = new FakeHost()

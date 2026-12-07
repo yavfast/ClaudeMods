@@ -10,6 +10,7 @@ import { type CardEntry, type CardState, fileCard, recordState } from './cards'
 import { pendingKey } from './forms'
 import type { GalleryItem, PlacesIO, PlacesMemory } from './port'
 import { uiPage } from './texts'
+import { PAGE_PLACE, type PlaceView } from './width'
 
 /** [SP_VIS_02_13] The visualization the pane shows: `selected` when it is in `order`, else the newest (paneState skips one whose record does not read). */
 export function shownOf(gallery: GalleryIndex): string | null {
@@ -74,7 +75,7 @@ function pageLine(mem: PlacesMemory, dir: string | null): PaneState['page'] {
  * [SP_VIS_02_13] The pane of the current session: the gallery's items (labels read once per id), the shown
  * visualization as a card (memory, else its file), the page line. `ctx`: the caller's operation (rule CONC-01).
  */
-export async function paneState(io: PlacesIO, mem: PlacesMemory, ctx: ToolContext = io.context()): Promise<PaneState> {
+export async function paneState(io: PlacesIO, mem: PlacesMemory, ctx: ToolContext = io.context(), place: PlaceView = PAGE_PLACE): Promise<PaneState> {
   const folder = await ctx.folder()
   const page = pageLine(mem, 'dir' in folder ? folder.dir : null)
   const empty: PaneState = { items: [], shown: null, oldest: true, newest: true, card: null, page }
@@ -106,7 +107,8 @@ export async function paneState(io: PlacesIO, mem: PlacesMemory, ctx: ToolContex
     shown,
     oldest: at <= 0,
     newest: at === gallery.order.length - 1,
-    card: entry ? recordState(entry, false, control => !mem.pending.has(pendingKey(shown, control)), io.debug) : null,
+    // [SP_VIS_02_22] [SP_VIS_02_23] The pane's picture at the width of its body, or a native table; the page's at DRAW_WIDTH.
+    card: entry ? recordState(entry, false, control => !mem.pending.has(pendingKey(shown, control)), io.debug, place) : null,
     page,
   }
 }

@@ -139,7 +139,10 @@ function onPaneBody(kit: CardKit, state: CardState, on: CardHandlers, key: (role
   return body.filter((el): el is RenderElement => el !== null)
 }
 
-/** [SP_VIS_02_11] [SP_VIS_02_12] The picture slot or the view, with the note line under the picture. */
+/**
+ * [SP_VIS_02_11] [SP_VIS_02_12] The picture slot or the view, with the note line under the picture. [SP_VIS_02_23] A native
+ * table is the host's Markdown in place of the picture: no scroll `Box`, no UI_TOO_LARGE.
+ */
 function viewBody(kit: CardKit, state: CardState, key: (role: string) => string): RenderElement | null {
   const { Box, Text, Markdown, Code, Svg } = kit
   const picture = state.picture
@@ -148,7 +151,8 @@ function viewBody(kit: CardKit, state: CardState, key: (role: string) => string)
   }
   if (!picture) return null
   if (state.view === 'data') return <Markdown key={key('data')} text={alternative(picture.tree)} />
-  const slot = pictureSlot(Svg !== undefined, picture.drawing, () => textAlternative(picture.tree, picture.alt))
+  if (state.native !== null) return <Markdown key={key('picture')} text={state.native} />
+  const slot = pictureSlot(Svg !== undefined, picture.drawing, () => textAlternative(picture.tree, picture.alt), picture.width)
   if (!slot) return null
   if (slot.kind === 'svg' && Svg) {
     const svg = <Svg source={slot.source} alt={slot.alt} width={slot.width} />

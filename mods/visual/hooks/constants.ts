@@ -48,8 +48,34 @@ export const MAX_REPORTED = 20
 
 /** `source` limit of the host's `Svg` element (types 2.1.331). */
 export const SVG_HOST_LIMIT = 131_072
-/** Drawing width in SVG units (card, pane, export). */
+/**
+ * Drawing width in SVG units: the agent's result, the record, the export, `save`, the page; a card and the pane with no
+ * measured width ([SP_VIS_01_15]).
+ */
 export const DRAW_WIDTH = 720
+/**
+ * [SP_VIS_01_11] Units of a drawing per cell the host measures a place in: below the measured ≈ 10.3 (VS Code 2.1.337, a
+ * drawing unit is a screen pixel there; [SP_VIS_DEC_19]), so a picture is not wider than its place.
+ */
+export const PLACE_CELL_PX = 10
+/** [SP_VIS_01_11] Units a card's picture is narrower than the band above the prompt: the tool row's indent and the card's frame (measured ≈ 77 less 3 % of the band). */
+export const CARD_MARGIN_PX = 72
+/** [SP_VIS_01_11] Units the pane's picture is narrower than its body: the body's padding (measured ≈ 38 less 3 % of the body). */
+export const PANE_MARGIN_PX = 24
+/**
+ * [SP_VIS_01_11] Cells from which the band above the prompt has stopped growing (VS Code 2.1.337: 69 at any window from
+ * ≈ 800 px): the conversation may be wider than the band, so a card takes at least DRAW_WIDTH there ([SP_VIS_DEC_19]).
+ */
+export const BAND_FULL_COLS = 69
+/** [SP_VIS_01_11] The step a place width is rounded down to: a change within a step redraws nothing. */
+export const WIDTH_STEP = 40
+/** [SP_VIS_01_11] The bounds of a place width in SVG units. */
+export const WIDTH_MIN = 400
+export const WIDTH_MAX = 1_600
+/** [SP_VIS_01_11] The pause after the last change of the width above the prompt before the cards are asked to redraw. */
+export const WIDTH_SETTLE_MS = 500
+/** [SP_VIS_01_11] Drawings at a place width a card keeps besides the call's ((theme, representation, W) keys). */
+export const WIDTH_MEMORY = 4
 /** Smallest gap between card redraws while a description streams in. */
 export const REDRAW_MIN_MS = 300
 /** Shared time of all external converters of one call ([SP_VIS_DEC_05]). */
@@ -87,7 +113,7 @@ export const SVG_ALT_CHARS = 200
 export const HINT_NAMES = 5
 /** Error lines in a card of stage `failed`. */
 export const CARD_ERROR_LINES = 5
-/** Pixels per cell the mod turns the width of a drawing wider than DRAW_WIDTH into cells of a `Box` with ([SP_VIS_DEC_13]); below the measured ≈ 7.2 (plugin-hooks 106), so the frame is never narrower than the drawing. */
+/** Pixels per cell the mod turns the width of a drawing wider than the width W it was drawn at into cells of a `Box` with ([SP_VIS_DEC_13]); below the measured ≈ 7.2 (plugin-hooks 106), so the frame is never narrower than the drawing. */
 export const CELL_PX = 6
 /** Width in cells (`ch` in VS Code) of the `Box` around the list of representations under the button row (§02_12 п. 3): its label and VS Code's field of 16ch basis on one line. */
 export const REPS_CELLS = 25

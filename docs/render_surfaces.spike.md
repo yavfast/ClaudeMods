@@ -9,7 +9,7 @@
 > **Mode:** single
 >
 > **Target concept:** [C_VIS](./visual.concept.md) (створено за висновками спайка)
-> **Serves:** створення C_VIS; [C_VIS_DEC_11](./visual.concept.md#C_VIS_DEC_11) (Entry 5)
+> **Serves:** створення C_VIS; [C_VIS_DEC_11](./visual.places.concept.md#C_VIS_DEC_11) (Entry 5)
 > **Question(s):**
 > 1. Чи підключає розширення VS Code 2.1.331 поверхню `vscode` для модів: чи непорожній `$.session.surfaces()` і чи доходять до мода події `ui.render` з `e.surface = 'vscode'`?
 > 2. Що з намальованого модом VS Code справді показує: `Svg` і `Markdown` з таблицею в компонентах `ToolUse` (під викликом інструмента), `AssistantMessage` (блок відповіді), `CommandOutput` (вивід команди), `Pane` (панель), `AbovePrompt` (смуга над полем вводу)?

@@ -11,7 +11,7 @@
 **Implements:** [SP_VIS_02_17](./visual.places.sp.md#SP_VIS_02_17) (`page` без панелі, відповідь у два рядки, рядок відповіді з адресою)
 **Verify:** [SP_VIS_05_01](./visual.expectations.sp.md#SP_VIS_05_01) рядки «`/visual`» і «Рядок відповіді `/visual`»
 
-Мета фази ([C_VIS_DEC_17](./visual.concept.md#C_VIS_DEC_17); fix розробника 2026-12-01, задача `task_20261201_182934_visual-page-link`): адресу сторінки з відповіді `/visual page` людина відкриває й копіює одним натисканням просто в розмові; команда панелі не відкриває.
+Мета фази ([C_VIS_DEC_17](./visual.places.concept.md#C_VIS_DEC_17); fix розробника 2026-12-01, задача `task_20261201_182934_visual-page-link`): адресу сторінки з відповіді `/visual page` людина відкриває й копіює одним натисканням просто в розмові; команда панелі не відкриває.
 
 What to do:
 - `hooks/places/texts.ts`: `cmdPage` — `page running` і адреса наступним рядком; UI_COPY (`Copy`, `Copied`, `Copy failed`).

@@ -30,8 +30,8 @@ OntoLive — переглядач онтологій OWL у вкладці бр�
 | Концепт джерела | Що вже є в цілі |
 |-----------------|-----------------|
 | 2.1 перемальовування на кожен крок / токен | Картка `show` малюється, поки вхід ще пишеться: потоковий розбір префікса й неявне закриття хвоста ([SP_VIS_02_06](../visual.notation.sp.md#SP_VIS_02_06)) |
-| 2.3 текст як межа між даними й малюнком | Агент пише короткий опис, мод розкладає й малює сам ([C_VIS_DEC_01](../visual.concept.md#C_VIS_DEC_01)) |
-| 2.2 не малювати весь граф | Бюджет складності й поділ на огляд і деталь ([C_VIS_DEC_12](../visual.concept.md#C_VIS_DEC_12)); для карти — подання `tree` (типове), `tiles`, `graph` ([C_SESS_DEC_21](../session_view.page.concept.md#C_SESS_DEC_21)), `scope: stage` і бюджет закріпленого `graph` з порадою секції поточного етапу ([SP_SESS_02_12](../session_view.page.sp.md#SP_SESS_02_12)) |
+| 2.3 текст як межа між даними й малюнком | Агент пише короткий опис, мод розкладає й малює сам ([C_VIS_DEC_01](../visual.core.concept.md#C_VIS_DEC_01)) |
+| 2.2 не малювати весь граф | Бюджет складності й поділ на огляд і деталь ([C_VIS_DEC_12](../visual.core.concept.md#C_VIS_DEC_12)); для карти — подання `tree` (типове), `tiles`, `graph` ([C_SESS_DEC_21](../session_view.page.concept.md#C_SESS_DEC_21)), `scope: stage` і бюджет закріпленого `graph` з порадою секції поточного етапу ([SP_SESS_02_12](../session_view.page.sp.md#SP_SESS_02_12)) |
 | 2.4 залишковий текстовий канал | Текстова альтернатива й вид «дані» кожного малюнка; для mermaid-імпорту — «попередження зі звітом, без мовчазного відкидання» в M3 diagram-design |
 | 2.8 запобіжники (частково) | Перевірка опису: `implicit-node`, `duplicate-name`, `over-budget` у результаті `show` ([SP_VIS_02_05](../visual.notation.sp.md#SP_VIS_02_05)); операція `map` відмовляє на `UNKNOWN_OBJECT` і `DUPLICATE_ID` ([SP_SESS_02_10](../session_view.page.sp.md#SP_SESS_02_10), `mods/visual/hooks/session/map.ts`) |
 | 2.11 тема змінними CSS | Темна палітра — `<style>` з `@media (prefers-color-scheme: dark)` у самому SVG ([SP_VIS_01_08](../visual.draw.sp.md#SP_VIS_01_08)); інший механізм, та сама мета — без повторного малювання |

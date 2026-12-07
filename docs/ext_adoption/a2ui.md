@@ -4,7 +4,7 @@
 > **Джерело:** [../../ext_repos/a2ui/](../../ext_repos/a2ui/) — `https://github.com/a2ui-project/a2ui`, коміт `36725ee` (2026-11-26), протокол v1.0
 > **Аналіз джерела:** [a2ui.concept.md](./a2ui.concept.md) (§ посилаються на його розділ «Концепти»)
 > **Дата:** 2026-11-29
-> **Ціль:** ClaudeMods (`/home/yavfast/Projects/ClaudeMods`) — представлення сесії [C_SESS](../session_view.concept.md) (draft; макет сторінки, який агент пише нотацією C_VIS з іменованими джерелами даних стану, [DEC_13](../session_view.page.concept.md#C_SESS_DEC_13)) і мод показу [C_VIS](../visual.concept.md) (нотація — підмножина OpenUI Lang, [C_VIS_DEC_07](../visual.concept.md#C_VIS_DEC_07); план PL_VIS виконано). Прогін відповідає й на пункт беклогу PL_VIS «Дослідження A2UI 1.0» (`TD_20261127_102133_a2ui-research`), тригер якого — «фазу 12 виконано» — настав
+> **Ціль:** ClaudeMods (`/home/yavfast/Projects/ClaudeMods`) — представлення сесії [C_SESS](../session_view.concept.md) (draft; макет сторінки, який агент пише нотацією C_VIS з іменованими джерелами даних стану, [DEC_13](../session_view.page.concept.md#C_SESS_DEC_13)) і мод показу [C_VIS](../visual.concept.md) (нотація — підмножина OpenUI Lang, [C_VIS_DEC_07](../visual.core.concept.md#C_VIS_DEC_07); план PL_VIS виконано). Прогін відповідає й на пункт беклогу PL_VIS «Дослідження A2UI 1.0» (`TD_20261127_102133_a2ui-research`), тригер якого — «фазу 12 виконано» — настав
 > **Цитовані документи цілі:** [C_SESS](../session_view.concept.md) (3.3, 3.6, 3.9, DEC_13, DEC_14, DEC_16), [C_VIS](../visual.concept.md) (DEC_07), [visual.plan.md](../visual.plan.md#PL_VIS_BACKLOG) (беклог), спайк [render_surfaces](../render_surfaces.spike.md) (альтернатива 12, Entry 4), [openui.md](./openui.md) (H1–H3, M1, M4), [реєстр todos](../../.dev_flow/todos/_index.md) (TD_20261125_140833), [plannotator.md](./plannotator.md), [loopforge.md](./loopforge.md)
 
 ## Contents
@@ -29,7 +29,7 @@ A2UI — протокол, у якому агент описує інтерфе�
 
 | Концепт джерела | Що вже є в цілі |
 |-----------------|-----------------|
-| §2.12 Express — позиційний DSL `змінна = Component(…)` із входом `root` | Нотація C_VIS — підмножина OpenUI Lang 1.0 тієї самої форми ([C_VIS_DEC_07](../visual.concept.md#C_VIS_DEC_07); [openui.md](./openui.md) H1). Два незалежні джерела прийшли до однієї форми; заявлена економія Express — −55…70 % вихідних токенів проти wire-JSON (твердження пропозиції express) |
+| §2.12 Express — позиційний DSL `змінна = Component(…)` із входом `root` | Нотація C_VIS — підмножина OpenUI Lang 1.0 тієї самої форми ([C_VIS_DEC_07](../visual.core.concept.md#C_VIS_DEC_07); [openui.md](./openui.md) H1). Два незалежні джерела прийшли до однієї форми; заявлена економія Express — −55…70 % вихідних токенів проти wire-JSON (твердження пропозиції express) |
 | §2.6, §2.13 каталог — одне джерело для промпту, перевірки й рендерера; навичка генерується з каталогу | Словник компонентів C_VIS (`hooks/notation/vocab.ts`) — джерело опису інструмента й перевірки; [C_SESS_DEC_14](../session_view.page.concept.md#C_SESS_DEC_14): опис можливостей («Довідка») будується зі словника, рекомендації — у навичці мода |
 | §2.11 помилки — у стандартній формі назад моделі | [openui.md](./openui.md) H2 (взято в C_VIS): помилка прибирає найменшу частину, список — у результаті інструмента; [C_SESS 3.3](../session_view.page.concept.md#C_SESS_03_03): операція «Макет» повертає помилки за секціями |
 | §2.2 плоский список з посиланнями й `root`, буферизація до `root` | Підняття імен і вхід `root` нотації C_VIS ([openui.md](./openui.md) H1, H3) |

@@ -212,6 +212,8 @@ freshness:
 | 145 | `tool.describe` раз на інструмент за процес (коли вперше описано моделі): `isDeferred`, `provider` `mcp:<сервер>`, `mcpServer` без назви; engine state `servers`/`plugins` на `session.start` (`pending`), `scope` `claudeai` | [plugin-hooks-lists.md#p145](plugin-hooks-lists.md#p145) |
 | 146 | `$.command.register` з іменем власної навички плагіна — виняток «refused: it is the plugin's /<plugin>:<name>», без `try` обриває весь `session.start`; рядок `$.ui.log` у терміналі — `∷ <плагін>: <text>` | [plugin-hooks-lists.md#p146](plugin-hooks-lists.md#p146) |
 | 147 | Переліки сесії залежать від поверхні: термінал (більше інструментів, вбудованих команд, серверів `ide`/`claude-artifacts`, плагінів термінала) ≠ stream-json; вбудований хост VS Code — своєї версії | [plugin-hooks-lists.md#p147](plugin-hooks-lists.md#p147) |
+| 148 | `ui.render` несе `e.viewport` (`columns` у клітинках шрифту коду, `rows`, `isFullscreen`); VS Code 2.1.337 дає `ToolUse` ширину смуги над полем вводу (≤ ≈ 850 CSS px), не місця картки, і при зміні ширини хук картки сам не викликає; `AbovePrompt` викликається відразу, `$.ui.invalidate('ui.render')` з нього перепитує всі картки (наживо) | [plugin-hooks-ui.md#p148](plugin-hooks-ui.md#p148) |
+| 149 | VS Code 2.1.337: таблиця `Markdown` у картці й на панелі — на ширину місця (у картці — на всю ширину розмови, ширше за `e.viewport`), перенос клітинок по словах, стовпці під вміст; 9 стовпців у ≈ 465 px без прокрутки; `Svg`-таблиця 720 рве слова | [plugin-hooks-ui.md#p149](plugin-hooks-ui.md#p149) |
 
 ## References
 
