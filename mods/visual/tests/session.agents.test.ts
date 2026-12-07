@@ -11,7 +11,7 @@ import { VIEW_DATA, type FieldType } from '../hooks/session/catalog'
 import { AGENT_ID_MAX, AGENT_NAME_MAX, AGENT_NOTES_SHOWN, GOAL_LINES, NOW_LINES } from '../hooks/session/constants'
 import { sessionEventOf, setAgentOpen } from '../hooks/session/events'
 import { renderSection, type SessionDraw } from '../hooks/session/expand'
-import { opPlan, opStage, type OpOutcome } from '../hooks/session/keeper'
+import { opNote, opPlan, opStage, type OpOutcome } from '../hooks/session/keeper'
 import { LABELS } from '../hooks/session/labels'
 import { checkLayout, DEFAULT_LAYOUT } from '../hooks/session/layout'
 import { MAIN, onReport, onRequest, onSpawn, onTool, onToolEnd, onTurnStart, onWindow, type TurnMemory } from '../hooks/session/measure'
@@ -114,6 +114,14 @@ test('view data: the subagent\'s plan, name and notes, the actions and the trail
   onTool(s, MAIN, 'Read', { tool_use_id: 'u2', file_path: '/x/a.ts' }, 2_950)
   expect(sessionDraw(s, null, 'presentation', 'uk', 3_000).data.activity.line).toBe('головний працює · субагентів працює: 1')
   expect(sessionDraw(s, null, 'working', 'uk', 3_000).data.activity.line).toBe('головний: Read: a.ts · субагентів працює: 1')
+  // [SP_SESS_02_03] A described action stays after its call; a keeper's note written after it takes its place.
+  onToolEnd(s, MAIN, 'Read', { tool_use_id: 'u2' }, {}, 2_960)
+  onTool(s, MAIN, 'Bash', { tool_use_id: 'u3', description: 'Build the page' }, 2_970)
+  onToolEnd(s, MAIN, 'Bash', { tool_use_id: 'u3' }, {}, 2_980)
+  expect(sessionDraw(s, null, 'presentation', 'uk', 3_000).data.activity.line).toBe('головний: Build the page · субагентів працює: 1')
+  ok(opNote({ text: 'The build passed' }, s, 2_990), s)
+  expect((['presentation', 'working'] as const).map(m => sessionDraw(s, null, m, 'uk', 3_000).data.activity.line))
+    .toEqual(['головний: The build passed · субагентів працює: 1', 'головний: The build passed · субагентів працює: 1'])
   // No window: no share, and the header's pair has no percent; an unknown context: none at all.
   s.measure.context = { tokens: 10, window: null, at: 1 }
   const pairs = texts(draw('TaskHeader()', sessionDraw(s, null, 'working', 'uk', 3_000), 900)).map(l => l.text)
@@ -201,6 +209,30 @@ test('the page: the header of four parts, the «now» line per agent, the tree w
   expect(texts(draw('NoteFeed()', working)).map(l => l.text).includes('Explore')).toBe(true)
   // The default layout: the tree without its action lines (the «now» line carries them).
   expect(DEFAULT_LAYOUT.includes('AgentTree(6, false)')).toBe(true)
+})
+
+test('the last action stays between calls, no action yet — the dots alone; a subagent\'s task in two lines in the tree and the stage block [SP_SESS_05_05] [SP_SESS_DEC_39]', () => {
+  const s = scene()
+  // The calls end: each running agent keeps its last action with the dots.
+  onToolEnd(s, MAIN, 'Bash', { tool_use_id: 'u1' }, {}, 2_900)
+  onToolEnd(s, SUB, 'Read', { tool_use_id: 's1' }, {}, 2_900)
+  const now = draw('NowLine()', sessionDraw(s, null, 'working', 'uk', 3_000, THEME, BUSY))
+  expect([texts(now).map(l => l.text).slice(0, 4), dotsIn(now)]).toEqual([['головний:', 'Run the tests', 'Explore:', 'Read: lexer.ts'], 2])
+  // A subagent with no call yet: its name and the dots, no word of its state.
+  const task = 'Plan the migration of every layout of the project to the new grammar and check each one'
+  onSpawn(s, 'b1', { subagentType: 'Plan', description: task }, 2_950)
+  const view = sessionDraw(s, null, 'working', 'uk', 3_000, THEME, BUSY)
+  const fresh = draw('NowLine()', view)
+  const freshWords = texts(fresh).map(l => l.text)
+  expect([freshWords[4], freshWords.includes(LABELS.uk.agent.running), dotsIn(fresh)]).toEqual(['Plan:', false, 3])
+  // The tree: the subagent's name in two lines, its state on the first, the rows under it pushed down.
+  const tree = texts(draw('AgentTree()', view, 300))
+  const k = tree.findIndex(l => l.text.startsWith('Explore:'))
+  expect([tree[k + 1]!.y > tree[k]!.y, tree[k + 2]!.text, tree.find(l => l.text === 'Read: lexer.ts')!.y > tree[k + 1]!.y]).toEqual([true, LABELS.uk.agent.running, true])
+  // The stage block: the subagent's item in two lines, the next line under them.
+  const list = texts(draw('StageList()', view, 400))
+  const i = list.findIndex(l => l.text.length > 10 && task.startsWith(l.text))
+  expect([i >= 0, list[i + 1]!.y > list[i]!.y, task.includes(list[i + 1]!.text.replace(/…$/, ''))]).toEqual([true, true, true])
 })
 
 test('sess.agentopen: its form, and the unfolded agents kept to the measured subagents [SP_SESS_05_05] [SP_SESS_02_32]', () => {

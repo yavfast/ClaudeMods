@@ -31,12 +31,22 @@ function lastSegment(path: string): string {
 export function actionText(tool: string, input: Record<string, unknown>): { text: string; from: 'call' | 'mod' } {
   const description = field(input, 'description')
   if (description !== '') return { text: clipText(description, ACTION_MAX), from: 'call' }
-  const name = tool.startsWith('mcp__') ? tool.slice(tool.lastIndexOf('__') + 2) : tool
+  const name = labelName(tool)
   let arg = ''
   const pathField = PATH_FIELD[tool]
   if (pathField !== undefined) arg = lastSegment(field(input, pathField))
   else if (PATTERN_TOOLS.has(tool)) arg = clipText(field(input, 'pattern'), ACTION_ARG_MAX)
   return { text: clipText(arg !== '' ? `${name}: ${arg}` : name, ACTION_MAX), from: 'mod' }
+}
+
+/** The tool's name in the mod's label: an MCP tool's part after its last `__`. */
+function labelName(tool: string): string {
+  return tool.startsWith('mcp__') ? tool.slice(tool.lastIndexOf('__') + 2) : tool
+}
+
+/** [SP_SESS_DEC_39] The mod's label with the tool's name alone says nothing the dots do not. */
+function isBareLabel(a: ActionMark): boolean {
+  return a.from === 'mod' && a.text === clipText(labelName(a.tool), ACTION_MAX)
 }
 
 /** [SP_SESS_02_30] «on call»: a call's note, in the attempt the measurement gives the call; the oldest go past ACTIONS_KEPT. */
@@ -80,12 +90,25 @@ export function closeActions(m: MeasureState, agent: AgentId | null, now: Time):
   return closed
 }
 
-/** [SP_SESS_02_30] The agent's current action: its newest open note while its node runs; none otherwise. */
+/**
+ * [SP_SESS_02_30] [SP_SESS_DEC_39] The agent's current action while its node runs, from its notes of the current turn
+ * (from the node's `turnAt`) but a bare label of the tool's name: an open note wins, the newest begun; with none open,
+ * the one that ended last (on a tie the newer) — between calls the agent thinks and writes, and the page keeps what it
+ * did last; none otherwise.
+ */
 export function currentAction(m: MeasureState, agent: AgentId): ActionMark | undefined {
-  if (m.agents.find(a => a.id === agent)?.status !== 'running') return undefined
-  let found: ActionMark | undefined
-  for (const a of m.actions ?? []) if (a.agent === agent && a.endedAt === null && (!found || a.at >= found.at)) found = a
-  return found
+  const node = m.agents.find(a => a.id === agent)
+  if (node?.status !== 'running') return undefined
+  const since = node.turnAt ?? -Infinity
+  let open: ActionMark | undefined
+  let ended: ActionMark | undefined
+  for (const a of m.actions ?? []) {
+    if (a.agent !== agent || a.at < since || isBareLabel(a)) continue
+    if (a.endedAt === null) {
+      if (!open || a.at >= open.at) open = a
+    } else if (!ended || a.endedAt > ended.endedAt! || (a.endedAt === ended.endedAt && a.at >= ended.at)) ended = a
+  }
+  return open ?? ended
 }
 
 /** [SP_SESS_02_30] The trail of the running stage's current attempt: its newest ACTION_TRAIL notes of any agent, in time order. */

@@ -30,6 +30,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261207_084515_last-action](task_20261207_084515_last-action.md) — `7e0887f0` — `done` 2026-12-07 — Сторінка «Сесія»: остання інформативна дія агента замість «running» у рядку «зараз» і дереві агентів, без дії — лише крапки; тема субагента у два рядки в дереві й пунктах етапу (SP_SESS_DEC_39)
 - [task_20261206_083232_env-skill](task_20261206_083232_env-skill.md) — `dcf48886` — `done` 2026-12-06 — Огляд середовища агента (C_ENV, SP_ENV, PL_ENV completed): навичка `context-editor:environment` з оглядом сесії й машини та порадами sonnet, актуалізація з новою версією хоста й `/refresh-environment`, вказівка у вступі сесії
 - [task_20261203_160950_new-task-stages](task_20261203_160950_new-task-stages.md) — `21643c58` — `done` 2026-12-03 — Сторінка «Сесія»: `plan` з `new: true` починає нове завдання без статусів, нотаток, метрик і фокусу етапів попереднього (C_SESS_DEC_27, SP_SESS_DEC_33); правило STRUCT-07
 - [task_20261203_152135_summary-limit](task_20261203_152135_summary-limit.md) — `e8e0a15f` — `done` 2026-12-03 — Ліміт тексту правки `context_edit`: порада 8000 у схемі, не відмова (SP_CTX_DEC_47); Fit брифу `/compact` хоста; правило STRUCT-06

@@ -583,15 +583,29 @@ const drawStageList: Drawer = (node, width, ctx) => {
       const rows = Math.ceil(items.length / cols)
       const pad = (ITEM_ROW - lineHeight(SMALL)) / 2
       const base = y
+      // [SP_SESS_DEC_39] In the short block a subagent's item takes up to two lines, another item one; a grid row
+      // is as high as its tallest item.
+      const shown = items.map(it => {
+        const room = Math.max(1, colW - 16 - (working && it.agent !== null ? 12 : 0))
+        if (whole) return { room, lines: wrap(it.text, room, SMALL), cut: false }
+        if (it.by === 'agent') return { room, ...clipped(it.text, room, SMALL, 2) }
+        const one = ellipsize(it.text, room, SMALL)
+        return { room, lines: [one], cut: one !== it.text }
+      })
+      const rowTop = [base]
+      for (let r = 0; r < rows; r++) {
+        let n = 1
+        for (let c = 0; c < cols; c++) n = Math.max(n, shown[c * rows + r]?.lines.length ?? 1)
+        rowTop.push(rowTop[r]! + ITEM_ROW + (n - 1) * lineHeight(SMALL))
+      }
       items.forEach((it, k) => {
         const ix = x + Math.floor(k / rows) * (colW + 16)
-        const iy = whole ? y : base + (k % rows) * ITEM_ROW
+        const iy = whole ? y : rowTop[k % rows]!
         const closed = it.status === 'closed'
         const fill = closed ? t.muted : t.text
         const dot = working && it.agent !== null
-        const room = Math.max(1, colW - 16 - (dot ? 12 : 0))
-        const lines = whole ? wrap(it.text, room, SMALL) : [ellipsize(it.text, room, SMALL)]
-        if (!whole && lines[0] !== it.text) cut = true
+        const { room, lines, cut: itemCut } = shown[k]!
+        if (itemCut) cut = true
         svg += textLines(ix, iy + pad, [closed ? '✓' : '○'], { size: SMALL, fill })
           + textLines(ix + 16, iy + pad, lines, { size: SMALL, fill })
         const last = lines.length - 1
@@ -616,7 +630,7 @@ const drawStageList: Drawer = (node, width, ctx) => {
         }
         if (whole) y += (lines.length + planLines) * lineHeight(SMALL) + 2 * pad
       })
-      if (!whole) y = base + rows * ITEM_ROW
+      if (!whole) y = rowTop[rows]!
       if (s.items.length > items.length) {
         cut = true
         text([l.more(s.items.length - items.length)], TINY, t.muted, 16)
@@ -742,7 +756,7 @@ export function nowAgents(v: SessionDraw): AgentView[] {
 
 /**
  * [SP_SESS_01_14] NowLine. In the working mode a line per running agent (at most NOW_LINES, then «N more»): its name
- * in its colour and its current action with the action dots, without one «working» with the dots; nobody running —
+ * in its colour and its current action with the action dots, without one the dots alone ([SP_SESS_DEC_39]); nobody running —
  * the activity line. In presentation the activity line. While agents work, the age of the last note under it.
  */
 const drawNowLine: Drawer = (_node, width, ctx) => {
@@ -764,11 +778,11 @@ const drawNowLine: Drawer = (_node, width, ctx) => {
       const nameText = ellipsize(name, Math.max(1, width / 2 / BOLD), SIZE)
       svg += textLines(0, y, [nameText], { size: SIZE, fill: a.color, bold: true })
       const x = Math.min(nameW, width / 2) + 6
-      const text = a.action ?? v.labels.agent.running
+      // [SP_SESS_DEC_39] No action yet in this turn: the dots alone stand for «running».
       const room = Math.max(1, width - x - dotsWidth(SIZE) - 6)
-      const body = ellipsize(text, room, SIZE)
-      svg += textLines(x, y, [body], { size: SIZE, fill: t.text })
-      svg += actionDots(x + textWidth(body, SIZE) + 5, y + h / 2, SIZE, t.text).svg
+      const body = a.action === null ? '' : ellipsize(a.action, room, SIZE)
+      if (body !== '') svg += textLines(x, y, [body], { size: SIZE, fill: t.text })
+      svg += actionDots(body === '' ? x : x + textWidth(body, SIZE) + 5, y + h / 2, SIZE, t.text).svg
       y += h
     }
     if (shown.length < running.length) {
@@ -873,8 +887,10 @@ const drawAgentTree: Drawer = (node, width, ctx) => {
     const bold = a.status === 'running'
     const name = a.id === MAIN ? l.mainAgent : a.description !== '' ? `${a.type}: ${a.description}` : a.type
     const room = Math.max(1, (stateX - GAP - x - 14 - (foldable ? COL_TOGGLE : 0)) / (bold ? BOLD : 1))
+    // [SP_SESS_DEC_39] A subagent's task in up to two lines; the columns and the unfold sign stay on the first.
+    const nameLines = a.id === MAIN ? [ellipsize(name, room, SIZE)] : wrap(name, room, SIZE, 2)
     svg += el('circle', { cx: x + 5, cy: y + ROW / 2, r: 4, fill: a.color })
-      + textLines(x + 14, top(y, SIZE, ROW), [ellipsize(name, room, SIZE)], { size: SIZE, fill: t.text, bold })
+      + textLines(x + 14, top(y, SIZE, ROW), nameLines, { size: SIZE, fill: t.text, bold })
     cells(a).forEach((c, i) => {
       if (i > 0) {
         svg += textLines(edges[i]!, top(y, SMALL, ROW), [c], { size: SMALL, fill: t.muted, anchor: 'end' })
@@ -883,7 +899,7 @@ const drawAgentTree: Drawer = (node, width, ctx) => {
       svg += textLines(stateX, top(y, SMALL, ROW), [c], { size: SMALL, fill: toneColor(t, a.tone) })
       if (a.status === 'running') svg += actionDots(stateX + textWidth(c, SMALL) + 4, y + ROW / 2, SMALL, toneColor(t, a.tone)).svg
     })
-    y += ROW
+    y += ROW + (nameLines.length - 1) * lineHeight(SIZE)
     const sx = x + 14
     const sw = Math.max(1, width - sx)
     // The current action of a running node.

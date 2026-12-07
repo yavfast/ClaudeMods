@@ -437,7 +437,7 @@ export function onTurnEnd(s: SessionState, mem: TurnMemory, agent: AgentId, turn
   } else {
     delete mem.agentTurns[agent]
   }
-  // [SP_SESS_02_30] A call the host cut off with the turn is no current action any more.
+  // [SP_SESS_02_30] A call the host cut off with the turn stands in the stage's trail as ended, not as running.
   closeActions(s.measure, agent, now)
   const { node, changed } = anyNode(s, agent, now)
   node.time += ms

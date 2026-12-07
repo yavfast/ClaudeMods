@@ -536,10 +536,11 @@ function activityLine(s: SessionState, mode: Mode, labels: Labels, waiting: bool
   const main = s.measure.agents.find(a => a.id === MAIN)
   if (main?.status === 'running') {
     // [SP_SESS_02_30] The main agent's current action; in presentation only one the agent described ([C_SESS_DEC_29]).
+    // [SP_SESS_02_03] A note of the running stage written after it takes its place: the newer of the two stands.
     const action = currentAction(s.measure, MAIN)
     const stage = runningStageOf(s.view.plan)
     const note = stage ? [...s.view.notes].reverse().find(n => n.stageId === stage.id && n.by !== 'agent') : undefined
-    if (action && (mode === 'working' || action.from === 'call')) parts.push(`${labels.line.main}: ${action.text}`)
+    if (action && (mode === 'working' || action.from === 'call') && (!note || action.at >= note.at)) parts.push(`${labels.line.main}: ${action.text}`)
     else parts.push(note ? `${labels.line.main}: ${noteText(note, mode)}` : labels.line.mainWorks)
   }
   const subs = s.measure.agents.filter(a => a.id !== MAIN && a.status === 'running').length

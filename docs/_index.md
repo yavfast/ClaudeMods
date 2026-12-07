@@ -121,7 +121,7 @@
 | `C_SESS_03_05`–`03_07`, `C_SESS_DEC_03`, `04`, `06`, `09`, `18` | [session_view.interaction.concept.md](session_view.interaction.concept.md) |
 | `SP_SESS`, `SP_SESS_01`, `SP_SESS_01_01`–`01_05`, `SP_SESS_02`, `SP_SESS_03`, `SP_SESS_03_01`–`03_02`, `SP_SESS_05`, `SP_SESS_05_02`–`05_04`, `SP_SESS_06`, `SP_SESS_06_01`, `SP_SESS_07`, `SP_SESS_DEC_01`–`03` | [session_view.sp.md](session_view.sp.md) |
 | `SP_SESS_01_06`–`01_09`, `SP_SESS_02_01`–`02_06`, `SP_SESS_02_29`–`02_30`, `SP_SESS_03_03`, `SP_SESS_04_01`–`04_02`, `SP_SESS_04_06`, `SP_SESS_05_01`, `SP_SESS_DEC_04`–`07`, `SP_SESS_DEC_19`, `SP_SESS_DEC_33`–`36` | [session_view.core.sp.md](session_view.core.sp.md) |
-| `SP_SESS_01_10`–`01_16`, `SP_SESS_02_07`–`02_16`, `SP_SESS_02_24`–`02_26`, `SP_SESS_02_31`–`02_32`, `SP_SESS_03_04`, `SP_SESS_04_03`, `SP_SESS_05_05`, `SP_SESS_DEC_08`–`12`, `SP_SESS_DEC_16`–`18`, `SP_SESS_DEC_20`–`32`, `SP_SESS_DEC_37`–`38` | [session_view.page.sp.md](session_view.page.sp.md) |
+| `SP_SESS_01_10`–`01_16`, `SP_SESS_02_07`–`02_16`, `SP_SESS_02_24`–`02_26`, `SP_SESS_02_31`–`02_32`, `SP_SESS_03_04`, `SP_SESS_04_03`, `SP_SESS_05_05`, `SP_SESS_DEC_08`–`12`, `SP_SESS_DEC_16`–`18`, `SP_SESS_DEC_20`–`32`, `SP_SESS_DEC_37`–`39` | [session_view.page.sp.md](session_view.page.sp.md) |
 | `SP_SESS_01_17`–`01_19`, `SP_SESS_02_17`–`02_23`, `SP_SESS_03_05`, `SP_SESS_04_04`–`04_05`, `SP_SESS_05_06`, `SP_SESS_DEC_13`–`15` | [session_view.interaction.sp.md](session_view.interaction.sp.md) |
 | `PL_SESS`, `PL_SESS_BACKLOG`, `PL_SESS_DEC`, `PL_SESS_DEC_01` | [session_view.plan.md](session_view.plan.md) |
 | `C_MAIL`, `C_MAIL_01`–`C_MAIL_04`, `C_MAIL_DEC_01`–`09` | [agent_mail.concept.md](agent_mail.concept.md) |

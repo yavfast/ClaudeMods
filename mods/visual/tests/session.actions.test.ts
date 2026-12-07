@@ -41,19 +41,31 @@ test('action notes: the attempt of the call, the end by its id or its tool, fail
   onTool(s, MAIN, 'Read', { tool_use_id: 'u2', file_path: '/p/a.ts' }, 2_200)
   onTool(s, MAIN, SESSION_TOOL_NAME, { tool_use_id: 'u3', op: 'note' }, 2_250)
   expect(s.measure.actions!.map(a => [a.id, a.text, a.from, a.stageId, a.attempt])).toEqual([['u1', 'Run the tests', 'call', 'b', 1], ['u2', 'Read: a.ts', 'mod', 'b', 1]])
-  // Parallel calls: the current action is the one that began last.
+  // Parallel calls: an open note wins, the newest begun; with none open, the one that ended last stays until the next
+  // call ([SP_SESS_DEC_39]).
   expect(currentAction(s.measure, MAIN)?.id).toBe('u2')
   onToolEnd(s, MAIN, 'Read', { tool_use_id: 'u2' }, { result: 'x' }, 2_300)
   expect(currentAction(s.measure, MAIN)?.id).toBe('u1')
   onToolEnd(s, MAIN, 'Bash', { tool_use_id: 'u1' }, { deny: 'no' }, 2_400)
   expect(s.measure.actions!.map(a => [a.endedAt, a.failed])).toEqual([[2_400, true], [2_300, false]])
-  expect(currentAction(s.measure, MAIN)).toBe(undefined)
+  expect(currentAction(s.measure, MAIN)?.id).toBe('u1')
   // Without an id the newest open note of the same tool ends; with nothing open, nothing changes.
   onTool(s, MAIN, 'Grep', { pattern: 'x' }, 2_500)
   onTool(s, MAIN, 'Grep', { pattern: 'y' }, 2_600)
   expect(onToolEnd(s, MAIN, 'Grep', {}, { isError: true }, 2_700)).toEqual({ view: false, measure: true })
   expect(s.measure.actions!.slice(-2).map(a => [a.text, a.endedAt, a.failed])).toEqual([['Grep: x', null, false], ['Grep: y', 2_700, true]])
   expect(onToolEnd(s, MAIN, 'Write', {}, {}, 2_800)).toEqual({ view: false, measure: false })
+  // A turn's end leaves no action; a new turn has none until its first call — the last turn's stay out.
+  onTurnEnd(s, mem, MAIN, 't1', 800, 2_850)
+  expect(currentAction(s.measure, MAIN)).toBe(undefined)
+  onTurnStart(s, mem, MAIN, 't2', 2_900)
+  expect(currentAction(s.measure, MAIN)).toBe(undefined)
+  onTool(s, MAIN, 'Read', { tool_use_id: 'u4', file_path: '/p/b.ts' }, 2_950)
+  expect(currentAction(s.measure, MAIN)?.text).toBe('Read: b.ts')
+  // A label of the tool's name alone is no current action: the last informative one stays ([SP_SESS_DEC_39]).
+  onTool(s, MAIN, 'TodoWrite', { tool_use_id: 'u5' }, 2_960)
+  onTool(s, MAIN, 'mcp__srv__tool', { tool_use_id: 'u6' }, 2_970)
+  expect(currentAction(s.measure, MAIN)?.text).toBe('Read: b.ts')
   // A subagent's note goes to its node's attempt, even after the task's stage moved on.
   onSpawn(s, SUB, { description: 'Review' }, 3_000)
   const done = opStage({ stage: 'b', action: 'done', then: 'c' }, s, 3_100)

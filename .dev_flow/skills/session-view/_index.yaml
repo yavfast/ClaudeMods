@@ -1,13 +1,13 @@
 domain: session-view
 description: Знання для дизайну представлення сесії (C_SESS) — хто веде прогрес, звідки метрики, відповідь на питання агента з іншої поверхні
-updated: 2026-11-25
+updated: 2026-12-07
 
 skills:
   - file: progress-view-evidence.md
     skill: ProgressViewEvidence
     topics: [progress-view, keeper, narrator, plan, notes, metrics, agent-tree, presentation, ask-user-question, remote-answer, prior-art, instrumentation]
     source: research
-    updated: 2026-11-25
+    updated: 2026-12-07
     written_against: 'аналоги, відкриті 2026-11-25; живі заміри — Claude Code 2.1.330 (-p) і 2.1.331 (VS Code)'
     state: current
     promotion: candidate

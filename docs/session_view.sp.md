@@ -369,6 +369,7 @@
 | [DEC_36](./session_view.core.sp.md#SP_SESS_DEC_36) | Звідки контекст головного агента | ядро |
 | [DEC_37](./session_view.page.sp.md#SP_SESS_DEC_37) | Поточна дія: у рядку «зараз» і в дереві агентів | сторінка |
 | [DEC_38](./session_view.page.sp.md#SP_SESS_DEC_38) | Чим рухаються крапки дії | сторінка |
+| [DEC_39](./session_view.page.sp.md#SP_SESS_DEC_39) | Остання дія замість слова стану; тема субагента у два рядки | сторінка |
 
 ## Changelog
 
@@ -397,3 +398,4 @@
 | 2026-12-03 | Нове завдання в тій самій сесії ([C_SESS_DEC_27](./session_view.core.concept.md#C_SESS_DEC_27)): покажчик — DEC_33 і зміни 02_01, 02_02, 05_01 у [ядрі](./session_view.core.sp.md) |
 | 2026-12-05 | Плани субагентів, нотатки дій, крапки дії, міра токенів, шапка ([C_SESS_DEC_28](./session_view.core.concept.md#C_SESS_DEC_28)–[DEC_31](./session_view.page.concept.md#C_SESS_DEC_31)): 01_04 — `tokenCount`, субагент і MCP-інструменти, `tool_use_id` і `description`, `$.session.usage().context`; 01_05 — `GOAL_LINES`, `ACTION_*`, `NOW_LINES`, `AGENT_*`, `DOTS_PERIOD_MS`; 03_01 — субагент пише лише свій план; 05_02 — нові токени, виклик субагента; 05_03 — L12, L13; 06_01 — відкат фази 17; покажчик — DEC_34–DEC_38, розділи 02_29, 02_30 у [ядрі](./session_view.core.sp.md), 02_31, 02_32 у [сторінці й макеті](./session_view.page.sp.md) |
 | 2026-12-05 | Живий прогін L12, L13 фази 17: `AGENT_PLAN_AFTER` 5 → 3; L12 — рядок доручення ([DEC_35](./session_view.core.sp.md#SP_SESS_DEC_35) C); константи `AGENT_NAME_MAX`, `AGENT_ID_MAX` (рецензія r1) |
+| 2026-12-07 | Остання дія агента замість слова стану, тема субагента у два рядки ([C_SESS_DEC_29](./session_view.core.concept.md#C_SESS_DEC_29), доповнення): 02_30 у [ядрі](./session_view.core.sp.md); NowLine, граматика дерева, пункти етапу в [сторінці й макеті](./session_view.page.sp.md); покажчик — DEC_39 |
