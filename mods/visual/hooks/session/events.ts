@@ -1,7 +1,7 @@
 // [SP_SESS_02_18] The page's events of the session view part (`sess.mode`, `sess.mapview`, `sess.stageopen`,
-// `sess.agentopen`, `sess.level`, `sess.request`), as the places hand them over (PlacesIO.session, bound in register.tsx): their form ([SP_VIS_01_13]: an unknown type, a
+// `sess.agentopen`, `sess.level`, `sess.request`, `sess.width`), as the places hand them over (PlacesIO.session, bound in register.tsx): their form ([SP_VIS_01_13]: an unknown type, a
 // field outside the table or a wrong value is skipped with a debug line) and their action on the session's chain.
-// The page changes only the mode, the map view, the unfolded stages and agents and the level, and makes requests ([SP_SESS_03_05]; session/requests.ts).
+// The page changes only the mode, the map view, the unfolded stages and agents, the level and its size, and makes requests ([SP_SESS_03_05]; session/requests.ts).
 
 import { firstLine } from '../store'
 import { AGENT_ID_MAX, CID_MAX, MAIN } from './constants'
@@ -11,7 +11,9 @@ import type { NarratorPort, SessionIO } from './port'
 import { acceptRequest, REQUEST_KINDS, type RequestEvent, setLevel } from './requests'
 import type { SessionMemory } from './state'
 import { isStageId } from './text'
-import { type AgentId, type Level, LEVELS as LEVEL_LIST, MAP_VIEWS, type MapViewKind, type Mode, MODES as MODE_LIST, type StageId } from './types'
+import {
+  type AgentId, isPageSize, type Level, LEVELS as LEVEL_LIST, MAP_VIEWS, type MapViewKind, type Mode, MODES as MODE_LIST, type PageSize, type StageId,
+} from './types'
 
 /** [SP_SESS_01_19] The values a page may set. */
 const MODES: ReadonlySet<string> = new Set<string>(MODE_LIST)
@@ -27,6 +29,7 @@ export type SessionEvent =
   | { kind: 'stageopen'; stage: StageId; open: boolean }
   | { kind: 'agentopen'; agent: AgentId; open: boolean }
   | { kind: 'level'; level: Level }
+  | { kind: 'width'; size: PageSize }
   | { kind: 'request'; event: RequestEvent }
   | { skip: string }
 
@@ -55,6 +58,11 @@ export function sessionEventOf(event: Record<string, unknown>): SessionEvent {
     case 'sess.level':
       if (fields.join(',') !== 'level' || !LEVELS.has(event.level as string)) return { skip: 'sess.level with a wrong field' }
       return { kind: 'level', level: event.level as Level }
+    case 'sess.width': {
+      // [SP_SESS_DEC_41] The page's size: the width of its rows (CSS px) and the px in 1 rem, kept to two decimals.
+      if (fields.join(',') !== 'rem,width' || !isPageSize(event.width, event.rem)) return { skip: 'sess.width with a wrong field' }
+      return { kind: 'width', size: { width: event.width as number, rem: Math.round((event.rem as number) * 100) / 100 } }
+    }
     case 'sess.request': {
       if (fields.some(f => !REQUEST_FIELDS.has(f))) return { skip: 'sess.request with a wrong field' }
       const cid = event.cid
@@ -96,6 +104,16 @@ function setMapView(view: MapViewKind): (s: SessionMemory['state']) => Changed {
   }
 }
 
+/** [SP_SESS_DEC_41] The change of the page's size: nothing when it already holds the same pair. */
+export function setPageSize(size: PageSize): (s: SessionMemory['state']) => Changed {
+  return s => {
+    const was = s.view.pageSize
+    if (was !== undefined && was.width === size.width && was.rem === size.rem) return { view: false, measure: false }
+    s.view.pageSize = { width: size.width, rem: size.rem }
+    return { view: true, measure: false }
+  }
+}
+
 /**
  * [SP_SESS_02_26] The change of the unfolded stages: nothing for a stage outside the current plan; else the list is the
  * unfolded stages still in the plan, in the plan's order, with this one or without it; nothing when it stays the same.
@@ -133,7 +151,8 @@ export function setAgentOpen(agent: AgentId, open: boolean): (s: SessionMemory['
  * [SP_SESS_02_18] [SP_SESS_02_23] An event of the page: `sess.mode` → `view.mode` and a snapshot; `sess.mapview` →
  * `view.mapView` and a snapshot ([SP_SESS_02_24]); `sess.stageopen` → `view.openStages` and a snapshot
  * ([SP_SESS_02_26]); `sess.agentopen` → `view.openAgents` and a snapshot ([SP_SESS_02_32]); `sess.level` →
- * `view.level`, a lower one rejecting the held requests it no longer allows; `sess.request` → the check of the
+ * `view.level`, a lower one rejecting the held requests it no longer allows; `sess.width` → `view.pageSize` and a
+ * snapshot ([SP_SESS_DEC_41]); `sess.request` → the check of the
  * request ([SP_SESS_02_19]). A change is a step of the session's chain (the folder taken at the event, rule CONC-01).
  * It resolves true when the event's change ran (a refused request ran too: it is in the log).
  */
@@ -156,6 +175,8 @@ export async function sessionEvent(io: SessionIO, mem: SessionMemory, event: Rec
       const level = taken.level
       return mem.react(io, s => setLevel(s, level))
     }
+    case 'width':
+      return mem.react(io, setPageSize(taken.size))
     case 'request':
       return acceptRequest(io, mem, taken.event)
   }

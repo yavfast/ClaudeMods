@@ -10,11 +10,13 @@ import type { TreeNode } from '../notation/validate'
 import { PAGE_PARTS } from '../notation/vocab'
 import type { BudgetEntry } from './budget'
 import { mapKind } from '../draw/session'
-import { NARROW_FIT, NARROW_SHARES, PAGE_WIDTH, PRESENTATION_WIDTH, STAGE_BAND_MAX, STAGE_LIST_MAX } from './constants'
+import {
+  GRID_MAX, GRID_MIN, GRID_STEP, NARROW_FIT, NARROW_SHARES, PAGE_WIDTH, PRESENTATION_WIDTH, REM_UNITS, STAGE_BAND_MAX, STAGE_LIST_MAX,
+} from './constants'
 import { renderSection, sectionWidths, type SessionDraw } from './expand'
 import type { Labels } from './labels'
 import { type ActiveLayout, type LayoutSection, pagePartsOf, scriptsOf, sectionBroken } from './layout'
-import type { Mode, SessionState, Time } from './types'
+import type { Mode, PageSize, SessionState, Time } from './types'
 import type { ViewData } from './viewdata'
 
 /** [SP_SESS_01_10] A page control a section holds, drawn by the page itself (SP_SESS_DEC_08). */
@@ -28,7 +30,7 @@ export type SnapSection = {
   weight: number
   /** [SP_SESS_DEC_40] The row's column the section stands in, from 0; the sections of one column follow each other, top to bottom. */
   column: number
-  /** [SP_SESS_DEC_40] `Section.height`: the body's fixed height in px, its content scrolls; null: as tall as its content. */
+  /** [SP_SESS_DEC_40] `Section.height`: the body's fixed height in grid units (shown at the page's scale, SP_SESS_DEC_41), its content scrolls; null: as tall as its content. */
   height: number | null
   kind: 'svg' | 'control' | 'script' | 'error'
   svg: string | null
@@ -50,6 +52,8 @@ export type SessionSnapshot = {
   lang: ActiveLayout['page']['lang']
   /** The width of the page grid of the mode, in the units the sections are drawn in. */
   width: number
+  /** [SP_SESS_DEC_41] The grid units of the mode the page shows in 1 rem: its scale for the base widths and the heights. */
+  remUnits: number
   /** [SP_SESS_DEC_24] NARROW_FIT: the smallest scale the page shows a drawing at while the section has a narrower one. */
   narrowFit: number
   accent: string
@@ -68,22 +72,34 @@ const CONTROL: Readonly<Record<string, SnapControl>> = { Offers: 'offers', Reque
 /** [SP_SESS_02_12] What one drawing of the page gave: its rows and each drawn section's budget entries. */
 export type DrawnPage = { rows: SessionSnapshot['rows']; budget: Map<string, BudgetEntry[]> }
 
-/** [SP_SESS_02_12] The width of the page grid in `mode`: presentation draws narrower sections the page stretches. */
-export function gridWidth(mode: Mode): number {
-  return mode === 'presentation' ? PRESENTATION_WIDTH : PAGE_WIDTH
+/**
+ * [SP_SESS_02_12] [SP_SESS_DEC_41] The width of the page grid in `mode`. From the page's size: the working width on which
+ * REM_UNITS units stand in 1 rem of the page, by GRID_STEP within GRID_MIN–GRID_MAX; without one, PAGE_WIDTH.
+ * Presentation draws narrower sections the page stretches: PRESENTATION_WIDTH / PAGE_WIDTH of the working width.
+ */
+export function gridWidth(mode: Mode, size?: PageSize): number {
+  const working = size === undefined
+    ? PAGE_WIDTH
+    : Math.min(GRID_MAX, Math.max(GRID_MIN, GRID_STEP * Math.round(size.width * REM_UNITS / size.rem / GRID_STEP)))
+  return mode === 'presentation' ? Math.round(working * PRESENTATION_WIDTH / PAGE_WIDTH) : working
+}
+
+/** [SP_SESS_01_10] [SP_SESS_DEC_41] The grid units of `mode` the page shows in 1 rem: presentation's type is larger. */
+export function remUnits(mode: Mode): number {
+  return mode === 'presentation' ? REM_UNITS * PRESENTATION_WIDTH / PAGE_WIDTH : REM_UNITS
 }
 
 /**
- * [SP_SESS_DEC_24] The widths a section `width` wide is drawn at once more in `mode`: steps of the ladder (the grid by
+ * [SP_SESS_DEC_24] The widths a section `width` wide is drawn at once more on a grid `grid` wide: steps of the ladder (the grid by
  * NARROW_SHARES, widest first). A middle step only fills a box better, so it is taken when it is no wider than
  * NARROW_FIT of the width before it (the page shows a drawing down to that scale). The narrowest step sets the least
  * scale of the section in a narrow window, so it is taken whenever it is narrower than the width before it.
  */
-export function narrowWidths(width: number, mode: Mode): number[] {
+export function narrowWidths(width: number, grid: number): number[] {
   const taken: number[] = []
   let before = width
   NARROW_SHARES.forEach((share, i) => {
-    const step = Math.round(gridWidth(mode) * share)
+    const step = Math.round(grid * share)
     const narrowest = i === NARROW_SHARES.length - 1
     if (narrowest ? step >= before : step > before * NARROW_FIT) return
     taken.push(step)
@@ -109,8 +125,9 @@ function unavailableText(section: LayoutSection): string {
  * scripts), other components beside a page part are not drawn (a section warning); a broken section of a loaded
  * layout is an error «unavailable»; the rest is RenderSection. Presentation leaves out sections in error.
  * [SP_SESS_DEC_40] A column's weight is the largest of its shown sections; a column with none shown takes no width.
+ * [SP_SESS_DEC_41] `grid` is the width of the page grid of `mode` (gridWidth of the page's size).
  */
-export function drawPage(layout: ActiveLayout, view: SessionDraw, mode: Mode): DrawnPage {
+export function drawPage(layout: ActiveLayout, view: SessionDraw, mode: Mode, grid: number = gridWidth(mode)): DrawnPage {
   const byName = new Map(layout.checked.sections.map(s => [s.name, s] as const))
   const scripts = new Map(scriptsOf(layout.checked).map(r => [r.section, r] as const))
   const budget = new Map<string, BudgetEntry[]>()
@@ -121,9 +138,9 @@ export function drawPage(layout: ActiveLayout, view: SessionDraw, mode: Mode): D
       .filter(column => column.length > 0)
     const drawRow = (): SnapSection[] => {
       const weights = shown.map(column => Math.max(...column.map(s => s.weight)))
-      const widths = sectionWidths(weights, gridWidth(mode))
+      const widths = sectionWidths(weights, grid)
       return shown.flatMap((column, i) => column.map(section => ({
-        ...drawOne(layout, section, view, widths[i]!, narrowWidths(widths[i]!, mode), scripts.get(section.name), budget),
+        ...drawOne(layout, section, view, widths[i]!, narrowWidths(widths[i]!, grid), scripts.get(section.name), budget),
         weight: weights[i]!, column: i,
       })))
     }

@@ -17,6 +17,8 @@
   :root { --bg: #16181d; --panel: #1f2229; --paper: #1e1e1e; --fg: #e4e7ee; --muted: #9aa3b5; --line: #343944; --accent: #5aa9d0; --warn: #f28b82; --ok: #81c995; --lit: #f2c14e; --attn: #f59e0b; }
 }
 [hidden] { display: none !important; }
+/* [SP_SESS_DEC_41] The scrollbar's place is kept, so a scrollbar that comes and goes never changes the rows' width. */
+html { scrollbar-gutter: stable; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
 #band { display: none; padding: 6px 12px; background: var(--warn); color: #fff; }
@@ -62,7 +64,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 #conn.on { color: var(--ok); }
 #conn::before { content: "\25CF"; }
 #conn:not(.on)::before { content: "\25CF  "; }
-#sess { padding: 8px 12px 16px; max-width: 1248px; margin: 0 auto; }
+/* [SP_SESS_DEC_41] The session view takes the whole width of the window. */
+#sess { padding: 8px 12px 16px; }
+/* [SP_SESS_DEC_41] 10 rem wide and unseen: its width gives the px in 1 rem of this tab. */
+#remProbe { position: absolute; top: 0; left: 0; width: 10rem; height: 0; visibility: hidden; pointer-events: none; }
 #layoutError { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); white-space: pre-wrap; }
 #rows { display: flex; flex-direction: column; gap: 8px; }
 /* A row wraps: a window narrower than the sections' base widths stacks them at full width (SP_SESS_DEC_21). */
@@ -77,19 +82,20 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 .attn .ctl .q { margin: 0 6px 0 0; }
 .attn .ctl .opt { margin: 0; }
 .attn .ctl .muted, .attn .reqs { margin-top: 4px; }
-.ctl { font-size: 13px; }
-#sess.pres .ctl { font-size: 17px; }
+/* [SP_SESS_DEC_41] The text of the blocks in rem: 1 rem in the working mode, as the drawings' body type. */
+.ctl { font-size: 1rem; }
+#sess.pres .ctl { font-size: 1.31rem; }
 .ctl-requests .line { display: flex; gap: 8px; align-items: flex-start; }
 .ctl-requests .line textarea { flex: 1 1 auto; min-height: 28px; }
 .ctl .more { border: 0; background: none; padding: 0; color: var(--accent); }
 .reqs li { color: var(--muted); }
-.sv h3 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+.sv h3 { font-size: 1rem; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
 .sv-body svg { width: 100%; max-width: var(--fit, none); height: auto; display: block; }
 /* A section's drawing stands on the section's own ground: the drawing's background rect (its first) is not painted. */
 .sv-body > svg > rect:first-of-type { fill: none; }
 .sv-err { color: var(--warn); margin: 0; white-space: pre-wrap; }
 .sv-fail { color: var(--warn); margin: 6px 0 0; }
-.sv-warn { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+.sv-warn { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.96rem; }
 .script-el { overflow: auto; }
 .ctl + .ctl { margin-top: 10px; }
 .ctl textarea { width: 100%; font: inherit; line-height: 1.3; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; resize: vertical; }
@@ -97,11 +103,11 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 .ctl .opt { margin: 0 6px 6px 0; }
 .ctl .opt[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .ctl .dialog + .offer, .ctl .offer + .dialog, .ctl .dialog + .dialog { margin-top: 10px; }
-.ctl .head { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.ctl .head { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 0.92rem; font-weight: 400; color: var(--muted); }
 .ctl .own { display: block; width: 100%; margin: 0 0 8px; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
 .ctl .own:disabled { opacity: 0.55; }
 .muted { color: var(--muted); margin: 4px 0 0; }
-.reqs { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; }
+.reqs { margin: 4px 0 0; padding-left: 18px; font-size: 0.96rem; }
 .reqs:empty { display: none; }
 [data-sv] { cursor: pointer; }
 .sv-lit { filter: drop-shadow(0 0 2px var(--lit)); }
@@ -119,13 +125,11 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 /* The mod's SVG of a section carries its own light and dark palette: no backing. */
 #zoom svg { width: 100%; height: auto; display: block; }
 #zoom pre { margin-top: 10px; }
-/* [SP_SESS_02_31] The action dots: the only motion of the page. Opacity 0.35 -> 1 -> 0.35 over DOTS_PERIOD_MS (1.2 s),
-   the second and the third circle 1/6 and 2/6 of the period later; with reduced motion they stand at 0.7. */
-@keyframes sv-dot { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
-.sv-dots circle { animation: sv-dot 1.2s ease-in-out infinite; }
-.sv-dots circle:nth-child(2) { animation-delay: 0.2s; }
-.sv-dots circle:nth-child(3) { animation-delay: 0.4s; }
-@media (prefers-reduced-motion: reduce) { .sv-dots circle { animation: none; opacity: 0.7; } }
+/* [SP_SESS_02_31] [SP_SESS_DEC_41] The dot that blinks at the start of an active row: the only motion of the page.
+   Opacity 1 -> 0.25 -> 1 over BLINK_PERIOD_MS (1.2 s); with reduced motion it stands. */
+@keyframes sv-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+.sv-blink { animation: sv-blink 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .sv-blink { animation: none; } }
 ]]></style>
 </head>
 <body>
@@ -136,6 +140,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   <label class="seg" id="levels"><small id="levelCaption"></small><select id="level"><option value="presentation"></option><option value="choice"></option><option value="full"></option></select></label>
   <span id="conn"></span>
 </div>
+<div id="remProbe" aria-hidden="true"></div>
 <div id="sess" hidden="hidden">
   <p id="layoutError" hidden="hidden"></p>
   <div id="rows"></div>
@@ -200,6 +205,28 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       .then(function (r) { if (r.status !== 204) throw new Error('the page server answered ' + r.status); return r; });
   }
   function shown() { return chosen || (snap ? 'session' : 'visuals'); }
+  // [SP_SESS_DEC_41] The px in 1 rem of this tab, from the element 10 rem wide.
+  function remPx() { var w = $('remProbe').getBoundingClientRect().width; return w > 0 ? w / 10 : 16; }
+  // [SP_SESS_DEC_41] The tab's scale for the base widths and the heights: px in 1 rem over the grid units the snapshot
+  // shows in it; 1 before a snapshot that names them.
+  function pageScale() { return snap && snap.remUnits > 0 ? remPx() / snap.remUnits : 1; }
+  // [SP_SESS_DEC_41] The page's size for the mod: the rows' width (CSS px) and the px in 1 rem, 250 ms after the last
+  // change, only while the rows show and the pair differs from what this tab sent; a failed send forgets the pair.
+  var sentSize = '', sizeTimer = null;
+  function reportSize() {
+    sizeTimer = null;
+    var width = Math.round($('rows').clientWidth);
+    if (snap === null || $('sess').hidden || !(width > 0)) return;
+    var rem = Math.round(remPx() * 100) / 100, key = width + ' ' + rem;
+    if (key === sentSize) return;
+    sentSize = key;
+    send({ type: 'sess.width', width: width, rem: rem }).catch(function () { if (sentSize === key) sentSize = ''; });
+  }
+  function sizeAgain() { sentSize = ''; sizeSoon(); }
+  function sizeSoon() {
+    if (sizeTimer !== null) clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(reportSize, 250);
+  }
   // [SP_SESS_04_04] A request as the page says it: its label, the word of its state, a refusal's reason, and
   // «відповідь у чаті» once the agent took it (the page never shows the agent's answer).
   var STATE_KEY = { sent: 'reqSent', queued: 'reqQueued', taken: 'reqTaken', done: 'reqDone', dialog: 'reqDialog', rejected: 'reqRejected' };
@@ -255,7 +282,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     var slot = slots[name];
     if (slot) return slot;
     slot = { name: name, root: el('section', 'sv'), title: el('h3'), body: el('div', 'sv-body'), fail: el('p', 'sv-fail'), warn: el('ul', 'sv-warn'),
-             kind: null, svgText: null, section: null, units: 0, alt: '', controls: null, controlsKey: '', scriptText: null, scriptName: null, listeners: [] };
+             kind: null, svgText: null, section: null, units: 0, holder: null, alt: '', controls: null, controlsKey: '', scriptText: null, scriptName: null, listeners: [] };
     slot.fail.hidden = true;
     slot.root.appendChild(slot.title);
     slot.root.appendChild(slot.body);
@@ -267,7 +294,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   function dispose(slot) { slot.listeners = []; slot.scriptText = null; slot.scriptName = null; }
   function renderRows() {
     var rows = snap.rows || [];
-    var key = JSON.stringify([snap.width, rows.map(function (r) { return r.sections.map(function (s) { return [s.name, s.weight, s.column]; }); })]);
+    var scale = pageScale();
+    // [SP_SESS_DEC_41] The key is the structure alone: a new grid or scale sets the widths in place below, so no
+    // element moves and a field's focus and a body's scroll stay.
+    var key = JSON.stringify(rows.map(function (r) { return r.sections.map(function (s) { return [s.name, s.weight, s.column]; }); }));
     var names = {};
     rows.forEach(function (r) { r.sections.forEach(function (s) { names[s.name] = true; slotOf(s.name); }); });
     Object.keys(slots).forEach(function (name) { if (!names[name]) { dispose(slots[name]); delete slots[name]; } });
@@ -277,21 +307,12 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       var box = $('rows'), made = [];
       rows.forEach(function (r) {
         var row = el('div', 'row');
-        var cols = columnsOf(r.sections);
-        // [SP_SESS_DEC_21] A column's base width is 0.8 of its width in grid units, in px: a window narrower than
-        // the row's base widths wraps the columns, each at full width, instead of shrinking their text.
-        var total = cols.reduce(function (sum, c) { return sum + c.weight; }, 0) || 1;
-        var room = (snap.width || 1200) - SECTION_GAP * (cols.length - 1);
-        cols.forEach(function (c) {
-          var units = Math.round(room * c.weight / total);
-          var flex = c.weight + ' 1 ' + (cols.length > 1 ? Math.round(0.8 * units) + 'px' : '0');
+        columnsOf(r.sections).forEach(function (c) {
           // [SP_SESS_DEC_40] The sections of one column stand in one block, top to bottom; the block wraps whole.
           var holder = c.sections.length > 1 ? el('div', 'col') : null;
-          if (holder) holder.style.flex = flex;
           c.sections.forEach(function (s) {
             var slot = slots[s.name];
-            slot.units = units;
-            slot.root.style.flex = holder ? '' : flex;
+            slot.holder = holder;
             (holder || row).appendChild(slot.root);
           });
           if (holder) row.appendChild(holder);
@@ -301,6 +322,24 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       box.textContent = '';
       made.forEach(function (row) { box.appendChild(row); });
     }
+    // [SP_SESS_DEC_21] [SP_SESS_DEC_41] A column's base width is 0.8 of its width in grid units at the tab's scale, in
+    // px: a window narrower than the row's base widths wraps the columns, each at full width, instead of shrinking
+    // their text. Set on every snapshot, in place.
+    rows.forEach(function (r) {
+      var cols = columnsOf(r.sections);
+      var total = cols.reduce(function (sum, c) { return sum + c.weight; }, 0) || 1;
+      var room = (snap.width || 1200) - SECTION_GAP * (cols.length - 1);
+      cols.forEach(function (c) {
+        var units = Math.round(room * c.weight / total);
+        var flex = c.weight + ' 1 ' + (cols.length > 1 ? Math.round(0.8 * units * scale) + 'px' : '0');
+        c.sections.forEach(function (s) {
+          var slot = slots[s.name];
+          slot.units = units;
+          if (slot.holder) slot.holder.style.flex = flex;
+          slot.root.style.flex = slot.holder ? '' : flex;
+        });
+      });
+    });
     // [SP_SESS_02_13] Filled once in the document: a section's script measures its `el` and finds what it built.
     rows.forEach(function (r) { r.sections.forEach(function (s) { updateSlot(slots[s.name], s); }); });
     // A row (or a column) whose sections are all hidden (the attention bar with nothing open) takes no gap.
@@ -348,8 +387,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       slot.fail.hidden = true;
     }
     // [SP_SESS_DEC_40] A section with `height`: its body has that height and scrolls; the body element stays, so does
-    // the scroll position across snapshots.
-    var fixed = s.height > 0 ? s.height + 'px' : '';
+    // the scroll position across snapshots. [SP_SESS_DEC_41] The height is in grid units, shown at the tab's scale.
+    var fixed = s.height > 0 ? Math.round(s.height * pageScale()) + 'px' : '';
     if (slot.body.style.height !== fixed) slot.body.style.height = fixed;
     slot.body.classList.toggle('sv-scroll', fixed !== '');
     // [SP_SESS_DEC_22] The attention bar: a control section of offers alone.
@@ -820,7 +859,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     else if (card !== null) closeCard();
   });
   Array.prototype.forEach.call($('views').querySelectorAll('button'), function (b) {
-    b.addEventListener('click', function () { chosen = b.getAttribute('data-v'); renderChrome(); repick(); });
+    b.addEventListener('click', function () { chosen = b.getAttribute('data-v'); renderChrome(); repick(); sizeSoon(); });
   });
   Array.prototype.forEach.call($('modes').querySelectorAll('button'), function (b) {
     b.addEventListener('click', function () { send({ type: 'sess.mode', mode: b.getAttribute('data-m') }).catch(noop); });
@@ -843,14 +882,32 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     notifyScripts();
     if (card !== null) drawCard();
     lit();
+    sizeSoon();
   });
-  document.addEventListener('sv-online', function (e) { online = e.detail === true; renderChrome(); });
+  document.addEventListener('sv-online', function (e) { online = e.detail === true; renderChrome(); if (online) sizeAgain(); });
+  // [SP_SESS_DEC_41] A tab that gets the focus, shows again or connects reports its size anew: the grid is the last
+  // reporter's, so a tab the person looks at takes it back from another one.
+  window.addEventListener('focus', sizeAgain);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') sizeAgain(); });
   var resizing = false;
   window.addEventListener('resize', function () {
     if (resizing) return;
     resizing = true;
     requestAnimationFrame(function () { resizing = false; repick(); });
   });
+  // [SP_SESS_DEC_41] The rows' width and the size of 1 rem: a change goes to the mod; a new rem also redraws the base
+  // widths and the heights here, since a snapshot of the same grid would not come.
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(sizeSoon).observe($('rows'));
+    var remSeen = 0;
+    new ResizeObserver(function () {
+      var rem = remPx();
+      if (rem === remSeen) return;
+      remSeen = rem;
+      if (snap !== null) { renderRows(); repick(); }
+      sizeSoon();
+    }).observe($('remProbe'));
+  }
 })();
 ]]></script>
 <script><![CDATA[

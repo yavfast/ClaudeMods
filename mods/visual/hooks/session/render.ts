@@ -14,7 +14,7 @@ import { type ActiveLayout, checkLayout, defaultLayout, pageOptions, scriptsOf, 
 import { projectWarning } from './map'
 import type { PageStatus, SessionIO } from './port'
 import { PROJECT_DIR, readProjectFile } from './project'
-import { budgetOver, drawPage, errorLines, gridWidth, newestHot, type SessionSnapshot, snapshotKey, snapshotLabels, textPlan } from './snapshot'
+import { budgetOver, drawPage, errorLines, gridWidth, newestHot, remUnits, type SessionSnapshot, snapshotKey, snapshotLabels, textPlan } from './snapshot'
 import type { SessionMemory } from './state'
 import { type PageState, stripLine, stripMarkdown } from './strip'
 import type { Mode } from './types'
@@ -261,7 +261,7 @@ export async function opLayout(io: SessionIO, mem: SessionMemory, dir: string, a
   const over = new Map<string, string>()
   const counted = new Set<string>()
   for (const m of ['working', 'presentation'] as const satisfies readonly Mode[]) {
-    const drawn = drawPage(candidate, sessionDraw(mem.state, mem.maps, m, candidate.page.lang, now, THEME, mem.host), m)
+    const drawn = drawPage(candidate, sessionDraw(mem.state, mem.maps, m, candidate.page.lang, now, THEME, mem.host), m, gridWidth(m, mem.state.view.pageSize))
     for (const section of drawn.budget.keys()) counted.add(section)
     for (const [section, warning] of budgetOver(drawn.budget)) if (!over.has(section)) over.set(section, warning)
   }
@@ -321,7 +321,9 @@ export async function render(io: SessionIO, mem: SessionMemory): Promise<void> {
   }
   mem.snapshotDue = false
   if (!live) return
-  const drawn = drawPage(layout, draw, mode)
+  // [SP_SESS_DEC_41] The grid of the page's size, the one the page reported last.
+  const grid = gridWidth(mode, s.view.pageSize)
+  const drawn = drawPage(layout, draw, mode, grid)
   mem.layout.budgetOver.clear()
   for (const [section, warning] of budgetOver(drawn.budget)) mem.layout.budgetOver.set(section, warning)
   mem.layout.budgetDrawn = new Set(drawn.budget.keys())
@@ -330,7 +332,8 @@ export async function render(io: SessionIO, mem: SessionMemory): Promise<void> {
     mode,
     level: s.view.level,
     lang: layout.page.lang,
-    width: gridWidth(mode),
+    width: grid,
+    remUnits: remUnits(mode),
     narrowFit: NARROW_FIT,
     accent: layout.page.accent,
     density: layout.page.density,

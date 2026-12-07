@@ -48,7 +48,7 @@ export type LayoutSection = {
   title: string | null
   show: SectionShow
   weight: number
-  /** [SP_SESS_01_11] [SP_SESS_DEC_40] The fixed height of the section's body in px (its content scrolls); null: as tall as its content. */
+  /** [SP_SESS_01_11] [SP_SESS_DEC_40] The fixed height of the section's body in grid units (its content scrolls; the page shows it at the drawings' scale, SP_SESS_DEC_41); null: as tall as its content. */
   height: number | null
 }
 
@@ -317,7 +317,7 @@ function checkSection(program: Program, entry: Entry, out: CheckedLayout, budget
     height = Math.min(SECTION_HEIGHT_MAX, Math.max(SECTION_HEIGHT_MIN, Math.round(args.height)))
     if (height !== Math.round(args.height)) {
       problems.push(layoutError('limit-exceeded', 'warning', entry.holder, 'Section', '/height',
-        `the height of a section is ${SECTION_HEIGHT_MIN} to ${SECTION_HEIGHT_MAX} px; ${args.height} is taken as ${height}`, null))
+        `the height of a section is ${SECTION_HEIGHT_MIN} to ${SECTION_HEIGHT_MAX} grid units; ${args.height} is taken as ${height}`, null))
     }
   }
   const show = args.show === 'presentation' || args.show === 'working' ? args.show : 'both'

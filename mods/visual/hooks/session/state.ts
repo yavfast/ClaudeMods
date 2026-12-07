@@ -22,7 +22,7 @@ import { loadedHostState } from './start'
 import type { SessionSnapshot } from './snapshot'
 import { isObjectId } from './text'
 import {
-  type AgentId, emptyMeasure, emptyRequests, emptyState, emptyView, type HostState, LEVELS, MAP_VIEWS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
+  type AgentId, emptyMeasure, emptyRequests, emptyState, emptyView, type HostState, isPageSize, LEVELS, MAP_VIEWS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
   type SessionState, type StateFile, type StripMarks, TARGET_KINDS, type Time, type ViewState,
 } from './types'
 
@@ -142,6 +142,8 @@ export function asView(v: unknown): ViewState | null {
     agentPlans: x => x === undefined || listOf(isAgentPlan)(x),
     openAgents: x => x === undefined || listOf(isStr)(x),
     agentHints: x => x === undefined || listOf(isStr)(x),
+    // [SP_SESS_DEC_41] Optional: a file written before it has none.
+    pageSize: x => x === undefined || (isObj(x) && Object.keys(x).length === 2 && isPageSize(x.width, x.rem)),
     keeper: x => fields(x, {
       lastCallAt: orNull(isNum), calls: isInt, lastRemindAt: orNull(isNum), mapHintAt: v => v === undefined || v === null || isNum(v),
     }),

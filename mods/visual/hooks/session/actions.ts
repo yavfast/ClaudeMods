@@ -44,7 +44,7 @@ function labelName(tool: string): string {
   return tool.startsWith('mcp__') ? tool.slice(tool.lastIndexOf('__') + 2) : tool
 }
 
-/** [SP_SESS_DEC_39] The mod's label with the tool's name alone says nothing the dots do not. */
+/** [SP_SESS_DEC_39] The mod's label with the tool's name alone says nothing the blinking dot does not. */
 function isBareLabel(a: ActionMark): boolean {
   return a.from === 'mod' && a.text === clipText(labelName(a.tool), ACTION_MAX)
 }

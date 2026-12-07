@@ -1,6 +1,6 @@
 // [PL_SESS_P17] The page of phase 17: the view data of the subagents' plans and notes, the action notes and the main
 // agent's context ([SP_SESS_01_13]); the task header of four parts, the «now» line per agent, the agent tree with its
-// action, plan and unfolding, the stage list's trail and the action dots ([SP_SESS_01_14], [SP_SESS_02_31]); the
+// action, plan and unfolding, the stage list's trail and the blinking dot ([SP_SESS_01_14], [SP_SESS_02_31]); the
 // page's event `sess.agentopen` ([SP_SESS_02_32]).
 
 import { expect, test } from 'claude-code/testing'
@@ -73,7 +73,11 @@ function texts(svg: string): { y: number; text: string }[] {
   return [...svg.matchAll(/<text[^>]* y="([-0-9.]+)"[^>]*>([^<]*)</g)].map(m => ({ y: Number(m[1]), text: m[2]! }))
 }
 
-const dotsIn = (svg: string): number => svg.split('class="sv-dots"').length - 1
+// [SP_SESS_02_31] [SP_SESS_DEC_41] The dots that blink; the three dots of before are gone everywhere.
+const blinksIn = (svg: string): number => {
+  expect(svg.includes('sv-dots')).toBe(false)
+  return svg.split('class="sv-blink"').length - 1
+}
 
 test('view data: the subagent\'s plan, name and notes, the actions and the trail, the context; presentation leaves the subagents\' notes out [SP_SESS_05_05] [SP_SESS_01_13] [SP_SESS_02_29] [SP_SESS_02_30]', () => {
   const s = scene()
@@ -143,7 +147,7 @@ test('the name of an agent: main, the type, else the description cut, else «sub
   expect([agentName(node('', ''), SUB, uk), agentName(undefined, SUB, LABELS.en)]).toEqual(['субагент', 'subagent'])
 })
 
-test('the page: the header of four parts, the «now» line per agent, the tree with its action, plan and unfolding, the trail and the dots [SP_SESS_05_05] [SP_SESS_01_14] [SP_SESS_02_31] [SP_SESS_02_32]', () => {
+test('the page: the header of four parts, the «now» line per agent, the tree with its action, plan and unfolding, the trail and the blinking dot [SP_SESS_05_05] [SP_SESS_01_14] [SP_SESS_02_31] [SP_SESS_02_32]', () => {
   const s = scene()
   const working = sessionDraw(s, null, 'working', 'uk', 3_000, THEME, BUSY)
   // TaskHeader: the goal in GOAL_LINES lines ending with «…», above the chapter bar; the cost under the bar, the context in it.
@@ -158,28 +162,30 @@ test('the page: the header of four parts, the «now» line per agent, the tree w
   const time = lines.find(l => l.text === 'час')!
   expect(goal.at(-1)!.y < bar && bar < time.y).toBe(true)
   expect(lines[lines.indexOf(context) + 1]!.text).toBe('51,1 тис. · 26 %')
-  expect(dotsIn(header)).toBe(1)
+  expect(blinksIn(header)).toBe(1)
   // A narrow header: the place in the plan is the first pair of the cost line, under the bar.
-  const narrow = texts(draw('TaskHeader()', working, 260))
+  // (230 units: the mark without the dots of before is narrower, so at 260 the short title fits beside the place.)
+  const narrow = texts(draw('TaskHeader()', working, 230))
   const place = narrow.find(l => l.text === 'етап 1 з 2')!
   expect([place.y > bar, narrow[narrow.indexOf(place) + 1]!.text, place.y <= narrow.find(l => l.text === 'час')!.y]).toEqual([true, '0 %', true])
-  expect(dotsIn(draw('TaskHeader()', sessionDraw(s, null, 'working', 'uk', 3_000, THEME, { status: 'idle', waitingFor: null, at: 0 }), 600))).toBe(0)
-  // NowLine: a line per running agent with its action and the dots; presentation — the activity line, no dots.
+  expect(blinksIn(draw('TaskHeader()', sessionDraw(s, null, 'working', 'uk', 3_000, THEME, { status: 'idle', waitingFor: null, at: 0 }), 600))).toBe(0)
+  // NowLine: a line per running agent with its blinking circle and its action; presentation — the activity line, no blink.
   const now = draw('NowLine()', working)
   expect(texts(now).map(l => l.text).slice(0, 4)).toEqual(['головний:', 'Run the tests', 'Explore:', 'Read: lexer.ts'])
-  expect(dotsIn(now)).toBe(2)
+  expect(blinksIn(now)).toBe(2)
   const shown = draw('NowLine()', sessionDraw(s, null, 'presentation', 'uk', 3_000, THEME, BUSY))
-  expect([texts(shown)[0]!.text, dotsIn(shown)]).toEqual(['головний: Run the tests · субагентів працює: 1', 0])
+  expect([texts(shown)[0]!.text, blinksIn(shown)]).toEqual(['головний: Run the tests · субагентів працює: 1', 0])
   // Past NOW_LINES running agents: NOW_LINES agent rows, then «ще N».
   const crowd = scene()
   for (let k = 0; k < NOW_LINES; k++) onSpawn(crowd, `b${k}`, { subagentType: `T${k}` }, 2_900 + k)
   const many = texts(draw('NowLine()', sessionDraw(crowd, null, 'working', 'uk', 3_000, THEME, BUSY))).map(l => l.text)
   expect([many.filter(t => t.endsWith(':')).length, many.includes('ще 2')]).toEqual([NOW_LINES, true])
-  // AgentTree: the state with dots, the action line (not with `action: false`), the plan line, the unfold action.
+  // AgentTree: a running node's circle blinks (no state column, no dots on the action and plan lines), the action
+  // line (not with `action: false`), the plan line, the unfold action.
   const tree = draw('AgentTree()', working)
   const words = texts(tree).map(l => l.text)
   expect(words.includes('Read: lexer.ts') && words.includes('1 з 2 · Read')).toBe(true)
-  expect(dotsIn(tree)).toBe(5)
+  expect([blinksIn(tree), words.includes(LABELS.uk.agent.running)]).toEqual([2, false])
   expect(tree.includes(`data-sv="{&quot;a&quot;:&quot;agent&quot;,&quot;agent&quot;:&quot;${SUB}&quot;,&quot;open&quot;:true}"`)).toBe(true)
   expect(tree.includes('&quot;agent&quot;:&quot;main&quot;')).toBe(false)
   expect(texts(draw('AgentTree(6, false)', working)).map(l => l.text).includes('Read: lexer.ts')).toBe(false)
@@ -195,41 +201,46 @@ test('the page: the header of four parts, the «now» line per agent, the tree w
   // Past AGENT_NOTES_SHOWN notes: the newest, «ще N раніше» above them.
   for (let k = 0; k < AGENT_NOTES_SHOWN; k++) ok(opAgentNote({ text: `note ${k}` }, s, 4_000 + k, SUB), s)
   expect(texts(draw('AgentTree()', sessionDraw(s, null, 'working', 'uk', 5_000, THEME, BUSY))).map(l => l.text).includes('ще 1 раніше')).toBe(true)
-  // A finished subagent: its plan's running stage keeps no dots, nor does its state ([SP_SESS_02_31]).
+  // A finished subagent: its circle and its plan's running stage do not blink ([SP_SESS_02_31]).
   const ended = scene()
   onReport(ended, { agentId: SUB, status: 'completed' }, 2_900)
   const endedTree = draw('AgentTree()', sessionDraw(ended, null, 'working', 'uk', 3_000, THEME, BUSY))
-  expect([texts(endedTree).map(l => l.text).includes('1 з 2 · Read'), dotsIn(endedTree)]).toEqual([true, 2])
-  // StageList: the trail closes the running stage's block, the running action last with dots; the subagent's note by name.
+  expect([texts(endedTree).map(l => l.text).includes('1 з 2 · Read'), blinksIn(endedTree)]).toEqual([true, 1])
+  // StageList: the running stage's sign blinks; the trail closes its block, the running actions' circles blink; the
+  // subagent's note by name.
   const list = draw('StageList()', working)
   const listWords = texts(list).map(l => l.text)
   expect(listWords.includes('дії: ') && listWords.includes('Run the tests') && listWords.includes('Explore')).toBe(true)
-  expect(dotsIn(list)).toBe(3)
+  expect(blinksIn(list)).toBe(3)
+  // The running stage's sign blinks only while the task works (SP_SESS_05_05 02_31).
+  const idleList = draw('StageList()', sessionDraw(s, null, 'working', 'uk', 3_000, THEME, { status: 'idle', waitingFor: null, at: 0 }))
+  expect([/class="sv-blink"><text/.test(list), /class="sv-blink"><text/.test(idleList)]).toEqual([true, false])
   // NoteFeed: the subagent's name in the head.
   expect(texts(draw('NoteFeed()', working)).map(l => l.text).includes('Explore')).toBe(true)
   // The default layout: the tree without its action lines (the «now» line carries them).
   expect(DEFAULT_LAYOUT.includes('AgentTree(30, false)')).toBe(true)
 })
 
-test('the last action stays between calls, no action yet — the dots alone; a subagent\'s task in two lines in the tree and the stage block [SP_SESS_05_05] [SP_SESS_DEC_39]', () => {
+test('the last action stays between calls, no action yet — the name alone; a subagent\'s task in two lines in the tree and the stage block [SP_SESS_05_05] [SP_SESS_DEC_39]', () => {
   const s = scene()
-  // The calls end: each running agent keeps its last action with the dots.
+  // The calls end: each running agent keeps its last action, its circle blinking.
   onToolEnd(s, MAIN, 'Bash', { tool_use_id: 'u1' }, {}, 2_900)
   onToolEnd(s, SUB, 'Read', { tool_use_id: 's1' }, {}, 2_900)
   const now = draw('NowLine()', sessionDraw(s, null, 'working', 'uk', 3_000, THEME, BUSY))
-  expect([texts(now).map(l => l.text).slice(0, 4), dotsIn(now)]).toEqual([['головний:', 'Run the tests', 'Explore:', 'Read: lexer.ts'], 2])
-  // A subagent with no call yet: its name and the dots, no word of its state.
+  expect([texts(now).map(l => l.text).slice(0, 4), blinksIn(now)]).toEqual([['головний:', 'Run the tests', 'Explore:', 'Read: lexer.ts'], 2])
+  // A subagent with no call yet: its blinking circle and its name, no word of its state.
   const task = 'Plan the migration of every layout of the project to the new grammar and check each one'
   onSpawn(s, 'b1', { subagentType: 'Plan', description: task }, 2_950)
   const view = sessionDraw(s, null, 'working', 'uk', 3_000, THEME, BUSY)
   const fresh = draw('NowLine()', view)
   const freshWords = texts(fresh).map(l => l.text)
   // The newest running subagent stands above the older one (SP_SESS_DEC_40).
-  expect([freshWords.slice(0, 5), freshWords.includes(LABELS.uk.agent.running), dotsIn(fresh)]).toEqual([['головний:', 'Run the tests', 'Plan:', 'Explore:', 'Read: lexer.ts'], false, 3])
-  // The tree: the subagent's name in two lines, its state on the first, the rows under it pushed down.
+  expect([freshWords.slice(0, 5), freshWords.includes(LABELS.uk.agent.running), blinksIn(fresh)]).toEqual([['головний:', 'Run the tests', 'Plan:', 'Explore:', 'Read: lexer.ts'], false, 3])
+  // The tree: the subagent's name in two lines, its time on the first (no state column), the rows under it pushed down.
   const tree = texts(draw('AgentTree()', view, 300))
   const k = tree.findIndex(l => l.text.startsWith('Explore:'))
-  expect([tree[k + 1]!.y > tree[k]!.y, tree[k + 2]!.text, tree.find(l => l.text === 'Read: lexer.ts')!.y > tree[k + 1]!.y]).toEqual([true, LABELS.uk.agent.running, true])
+  expect([tree[k + 1]!.y > tree[k]!.y, tree[k + 2]!.y < tree[k + 1]!.y, tree.some(l => l.text === LABELS.uk.agent.running),
+    tree.find(l => l.text === 'Read: lexer.ts')!.y > tree[k + 1]!.y]).toEqual([true, true, false, true])
   // The stage block: the subagent's item in two lines, the next line under them.
   const list = texts(draw('StageList()', view, 400))
   const i = list.findIndex(l => l.text.length > 10 && task.startsWith(l.text))

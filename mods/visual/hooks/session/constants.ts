@@ -91,8 +91,8 @@ export const AGENT_NOTES_SHOWN = 8
 export const AGENT_NAME_MAX = 24
 /** [SP_SESS_02_32] Characters of an agent's id in the page's event `sess.agentopen`. */
 export const AGENT_ID_MAX = 200
-/** [SP_SESS_02_31] The period of the action dots on the page. */
-export const DOTS_PERIOD_MS = 1_200
+/** [SP_SESS_02_31] [SP_SESS_DEC_41] The period of the blinking dot on the page (the page's CSS spells it out). */
+export const BLINK_PERIOD_MS = 1_200
 /** Units of a chapter segment below which only the anchor stage (the running one, else the first planned, else the last) keeps its label. */
 export const CHAPTER_LABEL_MIN = 84
 /** [SP_SESS_01_14] The newest focus marks `Timeline(kind: focus)` draws. */
@@ -195,8 +195,23 @@ export const NARROW_SHARES: readonly number[] = [0.55, 0.46, 0.365]
 export const NARROW_FIT = 0.8
 /** The gap between sections of a row, in units of the grid. */
 export const SECTION_GAP = 8
+/**
+ * [SP_SESS_02_12] [SP_SESS_DEC_41] Grid units the page shows in 1 rem in the working mode: the drawings' body type
+ * (`SIZE` of the session drawers), so the grid follows the page's width and the person's font size.
+ */
+export const REM_UNITS = 13
+/** [SP_SESS_DEC_41] The step of the grid width from the page's size, in units: small resizes keep the grid. */
+export const GRID_STEP = 40
+/** [SP_SESS_DEC_41] The bounds of the working grid width from the page's size, in units. */
+export const GRID_MIN = 800
+export const GRID_MAX = 3_200
+/** [SP_SESS_02_18] [SP_SESS_DEC_41] The largest width of the page's rows an event `sess.width` carries, CSS px. */
+export const PAGE_SIZE_MAX = 20_000
+/** [SP_SESS_02_18] [SP_SESS_DEC_41] The bounds of the px in 1 rem an event `sess.width` carries. */
+export const REM_MIN = 4
+export const REM_MAX = 96
 
-/** [SP_SESS_01_05] [SP_SESS_01_11] [SP_SESS_DEC_40] The bounds of `Section.height`, in px. */
+/** [SP_SESS_01_05] [SP_SESS_01_11] [SP_SESS_DEC_40] [SP_SESS_DEC_41] The bounds of `Section.height`, in grid units. */
 export const SECTION_HEIGHT_MIN = 80
 export const SECTION_HEIGHT_MAX = 1600
 /** Characters of one section script. */

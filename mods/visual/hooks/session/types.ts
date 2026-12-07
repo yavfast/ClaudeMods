@@ -2,7 +2,7 @@
 // empty forms of its three state files. The shapes of offers, dialogs and maps are here for the state file's
 // sake; the phases that implement them (PL_SESS phases 3, 9, 10) give them their logic.
 
-import { STATE_VERSION } from './constants'
+import { PAGE_SIZE_MAX, REM_MAX, REM_MIN, STATE_VERSION } from './constants'
 
 /** Milliseconds since the epoch by the module's clock. */
 export type Time = number
@@ -29,6 +29,16 @@ export type Level = (typeof LEVELS)[number]
 /** [SP_SESS_01_19] True when `level` allows an action that needs `need` (LEVELS is in order). */
 export function levelAllows(level: Level, need: Level): boolean {
   return LEVELS.indexOf(level) >= LEVELS.indexOf(need)
+}
+/**
+ * [SP_SESS_01_06] [SP_SESS_02_18] [SP_SESS_DEC_41] The page's size a tab reported last: the width of its rows in CSS px
+ * and the px in 1 rem; the grid of the snapshot follows it (SP_SESS_02_12).
+ */
+export type PageSize = { width: number; rem: number }
+/** [SP_SESS_02_18] [SP_SESS_DEC_41] A page size in bounds: an integer width 1–PAGE_SIZE_MAX, a rem REM_MIN–REM_MAX. */
+export function isPageSize(width: unknown, rem: unknown): boolean {
+  return typeof width === 'number' && Number.isInteger(width) && width >= 1 && width <= PAGE_SIZE_MAX
+    && typeof rem === 'number' && Number.isFinite(rem) && rem >= REM_MIN && rem <= REM_MAX
 }
 /** [SP_SESS_01_06] The page's modes. */
 export const MODES = ['working', 'presentation'] as const
@@ -206,6 +216,8 @@ export type ViewState = {
   agentPlans?: AgentPlan[]
   /** [SP_SESS_02_32] The subagent nodes the person unfolded on the page; absent in older files — none. */
   openAgents?: AgentId[]
+  /** [SP_SESS_02_18] [SP_SESS_DEC_41] The page's size a tab reported last; absent — none yet (the grid of PAGE_WIDTH). */
+  pageSize?: PageSize
   /** [SP_SESS_02_05] The subagents the mod already reminded to declare a plan; absent in older files — none. */
   agentHints?: AgentId[]
   keeper: KeeperLog

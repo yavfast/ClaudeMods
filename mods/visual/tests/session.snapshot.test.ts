@@ -14,7 +14,8 @@ import { LAYOUT_VOCAB } from '../hooks/notation/vocab'
 import { MAIN, onTurnStart } from '../hooks/session/measure'
 import type { PageStatus, SessionIO } from '../hooks/session/port'
 import { render, requestRender, sessionSnapshotPath } from '../hooks/session/render'
-import { drawPage, pendingWarnings } from '../hooks/session/snapshot'
+import { drawPage, gridWidth, pendingWarnings } from '../hooks/session/snapshot'
+import { sessionEventOf, setPageSize } from '../hooks/session/events'
 import { SessionMemory } from '../hooks/session/state'
 import { STRIP_FIELDS } from '../hooks/session/strip'
 import { emptyState } from '../hooks/session/types'
@@ -287,7 +288,7 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   // [SP_SESS_05_05] «02_11 типовий макет за режимом»: the working mode on the grid of PAGE_WIDTH.
   type Rows = { sections: { name: string; kind: string; controls: string[]; alt: string; svg: string | null; narrows: { width: number; svg: string }[]; weight: number; column: number; height: number | null }[] }[]
   const names = (rows: Rows) => rows.map(r => r.sections.map(s => s.name))
-  expect([names(first?.rows as Rows), first?.width]).toEqual([[['task'], ['attention'], ['plan', 'side', 'objects'], ['ask']], PAGE_WIDTH])
+  expect([names(first?.rows as Rows), first?.width, first?.remUnits]).toEqual([[['task'], ['attention'], ['plan', 'side', 'objects'], ['ask']], PAGE_WIDTH, 13])
   // [SP_SESS_DEC_40] The agents' block and the map: one column of the plan's row, the agents' block of a fixed height.
   expect((first?.rows as Rows)[2]!.sections.map(s => [s.name, s.column, s.weight, s.height])).toEqual([['plan', 0, 3, null], ['side', 1, 2, 360], ['objects', 1, 2, null]])
   const controls = (first?.rows as Rows).flatMap(r => r.sections).filter(s => s.kind === 'control').map(s => [s.name, s.controls])
@@ -324,7 +325,7 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   t.mem.state.view.mode = 'presentation'
   t.host.clock += SNAPSHOT_MIN_MS
   await t.draw()
-  expect([names(t.snapshot()?.rows as Rows), t.snapshot()?.width]).toEqual([[['task'], ['attention'], ['plan'], ['map']], PRESENTATION_WIDTH])
+  expect([names(t.snapshot()?.rows as Rows), t.snapshot()?.width, t.snapshot()?.remUnits]).toEqual([[['task'], ['attention'], ['plan'], ['map']], PRESENTATION_WIDTH, 9.75])
   // The plan takes the whole row there.
   const wide = (t.snapshot()?.rows as { sections: { name: string; svg: string | null }[] }[]).flatMap(r => r.sections).find(s => s.name === 'plan')!
   expect(wide.svg?.includes(`viewBox="0 0 ${PRESENTATION_WIDTH} `)).toBe(true)
@@ -349,6 +350,28 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   // The strip's fields are the vocabulary's enum of `Page.strip` (the notation keeps its own copy: it imports nothing from session/).
   const strip = LAYOUT_VOCAB.byName.get('Page')!.args.find(a => a.name === 'strip')!.type
   expect(strip.kind === 'list' && strip.item.kind === 'enum' ? strip.item.values : null).toEqual([...STRIP_FIELDS])
+})
+
+// Keep: the formula of the grid from the page's size and the event's bounds (SP_SESS_05_05 «02_12 сітка за розміром сторінки»).
+test('the grid follows the page\'s size: REM_UNITS units in 1 rem, by GRID_STEP within GRID_MIN–GRID_MAX; the event and its bounds [SP_SESS_05_05] [SP_SESS_02_12] [SP_SESS_02_18] [SP_SESS_DEC_41]', async () => {
+  expect(sessionEventOf({ type: 'sess.width', id: 'session', width: 1224, rem: 16.004 })).toEqual({ kind: 'width', size: { width: 1224, rem: 16 } })
+  for (const bad of [{ width: 0, rem: 16 }, { width: 1224, rem: 200 }, { width: 1224, rem: 16, extra: 1 }, { width: 12.5, rem: 16 }, { width: 1224 }]) {
+    expect(sessionEventOf({ type: 'sess.width', ...bad })).toEqual({ skip: 'sess.width with a wrong field' })
+  }
+  const grids = (width: number, rem: number) => [gridWidth('working', { width, rem }), gridWidth('presentation', { width, rem })]
+  expect([grids(1224, 16), grids(3000, 16), grids(600, 16), grids(1224, 20), grids(20_000, 4)]).toEqual([[1000, 750], [2440, 1830], [800, 600], [800, 600], [3200, 2400]])
+  // The event's change: the pair once, the same pair again changes nothing; the snapshot is drawn on the new grid.
+  const t = setup()
+  await t.call({ op: 'note', text: 'one' })
+  await t.draw()
+  expect(t.snapshot()?.width).toBe(PAGE_WIDTH)
+  expect(setPageSize({ width: 1224, rem: 16 })(t.mem.state)).toEqual({ view: true, measure: false })
+  expect(setPageSize({ width: 1224, rem: 16 })(t.mem.state)).toEqual({ view: false, measure: false })
+  t.host.clock += SNAPSHOT_MIN_MS
+  await t.draw()
+  const units = (t.snapshot()?.rows as { sections: { name: string; svg: string | null }[] }[]).flatMap(r => r.sections)
+    .filter(s => s.svg !== null).map(s => [s.name, /viewBox="0 0 (\d+)/.exec(s.svg!)?.[1]])
+  expect([t.snapshot()?.width, units]).toEqual([1000, [['task', '1000'], ['plan', '595'], ['side', '397'], ['objects', '397']]])
 })
 
 test('a column of sections: one column of the row at the largest weight of its shown sections, the height carried [SP_SESS_05_05] [SP_SESS_01_11] [SP_SESS_02_12] [SP_SESS_DEC_40]', () => {
