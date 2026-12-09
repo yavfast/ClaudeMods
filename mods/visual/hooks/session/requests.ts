@@ -493,10 +493,11 @@ function answerAgain(view: ViewState, r: PageRequest): boolean {
 
 /**
  * [SP_SESS_02_03] [SP_SESS_02_20] The reaction to an agent's `turn.start`: the measurement, and for the main agent the
- * page requests its text takes (one composition for register.tsx and the tests).
+ * page requests its text takes (one composition for register.tsx and the tests). `request` is the turn's request for
+ * the narrator (a command's line, [SP_SESS_02_04] «Запит-команда»); the page requests read `text` as it came.
  */
-export function turnStarted(s: SessionState, mem: SessionMemory, agent: string, turnId: string, text: string, now: Time): Changed {
-  const measured = onTurnStart(s, mem, agent, turnId, now, text)
+export function turnStarted(s: SessionState, mem: SessionMemory, agent: string, turnId: string, text: string, now: Time, request = text): Changed {
+  const measured = onTurnStart(s, mem, agent, turnId, now, request)
   return agent === MAIN ? both(measured, requestsTurnStart(s, mem, text, turnId, now)) : measured
 }
 

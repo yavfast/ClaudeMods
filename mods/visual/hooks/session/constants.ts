@@ -169,6 +169,8 @@ export const DESCRIPTION_MAX = 200
 export const PLAN_DRAFT_MAX = 8_000
 /** Characters of the first turn for the narrator. */
 export const FIRST_PROMPT_MAX = 1_000
+/** [SP_SESS_02_04] [SP_SESS_DEC_47] How long the main agent's `turn.start` waits for the host's command list, ms. */
+export const COMMAND_LIST_MS = 500
 /** Narrator events between calls. */
 export const NARRATOR_EVENTS = 40
 /** [SP_SESS_02_04] [SP_SESS_DEC_44] Main-agent action notes since `narration.activityAt` after which the mod adds an event of actions. */

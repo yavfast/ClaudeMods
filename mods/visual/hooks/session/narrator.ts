@@ -10,16 +10,16 @@
 import { isObj } from '../model'
 import { firstLine, messageOf } from '../store'
 import {
-  EVENTS_PLAN_AFTER, GOAL_MAX, MAIN, MAX_STAGES, NARRATOR_BATCH, NARRATOR_HISTORY, NARRATOR_MAX_TOKENS, NARRATOR_MIN_MS,
+  COMMAND_LIST_MS, EVENTS_PLAN_AFTER, GOAL_MAX, MAIN, MAX_STAGES, NARRATOR_BATCH, NARRATOR_HISTORY, NARRATOR_MAX_TOKENS, NARRATOR_MIN_MS,
   NARRATOR_NOTES, NARRATOR_TIMEOUT_MS, NOTE_MAX, RETELL_MAX, TITLE_MAX,
 } from './constants'
 import { eventFolders } from './focus'
 import { addNote, stampAttempt } from './keeper'
 import type { MapIndex } from './map'
 import { activeStage, activityEvent, type Changed, dropStages, sameActive, shareTaken, shareTurn, stillThere, type TurnMemory } from './measure'
-import type { NarratorPort } from './port'
+import type { NarratorPort, SessionIO } from './port'
 import type { SessionMemory } from './state'
-import { cleanText, clipText } from './text'
+import { cleanText, clipText, commandOf, requestOf } from './text'
 import { type AgentId, lastAttemptOf, type Plan, type SessionState, type Stage, type StageStatus, type Time } from './types'
 
 /**
@@ -109,11 +109,39 @@ export const NARRATOR_INSTRUCTION = [
   '- retold: retell the text of each entry of "notes" (by its "id") in 0 to 3 sentences of plain language in the language "lang" (en: English, uk: Ukrainian) for an audience outside the task, with no judgements, paths, identifiers or jargon.',
   '- Add no fact that is not in the input.',
   '- plan: when "askPlan" is true, make a plan of 3 to 7 stages from "request", "history", "events" or "planDraft" and give in "current" the number (from 1) of the stage that runs now, or null; when "askPlan" is false, null.',
+  '- "request" may be a slash command: "/<name> <arguments> — command: <description>". The arguments are the person\'s words; the description says what kind of work the command runs.',
   '- Keep the stages listed in "stages" while they still fit, in their order and with their titles. When "events" show the work of a later stage (for example a review or a check after the changes), make that stage "current". When the work fits no stage, add a stage for it after the stages done or running, never before them.',
   '- "history" lists the events already told, oldest first, with their age in minutes ("minAgo"); "events" are the new ones.',
   `- notes: when "keeperSilent" is true, add up to ${NARRATOR_NOTES} short notes in the language "lang" on what happened by "events", each with the number of its stage in the plan or null; otherwise an empty list.`,
   '- groups: give each folder path of "groups" a short clear name in the language "lang".',
 ].join('\n')
+
+/** [SP_SESS_02_04] One slash command of the host's list (`$.command.list()`) as the request reads it. */
+export type CommandEntry = { name: string; description: string }
+
+/**
+ * [SP_SESS_02_04] «Запит-команда» [SP_SESS_DEC_47]: the request of the main agent's turn for the narrator — for a
+ * command, its line with the description of the host's list, which the hook waits for at most COMMAND_LIST_MS (a
+ * failure or no answer: no description and one debug line, rule ERR-01); any other text as it is, with no call.
+ */
+export async function turnRequest(io: Pick<SessionIO, 'host' | 'after'>, commands: () => Promise<readonly CommandEntry[]>, text: string): Promise<string> {
+  const cmd = commandOf(text)
+  if (cmd === null) return text
+  let about: string | null = null
+  try {
+    const late = new Promise<'late'>(resolve => io.after(COMMAND_LIST_MS, () => resolve('late')))
+    const got = await Promise.race([commands(), late])
+    if (got === 'late') {
+      io.host.debug(`visual: session view: no command list in ${COMMAND_LIST_MS} ms; the request goes without a description`)
+    } else {
+      const description = got.find(c => c.name === cmd.name)?.description.trim() ?? ''
+      if (description !== '') about = description
+    }
+  } catch (err) {
+    io.host.debug(`visual: session view: command list failed: ${firstLine(messageOf(err))}`)
+  }
+  return requestOf(text, about)
+}
 
 /** [SP_SESS_02_04] «Вхід»: one JSON object, the text of the request after the instruction. */
 export function narratorInput(s: SessionState, w: Work, lang: string, now: Time): Record<string, unknown> {

@@ -24,7 +24,7 @@ import {
 import { askDialog } from './session/dialog'
 import { pageClients, sessionEvent } from './session/events'
 import { LABELS } from './session/labels'
-import { checkAsked, checkNarrator, NARRATED_OPS, onMainCall } from './session/narrator'
+import { checkAsked, checkNarrator, NARRATED_OPS, onMainCall, turnRequest } from './session/narrator'
 import type { DeliveryPort, NarratorPort, SessionIO } from './session/port'
 import { agentRemindAnswer, briefPrompt, keeperBrief, mapHintAnswer, markAgentHinted, markMapHinted, markReminded, remindAnswer } from './session/remind'
 import { requestRender } from './session/render'
@@ -416,8 +416,11 @@ export const register: Register = (on, options) => {
       const io = sessionIO($)
       const agent = e.agentId ?? MAIN
       const now = io.host.now()
+      // [SP_SESS_02_04] A command's request waits for the host's list before the reaction, so the turn's reactions
+      // stay in the chain in the order of the events (bounded by COMMAND_LIST_MS).
+      const request = agent === MAIN ? await turnRequest(io, () => $.command.list(), e.text) : e.text
       // [SP_SESS_02_20] The main agent's turn takes the page requests whose marker its text holds.
-      void sess.react(io, (s, m) => turnStarted(s, m, agent, e.turnId, e.text, now))
+      void sess.react(io, (s, m) => turnStarted(s, m, agent, e.turnId, e.text, now, request))
     }
     return next(e)
   })

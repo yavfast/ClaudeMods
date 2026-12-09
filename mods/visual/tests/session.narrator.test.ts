@@ -4,9 +4,10 @@
 // a call it answers (events and a newer draft stay, a switch of session drops the answer).
 
 import { expect, test } from 'claude-code/testing'
-import { ACTION_MAX, NARRATOR_HISTORY, NARRATOR_MAX_TOKENS, NARRATOR_MIN_MS, NOTE_MAX } from '../hooks/session/constants'
+import { ACTION_MAX, FIRST_PROMPT_MAX, NARRATOR_HISTORY, NARRATOR_MAX_TOKENS, NARRATOR_MIN_MS, NOTE_MAX } from '../hooks/session/constants'
 import { both, MAIN, onRequest, onSpawn, onTool, onToolResult, onTurnEnd, onTurnStart } from '../hooks/session/measure'
-import { checkAsked, checkNarrator, onMainCall, setClients } from '../hooks/session/narrator'
+import { checkAsked, checkNarrator, onMainCall, setClients, turnRequest } from '../hooks/session/narrator'
+import { turnStarted } from '../hooks/session/requests'
 import { onPath } from '../hooks/session/focus'
 import type { NarratorPort, SessionIO } from '../hooks/session/port'
 import { SessionMemory } from '../hooks/session/state'
@@ -202,6 +203,50 @@ test('a long turn without a keeper\'s plan: an event of actions every NARRATOR_A
   }
   const event = long.mem.state.view.narration.events[0]!.text
   expect([event, event.length <= NOTE_MAX]).toEqual([`actions: ${longTexts.slice(12).join('; ')}`, true])
+})
+
+test('a command prompt gives the narrator its line with the description of the host\'s list, without the markup; other text and a later turn stay as they were (session 4sharedFlutter) [SP_SESS_05_01] [SP_SESS_02_04] [SP_SESS_DEC_47]', async () => {
+  const { host, mem, io } = setup()
+  const timers: (() => void)[] = []
+  const clock = { host, after: (_ms: number, fn: () => void) => void timers.push(fn) }
+  const about = 'Concept-driven pipeline: concept -&gt; spec -&gt; verify'
+  let calls = 0
+  const list = async () => {
+    calls++
+    return [{ name: 'survey', description: 'Survey the project' }, { name: 'dev-flow', description: ` ${about} ` }]
+  }
+  const markup = '<command-message>dev-flow</command-message>\n<command-name>/dev-flow</command-name>\n<command-args>do https://x\nand more</command-args>'
+  const request = await turnRequest(clock, list, markup)
+  expect(request).toBe(`/dev-flow do https://x\nand more — command: ${about}`)
+  await mem.react(io, (s, m) => turnStarted(s, m, MAIN, 't1', markup, host.clock, request))
+  await mem.react(io, (s, m) => turnStarted(s, m, MAIN, 't2', '<command-name>/survey</command-name>', host.clock, '/survey'))
+  expect(mem.state.view.narration.firstPrompt).toBe(`/dev-flow do https://x and more — command: ${about}`)
+
+  // No entry, a failed list, no answer in COMMAND_LIST_MS: the line alone; the two failures leave a debug line each.
+  expect(await turnRequest(clock, async () => [], markup)).toBe('/dev-flow do https://x\nand more')
+  expect(await turnRequest(clock, async () => { throw new Error('list down') }, markup)).toBe('/dev-flow do https://x\nand more')
+  const waiting = turnRequest(clock, () => new Promise(() => undefined), '<command-name>/dev-flow</command-name>')
+  for (const fn of timers) fn()
+  expect(await waiting).toBe('/dev-flow')
+  expect(host.debugs.filter(d => d.includes('command list'))).toEqual([
+    'visual: session view: command list failed: list down',
+    'visual: session view: no command list in 500 ms; the request goes without a description',
+  ])
+
+  // Not the markup (a plain prompt, a name with a space, no name): the text as it is, with no list call.
+  calls = 0
+  for (const text of ['Fix /dev-flow do', '<command-name>/dev flow</command-name>', '<command-message>x</command-message> <command-name></command-name>']) {
+    expect(await turnRequest(clock, list, text)).toBe(text)
+  }
+  expect(calls).toBe(0)
+
+  // Long arguments stay whole; the cut from the end takes the description.
+  const args = 'a'.repeat(980)
+  const long = setup()
+  const longRequest = await turnRequest(clock, list, `<command-name>/dev-flow</command-name> <command-args>${args}</command-args>`)
+  await long.mem.react(long.io, (s, m) => turnStarted(s, m, MAIN, 't1', 'x', long.host.clock, longRequest))
+  const first = long.mem.state.view.narration.firstPrompt!
+  expect([first.startsWith(`/dev-flow ${args} — com`), [...first].length, first.endsWith('…')]).toEqual([true, FIRST_PROMPT_MAX, true])
 })
 
 test('a plan from events with the narrator\'s notes and folder names; the keeper\'s first plan replaces it whole', async () => {

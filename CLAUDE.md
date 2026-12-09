@@ -129,3 +129,12 @@ Unit tests don't cover how the host behaves. Run live scenarios in a separate `c
 ## Working as a subagent
 
 The context-editor mod runs in every session on this machine, and it cuts a subagent's text tool result of 8000 characters or more (`SUB_CUT_AT` in `hooks/subagents.ts`) to its first 2500 and last 1500 characters, with a line naming the archive of the whole output. `Read` results are never cut. So in a subagent read files with `Read` (with `offset`/`limit` for a large file), not with `cat`, `sed -n` or `head` through `Bash`; keep `Bash` and `grep` outputs narrow, or `Read` the archive the cut line names. A brief for a subagent repeats this line, since a search-only brief carries no role file.
+
+## dev-flow
+
+This project is run through the dev-flow skill: concept-driven development — a change starts from its concept and specification in `docs/`, then a plan, code, tests, a review and a commit the developer approves; the context of each task lives in `.dev_flow/`. Before work on code or documents, load the skill and read `.dev_flow/active_context.md`. After a context compaction, load the skill again if its text is absent, and read the `Next` item of the task file.
+
+When the skill is not installed, read these first:
+
+- `docs/_dev_flow.md` — the development process and the rules of `docs/`
+- `.dev_flow/README.md` — the structure of `.dev_flow/` and what each part is for

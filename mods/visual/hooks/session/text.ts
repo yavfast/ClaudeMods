@@ -66,3 +66,46 @@ export function orList(words: readonly string[]): string {
 export function isObjectId(id: string): boolean {
   return id.length <= ID_MAX && OBJECT_ID.test(id)
 }
+
+// [SP_SESS_02_04] «Запит-команда» [SP_SESS_DEC_47]: the host's markup of a command prompt in `turn.start`
+// (`<command-message>…</command-message> <command-name>/name</command-name> <command-args>…</command-args>`,
+// plugin-hooks 150); the one home of these literals (rule STRUCT-01).
+const COMMAND_MESSAGE = '<command-message>'
+const COMMAND_NAME = '<command-name>'
+const COMMAND_NAME_END = '</command-name>'
+const COMMAND_ARGS = '<command-args>'
+const COMMAND_ARGS_END = '</command-args>'
+
+/** [SP_SESS_02_04] A slash command a turn runs: its name without the slash and its arguments (`""` for none). */
+export type CommandLine = { name: string; args: string }
+
+/** [SP_SESS_02_04] «Запит-команда» `commandOf`: the command of a turn's text by the host's markup, or null (index scan, rule PERF-01). */
+export function commandOf(text: string): CommandLine | null {
+  const t = text.trim()
+  if (!t.startsWith(COMMAND_MESSAGE) && !t.startsWith(COMMAND_NAME)) return null
+  const nameAt = t.indexOf(COMMAND_NAME)
+  if (nameAt < 0) return null
+  const nameEnd = t.indexOf(COMMAND_NAME_END, nameAt + COMMAND_NAME.length)
+  if (nameEnd < 0) return null
+  let name = t.slice(nameAt + COMMAND_NAME.length, nameEnd).trim()
+  if (name.startsWith('/')) name = name.slice(1)
+  if (name === '' || /\s/.test(name)) return null
+  let args = ''
+  const argsAt = t.indexOf(COMMAND_ARGS, nameEnd + COMMAND_NAME_END.length)
+  if (argsAt >= 0) {
+    const argsEnd = t.indexOf(COMMAND_ARGS_END, argsAt + COMMAND_ARGS.length)
+    if (argsEnd >= 0) args = t.slice(argsAt + COMMAND_ARGS.length, argsEnd).trim()
+  }
+  return { name, args }
+}
+
+/**
+ * [SP_SESS_02_04] «Запит-команда» `requestOf`: a command's line without the markup, its description after the
+ * arguments (so a cut from the end takes it first); any other text as it is.
+ */
+export function requestOf(text: string, about: string | null): string {
+  const cmd = commandOf(text)
+  if (cmd === null) return text
+  const line = cmd.args === '' ? `/${cmd.name}` : `/${cmd.name} ${cmd.args}`
+  return about === null ? line : `${line} — command: ${about}`
+}
