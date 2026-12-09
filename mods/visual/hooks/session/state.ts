@@ -23,7 +23,7 @@ import type { SessionSnapshot } from './snapshot'
 import { isObjectId } from './text'
 import {
   type AgentId, emptyMeasure, emptyRequests, emptyState, emptyView, type HostState, isPageSize, LEVELS, MAP_VIEWS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
-  type SessionState, type StateFile, type StripMarks, TARGET_KINDS, type Time, type ViewState,
+  type SessionState, STAGE_STATUSES, type StateFile, type StripMarks, TARGET_KINDS, type Time, type ViewState,
 } from './types'
 
 /** [SP_SESS_01_02] The path of a state file in the session folder. */
@@ -66,7 +66,7 @@ const isItem = (v: unknown) => fields(v, {
   key: orNull(isStr), at: isNum, closedAt: orNull(isNum),
 })
 const isStage = (v: unknown) => fields(v, {
-  id: isStr, n: isInt, title: isStr, goal: orNull(isStr), status: oneOf('planned', 'running', 'done', 'skipped', 'failed'),
+  id: isStr, n: isInt, title: isStr, goal: orNull(isStr), status: oneOf(...STAGE_STATUSES),
   attempts: listOf(isAttempt), rev: isInt, earlierPlan: isBool, items: listOf(isItem), by: oneOf('keeper', 'narrator'),
 })
 // [SP_SESS_01_06] A subagent's note (`by: agent`, PL_SESS phase 17) names its agent; no other note has the fields.
@@ -78,7 +78,7 @@ const isNote = (v: unknown) => fields(v, {
   : (v as Obj).agent === undefined && (v as Obj).agentStage === undefined)
 // [SP_SESS_01_06] [SP_SESS_04_06] A subagent's plan and its stages.
 const isAgentStage = (v: unknown) => fields(v, {
-  id: isStr, title: isStr, goal: orNull(isStr), status: oneOf('planned', 'running', 'done', 'skipped', 'failed'),
+  id: isStr, title: isStr, goal: orNull(isStr), status: oneOf(...STAGE_STATUSES),
   attempt: x => isInt(x) && x >= 0, startedAt: orNull(isNum), endedAt: orNull(isNum), reason: orNull(isStr),
 })
 const isAgentPlan = (v: unknown) => fields(v, {
@@ -129,6 +129,9 @@ export function asView(v: unknown): ViewState | null {
     narration: x => fields(x, {
       firstPrompt: orNull(isStr), events: listOf(e => fields(e, { at: isNum, text: isStr })), groups: recordOf(isStr),
       unanswered: u => fields(u, { plan: isBool, notes: listOf(isStr), groups: listOf(isStr) }),
+      // [SP_SESS_01_06] [SP_SESS_DEC_44] Optional: a file written before PL_SESS phase 19 has neither.
+      told: x => x === undefined || listOf(e => fields(e, { at: isNum, text: isStr }))(x),
+      activityAt: x => x === undefined || orNull(isNum)(x),
     }),
     level: oneOf(...LEVELS),
     mode: oneOf(...MODES),

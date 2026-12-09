@@ -132,6 +132,37 @@ test('plan: a new task with new: true starts every stage anew and leaves the ear
   expect([q.view().notes, q.view().task!.startedAt]).toEqual([[], q.host.clock])
 })
 
+test('plan with status: new stages declared done, skipped or running in one call over the narrator\'s plan; two running, a kept stage\'s other status, a second running and an unknown status are refused (session 4sharedFlutter) [SP_SESS_05_01] [SP_SESS_02_02] [SP_SESS_DEC_46]', async () => {
+  const k = keeper()
+  await k.call({ op: 'plan', title: 'Load the state', stages: [{ id: 'z', title: 'Z' }] })
+  const t0 = k.host.clock
+  k.mem.state.view.plan = {
+    rev: 1, source: 'events', replacedAt: null, stages: [
+      { id: 'e1', n: 1, title: 'Read', goal: null, status: 'done', attempts: [], rev: 1, earlierPlan: false, items: [], by: 'narrator' },
+      { id: 'e2', n: 2, title: 'Look up', goal: null, status: 'running', attempts: [{ n: 1, startedAt: t0, endedAt: null, status: 'running', reason: null }], rev: 1, earlierPlan: false, items: [], by: 'narrator' },
+    ],
+  }
+  k.mem.state.view.task = { title: 'From events', goal: null, by: 'narrator', startedAt: 0 }
+  k.host.clock += 60_000
+  const now = k.host.clock
+  const r = await k.call({ op: 'plan', title: 'ANDROID-8024', stages: [
+    { id: 'a', title: 'Read', status: 'done' }, { id: 'b', title: 'Look up', status: 'skipped' }, { id: 'c', title: 'Review', status: 'running' }, { id: 'd', title: 'Verify' },
+  ] })
+  expect(r.text).toBe('session_view: plan ok — plan rev 2: 4 stages (0 kept from the earlier plan); status from the input: a done, b skipped, c running')
+  expect(k.view().plan!.stages.map(s => [s.id, s.status, s.attempts.map(a => [a.n, a.startedAt, a.endedAt, a.status])])).toEqual([
+    ['a', 'done', [[1, now, now, 'done']]], ['b', 'skipped', [[1, now, now, 'skipped']]], ['c', 'running', [[1, now, null, 'running']]], ['d', 'planned', []],
+  ])
+  expect(runningCount(k.view())).toBe(1)
+  expect((await k.call({ op: 'plan', title: 'T', stages: [{ id: 'x', title: 'X', status: 'running' }, { id: 'y', title: 'Y', status: 'running' }] })).text)
+    .toBe('session_view: plan refused — BAD_INPUT: at most one stage running\nhint: give status running to one stage at most')
+  expect((await k.call({ op: 'plan', title: 'ANDROID-8024', stages: [{ id: 'a', title: 'Read' }, { id: 'c', title: 'Review', status: 'done' }] })).text)
+    .toBe('session_view: plan refused — BAD_INPUT: c keeps its status running\nhint: change it with op stage')
+  expect((await k.call({ op: 'plan', title: 'ANDROID-8024', stages: [{ id: 'c', title: 'Review' }, { id: 'e', title: 'Fix', status: 'running' }] })).text)
+    .toBe('session_view: plan refused — STAGE_BUSY: c is running\nhint: finish c first, or declare e without status running')
+  expect((await k.call({ op: 'plan', title: 'T', stages: [{ id: 'x', title: 'X', status: 'half' }] })).text)
+    .toBe('session_view: plan refused — BAD_INPUT: stages[0].status "half" is unknown\nhint: status: planned, running, done, skipped or failed')
+})
+
 test('stage: start while another runs, done with then, a then that cannot start, a return with and without a reason; progress drops on a return, its reason is a note [SP_SESS_05_01] [SP_SESS_04_01] [SP_SESS_02_02]', async () => {
   const k = keeper()
   await k.call(PLAN)

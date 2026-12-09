@@ -6,6 +6,9 @@
 
 // [SP_SESS_02_05] [C_SESS_DEC_28] [SP_SESS_DEC_35] The reminder to a subagent to declare its own plan goes the
 // same way, with the answer of its own call, once per subagent per session.
+// [SP_SESS_02_05] [SP_SESS_DEC_43] The keeper's brief line goes beside the person's prompt (`prompt.submit`'s
+// `context`) while the page is open and the keeper has declared no plan: a request at the start of the work, as the
+// subagent's brief line is; the reminder above stays for the middle of it.
 
 import { AGENT_HINTS_KEPT, AGENT_PLAN_AFTER, KEEPER_STALE_MS, MAIN, MAP_SKILL, REMIND_EVERY_MS } from './constants'
 import type { MapIndex, ProjectMap } from './map'
@@ -29,11 +32,49 @@ export function reminderDue(s: SessionState, clients: number, remindAt: Time | n
   if (since === null || now - since < KEEPER_STALE_MS) return null
   const last = Math.max(view.keeper.lastRemindAt ?? Number.NEGATIVE_INFINITY, remindAt ?? Number.NEGATIVE_INFINITY)
   if (now - last < REMIND_EVERY_MS) return null
-  if (view.plan?.source !== 'keeper') {
-    return 'The session page is open and no plan is declared yet. Declare it with session_view op plan when you know the stages.'
-  }
+  if (view.plan?.source !== 'keeper') return noPlanText(s)
   const minutes = Math.floor((now - since) / MINUTE_MS)
   return `The session page is open and the session view was last updated ${minutes} min ago. At the next stage boundary or notable result, update it with session_view (op stage or note).`
+}
+
+/**
+ * [SP_SESS_02_05] [SP_SESS_DEC_43] [SP_SESS_DEC_46] The reminder's text with no keeper's plan: the stages of the
+ * narrator's current plan, to confirm or correct with one `plan` call that carries their status; without any plan,
+ * the bare request.
+ */
+function noPlanText(s: SessionState): string {
+  const stages = (s.view.plan?.stages ?? []).filter(st => !st.earlierPlan)
+  if (stages.length === 0) {
+    return 'The session page is open and the task has no plan from you. Declare the task\'s plan now with one session_view call (op plan, the stages of the task with their status), then mark each stage with op stage as you go.'
+  }
+  const list = stages.map(st => `${st.n} "${st.title}" ${st.status}`).join('; ')
+  return `The session page is open and the task has no plan from you, so the page shows stages guessed from events: ${list}. Declare the task's plan now with one session_view call (op plan, each stage with its status): keep these stages or correct them, then mark each stage with op stage as you go.`
+}
+
+/**
+ * [SP_SESS_02_05] [SP_SESS_DEC_43] «Рядок доручення ведучому»: the text the mod adds to the `context` of the person's
+ * prompt while the page is open and the keeper has declared no plan, verbatim.
+ */
+export const KEEPER_BRIEF = `(The session page is open and shows this task to the person. If the request takes several steps, first declare the task's plan with the session_view tool (${SESSION_TOOL_NAME}), op plan, then mark each stage with op stage as you go and add op note for a finding. Until you do, the page shows stages guessed from events.)`
+
+/** [SP_SESS_02_05] The origins of a prompt that are the person's words: the terminal's Enter, Remote Control, the SDK host's turn (VS Code). */
+const PERSON_ORIGINS: ReadonlySet<string> = new Set(['composer', 'bridge', 'sdk'])
+
+/** The fields of a `prompt.submit` event the brief line reads. */
+export type PromptEvent = { text?: unknown; isMeta?: true; origin?: { kind?: unknown }; context?: readonly string[] }
+
+/**
+ * [SP_SESS_02_05] [SP_SESS_DEC_43] The prompt's `context` with the keeper's brief line, or null when it stays: the
+ * page closed, a keeper's plan declared, a prompt that is not the person's words (a plugin's, a task notification,
+ * a peer's, a scheduled one) or not seen as typed (`isMeta`), or one that already names `session_view`. The state
+ * counts only when it is the prompt's session (`promptDir` = `loadedDir`): a prompt after `/clear` or `/resume` comes
+ * before the turn that loads its session, so it is judged as without a keeper's plan; so is one with no folder.
+ */
+export function keeperBrief(e: PromptEvent, s: SessionState, clients: number, promptDir: string | null, loadedDir: string | null): string[] | null {
+  const loaded = promptDir !== null && promptDir === loadedDir
+  if (clients < 1 || (loaded && s.view.plan?.source === 'keeper') || e.isMeta === true) return null
+  if (!PERSON_ORIGINS.has(String(e.origin?.kind ?? '')) || (typeof e.text === 'string' && e.text.includes('session_view'))) return null
+  return [...(e.context ?? []), KEEPER_BRIEF]
 }
 
 /** The fields of a `tool.call` answer the reminder reads and adds to. */

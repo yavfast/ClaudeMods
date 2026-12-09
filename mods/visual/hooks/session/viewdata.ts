@@ -6,7 +6,7 @@
 
 import { paletteColor, THEME, type Theme } from '../draw/theme'
 import { currentAction, trailOf } from './actions'
-import { agentPlanOf, runningAgentStage } from './agentplan'
+import { agentPlanOf, runningAgentStage } from './agentplanstate'
 import { AGENT_NAME_MAX, FOCUS_MARKS_DRAWN, MAIN, STAGE_SIGN, STAGE_TONE } from './constants'
 import type { MapIndex } from './map'
 import { duration, formatter, type FocusMarkView, type SessionDraw } from './expand'

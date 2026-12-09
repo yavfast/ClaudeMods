@@ -6,6 +6,7 @@ import { expect, test } from 'claude-code/testing'
 import { actionText, currentAction, trailOf } from '../hooks/session/actions'
 import { ACTION_ARG_MAX, ACTION_MAX, ACTION_TRAIL } from '../hooks/session/constants'
 import { opPlan, opStage } from '../hooks/session/keeper'
+import { LABELS } from '../hooks/session/labels'
 import { activeStage, MAIN, onReport, onSpawn, onTool, onToolEnd, onTurnEnd, onTurnStart, recover, SESSION_TOOL_NAME, type TurnMemory } from '../hooks/session/measure'
 import { emptyState, type SessionState } from '../hooks/session/types'
 
@@ -91,7 +92,7 @@ test('action notes: a turn\'s end, a report and a reload close them; the trail k
   expect(s.measure.actions!.filter(a => a.endedAt === null).map(a => a.agent)).toEqual([SUB])
   expect(currentAction(s.measure, SUB)?.text).toBe('Grep: todo')
   // The subagent's report closes its call.
-  onReport(s, { agentId: SUB, status: 'completed' }, 3_100)
+  onReport(s, { agentId: SUB, status: 'completed' }, 3_100, LABELS.en.closed)
   expect([currentAction(s.measure, SUB), s.measure.actions!.filter(a => a.endedAt === null).length]).toEqual([undefined, 0])
   // A reload closes every open call.
   onTool(s, MAIN, 'Bash', { tool_use_id: 'm9' }, 3_200)

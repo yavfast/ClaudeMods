@@ -10,25 +10,27 @@
 import { isObj } from '../model'
 import { firstLine, messageOf } from '../store'
 import {
-  EVENTS_PLAN_AFTER, GOAL_MAX, MAX_STAGES, NARRATOR_BATCH, NARRATOR_MAX_TOKENS, NARRATOR_MIN_MS, NARRATOR_NOTES,
-  NARRATOR_TIMEOUT_MS, NOTE_MAX, RETELL_MAX, TITLE_MAX,
+  EVENTS_PLAN_AFTER, GOAL_MAX, MAIN, MAX_STAGES, NARRATOR_BATCH, NARRATOR_HISTORY, NARRATOR_MAX_TOKENS, NARRATOR_MIN_MS,
+  NARRATOR_NOTES, NARRATOR_TIMEOUT_MS, NOTE_MAX, RETELL_MAX, TITLE_MAX,
 } from './constants'
 import { eventFolders } from './focus'
 import { addNote, stampAttempt } from './keeper'
 import type { MapIndex } from './map'
-import { activeStage, type Changed, dropStages, sameActive, shareTaken, shareTurn, stillThere, type TurnMemory } from './measure'
+import { activeStage, activityEvent, type Changed, dropStages, sameActive, shareTaken, shareTurn, stillThere, type TurnMemory } from './measure'
 import type { NarratorPort } from './port'
 import type { SessionMemory } from './state'
 import { cleanText, clipText } from './text'
-import { lastAttemptOf, type Plan, type SessionState, type Stage, type StageStatus, type Time } from './types'
+import { type AgentId, lastAttemptOf, type Plan, type SessionState, type Stage, type StageStatus, type Time } from './types'
 
 /**
  * [SP_SESS_01_08] The narrator's state in the module: a call in flight, the last call and stage boundary, the
  * deferred check (`timer`; its moment and generation: a check re-armed in place makes the older one a no-op) and
- * the failures in a row. Lost with a reload of the module, as is every field of §01_08.
+ * the failures in a row; `asked` — an event of actions waits for its check ([SP_SESS_DEC_44]). Lost with a reload of
+ * the module, as is every field of §01_08.
  */
 export type NarratorMemory = {
   inFlight: boolean
+  asked: boolean
   lastCallAt: Time | null
   lastBoundaryAt: Time | null
   timer: boolean
@@ -39,7 +41,7 @@ export type NarratorMemory = {
 
 /** [SP_SESS_02_06] The narrator of a session just loaded: nothing in flight, no call, no failure. */
 export function emptyNarrator(): NarratorMemory {
-  return { inFlight: false, lastCallAt: null, lastBoundaryAt: null, timer: false, timerAt: null, gen: 0, failures: 0 }
+  return { inFlight: false, asked: false, lastCallAt: null, lastBoundaryAt: null, timer: false, timerAt: null, gen: 0, failures: 0 }
 }
 
 /**
@@ -106,13 +108,15 @@ export const NARRATOR_INSTRUCTION = [
   '{"retold":[{"id":string,"text":string}],"plan":null|{"title":string,"goal":string|null,"stages":[{"title":string}],"current":int|null},"notes":[{"stage":int|null,"text":string}],"groups":[{"path":string,"name":string}]}',
   '- retold: retell the text of each entry of "notes" (by its "id") in 0 to 3 sentences of plain language in the language "lang" (en: English, uk: Ukrainian) for an audience outside the task, with no judgements, paths, identifiers or jargon.',
   '- Add no fact that is not in the input.',
-  '- plan: when "askPlan" is true, make a plan of 3 to 7 stages from "request", "events" or "planDraft" (keep the stages listed in "stages" while they still fit) and give in "current" the number (from 1) of the stage that runs now, or null; when "askPlan" is false, null.',
+  '- plan: when "askPlan" is true, make a plan of 3 to 7 stages from "request", "history", "events" or "planDraft" and give in "current" the number (from 1) of the stage that runs now, or null; when "askPlan" is false, null.',
+  '- Keep the stages listed in "stages" while they still fit, in their order and with their titles. When "events" show the work of a later stage (for example a review or a check after the changes), make that stage "current". When the work fits no stage, add a stage for it after the stages done or running, never before them.',
+  '- "history" lists the events already told, oldest first, with their age in minutes ("minAgo"); "events" are the new ones.',
   `- notes: when "keeperSilent" is true, add up to ${NARRATOR_NOTES} short notes in the language "lang" on what happened by "events", each with the number of its stage in the plan or null; otherwise an empty list.`,
   '- groups: give each folder path of "groups" a short clear name in the language "lang".',
 ].join('\n')
 
 /** [SP_SESS_02_04] «Вхід»: one JSON object, the text of the request after the instruction. */
-export function narratorInput(s: SessionState, w: Work, lang: string): Record<string, unknown> {
+export function narratorInput(s: SessionState, w: Work, lang: string, now: Time): Record<string, unknown> {
   const v = s.view
   const input: Record<string, unknown> = {
     lang,
@@ -120,6 +124,7 @@ export function narratorInput(s: SessionState, w: Work, lang: string): Record<st
     stages: (v.plan?.stages ?? []).filter(st => !st.earlierPlan).map(st => ({ title: st.title, status: st.status })),
     notes: w.notes,
     events: v.narration.events.map(e => e.text),
+    history: historyOf(s, now),
     askPlan: w.plan,
     groups: w.groups,
     keeperSilent: v.plan?.source !== 'keeper',
@@ -130,9 +135,14 @@ export function narratorInput(s: SessionState, w: Work, lang: string): Record<st
   return input
 }
 
+/** [SP_SESS_02_04] «Вхід» `history`: the told events, oldest first, each with its age in whole minutes. */
+function historyOf(s: SessionState, now: Time): { minAgo: number; text: string }[] {
+  return (s.view.narration.told ?? []).map(e => ({ minAgo: Math.max(0, Math.floor((now - e.at) / 60_000)), text: e.text }))
+}
+
 /** The narrator's prompt: the instruction, then the input. */
-export function narratorPrompt(s: SessionState, w: Work, lang: string): string {
-  return `${NARRATOR_INSTRUCTION}\n\nInput:\n${JSON.stringify(narratorInput(s, w, lang))}`
+export function narratorPrompt(s: SessionState, w: Work, lang: string, now: Time): string {
+  return `${NARRATOR_INSTRUCTION}\n\nInput:\n${JSON.stringify(narratorInput(s, w, lang, now))}`
 }
 
 /** [SP_SESS_02_04] «Вихід», checked. */
@@ -286,7 +296,10 @@ export function applyOutput(s: SessionState, mem: TurnMemory, w: Work, out: Narr
   if (sent !== null) {
     let i = events.length - 1
     while (i >= 0 && !(events[i]!.at === sent.at && events[i]!.text === sent.text)) i--
+    const carried = i >= 0 ? events.slice(0, i + 1) : events.filter(e => e.at <= sent.at)
     v.narration.events = i >= 0 ? events.slice(i + 1) : events.filter(e => e.at > sent.at)
+    // [SP_SESS_02_04] [SP_SESS_DEC_44] The events the call carried become the history of the next calls.
+    v.narration.told = [...(v.narration.told ?? []), ...carried].slice(-NARRATOR_HISTORY)
   }
   if (v.narration.events.length === 0) {
     const un = v.narration.unanswered
@@ -310,6 +323,31 @@ export function checkNarrator(port: NarratorPort, mem: SessionMemory): Promise<v
   })
 }
 
+/**
+ * [SP_SESS_02_04] [SP_SESS_DEC_44] The reaction to a call of the main agent after its action note: the event of
+ * actions, when due, marks the narrator `asked`; other agents give none.
+ */
+export function onMainCall(s: SessionState, mem: { narrator: NarratorMemory }, agent: AgentId, now: Time): Changed {
+  if (agent !== MAIN) return { view: false, measure: false }
+  const { changed, added } = activityEvent(s, now)
+  if (added) mem.narrator.asked = true
+  return changed
+}
+
+/**
+ * [SP_SESS_02_04] «Коли» after an event of actions: a step of the chain behind the call's reaction; it checks the
+ * narrator only when that reaction asked, so a call without an event costs no reading of the work.
+ */
+export function checkAsked(port: NarratorPort, mem: SessionMemory): Promise<void> {
+  return mem.chain(async () => {
+    if (!mem.narrator.asked) return
+    mem.narrator.asked = false
+    decide(port, mem)
+  }).catch((err: unknown) => {
+    port.host.debug(`visual: session view: narrator check failed: ${firstLine(messageOf(err))}`)
+  })
+}
+
 /** [SP_SESS_02_04] The decision of one check (on the chain). */
 function decide(port: NarratorPort, mem: SessionMemory): void {
   const n = mem.narrator
@@ -328,7 +366,7 @@ function decide(port: NarratorPort, mem: SessionMemory): void {
   n.lastCallAt = now
   const events = mem.state.view.narration.events
   const sent = events.length > 0 ? { ...events[events.length - 1]! } : null
-  void call(port, mem, n, dir, w, sent, narratorPrompt(mem.state, w, mem.lang))
+  void call(port, mem, n, dir, w, sent, narratorPrompt(mem.state, w, mem.lang, now))
 }
 
 /**

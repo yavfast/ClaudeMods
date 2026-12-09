@@ -4,9 +4,9 @@
 // a call it answers (events and a newer draft stay, a switch of session drops the answer).
 
 import { expect, test } from 'claude-code/testing'
-import { NARRATOR_MAX_TOKENS, NARRATOR_MIN_MS } from '../hooks/session/constants'
-import { MAIN, onRequest, onSpawn, onTool, onToolResult, onTurnEnd, onTurnStart } from '../hooks/session/measure'
-import { checkNarrator, setClients } from '../hooks/session/narrator'
+import { ACTION_MAX, NARRATOR_HISTORY, NARRATOR_MAX_TOKENS, NARRATOR_MIN_MS, NOTE_MAX } from '../hooks/session/constants'
+import { both, MAIN, onRequest, onSpawn, onTool, onToolResult, onTurnEnd, onTurnStart } from '../hooks/session/measure'
+import { checkAsked, checkNarrator, onMainCall, setClients } from '../hooks/session/narrator'
 import { onPath } from '../hooks/session/focus'
 import type { NarratorPort, SessionIO } from '../hooks/session/port'
 import { SessionMemory } from '../hooks/session/state'
@@ -150,6 +150,58 @@ test('the narrator runs only with the page open, keeps its gap with one deferred
   expect(port.prompts.length).toBe(6)
   expect(port.input(5).events).toEqual(['agent started (Explore: Find the failing test)'])
   expect(mem.state.view.narration.events).toEqual([])
+})
+
+test('a long turn without a keeper\'s plan: an event of actions every NARRATOR_ACTIVITY_CALLS calls and its check, the told events as history with their age, a launch\'s check point; bare labels and a keeper\'s plan give none (session 4sharedFlutter) [SP_SESS_05_01] [SP_SESS_02_04] [SP_SESS_DEC_44]', async () => {
+  const { host, mem, io, port, settle, check } = setup()
+  setClients(port, mem, 1)
+  await settle()
+  const t0 = host.clock
+  const call = async (at: number, description: string | null) => {
+    await mem.react(io, (s, m) => both(onTool(s, MAIN, 'Bash', description === null ? {} : { description }, at), onMainCall(s, m, MAIN, at)))
+    await checkAsked(port, mem)
+    await settle()
+  }
+  const texts = ['Read the ticket', 'Build the debug APK', null, 'Run unit tests', 'Build the debug APK', 'Install on the device', 'Edit A', 'Edit B', 'Edit C', 'Edit D', 'Edit E', 'Edit F', 'Edit G', 'Edit H', 'Run unit tests']
+  port.replies.push(answer({ retold: [], plan: { title: 'Ticket', goal: null, stages: [{ title: 'Read' }, { title: 'Build' }, { title: 'Review' }], current: 2 } }))
+  for (let i = 0; i < texts.length - 1; i++) await call(t0 + i, texts[i]!)
+  expect(port.prompts.length).toBe(0)
+  await call(t0 + 14, texts[14]!)
+  const actions = 'actions: Edit B; Edit C; Edit D; Edit E; Edit F; Edit G; Edit H; Run unit tests'
+  expect([port.prompts.length, port.input(0).events, port.input(0).history]).toEqual([1, [actions], []])
+  expect([mem.state.view.narration.activityAt, mem.state.view.narration.events, mem.state.view.narration.told]).toEqual([t0 + 14, [], [{ at: t0 + 14, text: actions }]])
+
+  // A launch three minutes later is a check point; the history carries the told events with their age, at most NARRATOR_HISTORY.
+  port.advance(t0 + 14 + 3 * 60_000)
+  await settle()
+  const older = Array.from({ length: NARRATOR_HISTORY - 1 }, (_, i) => ({ at: t0 - 60_000 * (20 - i), text: `old ${i}` }))
+  mem.state.view.narration.told = [...older, ...mem.state.view.narration.told!]
+  await mem.react(io, s => onSpawn(s, 'sub1', { subagentType: 'general-purpose', description: 'Pre-commit review round 1' }, host.clock))
+  port.replies.push(answer({ retold: [], plan: null }))
+  await check()
+  expect(port.prompts.length).toBe(2)
+  expect(port.input(1).events).toEqual(['agent started (general-purpose: Pre-commit review round 1)'])
+  const history = port.input(1).history as { minAgo: number; text: string }[]
+  expect([history.length, history[0], history[NARRATOR_HISTORY - 1]]).toEqual([NARRATOR_HISTORY, { minAgo: 23, text: 'old 0' }, { minAgo: 3, text: actions }])
+  const told = mem.state.view.narration.told!
+  expect([told.length, told[0]!.text, told[NARRATOR_HISTORY - 1]!.text]).toEqual([NARRATOR_HISTORY, 'old 1', 'agent started (general-purpose: Pre-commit review round 1)'])
+
+  // Bare labels alone: no event, the moment moves; with a keeper's plan: no event at all.
+  const t1 = host.clock
+  for (let i = 1; i <= 15; i++) await call(t1 + i, null)
+  expect([mem.state.view.narration.events, mem.state.view.narration.activityAt, port.prompts.length]).toEqual([[], t1 + 15, 2])
+  await runOp(io, mem, { op: 'plan', title: 'Ticket', stages: [{ id: 'read', title: 'Read' }] })
+  for (let i = 16; i <= 31; i++) await call(t1 + i, `Step ${i}`)
+  expect([mem.state.view.narration.events, mem.state.view.narration.activityAt]).toEqual([[], t1 + 15])
+
+  // Long descriptions (ACTION_MAX each): the oldest texts leave the event, the newest stay within NOTE_MAX.
+  const long = setup()
+  const longTexts = Array.from({ length: 15 }, (_, i) => `Step ${String(i).padStart(2, '0')} `.padEnd(ACTION_MAX, 'x'))
+  for (let i = 0; i < longTexts.length; i++) {
+    await long.mem.react(long.io, (s, m) => both(onTool(s, MAIN, 'Bash', { description: longTexts[i]! }, t0 + i), onMainCall(s, m, MAIN, t0 + i)))
+  }
+  const event = long.mem.state.view.narration.events[0]!.text
+  expect([event, event.length <= NOTE_MAX]).toEqual([`actions: ${longTexts.slice(12).join('; ')}`, true])
 })
 
 test('a plan from events with the narrator\'s notes and folder names; the keeper\'s first plan replaces it whole', async () => {

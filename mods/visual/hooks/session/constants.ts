@@ -171,6 +171,12 @@ export const PLAN_DRAFT_MAX = 8_000
 export const FIRST_PROMPT_MAX = 1_000
 /** Narrator events between calls. */
 export const NARRATOR_EVENTS = 40
+/** [SP_SESS_02_04] [SP_SESS_DEC_44] Main-agent action notes since `narration.activityAt` after which the mod adds an event of actions. */
+export const NARRATOR_ACTIVITY_CALLS = 15
+/** [SP_SESS_DEC_44] Action texts in one event of actions. */
+export const NARRATOR_ACTIVITY_MAX = 8
+/** [SP_SESS_DEC_44] Told events kept in `narration.told`, the narrator's history. */
+export const NARRATOR_HISTORY = 12
 /** Narrator notes per call. */
 export const NARRATOR_NOTES = 3
 /** Minute buckets of metrics. */

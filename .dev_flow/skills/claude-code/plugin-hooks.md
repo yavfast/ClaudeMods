@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-12-06
+updated: 2026-12-09
 kind: procedural
 promotion: established
 freshness:
@@ -214,6 +214,7 @@ freshness:
 | 147 | Переліки сесії залежать від поверхні: термінал (більше інструментів, вбудованих команд, серверів `ide`/`claude-artifacts`, плагінів термінала) ≠ stream-json; вбудований хост VS Code — своєї версії | [plugin-hooks-lists.md#p147](plugin-hooks-lists.md#p147) |
 | 148 | `ui.render` несе `e.viewport` (`columns` у клітинках шрифту коду, `rows`, `isFullscreen`); VS Code 2.1.337 дає `ToolUse` ширину смуги над полем вводу (≤ ≈ 850 CSS px), не місця картки, і при зміні ширини хук картки сам не викликає; `AbovePrompt` викликається відразу, `$.ui.invalidate('ui.render')` з нього перепитує всі картки (наживо) | [plugin-hooks-ui.md#p148](plugin-hooks-ui.md#p148) |
 | 149 | VS Code 2.1.337: таблиця `Markdown` у картці й на панелі — на ширину місця (у картці — на всю ширину розмови, ширше за `e.viewport`), перенос клітинок по словах, стовпці під вміст; 9 стовпців у ≈ 465 px без прокрутки; `Svg`-таблиця 720 рве слова | [plugin-hooks-ui.md#p149](plugin-hooks-ui.md#p149) |
+| 150 | `prompt.submit` плагіна користувацького рівня: `context` доходить до моделі поруч із sec-default, і для запиту-команди; `turn.start` команди — розмітка `<command-name>…<command-args>…`, не розгорнутий текст | [plugin-hooks-commands.md#p150](plugin-hooks-commands.md#p150) |
 
 ## References
 

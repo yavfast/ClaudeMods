@@ -57,6 +57,11 @@ export function isStageId(id: string): boolean {
   return id.length <= ID_MAX && STAGE_ID.test(id)
 }
 
+/** Words of a refusal or a field text: `a, b or c`. */
+export function orList(words: readonly string[]): string {
+  return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`
+}
+
 /** [SP_SESS_01_01] True for an ObjectId: `[a-z0-9][a-z0-9.-]*`, ≤ 40. */
 export function isObjectId(id: string): boolean {
   return id.length <= ID_MAX && OBJECT_ID.test(id)

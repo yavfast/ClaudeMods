@@ -118,3 +118,21 @@ export function trailOf(m: MeasureState, active: { id: StageId; attempt: number 
   marks.sort((x, y) => x.at - y.at)
   return marks.slice(-ACTION_TRAIL)
 }
+
+/**
+ * [SP_SESS_02_04] [SP_SESS_DEC_44] «Подія дій»: the action notes of `agent` after `since` (null: every note of the
+ * journal) — their count, and their texts in time order: the mod's bare labels left out, each text once (its
+ * newest case), the newest `max`.
+ */
+export function activitySince(m: MeasureState, agent: AgentId, since: Time | null, max: number): { count: number; texts: string[] } {
+  const marks = (m.actions ?? []).filter(a => a.agent === agent && (since === null || a.at > since))
+  const seen = new Set<string>()
+  const texts: string[] = []
+  for (let i = marks.length - 1; i >= 0 && texts.length < max; i--) {
+    const mark = marks[i]!
+    if (isBareLabel(mark) || seen.has(mark.text)) continue
+    seen.add(mark.text)
+    texts.push(mark.text)
+  }
+  return { count: marks.length, texts: texts.reverse() }
+}

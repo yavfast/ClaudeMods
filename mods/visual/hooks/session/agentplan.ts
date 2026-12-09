@@ -1,25 +1,18 @@
 // [SP_SESS_02_29] [SP_SESS_04_06] [C_SESS_DEC_28] [SP_SESS_DEC_34] A subagent's own plan: the operations `plan`,
 // `stage` and `note` of a `session_view` call that carries `agentId`, over a copy of the session state. The same
 // input checks as the keeper's (§03_03) and the pairs of transitions of [SP_SESS_04_01] (`checkMove`) plus done or
-// fail of a planned stage ([SP_SESS_04_06]: it starts first), but no
+// fail of a planned stage ([SP_SESS_04_06]: ended at once, beside a running stage too), but no
 // attempt records, no items, and nothing of the task: the keeper's account, the task, the task's plan, its items,
-// offers, the maps and the narrator stay as they were. Pure: the caller (tool.ts) owns the chain and the write.
+// offers, the maps and the narrator stay as they were; `status` of a stage in `plan` has no effect here
+// ([SP_SESS_DEC_46]). The node's final status closes the plan (closeAgentPlan in agentplanstate.ts, [SP_SESS_DEC_45]).
+// Pure: the caller (tool.ts) owns the chain and the write.
 
 import { counted } from '../result'
+import { agentPlanOf, runningAgentStage } from './agentplanstate'
 import { AGENT_PLANS_KEPT, AGENT_STAGES_MAX, GOAL_MAX, MAX_NOTES, NOTE_MAX, TITLE_MAX } from './constants'
 import { ACTION_TO, checkMove, checkStages, isRefusal, maybeText, needText, type OpInput, type OpOutcome, progressOfStages, type Refusal, refused } from './keeper'
 import { nodeOf, subNode } from './measure'
 import type { AgentId, AgentNode, AgentPlan, AgentStage, MeasureState, Note, SessionState, Time, ViewState } from './types'
-
-/** [SP_SESS_02_29] The subagent's own plan, if it declared one. */
-export function agentPlanOf(view: ViewState, agent: AgentId): AgentPlan | undefined {
-  return view.agentPlans?.find(p => p.agent === agent)
-}
-
-/** [SP_SESS_04_06] The running stage of a subagent's plan: at most one. */
-export function runningAgentStage(plan: AgentPlan | undefined): AgentStage | undefined {
-  return plan?.stages.find(st => st.status === 'running')
-}
 
 /** [SP_SESS_02_29] A StageRef in a subagent's plan: a number is its position (1…N), a string its id. */
 function findAgentStage(plan: AgentPlan, ref: string | number): AgentStage | Refusal {
@@ -157,14 +150,11 @@ export function opAgentStage(input: OpInput, s: SessionState, now: Time, agent: 
     const skipped = [hasThen ? 'then' : '', note !== null ? 'note' : ''].filter(Boolean)
     return { kind: 'unchanged', why: `${stage.id} is already ${stage.status}${skipped.length ? `; ${skipped.join(' and ')} not applied` : ''}` }
   }
-  // [SP_SESS_02_29] «Етап без старту»: done or fail of a planned stage of the subagent's own plan, nothing else
-  // running, starts it first — one call (live run L12: a subagent marked its first stage done with then, never started).
+  // [SP_SESS_02_29] «Етап без старту»: done or fail of a planned stage of the subagent's own plan ends it at once —
+  // attempt 1, started and ended now — and a stage running beside it stays running (live run L12: a first stage marked
+  // done with then, never started; session 4sharedFlutter: a stage done in parallel met STAGE_BUSY, SP_SESS_DEC_45).
   const implicit = (action === 'done' || action === 'fail') && stage.status === 'planned'
-  if (implicit) {
-    const startFailed = moveAgentStage(plan, stage, 'start', now, null)
-    if (startFailed) return startFailed
-  }
-  const failed = moveAgentStage(plan, stage, action, now, reason)
+  const failed = implicit ? endPlanned(stage, action, now) : moveAgentStage(plan, stage, action, now, reason)
   // [SP_SESS_04_06] A planned stage of the subagent's own plan also takes done and fail: the refusal names them.
   if (failed) return stage.status === 'planned' && failed.code === 'BAD_TRANSITION' ? { ...failed, hint: 'allowed: start, skip, done or fail' } : failed
   const words = [implicit ? `${stage.id} started and ${stage.status}` : stageWord(stage)]
@@ -178,10 +168,23 @@ export function opAgentStage(input: OpInput, s: SessionState, now: Time, agent: 
     const thenFailed = moveAgentStage(plan, next, 'start', now, null)
     if (thenFailed) return thenFailed
     words.push(stageWord(next))
+    // [SP_SESS_02_29] [SP_SESS_DEC_45] Stages `then` passed over stay planned: the answer names them (rule STRUCT-07).
+    const left = plan.stages.slice(0, plan.stages.indexOf(next)).filter(st => st.status === 'planned')
+    if (left.length > 0) words.push(`still planned before ${next.id}: ${left.map(st => st.id).join(', ')}`)
   }
   plan.rev = view.nextRev++
   plan.updatedAt = now
   return { kind: 'ok', view, measure, summary: `${words.join('; ')}${progressNote(plan)}` }
+}
+
+/** [SP_SESS_04_06] done or fail of a planned stage without a start: attempt 1, started and ended now. */
+function endPlanned(stage: AgentStage, action: string, now: Time): null {
+  stage.attempt = 1
+  stage.startedAt = now
+  stage.endedAt = now
+  stage.reason = null
+  stage.status = ACTION_TO[action]!
+  return null
 }
 
 // --- note ---

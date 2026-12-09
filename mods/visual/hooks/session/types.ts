@@ -53,8 +53,11 @@ export type MapViewKind = (typeof MAP_VIEWS)[number]
 /** [SP_SESS_01_06] The task. */
 export type Task = { title: string; goal: string | null; by: 'keeper' | 'narrator'; startedAt: Time }
 
+/** [SP_SESS_04_01] The statuses of a stage (one home: the keeper's check and the tool's schema read it, [SP_SESS_02_01]). */
+export const STAGE_STATUSES = ['planned', 'running', 'done', 'skipped', 'failed'] as const
+
 /** [SP_SESS_04_01] The status of a stage. */
-export type StageStatus = 'planned' | 'running' | 'done' | 'skipped' | 'failed'
+export type StageStatus = typeof STAGE_STATUSES[number]
 
 /** [SP_SESS_01_06] One attempt of a stage. */
 export type Attempt = {
@@ -182,6 +185,10 @@ export type Narration = {
   events: { at: Time; text: string }[]
   groups: Record<string, string>
   unanswered: { plan: boolean; notes: string[]; groups: string[] }
+  /** [SP_SESS_DEC_44] Events a successful call carried, the oldest gone past NARRATOR_HISTORY; absent in a file written before PL_SESS phase 19. */
+  told?: { at: Time; text: string }[]
+  /** [SP_SESS_DEC_44] The last event of actions or main turn end; absent (a file of an earlier version) reads as null. */
+  activityAt?: Time | null
 }
 
 /** [SP_SESS_01_06] The keeper's account for reminders. */

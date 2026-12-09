@@ -23,9 +23,10 @@ import {
 } from './session/measure'
 import { askDialog } from './session/dialog'
 import { pageClients, sessionEvent } from './session/events'
-import { checkNarrator, NARRATED_OPS } from './session/narrator'
+import { LABELS } from './session/labels'
+import { checkAsked, checkNarrator, NARRATED_OPS, onMainCall } from './session/narrator'
 import type { DeliveryPort, NarratorPort, SessionIO } from './session/port'
-import { agentRemindAnswer, briefPrompt, mapHintAnswer, markAgentHinted, markMapHinted, markReminded, remindAnswer } from './session/remind'
+import { agentRemindAnswer, briefPrompt, keeperBrief, mapHintAnswer, markAgentHinted, markMapHinted, markReminded, remindAnswer } from './session/remind'
 import { requestRender } from './session/render'
 import { turnEnded, turnStarted } from './session/requests'
 import { announceWay, hostStateOf, setStripClosed, surfaceSign } from './session/start'
@@ -180,6 +181,11 @@ function deliveryPort($: EngineInterface): DeliveryPort {
 /** [SP_SESS_02_04] A check point of the narrator, on the port of `session.start` when there is one. */
 function narrate($: EngineInterface): void {
   void checkNarrator(lifeNarrator ?? narratorPort($), sess)
+}
+
+/** [SP_SESS_02_04] [SP_SESS_DEC_44] The check after an event of actions: it reads the work only when the call's reaction asked. */
+function narrateAsked($: EngineInterface): void {
+  void checkAsked(lifeNarrator ?? narratorPort($), sess)
 }
 
 /** [SP_SESS_02_03] One debug line for a failure of the part's measurement in a hook (rule ERR-01). */
@@ -436,7 +442,9 @@ export const register: Register = (on, options) => {
         return null
       })
       const paths = PATH_TOOLS.has(tool)
-      void sess.react(io, (s, m) => both(onTool(s, agent, tool, input, now), onPath(s, m.maps, agent, tool, input, existed, now)), false, paths)
+      // [SP_SESS_02_04] [SP_SESS_DEC_44] After the call's action note: the event of actions of the main agent, when due.
+      void sess.react(io, (s, m) => both(both(onTool(s, agent, tool, input, now), onPath(s, m.maps, agent, tool, input, existed, now)), onMainCall(s, m, agent, now)), false, paths)
+      if (agent === MAIN) narrateAsked($)
       const res = await next(e)
       // [SP_SESS_02_30] The call's action note ends, for every agent.
       const ended = io.host.now()
@@ -577,7 +585,12 @@ export const register: Register = (on, options) => {
       if (listDue(agent, io.clients())) {
         // Flushed too: the statuses of the turn's end go to disk with it (§02_06).
         io.agents()
-          .then(list => sess.react(io, s => onListed(s, list, io.host.now()), true))
+          .then(async list => {
+            // [SP_SESS_02_29] [SP_SESS_DEC_45] A final status closes the agent's plan, its reasons in the page's language.
+            await sess.react(io, (s, m) => onListed(s, list, io.host.now(), LABELS[m.lang].closed), true)
+            // [SP_SESS_02_04] «Коли»: a background agent's final status from the host's list is a check point.
+            narrate($)
+          })
           .catch((err: unknown) => measureFailed($, 'the agent list', err))
       }
     }
@@ -588,6 +601,29 @@ export const register: Register = (on, options) => {
     }
     return next(e)
   })
+
+  // [SP_SESS_02_05] [SP_SESS_DEC_43] The keeper's brief line: while the page is open and the keeper has declared no
+  // plan, the person's prompt carries the request to declare it (`context`, unseen by the person). A failure leaves
+  // one debug line and passes the prompt on unchanged (rule ERR-01).
+  if (sessionOn) {
+    on('prompt.submit', async ($, e, next) => {
+      let context: string[] | null = null
+      try {
+        // Rule CONC-01: the prompt's own session folder (after `/clear` or `/resume` the loaded state is the old one),
+        // taken only while the page has a tab.
+        if (sess.clients > 0) {
+          const folder = await sessionIO($).folder()
+          context = keeperBrief(e, sess.state, sess.clients, 'dir' in folder ? folder.dir : null, sess.dir)
+        }
+      } catch (err) {
+        measureFailed($, 'prompt.submit', err)
+      }
+      return next(context === null ? e : { ...e, context })
+    }).catch(($, e, next) => {
+      $.ui.log(`visual: session view: prompt.submit hook failed: ${next.error.kind}`, { to: 'debug' })
+      return next(e)
+    })
+  }
 
   // [SP_SESS_02_03] «Поява субагента»: `agent.spawn` resolves once the subagent started (its `turn.start` came
   // first); the node gets its parent, type and description. `agent.report`: its final status. While the page is open
@@ -602,6 +638,8 @@ export const register: Register = (on, options) => {
           const io = sessionIO($)
           const now = io.host.now()
           void sess.react(io, s => onSpawn(s, id, e, now))
+          // [SP_SESS_02_04] «Коли»: the launch's event is a check point of the narrator.
+          narrate($)
         }
       } catch (err) {
         measureFailed($, 'agent.spawn', err)
@@ -616,7 +654,10 @@ export const register: Register = (on, options) => {
       try {
         const io = sessionIO($)
         const now = io.host.now()
-        void sess.react(io, s => onReport(s, e, now))
+        // [SP_SESS_02_29] [SP_SESS_DEC_45] The report closes the agent's plan, its reasons in the page's language.
+        void sess.react(io, (s, m) => onReport(s, e, now, LABELS[m.lang].closed))
+        // [SP_SESS_02_04] «Коли»: the report's event is a check point of the narrator.
+        narrate($)
       } catch (err) {
         measureFailed($, 'agent.report', err)
       }

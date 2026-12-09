@@ -201,11 +201,11 @@ test('the page: the header of four parts, the «now» line per agent, the tree w
   // Past AGENT_NOTES_SHOWN notes: the newest, «ще N раніше» above them.
   for (let k = 0; k < AGENT_NOTES_SHOWN; k++) ok(opAgentNote({ text: `note ${k}` }, s, 4_000 + k, SUB), s)
   expect(texts(draw('AgentTree()', sessionDraw(s, null, 'working', 'uk', 5_000, THEME, BUSY))).map(l => l.text).includes('ще 1 раніше')).toBe(true)
-  // A finished subagent: its circle and its plan's running stage do not blink ([SP_SESS_02_31]).
+  // A finished subagent: its circle does not blink, and its plan is closed at the report ([SP_SESS_02_31], [SP_SESS_DEC_45]).
   const ended = scene()
-  onReport(ended, { agentId: SUB, status: 'completed' }, 2_900)
+  onReport(ended, { agentId: SUB, status: 'completed' }, 2_900, LABELS.uk.closed)
   const endedTree = draw('AgentTree()', sessionDraw(ended, null, 'working', 'uk', 3_000, THEME, BUSY))
-  expect([texts(endedTree).map(l => l.text).includes('1 з 2 · Read'), blinksIn(endedTree)]).toEqual([true, 1])
+  expect([texts(endedTree).map(l => l.text).includes(LABELS.uk.task.doneOf(2, 2)), blinksIn(endedTree)]).toEqual([true, 1])
   // StageList: the running stage's sign blinks; the trail closes its block, the running actions' circles blink; the
   // subagent's note by name.
   const list = draw('StageList()', working)
@@ -269,8 +269,8 @@ test('the tree order: active subagents first, then the rest, each group newest f
   onTurnStart(s, mem, MAIN, 't1', 500)
   for (const [id, at] of [['a', 1_000], ['b', 2_000], ['c', 3_000], ['d', 4_000]] as const) onSpawn(s, id, { subagentType: 'Explore', description: `task ${id}` }, at)
   onSpawn(s, 'e', { subagentType: 'Explore', description: 'task e', parentAgentId: 'b' }, 5_000)
-  onReport(s, { agentId: 'a', status: 'completed' }, 6_000)
-  onReport(s, { agentId: 'c', status: 'completed' }, 6_100)
+  onReport(s, { agentId: 'a', status: 'completed' }, 6_000, LABELS.uk.closed)
+  onReport(s, { agentId: 'c', status: 'completed' }, 6_100, LABELS.uk.closed)
   s.measure.agents.find(a => a.id === 'd')!.status = 'waiting'
   const d = sessionDraw(s, null, 'working', 'uk', 7_000).data
   expect(d.agents.map(a => [a.id, a.depth])).toEqual([[MAIN, 0], ['d', 1], ['b', 1], ['e', 2], ['c', 1], ['a', 1]])

@@ -6,7 +6,7 @@ import { pathText, type PathExpr } from '../notation/parse'
 import { describeType, type PathChecker, type PathError, type PathScope } from '../notation/validate'
 import type { TypeSpec } from '../notation/vocab'
 import { LINK_KINDS, OBJECT_KINDS } from './map'
-import { LEVELS, MODES, REQUEST_KINDS, REQUEST_STATES } from './types'
+import { LEVELS, MODES, REQUEST_KINDS, REQUEST_STATES, STAGE_STATUSES } from './types'
 
 /** [SP_SESS_01_13] The type of a field of the session data. */
 export type FieldType =
@@ -60,13 +60,13 @@ const ACTION_VIEW = record('ActionView', {
 const AGENT_PLAN_VIEW = record('AgentPlanView', {
   title: STRING, n: INT, k: INT, running: BOOL, place: STRING, current: opt(STRING),
   stages: listOf(record(null, {
-    id: STRING, n: INT, title: STRING, goal: opt(STRING), status: enumOf('planned', 'running', 'done', 'skipped', 'failed'),
+    id: STRING, n: INT, title: STRING, goal: opt(STRING), status: enumOf(...STAGE_STATUSES),
     tone: TONE, sign: STRING, attempt: INT, reason: opt(STRING),
   })),
 })
 
 const STAGE_VIEW = record('StageView', {
-  id: STRING, n: INT, rev: INT, title: STRING, goal: opt(STRING), status: enumOf('planned', 'running', 'done', 'skipped', 'failed'),
+  id: STRING, n: INT, rev: INT, title: STRING, goal: opt(STRING), status: enumOf(...STAGE_STATUSES),
   tone: TONE, sign: STRING, attempt: INT, attempts: INT, reason: opt(STRING), open: BOOL,
   from: enumOf('keeper', 'narrator'), earlierPlan: BOOL,
   time: DURATION, tokens: INT, tokensMain: INT, tokensSub: INT, tools: INT, attemptList: listOf(ATTEMPT_VIEW),

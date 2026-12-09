@@ -19,8 +19,8 @@ import type { SessionIO } from './port'
 import { opLayout } from './render'
 import { pendingWarnings } from './snapshot'
 import { copyOf, type SessionMemory } from './state'
-import { clipText } from './text'
-import type { SessionState, Time } from './types'
+import { clipText, orList } from './text'
+import { type SessionState, STAGE_STATUSES, type Time } from './types'
 
 /** The kinds of input fields the generic check knows. */
 type FieldKind = 'string' | 'boolean' | 'stageRef' | 'stageRefOrNull' | 'stages' | 'strings' | 'mapObjects' | 'mapLinks' | 'offerOptions'
@@ -51,7 +51,7 @@ export const SESSION_OPS: readonly OpSpec[] = [
   {
     op: 'plan',
     fields: [f('title', 'string', true), f('goal', 'string'), f('stages', 'stages', true), f('new', 'boolean')],
-    line: "plan {title, goal?, stages:[{id, title, goal?}], new?} — declare or replace the plan; stage ids are short slugs you reuse, and a stage keeps its status in a replaced plan. new: true starts a new task: every stage starts as planned, and the earlier task's stages and notes leave the page.",
+    line: "plan {title, goal?, stages:[{id, title, goal?, status?}], new?} — declare or replace the plan; stage ids are short slugs you reuse, and a stage keeps its status in a replaced plan. A new stage starts as planned; give status (done, skipped, failed, running — one at most) when you declare the plan mid-task, so one call shows where the work is. new: true starts a new task, and the earlier task's stages and notes leave the page.",
     run: opPlan,
     keeperCall: true,
   },
@@ -128,7 +128,7 @@ const AGENT_OPS: ReadonlyMap<string, OpSpec> = new Map([
 ])
 
 /** [SP_SESS_02_01] The line of TOOL_TEXT_SESS that tells a subagent what it keeps. */
-export const AGENT_LINE = 'A subagent keeps only its own plan: plan, stage and note describe its own task and show under its node in the agent tree, and its notes also join the task\'s plan; new has no effect there, and the other ops belong to the main agent.'
+export const AGENT_LINE = 'A subagent keeps only its own plan: plan, stage and note describe its own task and show under its node in the agent tree, and its notes also join the task\'s plan; new and status have no effect there, and the other ops belong to the main agent.'
 
 /** [SP_SESS_02_01] The description of `session_view` (English; the operation lines come from SESSION_OPS). */
 export const TOOL_TEXT_SESS = [
@@ -149,7 +149,10 @@ function schemaOf(kind: FieldKind): Record<string, unknown> {
     case 'stageRefOrNull': return { type: ['string', 'integer', 'null'] }
     case 'stages': return {
       type: 'array',
-      items: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, goal: { type: 'string' } } },
+      items: {
+        type: 'object',
+        properties: { id: { type: 'string' }, title: { type: 'string' }, goal: { type: 'string' }, status: { type: 'string', enum: [...STAGE_STATUSES] } },
+      },
     }
     case 'strings': return { type: 'array', items: { type: 'string' } }
     case 'mapObjects': return {
@@ -176,8 +179,8 @@ const FIELD_TEXT: Record<string, string> = {
   title: 'plan: the task\'s title.',
   goal: 'plan: the task\'s goal.',
   // [SP_SESS_02_29] Rule STRUCT-06: the limits the check enforces, interpolated from their constants.
-  stages: `plan: the stages in order (1–${MAX_STAGES}; a subagent's own plan 1–${AGENT_STAGES_MAX}): id (a short slug), title, goal?.`,
-  new: 'plan: true when a new task starts (every stage starts as planned); leave it out to revise the current task\'s plan.',
+  stages: `plan: the stages in order (1–${MAX_STAGES}; a subagent's own plan 1–${AGENT_STAGES_MAX}): id (a short slug), title, goal?, status? (the task's plan only: ${orList(STAGE_STATUSES)}; one running at most).`,
+  new: 'plan: true when a new task starts (the earlier task\'s stages and notes leave the page); leave it out to revise the current task\'s plan.',
   stage: 'stage: the stage (its id or its number); item, note: the stage they belong to (note: null for the plan).',
   action: 'stage: start, done, skip, fail or return.',
   note: 'stage: a note on this change.',
@@ -232,7 +235,7 @@ const EXPECTED: Record<FieldKind, string> = {
   boolean: 'true or false',
   stageRef: 'a stage id or a stage number from 1',
   stageRefOrNull: 'a stage id, a stage number from 1, or null',
-  stages: 'a list of {id, title, goal?}',
+  stages: 'a list of {id, title, goal?, status?}',
   strings: 'a list of strings',
   mapObjects: 'a list of {id, name, kind, about?, bind?}',
   mapLinks: 'a list of {from, to, kind}',
@@ -279,10 +282,11 @@ function badField(field: Field, value: unknown): Misfit | null {
       if (!Array.isArray(value)) return whole
       for (let i = 0; i < value.length; i++) {
         const s = value[i] as Record<string, unknown> | null
-        if (typeof s !== 'object' || s === null || Array.isArray(s)) return { path: `${field.name}[${i}]`, expected: 'an object {id, title, goal?}' }
+        if (typeof s !== 'object' || s === null || Array.isArray(s)) return { path: `${field.name}[${i}]`, expected: 'an object {id, title, goal?, status?}' }
         if (typeof s.id !== 'string') return { path: `${field.name}[${i}].id`, expected: 'a string' }
         if (typeof s.title !== 'string') return { path: `${field.name}[${i}].title`, expected: 'a string' }
         if (s.goal !== undefined && s.goal !== null && typeof s.goal !== 'string') return { path: `${field.name}[${i}].goal`, expected: 'a string' }
+        if (s.status !== undefined && s.status !== null && typeof s.status !== 'string') return { path: `${field.name}[${i}].status`, expected: 'a string' }
       }
       return null
     }

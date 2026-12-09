@@ -7,10 +7,10 @@
 import { counted } from '../result'
 import { GOAL_MAX, MAX_ITEMS, MAX_NOTES, MAX_STAGES, MESSAGE_MAX, NOTE_MAX, TITLE_MAX } from './constants'
 import { addEvent, dropStages, metricOf } from './measure'
-import { charCount, cleanText, clipText, isStageId } from './text'
+import { charCount, cleanText, clipText, isStageId, orList } from './text'
 import {
   type Attempt, lastAttemptOf as lastAttempt, type MeasureState, type Note, type Plan, runningStageOf as runningStage, type SessionState,
-  type Stage, type StageStatus, type Time, type ViewState,
+  type Stage, STAGE_STATUSES, type StageStatus, type Time, type ViewState,
 } from './types'
 
 /** [SP_SESS_01_09] The refusal codes of the keeper's operations. */
@@ -108,8 +108,8 @@ function findStage(plan: Plan, ref: string | number): Stage | Refusal {
 
 // --- plan ---
 
-/** One stage of a `plan` call, checked. */
-export type StageInput = { id: string; title: string; goal: string | null }
+/** One stage of a `plan` call, checked; `status` — the state a new stage of the keeper's plan is declared in ([SP_SESS_DEC_46]), null when not given. */
+export type StageInput = { id: string; title: string; goal: string | null; status: StageStatus | null }
 
 /**
  * [SP_SESS_03_03] The stages of a `plan` call: 1…`max` (MAX_STAGES for the task's plan, AGENT_STAGES_MAX for a
@@ -131,7 +131,11 @@ export function checkStages(input: OpInput, max: number = MAX_STAGES): StageInpu
     if (isRefusal(title)) return title
     const goal = maybeText(s, 'goal', GOAL_MAX, `stages[${i}].goal`)
     if (isRefusal(goal)) return goal
-    out.push({ id, title, goal })
+    const status = s.status === undefined || s.status === null ? null : String(s.status)
+    if (status !== null && !(STAGE_STATUSES as readonly string[]).includes(status)) {
+      return refused('BAD_INPUT', `stages[${i}].status "${status}" is unknown`, `status: ${orList(STAGE_STATUSES)}`)
+    }
+    out.push({ id, title, goal, status: status as StageStatus | null })
   }
   return out
 }
@@ -144,6 +148,8 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
   if (isRefusal(goal)) return goal
   const stages = checkStages(input)
   if (isRefusal(stages)) return stages
+  // [SP_SESS_02_02] [SP_SESS_DEC_46] A plan declared with its progress keeps the invariant of one running stage.
+  if (stages.filter(st => st.status === 'running').length > 1) return refused('BAD_INPUT', 'at most one stage running', 'give status running to one stage at most')
 
   const view = s.view
   const old = view.plan
@@ -157,6 +163,15 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
   if (running && !stages.some(st => st.id === running.id)) {
     return refused('PLAN_DROPS_RUNNING', `the new plan has no stage ${running.id}, which is running`, `keep ${running.id} in the plan, or finish it first`)
   }
+  // [SP_SESS_DEC_46] A stage of the keeper's plan keeps its status: only op stage changes it.
+  for (const st of stages) {
+    const before = keptFrom?.stages.find(x => x.id === st.id)
+    if (before && st.status !== null && st.status !== before.status) {
+      return refused('BAD_INPUT', `${st.id} keeps its status ${before.status}`, 'change it with op stage')
+    }
+  }
+  const seededRunning = stages.find(st => st.status === 'running' && !keptFrom?.stages.some(x => x.id === st.id))
+  if (running && seededRunning) return refused('STAGE_BUSY', `${running.id} is running`, `finish ${running.id} first, or declare ${seededRunning.id} without status running`)
   if (keptFrom && view.task && view.task.title === title && view.task.goal === goal) {
     const now_ = currentStages(keptFrom)
     const same = now_.length === stages.length && now_.every((st, i) => st.id === stages[i]!.id && st.title === stages[i]!.title && st.goal === stages[i]!.goal)
@@ -166,6 +181,7 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
   const rev = view.nextRev++
   const next: Stage[] = []
   const keptStages: Stage[] = []
+  const seeded: Stage[] = []
   for (let i = 0; i < stages.length; i++) {
     const st = stages[i]!
     // A stage of the keeper's plan keeps its status, attempts and items; one kept from an earlier plan comes
@@ -176,7 +192,13 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
       keptStages.push(stage)
       next.push(stage)
     } else {
-      next.push({ id: st.id, n: i + 1, title: st.title, goal: st.goal, status: 'planned', attempts: [], rev, earlierPlan: false, items: [], by: 'keeper' })
+      // [SP_SESS_02_02] [SP_SESS_DEC_46] A new stage in the status the call gives: an ended one with an attempt of no
+      // length at this moment, a running one with its attempt open, as start opens it.
+      const status = st.status ?? 'planned'
+      const attempts: Attempt[] = status === 'planned' ? [] : [{ n: 1, startedAt: now, endedAt: status === 'running' ? null : now, status, reason: null }]
+      const stage: Stage = { id: st.id, n: i + 1, title: st.title, goal: st.goal, status, attempts, rev, earlierPlan: false, items: [], by: 'keeper' }
+      if (status !== 'planned') seeded.push(stage)
+      next.push(stage)
     }
   }
   if (keptFrom) {
@@ -206,23 +228,29 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
     view.notes = []
     view.openStages = []
   }
+  // After the replaced plan's metrics went (its ids may come back): the buckets of the seeded attempts.
+  for (const stage of seeded) stampAttempt(s.measure, stage)
+  if (seeded.length > 0) measure = s.measure
+  const seededWords = seeded.length === 0 ? '' : `; status from the input: ${seeded.map(st => `${st.id} ${st.status}`).join(', ')}`
+  const boundary = seeded.some(st => st.status === 'running') ? true : undefined
   const renamed = keptFrom !== null && view.task !== null && view.task.title !== title
   view.plan = { rev, source: 'keeper', stages: next, replacedAt: old ? now : null }
   view.task = { title, goal, by: 'keeper', startedAt: fresh ? now : view.task?.startedAt ?? s.measure.startedAt ?? now }
   view.planDraft = null
   if (fresh) {
-    return { kind: 'ok', view, measure, summary: `plan rev ${rev}: new task, ${counted(stages.length, 'stage')} planned; the earlier task's stages and notes left the page` }
+    const head = seeded.length === 0 ? `${counted(stages.length, 'stage')} planned` : counted(stages.length, 'stage')
+    return { kind: 'ok', view, measure, boundary, summary: `plan rev ${rev}: new task, ${head}; the earlier task's stages and notes left the page${seededWords}` }
   }
   // [SP_SESS_02_02] The kept stages are named with their status: «kept» alone read as kept definitions (C_SESS_DEC_27).
   const statuses = keptStages.length === 0 ? '' : ` with their status: ${keptStages.map(st => `${st.id} ${st.status}`).join(', ')}`
-  const summary = `plan rev ${rev}: ${counted(stages.length, 'stage')} (${keptStages.length} kept from the earlier plan${statuses})`
+  const summary = `plan rev ${rev}: ${counted(stages.length, 'stage')} (${keptStages.length} kept from the earlier plan${statuses})${seededWords}`
   // [SP_SESS_DEC_33] NEW_TASK_HINT: a new title with stages that kept their status is most likely a new task
   // declared without `new`.
   const carried = keptStages.filter(st => st.status !== 'planned').length
   const warnings = renamed && carried > 0
     ? [`the task's title changed, but ${counted(carried, 'stage')} kept their status; if a new task started, call plan again with new: true`]
     : undefined
-  return { kind: 'ok', view, measure, summary, warnings }
+  return { kind: 'ok', view, measure, summary, warnings, boundary }
 }
 
 // --- stage ---

@@ -8,11 +8,14 @@
 // changed. Pure: the binding (register.tsx) owns the chain and the writes (state.ts).
 
 import {
-  ACTIVITY_KEPT, DESCRIPTION_MAX, FIRST_PROMPT_MAX, GAP_MIN_MS, MAIN, MAX_ITEMS, MINUTES_KEPT, NARRATOR_EVENTS, NOTE_MAX, PLAN_DRAFT_MAX,
+  ACTIVITY_KEPT, DESCRIPTION_MAX, FIRST_PROMPT_MAX, GAP_MIN_MS, MAIN, MAX_ITEMS, MINUTES_KEPT, NARRATOR_ACTIVITY_CALLS, NARRATOR_ACTIVITY_MAX,
+  NARRATOR_EVENTS, NOTE_MAX, PLAN_DRAFT_MAX,
   TITLE_MAX,
 } from './constants'
-import { addAction, closeActions, endAction } from './actions'
-import { cleanText, clipText } from './text'
+import { activitySince, addAction, closeActions, endAction } from './actions'
+import { closeAgentPlan } from './agentplanstate'
+import type { Labels } from './labels'
+import { charCount, cleanText, clipText } from './text'
 import {
   type AgentId, type AgentNode, type AttemptMetric, type Item, lastAttemptOf, type MeasureState, noTokens, runningStageOf,
   type SessionState, type StageId, type Time, type Tokens, type ViewState,
@@ -52,6 +55,7 @@ export type Changed = { view: boolean; measure: boolean; requests?: boolean }
 const NONE: Changed = { view: false, measure: false }
 const MEASURE: Changed = { view: false, measure: true }
 const BOTH: Changed = { view: true, measure: true }
+const VIEW: Changed = { view: true, measure: false }
 
 /** Two changes as one. */
 export function both(a: Changed, b: Changed): Changed {
@@ -318,22 +322,26 @@ function anyNode(s: SessionState, agent: AgentId, now: Time): { node: AgentNode;
  * [SP_SESS_04_02] A node's status: a final one closes its item `agent`, a run again from a final one opens it
  * again; the main agent's node has only `running` and `waiting`.
  */
-function setStatus(s: SessionState, node: AgentNode, status: AgentNode['status'], now: Time): Changed {
+function setStatus(s: SessionState, node: AgentNode, status: AgentNode['status'], now: Time, words?: Labels['closed']): Changed {
   if (node.status === status) return NONE
   const wasFinal = isFinal(node.status)
   node.status = status
   if (node.id === MAIN) return MEASURE
   const item = agentItem(s.view, node.id)
-  if (isFinal(status)) {
+  if (status === 'done' || status === 'failed' || status === 'stopped') {
     node.endedAt = now
     node.turnAt = null
     // [SP_SESS_02_30] The report, or the host's list's final status, closes the agent's open action notes.
     closeActions(s.measure, node.id, now)
+    // [SP_SESS_02_29] [SP_SESS_DEC_45] … and its own plan: the running stage ends, planned ones are skipped.
+    // A final status comes only from onReport and onListed, which take the page's words.
+    const closed = words !== undefined && closeAgentPlan(s.view, node.id, status, words, now)
     if (item && item.status !== 'closed') {
       item.status = 'closed'
       item.closedAt = now
       return BOTH
     }
+    if (closed) return BOTH
   } else if (wasFinal) {
     node.endedAt = null
     if (item && item.status !== 'open') {
@@ -429,6 +437,11 @@ export function onTurnEnd(s: SessionState, mem: TurnMemory, agent: AgentId, turn
   let files = NONE
   if (agent === MAIN) {
     if (mem.mainTurn !== null) files = turnFiles(s, mem.mainTurn.startedAt, now)
+    // [SP_SESS_02_04] [SP_SESS_DEC_44] The turn's end gives its own line of files: the next event of actions counts anew.
+    if (s.view.plan?.source !== 'keeper') {
+      s.view.narration.activityAt = now
+      files = both(files, VIEW)
+    }
     const turn = s.measure.turn
     if (turn && turn.turnId === turnId) rest = Math.max(0, ms - turn.split)
     s.measure.turn = null
@@ -498,6 +511,26 @@ export function onTool(s: SessionState, agent: AgentId, tool: string, input: Too
   return out
 }
 
+/**
+ * [SP_SESS_02_04] [SP_SESS_DEC_44] «Подія дій»: with no keeper's plan, once the main agent's action notes after
+ * `narration.activityAt` reach NARRATOR_ACTIVITY_CALLS, the event `actions: …` of their texts, and `activityAt ← now`
+ * (bare labels alone give no event, the moment moves all the same). The oldest texts leave the event until it fits
+ * NOTE_MAX. `added`: the event is there (a narrator check).
+ */
+export function activityEvent(s: SessionState, now: Time): { changed: Changed; added: boolean } {
+  const narration = s.view.narration
+  if (s.view.plan?.source === 'keeper') return { changed: NONE, added: false }
+  const { count, texts } = activitySince(s.measure, MAIN, narration.activityAt ?? null, NARRATOR_ACTIVITY_MAX)
+  if (count < NARRATOR_ACTIVITY_CALLS) return { changed: NONE, added: false }
+  narration.activityAt = now
+  if (texts.length === 0) return { changed: VIEW, added: false }
+  // addEvent keeps the head of a long event: the oldest texts go first, so the newest stay within NOTE_MAX.
+  let kept = texts
+  while (kept.length > 1 && charCount(`actions: ${kept.join('; ')}`) > NOTE_MAX) kept = kept.slice(1)
+  addEvent(s.view, `actions: ${kept.join('; ')}`, now)
+  return { changed: VIEW, added: true }
+}
+
 /** What `next(e)` of a `tool.call` answered, as the measurement reads it. */
 export type ToolAnswer = { deny?: string; isError?: true; result?: unknown; text?: string }
 
@@ -564,7 +597,7 @@ export function onSpawn(
 const REPORTED: Record<string, AgentNode['status']> = { completed: 'done', failed: 'failed', stopped: 'stopped' }
 
 /** [SP_SESS_02_03] `agent.report`: the node's final status, `endedAt`, the parent when given; an unknown agent's node is made with it. */
-export function onReport(s: SessionState, e: { agentId: string; parentAgentId?: string; status: string }, now: Time): Changed {
+export function onReport(s: SessionState, e: { agentId: string; parentAgentId?: string; status: string }, now: Time, words: Labels['closed']): Changed {
   const status = REPORTED[e.status]
   if (!status) return NONE
   const { node, changed } = subNode(s, e.agentId, status, now)
@@ -573,7 +606,7 @@ export function onReport(s: SessionState, e: { agentId: string; parentAgentId?: 
   if (changed === NONE && isFinal(node.status)) return MEASURE
   // [SP_SESS_02_04] «Події оповідача»: the report, once per node reaching its final status.
   addEvent(s.view, `agent ${status} (${agentWords(node)})`, now)
-  setStatus(s, node, status, now)
+  setStatus(s, node, status, now, words)
   return BOTH
 }
 
@@ -589,13 +622,13 @@ const LISTED: Record<string, AgentNode['status']> = { completed: 'done', failed:
  * [SP_SESS_02_03] [SP_SESS_DEC_05] `$.agent.list()` at a main `turn.complete` while the page is open: only a
  * background node with no report yet takes the list's final status.
  */
-export function onListed(s: SessionState, entries: readonly { id: string; status: string }[], now: Time): Changed {
+export function onListed(s: SessionState, entries: readonly { id: string; status: string }[], now: Time, words: Labels['closed']): Changed {
   let out = NONE
   for (const entry of entries) {
     const status = LISTED[entry.status]
     const node = status ? nodeOf(s.measure, entry.id) : undefined
     if (!status || !node || node.background !== true || isFinal(node.status)) continue
-    out = both(out, setStatus(s, node, status, now))
+    out = both(out, setStatus(s, node, status, now, words))
   }
   return out
 }

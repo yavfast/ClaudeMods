@@ -45,6 +45,8 @@ export type Labels = {
   mainAgent: string
   /** [SP_SESS_01_13] A subagent with neither a type nor a description, in an author mark. */
   subagent: string
+  /** [SP_SESS_02_29] [SP_SESS_DEC_45] The reason of a subagent's stage the mod closed at the agent's end: left planned, or running when it was stopped. */
+  closed: { notMarked: string; stopped: string }
   /** [SP_SESS_01_14] [SP_SESS_02_30] The caption of the running stage's trail of actions. */
   actions: string
   /** A task with no title yet. */
@@ -151,6 +153,7 @@ const EN: Labels = {
   by: { keeper: 'agent', narrator: 'narrator' },
   mainAgent: 'main',
   subagent: 'subagent',
+  closed: { notMarked: 'not marked by the agent before it ended', stopped: 'the agent was stopped' },
   actions: 'actions:',
   noTask: 'no task yet',
   empty: { stages: 'no stages yet', agents: 'no agents yet', notes: 'no notes yet', objects: 'no objects yet', timeline: 'nothing measured yet' },
@@ -211,6 +214,7 @@ const UK: Labels = {
   by: { keeper: 'агент', narrator: 'оповідач' },
   mainAgent: 'головний',
   subagent: 'субагент',
+  closed: { notMarked: 'агент не позначив до кінця', stopped: 'агента зупинено' },
   actions: 'дії:',
   noTask: 'завдання ще не названо',
   empty: { stages: 'етапів ще немає', agents: 'агентів ще немає', notes: 'нотаток ще немає', objects: "об'єктів ще немає", timeline: 'ще нічого не виміряно' },

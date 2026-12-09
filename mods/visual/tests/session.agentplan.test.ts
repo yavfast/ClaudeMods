@@ -4,6 +4,8 @@
 
 import { expect, test } from 'claude-code/testing'
 import { AGENT_STAGES_MAX } from '../hooks/session/constants'
+import { LABELS } from '../hooks/session/labels'
+import { onReport } from '../hooks/session/measure'
 import type { SessionIO } from '../hooks/session/port'
 import { SessionMemory } from '../hooks/session/state'
 import { AGENT_LINE, runOp, TOOL_TEXT_SESS } from '../hooks/session/tool'
@@ -80,7 +82,7 @@ test('subagent stage: transitions of its own plan, NO_PLAN, return with a reason
   expect(t.view().plan!.stages.map(s => s.status)).toEqual(['running', 'planned'])
 })
 
-test('subagent stage: done or fail of a planned stage starts it first when nothing else runs (live run L12) [SP_SESS_05_01] [SP_SESS_02_29]', async () => {
+test('subagent stage: done or fail of a planned stage ends it at once, beside a running stage too (live run L12, session 4sharedFlutter) [SP_SESS_05_01] [SP_SESS_02_29] [SP_SESS_DEC_45]', async () => {
   const t = tool()
   await t.main(TASK)
   await t.sub('a1', OWN)
@@ -89,12 +91,44 @@ test('subagent stage: done or fail of a planned stage starts it first when nothi
   expect((await t.sub('a1', { op: 'stage', stage: 'read', action: 'done', then: 'check' })).text).toBe('session_view: stage ok — read started and done; check running (attempt 1); progress 33%')
   const read = t.plan('a1').stages[0]!
   expect([read.status, read.attempt, read.startedAt, read.endedAt]).toEqual(['done', 1, t.host.clock, t.host.clock])
-  // Another stage runs: the start is refused as the keeper's would be.
-  expect((await t.sub('a1', { op: 'stage', stage: 'report', action: 'done' })).text)
-    .toBe('session_view: stage refused — STAGE_BUSY: check is running\nhint: finish check first, or use then')
-  expect((await t.sub('a1', { op: 'stage', stage: 'check', action: 'fail', reason: 'no tests', then: 'report' })).text).toBe('session_view: stage ok — check failed; report running (attempt 1); progress 33%')
+  // Another stage runs: the planned stage done in parallel ends at once, the running one stays.
+  expect((await t.sub('a1', { op: 'stage', stage: 'report', action: 'done' })).text).toBe('session_view: stage ok — report started and done; progress 67%')
+  expect(t.plan('a1').stages.map(s => [s.id, s.status, s.attempt])).toEqual([['read', 'done', 1], ['check', 'running', 1], ['report', 'done', 1]])
+  // A then that cannot start is refused whole.
+  expect((await t.sub('a1', { op: 'stage', stage: 'check', action: 'fail', reason: 'no tests', then: 'report' })).text).toContain('BAD_TRANSITION')
+  expect((await t.sub('a1', { op: 'stage', stage: 'check', action: 'fail', reason: 'no tests' })).text).toBe('session_view: stage ok — check failed; progress 67%')
   // The keeper's own table stays strict.
   expect((await t.main({ op: 'stage', stage: 'build', action: 'done' })).text).toContain('BAD_TRANSITION')
+})
+
+test('subagent then: the answer names the stages it passed over, still planned (session 4sharedFlutter) [SP_SESS_05_01] [SP_SESS_04_06] [SP_SESS_DEC_45]', async () => {
+  const t = tool()
+  await t.main(TASK)
+  await t.sub('a1', { op: 'plan', title: 'Review', stages: [{ id: 'read', title: 'Read' }, { id: 'specs', title: 'Specs' }, { id: 'callers', title: 'Callers' }] })
+  await t.sub('a1', { op: 'stage', stage: 'read', action: 'start' })
+  expect((await t.sub('a1', { op: 'stage', stage: 'read', action: 'done', then: 'callers' })).text)
+    .toBe('session_view: stage ok — read done; callers running (attempt 1); still planned before callers: specs; progress 33%')
+})
+
+test('subagent plan closes at the node\'s final status: the running stage by the status, planned ones skipped with the reason in the page\'s language (session 4sharedFlutter) [SP_SESS_05_01] [SP_SESS_02_29] [SP_SESS_DEC_45]', async () => {
+  const t = tool()
+  await t.main(TASK)
+  await t.sub('a1', { op: 'plan', title: 'Review', stages: [{ id: 'x', title: 'X' }, { id: 'y', title: 'Y' }, { id: 'z', title: 'Z' }] })
+  await t.sub('a1', { op: 'stage', stage: 'x', action: 'done', then: 'y' })
+  await t.sub('b1', { op: 'plan', title: 'Check', stages: [{ id: 'w', title: 'W' }] })
+  await t.sub('b1', { op: 'stage', stage: 'w', action: 'start' })
+  await t.sub('c1', { op: 'plan', title: 'Done', stages: [{ id: 'v', title: 'V' }] })
+  await t.sub('c1', { op: 'stage', stage: 'v', action: 'done' })
+  const s = t.mem.state
+  const planOf = (agent: string) => s.view.agentPlans!.find(p => p.agent === agent)!
+  const before = planOf('c1').rev
+  const now = t.host.clock + 1_000
+  expect(onReport(s, { agentId: 'a1', status: 'completed' }, now, LABELS.uk.closed)).toEqual({ view: true, measure: true })
+  expect(planOf('a1').stages.map(st => [st.id, st.status, st.reason, st.endedAt])).toEqual([['x', 'done', null, t.host.clock], ['y', 'done', null, now], ['z', 'skipped', 'агент не позначив до кінця', now]])
+  onReport(s, { agentId: 'b1', status: 'stopped' }, now, LABELS.uk.closed)
+  expect(planOf('b1').stages.map(st => [st.status, st.reason])).toEqual([['skipped', 'агента зупинено']])
+  onReport(s, { agentId: 'c1', status: 'completed' }, now, LABELS.uk.closed)
+  expect(planOf('c1').rev).toBe(before)
 })
 
 test('subagent note: to its running stage, to a named stage, without a plan; the same note twice is unchanged [SP_SESS_05_01] [SP_SESS_02_29]', async () => {
