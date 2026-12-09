@@ -1288,8 +1288,9 @@ function mapTilesBlock(tiles: MapTiles, width: number, v: SessionDraw, t: Theme)
   for (const g of tiles.groups) {
     const o = g.view
     const x = o ? 14 : 0
-    const caption = (o ? stateSign(o, 5, y + MAP_ROW / 2, t) : '')
-      + el('rect', { x: 0, y, width, height: MAP_ROW, fill: 'none', 'pointer-events': o ? 'all' : null })
+    // The row's rect first: the page outlines a picked node's first shape (SP_SESS_02_33).
+    const caption = el('rect', { x: 0, y, width, height: MAP_ROW, fill: 'none', 'pointer-events': o ? 'all' : null })
+      + (o ? stateSign(o, 5, y + MAP_ROW / 2, t) : '')
       + textLines(x, centred(y, SMALL, MAP_ROW), [ellipsize(g.name ?? '', Math.max(1, (width - x) / MAP_BOLD), SMALL)], { size: SMALL, fill: t.text, bold: true })
     svg += o ? objectTarget(o.id, caption) : caption
     y += MAP_ROW

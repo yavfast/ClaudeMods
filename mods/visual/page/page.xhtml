@@ -3,9 +3,10 @@
 <!-- [SP_VIS_02_15] The page of the visual mod, first version (the developer's decision of 2026-11-29):
      the gallery, the views, the picture, Save and the status line. The snapshot comes over SSE (§01_12);
      the events go back by POST /event (§01_13: select, view, rep, save). No outside resources.
-     [SP_SESS_02_16] With the session view's snapshot (SSE `session`, page/session.json) the page has two views,
-     «Session» and «Visuals», and a chrome above them: the view switch, the mode, the level, the connection. The
-     session view lives in its own <style> and <script> blocks; with no session snapshot the page is as before. -->
+     [SP_SESS_02_16] With the session view's snapshot (SSE `session`, page/session.json) the page has three views,
+     «Session», «Project map» (SP_SESS_02_33) and «Visuals», and a chrome above them: the view switch, the mode, the
+     level, the connection. The session's two views live in their own <style> and <script> blocks; with no session
+     snapshot the page is as before. -->
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en">
 <head>
 <meta charset="UTF-8"/>
@@ -66,6 +67,24 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 #conn:not(.on)::before { content: "\25CF  "; }
 /* [SP_SESS_DEC_41] The session view takes the whole width of the window. */
 #sess { padding: 8px 12px 16px; }
+/* [SP_SESS_02_33] The session's two views share #sess: the rows on «Session», the map tab on «Project map». */
+#sess.map > #rows, #sess.map > #layoutError, #sess:not(.map) > #maptab { display: none; }
+/* [SP_SESS_02_33] The map tab: the main panel with the map and the info panel `info` rem wide at its right, which
+   stays near the top while the page scrolls; a tab narrower than `stack` rem (MAP_STACK_REM) has the class `stack`:
+   the panel under the map, the map at the grid's whole width (the mod draws it so by the page's size). */
+#mapPanes { display: flex; gap: 8px; align-items: flex-start; }
+#mapMain { flex: 1 1 0; }
+#mapInfo { flex: 0 0 auto; width: 40rem; position: sticky; top: 40px; max-height: calc(100vh - 48px); overflow-y: auto; }
+#mapPanes.stack { flex-direction: column; align-items: stretch; }
+#mapPanes.stack > #mapMain { flex: none; }
+#mapPanes.stack > #mapInfo { width: auto !important; position: static; max-height: none; }
+#mapInfo h2 { font-size: 1.07em; margin: 0 0 4px; overflow-wrap: anywhere; }
+#mapInfo dl { margin: 0; }
+#mapInfo dt { color: var(--muted); font-size: 0.9em; margin-top: 8px; }
+#mapInfo dd { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#mapInfo dd .link { display: block; margin: 2px 0 0; padding: 0; border: 0; background: none; color: var(--accent); text-align: left; font: inherit; cursor: pointer; }
+#infoAsk { margin-top: 10px; }
+#infoAsk button { margin-top: 6px; }
 /* [SP_SESS_DEC_41] 10 rem wide and unseen: its width gives the px in 1 rem of this tab. */
 #remProbe { position: absolute; top: 0; left: 0; width: 10rem; height: 0; visibility: hidden; pointer-events: none; }
 #layoutError { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); white-space: pre-wrap; }
@@ -111,16 +130,15 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 .reqs:empty { display: none; }
 [data-sv] { cursor: pointer; }
 .sv-lit { filter: drop-shadow(0 0 2px var(--lit)); }
+/* [SP_SESS_02_33] The picked object: the first shape of its node (a row, a tile or a graph node) outlined in the
+   accent, wider than any node's own border (2.5 on an active graph node), a stronger mark than the neighbours' glow,
+   with its text left sharp. */
+[data-sv-node].sv-sel > :first-child { stroke: var(--accent); stroke-width: 3.5px; }
 [data-sv-edge].sv-lit path, [data-sv-edge].sv-lit line, [data-sv-edge].sv-lit polyline, [data-sv-edge].sv-lit polygon { stroke: var(--lit); }
 .over { position: fixed; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); padding: 12px 14px; overflow: auto; }
-#card { z-index: 4; top: 64px; right: 16px; width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 80px); }
 #zoom { inset: 48px 24px 24px; }
 .over h2 { font-size: 15px; margin: 0 40px 8px 0; }
 .over .x { position: absolute; top: 8px; right: 10px; border: 1px solid var(--line); background: var(--panel); color: inherit; border-radius: 4px; cursor: pointer; font: inherit; padding: 2px 8px; }
-.over dt { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
-.over dd { margin: 2px 0 0; white-space: pre-wrap; }
-#cardAsk { margin-top: 10px; }
-#cardAsk button { margin-top: 6px; }
 .chip { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 /* The mod's SVG of a section carries its own light and dark palette: no backing. */
 #zoom svg { width: 100%; height: auto; display: block; }
@@ -135,7 +153,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 <body>
 <div id="band">Disconnected — reconnecting…</div>
 <div id="chrome" hidden="hidden">
-  <span class="seg" id="views"><button type="button" data-v="session"></button><button type="button" data-v="visuals"></button></span>
+  <span class="seg" id="views"><button type="button" data-v="session"></button><button type="button" data-v="map"></button><button type="button" data-v="visuals"></button></span>
   <span class="seg" id="modes"><small id="modeCaption"></small><button type="button" data-m="presentation"></button><button type="button" data-m="working"></button></span>
   <label class="seg" id="levels"><small id="levelCaption"></small><select id="level"><option value="presentation"></option><option value="choice"></option><option value="full"></option></select></label>
   <span id="conn"></span>
@@ -144,8 +162,11 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 <div id="sess" hidden="hidden">
   <p id="layoutError" hidden="hidden"></p>
   <div id="rows"></div>
+  <div id="maptab"><div id="mapPanes">
+    <section id="mapMain" class="sv"><div id="mapBody" class="sv-body"></div><p id="mapError" class="sv-err" hidden="hidden"></p></section>
+    <aside id="mapInfo" class="sv ctl"><p id="infoPick" class="muted"></p><div id="infoBody" hidden="hidden"><h2 id="infoTitle"></h2><dl id="infoRows"></dl><div id="infoAsk"><textarea id="infoText" rows="2"></textarea><button type="button" id="infoSend"></button><p id="infoNote" class="muted"></p><p id="infoState" class="muted" hidden="hidden"></p></div></div></aside>
+  </div></div>
 </div>
-<div id="card" class="over" hidden="hidden" role="dialog"><button class="x" type="button" id="cardClose">×</button><h2 id="cardTitle"></h2><dl id="cardBody"></dl><div id="cardAsk" class="ctl"><textarea id="cardText" rows="2"></textarea><button type="button" id="cardSend"></button><p id="cardNote" class="muted"></p><p id="cardState" class="muted" hidden="hidden"></p></div></div>
 <div id="zoom" class="over" hidden="hidden" role="dialog"><button class="x" type="button" id="zoomClose">×</button><h2 id="zoomTitle"></h2><div id="zoomBody"></div></div>
 <main id="visuals">
   <nav><h1>Visualizations</h1><div id="gallery"></div></nav>
@@ -177,10 +198,11 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   var SECTION_GAP = 8;
   // How long a request this tab sent may be missing from the snapshot and still count as unfinished, ms.
   var SENT_GRACE_MS = 10000;
-  var snap = null, seq = -1, chosen = null, online = false, shape = '', card = null;
-  // `hint`: the object an offer's option names, lit on the map while the option has the pointer or the focus;
-  // `cardCid`: the last request this tab sent from an object's card, by object id.
-  var hint = null, cardCid = {};
+  var snap = null, seq = -1, chosen = null, online = false, shape = '';
+  // [SP_SESS_02_33] `picked`: the object picked on a map (its details stand in the info panel), page-local, null on
+  // load; `hint`: the object an offer's option names, lit on the map while the option has the pointer or the focus;
+  // `askCid`: the last request this tab sent about an object from the info panel, by object id.
+  var picked = null, hint = null, askCid = {};
   var slots = {};
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -210,12 +232,16 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   // [SP_SESS_DEC_41] The tab's scale for the base widths and the heights: px in 1 rem over the grid units the snapshot
   // shows in it; 1 before a snapshot that names them.
   function pageScale() { return snap && snap.remUnits > 0 ? remPx() / snap.remUnits : 1; }
-  // [SP_SESS_DEC_41] The page's size for the mod: the rows' width (CSS px) and the px in 1 rem, 250 ms after the last
-  // change, only while the rows show and the pair differs from what this tab sent; a failed send forgets the pair.
+  // [SP_SESS_02_33] The width of the session's view in sight, px: the rows on «Session», the map tab on «Project map»
+  // (the one not in sight has none).
+  function viewWidth() { var rows = $('rows').clientWidth; return rows > 0 ? rows : $('maptab').clientWidth; }
+  // [SP_SESS_DEC_41] The page's size for the mod: the width of the session's view in sight (CSS px) and the px in
+  // 1 rem, 250 ms after the last change, only while one of the two views shows and the pair differs from what this
+  // tab sent; a failed send forgets the pair.
   var sentSize = '', sizeTimer = null;
   function reportSize() {
     sizeTimer = null;
-    var width = Math.round($('rows').clientWidth);
+    var width = Math.round(viewWidth());
     if (snap === null || $('sess').hidden || !(width > 0)) return;
     var rem = Math.round(remPx() * 100) / 100, key = width + ' ' + rem;
     if (key === sentSize) return;
@@ -253,10 +279,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   function renderChrome() {
     var view = shown();
     $('chrome').hidden = snap === null;
-    $('sess').hidden = snap === null || view !== 'session';
+    $('sess').hidden = snap === null || view === 'visuals';
     $('visuals').hidden = snap !== null && view !== 'visuals';
     if (snap === null) return;
-    setSeg('views', 'data-v', view, { session: L('session'), visuals: L('visuals') });
+    setSeg('views', 'data-v', view, { session: L('session'), map: L('map'), visuals: L('visuals') });
     setSeg('modes', 'data-m', snap.mode, { presentation: L('presentation'), working: L('working') });
     // The level is a select: its options are touched only when they change, so an open list stays open.
     var levelText = { presentation: L('levelPresentation'), choice: L('levelChoice'), full: L('levelFull') };
@@ -268,13 +294,12 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     $('conn').textContent = online ? '' : L('disconnected');
     $('conn').setAttribute('title', online ? L('connected') : L('disconnected'));
     $('conn').className = online ? 'on' : '';
-    $('sess').className = snap.mode === 'presentation' ? 'pres' : '';
-    ['cardClose', 'zoomClose'].forEach(function (id) { $(id).setAttribute('title', L('close')); $(id).setAttribute('aria-label', L('close')); });
-    // The card and the zoom belong to the session view.
-    if (view !== 'session') {
-      if (card !== null) closeCard();
-      $('zoom').hidden = true;
-    }
+    $('sess').classList.toggle('pres', snap.mode === 'presentation');
+    $('sess').classList.toggle('map', view === 'map');
+    $('zoomClose').setAttribute('title', L('close'));
+    $('zoomClose').setAttribute('aria-label', L('close'));
+    // The zoom belongs to the «Session» view.
+    if (view !== 'session') $('zoom').hidden = true;
   }
 
   // One slot per section name: it keeps its script, its listeners and the text typed in its controls.
@@ -419,10 +444,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   function drawSvg(slot, s) {
     var drawing = drawingOf(slot, s), text = drawing.svg;
     slot.section = s;
-    // A drawing is not stretched past the page's own scale (the rows' width over the grid width, at least 1): a
+    // A drawing is not stretched past the page's own scale (the view's width over the grid width, at least 1): a
     // section alone on a wrapped row keeps the type size of its neighbours instead of filling the row.
     var units = drawing.width;
-    var scale = Math.max(1, $('rows').clientWidth / (snap.width || 1200));
+    var scale = Math.max(1, viewWidth() / (snap.width || 1200));
     slot.body.style.setProperty('--fit', units > 0 ? Math.ceil(units * scale) + 'px' : 'none');
     if (slot.svgText === text) {
       var shown = slot.body.querySelector('svg');
@@ -442,14 +467,38 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     slot.body.appendChild(svg);
   }
 
-  // The window changed its width, or the session view came into sight: each drawn section picks its drawing again.
+  // The window changed its width, or a session view came into sight: each drawn section and the map tab pick their
+  // drawing again.
   function repick() {
     if (snap === null) return;
     Object.keys(slots).forEach(function (name) {
       var slot = slots[name];
       if (slot.kind === 'svg' && slot.section) drawSvg(slot, slot.section);
     });
+    drawMap();
     lit();
+  }
+
+  // [SP_SESS_02_33] The main panel of the map tab: the map the mod drew outside the layout, picked from `svg` and
+  // `narrows` by the rule of a section (drawSvg over a slot of its own); `error` as a line. A tab narrower than
+  // `stack` rem stands the info panel under the map. A snapshot without `mapTab` (an older mod) leaves the panel empty.
+  var mapSlot = { name: 'map-tab', body: $('mapBody'), units: 0, svgText: null, section: null, alt: '' };
+  function drawMap() {
+    var m = snap.mapTab || null;
+    $('mapError').hidden = !(m && m.error);
+    $('mapError').textContent = (m && m.error) || '';
+    if (m && m.info > 0) $('mapInfo').style.width = m.info + 'rem';
+    var tab = $('maptab').clientWidth;
+    if (tab > 0) $('mapPanes').classList.toggle('stack', !!(m && m.stack > 0 && tab < m.stack * remPx()));
+    if (!m || !m.svg) {
+      $('mapBody').textContent = '';
+      mapSlot.svgText = null;
+      mapSlot.section = null;
+      return;
+    }
+    mapSlot.units = m.width;
+    mapSlot.alt = m.alt || '';
+    drawSvg(mapSlot, m);
   }
 
   // [SP_SESS_DEC_08] The controls the page draws itself, in the order of the section's body.
@@ -733,37 +782,43 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     });
   }
 
-  // [SP_SESS_02_16] The object card, from data.map: while it is open, the object's node, its neighbours and its links
-  // carry `sv-lit`.
+  // [SP_SESS_02_33] The info panel of the map tab, from data.map: the details of the picked object; the picked node
+  // carries `sv-sel`, its neighbours and its links `sv-lit`.
   function findObject(id) {
     var list = (snap.data.map && snap.data.map.objects) || [];
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return null;
   }
   function wholeWord(name) { return new RegExp('(^|[^\\p{L}\\p{N}_])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}\\p{N}_])', 'iu'); }
-  function cardRow(dl, term, value) {
+  function infoRow(dl, term, value) {
     dl.appendChild(el('dt', null, term));
     var dd = el('dd', null, value);
     dl.appendChild(dd);
     return dd;
   }
-  function drawCard() {
-    var o = card === null ? null : findObject(card);
-    if (o === null) { card = null; $('card').hidden = true; return; }
-    var dl = $('cardBody');
+  // Nothing picked, or the picked object not shown in this mode or snapshot: the hint alone; `picked` stays, so the
+  // object comes back to the panel once it is shown again.
+  function drawInfo() {
+    if (snap === null) return;
+    var o = picked === null ? null : findObject(picked);
+    $('infoPick').hidden = o !== null;
+    $('infoPick').textContent = L('mapPick');
+    $('infoBody').hidden = o === null;
+    if (o === null) return;
+    var dl = $('infoRows');
     dl.textContent = '';
-    $('cardTitle').textContent = o.name;
+    $('infoTitle').textContent = o.name;
     var working = snap.mode === 'working';
-    if (o.about) cardRow(dl, L('about'), o.about);
-    if (working && o.binding && o.binding.length) cardRow(dl, L('binding'), o.binding.join('\n'));
+    if (o.about) infoRow(dl, L('about'), o.about);
+    if (working && o.binding && o.binding.length) infoRow(dl, L('binding'), o.binding.join('\n'));
     var titles = (o.stages || []).map(function (id) {
       var st = (snap.data.stages || []).filter(function (x) { return x.id === id; })[0];
       return st ? st.title : id;
     });
-    if (titles.length) cardRow(dl, L('stagesSeen'), titles.join('\n'));
+    if (titles.length) infoRow(dl, L('stagesSeen'), titles.join('\n'));
     var agents = (snap.data.agents || []).filter(function (a) { return (o.agentIds || []).indexOf(a.id) >= 0; });
     if (agents.length) {
-      var dd = cardRow(dl, L('agentsSeen'), null);
+      var dd = infoRow(dl, L('agentsSeen'), null);
       agents.forEach(function (a) {
         var line = el('div'), chip = el('span', 'chip');
         chip.style.background = a.color;
@@ -774,52 +829,79 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     }
     var re = wholeWord(o.name);
     var notes = (snap.data.notes || []).filter(function (n) { return re.test(n.text); }).slice(-5);
-    if (notes.length) cardRow(dl, L('notesSeen'), notes.map(function (n) { return n.text; }).join('\n\n'));
-    if (working) cardRow(dl, L('reads') + ' · ' + L('changes'), o.reads + ' · ' + o.changes);
-    // [SP_SESS_02_16] [SP_SESS_01_19] A request about the object at the level `full`: a message with the object as its
-    // target. The folders «from events» are no map objects: the mod cannot name them as a target.
+    if (notes.length) infoRow(dl, L('notesSeen'), notes.map(function (n) { return n.text; }).join('\n\n'));
+    if (working) infoRow(dl, L('reads') + ' · ' + L('changes'), o.reads + ' · ' + o.changes);
+    // The links of the object in the order of `links`, each a button that picks the neighbour (the action `card`,
+    // handled as on a map), then the count of its links to objects not shown.
+    var links = ((snap.data.map && snap.data.map.links) || []).filter(function (l) { return l.from === o.id || l.to === o.id; });
+    if (links.length || o.more > 0) {
+      var box = infoRow(dl, L('links'), null);
+      links.forEach(function (l) {
+        var out = l.from === o.id, other = out ? l.to : l.from, n = findObject(other);
+        var b = el('button', 'link', (out ? '→ ' : '← ') + (n ? n.name : other));
+        b.type = 'button';
+        b.setAttribute('data-sv', JSON.stringify({ a: 'card', object: other }));
+        box.appendChild(b);
+      });
+      if (o.more > 0) box.appendChild(el('div', 'muted', L('moreLinks').replace('{n}', String(o.more))));
+    }
+    // [SP_SESS_01_19] A request about the object at the level `full`: a message with the object as its target. The
+    // folders «from events» are no map objects: the mod cannot name them as a target.
     var mapped = !(snap.data.map && snap.data.map.fromEvents);
     var can = atLeast('full') && mapped;
-    $('cardText').setAttribute('placeholder', L('askObject'));
-    $('cardText').disabled = !can;
-    $('cardSend').disabled = !can;
-    $('cardSend').textContent = L('send');
-    $('cardNote').textContent = can ? '' : mapped ? L('needFull') : L('askNeedsMap');
-    $('cardNote').hidden = can;
-    var q = cardCid[o.id] ? requestByCid(cardCid[o.id]) : null;
-    $('cardState').textContent = q ? reqLine(q) : '';
-    $('cardState').hidden = q === null;
-    $('card').hidden = false;
+    $('infoText').setAttribute('placeholder', L('askObject'));
+    $('infoText').disabled = !can;
+    $('infoSend').disabled = !can;
+    $('infoSend').textContent = L('send');
+    $('infoNote').textContent = can ? '' : mapped ? L('needFull') : L('askNeedsMap');
+    $('infoNote').hidden = can;
+    var q = askCid[o.id] ? requestByCid(askCid[o.id]) : null;
+    $('infoState').textContent = q ? reqLine(q) : '';
+    $('infoState').hidden = q === null;
   }
-  $('cardSend').addEventListener('click', function () {
-    var o = card === null ? null : findObject(card);
-    var text = $('cardText').value.trim();
+  $('infoSend').addEventListener('click', function () {
+    var o = picked === null ? null : findObject(picked);
+    var text = $('infoText').value.trim();
     if (o === null || text === '' || !atLeast('full') || (snap.data.map && snap.data.map.fromEvents)) return;
     var cid = newCid(), id = o.id;
-    $('cardSend').disabled = true;
+    $('infoSend').disabled = true;
     send({ type: 'sess.request', cid: cid, kind: 'message', text: text, target: { kind: 'object', id: o.id, rev: o.rev } })
-      .then(function () { cardCid[id] = cid; $('cardText').value = ''; }, noop)
-      .then(function () { $('cardSend').disabled = !atLeast('full'); if (card === id) drawCard(); });
+      .then(function () { askCid[id] = cid; $('infoText').value = ''; }, noop)
+      .then(function () { $('infoSend').disabled = !atLeast('full'); if (picked === id) drawInfo(); });
   });
+  // [SP_SESS_02_33] In every map drawing of the document (the tab, the layout's sections, the zoom): the picked node
+  // `sv-sel`; its neighbours and the object of the offer's option under the pointer or the focus `sv-lit`; an edge
+  // with the picked object at one end `sv-lit`.
   function lit() {
     var near = {};
-    if (card !== null) {
-      near[card] = true;
+    if (picked !== null) {
       ((snap && snap.data.map && snap.data.map.links) || []).forEach(function (l) {
-        if (l.from === card) near[l.to] = true;
-        if (l.to === card) near[l.from] = true;
+        if (l.from === picked) near[l.to] = true;
+        if (l.to === picked) near[l.from] = true;
       });
     }
     if (hint !== null) near[hint] = true;
-    Array.prototype.forEach.call(document.querySelectorAll('#rows [data-sv-node], #zoom [data-sv-node]'), function (n) {
-      n.classList.toggle('sv-lit', near[n.getAttribute('data-sv-node')] === true);
+    Array.prototype.forEach.call(document.querySelectorAll('#sess [data-sv-node], #zoom [data-sv-node]'), function (n) {
+      var id = n.getAttribute('data-sv-node'), sel = picked !== null && id === picked;
+      n.classList.toggle('sv-sel', sel);
+      n.classList.toggle('sv-lit', !sel && near[id] === true);
     });
-    Array.prototype.forEach.call(document.querySelectorAll('#rows [data-sv-edge], #zoom [data-sv-edge]'), function (e) {
+    Array.prototype.forEach.call(document.querySelectorAll('#sess [data-sv-edge], #zoom [data-sv-edge]'), function (e) {
       var ends = (e.getAttribute('data-sv-edge') || '').split(' ');
-      e.classList.toggle('sv-lit', card !== null && (ends[0] === card || ends[1] === card));
+      e.classList.toggle('sv-lit', picked !== null && (ends[0] === picked || ends[1] === picked));
     });
   }
-  function closeCard() { card = null; $('card').hidden = true; lit(); }
+  // [SP_SESS_02_33] The action `card` of any drawing (the map tab, a layout's map section on «Session», a neighbour
+  // in the info panel): the object picked and the «Project map» view shown. Nothing goes to the mod.
+  function pick(id) {
+    if (id !== picked) $('infoText').value = '';
+    picked = id;
+    chosen = 'map';
+    renderChrome();
+    repick();
+    drawInfo();
+    sizeSoon();
+  }
 
   // `expand`: the section's picture over the page at its full width, with its text alternative.
   function expand(name) {
@@ -842,7 +924,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     var action;
     try { action = JSON.parse(a.getAttribute('data-sv')); } catch (err) { return; }
     if (!action || typeof action !== 'object') return;
-    if (action.a === 'card') { card = action.object; drawCard(); lit(); }
+    if (action.a === 'card') { if (typeof action.object === 'string') pick(action.object); }
     else if (action.a === 'expand') expand(action.section);
     // [SP_SESS_02_24] The switch of the map's view: the mod writes the choice and sends the snapshot with the new drawing.
     else if (action.a === 'mapview') send({ type: 'sess.mapview', view: action.view }).catch(noop);
@@ -851,12 +933,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     // [SP_SESS_02_32] A subagent's node unfolded or folded: the same way as a stage.
     else if (action.a === 'agent') send({ type: 'sess.agentopen', agent: action.agent, open: action.open === true }).catch(noop);
   });
-  $('cardClose').addEventListener('click', closeCard);
   $('zoomClose').addEventListener('click', function () { $('zoom').hidden = true; });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (!$('zoom').hidden) $('zoom').hidden = true;
-    else if (card !== null) closeCard();
   });
   Array.prototype.forEach.call($('views').querySelectorAll('button'), function (b) {
     b.addEventListener('click', function () { chosen = b.getAttribute('data-v'); renderChrome(); repick(); sizeSoon(); });
@@ -879,8 +959,9 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     document.title = mark + (typeof task.title === 'string' && task.title !== '' ? task.title : 'Visualizations');
     renderChrome();
     renderRows();
+    drawMap();
     notifyScripts();
-    if (card !== null) drawCard();
+    drawInfo();
     lit();
     sizeSoon();
   });
@@ -898,7 +979,9 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   // [SP_SESS_DEC_41] The rows' width and the size of 1 rem: a change goes to the mod; a new rem also redraws the base
   // widths and the heights here, since a snapshot of the same grid would not come.
   if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(sizeSoon).observe($('rows'));
+    var sized = new ResizeObserver(sizeSoon);
+    sized.observe($('rows'));
+    sized.observe($('maptab'));
     var remSeen = 0;
     new ResizeObserver(function () {
       var rem = remPx();

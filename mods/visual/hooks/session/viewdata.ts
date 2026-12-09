@@ -163,9 +163,9 @@ export type ObjectView = {
   changes: number
   /** The colours of the agents that touched it. */
   agents: string[]
-  /** [SP_SESS_02_16] The ids of the agents that touched it, in the order of `agents` (the object card). */
+  /** [SP_SESS_02_16] The ids of the agents that touched it, in the order of `agents` (the info panel, SP_SESS_02_33). */
   agentIds: string[]
-  /** [SP_SESS_02_16] The ids of the stages whose marks touched it (the object card). */
+  /** [SP_SESS_02_16] The ids of the stages whose marks touched it (the info panel, SP_SESS_02_33). */
   stages: string[]
   more: number
   binding: string[]

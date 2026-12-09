@@ -195,6 +195,13 @@ export const NARROW_SHARES: readonly number[] = [0.55, 0.46, 0.365]
 export const NARROW_FIT = 0.8
 /** The gap between sections of a row, in units of the grid. */
 export const SECTION_GAP = 8
+/** [SP_SESS_02_33] The width of the map tab's info panel, in rem: the main panel's drawing takes the rest of the grid. */
+export const MAP_INFO_REM = 40
+/**
+ * [SP_SESS_02_33] A map tab narrower than this, in rem (the info panel and 36 rem of map), stands its info panel under
+ * the map: the map then takes the grid's whole width.
+ */
+export const MAP_STACK_REM = MAP_INFO_REM + 36
 /**
  * [SP_SESS_02_12] [SP_SESS_DEC_41] Grid units the page shows in 1 rem in the working mode: the drawings' body type
  * (`SIZE` of the session drawers), so the grid follows the page's width and the person's font size.

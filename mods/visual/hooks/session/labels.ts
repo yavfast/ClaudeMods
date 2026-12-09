@@ -24,11 +24,11 @@ export type Labels = {
   list: { plan: string; itemsOf: (k: number, m: number) => string; earlier: (n: number) => string; unfold: string; fold: string }
   /** The sum of work in the time summary: «робота 41 хв». */
   workSum: string
-  /** The page chrome ([SP_SESS_02_16]): view switch, modes, levels, connection. */
-  chrome: Readonly<Record<'session' | 'visuals' | 'presentation' | 'working' | 'levelPresentation' | 'levelChoice' | 'levelFull' | 'connected' | 'disconnected', string>>
+  /** The page chrome ([SP_SESS_02_16]): view switch (`map` — the map tab, SP_SESS_02_33), modes, levels, connection. */
+  chrome: Readonly<Record<'session' | 'map' | 'visuals' | 'presentation' | 'working' | 'levelPresentation' | 'levelChoice' | 'levelFull' | 'connected' | 'disconnected', string>>
   /** Controls and marks drawn in sections. */
   controls: Readonly<Record<'expand' | 'earlierPlan' | 'fromEvents' | 'fromPlanMode' | 'outside' | 'unmatched', string>>
-  /** [SP_SESS_02_16] What the page draws itself: the chrome's captions, the object card, `Offers`, `RequestBox`. */
+  /** [SP_SESS_02_16] What the page draws itself: the chrome's captions, the info panel of the map tab, `Offers`, `RequestBox`. */
   page: Readonly<Record<PageLabel, string>>
   /** [SP_SESS_01_18] A request's label in RequestView: «Варіант «…»», «Повідомлення». */
   request: { choice: (label: string) => string; message: string; about: (name: string) => string; dialog: string; choiceAny: string }
@@ -89,10 +89,12 @@ export type PageLabel =
   | 'messagePlaceholder' | 'send' | 'needChoice' | 'needFull' | 'noOffers' | 'requests' | 'layoutError' | 'warnings'
   // [SP_SESS_02_16] RequestBox: the requests behind the newest three, `{n}` — their count (PL_SESS phase 12).
   | 'moreRequests'
-  // [SP_SESS_04_04] The words of a request's state; «відповідь у чаті»; the object card's request field (PL_SESS phase 9).
+  // [SP_SESS_04_04] The words of a request's state; «відповідь у чаті»; the request field about an object (PL_SESS phase 9; the info panel since phase 18).
   | 'reqSent' | 'reqQueued' | 'reqTaken' | 'reqDone' | 'reqDialog' | 'reqRejected' | 'inChat' | 'askObject' | 'askNeedsMap'
   // [SP_SESS_02_22] The dialog of AskUserQuestion: its own answer field, and the note of a dialog without a race (PL_SESS phase 10).
   | 'dialogOwn' | 'dialogInChat'
+  // [SP_SESS_02_33] The info panel of the map tab: its links, the links to objects not shown (`{n}`), the hint with nothing picked (PL_SESS phase 18).
+  | 'links' | 'moreLinks' | 'mapPick'
 
 /** «1 object», «5 objects». */
 const enObjects = (n: number): string => `${n} ${n === 1 ? 'object' : 'objects'}`
@@ -121,7 +123,7 @@ const EN: Labels = {
   list: { plan: 'Plan', itemsOf: (k, m) => `${k} of ${m}`, earlier: n => `${n} earlier`, unfold: 'show the whole stage', fold: 'fold the stage' },
   workSum: 'work',
   chrome: {
-    session: 'Session', visuals: 'Visuals', presentation: 'Presentation', working: 'Working', levelPresentation: 'view only',
+    session: 'Session', map: 'Project map', visuals: 'Visuals', presentation: 'Presentation', working: 'Working', levelPresentation: 'view only',
     levelChoice: 'choices', levelFull: 'full', connected: 'connected', disconnected: 'disconnected',
   },
   controls: {
@@ -137,6 +139,7 @@ const EN: Labels = {
     reqRejected: 'rejected', inChat: 'the answer is in the chat', askObject: 'Ask the agent about this object',
     askNeedsMap: 'a request about an object needs a map (.session-view/map.json or the task map)',
     dialogOwn: 'Your own answer', dialogInChat: 'answer in the chat',
+    links: 'Links', moreLinks: '{n} more with objects not shown', mapPick: 'Pick an object on the map to see its details',
   },
   request: {
     choice: label => `Option "${label}"`, message: 'Message',
@@ -180,7 +183,7 @@ const UK: Labels = {
   list: { plan: 'План', itemsOf: (k, m) => `${k} з ${m}`, earlier: n => `ще ${n} раніше`, unfold: 'показати етап повністю', fold: 'згорнути етап' },
   workSum: 'робота',
   chrome: {
-    session: 'Сесія', visuals: 'Візуалізації', presentation: 'Презентація', working: 'Робочий', levelPresentation: 'лише перегляд',
+    session: 'Сесія', map: 'Карта проєкту', visuals: 'Візуалізації', presentation: 'Презентація', working: 'Робочий', levelPresentation: 'лише перегляд',
     levelChoice: 'вибір', levelFull: 'повний', connected: "з'єднано", disconnected: "немає з'єднання",
   },
   controls: {
@@ -196,6 +199,7 @@ const UK: Labels = {
     reqRejected: 'відхилено', inChat: 'відповідь у чаті', askObject: 'Запитати агента про цей об\'єкт',
     askNeedsMap: 'запит про об\'єкт потребує карти (.session-view/map.json чи карти завдання)',
     dialogOwn: 'Своя відповідь', dialogInChat: 'відповісти в чаті',
+    links: "Зв'язки", moreLinks: "ще {n} з непоказаними об'єктами", mapPick: "Виберіть об'єкт на карті, щоб побачити його деталі",
   },
   request: {
     choice: label => `Варіант «${label}»`, message: 'Повідомлення',

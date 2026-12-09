@@ -241,6 +241,9 @@ export type SectionDrawing =
   | { kind: 'svg'; svg: string; width: number; height: number; alt: string; budget: BudgetEntry[]; problems: VisError[] }
   | { kind: 'error'; error: string }
 
+/** The head of a section's error when its drawing threw. */
+export const SECTION_FAILED = 'the section failed: '
+
 /**
  * [SP_SESS_02_12] RenderSection: expand the body, run the own checks of C_VIS over the expanded tree, draw it at the
  * section's width with the session components, count the budget. A failed expansion, an error of the checks or a
@@ -251,7 +254,7 @@ export function renderSection(section: string, body: TreeNode, view: SessionDraw
   try {
     return drawSection(section, body, view, width, converted)
   } catch (e) {
-    return { kind: 'error', error: `the section failed: ${e instanceof Error ? e.message : String(e)}` }
+    return { kind: 'error', error: `${SECTION_FAILED}${e instanceof Error ? e.message : String(e)}` }
   }
 }
 

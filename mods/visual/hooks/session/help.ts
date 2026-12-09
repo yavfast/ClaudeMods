@@ -90,7 +90,8 @@ const LAYOUT_TEXT = [
   `- Section(name, body, title?, show?, weight?, height?): name [a-z][a-z0-9-]*, unique; show both|presentation|working; weight 1–4 is the share of the row\'s width (a column takes the largest weight of its shown sections); height ${SECTION_HEIGHT_MIN}–${SECTION_HEIGHT_MAX} fixes the section\'s height in grid units (the page shows it at the drawings\' scale) and its content scrolls inside it. Sections exist only in Page rows.`,
   `- Grid: a row is as many units wide as make the drawings\' body type (${REM_UNITS} units) 1 rem on the page, ${GRID_MIN}–${GRID_MAX} (${PAGE_WIDTH} until the page reports its size), and ${PRESENTATION_WIDTH}/${PAGE_WIDTH} of that in presentation (the page stretches a section to the window, so presentation has larger type); sections of a Row share it by weight with gaps of ${SECTION_GAP} between them; in a window too narrow for a row its sections stack, and a wide section is also drawn at ${NARROW_SHARES.join(', ')} of the grid for a narrow window (the steps that fit it); the page stacks rows top to bottom.`,
   '- Paths: `Metric("Tokens", $/metrics/tokens)`, `Text($/task/title)`, `StageBand($/stages)`. Templates: `Table(["Stage", "Status"], _template($/stages, row))` with `row = [$title, $status]` — one row per element, paths in the row relative to the element. A path that does not exist, a type that does not fit, a relative path outside a template, a template over a non-list are section errors with a hint from the catalog.',
-  '- Visibility: presentation is for an audience (a projector, a review): the task, an open question of yours, the plan and the map; working adds the cost, agents, the outside-of-map group, the message field, binds and section errors.',
+  '- Visibility: presentation is for an audience (a projector, a review): the task, an open question of yours and the plan; working adds the cost, agents, the message field, binds and section errors.',
+  '- The project map: the page shows it on its own tab «Project map» beside «Session», with the details of the picked object beside it, so a layout needs no map section; add an ObjectMap section only when the project wants a map beside the plan.',
   '',
   'Default layout (active while the project has no valid layout.vis):',
 ]
@@ -99,7 +100,7 @@ const RECOMMENDATIONS = [
   'Recommendations:',
   '- Put the state and the progress at the top: the task header first, then the plan (StageList) with the current stage open.',
   '- Keep the screen readable: about 5–8 sections on one screen; a row of at most three sections.',
-  '- Presentation shows the outcome (task, an open question, plan, map); paths, metrics, tokens and agent trees belong to working.',
+  '- Presentation shows the outcome (task, an open question, plan); paths, metrics, tokens and agent trees belong to working.',
   '- One diagram per section within its budget; a bigger one becomes an overview section plus a detail section (a map fixed to its graph: add an ObjectMap(null, "stage", "graph") section for the current stage, or leave the view `auto`).',
   '- Contrast for a projector: few colours, the accent for the current stage only; no number without a comparison (a total beside a stage value, a time beside the elapsed time).',
   '- Typical mistakes: paths and tokens in the presentation; the same data twice (a metric tile and a chart of the same number); a section for every source.',
@@ -108,10 +109,10 @@ const RECOMMENDATIONS = [
   '',
   'Example layouts by project kind (what to add to the default task, attention, plan, side and ask):',
   '- Library: a map of modules with ObjectMap(null, "stage"); working: Metrics("tools").',
-  '- Web application: a map of components and services at full width; a Timeline("focus") in working.',
+  '- Web application: the components and services of the current stage with ObjectMap(null, "stage"); a Timeline("focus") in working.',
   '- Documentation: a Table of documents from _template($/map/objects, …); NoteFeed(8, "all") for the whole story.',
   '- Data pipeline: the plan as the pipeline steps; a Flow of the steps with their status by template; Metrics of time.',
-  '- A mod or a plugin: a map of hooks and modules; Timeline("activity"); a Sequence only for one protocol.',
+  '- A mod or a plugin: the hooks and modules of the current stage with ObjectMap(null, "stage"); Timeline("activity"); a Sequence only for one protocol.',
 ]
 
 /** [SP_SESS_02_09] `layout`: the language, the grid, the visibility, paths and templates, the default layout, recommendations and examples. */
@@ -124,7 +125,7 @@ const ACTIONS = [
   '- choose an option — Offers: an open offer of yours (`offer` operation) or the dialog of AskUserQuestion; level choice or full.',
   '- answer the dialog — Offers while AskUserQuestion waits; the answer goes into the dialog.',
   '- message — RequestBox: a free message to you; level full.',
-  '- object card — a click on a map node opens its card (the page itself); at level full the card has a request field about the object.',
+  '- select an object — a click on a map node shows the «Project map» tab with the object picked and its details beside the map (the page itself); at level full the details have a request field about the object.',
   '- expand — a collapsed block of the stage band or of the stage list, the earlier notes on the plan (the page itself).',
   `- unfold a stage — a click on a row of StageList shows the stage whole: its goal, all its items and notes; any level, nothing reaches you. A folded row shows ${STAGE_DESC_LINES} lines of the stage's description: its last note (planned: its goal; failed or skipped: the reason), so write notes that read alone.`,
   "- unfold a subagent — a click on a subagent's node of AgentTree shows its own plan's stages and its notes; any level, nothing reaches you.",

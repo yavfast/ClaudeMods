@@ -7,14 +7,14 @@
 // per crossing and the render timer with the write queue are logic a reader cannot check by eye.
 
 import { expect, test } from 'claude-code/testing'
-import { HELP_MAX_CHARS, PAGE_WIDTH, PRESENTATION_WIDTH, SNAPSHOT_MIN_MS } from '../hooks/session/constants'
+import { HELP_MAX_CHARS, MAP_INFO_REM, MAP_STACK_REM, PAGE_WIDTH, PRESENTATION_WIDTH, SNAPSHOT_MIN_MS } from '../hooks/session/constants'
 import { HELP_PARTS, helpText } from '../hooks/session/help'
 import { checkLayout, DEFAULT_LAYOUT, pageOptions, type ActiveLayout } from '../hooks/session/layout'
 import { LAYOUT_VOCAB } from '../hooks/notation/vocab'
 import { MAIN, onTurnStart } from '../hooks/session/measure'
 import type { PageStatus, SessionIO } from '../hooks/session/port'
 import { render, requestRender, sessionSnapshotPath } from '../hooks/session/render'
-import { drawPage, gridWidth, pendingWarnings } from '../hooks/session/snapshot'
+import { drawMapTab, drawPage, gridWidth, pendingWarnings } from '../hooks/session/snapshot'
 import { sessionEventOf, setPageSize } from '../hooks/session/events'
 import { SessionMemory } from '../hooks/session/state'
 import { STRIP_FIELDS } from '../hooks/session/strip'
@@ -103,8 +103,8 @@ test('layout: an error refused with the layout kept, no file gives the default o
   expect(out.refused).toBe(false)
   expect(out.text.split('\n')[0]).toBe('session_view: layout ok — no project layout; the default layout is active')
   expect(out.text).toContain('layout: default · lang en · mode working')
-  expect(out.text).toContain('3 | plan [both] StageList — 3 stages, collapsed: no · [side [working · height 360] Column(NowLine, AgentTree — 0 agents) / objects [working] ObjectMap — 0 objects, 0 links, view tree]')
-  expect(out.text).toContain('5 | ask [working] RequestBox')
+  expect(out.text).toContain('3 | plan [both] StageList — 3 stages, collapsed: no · side [working] Column(NowLine, AgentTree — 0 agents)')
+  expect(out.text).toContain('4 | ask [working] RequestBox')
   expect(out.text).toContain('strip: stage · progress · agents · focus')
   expect(out.text.split('\n').at(-1)).toBe('hint: read help part layout, then write .session-view/layout.vis')
 
@@ -238,6 +238,11 @@ test('the budget of a growing map warns once per crossing; the strip of a runnin
   await t.draw()
   out = await t.call({ op: 'note', text: 'over again' })
   expect(out.text).toContain('warning: map: over-budget')
+  // [SP_SESS_05_05] «02_33 карта вкладки»: beside the layout's graph section the tab's map is drawn too, with the
+  // card actions on the session's objects, and counts no budget (only the section is in the drawing's budget).
+  const tab = t.snapshot()?.mapTab as { svg: string; width: number; error: string | null }
+  expect([tab.width, tab.error, tab.svg.includes('data-sv-node="o1"'), tab.svg.includes('{&quot;a&quot;:&quot;card&quot;,&quot;object&quot;:&quot;o1&quot;}')]).toEqual([672, null, true, true])
+  expect([...t.mem.layout.budgetDrawn]).toEqual(['map'])
   // A section the last drawing did not count (another mode's, none drawn since the load) keeps its mark.
   const view = { ...t.mem.state.view, budgetWarned: ['map'] }
   expect(pendingWarnings(view, null, new Map(), new Set())).toEqual([])
@@ -288,17 +293,25 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   // [SP_SESS_05_05] «02_11 типовий макет за режимом»: the working mode on the grid of PAGE_WIDTH.
   type Rows = { sections: { name: string; kind: string; controls: string[]; alt: string; svg: string | null; narrows: { width: number; svg: string }[]; weight: number; column: number; height: number | null }[] }[]
   const names = (rows: Rows) => rows.map(r => r.sections.map(s => s.name))
-  expect([names(first?.rows as Rows), first?.width, first?.remUnits]).toEqual([[['task'], ['attention'], ['plan', 'side', 'objects'], ['ask']], PAGE_WIDTH, 13])
-  // [SP_SESS_DEC_40] The agents' block and the map: one column of the plan's row, the agents' block of a fixed height.
-  expect((first?.rows as Rows)[2]!.sections.map(s => [s.name, s.column, s.weight, s.height])).toEqual([['plan', 0, 3, null], ['side', 1, 2, 360], ['objects', 1, 2, null]])
+  // [C_SESS_DEC_33] No map section: the page shows the map on its own tab (`mapTab`).
+  expect([names(first?.rows as Rows), first?.width, first?.remUnits]).toEqual([[['task'], ['attention'], ['plan', 'side'], ['ask']], PAGE_WIDTH, 13])
+  // [SP_SESS_DEC_40] The agents' block: the second column of the plan's row, with no height of its own (the addition
+  // of 2026-12-09).
+  expect((first?.rows as Rows)[2]!.sections.map(s => [s.name, s.column, s.weight, s.height])).toEqual([['plan', 0, 3, null], ['side', 1, 2, null]])
   const controls = (first?.rows as Rows).flatMap(r => r.sections).filter(s => s.kind === 'control').map(s => [s.name, s.controls])
   expect(controls).toEqual([['attention', ['offers']], ['ask', ['requests']]])
   // [SP_SESS_05_05] «01_10 вузькі малюнки»: a section carries a drawing per step of the narrow ladder it takes — a
   // middle step no wider than NARROW_FIT of the width before it, the narrowest whenever it is narrower: the header the
-  // first and the last step, the plan the last two, each section of the side column the last.
+  // first and the last step, the plan the last two, the side column the last.
   const unitsOf = (svg: string) => /viewBox="0 0 (\d+)/.exec(svg)?.[1]
   const ladder = (rows: Rows) => rows.flatMap(r => r.sections).filter(s => s.kind === 'svg').map(s => [s.name, unitsOf(s.svg!), s.narrows.map(n => [n.width, unitsOf(n.svg)])])
-  expect([first?.narrowFit, ladder(first?.rows as Rows)]).toEqual([0.8, [['task', '1200', [[660, '660'], [438, '438']]], ['plan', '715', [[552, '552'], [438, '438']]], ['side', '477', [[438, '438']]], ['objects', '477', [[438, '438']]]]])
+  expect([first?.narrowFit, ladder(first?.rows as Rows)]).toEqual([0.8, [['task', '1200', [[660, '660'], [438, '438']]], ['plan', '715', [[552, '552'], [438, '438']]], ['side', '477', [[438, '438']]]]])
+  // [SP_SESS_05_05] «02_33 карта вкладки»: the main panel takes the grid less the info panel and a gap, with the
+  // sections' ladder; the view switch in the working mode.
+  type Tab = { svg: string | null; width: number; narrows: { width: number; svg: string }[]; info: number; stack: number; error: string | null }
+  const tabOf = (tab: Tab) => [tab.width, unitsOf(tab.svg!), tab.narrows.map(n => [n.width, unitsOf(n.svg)]), tab.info, tab.stack, tab.error]
+  expect(tabOf(first?.mapTab as Tab)).toEqual([672, '672', [[438, '438']], MAP_INFO_REM, MAP_STACK_REM, null])
+  expect((first?.mapTab as Tab).svg!.includes('mapview')).toBe(true)
 
   // Nothing changed: not written again (the data's durations follow the clock, so a later moment is a new snapshot).
   await t.draw()
@@ -321,16 +334,19 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   // The plan section's text alternative: the notice of no stages, then every note (here on the plan itself) in the order of time.
   const plan = (t.snapshot()?.rows as Rows).flatMap(r => r.sections).find(s => s.name === 'plan')!
   expect(plan.alt.split('\n').map(line => line.split(' ').at(-1))).toEqual(['yet', 'one', 'two', 'three', 'four'])
-  // Presentation: the task, the attention bar, the plan and the map on the narrower grid.
+  // Presentation: the task, the attention bar and the plan on the narrower grid.
   t.mem.state.view.mode = 'presentation'
   t.host.clock += SNAPSHOT_MIN_MS
   await t.draw()
-  expect([names(t.snapshot()?.rows as Rows), t.snapshot()?.width, t.snapshot()?.remUnits]).toEqual([[['task'], ['attention'], ['plan'], ['map']], PRESENTATION_WIDTH, 9.75])
+  expect([names(t.snapshot()?.rows as Rows), t.snapshot()?.width, t.snapshot()?.remUnits]).toEqual([[['task'], ['attention'], ['plan']], PRESENTATION_WIDTH, 9.75])
   // The plan takes the whole row there.
   const wide = (t.snapshot()?.rows as { sections: { name: string; svg: string | null }[] }[]).flatMap(r => r.sections).find(s => s.name === 'plan')!
   expect(wide.svg?.includes(`viewBox="0 0 ${PRESENTATION_WIDTH} `)).toBe(true)
   // The ladder follows the grid of the mode.
-  expect(ladder(t.snapshot()?.rows as Rows).filter(([name]) => name !== 'map')).toEqual([['task', '900', [[495, '495'], [329, '329']]], ['plan', '900', [[495, '495'], [329, '329']]]])
+  expect(ladder(t.snapshot()?.rows as Rows)).toEqual([['task', '900', [[495, '495'], [329, '329']]], ['plan', '900', [[495, '495'], [329, '329']]]])
+  // The map tab on the grid of the mode, its info panel at the mode's scale; no view switch in the presentation.
+  expect(tabOf(t.snapshot()?.mapTab as Tab)).toEqual([502, '502', [[329, '329']], MAP_INFO_REM, MAP_STACK_REM, null])
+  expect((t.snapshot()?.mapTab as Tab).svg!.includes('mapview')).toBe(false)
   t.mem.state.view.mode = 'working'
 
   // The help: each part within HELP_MAX_CHARS; `all` cut with its line; an unknown part; no keeper account.
@@ -371,7 +387,32 @@ test('the grid follows the page\'s size: REM_UNITS units in 1 rem, by GRID_STEP 
   await t.draw()
   const units = (t.snapshot()?.rows as { sections: { name: string; svg: string | null }[] }[]).flatMap(r => r.sections)
     .filter(s => s.svg !== null).map(s => [s.name, /viewBox="0 0 (\d+)/.exec(s.svg!)?.[1]])
-  expect([t.snapshot()?.width, units]).toEqual([1000, [['task', '1000'], ['plan', '595'], ['side', '397'], ['objects', '397']]])
+  expect([t.snapshot()?.width, units]).toEqual([1000, [['task', '1000'], ['plan', '595'], ['side', '397']]])
+  // [SP_SESS_05_05] «02_33 карта вкладки»: the map tab follows the grid of the page's size; a page narrower than
+  // MAP_STACK_REM stacks the panels, and the map takes the whole grid.
+  const tabWidth = () => [t.snapshot()?.width, (t.snapshot()?.mapTab as { width: number }).width]
+  expect(tabWidth()).toEqual([1000, 472])
+  setPageSize({ width: 3000, rem: 16 })(t.mem.state)
+  t.host.clock += SNAPSHOT_MIN_MS
+  await t.draw()
+  expect(tabWidth()).toEqual([2440, 1912])
+  setPageSize({ width: 1100, rem: 16 })(t.mem.state)
+  t.host.clock += SNAPSHOT_MIN_MS
+  await t.draw()
+  expect(tabWidth()).toEqual([880, 880])
+})
+
+// Keep: the failure branch of the tab's map (SP_SESS_05_05 «02_33 збій карти вкладки»): the tab's error, never the page's.
+test('a map tab whose drawing fails: no svg, no narrow drawings, the reason; the sections are drawn [SP_SESS_05_05] [SP_SESS_02_33]', () => {
+  const draw = sessionDraw(emptyState(), null, 'working', 'en', 1_000)
+  const broken = { ...draw, data: { ...draw.data, map: null as unknown as typeof draw.data.map } }
+  const tab = drawMapTab(broken, 'working', PAGE_WIDTH)
+  expect([tab.svg, tab.narrows, tab.width, tab.info, tab.alt]).toEqual([null, [], 672, MAP_INFO_REM, ''])
+  expect(tab.error).toMatch(/^the map failed: (?!the section failed)\S/)
+  const checked = checkLayout(DEFAULT_LAYOUT)
+  const layout: ActiveLayout = { source: 'default', rev: 0, text: DEFAULT_LAYOUT, scripts: new Map(), checked, page: pageOptions(checked), unavailable: new Map() }
+  const sections = drawPage(layout, broken, 'working').rows.flatMap(r => r.sections)
+  expect(sections.filter(s => s.error !== null).map(s => s.name)).toEqual([])
 })
 
 test('a column of sections: one column of the row at the largest weight of its shown sections, the height carried [SP_SESS_05_05] [SP_SESS_01_11] [SP_SESS_02_12] [SP_SESS_DEC_40]', () => {

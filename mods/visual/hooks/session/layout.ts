@@ -14,15 +14,17 @@ import { LAYOUT_MAX_CHARS, MAX_SCRIPTS, MAX_SECTIONS, SECTION_HEIGHT_MAX, SECTIO
 import type { Lang } from './labels'
 import { STRIP_DEFAULT, STRIP_FIELDS, type StripField } from './strip'
 
-/** [SP_SESS_02_11] The default layout, word for word: active while the project has no valid `.session-view/layout.vis`. */
+/**
+ * [SP_SESS_02_11] The default layout, word for word: active while the project has no valid `.session-view/layout.vis`.
+ * [C_SESS_DEC_33] No map section: the page shows the project map on its own tab (SP_SESS_02_33); with nothing under
+ * it, the agents' block has no height of its own (SP_SESS_DEC_40, the addition of 2026-12-09).
+ */
 export const DEFAULT_LAYOUT = [
-  'root = Page([task, attention, Row([plan, Column([side, objects])]), map, ask])',
+  'root = Page([task, attention, Row([plan, side]), ask])',
   'task = Section("task", TaskHeader())',
   'attention = Section("attention", Offers())',
   'plan = Section("plan", StageList(), null, "both", 3)',
-  'side = Section("side", Column([NowLine(), AgentTree(30, false)]), null, "working", 2, 360)',
-  'objects = Section("objects", ObjectMap(), null, "working", 2)',
-  'map = Section("map", ObjectMap(), null, "presentation")',
+  'side = Section("side", Column([NowLine(), AgentTree(30, false)]), null, "working", 2)',
   'ask = Section("ask", RequestBox(), null, "working")',
 ].join('\n')
 

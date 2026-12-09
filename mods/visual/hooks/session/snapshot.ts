@@ -11,9 +11,10 @@ import { PAGE_PARTS } from '../notation/vocab'
 import type { BudgetEntry } from './budget'
 import { mapKind } from '../draw/session'
 import {
-  GRID_MAX, GRID_MIN, GRID_STEP, NARROW_FIT, NARROW_SHARES, PAGE_WIDTH, PRESENTATION_WIDTH, REM_UNITS, STAGE_BAND_MAX, STAGE_LIST_MAX,
+  GRID_MAX, GRID_MIN, GRID_STEP, MAP_INFO_REM, MAP_STACK_REM, NARROW_FIT, NARROW_SHARES, PAGE_WIDTH, PRESENTATION_WIDTH,
+  REM_UNITS, SECTION_GAP, STAGE_BAND_MAX, STAGE_LIST_MAX,
 } from './constants'
-import { renderSection, sectionWidths, type SessionDraw } from './expand'
+import { renderSection, SECTION_FAILED, sectionWidths, type SessionDraw } from './expand'
 import type { Labels } from './labels'
 import { type ActiveLayout, type LayoutSection, pagePartsOf, scriptsOf, sectionBroken } from './layout'
 import type { Mode, PageSize, SessionState, Time } from './types'
@@ -44,6 +45,26 @@ export type SnapSection = {
   warnings: string[]
 }
 
+/**
+ * [SP_SESS_01_10] [SP_SESS_02_33] The project map of the page's own tab: drawn by the mod outside the layout, at the
+ * width of the main panel; the info panel beside it is the page's.
+ */
+export type MapTab = {
+  /** `ObjectMap()` with its default arguments drawn at `width`; null when it failed. */
+  svg: string | null
+  /** The main panel's width in grid units: the grid less the info panel and one gap; the grid with the panels stacked. */
+  width: number
+  /** [SP_SESS_DEC_24] The map drawn at the steps of the narrow ladder that fit it, widest first. */
+  narrows: { width: number; svg: string }[]
+  alt: string
+  /** The info panel's width in rem (MAP_INFO_REM). */
+  info: number
+  /** A tab narrower than this, in rem (MAP_STACK_REM), stands the info panel under the map. */
+  stack: number
+  /** `the map failed: <reason>` when the drawing failed. */
+  error: string | null
+}
+
 /** [SP_SESS_01_10] SessionSnapshot without its `seq`. */
 export type SessionSnapshot = {
   at: Time
@@ -61,6 +82,8 @@ export type SessionSnapshot = {
   labels: Record<string, string>
   layout: { source: 'default' | 'project'; rev: number; error: string | null }
   rows: { sections: SnapSection[] }[]
+  /** [SP_SESS_02_33] The map of the page's «Project map» tab. */
+  mapTab: MapTab
   data: ViewData
   requests: ViewData['requests']
   strip: string
@@ -184,15 +207,46 @@ function drawOne(layout: ActiveLayout, section: LayoutSection, view: SessionDraw
   // [SP_SESS_DEC_24] The section drawn once more at each narrow width: in a narrow window the page shows one of them
   // instead of shrinking the wide drawing. The budget and the alternative are the wide drawing's; a step whose drawing
   // failed is left out.
-  const narrows: SnapSection['narrows'] = []
-  for (const step of narrow) {
-    const again = renderSection(section.name, body, view, step)
-    if (again.kind === 'svg') narrows.push({ width: step, svg: again.svg })
-  }
+  const narrows = narrowDrawings(section.name, body, view, narrow)
   return {
     ...base, kind: 'svg', svg: drawing.svg, narrows, alt: drawing.alt,
     warnings: [...base.warnings, ...drawing.problems.filter(p => p.severity === 'warning' && p.code !== 'over-budget').map(p => p.message)],
   }
+}
+
+/** [SP_SESS_02_33] The map tab's own body: `ObjectMap` with its default arguments (scope session, view auto). */
+const MAP_TAB_NODE: TreeNode = { component: 'ObjectMap', args: {}, statement: 'map', path: 'map' }
+
+/** [SP_SESS_02_33] The head of the map tab's error. */
+const MAP_FAILED = 'the map failed: '
+
+/**
+ * [SP_SESS_02_33] [SP_SESS_DEC_42] The map of the page's own tab, drawn outside the layout and independent of it: the
+ * main panel takes the grid less the info panel (MAP_INFO_REM at the mode's scale) and one gap, the narrow ladder is
+ * the sections' one. A page size narrower than MAP_STACK_REM stacks the panels: the map takes the whole grid. It counts
+ * no budget (the person chose the tab); a failed drawing is the tab's error, never the page's.
+ */
+export function drawMapTab(view: SessionDraw, mode: Mode, grid: number, size?: PageSize): MapTab {
+  const stacked = size !== undefined && size.width / size.rem < MAP_STACK_REM
+  const width = stacked ? grid : grid - Math.round(MAP_INFO_REM * remUnits(mode)) - SECTION_GAP
+  const base: MapTab = { svg: null, width, narrows: [], alt: '', info: MAP_INFO_REM, stack: MAP_STACK_REM, error: null }
+  const drawing = renderSection(MAP_TAB_NODE.statement, MAP_TAB_NODE, view, width)
+  if (drawing.kind === 'error') {
+    const reason = drawing.error.startsWith(SECTION_FAILED) ? drawing.error.slice(SECTION_FAILED.length) : drawing.error
+    return { ...base, error: `${MAP_FAILED}${reason}` }
+  }
+  const narrows = narrowDrawings(MAP_TAB_NODE.statement, MAP_TAB_NODE, view, narrowWidths(width, grid))
+  return { ...base, svg: drawing.svg, narrows, alt: drawing.alt }
+}
+
+/** [SP_SESS_DEC_24] A body drawn once more at each narrow width of the ladder; a step whose drawing failed is left out. */
+function narrowDrawings(name: string, body: TreeNode, view: SessionDraw, steps: readonly number[]): { width: number; svg: string }[] {
+  const narrows: { width: number; svg: string }[] = []
+  for (const step of steps) {
+    const again = renderSection(name, body, view, step)
+    if (again.kind === 'svg') narrows.push({ width: step, svg: again.svg })
+  }
+  return narrows
 }
 
 /**

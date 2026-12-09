@@ -14,7 +14,7 @@ import { type ActiveLayout, checkLayout, defaultLayout, pageOptions, scriptsOf, 
 import { projectWarning } from './map'
 import type { PageStatus, SessionIO } from './port'
 import { PROJECT_DIR, readProjectFile } from './project'
-import { budgetOver, drawPage, errorLines, gridWidth, newestHot, remUnits, type SessionSnapshot, snapshotKey, snapshotLabels, textPlan } from './snapshot'
+import { budgetOver, drawMapTab, drawPage, errorLines, gridWidth, newestHot, remUnits, type SessionSnapshot, snapshotKey, snapshotLabels, textPlan } from './snapshot'
 import type { SessionMemory } from './state'
 import { type PageState, stripLine, stripMarkdown } from './strip'
 import type { Mode } from './types'
@@ -340,6 +340,8 @@ export async function render(io: SessionIO, mem: SessionMemory): Promise<void> {
     labels: snapshotLabels(LABELS[layout.page.lang]),
     layout: { source: layout.source, rev: layout.rev, error: mem.layout.error },
     rows: drawn.rows,
+    // [SP_SESS_02_33] The map of the page's own tab, outside the layout and its budget.
+    mapTab: drawMapTab(draw, mode, grid, s.view.pageSize),
     data: draw.data,
     // [SP_SESS_01_10] [SP_SESS_01_18] The last REQUESTS_SHOWN requests (the same list as `data.requests`).
     requests: draw.data.requests,

@@ -319,7 +319,7 @@ export type ObjectEntry = {
   reads: number
   changes: number
   agents: AgentId[]
-  /** [SP_SESS_02_16] The stages whose marks touched it (the object card). */
+  /** [SP_SESS_02_16] The stages whose marks touched it (the info panel, SP_SESS_02_33). */
   stages: StageId[]
   /** Links with objects not shown. */
   more: number
