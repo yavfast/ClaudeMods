@@ -215,6 +215,7 @@ freshness:
 | 148 | `ui.render` несе `e.viewport` (`columns` у клітинках шрифту коду, `rows`, `isFullscreen`); VS Code 2.1.337 дає `ToolUse` ширину смуги над полем вводу (≤ ≈ 850 CSS px), не місця картки, і при зміні ширини хук картки сам не викликає; `AbovePrompt` викликається відразу, `$.ui.invalidate('ui.render')` з нього перепитує всі картки (наживо) | [plugin-hooks-ui.md#p148](plugin-hooks-ui.md#p148) |
 | 149 | VS Code 2.1.337: таблиця `Markdown` у картці й на панелі — на ширину місця (у картці — на всю ширину розмови, ширше за `e.viewport`), перенос клітинок по словах, стовпці під вміст; 9 стовпців у ≈ 465 px без прокрутки; `Svg`-таблиця 720 рве слова | [plugin-hooks-ui.md#p149](plugin-hooks-ui.md#p149) |
 | 150 | `prompt.submit` плагіна користувацького рівня: `context` доходить до моделі поруч із sec-default, і для запиту-команди; `turn.start` команди — розмітка `<command-name>…<command-args>…`, не розгорнутий текст | [plugin-hooks-commands.md#p150](plugin-hooks-commands.md#p150) |
+| 151 | Фоновий субагент, що закінчив хід під час власної фонової команди: `agent.report` `completed` і сповіщення головному; команда скінчилась — новий `turn.start` з тим самим `agentId` | [plugin-hooks-commands.md#p151](plugin-hooks-commands.md#p151) |
 
 ## References
 

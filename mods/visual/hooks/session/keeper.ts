@@ -1,5 +1,5 @@
-// [SP_SESS_02_02] [SP_SESS_03_03] [SP_SESS_04_01] [SP_SESS_DEC_04] The keeper's operations `plan`, `stage`,
-// `item` and `note` over a copy of the session state: the input checked first (§03_03), then the change of the
+// [SP_SESS_02_02] [SP_SESS_03_03] [SP_SESS_04_01] [SP_SESS_DEC_04] [SP_SESS_DEC_49] [SP_SESS_DEC_50] The keeper's
+// operations `plan`, `stage`, `item` and `note` and the one table of a stage's transitions over a copy of the session state: the input checked first (§03_03), then the change of the
 // copy; an operation answers `ok` with the changed copy, `unchanged` or a refusal, and a refusal changes
 // nothing. The progress of the plan ([SP_SESS_02_03], «Прогрес»). Pure: the caller (tool.ts) owns the chain,
 // the write and the keeper's account.
@@ -17,6 +17,8 @@ import {
 export type RefusalCode =
   | 'BAD_INPUT' | 'EMPTY' | 'TOO_LONG' | 'BAD_ID' | 'DUPLICATE_ID' | 'LIMIT' | 'NO_PLAN' | 'UNKNOWN_STAGE' | 'NO_STAGE'
   | 'BAD_TRANSITION' | 'STAGE_BUSY' | 'REASON_REQUIRED' | 'PLAN_DROPS_RUNNING' | 'UNKNOWN_ITEM' | 'STORAGE' | 'NOT_KEEPER' | 'INTERNAL'
+  // [SP_SESS_01_09] [SP_SESS_DEC_51] A note of the caller's own not found (PL_SESS phase 21).
+  | 'UNKNOWN_NOTE'
   // [SP_SESS_03_04] The operations of the map (PL_SESS phase 3).
   | 'UNKNOWN_OBJECT' | 'BAD_BIND'
   // [SP_SESS_03_04] The help (PL_SESS phase 7).
@@ -96,7 +98,8 @@ function stageList(plan: Plan): string {
 }
 
 /** [SP_SESS_03_03] A StageRef in the current plan: a number is its position, a string its id; an earlier plan's stage is unknown. */
-function findStage(plan: Plan, ref: string | number): Stage | Refusal {
+/** [SP_SESS_03_03] A stage of the current plan by its id or number; a stage of an earlier plan is named in the refusal. */
+export function findStage(plan: Plan, ref: string | number): Stage | Refusal {
   const current = currentStages(plan)
   const found = typeof ref === 'number' ? current.find(s => s.n === ref) : current.find(s => s.id === ref)
   if (found) return found
@@ -148,6 +151,8 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
   if (isRefusal(goal)) return goal
   const stages = checkStages(input)
   if (isRefusal(stages)) return stages
+  const reason = maybeText(input, 'reason', NOTE_MAX)
+  if (isRefusal(reason)) return reason
   // [SP_SESS_02_02] [SP_SESS_DEC_46] A plan declared with its progress keeps the invariant of one running stage.
   if (stages.filter(st => st.status === 'running').length > 1) return refused('BAD_INPUT', 'at most one stage running', 'give status running to one stage at most')
 
@@ -163,16 +168,21 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
   if (running && !stages.some(st => st.id === running.id)) {
     return refused('PLAN_DROPS_RUNNING', `the new plan has no stage ${running.id}, which is running`, `keep ${running.id} in the plan, or finish it first`)
   }
-  // [SP_SESS_DEC_46] A stage of the keeper's plan keeps its status: only op stage changes it.
-  for (const st of stages) {
-    const before = keptFrom?.stages.find(x => x.id === st.id)
-    if (before && st.status !== null && st.status !== before.status) {
-      return refused('BAD_INPUT', `${st.id} keeps its status ${before.status}`, 'change it with op stage')
-    }
+  // [SP_SESS_02_02] [SP_SESS_DEC_50] A status from the input moves a kept stage: forward by the transition of the same
+  // name, back to planned by a restart with the plan's reason; any other change is refused.
+  const moves = planMoves(stages, keptFrom?.stages ?? [])
+  if (isRefusal(moves)) return moves
+  const restarted = moves.filter(m => m.action === 'restart')
+  if (restarted.length > 0 && reason === null) {
+    return refused('REASON_REQUIRED', `restarting ${restarted.map(m => m.id).join(', ')}: give reason`, 'reason: why these stages run again')
   }
   const seededRunning = stages.find(st => st.status === 'running' && !keptFrom?.stages.some(x => x.id === st.id))
-  if (running && seededRunning) return refused('STAGE_BUSY', `${running.id} is running`, `finish ${running.id} first, or declare ${seededRunning.id} without status running`)
-  if (keptFrom && view.task && view.task.title === title && view.task.goal === goal) {
+  const started = seededRunning?.id ?? moves.find(m => m.action === 'start')?.id
+  const endsRunning = running !== undefined && moves.some(m => m.id === running.id && m.action !== 'start')
+  if (running && started !== undefined && !endsRunning) {
+    return refused('STAGE_BUSY', `${running.id} is running`, `finish ${running.id} first (give it status done), or declare ${started} without status running`)
+  }
+  if (keptFrom && moves.length === 0 && view.task && view.task.title === title && view.task.goal === goal) {
     const now_ = currentStages(keptFrom)
     const same = now_.length === stages.length && now_.every((st, i) => st.id === stages[i]!.id && st.title === stages[i]!.title && st.goal === stages[i]!.goal)
     if (same) return { kind: 'unchanged', why: 'the same task and stages' }
@@ -208,6 +218,19 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
       next.push({ ...before, earlierPlan: true, n: next.length + 1, rev })
     }
   }
+  // [SP_SESS_02_02] [SP_SESS_DEC_50] The moves of kept stages over the new plan: the ends and restarts first, then
+  // the start, each in the order of the input, by the same transitions as op stage ([SP_SESS_04_01]).
+  const replacedAt = old ? now : null
+  const plan: Plan = { rev, source: 'keeper', stages: next, replacedAt }
+  const movedWords: string[] = []
+  for (const m of [...moves.filter(x => x.action !== 'start'), ...moves.filter(x => x.action === 'start')]) {
+    const stage = next.find(st => st.id === m.id)!
+    const from = stage.status
+    const failed = transition(s, plan, stage, m.action, now, rev, null, m.action === 'restart' ? reason : null)
+    if (failed) return failed
+    stampAttempt(s.measure, stage)
+    if (m.action !== 'restart') movedWords.push(`${stage.id} ${from} → ${stage.status}`)
+  }
   // [SP_SESS_02_02] The narrator's plan, or the earlier task's on `new`, is replaced whole, even with a stage
   // running (the keeper does not know the ids `e1…`; the earlier task ended or was left): its running attempt
   // closes as done, its stages' metrics go to the bucket "" with their records.
@@ -230,11 +253,16 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
   }
   // After the replaced plan's metrics went (its ids may come back): the buckets of the seeded attempts.
   for (const stage of seeded) stampAttempt(s.measure, stage)
-  if (seeded.length > 0) measure = s.measure
-  const seededWords = seeded.length === 0 ? '' : `; status from the input: ${seeded.map(st => `${st.id} ${st.status}`).join(', ')}`
-  const boundary = seeded.some(st => st.status === 'running') ? true : undefined
+  if (seeded.length > 0 || moves.length > 0) measure = s.measure
+  // [SP_SESS_02_02] Each seeded, moved and restarted stage is named (rule STRUCT-07).
+  const seededWords = (seeded.length === 0 ? '' : `; status from the input: ${seeded.map(st => `${st.id} ${st.status}`).join(', ')}`)
+    + (movedWords.length === 0 ? '' : `; moved: ${movedWords.join(', ')}`)
+    + (restarted.length === 0 ? '' : `; restarted: ${restarted.map(m => m.id).join(', ')} (attempts kept)`)
+  // [SP_SESS_02_02] [SP_SESS_DEC_50] One note on the plan with the reason of the restarts.
+  if (restarted.length > 0 && reason !== null) addNote(view, null, null, reason, now)
+  const boundary = seeded.some(st => st.status === 'running') || moves.length > 0 ? true : undefined
   const renamed = keptFrom !== null && view.task !== null && view.task.title !== title
-  view.plan = { rev, source: 'keeper', stages: next, replacedAt: old ? now : null }
+  view.plan = plan
   view.task = { title, goal, by: 'keeper', startedAt: fresh ? now : view.task?.startedAt ?? s.measure.startedAt ?? now }
   view.planDraft = null
   if (fresh) {
@@ -253,48 +281,104 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
   return { kind: 'ok', view, measure, summary, warnings, boundary }
 }
 
+/** A move of a kept stage by the status of the input ([SP_SESS_DEC_50]). */
+export type PlanMoveOf = { id: string; action: string }
+
+/**
+ * [SP_SESS_02_02] [SP_SESS_02_29] [SP_SESS_DEC_50] The moves the statuses of a `plan` call make of the stages kept
+ * from the earlier plan, for the keeper's plan and a subagent's alike (rule STRUCT-01); a change no transition
+ * makes is refused with the way that does.
+ */
+export function planMoves(stages: readonly StageInput[], kept: readonly { id: string; status: StageStatus }[]): PlanMoveOf[] | Refusal {
+  const moves: PlanMoveOf[] = []
+  for (const st of stages) {
+    const before = kept.find(x => x.id === st.id)
+    if (!before || st.status === null || st.status === before.status) continue
+    const action = planMove(before.status, st.status)
+    if (action === null) {
+      return refused('BAD_INPUT', `${st.id} is ${before.status}; it cannot become ${st.status}`, 'to redo it use op stage return, or set it to planned with reason to restart it')
+    }
+    moves.push({ id: st.id, action })
+  }
+  return moves
+}
+
 // --- stage ---
 
 /** The actions of `stage` and the status each leads to. */
-export const ACTION_TO: Record<string, StageStatus> = { start: 'running', done: 'done', skip: 'skipped', fail: 'failed', return: 'running' }
+export const ACTION_TO: Record<string, StageStatus> = {
+  start: 'running', done: 'done', skip: 'skipped', fail: 'failed', return: 'running', restart: 'planned', reset: 'planned',
+}
 
-/** [SP_SESS_04_01] The actions allowed from a status, for a hint. */
-function allowedFrom(status: StageStatus): string {
+/** [SP_SESS_02_01] The actions of `stage`, for a refusal's hint and the tool's text. */
+export const STAGE_ACTIONS = 'start, done, skip, fail, return, restart or reset'
+
+/** [SP_SESS_04_01] The actions allowed from a status, for a hint; `history`: a planned stage with attempts or a restart. */
+function allowedFrom(status: StageStatus, history: boolean): string {
   switch (status) {
-    case 'planned': return 'allowed: start or skip'
-    case 'running': return 'allowed: done, skip or fail'
-    default: return 'allowed: return with a reason'
+    case 'planned': return history ? 'allowed: start, skip, done, fail or reset' : 'allowed: start, skip, done or fail'
+    case 'running': return 'allowed: done, skip, fail, restart or reset'
+    default: return 'allowed: return, restart or reset'
   }
 }
 
-/** The kind of a transition the pairs of [SP_SESS_04_01] allow. */
-export type Move = 'start' | 'skip-planned' | 'end' | 'return'
+/** The kind of a transition the pairs of [SP_SESS_04_01] allow; `end-planned`: skip, done or fail of a planned stage. */
+export type Move = 'start' | 'end-planned' | 'end' | 'return' | 'restart' | 'reset'
+
+const isFinal = (status: StageStatus) => status === 'done' || status === 'skipped' || status === 'failed'
 
 /**
- * [SP_SESS_04_01] [SP_SESS_04_06] The one table of a stage's transitions, for the keeper's stage and a subagent's
- * alike (rule STRUCT-01): the kind of move `action` makes from `from`, or the refusal — `STAGE_BUSY` when a start
- * or a return meets the plan's running stage `busy`, `BAD_TRANSITION` for any other pair.
+ * [SP_SESS_04_01] [SP_SESS_04_06] [SP_SESS_DEC_49] The one table of a stage's transitions, for the keeper's stage
+ * and a subagent's alike (rule STRUCT-01): the kind of move `action` makes from `from`, or the refusal —
+ * `STAGE_BUSY` when a start or a return meets the plan's running stage `busy`, `BAD_TRANSITION` for any other pair.
+ * done or fail of a planned stage ends it at once, beside a running stage too ([SP_SESS_DEC_45]). `history`: the
+ * stage has attempts or a restart waiting (then `reset` of a planned stage applies).
  */
-export function checkMove(id: string, from: StageStatus, action: string, busy: { id: string } | undefined): Move | Refusal {
+export function checkMove(id: string, from: StageStatus, action: string, busy: { id: string } | undefined, history: boolean): Move | Refusal {
   const isBusy = () => refused('STAGE_BUSY', `${busy!.id} is running`, `finish ${busy!.id} first, or use then`)
   if (action === 'start' && from === 'planned') return busy ? isBusy() : 'start'
-  if (action === 'skip' && from === 'planned') return 'skip-planned'
+  if ((action === 'skip' || action === 'done' || action === 'fail') && from === 'planned') return 'end-planned'
   if ((action === 'done' || action === 'skip' || action === 'fail') && from === 'running') return 'end'
-  if (action === 'return' && (from === 'done' || from === 'skipped' || from === 'failed')) return busy ? isBusy() : 'return'
-  return refused('BAD_TRANSITION', `${id} is ${from}; ${action} is not allowed`, allowedFrom(from))
+  if (action === 'return' && isFinal(from)) return busy ? isBusy() : 'return'
+  if (action === 'restart' && from !== 'planned') return 'restart'
+  if (action === 'reset' && (from !== 'planned' || history)) return 'reset'
+  return refused('BAD_TRANSITION', `${id} is ${from}; ${action} is not allowed`, allowedFrom(from, history))
 }
 
 /**
- * [SP_SESS_04_01] One transition of a stage in place: a refusal leaves the stage as it was. `note` goes into the
- * attempt's reason for `skip` and `fail`; `reason` opens attempt n+1 for `return`.
+ * [SP_SESS_02_02] [SP_SESS_DEC_50] The move a status from the input makes of a kept stage: forward by the action of
+ * the same name, back to planned by a restart; null for any other change (from an ended status to running or to
+ * another ended one).
  */
-function transition(plan: Plan, stage: Stage, action: string, now: Time, rev: number, note: string | null, reason: string | null): Refusal | null {
-  const move = checkMove(stage.id, stage.status, action, runningStage(plan))
+export function planMove(from: StageStatus, to: StageStatus): string | null {
+  const forward: Record<string, string> = { running: 'start', done: 'done', skipped: 'skip', failed: 'fail' }
+  if (from === 'planned' && to !== 'planned') return forward[to]!
+  if (from === 'running' && isFinal(to)) return forward[to]!
+  if (from !== 'planned' && to === 'planned') return 'restart'
+  return null
+}
+
+/** [SP_SESS_04_01] A stage has history: attempts, or a restart waiting for its next attempt. */
+const hasHistory = (stage: Stage) => stage.attempts.length > 0 || (stage.restart ?? null) !== null
+
+/**
+ * [SP_SESS_04_01] One transition of a stage in place: a refusal leaves the stage as it was. `note` goes into the
+ * attempt's reason for `skip` and `fail`; `reason` opens attempt n+1 for `return` and is the reason of a
+ * `restart`. A new attempt takes the reason of a restart waiting. `reset` takes the stage's attempts out, their
+ * metrics and marks to the bucket outside stages (`dropStages`, «поза_етапами» of §02_02), its notes without an
+ * attempt number.
+ */
+function transition(s: SessionState, plan: Plan, stage: Stage, action: string, now: Time, rev: number, note: string | null, reason: string | null): Refusal | null {
+  const move = checkMove(stage.id, stage.status, action, runningStage(plan), hasHistory(stage))
   if (isRefusal(move)) return move
+  const waiting = stage.restart?.reason ?? null
   if (move === 'start') {
-    stage.attempts.push({ n: 1, startedAt: now, endedAt: null, status: 'running', reason: null })
-  } else if (move === 'skip-planned') {
-    stage.attempts.push({ n: 1, startedAt: now, endedAt: now, status: 'skipped', reason: note })
+    stage.attempts.push({ n: stage.attempts.length + 1, startedAt: now, endedAt: null, status: 'running', reason: waiting })
+    stage.restart = null
+  } else if (move === 'end-planned') {
+    const status = ACTION_TO[action] as Attempt['status']
+    stage.attempts.push({ n: stage.attempts.length + 1, startedAt: now, endedAt: now, status, reason: action !== 'done' && note !== null ? note : waiting })
+    stage.restart = null
   } else if (move === 'end') {
     const a = lastAttempt(stage)
     if (a) {
@@ -302,8 +386,22 @@ function transition(plan: Plan, stage: Stage, action: string, now: Time, rev: nu
       a.status = ACTION_TO[action] as Attempt['status']
       if (action !== 'done' && note !== null) a.reason = note
     }
-  } else {
+  } else if (move === 'return') {
     stage.attempts.push({ n: stage.attempts.length + 1, startedAt: now, endedAt: null, status: 'running', reason })
+    stage.restart = null
+  } else if (move === 'restart') {
+    const a = lastAttempt(stage)
+    if (stage.status === 'running' && a) {
+      a.endedAt = now
+      a.status = 'skipped'
+      a.reason = reason
+    }
+    stage.restart = { reason: reason!, at: now }
+  } else {
+    stage.attempts = []
+    stage.restart = null
+    dropStages(s.measure, [stage.id])
+    for (const n of s.view.notes) if (n.stageId === stage.id) n.attempt = null
   }
   stage.status = ACTION_TO[action]!
   stage.rev = rev
@@ -322,22 +420,33 @@ export function stampAttempt(m: MeasureState, stage: Stage): void {
   if (a.endedAt !== null) metric.time = Math.max(0, a.endedAt - a.startedAt)
 }
 
-/** `b done`, `c running (attempt 2)`; with `title`, the stage's title in quotes instead of its id (a narrator event). */
+/**
+ * `b done`, `c running (attempt 2)`, `d planned (restarted; 2 attempts kept)`; with `title`, the stage's title in
+ * quotes instead of its id (a narrator event).
+ */
 function stageWord(stage: Stage, title = false): string {
   const a = lastAttempt(stage)
   const name = title ? `"${stage.title}"` : stage.id
-  return stage.status === 'running' && a ? `${name} running (attempt ${a.n})` : `${name} ${stage.status}`
+  if (stage.status === 'running' && a) return `${name} running (attempt ${a.n})`
+  if (stage.status === 'planned' && (stage.restart ?? null) !== null) return `${name} planned (restarted; ${counted(stage.attempts.length, 'attempt')} kept)`
+  return `${name} ${stage.status}`
+}
+
+/** [SP_SESS_02_02] [SP_SESS_DEC_45] The stages still planned before `next` in the current plan, but `passed`. */
+function plannedBefore(plan: Plan, next: Stage, passed: Stage): Stage[] {
+  const current = currentStages(plan)
+  return current.slice(0, current.indexOf(next)).filter(st => st.status === 'planned' && st !== passed)
 }
 
 /** [SP_SESS_02_02] `stage`: change a stage's status ([SP_SESS_04_01]); `then` starts the next stage in the same call. */
 export function opStage(input: OpInput, s: SessionState, now: Time): OpOutcome {
   const action = input.action as string
-  if (!Object.hasOwn(ACTION_TO, action)) return refused('BAD_INPUT', `action "${action}" is unknown`, 'action: start, done, skip, fail or return')
+  if (!Object.hasOwn(ACTION_TO, action)) return refused('BAD_INPUT', `action "${action}" is unknown`, `action: ${STAGE_ACTIONS}`)
   const note = maybeText(input, 'note', NOTE_MAX)
   if (isRefusal(note)) return note
   const reason = maybeText(input, 'reason', NOTE_MAX)
   if (isRefusal(reason)) return reason
-  if (action === 'return' && reason === null) return refused('REASON_REQUIRED', 'return needs a reason')
+  if ((action === 'return' || action === 'restart') && reason === null) return refused('REASON_REQUIRED', `${action} needs a reason`)
   const thenRef = input.then as string | number | undefined | null
   const hasThen = thenRef !== undefined && thenRef !== null
   if (hasThen && action !== 'done' && action !== 'skip' && action !== 'fail') {
@@ -349,30 +458,39 @@ export function opStage(input: OpInput, s: SessionState, now: Time): OpOutcome {
   if (!plan) return refused('NO_PLAN', 'no plan is declared', 'declare the plan first: op plan')
   const stage = findStage(plan, input.stage as string | number)
   if (isRefusal(stage)) return stage
-  if (ACTION_TO[action] === stage.status) {
+  // A restart of a planned stage, and a reset of a planned stage without history, change nothing either (§02_02).
+  if (ACTION_TO[action] === stage.status && !(action === 'reset' && hasHistory(stage))) {
     // Nothing of the call applies, `then` and `note` neither (§02_02): the answer says so.
     const skipped = [hasThen ? 'then' : '', note !== null ? 'note' : ''].filter(Boolean)
     return { kind: 'unchanged', why: `${stage.id} is already ${stage.status}${skipped.length ? `; ${skipped.join(' and ')} not applied` : ''}` }
   }
 
-  const failed = transition(plan, stage, action, now, view.nextRev++, note, reason)
+  const from = stage.status
+  const failed = transition(s, plan, stage, action, now, view.nextRev++, note, reason)
   if (failed) return failed
   stampAttempt(s.measure, stage)
-  const words = [stageWord(stage)]
+  const ended = from === 'planned' && (action === 'done' || action === 'fail')
+  const word = ended ? `${stage.id} started and ${stage.status}` : action === 'reset' ? `${stage.id} planned (reset; attempts cleared)` : stageWord(stage)
+  const words = [word]
   const told = [stageWord(stage, true)]
-  // [SP_SESS_02_02] A return's reason is a note of the new attempt too: the feed and the narrator's retelling
-  // explain in presentation why the progress fell (C_SESS 3.9; the developer's choice after the phase 11 live run).
-  if (action === 'return' && reason !== null) addNote(view, stage.id, lastAttempt(stage)?.n ?? null, reason, now)
-  if (note !== null && !(action === 'return' && note === reason)) addNote(view, stage.id, lastAttempt(stage)?.n ?? null, note, now)
+  // [SP_SESS_02_02] A return's or restart's reason is a note of the next attempt too: the feed and the narrator's
+  // retelling explain in presentation why the progress fell (C_SESS 3.9; the developer's choice after the phase 11
+  // live run; restart — SP_SESS_DEC_49).
+  const nextAttempt = action === 'restart' ? stage.attempts.length + 1 : lastAttempt(stage)?.n ?? null
+  if ((action === 'return' || action === 'restart') && reason !== null) addNote(view, stage.id, nextAttempt, reason, now)
+  if (note !== null && !((action === 'return' || action === 'restart') && note === reason)) addNote(view, stage.id, action === 'reset' ? null : nextAttempt, note, now)
   if (hasThen) {
     const next = findStage(plan, thenRef)
     if (isRefusal(next)) return next
     // `then` is a start of its own: a refusal refuses the whole call (the copy is dropped).
-    const thenFailed = transition(plan, next, 'start', now, view.nextRev++, null, null)
+    const thenFailed = transition(s, plan, next, 'start', now, view.nextRev++, null, null)
     if (thenFailed) return thenFailed
     stampAttempt(s.measure, next)
     words.push(stageWord(next))
     told.push(stageWord(next, true))
+    // [SP_SESS_02_02] [SP_SESS_DEC_49] Stages `then` passed over stay planned: the answer names them (rule STRUCT-07).
+    const left = plannedBefore(plan, next, stage)
+    if (left.length > 0) words.push(`still planned before ${next.id}: ${left.map(st => st.id).join(', ')}`)
   }
   // [SP_SESS_02_04] «Події оповідача»: a stage boundary.
   addEvent(view, `stage ${told.join('; ')}`, now)
@@ -443,8 +561,69 @@ export function addNote(view: ViewState, stageId: string | null, attempt: number
   return note
 }
 
+/**
+ * [SP_SESS_03_03] [SP_SESS_DEC_51] The form of a `note` call: `text` (a new note), `edit` or `remove` (a note of the
+ * caller's own, by id); two forms together are refused.
+ */
+export function noteForm(input: OpInput): 'text' | 'edit' | 'remove' | Refusal {
+  const has = (k: string) => input[k] !== undefined && input[k] !== null
+  const bad = refused('BAD_INPUT', 'one of text, edit or remove', 'note: {text, stage?}, {edit: id, text?, stage?} or {remove: id}')
+  if (has('remove')) return has('text') || has('edit') || input.stage !== undefined ? bad : 'remove'
+  if (has('edit')) return 'edit'
+  return has('text') ? 'text' : bad
+}
+
+/**
+ * [SP_SESS_01_09] [SP_SESS_DEC_51] UNKNOWN_NOTE: no note of the caller's own with this id; the hint names the ids of
+ * its newest own notes.
+ */
+export function unknownNote(id: string, own: readonly Note[]): Refusal {
+  const ids = own.slice(-5).map(n => n.id)
+  return refused('UNKNOWN_NOTE', `no note ${id} of yours`, ids.length === 0 ? 'you have no notes' : `your newest notes: ${ids.join(', ')}`)
+}
+
+/** [SP_SESS_02_02] `note` with `edit` or `remove`: correct or remove a note of the keeper's own (`by: keeper`). */
+function editNote(input: OpInput, form: 'edit' | 'remove', s: SessionState): OpOutcome {
+  const view = s.view
+  const id = cleanText(input[form] as string)
+  const own = view.notes.filter(n => n.by === 'keeper')
+  const note = own.find(n => n.id === id)
+  if (!note) return unknownNote(id, own)
+  if (form === 'remove') {
+    view.notes = view.notes.filter(n => n !== note)
+    return { kind: 'ok', view, summary: `note ${id} removed` }
+  }
+  const hasText = input.text !== undefined && input.text !== null
+  if (!hasText && input.stage === undefined) return refused('BAD_INPUT', 'give text or stage', 'note: {edit: id, text?, stage?}')
+  const text = hasText ? needText(input, 'text', NOTE_MAX) : note.text
+  if (isRefusal(text)) return text
+  let stage: Stage | null = null
+  if (input.stage !== undefined && input.stage !== null) {
+    if (!view.plan) return refused('NO_PLAN', 'no plan is declared', 'declare the plan first: op plan')
+    const found = findStage(view.plan, input.stage as string | number)
+    if (isRefusal(found)) return found
+    stage = found
+  }
+  const stageId = input.stage === undefined ? note.stageId : stage?.id ?? null
+  if (text === note.text && stageId === note.stageId) return { kind: 'unchanged', why: `note ${id} is already so` }
+  if (text !== note.text) {
+    // The narrator retells it again (§02_04).
+    note.text = text
+    note.retold = null
+    note.retoldAt = null
+  }
+  if (stageId !== note.stageId) {
+    note.stageId = stageId
+    note.attempt = stage ? lastAttempt(stage)?.n ?? null : null
+  }
+  return { kind: 'ok', view, summary: `note ${id} edited` }
+}
+
 /** [SP_SESS_02_02] `note`: a note to `stage`, to the running stage, or to the plan (`stage: null` or no stage). */
 export function opNote(input: OpInput, s: SessionState, now: Time): OpOutcome {
+  const form = noteForm(input)
+  if (isRefusal(form)) return form
+  if (form !== 'text') return editNote(input, form, s)
   const text = needText(input, 'text', NOTE_MAX)
   if (isRefusal(text)) return text
   const view = s.view

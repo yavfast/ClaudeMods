@@ -392,7 +392,9 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
     const ranNow = st.status === 'running' && !st.earlierPlan
     return {
       id: st.id, n: st.n, rev: st.rev, title: st.title, goal: st.goal, status: st.status, tone: STAGE_TONE[st.status],
-      sign: STAGE_SIGN[st.status], attempt: last?.n ?? 0, attempts: st.attempts.length, reason: last?.reason ?? null,
+      sign: STAGE_SIGN[st.status], attempt: last?.n ?? 0, attempts: st.attempts.length,
+      // [SP_SESS_01_13] [SP_SESS_DEC_49] A planned stage waiting for its restart shows the restart's reason.
+      reason: st.restart?.reason ?? last?.reason ?? null,
       open: !st.earlierPlan && open.has(st.id), from: st.by, earlierPlan: st.earlierPlan,
       time: attemptList.reduce((sum, a) => sum + a.time, 0), tokens: tokensMain + tokensSub, tokensMain, tokensSub, tools,
       attemptList,

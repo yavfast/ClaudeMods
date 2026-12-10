@@ -26,7 +26,10 @@ import { pageClients, sessionEvent } from './session/events'
 import { LABELS } from './session/labels'
 import { checkAsked, checkNarrator, NARRATED_OPS, onMainCall, turnRequest } from './session/narrator'
 import type { DeliveryPort, NarratorPort, SessionIO } from './session/port'
-import { agentRemindAnswer, briefPrompt, keeperBrief, mapHintAnswer, markAgentHinted, markMapHinted, markReminded, remindAnswer } from './session/remind'
+import type { AgentNode } from './session/types'
+import {
+  agentRemindAnswer, briefPrompt, keeperBrief, keeperReminder, mapHintAnswer, markAgentHinted, markMapHinted, markReminded, withEnded,
+} from './session/remind'
 import { requestRender } from './session/render'
 import { turnEnded, turnStarted } from './session/requests'
 import { announceWay, hostStateOf, setStripClosed, surfaceSign } from './session/start'
@@ -455,7 +458,7 @@ export const register: Register = (on, options) => {
       if (agent !== MAIN) {
         // [SP_SESS_02_05] [SP_SESS_DEC_35] A subagent without a plan: one reminder, the module's mark set at once.
         try {
-          const reminded = agentRemindAnswer(res, sess.state, agent, io.clients(), sess.agentHinted)
+          const reminded = agentRemindAnswer(res, sess.state, agent, sess.agentHinted)
           if (reminded === null) return res
           sess.agentHinted.add(agent)
           void sess.react(io, s => markAgentHinted(s, agent))
@@ -470,15 +473,17 @@ export const register: Register = (on, options) => {
           const at = io.host.now()
           void sess.react(io, s => onToolResult(s, agent, tool, input, res as ToolAnswer, at))
         }
-        // [SP_SESS_02_05] The reminder: `remindAt` is set at once, so two close calls never both carry it.
+        // [SP_SESS_02_05] [SP_SESS_DEC_52] The keeper's events and the reminder: `remindAt` is set at once, so two
+        // close calls never both carry it.
         const at = io.host.now()
-        const reminded = remindAnswer(tool, res, sess.state, io.clients(), sess.remindAt, at)
+        const { reminded, events } = keeperReminder(sess.keeperEvents, sess.state, sess.remindAt, tool, agent, input, res as typeof res & ToolAnswer, at)
+        sess.keeperEvents = events
         if (reminded !== null) {
           sess.remindAt = at
           void sess.react(io, s => markReminded(s, at))
         }
         // [SP_SESS_02_25] The hint about a missing project map, once per session; it may go beside the reminder.
-        const answer = reminded ?? res
+        const answer = reminded?.answer ?? res
         const hinted = mapHintAnswer(tool, answer, sess.state, {
           clients: io.clients(), project: sess.project, maps: sess.maps, dir: sess.dir, hintDir: sess.mapHintDir,
         })
@@ -585,12 +590,19 @@ export const register: Register = (on, options) => {
           .then(u => sess.react(io, s => onWindow(s, u.context.window, io.host.now())))
           .catch((err: unknown) => measureFailed($, 'the context window', err))
       }
-      if (listDue(agent, io.clients())) {
+      if (listDue(agent)) {
         // Flushed too: the statuses of the turn's end go to disk with it (§02_06).
         io.agents()
           .then(async list => {
             // [SP_SESS_02_29] [SP_SESS_DEC_45] A final status closes the agent's plan, its reasons in the page's language.
-            await sess.react(io, (s, m) => onListed(s, list, io.host.now(), LABELS[m.lang].closed), true)
+            await sess.react(io, (s, m) => {
+              // [SP_SESS_02_05] [SP_SESS_DEC_52] A background agent's end from the list is the keeper's event.
+              const ended: AgentNode[] = []
+              const at = io.host.now()
+              const changed = onListed(s, list, at, LABELS[m.lang].closed, ended)
+              sess.keeperEvents = withEnded(sess.keeperEvents, ended, at)
+              return changed
+            }, true)
             // [SP_SESS_02_04] «Коли»: a background agent's final status from the host's list is a check point.
             narrate($)
           })
@@ -605,19 +617,17 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // [SP_SESS_02_05] [SP_SESS_DEC_43] The keeper's brief line: while the page is open and the keeper has declared no
+  // [SP_SESS_02_05] [SP_SESS_DEC_43] [SP_SESS_DEC_52] The keeper's brief line: while the keeper has declared no
   // plan, the person's prompt carries the request to declare it (`context`, unseen by the person). A failure leaves
   // one debug line and passes the prompt on unchanged (rule ERR-01).
   if (sessionOn) {
     on('prompt.submit', async ($, e, next) => {
       let context: string[] | null = null
       try {
-        // Rule CONC-01: the prompt's own session folder (after `/clear` or `/resume` the loaded state is the old one),
-        // taken only while the page has a tab.
-        if (sess.clients > 0) {
-          const folder = await sessionIO($).folder()
-          context = keeperBrief(e, sess.state, sess.clients, 'dir' in folder ? folder.dir : null, sess.dir)
-        }
+        // Rule CONC-01: the prompt's own session folder (after `/clear` or `/resume` the loaded state is the old one).
+        // [SP_SESS_DEC_52] The page open or not: the plan is the agent's own working list.
+        const folder = await sessionIO($).folder()
+        context = keeperBrief(e, sess.state, 'dir' in folder ? folder.dir : null, sess.dir)
       } catch (err) {
         measureFailed($, 'prompt.submit', err)
       }
@@ -629,11 +639,11 @@ export const register: Register = (on, options) => {
   }
 
   // [SP_SESS_02_03] «Поява субагента»: `agent.spawn` resolves once the subagent started (its `turn.start` came
-  // first); the node gets its parent, type and description. `agent.report`: its final status. While the page is open
-  // the subagent's launch prompt gets the brief line (SP_SESS_02_05, SP_SESS_DEC_35 C).
+  // first); the node gets its parent, type and description. `agent.report`: its final status. The subagent's launch
+  // prompt gets the brief line, the page open or not (SP_SESS_02_05, SP_SESS_DEC_35 C, SP_SESS_DEC_52).
   if (sessionOn) {
     on('agent.spawn', async ($, e, next) => {
-      const prompt = briefPrompt(e.prompt, sess.clients, e.resume !== undefined)
+      const prompt = briefPrompt(e.prompt, e.resume !== undefined)
       const r = await next(prompt === null ? e : { ...e, prompt })
       try {
         const id = r.agentId
@@ -658,7 +668,13 @@ export const register: Register = (on, options) => {
         const io = sessionIO($)
         const now = io.host.now()
         // [SP_SESS_02_29] [SP_SESS_DEC_45] The report closes the agent's plan, its reasons in the page's language.
-        void sess.react(io, (s, m) => onReport(s, e, now, LABELS[m.lang].closed))
+        void sess.react(io, (s, m) => {
+          // [SP_SESS_02_05] [SP_SESS_DEC_52] The subagent's end is the keeper's event.
+          const ended: AgentNode[] = []
+          const changed = onReport(s, e, now, LABELS[m.lang].closed, ended)
+          sess.keeperEvents = withEnded(sess.keeperEvents, ended, now)
+          return changed
+        })
         // [SP_SESS_02_04] «Коли»: the report's event is a check point of the narrator.
         narrate($)
       } catch (err) {

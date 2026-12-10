@@ -8,7 +8,7 @@ import { asMeasure, asView, SessionMemory, statePath } from '../hooks/session/st
 import { runOp } from '../hooks/session/tool'
 import { emptyMeasure, emptyView, type ViewState } from '../hooks/session/types'
 import { openFolder } from '../hooks/store'
-import { DIR, FakeHost, HOME, NO_PAGE } from './fakehost'
+import { bare, DIR, FakeHost, HOME, NO_PAGE } from './fakehost'
 
 const VIEW = `${DIR}/sess/view.json`
 const PLAN = { op: 'plan', title: 'T', stages: [{ id: 'a', title: 'A' }] }
@@ -41,7 +41,7 @@ function setup(host = new SlowHost()) {
   const mem = new SessionMemory()
   const prepared = new Set<string>()
   const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => 0, root: async () => undefined, exists: async () => false, ...NO_PAGE }
-  return { host, mem, call: (input: Record<string, unknown>) => runOp(io, mem, input) }
+  return { host, mem, call: async (input: Record<string, unknown>) => bare(await runOp(io, mem, input)) }
 }
 
 const viewOf = (host: FakeHost, path = VIEW) => JSON.parse(host.files.get(path)!) as ViewState
@@ -140,4 +140,17 @@ test('the fields of phase 17: an older file without them reads; a subagent\'s no
   const mark = { id: 'u1', agent: 'main', tool: 'Read', text: 'Read: a.ts', from: 'mod', stageId: null, attempt: null, at: 1, endedAt: null, failed: false }
   expect(asMeasure({ ...emptyMeasure(), actions: [mark], context: { tokens: 5, window: null, at: 1 } }) !== null).toBe(true)
   expect(asMeasure({ ...emptyMeasure(), actions: [{ ...mark, from: 'host' }] })).toBe(null)
+})
+
+test('the fields of phase 21: an older file without Stage.restart and AgentStage.auto reads; a mistyped one does not [SP_SESS_01_06] [SP_SESS_06_01] [SP_SESS_DEC_48] [SP_SESS_DEC_49]', () => {
+  const stage = { id: 'a', n: 1, title: 'A', goal: null, status: 'planned', attempts: [], rev: 1, earlierPlan: false, items: [], by: 'keeper' }
+  const plan = { rev: 1, source: 'keeper', stages: [stage], replacedAt: null }
+  expect(asView({ ...emptyView(), plan }) !== null).toBe(true)
+  expect(asView({ ...emptyView(), plan: { ...plan, stages: [{ ...stage, restart: { reason: 'scope', at: 1 } }] } }) !== null).toBe(true)
+  expect(asView({ ...emptyView(), plan: { ...plan, stages: [{ ...stage, restart: 'x' }] } })).toBe(null)
+  const own = { id: 'b', title: 'B', goal: null, status: 'skipped', attempt: 1, startedAt: 1, endedAt: 1, reason: 'x' }
+  const agentPlan = (st: object) => ({ agent: 'a1', rev: 1, title: 'T', goal: null, stages: [st], at: 1, updatedAt: 1 })
+  expect(asView({ ...emptyView(), agentPlans: [agentPlan(own)] }) !== null).toBe(true)
+  expect(asView({ ...emptyView(), agentPlans: [agentPlan({ ...own, auto: 'planned' })] }) !== null).toBe(true)
+  expect(asView({ ...emptyView(), agentPlans: [agentPlan({ ...own, auto: 'done' })] })).toBe(null)
 })

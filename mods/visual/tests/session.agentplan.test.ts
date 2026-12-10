@@ -11,7 +11,7 @@ import { SessionMemory } from '../hooks/session/state'
 import { AGENT_LINE, runOp, TOOL_TEXT_SESS } from '../hooks/session/tool'
 import type { MeasureState, ViewState } from '../hooks/session/types'
 import { openFolder } from '../hooks/store'
-import { DIR, FakeHost, HOME, NO_PAGE } from './fakehost'
+import { bare, DIR, FakeHost, HOME, NO_PAGE } from './fakehost'
 
 /** The tool over a fake host: a call as the main agent or as subagent `agent`, the state files as written. */
 function tool() {
@@ -19,12 +19,13 @@ function tool() {
   const mem = new SessionMemory()
   const prepared = new Set<string>()
   const io: SessionIO = { host, folder: () => openFolder(host, HOME, host.session, prepared), agents: async () => [], clients: () => 0, root: async () => undefined, exists: async () => false, ...NO_PAGE }
-  const main = (input: Record<string, unknown>) => runOp(io, mem, input)
-  const sub = (agent: string, input: Record<string, unknown>) => runOp(io, mem, { ...input, agentId: agent })
+  const main = async (input: Record<string, unknown>) => bare(await runOp(io, mem, input))
+  const sub = async (agent: string, input: Record<string, unknown>) => bare(await runOp(io, mem, { ...input, agentId: agent }))
+  const raw = (input: Record<string, unknown>) => runOp(io, mem, input)
   const view = () => JSON.parse(host.files.get(`${DIR}/sess/view.json`)!) as ViewState
   const measure = () => mem.state.measure as MeasureState
   const plan = (agent: string) => view().agentPlans!.find(p => p.agent === agent)!
-  return { host, mem, main, sub, view, measure, plan }
+  return { host, mem, main, sub, raw, view, measure, plan }
 }
 
 const TASK = { op: 'plan', title: 'Ship the parser', stages: [{ id: 'build', title: 'Build' }, { id: 'review', title: 'Review' }] }
@@ -97,8 +98,8 @@ test('subagent stage: done or fail of a planned stage ends it at once, beside a 
   // A then that cannot start is refused whole.
   expect((await t.sub('a1', { op: 'stage', stage: 'check', action: 'fail', reason: 'no tests', then: 'report' })).text).toContain('BAD_TRANSITION')
   expect((await t.sub('a1', { op: 'stage', stage: 'check', action: 'fail', reason: 'no tests' })).text).toBe('session_view: stage ok — check failed; progress 67%')
-  // The keeper's own table stays strict.
-  expect((await t.main({ op: 'stage', stage: 'build', action: 'done' })).text).toContain('BAD_TRANSITION')
+  // [SP_SESS_DEC_49] One table for both plans: the keeper's planned stage ends at once too.
+  expect((await t.main({ op: 'stage', stage: 'build', action: 'done' })).text).toMatch(/^session_view: stage ok — build started and done/)
 })
 
 test('subagent then: the answer names the stages it passed over, still planned (session 4sharedFlutter) [SP_SESS_05_01] [SP_SESS_04_06] [SP_SESS_DEC_45]', async () => {
@@ -136,7 +137,7 @@ test('subagent note: to its running stage, to a named stage, without a plan; the
   await t.main(TASK)
   await t.main({ op: 'stage', stage: 'build', action: 'start' })
   // A short subagent may give a note without declaring a plan; a stage then is unknown.
-  expect((await t.sub('a2', { op: 'note', text: 'Looked at the parser' })).text).toMatch(/^session_view: note ok — note n\d+ on your task$/)
+  expect((await t.sub('a2', { op: 'note', text: 'Looked at the parser' })).text).toMatch(/^session_view: note ok — note n\d+ on your own plan$/)
   expect((await t.sub('a2', { op: 'note', text: 'Looked at the parser' })).text).toBe('session_view: note unchanged — the same as your last note')
   expect((await t.sub('a2', { op: 'note', text: 'x', stage: 'read' })).text)
     .toBe('session_view: note refused — UNKNOWN_STAGE: no stage read: you have no plan\nhint: declare your own plan first: op plan, or give no stage')
@@ -156,12 +157,56 @@ test('subagent: the main agent\'s operations are refused, help answers, the keep
   const calls = t.view().keeper.calls
   for (const input of [{ op: 'item', text: 'x' }, { op: 'focus', objects: ['a'] }, { op: 'map', objects: [] }, { op: 'layout' }, { op: 'offer', question: 'q?', options: [{ label: 'a' }, { label: 'b' }] }]) {
     const out = await t.sub('a1', input)
-    expect(out).toEqual({ text: `session_view: ${input.op} refused — NOT_KEEPER: ${input.op} belongs to the main agent\nhint: a subagent keeps only its own plan: op plan, stage, note; report the rest to the main agent`, refused: true })
+    expect(out).toEqual({ text: `session_view: ${input.op} refused — NOT_KEEPER: ${input.op} belongs to the main agent\nhint: a subagent keeps only its own plan: op plan, stage, note, state; report the rest to the main agent`, refused: true })
   }
   expect((await t.sub('a1', { op: 'help' })).text.startsWith('session_view: help ok — overview')).toBe(true)
   await t.sub('a1', OWN)
   expect(t.view().keeper.calls).toBe(calls)
   // [SP_SESS_02_01] The description tells a subagent what it keeps, within its limit.
   expect(TOOL_TEXT_SESS.includes(AGENT_LINE)).toBe(true)
-  expect(TOOL_TEXT_SESS.length <= 3500).toBe(true)
+  // [SP_SESS_DEC_52] 4000: the line of the typical scenario, op state and the actions restart and reset.
+  expect(TOOL_TEXT_SESS.length <= 4000).toBe(true)
+})
+
+test('subagent: restart keeps the attempt and its reason, reset clears it; statuses of plan move kept stages, back only by a restart with reason and one note [SP_SESS_05_01] [SP_SESS_04_06] [SP_SESS_02_29] [SP_SESS_DEC_49] [SP_SESS_DEC_50]', async () => {
+  const t = tool()
+  await t.main(TASK)
+  await t.sub('a1', OWN)
+  await t.sub('a1', { op: 'stage', stage: 'read', action: 'done', then: 'check' })
+  expect((await t.sub('a1', { op: 'stage', stage: 'read', action: 'restart' })).text).toBe('session_view: stage refused — REASON_REQUIRED: restart needs a reason')
+  expect((await t.sub('a1', { op: 'stage', stage: 'read', action: 'restart', reason: 'new files' })).text).toBe('session_view: stage ok — read planned (restarted); progress 0%')
+  const stage = (id: string) => t.plan('a1').stages.find(s => s.id === id)!
+  expect([stage('read').status, stage('read').attempt, stage('read').reason]).toEqual(['planned', 1, 'new files'])
+  expect(t.view().notes.filter(n => n.agent === 'a1').map(n => [n.agentStage, n.text])).toEqual([['read', 'new files']])
+  expect((await t.sub('a1', { op: 'stage', stage: 'read', action: 'reset' })).text).toBe('session_view: stage ok — read planned (reset); progress 0%')
+  expect([stage('read').attempt, stage('read').startedAt, stage('read').reason]).toEqual([0, null, null])
+  expect((await t.sub('a1', { op: 'stage', stage: 'read', action: 'reset' })).text).toBe('session_view: stage unchanged — read is already planned')
+  // Statuses of plan: check (running) done and report running in one call; then read back to planned without reason, with it.
+  const kept = (status: Record<string, string>, reason?: string) => t.sub('a1', { ...OWN, ...(reason ? { reason } : {}), stages: OWN.stages.map(s => ({ ...s, ...(status[s.id] ? { status: status[s.id] } : {}) })) })
+  expect((await kept({ check: 'done', report: 'running' })).text)
+    .toBe('session_view: plan ok — plan rev 6: 3 stages of your own plan (3 kept with their status: read planned, check done, report running); moved: check running → done, report planned → running')
+  expect((await kept({ check: 'planned' })).text).toBe('session_view: plan refused — REASON_REQUIRED: restarting check: give reason\nhint: reason: why these stages run again')
+  expect((await kept({ check: 'running' })).text).toMatch(/^session_view: plan refused — BAD_INPUT: check is done; it cannot become running/)
+  const notes = t.view().notes.length
+  expect((await kept({ check: 'planned' }, 'the diff grew')).text).toMatch(/; restarted: check \(attempts kept\)$/)
+  expect([stage('check').status, stage('check').attempt, stage('check').reason]).toEqual(['planned', 1, 'the diff grew'])
+  expect(t.view().notes.slice(notes).map(n => [n.by, n.agentStage, n.text])).toEqual([['agent', null, 'the diff grew']])
+})
+
+test('subagent note edit and remove: its own note only [SP_SESS_05_01] [SP_SESS_02_29] [SP_SESS_DEC_51]', async () => {
+  const t = tool()
+  await t.main(TASK)
+  await t.sub('a1', OWN)
+  await t.sub('a1', { op: 'stage', stage: 'read', action: 'start' })
+  const id = /note (n\d+)/.exec((await t.sub('a1', { op: 'note', text: 'Found two calls' })).text)![1]!
+  const note = () => t.view().notes.find(n => n.id === id)
+  expect((await t.sub('a1', { op: 'note', edit: id, text: 'Found three calls', stage: null })).text).toBe(`session_view: note ok — note ${id} edited`)
+  expect([note()!.text, note()!.agentStage]).toEqual(['Found three calls', null])
+  expect((await t.sub('a1', { op: 'note', edit: id, stage: 'check' })).text).toBe(`session_view: note ok — note ${id} edited`)
+  expect(note()!.agentStage).toBe('check')
+  // Another subagent and the main agent do not change it.
+  expect((await t.sub('a2', { op: 'note', remove: id })).text).toBe(`session_view: note refused — UNKNOWN_NOTE: no note ${id} of yours\nhint: you have no notes`)
+  expect((await t.main({ op: 'note', remove: id })).text).toMatch(/^session_view: note refused — UNKNOWN_NOTE/)
+  expect((await t.sub('a1', { op: 'note', remove: id })).text).toBe(`session_view: note ok — note ${id} removed`)
+  expect(note()).toBe(undefined)
 })

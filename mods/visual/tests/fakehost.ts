@@ -21,6 +21,16 @@ export const NO_PAGE = {
   after: (): void => undefined,
 }
 
+/**
+ * [SP_SESS_01_09] An answer of `session_view` without its last line when that is the caller's state line
+ * (`plan: …`, `your plan: …`): the tests of an operation's summary read it apart; the line has tests of its own.
+ */
+export function bare<A extends { text: string }>(answer: A): A {
+  const cut = answer.text.lastIndexOf('\n')
+  const last = answer.text.slice(cut + 1)
+  return cut >= 0 && (last.startsWith('plan: ') || last.startsWith('your plan: ')) ? { ...answer, text: answer.text.slice(0, cut) } : answer
+}
+
 export const HOME = '/home/u'
 export const DIR = `${HOME}/.claude/visual/sess1`
 export const ROOT = '/proj'

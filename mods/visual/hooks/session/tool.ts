@@ -7,11 +7,11 @@
 
 import type { ToolSpec } from '../tools'
 import { opAgentNote, opAgentPlan, opAgentStage } from './agentplan'
-import { AGENT_STAGES_MAX, MAP_SKILL, MAX_STAGES } from './constants'
+import { AGENT_STAGES_MAX, MAIN, MAP_SKILL, MAX_STAGES, NOTE_MAX } from './constants'
 import { FOCUS_OBJECTS_MAX, opFocus } from './focus'
 import { FRAME_HEAD } from './frame'
 import { HELP_PARTS, helpText, isHelpPart } from './help'
-import { opItem, opNote, opPlan, opStage, type OpInput, type OpOutcome, type Refusal, refused } from './keeper'
+import { isRefusal, opItem, opNote, opPlan, opStage, type OpInput, type OpOutcome, type Refusal, refused, STAGE_ACTIONS } from './keeper'
 import { LINK_KINDS, type MapContext, OBJECT_KINDS, opMap, unmatchedWarning } from './map'
 import { activeStage, sameActive, shareTaken, shareTurn, stillThere } from './measure'
 import { opOffer } from './offers'
@@ -19,6 +19,7 @@ import type { SessionIO } from './port'
 import { opLayout } from './render'
 import { pendingWarnings } from './snapshot'
 import { copyOf, type SessionMemory } from './state'
+import { opState, stateLine } from './stateview'
 import { clipText, orList } from './text'
 import { type SessionState, STAGE_STATUSES, type Time } from './types'
 
@@ -50,15 +51,15 @@ const f = (name: string, kind: FieldKind, required = false): Field => ({ name, k
 export const SESSION_OPS: readonly OpSpec[] = [
   {
     op: 'plan',
-    fields: [f('title', 'string', true), f('goal', 'string'), f('stages', 'stages', true), f('new', 'boolean')],
-    line: "plan {title, goal?, stages:[{id, title, goal?, status?}], new?} — declare or replace the plan; stage ids are short slugs you reuse, and a stage keeps its status in a replaced plan. A new stage starts as planned; give status (done, skipped, failed, running — one at most) when you declare the plan mid-task, so one call shows where the work is. new: true starts a new task, and the earlier task's stages and notes leave the page.",
+    fields: [f('title', 'string', true), f('goal', 'string'), f('stages', 'stages', true), f('new', 'boolean'), f('reason', 'string')],
+    line: "plan {title, goal?, stages:[{id, title, goal?, status?}], new?, reason?} — declare or replace the plan; stage ids are short slugs you reuse. A new stage takes the status you give (done, skipped, failed, running — one at most); a kept stage keeps its status and attempts unless you move it forward, or set it to planned with reason to restart it. new: true starts a new task, and the earlier task's stages and notes leave the page.",
     run: opPlan,
     keeperCall: true,
   },
   {
     op: 'stage',
     fields: [f('stage', 'stageRef', true), f('action', 'string', true), f('note', 'string'), f('reason', 'string'), f('then', 'stageRef')],
-    line: 'stage {stage, action: start|done|skip|fail|return, note?, reason?, then?} — one stage runs at a time; `then` starts the next stage in the same call; `return` reopens a finished stage as a new attempt with a reason when its work must be redone (a review failed) — do not replace the plan for that.',
+    line: 'stage {stage, action: start|done|skip|fail|return|restart|reset, note?, reason?, then?} — one stage runs at a time; done or fail of a planned stage ends it at once; `then` starts the next stage in the same call; `return` reopens a finished stage as a new attempt with a reason (a review failed) — do not replace the plan for that; `restart` with reason sets a stage back to planned and keeps its attempts; `reset` undoes a status set by mistake.',
     run: opStage,
     keeperCall: true,
   },
@@ -71,10 +72,16 @@ export const SESSION_OPS: readonly OpSpec[] = [
   },
   {
     op: 'note',
-    fields: [f('text', 'string', true), f('stage', 'stageRefOrNull')],
-    line: 'note {text, stage?} — a progress note.',
+    fields: [f('text', 'string'), f('stage', 'stageRefOrNull'), f('edit', 'string'), f('remove', 'string')],
+    line: 'note {text, stage?} — a progress note; {edit: id, text?, stage?} or {remove: id} — correct or remove a note of yours.',
     run: opNote,
     keeperCall: true,
+  },
+  {
+    op: 'state',
+    fields: [f('stage', 'stageRef')],
+    line: 'state {stage?} — the current view: task, stages, the running stage and its items, subagents at work, open offers and recent notes with ids; with stage, that stage in full.',
+    keeperCall: false,
   },
   {
     op: 'map',
@@ -125,15 +132,20 @@ const AGENT_OPS: ReadonlyMap<string, OpSpec> = new Map([
   ['plan', { ...OPS.get('plan')!, run: (i, s, now) => opAgentPlan(i, s, now, i.agentId as string), keeperCall: false }],
   ['stage', { ...OPS.get('stage')!, run: (i, s, now) => opAgentStage(i, s, now, i.agentId as string), keeperCall: false }],
   ['note', { ...OPS.get('note')!, run: (i, s, now) => opAgentNote(i, s, now, i.agentId as string), keeperCall: false }],
+  ['state', OPS.get('state')!],
 ])
 
+/** [SP_SESS_01_09] [SP_SESS_DEC_51] The operations whose every answer ends with the caller's state line. */
+const STATE_LINE_OPS: ReadonlySet<string> = new Set(['plan', 'stage', 'note'])
+
 /** [SP_SESS_02_01] The line of TOOL_TEXT_SESS that tells a subagent what it keeps. */
-export const AGENT_LINE = 'A subagent keeps only its own plan: plan, stage and note describe its own task and show under its node in the agent tree, and its notes also join the task\'s plan; new and status have no effect there, and the other ops belong to the main agent.'
+export const AGENT_LINE = 'A subagent keeps only its own plan: plan, stage, note and state describe its own task and show under its node in the agent tree, and its notes also join the task\'s plan; new has no effect there, and the other ops belong to the main agent.'
 
 /** [SP_SESS_02_01] The description of `session_view` (English; the operation lines come from SESSION_OPS). */
 export const TOOL_TEXT_SESS = [
-  'Keep the session view: the plan of the task with stages and their status, work items and short progress notes, shown on the session page and in the strip above the prompt. The mod measures agents, time, tokens and tool calls itself; you publish what only you know.',
-  'Call it at boundaries, not after every step: declare the plan at the start, change a stage\'s status when it starts or ends, add a note on a decision, a result or an obstacle. One or two plain sentences a person outside the task understands; no paths or ids unless the audience needs them.',
+  // [C_SESS_DEC_34] [SP_SESS_DEC_52] The agent's own working list, and the typical scenario of keeping it.
+  'Keep your working plan in the session view: the task\'s stages with their status, work items and short progress notes. It is your own todo list, and the mod shows it to the person on the session page and in the strip above the prompt, open or not. The mod measures agents, time, tokens and tool calls itself; you publish what only you know.',
+  'How to use it: declare the plan as soon as you know the steps; mark each stage at its boundary (op stage; `then` starts the next); when a check fails, return the stage it sends you back to; when the task itself changes, restart the stages to redo; before you finish, leave no stage planned or running. Add a note on a decision, a result or an obstacle: one or two plain sentences a person outside the task understands; no paths or ids unless the audience needs them. Each plan, stage and note answer ends with the plan\'s state line; op state shows the whole view.',
   'op (one per call):',
   ...SESSION_OPS.map(spec => `- ${spec.line}`),
   AGENT_LINE,
@@ -179,20 +191,22 @@ const FIELD_TEXT: Record<string, string> = {
   title: 'plan: the task\'s title.',
   goal: 'plan: the task\'s goal.',
   // [SP_SESS_02_29] Rule STRUCT-06: the limits the check enforces, interpolated from their constants.
-  stages: `plan: the stages in order (1–${MAX_STAGES}; a subagent's own plan 1–${AGENT_STAGES_MAX}): id (a short slug), title, goal?, status? (the task's plan only: ${orList(STAGE_STATUSES)}; one running at most).`,
+  stages: `plan: the stages in order (1–${MAX_STAGES}; a subagent's own plan 1–${AGENT_STAGES_MAX}): id (a short slug), title, goal?, status? (${orList(STAGE_STATUSES)}; one running at most; a kept stage moves forward only, or to planned with reason).`,
   new: 'plan: true when a new task starts (the earlier task\'s stages and notes leave the page); leave it out to revise the current task\'s plan.',
-  stage: 'stage: the stage (its id or its number); item, note: the stage they belong to (note: null for the plan).',
-  action: 'stage: start, done, skip, fail or return.',
+  stage: 'stage: the stage (its id or its number); item, note: the stage they belong to (note: null for the plan); state: the stage to show in full.',
+  action: `stage: ${STAGE_ACTIONS}.`,
   note: 'stage: a note on this change.',
-  reason: 'stage: why the stage returns (return needs it).',
+  // Rule STRUCT-06: the limit the check enforces.
+  reason: `stage: why the stage returns or restarts (return and restart need it); plan: why the stages set to planned run again (needed then). At most ${NOTE_MAX} characters.`,
+  edit: 'note: the id of a note of yours to correct, with text? and stage?.',
   then: 'stage: the stage to start after done, skip or fail.',
-  text: 'item: the item\'s text; note: the note\'s text.',
+  text: `item: the item's text; note: the note's text, or the corrected text with edit (at most ${NOTE_MAX} characters).`,
   close: 'item: the id or the text of the item to close; offer: the id of the offer to close.',
   question: 'offer: the question to the person.',
   options: 'offer: 2–4 options {label, about?, object?: a map object id}.',
   objects: `map: the task's objects {id, name, kind: ${OBJECT_KINDS.join('|')}, about?, bind?}; focus: 1–${FOCUS_OBJECTS_MAX} object ids or names.`,
   links: `map: links {from, to, kind: ${LINK_KINDS.join('|')}} between objects of the task map or the project map.`,
-  remove: 'map: ids of task map objects to remove, with their links.',
+  remove: 'map: ids of task map objects to remove, with their links; note: the id of a note of yours to remove.',
   part: `help: the part, one of ${[...HELP_PARTS, 'all'].join(', ')}; overview when absent.`,
 }
 
@@ -341,7 +355,7 @@ export async function runOp(io: SessionIO, mem: SessionMemory, input: OpInput, a
   const sub = typeof input.agentId === 'string'
   const spec = name === undefined ? undefined : sub ? AGENT_OPS.get(name) ?? (name === 'help' ? OPS.get(name) : undefined) : OPS.get(name)
   if (sub && !spec && name !== undefined && OPS.has(name)) {
-    return { text: refusalText(shown, refused('NOT_KEEPER', `${shown} belongs to the main agent`, 'a subagent keeps only its own plan: op plan, stage, note; report the rest to the main agent')), refused: true }
+    return { text: refusalText(shown, refused('NOT_KEEPER', `${shown} belongs to the main agent`, 'a subagent keeps only its own plan: op plan, stage, note, state; report the rest to the main agent')), refused: true }
   }
   if (!spec) {
     const known = SESSION_OPS.map(s => s.op).join(', ')
@@ -349,17 +363,30 @@ export async function runOp(io: SessionIO, mem: SessionMemory, input: OpInput, a
     return { text: refusalText(shown, why), refused: true }
   }
   const bad = checkInput(spec, input)
-  if (bad) return { text: refusalText(spec.op, bad), refused: true }
+  // [SP_SESS_01_09] [SP_SESS_DEC_51] A refusal of `plan`, `stage` or `note` ends with the caller's state line too:
+  // the line is read on the chain, from the loaded state.
+  const lined = STATE_LINE_OPS.has(spec.op)
+  if (bad && !lined) return { text: refusalText(spec.op, bad), refused: true }
   // [SP_SESS_02_09] The help reads no state and no file.
   if (spec.op === 'help') return helpAnswer(input)
 
   const folder = await io.folder()
-  if (!('dir' in folder)) return { text: refusalText(spec.op, refused('STORAGE', folder.reason)), refused: true }
+  // [SP_SESS_01_09] Without the session's folder no state is read: the input's own refusal goes first, without the
+  // state line (a refusal before the state is read carries none).
+  if (!('dir' in folder)) return { text: refusalText(spec.op, bad ?? refused('STORAGE', folder.reason)), refused: true }
   const dir = folder.dir
+  const who = sub ? input.agentId as string : MAIN
   return mem.chain(async () => {
     await mem.ready(io, dir)
+    if (bad) return { text: `${refusalText(spec.op, bad)}\n${stateLine(mem.state.view, who)}`, refused: true }
     // [SP_SESS_02_08] `layout` reads the project's files and answers itself.
     if (spec.op === 'layout') return opLayout(io, mem, dir, aborted)
+    // [SP_SESS_02_02] [SP_SESS_DEC_51] `state` reads the loaded state: no change, no write, no keeper's call.
+    if (spec.op === 'state') {
+      const ref = input.stage === undefined || input.stage === null ? undefined : input.stage as string | number
+      const read = opState(ref, mem.state, who, mem.clients, io.host.now())
+      return isRefusal(read) ? { text: refusalText('state', read), refused: true } : { text: read, refused: false }
+    }
     // [SP_SESS_02_10] `map` reads the project's map anew; its index is built after the operation, whatever it gave.
     if (spec.maps === 'read') await mem.readProject(io)
     else if (spec.maps === 'current') await mem.mapsReady(io, dir)
@@ -379,7 +406,10 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
   const before = copyOf(mem.state)
   const was = activeStage(before.view)
   const out = spec.run!(input, before, now, { project: mem.project, index: mem.maps })
-  if (out.kind === 'refused') return { text: refusalText(spec.op, out), refused: true }
+  // [SP_SESS_01_09] [SP_SESS_DEC_51] The caller's state line: after the call, or the state as it was on a refusal.
+  const who = typeof input.agentId === 'string' ? input.agentId : MAIN
+  const line = (view: SessionState['view']) => STATE_LINE_OPS.has(spec.op) ? `\n${stateLine(view, who)}` : ''
+  if (out.kind === 'refused') return { text: `${refusalText(spec.op, out)}${line(mem.state.view)}`, refused: true }
   const view = out.kind === 'ok' ? out.view : before.view
   // [SP_SESS_02_07] [SP_SESS_02_12] Sections unavailable on load and sections over their budget, each once — to
   // the keeper: a subagent's call ([SP_SESS_02_29]) must not take them from it.
@@ -401,9 +431,9 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
   // [SP_SESS_02_06] The call stands on `view.json` alone; its measurement follows the measurement's rule.
   const next: Partial<SessionState> = { view }
   // Rule CONC-02: a call the host gave up on (its budget, the person's interrupt) changes nothing.
-  if (aborted()) return { text: refusalText(spec.op, refused('INTERNAL', 'the call was cancelled before its change was written')), refused: true }
+  if (aborted()) return { text: `${refusalText(spec.op, refused('INTERNAL', 'the call was cancelled before its change was written'))}${line(mem.state.view)}`, refused: true }
   const committed = await mem.commit(host, dir, next)
-  if (!committed.ok) return { text: refusalText(spec.op, refused('STORAGE', committed.reason)), refused: true }
+  if (!committed.ok) return { text: `${refusalText(spec.op, refused('STORAGE', committed.reason))}${line(mem.state.view)}`, refused: true }
   mem.markDue()
   if (measure) mem.takeMeasure(host, dir, measure)
   if (shared && turn !== null && mem.mainTurn === turn) shareTaken(turn, now)
@@ -411,7 +441,7 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
   const head = out.kind === 'ok' ? `session_view: ${spec.op} ok — ${out.summary}` : `session_view: ${spec.op} unchanged — ${out.why}`
   // [SP_SESS_01_09] The first line, then the lines `warning: <text>`.
   const text = [head, ...[...(out.warnings ?? []), ...pending].map(w => `warning: ${w}`)].join('\n')
-  return { text, refused: false }
+  return { text: `${text}${line(view)}`, refused: false }
 }
 
 /** [SP_SESS_02_09] `help`: one part or all; an unknown part is BAD_PART with the list. */

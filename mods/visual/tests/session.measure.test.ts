@@ -5,15 +5,19 @@
 // from its first event (`turn.start` before `agent.spawn` resolves) and its item follows its status.
 
 import { expect, test } from 'claude-code/testing'
+import { opAgentPlan, opAgentStage } from '../hooks/session/agentplan'
 import { opPlan, opStage } from '../hooks/session/keeper'
-import { AGENT_PLAN_AFTER } from '../hooks/session/constants'
+import { AGENT_PLAN_AFTER, EVENT_REMIND_MS, KEEPER_EVENTS_MAX } from '../hooks/session/constants'
 import { LABELS } from '../hooks/session/labels'
-import { MAIN, newTokens, onReport, onRequest, onSpawn, onTool, onTurnEnd, onTurnStart, onWindow, recover, type TurnMemory } from '../hooks/session/measure'
-import { AGENT_BRIEF, AGENT_HINT, agentRemindAnswer, briefPrompt, KEEPER_BRIEF, keeperBrief, markAgentHinted, remindAnswer } from '../hooks/session/remind'
+import { MAIN, newTokens, onListed, onReport, onRequest, onSpawn, onTool, onTurnEnd, onTurnStart, onWindow, recover, type TurnMemory } from '../hooks/session/measure'
+import {
+  AGENT_BRIEF, AGENT_HINT, agentEndEvent, agentRemindAnswer, briefPrompt, commitEvent, commitEventOf, eventReminderDue, isCommit, KEEPER_BRIEF, keeperBrief,
+  keeperReminder, markAgentHinted, pendingEvents, remindAnswer, withEnded, withEvent, workSince,
+} from '../hooks/session/remind'
 import type { SessionIO } from '../hooks/session/port'
 import { asMeasure, SessionMemory } from '../hooks/session/state'
 import { runOp } from '../hooks/session/tool'
-import { emptyState, type SessionState, type Tokens } from '../hooks/session/types'
+import { type AgentNode, emptyState, type KeeperEvent, type SessionState, type Tokens } from '../hooks/session/types'
 import { viewData } from '../hooks/session/viewdata'
 import { openFolder } from '../hooks/store'
 import { FakeHost, HOME, NO_PAGE } from './fakehost'
@@ -162,7 +166,7 @@ test('token measure: a minute and every page number count new tokens, never the 
   expect(fresh.s.measure.context).toEqual({ tokens: 0, window: 200_000, at: 5_000 })
 })
 
-test('reminder to a subagent: once, after AGENT_PLAN_AFTER calls without a plan, while the page is open; never with a refusal [SP_SESS_05_01] [SP_SESS_02_05]', () => {
+test('reminder to a subagent: once, after AGENT_PLAN_AFTER calls without a plan, the page open or not; never with a refusal [SP_SESS_05_01] [SP_SESS_02_05] [SP_SESS_DEC_52]', () => {
   const { s, mem } = setup()
   onSpawn(s, SUB, { description: 'Review' }, 2_000)
   onTurnStart(s, mem, SUB, 't-sub', 2_010)
@@ -172,78 +176,193 @@ test('reminder to a subagent: once, after AGENT_PLAN_AFTER calls without a plan,
   const withContext: Res = { result: 'x', context: ['other'] }
   const denied: Res = { deny: 'no' }
   for (let i = 1; i < AGENT_PLAN_AFTER; i++) onTool(s, SUB, 'Read', { file_path: `f${i}` }, 2_100 + i)
-  expect(agentRemindAnswer(ok, s, SUB, 1, none)).toBe(null)
+  expect(agentRemindAnswer(ok, s, SUB, none)).toBe(null)
   onTool(s, SUB, 'Read', { file_path: 'last' }, 2_200)
-  expect(agentRemindAnswer(ok, s, SUB, 0, none)).toBe(null)
-  expect(agentRemindAnswer(denied, s, SUB, 1, none)).toBe(null)
-  expect(agentRemindAnswer(withContext, s, SUB, 1, none)).toEqual({ result: 'x', context: ['other', AGENT_HINT] })
+  expect(agentRemindAnswer(denied, s, SUB, none)).toBe(null)
+  expect(agentRemindAnswer(withContext, s, SUB, none)).toEqual({ result: 'x', context: ['other', AGENT_HINT] })
+  expect(AGENT_HINT.includes('page is open')).toBe(false)
   // The module's mark at once, the state's on the chain: either stops a second reminder.
-  expect(agentRemindAnswer(ok, s, SUB, 1, new Set([SUB]))).toBe(null)
+  expect(agentRemindAnswer(ok, s, SUB, new Set([SUB]))).toBe(null)
   expect(markAgentHinted(s, SUB)).toEqual({ view: true, measure: false })
   expect(markAgentHinted(s, SUB)).toEqual({ view: false, measure: false })
-  expect(agentRemindAnswer(ok, s, SUB, 1, none)).toBe(null)
+  expect(agentRemindAnswer(ok, s, SUB, none)).toBe(null)
   // The main agent never gets it; a subagent with a plan or a final node neither.
   for (let i = 0; i < AGENT_PLAN_AFTER; i++) onTool(s, MAIN, 'Read', {}, 3_000 + i)
-  expect(agentRemindAnswer(ok, s, MAIN, 1, none)).toBe(null)
+  expect(agentRemindAnswer(ok, s, MAIN, none)).toBe(null)
   const other = 'b9'
   for (let i = 0; i < AGENT_PLAN_AFTER; i++) onTool(s, other, 'Read', {}, 4_000 + i)
   s.view.agentPlans = [{ agent: other, rev: 9, title: 'x', goal: null, stages: [{ id: 'a', title: 'A', goal: null, status: 'planned', attempt: 0, startedAt: null, endedAt: null, reason: null }], at: 1, updatedAt: 1 }]
-  expect(agentRemindAnswer(ok, s, other, 1, none)).toBe(null)
+  expect(agentRemindAnswer(ok, s, other, none)).toBe(null)
   s.view.agentPlans = []
   onReport(s, { agentId: other, status: 'completed' }, 5_000, LABELS.en.closed)
-  expect(agentRemindAnswer(ok, s, other, 1, none)).toBe(null)
+  expect(agentRemindAnswer(ok, s, other, none)).toBe(null)
 })
 
-test('the brief line: appended to a subagent\'s launch prompt while the page is open; never twice, never to a resumed run or an empty prompt [SP_SESS_05_01] [SP_SESS_02_05] [SP_SESS_DEC_35]', () => {
-  expect(briefPrompt('Review the parser.  \n', 1, false)).toBe(`Review the parser.\n\n${AGENT_BRIEF}`)
+test('the brief line: appended to a subagent\'s launch prompt, the page open or not; never twice, never to a resumed run or an empty prompt [SP_SESS_05_01] [SP_SESS_02_05] [SP_SESS_DEC_35] [SP_SESS_DEC_52]', () => {
+  expect(briefPrompt('Review the parser.  \n', false)).toBe(`Review the parser.\n\n${AGENT_BRIEF}`)
   expect(AGENT_BRIEF.includes('mcp__visual__session_view')).toBe(true)
-  // The page closed, a resumed run (the host ignores a rewrite), an empty prompt, a prompt that already names the
-  // tool, a prompt that is no text: unchanged.
-  expect([briefPrompt('Review the parser.', 0, false), briefPrompt('Go on.', 1, true), briefPrompt('   ', 2, false), briefPrompt('Keep your plan with session_view.', 1, false), briefPrompt(undefined, 1, false)])
-    .toEqual([null, null, null, null, null])
+  // A resumed run (the host ignores a rewrite), an empty prompt, a prompt that already names the tool, a prompt that
+  // is no text: unchanged.
+  expect([briefPrompt('Go on.', true), briefPrompt('   ', false), briefPrompt('Keep your plan with session_view.', false), briefPrompt(undefined, false)])
+    .toEqual([null, null, null, null])
   // A rewritten prompt names the tool: a second pass leaves it.
-  expect(briefPrompt(briefPrompt('x', 1, false), 1, false)).toBe(null)
+  expect(briefPrompt(briefPrompt('x', false), false)).toBe(null)
 })
 
-test('reminder with no keeper\'s plan: the narrator\'s stages to confirm with one plan call carrying their status; the bare request without any plan (session 4sharedFlutter) [SP_SESS_05_01] [SP_SESS_02_05] [SP_SESS_DEC_43]', () => {
+test('reminder with no keeper\'s plan: the narrator\'s stages to confirm with one plan call carrying their status; the bare request without any plan; the page closed (session 4sharedFlutter) [SP_SESS_05_01] [SP_SESS_02_05] [SP_SESS_DEC_43] [SP_SESS_DEC_52]', () => {
   const s = emptyState()
   s.measure.startedAt = 0
+  s.measure.activity = [{ kind: 'work', from: 0, to: null }]
   const due = 20 * 60_000
   const ok: { deny?: string; context?: readonly string[]; result?: string } = { result: 'x' }
-  expect(remindAnswer('Bash', ok, s, 1, null, due)).toEqual({
-    result: 'x',
-    context: ['The session page is open and the task has no plan from you. Declare the task\'s plan now with one session_view call (op plan, the stages of the task with their status), then mark each stage with op stage as you go.'],
+  expect(remindAnswer('Bash', ok, s, null, due)).toEqual({
+    kind: 'time',
+    answer: {
+      result: 'x',
+      context: ['The task has no plan from you. If it takes several steps, declare your plan now with one session_view call (op plan, the stages with their status) — it is your working list, and the session page shows it to the person — then mark each stage with op stage as you go.'],
+    },
   })
   const stage = (id: string, n: number, title: string, status: 'done' | 'running' | 'planned') =>
     ({ id, n, title, goal: null, status, attempts: [], rev: 1, earlierPlan: false, items: [], by: 'narrator' as const })
   s.view.plan = { rev: 1, source: 'events', stages: [stage('e1', 1, 'Read the ticket', 'done'), stage('e2', 2, 'Look up native code', 'running'), stage('e3', 3, 'Implement', 'planned')], replacedAt: null }
-  expect(remindAnswer('Bash', ok, s, 1, null, due)!.context).toEqual([
-    'The session page is open and the task has no plan from you, so the page shows stages guessed from events: 1 "Read the ticket" done; 2 "Look up native code" running; 3 "Implement" planned. Declare the task\'s plan now with one session_view call (op plan, each stage with its status): keep these stages or correct them, then mark each stage with op stage as you go.',
+  expect(remindAnswer('Bash', ok, s, null, due)!.answer.context).toEqual([
+    'The task has no plan from you, so the session page shows stages guessed from events: 1 "Read the ticket" done; 2 "Look up native code" running; 3 "Implement" planned. Declare your plan now with one session_view call (op plan, each stage with its status): keep these stages or correct them, then mark each stage with op stage as you go.',
+  ])
+  // Never with AskUserQuestion's answer or a refusal.
+  expect([remindAnswer('AskUserQuestion', ok, s, null, due), remindAnswer('Bash', { deny: 'no' }, s, null, due)]).toEqual([null, null])
+})
+
+test('work time: the keeper\'s silence counts only work — a 36 min AskUserQuestion wait is left out; the reminder ends with the state line (session 4sharedFlutter, 46 min) [SP_SESS_05_01] [SP_SESS_02_05] [SP_SESS_DEC_52]', () => {
+  const s = emptyState()
+  s.measure.startedAt = 0
+  const plan = opPlan({ title: 'T', stages: [{ id: 'a', title: 'A', status: 'done' }, { id: 'b', title: 'B', status: 'running' }, { id: 'c', title: 'C' }] }, s, 0)
+  if (plan.kind !== 'ok') throw new Error(plan.kind)
+  s.view = plan.view
+  s.view.keeper.lastCallAt = 0
+  const MIN = 60_000
+  // 8 min of work, then 36 min of the person's answer to a dialog, then work again.
+  s.measure.activity = [{ kind: 'work', from: 0, to: 8 * MIN }, { kind: 'person', from: 8 * MIN, to: 44 * MIN }, { kind: 'work', from: 44 * MIN, to: null }]
+  expect(workSince(s.measure, 0, 44 * MIN)).toBe(8 * MIN)
+  // After a module reload no interval is open: the main agent's call counts the time since the last one as work.
+  const reloaded = { ...s.measure, activity: [{ kind: 'work' as const, from: 0, to: 8 * MIN }, { kind: 'gap' as const, from: 8 * MIN, to: 9 * MIN }] }
+  expect(workSince(reloaded, 0, 12 * MIN)).toBe(11 * MIN)
+  const ok: { deny?: string; context?: readonly string[] } = {}
+  expect(remindAnswer('Read', ok, s, null, 44 * MIN)).toBe(null)
+  const later = remindAnswer('Read', ok, s, null, 47 * MIN)
+  expect(later!.kind).toBe('time')
+  expect(later!.answer.context).toEqual([
+    'Your session_view plan was last updated 11 min of work ago. At the next stage boundary or notable result, update it (op stage or note); before you finish, leave no stage planned or running.\nplan: 1 a done · 2 b running · 3 c planned; progress 33%',
   ])
 })
 
-test('keeper\'s brief line: beside the person\'s prompt (terminal and VS Code) while the page is open and no keeper\'s plan stands; never for a plugin\'s, a notification\'s, an unseen prompt or one naming the tool; a command prompt gets it; after `/clear` the earlier session\'s plan does not count [SP_SESS_05_01] [SP_SESS_02_05] [SP_SESS_DEC_43]', () => {
+test('reminder by events: a subagent\'s end and a commit of the main agent after the keeper\'s last call; only with a keeper\'s plan, at most every EVENT_REMIND_MS; the events the keeper answered go [SP_SESS_05_01] [SP_SESS_02_05] [SP_SESS_02_03] [SP_SESS_DEC_52]', () => {
+  const s = emptyState()
+  s.measure.startedAt = 0
+  s.measure.activity = [{ kind: 'work', from: 0, to: null }]
+  const ok: { deny?: string; context?: readonly string[] } = {}
+  const node = { id: 'a1', description: 'Device regression check', type: 'general-purpose', status: 'done' } as AgentNode
+  // Without a keeper's plan the events give no reminder and go.
+  expect(eventReminderDue([agentEndEvent(node, 1_000)], s, null, 2_000)).toBe(null)
+  expect(pendingEvents([agentEndEvent(node, 1_000)], s)).toEqual([])
+  const plan = opPlan({ title: 'T', stages: [{ id: 'build', title: 'Build', status: 'running' }, { id: 'device', title: 'Device' }] }, s, 0)
+  if (plan.kind !== 'ok') throw new Error(plan.kind)
+  s.view = plan.view
+  s.view.keeper.lastCallAt = 500
+  const events = pendingEvents([agentEndEvent(node, 1_000)], s)
+  const r = remindAnswer('Read', ok, s, null, 2_000, events)
+  expect(r!.kind).toBe('events')
+  expect(r!.answer.context).toEqual([
+    'Since your last session_view update: the subagent "Device regression check" ended: done. If a stage ended or a result came, mark it now (op stage done, then the next; op note for the result).\nplan: 1 build running · 2 device planned; progress 0%',
+  ])
+  // The keeper called after the event: it goes.
+  s.view.keeper.lastCallAt = 1_500
+  expect(pendingEvents([agentEndEvent(node, 1_000)], s)).toEqual([])
+  // A second event within EVENT_REMIND_MS of the last reminder waits.
+  s.view.keeper.lastRemindAt = 2_000
+  expect(eventReminderDue([commitEvent(2_500)], s, null, 2_000 + EVENT_REMIND_MS - 1)).toBe(null)
+  expect(eventReminderDue([commitEvent(2_500)], s, null, 2_000 + EVENT_REMIND_MS)).toMatch(/^Since your last session_view update: a commit was made\./)
+  // The commit of the main agent's Bash call: neither refused nor failed; a subagent's is no event.
+  expect(commitEventOf('Bash', MAIN, { command: 'cd x && git commit -m y' }, {}, 7)).toEqual({ kind: 'commit', text: 'a commit was made', at: 7 })
+  expect([
+    commitEventOf('Bash', MAIN, { command: 'git commit -m y' }, { isError: true }, 7),
+    commitEventOf('Bash', MAIN, { command: 'git commit -m y' }, { deny: 'no' }, 7),
+    commitEventOf('Bash', 'a1', { command: 'git commit -m y' }, {}, 7),
+    commitEventOf('Read', MAIN, { command: 'git commit' }, {}, 7),
+  ]).toEqual([null, null, null, null])
+  // The hook's whole step (rule STRUCT-02): a commit of this call joins, a reminder by events empties the list.
+  s.view.keeper.lastRemindAt = null
+  s.view.keeper.lastCallAt = 3_000
+  const step = keeperReminder([], s, null, 'Bash', MAIN, { command: 'git commit -m z' }, {}, 4_000)
+  expect([step.reminded?.kind, step.events]).toEqual(['events', []])
+  const quiet = keeperReminder([], s, 4_000, 'Bash', MAIN, { command: 'git commit -m z' }, {}, 4_500)
+  expect([quiet.reminded, quiet.events.map(e => e.kind)]).toEqual([null, ['commit']])
+  expect(withEnded([], [node, { ...node, description: '', type: 'Explore' }], 5).map(e => e.text)).toEqual(['the subagent "Device regression check" ended: done', 'the subagent "Explore" ended: done'])
+  // KEEPER_EVENTS_MAX: the oldest go.
+  let list: KeeperEvent[] = []
+  for (let i = 0; i < KEEPER_EVENTS_MAX + 2; i++) list = withEvent(list, commitEvent(i))
+  expect(list.map(e => e.at)).toEqual(Array.from({ length: KEEPER_EVENTS_MAX }, (_, i) => i + 2))
+})
+
+test('a commit in a shell command: git at the start of a command with its options, then commit (COMMIT_PATTERN) [SP_SESS_05_01] [SP_SESS_02_03] [SP_SESS_DEC_52]', () => {
+  // The rule of §02_03 «Коміт» by words: `commit` ends at whitespace or a separator; `-c` and `-C` take the next word.
+  const yes = ['git commit;echo ok', 'git commit&&git push', 'git commit -m x', 'cd x && git commit -m y', 'git -C x commit', 'git -c user.name=a commit -q', 'git --no-pager commit', 'make; git commit', 'a | git commit', '(git commit -m x)', 'ls\ngit commit', 'git commit']
+  const no = ['echo git commit', 'git log', 'git -c commit', 'git commitx', 'gitcommit', 'git add . commit', '', 'npm run commit']
+  expect(yes.map(isCommit)).toEqual(yes.map(() => true))
+  expect(no.map(isCommit)).toEqual(no.map(() => false))
+  expect(isCommit(undefined)).toBe(false)
+})
+
+test('keeper\'s brief line: beside the person\'s prompt (terminal and VS Code), the page open or not, while no keeper\'s plan stands; never for a plugin\'s, a notification\'s, an unseen prompt or one naming the tool; a command prompt gets it; after `/clear` the earlier session\'s plan does not count [SP_SESS_05_01] [SP_SESS_02_05] [SP_SESS_DEC_43] [SP_SESS_DEC_52]', () => {
   const s = emptyState()
   const typed = { text: 'Work on the ticket', origin: { kind: 'composer' } }
   const DIR = '/home/u/.claude/visual/s1'
-  expect(keeperBrief(typed, s, 1, DIR, DIR)).toEqual([KEEPER_BRIEF])
-  expect(keeperBrief({ ...typed, origin: { kind: 'sdk' }, context: ['other'] }, s, 1, DIR, DIR)).toEqual(['other', KEEPER_BRIEF])
+  expect(keeperBrief(typed, s, DIR, DIR)).toEqual([KEEPER_BRIEF])
+  expect(keeperBrief({ ...typed, origin: { kind: 'sdk' }, context: ['other'] }, s, DIR, DIR)).toEqual(['other', KEEPER_BRIEF])
   expect(KEEPER_BRIEF.includes('mcp__visual__session_view')).toBe(true)
+  expect(KEEPER_BRIEF.includes('page is open')).toBe(false)
   // A command prompt (`/dev-flow do <URL>` started the 4sharedFlutter session) is the person's words too.
   const command = { text: '/dev-flow do https://tracker/T-1', command: { name: 'dev-flow', args: 'do https://tracker/T-1' }, origin: { kind: 'sdk' } }
-  expect(keeperBrief(command, s, 1, DIR, DIR)).toEqual([KEEPER_BRIEF])
+  expect(keeperBrief(command, s, DIR, DIR)).toEqual([KEEPER_BRIEF])
   expect([
-    keeperBrief({ ...typed, origin: { kind: 'plugin' } }, s, 1, DIR, DIR),
-    keeperBrief({ ...typed, origin: { kind: 'task-notification' } }, s, 1, DIR, DIR),
-    keeperBrief({ ...typed, isMeta: true }, s, 1, DIR, DIR),
-    keeperBrief(typed, s, 0, DIR, DIR),
-    keeperBrief({ ...typed, text: 'Keep your plan with session_view' }, s, 1, DIR, DIR),
-  ]).toEqual([null, null, null, null, null])
+    keeperBrief({ ...typed, origin: { kind: 'plugin' } }, s, DIR, DIR),
+    keeperBrief({ ...typed, origin: { kind: 'task-notification' } }, s, DIR, DIR),
+    keeperBrief({ ...typed, isMeta: true }, s, DIR, DIR),
+    keeperBrief({ ...typed, text: 'Keep your plan with session_view' }, s, DIR, DIR),
+  ]).toEqual([null, null, null, null])
   const plan = opPlan({ title: 'T', stages: [{ id: 'a', title: 'A' }] }, s, 1_000)
   if (plan.kind !== 'ok') throw new Error(plan.kind)
   s.view = plan.view
-  expect(keeperBrief(typed, s, 1, DIR, DIR)).toBe(null)
+  expect(keeperBrief(typed, s, DIR, DIR)).toBe(null)
   // A prompt after `/clear`: the loaded state is the earlier session's, its keeper's plan does not count; nor with no folder.
-  expect([keeperBrief(typed, s, 1, `${DIR}-next`, DIR), keeperBrief(typed, s, 1, null, DIR)]).toEqual([[KEEPER_BRIEF], [KEEPER_BRIEF]])
+  expect([keeperBrief(typed, s, `${DIR}-next`, DIR), keeperBrief(typed, s, null, DIR)]).toEqual([[KEEPER_BRIEF], [KEEPER_BRIEF]])
   expect(s.view.keeper.lastRemindAt).toBe(null)
+})
+
+test('a subagent plan that works on: the report closes it, the next turn of the same agent opens what the mod closed; the agent goes on without refusals (session 4sharedFlutter, P7) [SP_SESS_05_01] [SP_SESS_02_29] [SP_SESS_05_02] [SP_SESS_DEC_48]', () => {
+  const { s, mem } = setup()
+  const BG = 'a64d0456eb922bf64'
+  onSpawn(s, BG, { description: 'Device regression check', background: true }, 2_000)
+  onTurnStart(s, mem, BG, 't1', 2_010)
+  const declared = opAgentPlan({ title: 'Check', stages: [{ id: 'read', title: 'Read', status: 'done' }, { id: 'build', title: 'Build', status: 'running' }, { id: 'device', title: 'Device' }, { id: 'logs', title: 'Logs' }] }, s, 2_100, BG)
+  if (declared.kind !== 'ok') throw new Error(declared.kind)
+  s.view = declared.view
+  const stages = () => s.view.agentPlans!.find(p => p.agent === BG)!.stages.map(st => [st.id, st.status, st.attempt, st.auto ?? null])
+  onTurnEnd(s, mem, BG, 't1', 990, 3_000)
+  onReport(s, { agentId: BG, status: 'completed' }, 3_010, LABELS.en.closed)
+  expect(stages()).toEqual([['read', 'done', 1, null], ['build', 'done', 1, 'running'], ['device', 'skipped', 1, 'planned'], ['logs', 'skipped', 1, 'planned']])
+  // Woken by its background task: the next turn opens what the mod closed; read stays done.
+  onTurnStart(s, mem, BG, 't2', 5_000)
+  expect(stages()).toEqual([['read', 'done', 1, null], ['build', 'running', 1, null], ['device', 'planned', 0, null], ['logs', 'planned', 0, null]])
+  const go = opAgentStage({ stage: 'build', action: 'done', then: 'device' }, s, 5_100, BG)
+  expect(go.kind === 'ok' ? go.summary : go).toBe('build done; device running (attempt 1); progress 50%')
+  // The host's list still names it completed while its turn runs: the node and its plan stay open.
+  onListed(s, [{ id: BG, status: 'completed' }], 5_200, LABELS.en.closed)
+  expect(stages()[2]).toEqual(['device', 'running', 1, null])
+  // Closed again; meanwhile another stage runs when it opens: the stage closed while running is planned again, as before its start.
+  onTurnEnd(s, mem, BG, 't2', 900, 6_000)
+  onReport(s, { agentId: BG, status: 'completed' }, 6_010, LABELS.en.closed)
+  s.view.agentPlans!.find(p => p.agent === BG)!.stages.find(st => st.id === 'logs')!.status = 'running'
+  onTurnStart(s, mem, BG, 't3', 7_000)
+  const device = s.view.agentPlans!.find(p => p.agent === BG)!.stages.find(st => st.id === 'device')!
+  expect([device.status, device.attempt, device.startedAt, device.endedAt, device.auto]).toEqual(['planned', 0, null, null, null])
 })

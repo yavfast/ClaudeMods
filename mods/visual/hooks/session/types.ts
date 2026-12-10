@@ -68,6 +68,12 @@ export type Attempt = {
   reason: string | null
 }
 
+/**
+ * [SP_SESS_01_08] [SP_SESS_DEC_52] An event that usually bounds stages, seen after the keeper's last call: a
+ * subagent's final status or a commit of the main agent; `text` goes into the reminder by events.
+ */
+export type KeeperEvent = { kind: 'agent' | 'commit'; text: string; at: Time }
+
 /** [SP_SESS_01_06] A work item of a stage. */
 export type Item = {
   id: string
@@ -91,6 +97,11 @@ export type Stage = {
   earlierPlan: boolean
   items: Item[]
   by: 'keeper' | 'narrator'
+  /**
+   * [SP_SESS_04_01] [SP_SESS_DEC_49] A restart waiting for the next attempt: its reason and moment; the next attempt
+   * takes the reason and the field goes. Absent (a file written before PL_SESS phase 21) reads as null.
+   */
+  restart?: { reason: string; at: Time } | null
 }
 
 /** [SP_SESS_01_06] The current plan. */
@@ -121,12 +132,17 @@ export type AgentStage = {
   title: string
   goal: string | null
   status: StageStatus
-  /** 0 until the first `start` or `skip`, then the number of the current attempt. */
+  /** 0 until the first `start`, `skip`, `done` or `fail`, then the number of the current attempt. */
   attempt: number
   startedAt: Time | null
   endedAt: Time | null
-  /** The reason of the current attempt's return. */
+  /** The reason of the current attempt's return; of a planned stage, the reason of its restart. */
   reason: string | null
+  /**
+   * [SP_SESS_02_29] [SP_SESS_DEC_48] The status the stage had before the mod closed it at the node's final status
+   * (`close_a`), which `open_a` gives back when the agent works again; absent reads as null.
+   */
+  auto?: 'running' | 'planned' | null
 }
 
 /** [SP_SESS_01_06] [SP_SESS_DEC_34] A subagent's own plan ([SP_SESS_02_29]): one per agent. */

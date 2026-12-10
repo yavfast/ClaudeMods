@@ -7,34 +7,59 @@
 // [SP_SESS_02_05] [C_SESS_DEC_28] [SP_SESS_DEC_35] The reminder to a subagent to declare its own plan goes the
 // same way, with the answer of its own call, once per subagent per session.
 // [SP_SESS_02_05] [SP_SESS_DEC_43] The keeper's brief line goes beside the person's prompt (`prompt.submit`'s
-// `context`) while the page is open and the keeper has declared no plan: a request at the start of the work, as the
-// subagent's brief line is; the reminder above stays for the middle of it.
+// `context`) while the keeper has declared no plan: a request at the start of the work, as the subagent's brief
+// line is; the reminder above stays for the middle of it.
+// [C_SESS_DEC_34] [SP_SESS_DEC_52] The plan is the agent's own working list: the requests and reminders go whether
+// the page is open or not (only the map's hint asks for an open page); the keeper's silence counts in work time,
+// the person's waits left out; a reminder by events comes after a subagent's end or a commit.
 
-import { AGENT_HINTS_KEPT, AGENT_PLAN_AFTER, KEEPER_STALE_MS, MAIN, MAP_SKILL, REMIND_EVERY_MS } from './constants'
+import { AGENT_HINTS_KEPT, AGENT_PLAN_AFTER, EVENT_REMIND_MS, KEEPER_EVENTS_MAX, KEEPER_STALE_MS, MAIN, MAP_SKILL, MINUTE_MS, REMIND_EVERY_MS } from './constants'
 import type { MapIndex, ProjectMap } from './map'
 import { type Changed, isFinal, SESSION_TOOL_NAME } from './measure'
 import { PROJECT_DIR } from './project'
-import type { AgentId, SessionState, Time } from './types'
+import { stateLine } from './stateview'
+import type { AgentId, AgentNode, KeeperEvent, MeasureState, SessionState, Time } from './types'
 
-/** One minute. */
-const MINUTE_MS = 60_000
 
 /**
- * [SP_SESS_02_05] The reminder's text when one is due, else null. Due: the page is open (`clients ≥ 1`); the
- * keeper has been silent for KEEPER_STALE_MS since its last call (with none: since the task started, without a
- * task: since the measurement started); the last reminder — the state's or, not yet written, the module's
- * `remindAt` — is at least REMIND_EVERY_MS old.
+ * [SP_SESS_02_05] [SP_SESS_DEC_52] The work time from `from` to `now`: the overlap of the activity's `work` intervals
+ * ([SP_SESS_02_03] «Активність») with [from, now], the open one up to now; the person's waits (`person`: no agent
+ * works, or a choice dialog is open) and the gaps without the mod are left out.
  */
-export function reminderDue(s: SessionState, clients: number, remindAt: Time | null, now: Time): string | null {
-  if (clients < 1) return null
+export function workSince(m: MeasureState, from: Time, now: Time): number {
+  let sum = 0
+  for (const a of m.activity) {
+    if (a.kind !== 'work') continue
+    const start = Math.max(a.from, from)
+    const end = Math.min(a.to ?? now, now)
+    if (end > start) sum += end - start
+  }
+  // A module reload closes the open interval (a gap) and none opens until the next `turn.start`: the main agent's
+  // call shows its turn runs, so the time since the last interval is work.
+  const last = m.activity[m.activity.length - 1]
+  if (last && last.to !== null) sum += Math.max(0, now - Math.max(last.to, from))
+  return sum
+}
+
+/** The last reminder: the state's or, not yet written, the module's `remindAt`. */
+function lastRemind(s: SessionState, remindAt: Time | null): number {
+  return Math.max(s.view.keeper.lastRemindAt ?? Number.NEGATIVE_INFINITY, remindAt ?? Number.NEGATIVE_INFINITY)
+}
+
+/**
+ * [SP_SESS_02_05] The reminder's text when one is due, else null. Due: the keeper's work time since its last call
+ * (with none: since the task started, without a task: since the measurement started) is KEEPER_STALE_MS or more;
+ * the last reminder is at least REMIND_EVERY_MS old.
+ */
+export function reminderDue(s: SessionState, remindAt: Time | null, now: Time): string | null {
   const view = s.view
   const since = view.keeper.lastCallAt ?? view.task?.startedAt ?? s.measure.startedAt
-  if (since === null || now - since < KEEPER_STALE_MS) return null
-  const last = Math.max(view.keeper.lastRemindAt ?? Number.NEGATIVE_INFINITY, remindAt ?? Number.NEGATIVE_INFINITY)
-  if (now - last < REMIND_EVERY_MS) return null
+  if (since === null) return null
+  const work = workSince(s.measure, since, now)
+  if (work < KEEPER_STALE_MS || now - lastRemind(s, remindAt) < REMIND_EVERY_MS) return null
   if (view.plan?.source !== 'keeper') return noPlanText(s)
-  const minutes = Math.floor((now - since) / MINUTE_MS)
-  return `The session page is open and the session view was last updated ${minutes} min ago. At the next stage boundary or notable result, update it with session_view (op stage or note).`
+  const minutes = Math.floor(work / MINUTE_MS)
+  return `Your session_view plan was last updated ${minutes} min of work ago. At the next stage boundary or notable result, update it (op stage or note); before you finish, leave no stage planned or running.\n${stateLine(view, MAIN)}`
 }
 
 /**
@@ -45,17 +70,124 @@ export function reminderDue(s: SessionState, clients: number, remindAt: Time | n
 function noPlanText(s: SessionState): string {
   const stages = (s.view.plan?.stages ?? []).filter(st => !st.earlierPlan)
   if (stages.length === 0) {
-    return 'The session page is open and the task has no plan from you. Declare the task\'s plan now with one session_view call (op plan, the stages of the task with their status), then mark each stage with op stage as you go.'
+    return 'The task has no plan from you. If it takes several steps, declare your plan now with one session_view call (op plan, the stages with their status) — it is your working list, and the session page shows it to the person — then mark each stage with op stage as you go.'
   }
   const list = stages.map(st => `${st.n} "${st.title}" ${st.status}`).join('; ')
-  return `The session page is open and the task has no plan from you, so the page shows stages guessed from events: ${list}. Declare the task's plan now with one session_view call (op plan, each stage with its status): keep these stages or correct them, then mark each stage with op stage as you go.`
+  return `The task has no plan from you, so the session page shows stages guessed from events: ${list}. Declare your plan now with one session_view call (op plan, each stage with its status): keep these stages or correct them, then mark each stage with op stage as you go.`
+}
+
+// --- The keeper's events ([SP_SESS_02_05] «Нагадування за подіями») ---
+
+/** [SP_SESS_02_05] A subagent's final status as the keeper's event. */
+export function agentEndEvent(node: AgentNode, now: Time): KeeperEvent {
+  return { kind: 'agent', text: `the subagent "${node.description || node.type}" ended: ${node.status}`, at: now }
+}
+
+/** [SP_SESS_02_05] A commit of the main agent as the keeper's event. */
+export function commitEvent(now: Time): KeeperEvent {
+  return { kind: 'commit', text: 'a commit was made', at: now }
 }
 
 /**
- * [SP_SESS_02_05] [SP_SESS_DEC_43] «Рядок доручення ведучому»: the text the mod adds to the `context` of the person's
- * prompt while the page is open and the keeper has declared no plan, verbatim.
+ * [SP_SESS_02_03] «Коміт» The keeper's event of a main agent's call, or null: a `Bash` call neither refused nor
+ * failed whose command commits. A subagent's commit is no event: the main agent commits.
  */
-export const KEEPER_BRIEF = `(The session page is open and shows this task to the person. If the request takes several steps, first declare the task's plan with the session_view tool (${SESSION_TOOL_NAME}), op plan, then mark each stage with op stage as you go and add op note for a finding. Until you do, the page shows stages guessed from events.)`
+export function commitEventOf(tool: string, agent: AgentId, input: Record<string, unknown>, res: { deny?: string; isError?: true }, now: Time): KeeperEvent | null {
+  if (tool !== 'Bash' || agent !== MAIN || res.deny !== undefined || res.isError === true || !isCommit(input.command)) return null
+  return commitEvent(now)
+}
+
+/** The separators of shell commands before which a command starts: `;`, `&`, `|`, `(` and a line break. */
+const COMMAND_STARTS: ReadonlySet<string> = new Set([';', '&', '|', '(', '\n'])
+
+/** True for a whitespace character of a command line. */
+const isSpace = (c: string) => c === ' ' || c === '\t' || c === '\r' || c === '\n'
+
+/**
+ * [SP_SESS_02_03] «Коміт» [SP_SESS_DEC_52] A commit in a shell command: `git` at the start of a command (the line's
+ * start or after `;`, `&`, `|`, `(` or a line break), then only git's options (`-c x` and `-C x` take a value), then
+ * `commit` as a word — COMMIT_PATTERN of the spec, as one pass over the words (rule PERF-01).
+ */
+export function isCommit(command: unknown): boolean {
+  if (typeof command !== 'string') return false
+  // The words of the line, each with whether a command may start at it.
+  const words: { text: string; head: boolean }[] = []
+  let head = true
+  let word = ''
+  const flush = () => {
+    if (word !== '') {
+      words.push({ text: word, head })
+      head = false
+    }
+    word = ''
+  }
+  for (const c of command) {
+    if (COMMAND_STARTS.has(c)) {
+      flush()
+      head = true
+    } else if (isSpace(c)) flush()
+    else word += c
+  }
+  flush()
+  for (let i = 0; i < words.length; i++) {
+    if (!words[i]!.head || words[i]!.text !== 'git') continue
+    let k = i + 1
+    while (k < words.length && !words[k]!.head && words[k]!.text.startsWith('-')) {
+      k += words[k]!.text === '-c' || words[k]!.text === '-C' ? 2 : 1
+    }
+    if (k < words.length && !words[k]!.head && words[k]!.text === 'commit') return true
+  }
+  return false
+}
+
+/** [SP_SESS_01_08] The events with one more, the oldest past KEEPER_EVENTS_MAX left out. */
+export function withEvent(events: readonly KeeperEvent[], event: KeeperEvent): KeeperEvent[] {
+  return [...events, event].slice(-KEEPER_EVENTS_MAX)
+}
+
+/**
+ * [SP_SESS_02_05] The events still waiting: none without a keeper's plan (then the brief line and the reminder by
+ * time ask for the plan), else those after the keeper's last call — the ones it answered by a call go.
+ */
+export function pendingEvents(events: readonly KeeperEvent[], s: SessionState): KeeperEvent[] {
+  if (s.view.plan?.source !== 'keeper') return []
+  const last = s.view.keeper.lastCallAt
+  return last === null ? [...events] : events.filter(e => e.at > last)
+}
+
+/** [SP_SESS_02_05] The events with one per subagent node that just reached its final status. */
+export function withEnded(events: readonly KeeperEvent[], nodes: readonly AgentNode[], now: Time): KeeperEvent[] {
+  return nodes.reduce((list, node) => withEvent(list, agentEndEvent(node, now)), [...events])
+}
+
+/**
+ * [SP_SESS_02_05] [SP_SESS_DEC_52] The reminder by events, when due: events wait, the keeper has its plan, and the
+ * last reminder is at least EVENT_REMIND_MS old.
+ */
+export function eventReminderDue(events: readonly KeeperEvent[], s: SessionState, remindAt: Time | null, now: Time): string | null {
+  if (events.length === 0 || s.view.plan?.source !== 'keeper' || now - lastRemind(s, remindAt) < EVENT_REMIND_MS) return null
+  return `Since your last session_view update: ${events.map(e => e.text).join('; ')}. If a stage ended or a result came, mark it now (op stage done, then the next; op note for the result).\n${stateLine(s.view, MAIN)}`
+}
+
+/**
+ * [SP_SESS_02_05] [SP_SESS_DEC_52] The main agent's call answered (rule STRUCT-02: the decision here, the hook only
+ * assigns): the commit this call made joins the events, the events the keeper answered go, then the reminder — by
+ * events first, else by time — goes into the answer's `context`; after a reminder by events none waits.
+ */
+export function keeperReminder<R extends Answer & { isError?: true }>(
+  events: readonly KeeperEvent[], s: SessionState, remindAt: Time | null, tool: string, agent: AgentId, input: Record<string, unknown>, res: R, now: Time,
+): { reminded: { answer: R; kind: 'events' | 'time' } | null; events: KeeperEvent[] } {
+  const commit = commitEventOf(tool, agent, input, res, now)
+  const waiting = pendingEvents(commit === null ? events : withEvent(events, commit), s)
+  const reminded = remindAnswer(tool, res, s, remindAt, now, waiting)
+  return { reminded, events: reminded?.kind === 'events' ? [] : waiting }
+}
+
+/**
+ * [SP_SESS_02_05] «Рядок доручення ведучому»: the text the mod adds to the `context` of the person's prompt while
+ * the keeper has declared no plan, verbatim.
+ */
+export const KEEPER_BRIEF = `(If the request takes several steps, first declare the task's plan with the session_view tool (${SESSION_TOOL_NAME}), op plan — it is your working list, and the session page shows it to the person — then mark each stage with op stage as you go and add op note for a finding.)`
 
 /** [SP_SESS_02_05] The origins of a prompt that are the person's words: the terminal's Enter, Remote Control, the SDK host's turn (VS Code). */
 const PERSON_ORIGINS: ReadonlySet<string> = new Set(['composer', 'bridge', 'sdk'])
@@ -64,15 +196,15 @@ const PERSON_ORIGINS: ReadonlySet<string> = new Set(['composer', 'bridge', 'sdk'
 export type PromptEvent = { text?: unknown; isMeta?: true; origin?: { kind?: unknown }; context?: readonly string[] }
 
 /**
- * [SP_SESS_02_05] [SP_SESS_DEC_43] The prompt's `context` with the keeper's brief line, or null when it stays: the
- * page closed, a keeper's plan declared, a prompt that is not the person's words (a plugin's, a task notification,
- * a peer's, a scheduled one) or not seen as typed (`isMeta`), or one that already names `session_view`. The state
- * counts only when it is the prompt's session (`promptDir` = `loadedDir`): a prompt after `/clear` or `/resume` comes
- * before the turn that loads its session, so it is judged as without a keeper's plan; so is one with no folder.
+ * [SP_SESS_02_05] [SP_SESS_DEC_43] The prompt's `context` with the keeper's brief line, or null when it stays: a
+ * keeper's plan declared, a prompt that is not the person's words (a plugin's, a task notification, a peer's, a
+ * scheduled one) or not seen as typed (`isMeta`), or one that already names `session_view`. The state counts only
+ * when it is the prompt's session (`promptDir` = `loadedDir`): a prompt after `/clear` or `/resume` comes before the
+ * turn that loads its session, so it is judged as without a keeper's plan; so is one with no folder.
  */
-export function keeperBrief(e: PromptEvent, s: SessionState, clients: number, promptDir: string | null, loadedDir: string | null): string[] | null {
+export function keeperBrief(e: PromptEvent, s: SessionState, promptDir: string | null, loadedDir: string | null): string[] | null {
   const loaded = promptDir !== null && promptDir === loadedDir
-  if (clients < 1 || (loaded && s.view.plan?.source === 'keeper') || e.isMeta === true) return null
+  if ((loaded && s.view.plan?.source === 'keeper') || e.isMeta === true) return null
   if (!PERSON_ORIGINS.has(String(e.origin?.kind ?? '')) || (typeof e.text === 'string' && e.text.includes('session_view'))) return null
   return [...(e.context ?? []), KEEPER_BRIEF]
 }
@@ -81,51 +213,55 @@ export function keeperBrief(e: PromptEvent, s: SessionState, clients: number, pr
 export type Answer = { deny?: string; context?: readonly string[] }
 
 /**
- * [SP_SESS_02_05] [SP_SESS_DEC_07] The answer to the main agent's call with the reminder in its `context`, or
- * null when none goes: not for `AskUserQuestion` (its answer is the person's), not for a refusal (it carries no
- * `context`, [SP_SESS_01_04]: the reminder waits for the next call), and only when one is due.
+ * [SP_SESS_02_05] [SP_SESS_DEC_07] [SP_SESS_DEC_52] The answer to the main agent's call with a reminder in its
+ * `context`, or null when none goes: not for `AskUserQuestion` (its answer is the person's), not for a refusal (it
+ * carries no `context`, [SP_SESS_01_04]: the reminder waits for the next call). The reminder by events goes first;
+ * the one by time waits for its next threshold. `kind` says which went (the hook empties the events after one by
+ * events).
  */
-export function remindAnswer<R extends Answer>(tool: string, res: R, s: SessionState, clients: number, remindAt: Time | null, now: Time): R | null {
+export function remindAnswer<R extends Answer>(tool: string, res: R, s: SessionState, remindAt: Time | null, now: Time, events: readonly KeeperEvent[] = []): { answer: R; kind: 'events' | 'time' } | null {
   if (tool === 'AskUserQuestion' || res.deny !== undefined) return null
-  const text = reminderDue(s, clients, remindAt, now)
-  return text === null ? null : { ...res, context: [...(res.context ?? []), text] }
+  const byEvents = eventReminderDue(events, s, remindAt, now)
+  const text = byEvents ?? reminderDue(s, remindAt, now)
+  if (text === null) return null
+  return { answer: { ...res, context: [...(res.context ?? []), text] }, kind: byEvents !== null ? 'events' : 'time' }
 }
 
 /**
- * [SP_SESS_02_05] «Рядок доручення» ([SP_SESS_DEC_35] C): the line the mod appends to a subagent's launch prompt
- * while the page is open, verbatim. Words of the brief are the task's own: the live run L12 showed a subagent reads
- * the reminder of a call's `context` and leaves it (twice, a dictated brief and a loose one).
+ * [SP_SESS_02_05] «Рядок доручення» ([SP_SESS_DEC_35] C, [SP_SESS_DEC_52]): the line the mod appends to a
+ * subagent's launch prompt, verbatim. Words of the brief are the task's own: the live run L12 showed a subagent
+ * reads the reminder of a call's `context` and leaves it (twice, a dictated brief and a loose one).
  */
-export const AGENT_BRIEF = `(The session page is open and shows your work under your node in its agent tree. If your task has several steps, first declare your own plan with the session_view tool (${SESSION_TOOL_NAME}), op plan, then mark each stage with op stage as you go and add op note for a finding. The task's plan belongs to the main agent.)`
+export const AGENT_BRIEF = `(If your task has several steps, first declare your own plan with the session_view tool (${SESSION_TOOL_NAME}), op plan — the main agent and the session page see it under your node — then mark each stage with op stage as you go and add op note for a finding. The task's plan belongs to the main agent.)`
 
 /**
- * [SP_SESS_02_05] The launch prompt of a subagent with the brief line, or null when it stays: the page closed, a
- * resumed run (`resume`: the host ignores a rewrite and says so), an empty prompt (a resume without a message, a fork
- * with no text after its command), or a prompt that already names `session_view` (the main agent asked itself).
+ * [SP_SESS_02_05] The launch prompt of a subagent with the brief line, or null when it stays: a resumed run
+ * (`resume`: the host ignores a rewrite and says so), an empty prompt (a resume without a message, a fork with no
+ * text after its command), or a prompt that already names `session_view` (the main agent asked itself).
  */
-export function briefPrompt(prompt: unknown, clients: number, resumed: boolean): string | null {
-  if (clients < 1 || resumed || typeof prompt !== 'string' || prompt.trim() === '' || prompt.includes('session_view')) return null
+export function briefPrompt(prompt: unknown, resumed: boolean): string | null {
+  if (resumed || typeof prompt !== 'string' || prompt.trim() === '' || prompt.includes('session_view')) return null
   return `${prompt.trimEnd()}\n\n${AGENT_BRIEF}`
 }
 
 /** [SP_SESS_02_05] The reminder to a subagent after its calls, verbatim: the fallback of the brief line. */
-export const AGENT_HINT = 'The session page is open and shows your work under your node in the agent tree. Declare your own plan now with session_view op plan (the stages of your task), then mark each stage with op stage as you go and add op note for a finding; skip it only for a task of one or two steps. The task\'s plan belongs to the main agent.'
+export const AGENT_HINT = 'Your work shows under your node in the session view\'s agent tree. Declare your own plan now with session_view op plan (the stages of your task), then mark each stage with op stage as you go and add op note for a finding; skip it only for a task of one or two steps. The task\'s plan belongs to the main agent.'
 
 /**
- * [SP_SESS_02_05] «Нагадування субагентові»: due when the page is open, the subagent has no plan, its node has
- * made AGENT_PLAN_AFTER calls or more and is not final, and it was not reminded yet — neither in the state nor in
- * the module's memory `hinted`, which the hook sets at once.
+ * [SP_SESS_02_05] «Нагадування субагентові»: due when the subagent has no plan, its node has made AGENT_PLAN_AFTER
+ * calls or more and is not final, and it was not reminded yet — neither in the state nor in the module's memory
+ * `hinted`, which the hook sets at once.
  */
-export function agentReminderDue(s: SessionState, agent: AgentId, clients: number, hinted: ReadonlySet<AgentId>): boolean {
-  if (agent === MAIN || clients < 1 || hinted.has(agent) || s.view.agentHints?.includes(agent)) return false
+export function agentReminderDue(s: SessionState, agent: AgentId, hinted: ReadonlySet<AgentId>): boolean {
+  if (agent === MAIN || hinted.has(agent) || s.view.agentHints?.includes(agent)) return false
   if (s.view.agentPlans?.some(p => p.agent === agent)) return false
   const node = s.measure.agents.find(a => a.id === agent)
   return node !== undefined && !isFinal(node.status) && node.tools >= AGENT_PLAN_AFTER
 }
 
 /** [SP_SESS_02_05] The answer to a subagent's call with its reminder in `context`, or null: never for a refusal, only when due. */
-export function agentRemindAnswer<R extends Answer>(res: R, s: SessionState, agent: AgentId, clients: number, hinted: ReadonlySet<AgentId>): R | null {
-  if (res.deny !== undefined || !agentReminderDue(s, agent, clients, hinted)) return null
+export function agentRemindAnswer<R extends Answer>(res: R, s: SessionState, agent: AgentId, hinted: ReadonlySet<AgentId>): R | null {
+  if (res.deny !== undefined || !agentReminderDue(s, agent, hinted)) return null
   return { ...res, context: [...(res.context ?? []), AGENT_HINT] }
 }
 

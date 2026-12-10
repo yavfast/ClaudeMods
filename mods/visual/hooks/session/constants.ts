@@ -31,10 +31,24 @@ export const MEASURE_SAVE_MS = 2_000
 export const LAYOUT_POLL_MS = 2_000
 /** A gap without measurement shorter than this is not marked, ms. */
 export const GAP_MIN_MS = 60_000
-/** Age of the keeper's last call from which the mod reminds it, ms. */
+/** One minute, ms. */
+export const MINUTE_MS = 60_000
+/** [SP_SESS_DEC_52] Work time (the person's waits left out) since the keeper's last call from which the mod reminds it, ms. */
 export const KEEPER_STALE_MS = 600_000
-/** Least gap between reminders, ms. */
+/** Least gap between reminders by time, ms. */
 export const REMIND_EVERY_MS = 900_000
+/** [SP_SESS_02_05] [SP_SESS_DEC_52] Least gap from the last reminder to a reminder by events, ms. */
+export const EVENT_REMIND_MS = 60_000
+/** [SP_SESS_01_08] The keeper's events waiting for a reminder, kept in the module's memory. */
+export const KEEPER_EVENTS_MAX = 5
+/** [SP_SESS_02_02] [SP_SESS_DEC_51] The newest notes in the answer of `state`. */
+export const STATE_NOTES = 8
+/** [SP_SESS_02_02] The notes of a stage in the answer of `state` with a stage. */
+export const STATE_STAGE_NOTES = 20
+/** [SP_SESS_02_02] The items of the running stage in the answer of `state` without a stage. */
+export const STATE_ITEMS = 20
+/** [SP_SESS_02_02] Characters of the answer of `state`: a longer one drops the oldest notes, then closed items. */
+export const STATE_MAX = 8000
 /** Least gap between narrator calls, ms. */
 export const NARRATOR_MIN_MS = 20_000
 /** How long the mod waits for the narrator's answer, ms. */

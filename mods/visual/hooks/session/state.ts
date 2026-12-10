@@ -22,7 +22,7 @@ import { loadedHostState } from './start'
 import type { SessionSnapshot } from './snapshot'
 import { isObjectId } from './text'
 import {
-  type AgentId, emptyMeasure, emptyRequests, emptyState, emptyView, type HostState, isPageSize, LEVELS, MAP_VIEWS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
+  type AgentId, emptyMeasure, emptyRequests, emptyState, emptyView, type HostState, isPageSize, type KeeperEvent, LEVELS, MAP_VIEWS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
   type SessionState, STAGE_STATUSES, type StateFile, type StripMarks, TARGET_KINDS, type Time, type ViewState,
 } from './types'
 
@@ -68,6 +68,8 @@ const isItem = (v: unknown) => fields(v, {
 const isStage = (v: unknown) => fields(v, {
   id: isStr, n: isInt, title: isStr, goal: orNull(isStr), status: oneOf(...STAGE_STATUSES),
   attempts: listOf(isAttempt), rev: isInt, earlierPlan: isBool, items: listOf(isItem), by: oneOf('keeper', 'narrator'),
+  // [SP_SESS_01_06] `restart` (PL_SESS phase 21): absent in an older file.
+  restart: x => x === undefined || x === null || fields(x, { reason: isStr, at: isNum }),
 })
 // [SP_SESS_01_06] A subagent's note (`by: agent`, PL_SESS phase 17) names its agent; no other note has the fields.
 const isNote = (v: unknown) => fields(v, {
@@ -80,6 +82,8 @@ const isNote = (v: unknown) => fields(v, {
 const isAgentStage = (v: unknown) => fields(v, {
   id: isStr, title: isStr, goal: orNull(isStr), status: oneOf(...STAGE_STATUSES),
   attempt: x => isInt(x) && x >= 0, startedAt: orNull(isNum), endedAt: orNull(isNum), reason: orNull(isStr),
+  // [SP_SESS_01_06] `auto` (PL_SESS phase 21): absent in an older file.
+  auto: x => x === undefined || x === null || x === 'running' || x === 'planned',
 })
 const isAgentPlan = (v: unknown) => fields(v, {
   agent: isStr, rev: isInt, title: isStr, goal: orNull(isStr), stages: x => listOf(isAgentStage)(x) && (x as unknown[]).length >= 1,
@@ -355,6 +359,11 @@ export class SessionMemory implements TurnMemory {
   agentHinted = new Set<AgentId>()
   /** [SP_SESS_02_25] The session folder whose hint about a missing map went, set at once in the hook as `remindAt` is. */
   mapHintDir: string | null = null
+  /**
+   * [SP_SESS_01_08] [SP_SESS_02_05] [SP_SESS_DEC_52] The keeper's events since its last call that usually bound
+   * stages (a subagent's end, a commit), waiting for a reminder; a reload loses them (the reminder by time stays).
+   */
+  keeperEvents: KeeperEvent[] = []
   /** [SP_SESS_02_10] The project's map of the last read. */
   project: ProjectMap = { status: 'none', map: emptyMap(), reason: null }
   /** [SP_SESS_02_14] The index of the project's map and the loaded session's task map; null without a read or a root. */
@@ -403,6 +412,8 @@ export class SessionMemory implements TurnMemory {
       this.narrator = emptyNarrator()
       // A race belongs to its session: the hook that holds it ends by the host's answer.
       this.races.clear()
+      // [SP_SESS_01_08] The keeper's events belong to their session too.
+      this.keeperEvents = []
       this.markDue()
       this.measureDirty = false
       this.measureQueuedAt = Number.NEGATIVE_INFINITY

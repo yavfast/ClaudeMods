@@ -8,12 +8,11 @@
 // changed. Pure: the binding (register.tsx) owns the chain and the writes (state.ts).
 
 import {
-  ACTIVITY_KEPT, DESCRIPTION_MAX, FIRST_PROMPT_MAX, GAP_MIN_MS, MAIN, MAX_ITEMS, MINUTES_KEPT, NARRATOR_ACTIVITY_CALLS, NARRATOR_ACTIVITY_MAX,
-  NARRATOR_EVENTS, NOTE_MAX, PLAN_DRAFT_MAX,
-  TITLE_MAX,
+  ACTIVITY_KEPT, DESCRIPTION_MAX, FIRST_PROMPT_MAX, GAP_MIN_MS, MAIN, MAX_ITEMS, MINUTE_MS, MINUTES_KEPT, NARRATOR_ACTIVITY_CALLS,
+  NARRATOR_ACTIVITY_MAX, NARRATOR_EVENTS, NOTE_MAX, PLAN_DRAFT_MAX, TITLE_MAX,
 } from './constants'
 import { activitySince, addAction, closeActions, endAction } from './actions'
-import { closeAgentPlan } from './agentplanstate'
+import { closeAgentPlan, openAgentPlan } from './agentplanstate'
 import type { Labels } from './labels'
 import { charCount, cleanText, clipText } from './text'
 import {
@@ -31,7 +30,6 @@ export const SESSION_TOOL_NAME = 'mcp__visual__session_view'
 export const RESULT_TOOLS: ReadonlySet<string> = new Set(['ExitPlanMode', 'TaskCreate', 'TaskUpdate'])
 
 /** One minute, the width of a minute bucket. */
-const MINUTE_MS = 60_000
 
 /**
  * [SP_SESS_01_08] The main agent's running turn: `segmentAt` — the turn's start or its last stage boundary. The
@@ -344,11 +342,14 @@ function setStatus(s: SessionState, node: AgentNode, status: AgentNode['status']
     if (closed) return BOTH
   } else if (wasFinal) {
     node.endedAt = null
+    // [SP_SESS_02_29] [SP_SESS_DEC_48] `open_a`: the stages the mod closed at the final status open again.
+    const opened = openAgentPlan(s.view, node.id, now)
     if (item && item.status !== 'open') {
       item.status = 'open'
       item.closedAt = null
       return BOTH
     }
+    if (opened) return BOTH
   }
   return MEASURE
 }
@@ -596,8 +597,11 @@ export function onSpawn(
 /** [SP_SESS_04_02] The report's status as a node's. */
 const REPORTED: Record<string, AgentNode['status']> = { completed: 'done', failed: 'failed', stopped: 'stopped' }
 
-/** [SP_SESS_02_03] `agent.report`: the node's final status, `endedAt`, the parent when given; an unknown agent's node is made with it. */
-export function onReport(s: SessionState, e: { agentId: string; parentAgentId?: string; status: string }, now: Time, words: Labels['closed']): Changed {
+/**
+ * [SP_SESS_02_03] `agent.report`: the node's final status, `endedAt`, the parent when given; an unknown agent's node
+ * is made with it. `ended` gets the node when it reached its final status here (the keeper's event, [SP_SESS_02_05]).
+ */
+export function onReport(s: SessionState, e: { agentId: string; parentAgentId?: string; status: string }, now: Time, words: Labels['closed'], ended?: AgentNode[]): Changed {
   const status = REPORTED[e.status]
   if (!status) return NONE
   const { node, changed } = subNode(s, e.agentId, status, now)
@@ -607,28 +611,35 @@ export function onReport(s: SessionState, e: { agentId: string; parentAgentId?: 
   // [SP_SESS_02_04] «Події оповідача»: the report, once per node reaching its final status.
   addEvent(s.view, `agent ${status} (${agentWords(node)})`, now)
   setStatus(s, node, status, now, words)
+  ended?.push(node)
   return BOTH
 }
 
-/** [SP_SESS_DEC_05] The host's list is read at the main agent's turn end, and only while the page is open. */
-export function listDue(agent: AgentId, clients: number): boolean {
-  return agent === MAIN && clients >= 1
+/**
+ * [SP_SESS_DEC_05] [SP_SESS_DEC_52] The host's list is read at the main agent's turn end, the page open or not: a
+ * background agent's end without a report gives the keeper's event and closes its plan.
+ */
+export function listDue(agent: AgentId): boolean {
+  return agent === MAIN
 }
 
 /** [SP_SESS_DEC_05] The host's list's status of a background agent as a node's; the other statuses change nothing. */
 const LISTED: Record<string, AgentNode['status']> = { completed: 'done', failed: 'failed', killed: 'stopped' }
 
 /**
- * [SP_SESS_02_03] [SP_SESS_DEC_05] `$.agent.list()` at a main `turn.complete` while the page is open: only a
- * background node with no report yet takes the list's final status.
+ * [SP_SESS_02_03] [SP_SESS_DEC_05] `$.agent.list()` at a main `turn.complete`: only a background node with no report
+ * yet takes the list's final status; `ended` gets each such node (the keeper's event, [SP_SESS_02_05]).
  */
-export function onListed(s: SessionState, entries: readonly { id: string; status: string }[], now: Time, words: Labels['closed']): Changed {
+export function onListed(s: SessionState, entries: readonly { id: string; status: string }[], now: Time, words: Labels['closed'], ended?: AgentNode[]): Changed {
   let out = NONE
   for (const entry of entries) {
     const status = LISTED[entry.status]
     const node = status ? nodeOf(s.measure, entry.id) : undefined
-    if (!status || !node || node.background !== true || isFinal(node.status)) continue
+    // A node whose turn runs is not ended, whatever the list says: a background agent woken by its own background
+    // task runs again after its final status, and the list may still name that status (SP_SESS_DEC_48).
+    if (!status || !node || node.background !== true || isFinal(node.status) || (node.turnAt ?? null) !== null) continue
     out = both(out, setStatus(s, node, status, now, words))
+    ended?.push(node)
   }
   return out
 }

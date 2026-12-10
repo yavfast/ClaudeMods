@@ -22,7 +22,7 @@ import { emptyState } from '../hooks/session/types'
 import { sessionDraw } from '../hooks/session/viewdata'
 import { runOp } from '../hooks/session/tool'
 import { openFolder, type RunOptions } from '../hooks/store'
-import { DIR, FakeHost, HOME, ROOT } from './fakehost'
+import { bare, DIR, FakeHost, HOME, ROOT } from './fakehost'
 
 const LAYOUT = `${ROOT}/.session-view/layout.vis`
 const SNAP = sessionSnapshotPath(DIR)
@@ -63,7 +63,8 @@ function setup(status: PageStatus = 'running') {
       timers.push({ at: host.clock + ms, fn })
     },
   }
-  const call = (input: Record<string, unknown>) => runOp(io, mem, input)
+  // The operations' warnings are read here; the caller's state line has its own tests (session.keeper).
+  const call = async (input: Record<string, unknown>) => bare(await runOp(io, mem, input))
   /** One render on the chain, and the snapshot's write landed. */
   const draw = async () => {
     await mem.chain(() => render(io, mem))
