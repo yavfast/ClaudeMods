@@ -30,6 +30,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261211_125855_adopt-token-economizer](task_20261211_125855_adopt-token-economizer.md) — `06f11eb4` — `done` 2026-12-11 — Повторний аналіз запозичень з TokenEconomizer (UPDATE @ `7993da5`): high 1 (H1 ваги ціни кешу за версією моделі), medium M1–M5 defer, D1–D2
 - [task_20261211_095253_stage-ids](task_20261211_095253_stage-ids.md) — `9d392dd0` — `done` 2026-12-11 — Сторінка «Сесія»: поточний етап — навичка плану сесії `visual:session-plan`, переприв'язка субагента, запущеного перед межею, завершений план = немає (фаза 22 PL_SESS, C_SESS_DEC_35–36, SP_SESS_DEC_53–54)
 - [task_20261210_110818_keeper-transitions](task_20261210_110818_keeper-transitions.md) — `2bb0282f` — `done` 2026-12-10 — Сторінка «Сесія»: робочий список агента — рядок стану й `state`, одна таблиця переходів з `restart`/`reset`, ходи в `plan`, відкриття плану субагента, нагадування без сторінки, за часом роботи й подіями (C_SESS_DEC_34, SP_SESS_DEC_48–52, фаза 21 PL_SESS)
 - [task_20261210_083849_adopt-agent-recall-axi](task_20261210_083849_adopt-agent-recall-axi.md) — `8e67d943` — `done` 2026-12-10 — Аналіз запозичень з agent-recall-axi відносно context-editor: high 0; medium M1–M3 defer (пошук стиснутого по транскрипту поточної сесії, пакет відновлення після підсумку хоста, дайджест наглядача); похідні D1 (читач транскрипту поруч), D2 (архів як вказівник у транскрипт)
