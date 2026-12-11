@@ -18,8 +18,8 @@ import { readTheme } from './projecttheme'
 import { refusalPrefix } from './result'
 import { existsProbe, onPath, PATH_TOOLS } from './session/focus'
 import {
-  both, listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolEnd, onToolResult, onWindow, RESULT_TOOLS,
-  SESSION_TOOL_NAME, type ToolAnswer, tokensOf,
+  both, launchWindow, listDue, MAIN, onListed, onReport, onRequest, onSpawn, onTool, onToolEnd, onToolResult, onWindow,
+  RESULT_TOOLS, SESSION_TOOL_NAME, type ToolAnswer, tokensOf,
 } from './session/measure'
 import { askDialog } from './session/dialog'
 import { pageClients, sessionEvent } from './session/events'
@@ -449,7 +449,12 @@ export const register: Register = (on, options) => {
       })
       const paths = PATH_TOOLS.has(tool)
       // [SP_SESS_02_04] [SP_SESS_DEC_44] After the call's action note: the event of actions of the main agent, when due.
-      void sess.react(io, (s, m) => both(both(onTool(s, agent, tool, input, now), onPath(s, m.maps, agent, tool, input, existed, now)), onMainCall(s, m, agent, now)), false, paths)
+      // [SP_SESS_02_03] [SP_SESS_DEC_53] The launch window, on the chain before the call goes on: the `session_view`
+      // change that follows a launch sees it in order with the subagent's node.
+      void sess.react(io, (s, m) => {
+        launchWindow(m, agent, tool, now)
+        return both(both(onTool(s, agent, tool, input, now), onPath(s, m.maps, agent, tool, input, existed, now)), onMainCall(s, m, agent, now))
+      }, false, paths)
       if (agent === MAIN) narrateAsked($)
       const res = await next(e)
       // [SP_SESS_02_30] The call's action note ends, for every agent.
@@ -473,8 +478,8 @@ export const register: Register = (on, options) => {
           const at = io.host.now()
           void sess.react(io, s => onToolResult(s, agent, tool, input, res as ToolAnswer, at))
         }
-        // [SP_SESS_02_05] [SP_SESS_DEC_52] The keeper's events and the reminder: `remindAt` is set at once, so two
-        // close calls never both carry it.
+        // [SP_SESS_02_05] [SP_SESS_DEC_52] [C_SESS_DEC_35] The keeper's events and the reminder (by events with an open
+        // plan, «no plan» without one): `remindAt` is set at once, so two close calls never both carry it.
         const at = io.host.now()
         const { reminded, events } = keeperReminder(sess.keeperEvents, sess.state, sess.remindAt, tool, agent, input, res as typeof res & ToolAnswer, at)
         sess.keeperEvents = events
@@ -617,8 +622,9 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  // [SP_SESS_02_05] [SP_SESS_DEC_43] [SP_SESS_DEC_52] The keeper's brief line: while the keeper has declared no
-  // plan, the person's prompt carries the request to declare it (`context`, unseen by the person). A failure leaves
+  // [SP_SESS_02_05] [SP_SESS_DEC_43] [SP_SESS_DEC_52] The keeper's brief line: while the keeper's plan is not open
+  // (none, or a finished one: then the line asks for a new plan), the person's prompt carries the request to declare
+  // it (`context`, unseen by the person). A failure leaves
   // one debug line and passes the prompt on unchanged (rule ERR-01).
   if (sessionOn) {
     on('prompt.submit', async ($, e, next) => {

@@ -343,6 +343,11 @@ export class SessionMemory implements TurnMemory {
   agentTurns: TurnMemory['agentTurns'] = {}
   /** [SP_SESS_01_08] A main turn was seen since the load. */
   turnSeen = false
+  /**
+   * [SP_SESS_01_08] [SP_SESS_DEC_53] The launch window: the time of the main agent's first `Agent` call since which it
+   * called no tool but `Agent` and `session_view` and its turn did not end; null — none.
+   */
+  launchAt: Time | null = null
   /** [SP_SESS_01_08] Open connections of the page by its server's report; PL_SESS phase 8 feeds it, 0 until then. */
   clients = 0
   /** [SP_SESS_02_20] The delivery's port, bound to `$` of `session.start` (register.tsx); null: requests stay held. */
@@ -361,7 +366,7 @@ export class SessionMemory implements TurnMemory {
   mapHintDir: string | null = null
   /**
    * [SP_SESS_01_08] [SP_SESS_02_05] [SP_SESS_DEC_52] The keeper's events since its last call that usually bound
-   * stages (a subagent's end, a commit), waiting for a reminder; a reload loses them (the reminder by time stays).
+   * stages (a subagent's end, a commit), waiting for a reminder; a reload loses them (then no reminder by them).
    */
   keeperEvents: KeeperEvent[] = []
   /** [SP_SESS_02_10] The project's map of the last read. */

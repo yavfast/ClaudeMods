@@ -26,6 +26,9 @@ export { MAIN }
 /** The tool of the keeper: the measurement does not count it ([SP_SESS_02_03]). */
 export const SESSION_TOOL_NAME = 'mcp__visual__session_view'
 
+/** [SP_SESS_02_03] [SP_SESS_DEC_53] The host's tool that launches a subagent: its main call opens the launch window. */
+export const AGENT_TOOL = 'Agent'
+
 /** [SP_SESS_02_03] The tools whose call the measurement reads only from a successful result (onToolResult). */
 export const RESULT_TOOLS: ReadonlySet<string> = new Set(['ExitPlanMode', 'TaskCreate', 'TaskUpdate'])
 
@@ -45,6 +48,12 @@ export type TurnMemory = {
   agentTurns: Record<AgentId, string>
   /** A main `turn.start` or `turn.complete` was seen since the load ([SP_SESS_02_20]). */
   turnSeen: boolean
+  /**
+   * [SP_SESS_02_03] «Переприв'язка субагента» [SP_SESS_DEC_53] The launch window: the moment of the main agent's
+   * first `Agent` call after which it called no other tool but `Agent` and `session_view`, within its turn; null —
+   * no window (launchWindow).
+   */
+  launchAt: Time | null
 }
 
 /** What a reaction changed: the files to write. */
@@ -385,6 +394,7 @@ export function onTurnStart(s: SessionState, mem: TurnMemory, agent: AgentId, tu
   if (agent === MAIN) {
     mem.mainTurn = { turnId, startedAt: now, segmentAt: now }
     mem.turnSeen = true
+    mem.launchAt = null
     s.measure.turn = { turnId, split: 0 }
     const prompt = clipText(cleanText(text), FIRST_PROMPT_MAX)
     if (s.view.narration.firstPrompt === null && prompt !== '') {
@@ -448,6 +458,7 @@ export function onTurnEnd(s: SessionState, mem: TurnMemory, agent: AgentId, turn
     s.measure.turn = null
     mem.mainTurn = null
     mem.turnSeen = true
+    mem.launchAt = null
   } else {
     delete mem.agentTurns[agent]
   }
@@ -589,9 +600,104 @@ export function onSpawn(
   addEvent(s.view, `agent started (${agentWords(node)})`, now)
   const item = agentItem(s.view, agentId)
   if (!item) return BOTH
-  const text = node.description !== '' ? clipText(node.description, TITLE_MAX) : node.type !== '' ? clipText(node.type, TITLE_MAX) : 'subagent'
-  item.text = text
+  item.text = agentItemText(node)
   return BOTH
+}
+
+/** [SP_SESS_02_03] The text of a subagent's item `agent`: its description, else its type, else "subagent". */
+function agentItemText(node: AgentNode): string {
+  return node.description !== '' ? clipText(node.description, TITLE_MAX) : node.type !== '' ? clipText(node.type, TITLE_MAX) : 'subagent'
+}
+
+// --- The launch window and the move of its subagents ([SP_SESS_02_03] «Переприв'язка субагента») ---
+
+/**
+ * [SP_SESS_02_03] [SP_SESS_DEC_53] The launch window at the main agent's `tool.call`, before the call goes on:
+ * `Agent` opens it (an open window keeps its start), any other tool but `session_view` closes it. A subagent's call
+ * leaves it; the main agent's `turn.start` and `turn.complete` close it too (onTurnStart, onTurnEnd).
+ */
+export function launchWindow(mem: TurnMemory, agent: AgentId, tool: string, now: Time): void {
+  if (agent !== MAIN || tool === SESSION_TOOL_NAME) return
+  mem.launchAt = tool === AGENT_TOOL ? mem.launchAt ?? now : null
+}
+
+/** The metrics of an attempt when they are there (metricOf makes them). */
+function metricIn(m: MeasureState, stageId: string, n: number): AttemptMetric | undefined {
+  return m.stages[stageId]?.find(a => a.n === n)
+}
+
+/** Takes `b` out of `a`, each field not below 0. */
+function subTokens(a: Tokens, b: Tokens): void {
+  a.input = Math.max(0, a.input - b.input)
+  a.output = Math.max(0, a.output - b.output)
+  a.cacheRead = Math.max(0, a.cacheRead - b.cacheRead)
+  a.cacheWrite = Math.max(0, a.cacheWrite - b.cacheWrite)
+}
+
+/**
+ * [SP_SESS_02_03] The item `agent` of node `n` leaves the stage it stands in; the running stage `id` takes it while it
+ * has room (MAX_ITEMS). With no item before, a new one, as «Поява субагента» makes it.
+ */
+function moveAgentItem(view: ViewState, n: AgentNode, id: StageId, now: Time): void {
+  let item: Item | undefined
+  for (const stage of view.plan?.stages ?? []) {
+    const at = stage.items.findIndex(it => it.by === 'agent' && it.key === n.id)
+    if (at < 0) continue
+    item = stage.items.splice(at, 1)[0]
+    break
+  }
+  const target = runningStage(view)
+  if (!target || target.id !== id || target.items.length >= MAX_ITEMS) return
+  target.items.push(item ?? { id: `i${view.nextSeq++}`, text: agentItemText(n), status: 'open', by: 'agent', key: n.id, at: now, closedAt: null })
+}
+
+/**
+ * [SP_SESS_02_03] «Переприв'язка субагента» [C_SESS_DEC_36] [SP_SESS_DEC_53] A main agent's `session_view` change
+ * made `a` the active stage while the launch window (from `launchAt`) is open: each subagent the main agent launched
+ * in the window that is not final and not in `a` already moves into `a` — its metrics (from its attempt, or the
+ * bucket "", each field not below 0), its item `agent`, its action notes and its plan notes of the old attempt, its
+ * stage and attempt. `s` is the state after the change, as it will be written; the nodes moved are returned, in the
+ * tree's order, for the answer to name them.
+ */
+export function relocateLaunched(s: SessionState, launchAt: Time, a: { id: StageId; attempt: number }, now: Time): AgentNode[] {
+  const m = s.measure
+  const moved: AgentNode[] = []
+  for (const n of m.agents) {
+    if (n.id === MAIN || n.parent !== MAIN || n.startedAt < launchAt || isFinal(n.status)) continue
+    if (n.stageId === a.id && n.attempt === a.attempt) continue
+    const was = { stageId: n.stageId, attempt: n.attempt }
+    const from = was.stageId !== null && was.attempt !== null ? metricIn(m, was.stageId, was.attempt) : metricIn(m, '', 1)
+    if (from) {
+      subTokens(from.subUsage, n.usage)
+      from.subTime = Math.max(0, from.subTime - n.time)
+      from.tools = Math.max(0, from.tools - n.tools)
+    }
+    const to = metricOf(m, a.id, a.attempt)
+    addTokens(to.subUsage, n.usage)
+    to.subTime += n.time
+    to.tools += n.tools
+    moveAgentItem(s.view, n, a.id, now)
+    for (const mark of m.actions ?? []) {
+      if (mark.agent !== n.id || mark.stageId !== was.stageId || mark.attempt !== was.attempt) continue
+      mark.stageId = a.id
+      mark.attempt = a.attempt
+    }
+    for (const note of s.view.notes) {
+      if (note.by !== 'agent' || note.agent !== n.id || note.stageId !== was.stageId || note.attempt !== was.attempt) continue
+      note.stageId = a.id
+      note.attempt = a.attempt
+    }
+    n.stageId = a.id
+    n.attempt = a.attempt
+    moved.push(n)
+  }
+  return moved
+}
+
+/** [SP_SESS_02_03] The answer's words for the subagents moved: `; moved to <id>: subagent "<description or type>"[, …]`, or ''. */
+export function movedText(moved: readonly AgentNode[], id: StageId): string {
+  if (moved.length === 0) return ''
+  return `; moved to ${id}: ${moved.map(n => `subagent "${n.description || n.type}"`).join(', ')}`
 }
 
 /** [SP_SESS_04_02] The report's status as a node's. */
@@ -617,7 +723,7 @@ export function onReport(s: SessionState, e: { agentId: string; parentAgentId?: 
 
 /**
  * [SP_SESS_DEC_05] [SP_SESS_DEC_52] The host's list is read at the main agent's turn end, the page open or not: a
- * background agent's end without a report gives the keeper's event and closes its plan.
+ * background agent's end without a report closes its node and its plan.
  */
 export function listDue(agent: AgentId): boolean {
   return agent === MAIN
@@ -727,6 +833,7 @@ export function recover(s: SessionState, mem: TurnMemory, now: Time): Changed {
   mem.mainTurn = null
   mem.agentTurns = {}
   mem.turnSeen = false
+  mem.launchAt = null
   const m = s.measure
   let out = NONE
   if (m.savedAt > 0 && now - m.savedAt >= GAP_MIN_MS) {

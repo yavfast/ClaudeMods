@@ -14,7 +14,7 @@ const SUB = 'a4ce7a04628ba9c68'
 
 function setup(): { s: SessionState; mem: TurnMemory } {
   const s = emptyState()
-  const mem: TurnMemory = { mainTurn: null, agentTurns: {}, turnSeen: false }
+  const mem: TurnMemory = { mainTurn: null, agentTurns: {}, turnSeen: false, launchAt: null }
   const plan = opPlan({ title: 'Probe', stages: [{ id: 'b', title: 'Read' }, { id: 'c', title: 'Report' }] }, s, 1_000)
   if (plan.kind !== 'ok') throw new Error(`plan: ${plan.kind}`)
   s.view = plan.view

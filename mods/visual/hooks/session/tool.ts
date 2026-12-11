@@ -7,13 +7,13 @@
 
 import type { ToolSpec } from '../tools'
 import { opAgentNote, opAgentPlan, opAgentStage } from './agentplan'
-import { AGENT_STAGES_MAX, MAIN, MAP_SKILL, MAX_STAGES, NOTE_MAX } from './constants'
+import { AGENT_STAGES_MAX, MAIN, MAP_SKILL, MAX_STAGES, NOTE_MAX, PLAN_SKILL } from './constants'
 import { FOCUS_OBJECTS_MAX, opFocus } from './focus'
 import { FRAME_HEAD } from './frame'
 import { HELP_PARTS, helpText, isHelpPart } from './help'
 import { isRefusal, opItem, opNote, opPlan, opStage, type OpInput, type OpOutcome, type Refusal, refused, STAGE_ACTIONS } from './keeper'
 import { LINK_KINDS, type MapContext, OBJECT_KINDS, opMap, unmatchedWarning } from './map'
-import { activeStage, sameActive, shareTaken, shareTurn, stillThere } from './measure'
+import { activeStage, movedText, relocateLaunched, sameActive, shareTaken, shareTurn, stillThere } from './measure'
 import { opOffer } from './offers'
 import type { SessionIO } from './port'
 import { opLayout } from './render'
@@ -145,7 +145,9 @@ export const AGENT_LINE = 'A subagent keeps only its own plan: plan, stage, note
 export const TOOL_TEXT_SESS = [
   // [C_SESS_DEC_34] [SP_SESS_DEC_52] The agent's own working list, and the typical scenario of keeping it.
   'Keep your working plan in the session view: the task\'s stages with their status, work items and short progress notes. It is your own todo list, and the mod shows it to the person on the session page and in the strip above the prompt, open or not. The mod measures agents, time, tokens and tool calls itself; you publish what only you know.',
-  'How to use it: declare the plan as soon as you know the steps; mark each stage at its boundary (op stage; `then` starts the next); when a check fails, return the stage it sends you back to; when the task itself changes, restart the stages to redo; before you finish, leave no stage planned or running. Add a note on a decision, a result or an obstacle: one or two plain sentences a person outside the task understands; no paths or ids unless the audience needs them. Each plan, stage and note answer ends with the plan\'s state line; op state shows the whole view.',
+  // [C_SESS_DEC_35] [C_SESS_DEC_36] [SP_SESS_DEC_54] The rules live in the skill PLAN_SKILL; the line names it, the
+  // boundary in the same step as the agent's other records, and the stage of a subagent by its launch.
+  `How to keep it: before your first plan in a session, open the skill ${PLAN_SKILL}. Declare the plan as soon as you know the steps; mark each stage boundary when it happens, in the same step as your other records of it (op stage; \`then\` starts the next); start a stage before you launch a subagent for it: a subagent counts in the stage running at its launch. When a check fails, return the stage it sends you back to; when the task itself changes, restart the stages to redo; before you finish, leave no stage planned or running. Add a note on a decision, a result or an obstacle: one or two plain sentences a person outside the task understands; no paths or ids unless the audience needs them. Each plan, stage and note answer ends with the plan's state line; op state shows the whole view.`,
   'op (one per call):',
   ...SESSION_OPS.map(spec => `- ${spec.line}`),
   AGENT_LINE,
@@ -422,11 +424,21 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
   // [SP_SESS_02_03] [SP_SESS_DEC_19] A stage boundary inside the main agent's turn: the turn's time so far goes
   // to the stage it ran in (or to the bucket "" when the change removed that attempt).
   const turn = mem.mainTurn
+  const active = activeStage(view)
   let shared = false
-  if (out.kind === 'ok' && turn !== null && !sameActive(was, activeStage(view))) {
+  if (out.kind === 'ok' && turn !== null && !sameActive(was, active)) {
     measure ??= before.measure
     shareTurn(measure, turn, stillThere(view, was), now)
     shared = true
+  }
+  // [SP_SESS_02_03] «Переприв'язка субагента» [SP_SESS_DEC_53] The main agent's change made another stage or attempt
+  // active while its launch window is open: the subagents of the window move into it with this change.
+  let moved = ''
+  if (out.kind === 'ok' && who === MAIN && mem.launchAt !== null && active !== null && !sameActive(was, active)) {
+    const target = measure ?? before.measure
+    const nodes = relocateLaunched({ ...before, view, measure: target }, mem.launchAt, active, now)
+    if (nodes.length > 0) measure = target
+    moved = movedText(nodes, active.id)
   }
   // [SP_SESS_02_06] The call stands on `view.json` alone; its measurement follows the measurement's rule.
   const next: Partial<SessionState> = { view }
@@ -438,7 +450,8 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
   if (measure) mem.takeMeasure(host, dir, measure)
   if (shared && turn !== null && mem.mainTurn === turn) shareTaken(turn, now)
   if (out.kind === 'ok' && out.boundary) mem.narrator.lastBoundaryAt = now
-  const head = out.kind === 'ok' ? `session_view: ${spec.op} ok — ${out.summary}` : `session_view: ${spec.op} unchanged — ${out.why}`
+  // [SP_SESS_02_03] The subagents moved are state the change carried (rule STRUCT-07): the first line names them.
+  const head = out.kind === 'ok' ? `session_view: ${spec.op} ok — ${out.summary}${moved}` : `session_view: ${spec.op} unchanged — ${out.why}`
   // [SP_SESS_01_09] The first line, then the lines `warning: <text>`.
   const text = [head, ...[...(out.warnings ?? []), ...pending].map(w => `warning: ${w}`)].join('\n')
   return { text: `${text}${line(view)}`, refused: false }

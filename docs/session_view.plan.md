@@ -3,7 +3,7 @@
 > **Code:** PL_SESS
 > **Status:** completed
 > **Created:** 2026-11-30
-> **Updated:** 2026-12-10
+> **Updated:** 2026-12-11
 >
 > **Concept:** [C_SESS](./session_view.concept.md) (набір: [ядро](./session_view.core.concept.md), [сторінка й макет](./session_view.page.concept.md), [взаємодія](./session_view.interaction.concept.md))
 > **Specification:** [SP_SESS](./session_view.sp.md) (парасолька й дочірні [ядро](./session_view.core.sp.md), [сторінка й макет](./session_view.page.sp.md), [взаємодія](./session_view.interaction.sp.md))
@@ -121,6 +121,7 @@
 - [x] [Phase 19 — Статуси прогресу за роботою](./session_view.p19.plan.md#PL_SESS_P19)
 - [x] [Phase 20 — Запит оповідача для запиту-команди](./session_view.p20.plan.md#PL_SESS_P20)
 - [x] [Phase 21 — Робочий список агента: стан, переходи, нагадування без сторінки](./session_view.p21.plan.md#PL_SESS_P21)
+- [x] [Phase 22 — Поточний етап: навичка плану сесії, переприв'язка субагента, без нагадування за часом з планом](./session_view.p22.plan.md#PL_SESS_P22)
 - [backlog] Масштаб карти, експорт карти, режим на вкладку, зображення сторінки для агента, локальна мережа, аудит безпеки — [Backlog](#PL_SESS_BACKLOG)
 
 ## Phases
@@ -150,6 +151,7 @@
 | [Phase 19 — Статуси прогресу за роботою](./session_view.p19.plan.md#PL_SESS_P19) | 2, 4, 17 | `session_view.p19.plan.md` | DONE |
 | [Phase 20 — Запит оповідача для запиту-команди](./session_view.p20.plan.md#PL_SESS_P20) | 4, 19 | `session_view.p20.plan.md` | DONE |
 | [Phase 21 — Робочий список агента: стан, переходи, нагадування без сторінки](./session_view.p21.plan.md#PL_SESS_P21) | 2, 17, 19 | `session_view.p21.plan.md` | DONE |
+| [Phase 22 — Поточний етап: навичка плану сесії, переприв'язка субагента, без нагадування за часом з планом](./session_view.p22.plan.md#PL_SESS_P22) | 2, 17, 21 | `session_view.p22.plan.md` | DONE |
 
 **Порядок.** Фази 1–4 дають стан і вимір без сторінки. Фази 5–7 — макет і те, що на ньому малюється. Фаза 8 показує сесію людині й вмикає частину за замовчуванням. Фази 9–10 відкривають шлях від людини до агента. Фаза 5 залежить лише від типів фази 1, тож її можна зробити раніше за 2–4, якщо так зручніше.
 
@@ -239,3 +241,4 @@
 | 2026-12-09 | Фаза 20 додана, статус плану `active` (задача `task_20261209_134449_narrator-command-request`, беклог `TD_20261209_133434_narrator-command-request`): запит оповідача для запиту-команди — рядок команди з описом ([SP_SESS_DEC_47](./session_view.core.sp.md#SP_SESS_DEC_47)) |
 | 2026-12-09 | Фаза 20 виконана (задача `task_20261209_134449_narrator-command-request`): статус `completed`; L14 — `firstPrompt` запиту-команди з описом, план оповідача за роботою команди |
 | 2026-12-10 | Додано фазу 21 — робочий список агента (C_SESS_DEC_34, SP_SESS_DEC_48–52; задача `task_20261210_110818_keeper-transitions`); план знову `in-progress` |
+| 2026-12-11 | Додано фазу 22 — поточний етап: навичка плану сесії, переприв'язка субагента, без нагадування за часом з планом (C_SESS_DEC_35–36, SP_SESS_DEC_53–54; задача `task_20261211_095253_stage-ids`); план знову `in-progress`, після фази — `completed` |

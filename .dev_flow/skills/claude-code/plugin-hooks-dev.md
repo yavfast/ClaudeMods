@@ -3,11 +3,11 @@ skill: ClaudeCodePluginHooksDev
 domain: claude-code
 topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide]
 source: implementation
-updated: 2026-12-03
+updated: 2026-12-11
 kind: procedural
 promotion: candidate
 freshness:
-  written_against: 'Claude Code 2.1.295–2.1.332 (кожен пункт — зі своєю версією)'
+  written_against: 'Claude Code 2.1.295–2.1.341 (кожен пункт — зі своєю версією)'
   state: stale
 ---
 
@@ -48,7 +48,7 @@ freshness:
 132. **Термінал: діалог довіри до теки типово стоїть на «No, exit»** (CLI 2.1.332, GNU screen, Verify PL_SESS фази 8, 2026-11-30; `.dev_flow/cache/live-test/sess-p8/live.py`). Перший запуск `claude` у новій теці показує «Quick safety check … ❯ No, exit / Yes, I trust this folder»; Enter одразу завершує процес (у журналі — `Skipping SessionEnd … workspace trust not accepted`, сесія `screen` зникає). Драйвер під `screen` надсилає стрілку вниз (`\033[B`), а тоді Enter. Ранні драйвери (`sess-p7/term.py`) надсилали лише Enter.
 
 <a id="p133"></a>
-133. **Термінал в авто-режимі: довге очікування в живому прогоні — `python3 -c "import time; time.sleep(N)"` на передньому плані, бо окремий `sleep N` хост блокує (пункт 90)** (CLI 2.1.332, GNU screen, авто-режим, живий прогін PL_SESS фази 11, 2026-11-30; `.dev_flow/cache/live-test/sess-live/`, прогони B і C). На 2.1.332 так само: підказка «Bash `sleep 590`, тоді `sleep 25`» дала дві відмови харнесу (модель написала, що обидві команди заблоковано як окремі `sleep`), і хід скінчився за 8 с; `sleep 60` (прогін A) модель запустила у фоні й завершила хід, тож запит сторінки, що мав чекати в черзі, пішов одразу. Робоча форма — «Run in the foreground the Bash command python3 -c "import time; time.sleep(590)" with timeout 600000»: хід тривав 10 хв, і рядок `(ctrl+b to run in background)` під командою показав, що вона на передньому плані. Межа тайм-ауту Bash — 600000 мс, тож довшу тишу ділять на дві команди.
+133. **Термінал в авто-режимі: довге очікування в живому прогоні — `python3 -c "import time; time.sleep(N)"` на передньому плані, бо окремий `sleep N` хост блокує (пункт 90)** (CLI 2.1.332, GNU screen, авто-режим, живий прогін PL_SESS фази 11, 2026-11-30; `.dev_flow/cache/live-test/sess-live/`, прогони B і C). На 2.1.332 так само: підказка «Bash `sleep 590`, тоді `sleep 25`» дала дві відмови харнесу (модель написала, що обидві команди заблоковано як окремі `sleep`), і хід скінчився за 8 с; `sleep 60` (прогін A) модель запустила у фоні й завершила хід, тож запит сторінки, що мав чекати в черзі, пішов одразу. Робоча форма — «Run in the foreground the Bash command python3 -c "import time; time.sleep(590)" with timeout 600000»: хід тривав 10 хв, і рядок `(ctrl+b to run in background)` під командою показав, що вона на передньому плані. Межа тайм-ауту Bash — 600000 мс, тож довшу тишу ділять на дві команди. Хост розширення VS Code 2.1.341 (stream-json, живий прогін L16 PL_SESS фази 22, 2026-12-11; `.dev_flow/cache/live-test/sess-p22/late-r1.log`): субагентові так само заблоковано й `sleep 90 && echo device ok` («Blocked: sleep 90 followed by: echo device ok. To wait for a condition, use Monitor with an until-loop…»); субагент запустив команду у фоні й одразу закінчив хід (кінцевий статус, пункт 151). У драйвері живого прогону довгу роботу субагента дають кількома короткими викликами, а не `sleep`.
 
 <a id="p134"></a>
 134. **`/reload-plugins` перевантажує лише змінені модулі хуків: незмінений модуль лишається тим самим екземпляром** (CLI 2.1.332, термінал під `screen`, живий прогін PL_SESS фази 11, 2026-11-30; `.dev_flow/cache/live-test/sess-live/`, прогони B і D). Без змін у коді хост пише в журнал налагодження `hooks modules unchanged, kept as loaded: …, visual, …`: пам'ять модуля, таймери й дочірні процеси (сервер сторінки мода `visual`) лишаються, сторінка не відключається, проміжку без виміру немає. Зі зміненим файлом модуля — `hooks module visual@claudemods loaded (worker, environment 9, …)` і `hooks modules kept as loaded, unchanged: <решта>`: новий екземпляр, дочірній процес старого закрито; сторінка мода `visual` відключилась і за ~3 с перепідключилась на ту саму адресу, стан і нотатки ті самі, у виміні — `gap`. Живу перевірку перезапуску модуля драйвер робить так: дописує рядок-коментар у файл модуля перед `/reload-plugins` і повертає файл одразу після (драйвер `sess-live/liveD.py`).

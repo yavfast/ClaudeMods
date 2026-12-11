@@ -33,9 +33,12 @@ export const LAYOUT_POLL_MS = 2_000
 export const GAP_MIN_MS = 60_000
 /** One minute, ms. */
 export const MINUTE_MS = 60_000
-/** [SP_SESS_DEC_52] Work time (the person's waits left out) since the keeper's last call from which the mod reminds it, ms. */
+/**
+ * [SP_SESS_02_05] [SP_SESS_DEC_52] [C_SESS_DEC_35] Work time (the person's waits left out) without the keeper's open
+ * plan (none, or finished) from which the mod reminds the keeper to declare one, ms.
+ */
 export const KEEPER_STALE_MS = 600_000
-/** Least gap between reminders by time, ms. */
+/** [SP_SESS_02_05] Least gap between reminders «no plan», ms. */
 export const REMIND_EVERY_MS = 900_000
 /** [SP_SESS_02_05] [SP_SESS_DEC_52] Least gap from the last reminder to a reminder by events, ms. */
 export const EVENT_REMIND_MS = 60_000
@@ -141,6 +144,11 @@ export const MAP_TILES_IDLE_MAX = 12
 export const MAP_AGENT_DOTS = 3
 /** [SP_SESS_02_25] The skill of making the project map, as the hint to the keeper names it. */
 export const MAP_SKILL = 'visual:project-map'
+/**
+ * [SP_SESS_02_34] [C_SESS_DEC_35] The skill of keeping the session plan, as the tool's description, the keeper's
+ * brief line and the reminder «no plan» name it; its folder under `skills/` is the part after the colon.
+ */
+export const PLAN_SKILL = 'visual:session-plan'
 /** Bytes of the project map file. */
 export const MAP_FILE_MAX = 1_048_576
 /** Files in the git listing for the mark «no match». */

@@ -30,7 +30,7 @@ function ok(outcome: OpOutcome, s: SessionState): void {
 /** A task with a running stage, the main agent calling a tool, a subagent with its own plan, a note and a call. */
 function scene(): SessionState {
   const s = emptyState()
-  const mem: TurnMemory = { mainTurn: null, agentTurns: {}, turnSeen: false }
+  const mem: TurnMemory = { mainTurn: null, agentTurns: {}, turnSeen: false, launchAt: null }
   ok(opPlan({ title: 'Parser', goal: 'Rewrite the lexer and the parser so that the page draws every component the layout names, check the result against the spec, and keep every earlier layout of the project working as it did before', stages: [{ id: 's1', title: 'Lexer' }, { id: 's2', title: 'Parser' }] }, s, 1_000), s)
   ok(opStage({ stage: 's1', action: 'start' }, s, 1_100), s)
   onTurnStart(s, mem, MAIN, 't1', 2_000)
@@ -265,7 +265,7 @@ test('sess.agentopen: its form, and the unfolded agents kept to the measured sub
 test('the tree order: active subagents first, then the rest, each group newest first; colours by launch [SP_SESS_05_05] [SP_SESS_01_13] [SP_SESS_DEC_40]', () => {
   // Keep: the order of the tree is the developer's request (SP_SESS_DEC_40) and every agent list of the page follows it.
   const s = emptyState()
-  const mem: TurnMemory = { mainTurn: null, agentTurns: {}, turnSeen: false }
+  const mem: TurnMemory = { mainTurn: null, agentTurns: {}, turnSeen: false, launchAt: null }
   onTurnStart(s, mem, MAIN, 't1', 500)
   for (const [id, at] of [['a', 1_000], ['b', 2_000], ['c', 3_000], ['d', 4_000]] as const) onSpawn(s, id, { subagentType: 'Explore', description: `task ${id}` }, at)
   onSpawn(s, 'e', { subagentType: 'Explore', description: 'task e', parentAgentId: 'b' }, 5_000)

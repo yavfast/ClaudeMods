@@ -6,9 +6,10 @@
 # the show vocabulary V1_ROWS (layout-only components of the session view are refused).
 # `claude plugin test` runs *.test.ts without a file system, so no unit test can read
 # SKILL.md: run this beside it.
-# [SP_SESS_02_25] With no argument it also checks the project-map skill: its name and folder are MAP_SKILL without
-# the `visual:` prefix (hooks/session/constants.ts), with the same limits; its component names are the layout's, so
-# the vocabulary check is the picture skill's alone.
+# [SP_SESS_02_25] [SP_SESS_02_34] With no argument it also checks the session part's skills, project-map and
+# session-plan: the name and folder of each are its constant (MAP_SKILL, PLAN_SKILL) without the `visual:` prefix
+# (hooks/session/constants.ts), with the same limits; their component names are the layout's, so the vocabulary
+# check is the picture skill's alone. The plan skill names the note's limit as NOTE_MAX gives it.
 #   sh mods/visual/tests/skill-check.sh [path/to/SKILL.md]
 export LC_ALL=C.UTF-8
 here="$(dirname "$0")"
@@ -39,17 +40,31 @@ for c in $(grep -o '`[A-Z][A-Za-z]*`' "$f" | tr -d '`' | sort -u); do
 done
 [ "$status" -eq 0 ] && echo "skill-check: description $d/250, SKILL.md $b/9000 chars, $n component names"
 [ -z "$1" ] || exit "$status"
-mk=$(sed -n "s/^export const MAP_SKILL = 'visual:\(.*\)'$/\1/p" "$here/../hooks/session/constants.ts")
-[ -n "$mk" ] || { echo "skill-check: no MAP_SKILL in hooks/session/constants.ts"; exit 1; }
-mf="$here/../skills/$mk/SKILL.md"
-[ -f "$mf" ] || { echo "skill-check: $mf not found"; exit 1; }
-mname=$(sed -n '2,/^---$/s/^name: //p' "$mf" | head -n 1)
-mdesc=$(sed -n '2,/^---$/s/^description: //p' "$mf" | head -n 1)
-md=$(printf %s "$mdesc" | wc -m)
-mb=$(wc -m < "$mf")
-[ "$mname" = "$mk" ] || { echo "skill-check: name '$mname' is not MAP_SKILL '$mk'"; status=1; }
-[ -n "$mdesc" ] || { echo "skill-check: $mk has no description"; status=1; }
-[ "$md" -le 250 ] || { echo "skill-check: $mk description $md chars > 250"; status=1; }
-[ "$mb" -le 9000 ] || { echo "skill-check: $mk SKILL.md $mb chars > 9000"; status=1; }
-[ "$status" -eq 0 ] && echo "skill-check: $mk description $md/250, SKILL.md $mb/9000 chars"
+sc="$here/../hooks/session/constants.ts"
+[ -f "$sc" ] || { echo "skill-check: $sc not found"; exit 1; }
+# One skill of the session part by the name of its constant.
+part_skill() {
+  ck=$(sed -n "s/^export const $1 = 'visual:\(.*\)'$/\1/p" "$sc")
+  [ -n "$ck" ] || { echo "skill-check: no $1 in hooks/session/constants.ts"; status=1; return; }
+  cf="$here/../skills/$ck/SKILL.md"
+  [ -f "$cf" ] || { echo "skill-check: $cf not found"; status=1; return; }
+  cname=$(sed -n '2,/^---$/s/^name: //p' "$cf" | head -n 1)
+  cdesc=$(sed -n '2,/^---$/s/^description: //p' "$cf" | head -n 1)
+  dl=$(printf %s "$cdesc" | wc -m)
+  cb=$(wc -m < "$cf")
+  ok=0
+  [ "$cname" = "$ck" ] || { echo "skill-check: name '$cname' is not $1 '$ck'"; ok=1; }
+  [ -n "$cdesc" ] || { echo "skill-check: $ck has no description"; ok=1; }
+  [ "$dl" -le 250 ] || { echo "skill-check: $ck description $dl chars > 250"; ok=1; }
+  [ "$cb" -le 9000 ] || { echo "skill-check: $ck SKILL.md $cb chars > 9000"; ok=1; }
+  [ "$ok" -eq 0 ] && echo "skill-check: $ck description $dl/250, SKILL.md $cb/9000 chars"
+  [ "$ok" -eq 0 ] || status=1
+}
+part_skill MAP_SKILL
+part_skill PLAN_SKILL
+# [SP_SESS_02_34] The plan skill's notes: "up to NOTE_MAX characters".
+nm=$(sed -n 's/^export const NOTE_MAX = \([0-9_]*\)$/\1/p' "$sc" | tr -d _)
+pf="$here/../skills/$(sed -n "s/^export const PLAN_SKILL = 'visual:\(.*\)'$/\1/p" "$sc")/SKILL.md"
+[ -n "$nm" ] || { echo "skill-check: no NOTE_MAX in hooks/session/constants.ts"; status=1; }
+[ -z "$nm" ] || [ ! -f "$pf" ] || grep -q "up to $nm characters" "$pf" || { echo "skill-check: the plan skill does not name the note's limit $nm (NOTE_MAX)"; status=1; }
 exit "$status"

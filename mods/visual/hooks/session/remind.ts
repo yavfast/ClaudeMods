@@ -1,24 +1,30 @@
-// [SP_SESS_02_05] [SP_SESS_DEC_07] The reminder to a silent keeper: checked at each `tool.call` of the main agent
-// (but `session_view` and `AskUserQuestion`), it goes as `context` of the call's answer — the model reads it
-// after the tool's result, mid-turn, and the person does not see it. Pure: the hook (register.tsx) passes the
-// call on, adds the text to the answer unless it is a refusal, and records the moment.
+// [SP_SESS_02_05] [SP_SESS_DEC_07] The reminders to the keeper, "no plan" (none, or a finished one) and by events
+// (an open plan): checked at each `tool.call` of the main agent (but `session_view` and `AskUserQuestion`), they go
+// as `context` of the call's answer — the model reads it after the tool's result, mid-turn, and the person does not
+// see it. Pure: the hook (register.tsx) passes the call on, adds the text to the answer unless it is a refusal, and
+// records the moment.
 // [SP_SESS_02_25] [SP_SESS_DEC_27] The hint about a missing project map goes the same way, once per session.
 
 // [SP_SESS_02_05] [C_SESS_DEC_28] [SP_SESS_DEC_35] The reminder to a subagent to declare its own plan goes the
 // same way, with the answer of its own call, once per subagent per session.
 // [SP_SESS_02_05] [SP_SESS_DEC_43] The keeper's brief line goes beside the person's prompt (`prompt.submit`'s
-// `context`) while the keeper has declared no plan: a request at the start of the work, as the subagent's brief
-// line is; the reminder above stays for the middle of it.
+// `context`) while the keeper's plan is not open (none, or a finished one: then the line asks for a new plan): a
+// request at the start of the work, as the subagent's brief line is; the reminder above stays for the middle of it.
 // [C_SESS_DEC_34] [SP_SESS_DEC_52] The plan is the agent's own working list: the requests and reminders go whether
 // the page is open or not (only the map's hint asks for an open page); the keeper's silence counts in work time,
-// the person's waits left out; a reminder by events comes after a subagent's end or a commit.
+// the person's waits left out.
+// [C_SESS_DEC_35] [SP_SESS_DEC_54] With a keeper's open plan the mod does not remind of its age: the keeper marks
+// each boundary itself, in the same step as its other records of it, by the skill PLAN_SKILL that the tool's
+// description, the brief line and the reminder «no plan» name; a reminder by events still comes after a subagent's
+// end or a commit. A finished plan (no stage planned or running) counts as none for the brief line and the reminder
+// «no plan», whose texts then ask for a new plan.
 
-import { AGENT_HINTS_KEPT, AGENT_PLAN_AFTER, EVENT_REMIND_MS, KEEPER_EVENTS_MAX, KEEPER_STALE_MS, MAIN, MAP_SKILL, MINUTE_MS, REMIND_EVERY_MS } from './constants'
+import { AGENT_HINTS_KEPT, AGENT_PLAN_AFTER, EVENT_REMIND_MS, KEEPER_EVENTS_MAX, KEEPER_STALE_MS, MAIN, MAP_SKILL, PLAN_SKILL, REMIND_EVERY_MS } from './constants'
 import type { MapIndex, ProjectMap } from './map'
 import { type Changed, isFinal, SESSION_TOOL_NAME } from './measure'
 import { PROJECT_DIR } from './project'
 import { stateLine } from './stateview'
-import type { AgentId, AgentNode, KeeperEvent, MeasureState, SessionState, Time } from './types'
+import type { AgentId, AgentNode, KeeperEvent, MeasureState, SessionState, Time, ViewState } from './types'
 
 
 /**
@@ -47,33 +53,47 @@ function lastRemind(s: SessionState, remindAt: Time | null): number {
 }
 
 /**
- * [SP_SESS_02_05] The reminder's text when one is due, else null. Due: the keeper's work time since its last call
- * (with none: since the task started, without a task: since the measurement started) is KEEPER_STALE_MS or more;
- * the last reminder is at least REMIND_EVERY_MS old.
+ * [SP_SESS_02_05] [C_SESS_DEC_35] [SP_SESS_DEC_54] True when the keeper's plan is open: a plan of the keeper with a
+ * stage of the current plan (not one kept from an earlier plan) planned or running. A finished plan counts as none
+ * for the brief line and the reminder «no plan», and gives no reminder by events. One home for the predicate
+ * (rule STRUCT-01).
  */
-export function reminderDue(s: SessionState, remindAt: Time | null, now: Time): string | null {
-  const view = s.view
-  const since = view.keeper.lastCallAt ?? view.task?.startedAt ?? s.measure.startedAt
-  if (since === null) return null
-  const work = workSince(s.measure, since, now)
-  if (work < KEEPER_STALE_MS || now - lastRemind(s, remindAt) < REMIND_EVERY_MS) return null
-  if (view.plan?.source !== 'keeper') return noPlanText(s)
-  const minutes = Math.floor(work / MINUTE_MS)
-  return `Your session_view plan was last updated ${minutes} min of work ago. At the next stage boundary or notable result, update it (op stage or note); before you finish, leave no stage planned or running.\n${stateLine(view, MAIN)}`
+export function openKeeperPlan(view: ViewState): boolean {
+  const plan = view.plan
+  return plan?.source === 'keeper' && plan.stages.some(st => !st.earlierPlan && (st.status === 'planned' || st.status === 'running'))
 }
 
 /**
- * [SP_SESS_02_05] [SP_SESS_DEC_43] [SP_SESS_DEC_46] The reminder's text with no keeper's plan: the stages of the
- * narrator's current plan, to confirm or correct with one `plan` call that carries their status; without any plan,
- * the bare request.
+ * [SP_SESS_02_05] [C_SESS_DEC_35] The reminder «no plan» when one is due, else null. Due: the keeper's plan is not
+ * open (none, or finished); its work time since its last call (with none: since the task started, without a task:
+ * since the measurement started) is KEEPER_STALE_MS or more; the last reminder is at least REMIND_EVERY_MS old.
+ * With an open plan none goes: its boundaries get the reminder by events ([SP_SESS_DEC_54]).
+ */
+export function reminderDue(s: SessionState, remindAt: Time | null, now: Time): string | null {
+  const view = s.view
+  if (openKeeperPlan(view)) return null
+  const since = view.keeper.lastCallAt ?? view.task?.startedAt ?? s.measure.startedAt
+  if (since === null) return null
+  if (workSince(s.measure, since, now) < KEEPER_STALE_MS || now - lastRemind(s, remindAt) < REMIND_EVERY_MS) return null
+  return noPlanText(s)
+}
+
+/**
+ * [SP_SESS_02_05] [SP_SESS_DEC_43] [SP_SESS_DEC_46] The reminder's text: for the keeper's finished plan, the request
+ * for a new one (`new: true`); else the stages of the narrator's current plan, to confirm or correct with one `plan`
+ * call that carries their status; without any plan, the bare request. All name the skill PLAN_SKILL
+ * ([SP_SESS_DEC_54]).
  */
 function noPlanText(s: SessionState): string {
+  if (s.view.plan?.source === 'keeper') {
+    return `Your session_view plan is finished: no stage is planned or running. If you have moved on to a new task of several steps, declare its plan now with one session_view call (op plan, new: true, the stages with their status), then mark each stage boundary when it happens. The skill ${PLAN_SKILL} says how.`
+  }
   const stages = (s.view.plan?.stages ?? []).filter(st => !st.earlierPlan)
   if (stages.length === 0) {
-    return 'The task has no plan from you. If it takes several steps, declare your plan now with one session_view call (op plan, the stages with their status) — it is your working list, and the session page shows it to the person — then mark each stage with op stage as you go.'
+    return `The task has no plan from you. If it takes several steps, open the skill ${PLAN_SKILL} and declare your plan now with one session_view call (op plan, the stages with their status) — it is your working list, and the session page shows it to the person — then mark each stage boundary when it happens.`
   }
   const list = stages.map(st => `${st.n} "${st.title}" ${st.status}`).join('; ')
-  return `The task has no plan from you, so the session page shows stages guessed from events: ${list}. Declare your plan now with one session_view call (op plan, each stage with its status): keep these stages or correct them, then mark each stage with op stage as you go.`
+  return `The task has no plan from you, so the session page shows stages guessed from events: ${list}. Declare your plan now with one session_view call (op plan, each stage with its status): keep these stages or correct them, then mark each stage boundary when it happens. The skill ${PLAN_SKILL} says how.`
 }
 
 // --- The keeper's events ([SP_SESS_02_05] «Нагадування за подіями») ---
@@ -146,11 +166,11 @@ export function withEvent(events: readonly KeeperEvent[], event: KeeperEvent): K
 }
 
 /**
- * [SP_SESS_02_05] The events still waiting: none without a keeper's plan (then the brief line and the reminder by
- * time ask for the plan), else those after the keeper's last call — the ones it answered by a call go.
+ * [SP_SESS_02_05] The events still waiting: none without the keeper's open plan (then the brief line and the
+ * reminder «no plan» ask for a plan), else those after the keeper's last call — the ones it answered by a call go.
  */
 export function pendingEvents(events: readonly KeeperEvent[], s: SessionState): KeeperEvent[] {
-  if (s.view.plan?.source !== 'keeper') return []
+  if (!openKeeperPlan(s.view)) return []
   const last = s.view.keeper.lastCallAt
   return last === null ? [...events] : events.filter(e => e.at > last)
 }
@@ -161,18 +181,18 @@ export function withEnded(events: readonly KeeperEvent[], nodes: readonly AgentN
 }
 
 /**
- * [SP_SESS_02_05] [SP_SESS_DEC_52] The reminder by events, when due: events wait, the keeper has its plan, and the
+ * [SP_SESS_02_05] [SP_SESS_DEC_52] The reminder by events, when due: events wait, the keeper's plan is open, and the
  * last reminder is at least EVENT_REMIND_MS old.
  */
 export function eventReminderDue(events: readonly KeeperEvent[], s: SessionState, remindAt: Time | null, now: Time): string | null {
-  if (events.length === 0 || s.view.plan?.source !== 'keeper' || now - lastRemind(s, remindAt) < EVENT_REMIND_MS) return null
+  if (events.length === 0 || !openKeeperPlan(s.view) || now - lastRemind(s, remindAt) < EVENT_REMIND_MS) return null
   return `Since your last session_view update: ${events.map(e => e.text).join('; ')}. If a stage ended or a result came, mark it now (op stage done, then the next; op note for the result).\n${stateLine(s.view, MAIN)}`
 }
 
 /**
  * [SP_SESS_02_05] [SP_SESS_DEC_52] The main agent's call answered (rule STRUCT-02: the decision here, the hook only
  * assigns): the commit this call made joins the events, the events the keeper answered go, then the reminder — by
- * events first, else by time — goes into the answer's `context`; after a reminder by events none waits.
+ * events with an open plan, else «no plan» — goes into the answer's `context`; after a reminder by events none waits.
  */
 export function keeperReminder<R extends Answer & { isError?: true }>(
   events: readonly KeeperEvent[], s: SessionState, remindAt: Time | null, tool: string, agent: AgentId, input: Record<string, unknown>, res: R, now: Time,
@@ -185,9 +205,15 @@ export function keeperReminder<R extends Answer & { isError?: true }>(
 
 /**
  * [SP_SESS_02_05] «Рядок доручення ведучому»: the text the mod adds to the `context` of the person's prompt while
- * the keeper has declared no plan, verbatim.
+ * the keeper has declared no plan, verbatim; it names the skill PLAN_SKILL ([SP_SESS_DEC_54]).
  */
-export const KEEPER_BRIEF = `(If the request takes several steps, first declare the task's plan with the session_view tool (${SESSION_TOOL_NAME}), op plan — it is your working list, and the session page shows it to the person — then mark each stage with op stage as you go and add op note for a finding.)`
+export const KEEPER_BRIEF = `(If the request takes several steps, first open the skill ${PLAN_SKILL}, then declare the task's plan with the session_view tool (${SESSION_TOOL_NAME}), op plan — it is your working list, and the session page shows it to the person — and mark each stage boundary when it happens, in the same step as your other records of it.)`
+
+/**
+ * [SP_SESS_02_05] [C_SESS_DEC_35] The brief line while the keeper's plan is finished, verbatim: the request for a
+ * new plan (`new: true`); the skill is named, not to open again before each plan.
+ */
+export const KEEPER_BRIEF_FINISHED = `(Your session_view plan is finished. If this request takes several steps, declare its plan with the session_view tool (${SESSION_TOOL_NAME}), op plan with new: true — the skill ${PLAN_SKILL} says how — and mark each stage boundary when it happens, in the same step as your other records of it.)`
 
 /** [SP_SESS_02_05] The origins of a prompt that are the person's words: the terminal's Enter, Remote Control, the SDK host's turn (VS Code). */
 const PERSON_ORIGINS: ReadonlySet<string> = new Set(['composer', 'bridge', 'sdk'])
@@ -196,17 +222,19 @@ const PERSON_ORIGINS: ReadonlySet<string> = new Set(['composer', 'bridge', 'sdk'
 export type PromptEvent = { text?: unknown; isMeta?: true; origin?: { kind?: unknown }; context?: readonly string[] }
 
 /**
- * [SP_SESS_02_05] [SP_SESS_DEC_43] The prompt's `context` with the keeper's brief line, or null when it stays: a
- * keeper's plan declared, a prompt that is not the person's words (a plugin's, a task notification, a peer's, a
- * scheduled one) or not seen as typed (`isMeta`), or one that already names `session_view`. The state counts only
- * when it is the prompt's session (`promptDir` = `loadedDir`): a prompt after `/clear` or `/resume` comes before the
- * turn that loads its session, so it is judged as without a keeper's plan; so is one with no folder.
+ * [SP_SESS_02_05] [SP_SESS_DEC_43] The prompt's `context` with the keeper's brief line, or null when it stays: the
+ * keeper's plan open, a prompt that is not the person's words (a plugin's, a task notification, a peer's, a
+ * scheduled one) or not seen as typed (`isMeta`), or one that already names `session_view`. A finished plan gets the
+ * line that asks for a new plan ([C_SESS_DEC_35]). The state counts only when it is the prompt's session
+ * (`promptDir` = `loadedDir`): a prompt after `/clear` or `/resume` comes before the turn that loads its session, so
+ * it is judged as without a keeper's plan; so is one with no folder.
  */
 export function keeperBrief(e: PromptEvent, s: SessionState, promptDir: string | null, loadedDir: string | null): string[] | null {
   const loaded = promptDir !== null && promptDir === loadedDir
-  if ((loaded && s.view.plan?.source === 'keeper') || e.isMeta === true) return null
+  if ((loaded && openKeeperPlan(s.view)) || e.isMeta === true) return null
   if (!PERSON_ORIGINS.has(String(e.origin?.kind ?? '')) || (typeof e.text === 'string' && e.text.includes('session_view'))) return null
-  return [...(e.context ?? []), KEEPER_BRIEF]
+  const finished = loaded && s.view.plan?.source === 'keeper'
+  return [...(e.context ?? []), finished ? KEEPER_BRIEF_FINISHED : KEEPER_BRIEF]
 }
 
 /** The fields of a `tool.call` answer the reminder reads and adds to. */
@@ -215,9 +243,9 @@ export type Answer = { deny?: string; context?: readonly string[] }
 /**
  * [SP_SESS_02_05] [SP_SESS_DEC_07] [SP_SESS_DEC_52] The answer to the main agent's call with a reminder in its
  * `context`, or null when none goes: not for `AskUserQuestion` (its answer is the person's), not for a refusal (it
- * carries no `context`, [SP_SESS_01_04]: the reminder waits for the next call). The reminder by events goes first;
- * the one by time waits for its next threshold. `kind` says which went (the hook empties the events after one by
- * events).
+ * carries no `context`, [SP_SESS_01_04]: the reminder waits for the next call). The reminder by events goes with the
+ * keeper's open plan, the reminder «no plan» without it (by work time, `time`); `kind` says which went (the hook
+ * empties the events after one by events).
  */
 export function remindAnswer<R extends Answer>(tool: string, res: R, s: SessionState, remindAt: Time | null, now: Time, events: readonly KeeperEvent[] = []): { answer: R; kind: 'events' | 'time' } | null {
   if (tool === 'AskUserQuestion' || res.deny !== undefined) return null

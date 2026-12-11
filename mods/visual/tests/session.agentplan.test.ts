@@ -3,7 +3,7 @@
 // nothing of the task ([SP_SESS_05_02]).
 
 import { expect, test } from 'claude-code/testing'
-import { AGENT_STAGES_MAX } from '../hooks/session/constants'
+import { AGENT_STAGES_MAX, PLAN_SKILL } from '../hooks/session/constants'
 import { LABELS } from '../hooks/session/labels'
 import { onReport } from '../hooks/session/measure'
 import type { SessionIO } from '../hooks/session/port'
@@ -166,6 +166,8 @@ test('subagent: the main agent\'s operations are refused, help answers, the keep
   expect(TOOL_TEXT_SESS.includes(AGENT_LINE)).toBe(true)
   // [SP_SESS_DEC_52] 4000: the line of the typical scenario, op state and the actions restart and reset.
   expect(TOOL_TEXT_SESS.length <= 4000).toBe(true)
+  // [SP_SESS_DEC_54] The line «How to keep it» names the skill, the boundary in the same step and a subagent's stage.
+  expect([`open the skill ${PLAN_SKILL}`, 'in the same step as your other records', 'a subagent counts in the stage running at its launch'].map(w => TOOL_TEXT_SESS.includes(w))).toEqual([true, true, true])
 })
 
 test('subagent: restart keeps the attempt and its reason, reset clears it; statuses of plan move kept stages, back only by a restart with reason and one note [SP_SESS_05_01] [SP_SESS_04_06] [SP_SESS_02_29] [SP_SESS_DEC_49] [SP_SESS_DEC_50]', async () => {
