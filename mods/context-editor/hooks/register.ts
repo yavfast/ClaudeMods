@@ -1425,9 +1425,8 @@ function hintIO($: EngineInterface, dir: string, snap: Snapshot = snapshot($)): 
       return { tokens: u.context.tokens, window: u.context.window }
     },
     usage: () => usageInfo($),
-    // [SP_CTX_02_38] the responses of the rows and the model's cost ratios
+    // [SP_CTX_02_38] the responses of the rows
     api: snap.api,
-    model: () => $.session.model(),
     updateTags: updateOf(s.tags),
     changeTags: changeOf(s.tags),
   }

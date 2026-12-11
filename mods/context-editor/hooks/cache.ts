@@ -27,29 +27,15 @@ export const VERDICT_MARGIN = 3
 export const SUMMARY_REPRO = { share: 0.05, min: 40 } as const
 export const SUMMARY_OTHER = { share: 0.25, min: 150 } as const
 
-// [SP_CTX_01_12] CostRatios: the price of a 1h cache write and of an output
-// token over a cache read, by the model's family, from the published list
-// prices (claude-api skill, shared/models.md and prompt-caching.md: a 1h
-// write is 2× input; reads 0.05× on Opus 5.5, 0.025× on Fable / Mythos 5.1,
-// 0.1× elsewhere). Opus counts only as Opus 5.5 (`opus` then 5.5 in the id,
-// e.g. claude-opus-5-5, claude-opus-5-5[1m]), the only Opus the table lists,
-// and the bare alias `opus` / `opus[1m]`, which points to Opus 5.5 today
-// (revisit when the alias moves); another Opus is an unknown model. An
-// unknown model gets the highest known ratios: the verdict then says
-// "worth it" less often, never more.
-export type CostRatios = { write: number; out: number }
-export const COST_RATIOS: readonly { match: RegExp; ratios: CostRatios }[] = [
-  { match: /(fable|mythos)[^0-9]*5[.-]1/i, ratios: { write: 80, out: 200 } },
-  { match: /fable|mythos/i, ratios: { write: 20, out: 50 } },
-  { match: /opus[^0-9]*5[.-]5(?![0-9])/i, ratios: { write: 40, out: 100 } },
-  { match: /^opus(\[1m\])?$/i, ratios: { write: 40, out: 100 } },
-  { match: /sonnet|haiku/i, ratios: { write: 20, out: 50 } },
-]
-export const DEFAULT_RATIOS: CostRatios = { write: 80, out: 200 }
-
-export function costRatios(model: string | undefined): CostRatios {
-  return (model && COST_RATIOS.find(r => r.match.test(model))?.ratios) || DEFAULT_RATIOS
-}
+// [SP_CTX_01_12] CostRatios ([SP_CTX_DEC_48]): the price of a 1h cache write
+// and of an output token over a cache read, one pair for every model. In
+// shares of the input price a 1h write is 2× and an output token 5× on every
+// published model, while a cache read runs from 0.025× (Fable / Mythos
+// 5.1–5.2) to 0.1× (Haiku 5.5, older models); the mod takes the geometric
+// middle of that range, 0.05× (Opus 5.5 and Sonnet 5.5 read at it): 2 / 0.05
+// and 5 / 0.05. It reads no model: while a model's read stays in the range,
+// the break-even is off by at most 2× either way.
+export const COST_RATIOS = { write: 40, out: 100 } as const
 
 type Kind = 'thinking' | 'text' | 'use' | 'result'
 
@@ -217,9 +203,11 @@ export function summaryTokens(tokens: number, reproducible: boolean): number {
 
 // [SP_CTX_02_38] BreakEven: after how many requests the reads an edit saves
 // pay for its cache rewrite, the summaries' output and the request that
-// queues it: R* = (write − 1)·rewrite/freed + out·summary/freed + request/freed.
-export function breakEven(f: { rewrite: number; freed: number; summary: number; request: number }, r: CostRatios = DEFAULT_RATIOS): number {
+// queues it: R* = (write − 1)·rewrite/freed + out·summary/freed + request/freed,
+// with the ratios of COST_RATIOS.
+export function breakEven(f: { rewrite: number; freed: number; summary: number; request: number }): number {
   if (f.freed <= 0) return Infinity
+  const r = COST_RATIOS
   return ((r.write - 1) * f.rewrite + r.out * f.summary + f.request) / f.freed
 }
 

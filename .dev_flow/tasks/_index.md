@@ -30,6 +30,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261211_133153_cost-ratios-average](task_20261211_133153_cost-ratios-average.md) — `06f11eb4` — `done` 2026-12-11 — context-editor: ваги ціни кешу — одна стала 40 / 100 для будь-якої моделі замість таблиці за версією (H1 TokenEconomizer, SP_CTX_DEC_48)
 - [task_20261211_130524_bare-tool-names](task_20261211_130524_bare-tool-names.md) — `9d6074af` — `done` 2026-12-11 — context-editor: голі назви інструментів мода → «No such tool available»; повні назви в GUIDE_FRAME (TOOL_NAMES), вступі без посібника (INTRO_WITH_NAMES), сліді й звіті (SP_CTX_02_27, 02_64, 01_05), правило STRUCT-08
 - [task_20261211_125855_adopt-token-economizer](task_20261211_125855_adopt-token-economizer.md) — `06f11eb4` — `done` 2026-12-11 — Повторний аналіз запозичень з TokenEconomizer (UPDATE @ `7993da5`): high 1 (H1 ваги ціни кешу за версією моделі), medium M1–M5 defer, D1–D2
 - [task_20261211_095253_stage-ids](task_20261211_095253_stage-ids.md) — `9d392dd0` — `done` 2026-12-11 — Сторінка «Сесія»: поточний етап — навичка плану сесії `visual:session-plan`, переприв'язка субагента, запущеного перед межею, завершений план = немає (фаза 22 PL_SESS, C_SESS_DEC_35–36, SP_SESS_DEC_53–54)

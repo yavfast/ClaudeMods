@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-11-17
+> **Updated:** 2026-12-11
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §02 Contracts 02_28, 02_31, 02_34, 02_37, 02_38 специфікації [SP_CTX](./context_editor.sp.md): Telemetry, Journal, Estimate, SoftHint, CacheCost. Читати, коли змінюєте телеметрію, оцінки розміру чи нагадування.
@@ -194,7 +194,7 @@ Processing logic (pseudocode):
         IF Freed(cands, reg.charsPerToken or 4) < HINT_CANDIDATES: Settle; RETURN none   # до розбивки
         (conversation, whole, ratio) = Measure(rows, reg)
         IF conversation < T: Settle; RETURN none
-        p = Propose(rows, cands, { ratio, conversation, whole, request: tokens, channel: size, api: API form, ratios: CostRatios($.session.model()) })   # API і модель — лише тут, після дешевих порогів; збій — рядки самі, DEFAULT_RATIOS
+        p = Propose(rows, cands, { ratio, conversation, whole, request: tokens, channel: size, api: API form })   # API — лише тут, після дешевих порогів; збій — рядки самі
         IF p.freed < max(HINT_CANDIDATES, HINT_BATCH · conversation): Settle; RETURN none
         line = SuggestionText(p)                                           # і з вердиктом «not worth it yet»: розмова вже велика (SP_CTX_DEC_23)
         Claim({ tokens, marks: next, proposed: p.freed }) — late: Settle; RETURN none; taken: RETURN none
@@ -207,7 +207,7 @@ Processing logic (pseudocode):
         Settle = in the background: CAS(state → { tokens: state.tokens, proposed: state.proposed, marks: next })   # перевірка споживає серію: наступна — після нової
         rows, cands as above; IF Freed(cands, reg.charsPerToken or 4) < HINT_CANDIDATES: Settle; RETURN none
         (conversation, whole, ratio) = Measure(rows, reg); tokens, window = plain usage
-        p = Propose(rows, cands, { ratio, conversation, whole, request: tokens, channel: turn, stage: reg.stage ? reg.stage.name : none, api, ratios })
+        p = Propose(rows, cands, { ratio, conversation, whole, request: tokens, channel: turn, stage: reg.stage ? reg.stage.name : none, api })
         IF p.freed < max(HINT_CANDIDATES, HINT_BATCH · conversation): Settle; RETURN none
         IF NOT (state.tokens present AND tokens present AND tokens < state.tokens)          # без застосування між ними
            AND state.proposed present AND p.freed − state.proposed < max(HINT_CANDIDATES, HINT_BATCH · conversation): Settle; RETURN none   # пакет, який агент лишив, — знову лише коли виріс на цілий пакет (рев'ю 54)
@@ -230,10 +230,10 @@ Processing logic (pseudocode):
 
     Freed(cands, ratio) = Σ (t − Summary(t, reproducible)), t = chars / ratio of each candidate   # Summary — SP_CTX_02_38
 
-    Propose(rows, cands, { ratio, conversation, whole, request, channel, stage, api, ratios }):   # whole відсутній — conversation
+    Propose(rows, cands, { ratio, conversation, whole, request, channel, stage, api }):   # whole відсутній — conversation
         freed = Freed(cands, ratio); summary = Σ Summary(t, reproducible)
         cost = CacheCost(rows, the least row of cands, freed, whole, ratio, margin = ∞, api)   # типове застосування: уся розмова (SP_CTX_DEC_22) з вкладеннями
-        rHat = Requests(rows, api); rStar = BreakEven(cost.rewrite, freed, summary, request or whole, ratios or DEFAULT_RATIOS); verdict = Verdict(rStar, rHat)
+        rHat = Requests(rows, api); rStar = BreakEven(cost.rewrite, freed, summary, request or whole); verdict = Verdict(rStar, rHat)
         IF channel = size:                                                # варіант з keep_cache; канал ходу пропонує на початку ходу — завжди глибоко (рев'ю 54)
             k = CacheCost(…, margin = APPLY_MARGIN, api); kStar = BreakEven(k.rewrite, …); kVerdict = Verdict(kStar, rHat)
             IF k.within AND kVerdict better than verdict: keep = { cost: k, rStar: kStar, verdict: kVerdict }
@@ -297,11 +297,10 @@ Processing logic (pseudocode):
         RETURN { start, positions, within, rewrite: max(0, (within ? TailTokens(rows, start, ratio, whole) : whole) − freed) }
     Requests(rows, api) = max(1, number of assistant rows i with Responses(rows, api).start[i] = i)   # R̂: запити розмови досі; копернікова оцінка — попереду стільки ж
     Summary(t, reproducible) = min(t, max(min, share · t)), SUMMARY_REPRO for a reproducible output, SUMMARY_OTHER otherwise
-    CostRatios(model) = the first row of the CostRatios table (01_12) whose pattern the model id matches (Fable/Mythos 5.1, Fable/Mythos, Opus 5.5 ids and the bare alias opus / opus[1m], Sonnet/Haiku); none → DEFAULT_RATIOS   # інший Opus — DEFAULT_RATIOS; псевдонім іде за поточним Opus (5.5), переглянути, коли він зміниться (CF-26)
-    BreakEven(rewrite, freed, summary, request, r) = ((r.write − 1) · rewrite + r.out · summary + request) / freed   # freed ≤ 0 → ∞
+    BreakEven(rewrite, freed, summary, request) = ((CostRatios.write − 1) · rewrite + CostRatios.out · summary + request) / freed   # CostRatios — одна стала 01_12 (40 / 100) для будь-якої моделі, SP_CTX_DEC_48; freed ≤ 0 → ∞
     Verdict(rStar, rHat) = rStar ≤ rHat ? worth : rStar > VERDICT_MARGIN · rHat ? not-yet : borderline
 
-BreakEven — точка беззбитковості спайку ефективності (Entry 4): чистий виграш після R запитів `G(R) = r_r·Δ·R − (r_w − r_r)·(x − Δ) − r_out·S − n_x·r_r·C` дорівнює нулю при `R* = (ρ_w − 1)·(x − Δ)/Δ + ρ_o·S/Δ + n_x·C/Δ`; тут `ρ_w`, `ρ_o` — CostRatios моделі (у спайку — 40 і 100 з калібрування за `costUSD`; з рев'ю 54 — опубліковані ціни за родиною моделі), `n_x = 1` (запит, що ставить правку, читає весь контекст C), `x − Δ = rewrite`, `Δ = freed`, `S = summary`. Від спайку відрізняється `x`: хвіст від відповіді найранішої правки в межах вікна і вся розмова поза ним (спайк кешу, рекомендація «режим вікно»), а не завжди вся розмова. Приклад P22 (контекст 84k, перебудова 44k, звільнено 12k) — R* = 150 на Opus 5.5 і ~77 на Sonnet 5.5. Без API-подання (телеметрія, збій читання) паралельні виклики, записані «виклик, результат, виклик», рахуються окремими відповідями: позицій більше, R̂ теж більше (рев'ю 54) — тому SoftHint читає API-подання після дешевих порогів. Початок CacheCost без нього — початок відрізка (запасна межа ResponseStart), як і FrozenPrefix застосування з тим самим поданням: вердикт тоді консервативний, а не «вигідно» за межею, якої застосування не дасть (PL_AUD_CTX фаза 8). З тієї ж причини рядок `Cache` телеметрії ([SP_CTX_02_28](#SP_CTX_02_28)) читає API-подання для LookbackStart (`context_list`, звіт закриття етапу; збій читання — без нього, тоді годяться лише початки відрізків), а канал розміру SoftHint, якому рядок `Cache` не потрібен, його для телеметрії не читає. Оцінка R̂ — копернікова (попереду стільки ж запитів, скільки позаду), груба, тож вердикт має три значення із запасом VERDICT_MARGIN. Позиції — за рядками: блоки вкладень промпту, доставки й кілька блоків thinking одного рядка не видно, тож оцінка оптимістична на 1–3 позиції; глибина міряється зараз, а застосування буде в кінці ходу, коли хвіст ще виросте, — звідси `margin` (APPLY_MARGIN для каналу розміру, ∞ для каналу ходу). Межу й вердикт калібрує живий сценарій 05_03 «Кеш після застосування».
+BreakEven — точка беззбитковості спайку ефективності (Entry 4): чистий виграш після R запитів `G(R) = r_r·Δ·R − (r_w − r_r)·(x − Δ) − r_out·S − n_x·r_r·C` дорівнює нулю при `R* = (ρ_w − 1)·(x − Δ)/Δ + ρ_o·S/Δ + n_x·C/Δ`; тут `ρ_w`, `ρ_o` — CostRatios, 40 і 100 для будь-якої моделі (у спайку — з калібрування за `costUSD`; з рев'ю 54 до [SP_CTX_DEC_48](./context_editor.decisions-21.sp.md#SP_CTX_DEC_48) — опубліковані ціни за родиною моделі; тепер — середнє геометричне опублікованих меж читання кешу, модель мод не читає), `n_x = 1` (запит, що ставить правку, читає весь контекст C), `x − Δ = rewrite`, `Δ = freed`, `S = summary`. Від спайку відрізняється `x`: хвіст від відповіді найранішої правки в межах вікна і вся розмова поза ним (спайк кешу, рекомендація «режим вікно»), а не завжди вся розмова. Приклад P22 (контекст 84k, перебудова 44k, звільнено 12k) — R* = 150 (за цінами Fable і Mythos 5.x було б ~297, моделей з читанням 0,1× — ~77). Без API-подання (телеметрія, збій читання) паралельні виклики, записані «виклик, результат, виклик», рахуються окремими відповідями: позицій більше, R̂ теж більше (рев'ю 54) — тому SoftHint читає API-подання після дешевих порогів. Початок CacheCost без нього — початок відрізка (запасна межа ResponseStart), як і FrozenPrefix застосування з тим самим поданням: вердикт тоді консервативний, а не «вигідно» за межею, якої застосування не дасть (PL_AUD_CTX фаза 8). З тієї ж причини рядок `Cache` телеметрії ([SP_CTX_02_28](#SP_CTX_02_28)) читає API-подання для LookbackStart (`context_list`, звіт закриття етапу; збій читання — без нього, тоді годяться лише початки відрізків), а канал розміру SoftHint, якому рядок `Cache` не потрібен, його для телеметрії не читає. Оцінка R̂ — копернікова (попереду стільки ж запитів, скільки позаду), груба, тож вердикт має три значення із запасом VERDICT_MARGIN. Позиції — за рядками: блоки вкладень промпту, доставки й кілька блоків thinking одного рядка не видно, тож оцінка оптимістична на 1–3 позиції; глибина міряється зараз, а застосування буде в кінці ходу, коли хвіст ще виросте, — звідси `margin` (APPLY_MARGIN для каналу розміру, ∞ для каналу ходу). Межу й вердикт калібрує живий сценарій 05_03 «Кеш після застосування».
 
 Запис рахує те, що тримає запит, а не лише рядки: з відношенням за API-поданням ([SP_CTX_02_34](#SP_CTX_02_34), ~2 символи на токен у сесії d5614704) хвіст лише з символів рядків був би занижений утричі — у ньому немає нагадувань і контексту хуків, які хост вкладає в кожен промпт. Тому хвіст береться з API-подання від повідомлення відповіді найранішої правки; без подання — символи рядків хвоста з густиною вкладень усієї розмови (Whole на символ рядка), а не за відношенням.
 
@@ -311,6 +310,7 @@ Errors: відмов немає (чисті функції).
 
 | Date | Change |
 |------|--------|
+| 2026-12-11 | [SP_CTX_DEC_48](./context_editor.decisions-21.sp.md#SP_CTX_DEC_48): 02_37 — SoftHint не читає моделі, Propose без `ratios`; 02_38 — CostRatios(model) прибрано, BreakEven бере одну сталу CostRatios (40 / 100) для будь-якої моделі; приклад P22 (задача task_20261211_133153_cost-ratios-average) |
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_02_07](./context_helper.errands.sp.md#SP_HELP_02_07), [SP_HELP_02_13](./context_helper.sp.md#SP_HELP_02_13)): 02_28 — поле `errands` телеметрії (ErrandsLine з реєстру телеметрії, тож і в звіті закриття) і рядок `Errands:` після `Deferred` перед `Helper`; 02_37 — BigOutput: на позначеному виводі до будь-яких воріт SoftHint окреме читання звичайної `usage` для умов `size` (лише за відкритого доручення `size` чи невідомого реєстру), Size + символи виводу ÷ `charsPerToken` (4); доручення, що спрацювало, доходить з тим самим викликом |
 | 2026-11-17 | PL_HELP фаза 5 ([SP_HELP_02_11](./context_helper.batches.sp.md#SP_HELP_02_11), [SP_HELP_02_13](./context_helper.sp.md#SP_HELP_02_13)): 02_31 — JournalApply пише `idle: true` для застосування з команди IdleRun, поки її позначка діє (порт `idle` і DeferredHolds); 02_28 — рядок `Deferred:` на холодному годиннику — `the cache is cold: they apply in this idle.`, на теплому чи невідомому — з `a cold cache in idle, ` |
 | 2026-11-17 | PL_HELP фаза 4 ([SP_HELP_02_13](./context_helper.sp.md#SP_HELP_02_13)): 02_28 — `t.deferred` лише в `context_list` (DeferredView черги, DeferredRewrite — CacheCost відкладених правок окремо від найранішого їхнього рядка, без звільненого, оцінка зверху), рядок `Deferred` після `Cache clock` і перед `Helper` у теплому варіанті без простою; частини `the oldest …` і `applying …` — лише коли є що назвати |

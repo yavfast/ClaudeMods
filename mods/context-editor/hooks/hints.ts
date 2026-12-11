@@ -11,7 +11,7 @@
 // line ([SP_CTX_02_16]) or into the prompt's hidden context ([SP_CTX_02_08]).
 import type { SessionMessage } from 'claude-code'
 import { aliasesById, aliasLine, type AliasRegistry } from './aliases'
-import { APPLY_MARGIN, breakEven, CACHE_LOOKBACK, cacheCost, cacheShape, costRatios, requestsSoFar, summaryTokens, verdictOf, type CacheCost, type CostRatios, type Verdict } from './cache'
+import { APPLY_MARGIN, breakEven, CACHE_LOOKBACK, cacheCost, cacheShape, requestsSoFar, summaryTokens, verdictOf, type CacheCost, type Verdict } from './cache'
 import { indexRows, REPRODUCIBLE_TOOLS, touchedBy, type QueuedEdit } from './edits'
 import { isReplacementText, PLAIN_RATIO, resultsOf, rowChars, totalChars } from './rows'
 import type { Queue } from './queue'
@@ -78,8 +78,6 @@ export type HintIO = {
   // [SP_CTX_02_38] the Messages API form (the responses of the rows), read
   // only after the cheap gates; absent or failed: the rows alone
   api?: () => Promise<readonly unknown[]>
-  // [SP_CTX_02_38] the main loop's model, for CostRatios; absent: the default
-  model?: () => Promise<string | undefined>
   // on the registry chain, an Update port ([SP_CTX_01_07]): a new
   // calibration ([SP_CTX_02_34]); the hint never waits for it
   updateTags?: RegistryUpdate
@@ -163,7 +161,6 @@ export type ProposeContext = {
   channel: Proposal['channel']
   stage?: string
   task?: true
-  ratios?: CostRatios
   api?: readonly unknown[]
 }
 
@@ -186,19 +183,18 @@ export function propose(rows: readonly SessionMessage[], found: readonly Candida
     summary += s
   }
   const first = found.length ? Math.min(...found.map(c => c.row)) : rows.length
-  const ratios = ctx.ratios ?? costRatios(undefined)
   const whole = ctx.whole ?? ctx.conversation
   const request = ctx.request ?? whole
   // the responses and positions of the rows, once for every estimate below
   const shape = cacheShape(rows, ctx.api)
   const rHat = requestsSoFar(shape)
   const cost = cacheCost(shape, first, freed, whole, ctx.ratio, Infinity)
-  const rStar = breakEven({ rewrite: cost.rewrite, freed, summary, request }, ratios)
+  const rStar = breakEven({ rewrite: cost.rewrite, freed, summary, request })
   const verdict = verdictOf(rStar, rHat)
   let keep: Proposal['keep']
   if (ctx.channel === 'size') {
     const k = cacheCost(shape, first, freed, whole, ctx.ratio, APPLY_MARGIN)
-    const kStar = breakEven({ rewrite: k.rewrite, freed, summary, request }, ratios)
+    const kStar = breakEven({ rewrite: k.rewrite, freed, summary, request })
     const kVerdict = verdictOf(kStar, rHat)
     if (k.within && RANK[kVerdict] > RANK[verdict]) keep = { cost: k, rStar: kStar, verdict: kVerdict }
   }
@@ -332,12 +328,11 @@ async function batch(io: HintIO, reg: TagRegistry, aliases: AliasRegistry): Prom
   return { rows, found: candidates(rows, reg, queued, aliasesById(aliases)) }
 }
 
-// [SP_CTX_02_38] The API form and the cost ratios of the model, once the
-// batch is worth a look; a failed read leaves the rows alone, the default ratios.
-async function costContext(io: HintIO): Promise<{ api: readonly unknown[]; ratios: CostRatios }> {
+// [SP_CTX_02_38] The API form, once the batch is worth a look; a failed read
+// leaves the rows alone.
+async function costContext(io: HintIO): Promise<{ api: readonly unknown[] }> {
   const api = io.api ? await io.api().catch((): readonly unknown[] => []) : []
-  const model = io.model ? await io.model().catch(() => undefined) : undefined
-  return { api, ratios: costRatios(model) }
+  return { api }
 }
 
 // The conversation by the breakdown (the Messages row) and the whole the

@@ -7,8 +7,6 @@ import {
   CACHE_LOOKBACK,
   cacheCost,
   cacheShape,
-  costRatios,
-  DEFAULT_RATIOS,
   lookbackStart,
   requestsSoFar,
   summaryTokens,
@@ -134,12 +132,9 @@ test('Requests — відповіді: runs of assistant rows count as one reque
 
 // ---- [SP_CTX_02_38] BreakEven, Verdict, the summary
 
-test('BreakEven — формула: R* = (write − 1)·rewrite/freed + out·summary/freed + request/freed (P22 on Opus 5.5 ratios: c11–c13 ~12k at 84k, ~44k rewritten → ~150)', async () => {
-  const opus = costRatios('claude-opus-5-5')
-  expect(breakEven({ rewrite: 44_000, freed: 12_000, summary: 0, request: 84_000 }, opus)).toBe(150)
-  expect(breakEven({ rewrite: 0, freed: 10_000, summary: 1000, request: 50_000 }, opus)).toBe(15)
-  // Sonnet 5.5: half the write ratio
-  expect(breakEven({ rewrite: 44_000, freed: 12_000, summary: 0, request: 84_000 }, costRatios('sonnet'))).toBe((19 * 44_000 + 84_000) / 12_000)
+test('BreakEven — формула: R* = (write − 1)·rewrite/freed + out·summary/freed + request/freed with COST_RATIOS 40 / 100 (P22: c11–c13 ~12k at 84k, ~44k rewritten → ~150)', async () => {
+  expect(breakEven({ rewrite: 44_000, freed: 12_000, summary: 0, request: 84_000 })).toBe(150)
+  expect(breakEven({ rewrite: 0, freed: 10_000, summary: 1000, request: 50_000 })).toBe(15)
   expect(breakEven({ rewrite: 1, freed: 0, summary: 0, request: 1 })).toBe(Infinity)
 })
 
@@ -189,26 +184,7 @@ test('Telemetry — рядок Cache: the first row within the lookback and what
   expect(telemetryText(await telemetry([], undefined, async () => USAGE))).not.toContain('Cache:')
 })
 
-// ---- review 54: the model's prices, the margin of the end of the turn, parallel calls by the API
-
-test('CostRatios — ціни: by the model family from the published prices; an unknown model gets the highest ratios', async () => {
-  expect(costRatios('claude-opus-5-5')).toEqual({ write: 40, out: 100 })
-  expect(costRatios('claude-opus-5-5[1m]')).toEqual({ write: 40, out: 100 })
-  expect(costRatios('opus[1m]')).toEqual({ write: 40, out: 100 })
-  expect(costRatios('claude-sonnet-5-5')).toEqual({ write: 20, out: 50 })
-  expect(costRatios('claude-haiku-5-5')).toEqual({ write: 20, out: 50 })
-  expect(costRatios('claude-fable-5-1')).toEqual({ write: 80, out: 200 })
-  expect(costRatios('claude-mythos-5')).toEqual({ write: 20, out: 50 })
-  expect(costRatios(undefined)).toEqual(DEFAULT_RATIOS)
-  expect(costRatios('new-model')).toEqual({ write: 80, out: 200 })
-})
-
-test('CostRatios — лише Opus 5.5: the Opus 5.5 ratios go to Opus 5.5 ids and the bare alias opus / opus[1m]; another Opus gets the default ratios', async () => {
-  for (const id of ['claude-opus-5-5', 'claude-opus-5.5', 'claude-opus-5-5-20260901', 'us.anthropic.claude-opus-5-5-v1:0']) expect(costRatios(id)).toEqual({ write: 40, out: 100 })
-  for (const id of ['claude-opus-4-1', 'claude-opus-5', 'claude-opus-5-55', 'opus-4', 'my-opus']) expect(costRatios(id)).toEqual(DEFAULT_RATIOS)
-  // the bare alias follows the current Opus (5.5 today)
-  for (const id of ['opus', 'opus[1m]', 'Opus']) expect(costRatios(id)).toEqual({ write: 40, out: 100 })
-})
+// ---- review 54: the margin of the end of the turn, parallel calls by the API
 
 test('CacheCost — запас кінця ходу: positions now plus the margin decide; Infinity is deep in any case', async () => {
   const rows = sequential(15, 4000)

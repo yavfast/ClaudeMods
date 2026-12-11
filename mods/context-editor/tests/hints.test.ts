@@ -24,7 +24,6 @@ import {
   type HintMemo,
   type Proposal,
 } from '../hooks/hints'
-import { costRatios } from '../hooks/cache'
 import { EMPTY_QUEUE, type Queue } from '../hooks/queue'
 import type { Read } from '../hooks/store'
 import { MESSAGES_ROW, tokensText, type UsageInfo } from '../hooks/stages'
@@ -111,7 +110,6 @@ function harness(s: Setup, over: Partial<HintIO> = {}) {
       log.request++
       return { tokens: s.tokens, window }
     },
-    model: async () => 'claude-opus-5-5',
     usage: async (): Promise<UsageInfo> => {
       log.usage++
       return {
@@ -336,7 +334,7 @@ test('Candidates — черга, стиснуті, неактивні: queued, r
 
 test('Propose — пакет: each candidate frees its size less its summary (a pointer for a reproducible one); the cost counts from the earliest; R̂ the responses so far', async () => {
   const rows = [ask('task'), use('r', 'Read'), result('r', 'x'.repeat(40_000)), use('w'), result('w', 'x'.repeat(40_000)), say('done')]
-  const p = propose(rows, [{ alias: 'c1', row: 1, chars: 40_000, reproducible: true }, { alias: 'c2', row: 3, chars: 40_000, reproducible: false }], { ratio: 4, conversation: 21_000, request: 30_000, channel: 'size', ratios: { write: 40, out: 100 } })
+  const p = propose(rows, [{ alias: 'c1', row: 1, chars: 40_000, reproducible: true }, { alias: 'c2', row: 3, chars: 40_000, reproducible: false }], { ratio: 4, conversation: 21_000, request: 30_000, channel: 'size' })
   // 10k − 500 + 10k − 2500
   expect(p.freed).toBe(17_000)
   expect(p.cost.start).toBe(1)
@@ -626,7 +624,7 @@ test('MarkCall — окремий рядок (фаза 23): the alias line stays
   expect(line.includes(' id c')).toBe(false)
 })
 
-// ---- review 54: the batch left once, the lines of a call, the model's prices
+// ---- review 54: the batch left once, the lines of a call
 
 test('TurnSuggestion — повтор: the batch the agent left is not offered again until it grows by a batch of its own; an apply between starts over', async () => {
   const left = { tokens: 240_000, marks: 1, proposed: 37_500 }
@@ -648,18 +646,4 @@ test('CallLines — рядки виклику: the alias line, then the suggesti
   expect(callLines(true, undefined, 'S')).toEqual(['S'])
   // MarkCall без пропозицій: an unmarked call (a write included) gets no line even with a suggestion at hand
   expect(callLines(false, undefined, 'S')).toEqual([])
-})
-
-test('Propose — ціни моделі: the break-even follows the cost ratios of the model family; an unknown model gets the highest', async () => {
-  const s = setup(WORTH)
-  const rows = s.rows
-  const found = candidates(rows, s.reg, [], new Map(Object.entries({ a1: 'c1', a2: 'c2', a3: 'c3', a4: 'c4', a5: 'c5' })))
-  const at = (model: string | undefined) => propose(rows, found, { ratio: 4, conversation: 200_000, request: 240_000, channel: 'size', ratios: costRatios(model) }).rStar
-  expect(at('claude-sonnet-5-5') < at('claude-opus-5-5') && at('claude-opus-5-5') < at('claude-fable-5-1')).toBe(true)
-  expect(at('some-new-model')).toBe(at('claude-fable-5-1'))
-  // the binding: softHint asks the model; on Sonnet the default apply is worth it already, so the line does not name keep_cache
-  const sonnet = harness(s, { model: async () => 'claude-sonnet-5-5' })
-  const line = (await softHint(sonnet.io, newHintMemo())).line!
-  expect(line).toContain('rewrites the prompt cache of all the request\'s messages once (~163k); pays back after ~105 requests, this conversation has made ~155 → worth it now.')
-  expect(line).not.toContain('keep_cache')
 })
