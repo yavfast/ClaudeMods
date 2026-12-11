@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-17
-> **Updated:** 2026-11-14
+> **Updated:** 2026-12-11
 > **Umbrella:** [SP_CTX](./context_editor.sp.md); частина [курування історії](./context_editor.curation.sp.md)
 > **Concept:** [C_CTX_06](./context_editor.curation.concept.md#C_CTX_06)
 >
@@ -191,15 +191,15 @@ Processing logic (pseudocode):
             calls = the removed own calls of the stretch, in order
             trace = Row { role: assistant, text: TraceText(calls), toolUses: [] }   # без handle
             put trace in place of the row of the first call of calls when DropOwnCalls removes that row, else right before that row   # не між викликом і його результатом
-    TraceText(calls) = TRACE_OPENER + "; you had called " + items joined ", " + "."   # ≤ MAX_TRACE, обрізання OneLine
-        items by tool, in order of first call:
-            context_list → "context_list" + (n > 1 ? " " + n + " times" : "")
-            context_edit → "context_edit with <k> edit(s)"          # k — сума len(input.edits) його викликів
-            context_tag → "context_tag to " + parts joined ", ", one per distinct part in order of its first request: "open stage \"<name>\"" ("open a stage" without a string name), "close the stage", "add <m> <kind> tag(s)" (додані теги за видом), "remove <m> tag(s)"; no part → "context_tag"
-            context_note → "context_note (<a> added, <r> removed)"
-            context_handoff → "context_handoff"
+    TraceText(calls) = TRACE_OPENER + "; you had called " + items joined ", " + "."   # ≤ MAX_TRACE − 1: цілі пункти, решта — ", …" (місце під нього лишено); один задовгий пункт обрізає OneLine
+        items by tool, in order of first call; <full> — назва виклику, як її дає хост: OWN_TOOLS + коротка (`mcp__context-editor__context_list`)
+            context_list → <full> + (n > 1 ? " " + n + " times" : "")
+            context_edit → <full> + " with <k> edit(s)"          # k — сума len(input.edits) його викликів
+            context_tag → <full> + " to " + parts joined ", ", one per distinct part in order of its first request: "open stage \"<name>\"" ("open a stage" without a string name), "close the stage", "add <m> <kind> tag(s)" (додані теги за видом), "remove <m> tag(s)"; no part → <full>
+            context_note → <full> + " (<a> added, <r> removed)"
+            context_handoff → <full>
 
-Однакові рядки сліду одного відрізка (пари, що лишились після одного застосування й пішли з наступним) RepeatsIn ([SP_CTX_02_46](./context_editor.resume.sp.md#SP_CTX_02_46)) повтором не вважає. Лічильники кожного інструмента сумуються по всіх його викликах відрізка; вхід не тієї форми дає ім'я інструмента без подробиць (`context_edit with 0 edit(s)`). Опис іде за входом виклику, а не за результатом: виклик, який мод відхилив, теж названо, тож рядок каже «called», а не «queued». Пари замороженого префікса й пари біля медіа лишаються в розмові, і сліду для них немає; відрізок, де лишились усі власні пари, сліду не отримує. MergeCallRows ([SP_CTX_02_04](./context_editor.apply.sp.md#SP_CTX_02_04)) може влити рядок сліду в текст попереднього перезібраного рядка викликів — прийнято. Звіт застосування й далі каже OwnCallsText. BuildSeed робить так само.
+Однакові рядки сліду одного відрізка (пари, що лишились після одного застосування й пішли з наступним) RepeatsIn ([SP_CTX_02_46](./context_editor.resume.sp.md#SP_CTX_02_46)) повтором не вважає. Лічильники кожного інструмента сумуються по всіх його викликах відрізка; вхід не тієї форми дає ім'я інструмента без подробиць (`mcp__context-editor__context_edit with 0 edit(s)`). Опис іде за входом виклику, а не за результатом: виклик, який мод відхилив, теж названо, тож рядок каже «called», а не «queued». Пари замороженого префікса й пари біля медіа лишаються в розмові, і сліду для них немає; відрізок, де лишились усі власні пари, сліду не отримує. MergeCallRows ([SP_CTX_02_04](./context_editor.apply.sp.md#SP_CTX_02_04)) може влити рядок сліду в текст попереднього перезібраного рядка викликів — прийнято. Звіт застосування й далі каже OwnCallsText. BuildSeed робить так само. Інструменти слід називає повними назвами, і межа MAX_TRACE бере пункти цілими, щоб обрізання не розрізало назву (з 2026-12-11; до того — голими, `you had called context_list`): після застосування слід — єдиний приклад виклику, що лишається агентові, а голу назву агент копіював у наступний виклик, і хост відповідав `No such tool available: context_tag` (18 сесій, хост 2.1.325–2.1.341: перший хід сесії й перший виклик після застосування, коли в розмові немає прикладу виклику).
 
 Пари розгортання (PL_FOLD, фаза 2; [SP_FOLD_02_09](./context_folds.sp.md#SP_FOLD_02_09)). Прибрану пару розгортання слід називає як `context_recall`. DependencyCheck пари розгортання не враховує: рівень лежить в архіві своєї згортки, тож пара не є ні оригіналом, ні ще одним джерелом фрагмента; правка самої пари залежностей не має.
 
@@ -291,3 +291,4 @@ Purpose: правила й тексти, якими агент дізнаєть�
 | 2026-10-17 | structural-event: розділи 01_27, 01_28, 01_30, 02_58, 02_59, 02_62, 02_63, 02_64, 02_65, 02_66, 02_68, 02_69 перенесено дослівно з [context_editor.curation.sp.md](./context_editor.curation.sp.md) (аудит dev-flow, Docs Scaling `hard_split`: 14 640 слів); якорі незмінні |
 | 2026-10-21 | Фаза 47 ([SP_CTX_DEC_45](./context_editor.decisions-21.sp.md#SP_CTX_DEC_45)): база відносних шляхів SourceOf (01_28) і готових замін BlockReport (02_66) — корінь проєкту `$.session.root()`, не робочий каталог |
 | 2026-11-14 | PL_FOLD, фаза 3 ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)): 02_58 — згортання бере рядки людини й відповіді AskUserQuestion в архів, `summarize` пари AskUserQuestion дозволено; відхиляється лише згортання над доставленим посеред ходу, `drop` пари AskUserQuestion і `drop` результату з доставкою; нові тексти відмов і PERSON_WORDS_NOW; ScreenPerson отримує піни; 02_69 — тексти SKILL.md, INTRO_TEXT, STAGE_ADVICE, EDIT_DESCRIPTION, COMPACT_REPLY |
+| 2026-12-11 | Виправлення: 02_64 — TraceText називає інструменти повними назвами (`you had called mcp__context-editor__context_list …`), пункти понад MAX_TRACE — `, …` цілими (рецензія); агент копіював голу назву з текстів мода у виклик, хост відповідав `No such tool available: context_tag` (18 сесій, хост 2.1.325–2.1.341: перший хід сесії й перший виклик після застосування, коли в розмові немає прикладу виклику) |

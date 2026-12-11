@@ -172,7 +172,7 @@ test('media that cannot be written blocks the edit and keeps the media row', asy
   expect(media).toBe(rows[4])
   expect(kept.messages.filter(r => isReplacementText(r.text) || (r.toolResults ?? []).some(t => isReplacementText(t.text))).map(r => r.text)).toEqual([
     // [SP_CTX_02_64] the trace row of the removed context_list pair
-    'Later, your context_* calls here were removed when your edits applied; you had called context_list.',
+    'Later, your context_* calls here were removed when your edits applied; you had called mcp__context-editor__context_list.',
     'Later, your context_edit rewrite call replaced the text of this row with your own rewrite (original: /s/1000.json, open with Read): short',
   ])
   expect(mixed.written.queue!.report).toContain('applied 1 edit(s): rewrite #5')
@@ -654,7 +654,7 @@ test('HandleCompaction — NowIndex після DropOwnCalls: the report names th
   const out = await handleCompaction(io, rows)
   if (!('messages' in out)) throw new Error(out.skip)
   // two own pairs of one stretch went, one trace row came: the rewritten row is #4, the summarized result #3
-  expect(out.messages[1]!.text).toBe('Later, your context_* calls here were removed when your edits applied; you had called context_list, context_note (0 added, 0 removed).')
+  expect(out.messages[1]!.text).toBe('Later, your context_* calls here were removed when your edits applied; you had called mcp__context-editor__context_list, mcp__context-editor__context_note (0 added, 0 removed).')
   expect(out.messages[4]!.text).toContain(REWRITTEN)
   expect(out.messages[3]!.toolResults![0]!.text).toContain(SUMMARIZED_OF)
   expect(written.queue!.report).toContain('applied 2 edit(s): rewrite #7 (now #4); summarize a (now #3).')
@@ -760,7 +760,7 @@ test('HandleCompaction — P13 and the journal: the own call removed is counted 
   const { io, written } = harness(queued([{ op: 'summarize', tool_use_id: 'a', summary: 'a screenshot of X' }]), { journal: e => void entries.push(e) })
   const out = await handleCompaction(io, conversation())
   if (!('messages' in out)) throw new Error(out.skip)
-  expect(written.queue!.report).toContain('Your context_* calls (1), including the ones that queued these replacements, were removed from the conversation; tags and notes stay — see context_list.')
+  expect(written.queue!.report).toContain('Your mcp__context-editor__context_* calls (1), including the ones that queued these replacements, were removed from the conversation; tags and notes stay — see mcp__context-editor__context_list.')
   expect(entries).toEqual([{ kind: 'apply', at: 1000, edits: 1, archive: '/s/1000.json', compressed: [] }])
   // a batch whose edits all fail: no journal entry, no sentence
   const failed: unknown[] = []
@@ -961,7 +961,7 @@ test('HandleCompaction — заморожений префікс (keep_cache): t
   expect(out.messages[10]!.handle).toBeUndefined()
   expect(out.messages.length).toBe(11)
   // the own call before the first change stays: nothing is said about removed calls
-  expect(written.queue!.report).not.toContain('Your context_* calls')
+  expect(written.queue!.report).not.toContain('Your mcp__context-editor__context_* calls')
   expect(written.queue!.report).toContain('Messages delivered during your tool calls: 1 now stand as rows.')
   expect(pruned).toEqual([['d2']])
 })
@@ -975,7 +975,7 @@ test('HandleCompaction — префікс без API-повідомлень: wit
   expect(out.messages.some(r => r.handle === 't1' || r.handle === 't2')).toBe(false)
   expect(out.messages.some(r => r.toolUses.some(u => u.tool.startsWith('mcp__context-editor__')))).toBe(false)
   expect(out.messages.some(r => r.text === REPORTED)).toBe(true)
-  expect(written.queue!.report).toContain('Your context_* calls (1), including the ones that queued these replacements, were removed')
+  expect(written.queue!.report).toContain('Your mcp__context-editor__context_* calls (1), including the ones that queued these replacements, were removed')
 })
 
 test('HandleCompaction — без keep_cache (типово): the API form at hand, yet the stretch is rebuilt as before phase 23: thinking gone, own pair removed, result rows rebuilt (DEC_02), the delivery behind a a row', async () => {
@@ -991,7 +991,7 @@ test('HandleCompaction — без keep_cache (типово): the API form at han
   expect(out.messages[ra]!.handle).toBeUndefined()
   expect(out.messages[ra + 1]!.text).toBe(REPORTED)
   expect(out.messages.some(r => r.toolUses.some(u => u.tool.startsWith('mcp__context-editor__')))).toBe(false)
-  expect(written.queue!.report).toContain('Your context_* calls (1), including the ones that queued these replacements, were removed')
+  expect(written.queue!.report).toContain('Your mcp__context-editor__context_* calls (1), including the ones that queued these replacements, were removed')
   // the queue after the batch: keepCache back to false
   expect(written.queue!.keepCache).toBe(false)
 })

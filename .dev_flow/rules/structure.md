@@ -174,3 +174,27 @@ summary: `plan rev ${rev}: ${counted(stages.length, 'stage')} (${kept} kept from
 ```
 
 **Provenance:** task `task_20261203_160950_new-task-stages` (fix), [SP_SESS_DEC_33](../../docs/session_view.core.sp.md#SP_SESS_DEC_33).
+
+## STRUCT-08 — Name a mod's own tools by their full host names in a text the agent reads where no call of them stands before it (should)  {#STRUCT-08}
+
+**Applies to:** `mods/*/hooks/**` — texts a mod puts before the agent at a point where the conversation holds no call of the mod's tools: the hidden context of the session's first prompt, an intro after a compaction, the row or report standing where an apply removed the agent's own calls.
+
+At such a point name the tool as the host lists it, `mcp__<plugin>__<name>` (from the module's prefix constant, e.g. `OWN_TOOLS`), at least in every call example and in one sentence that gives the prefix rule; elsewhere a short name may stay. The host registers a plugin's tool only under the full name, and the model copies the name from the text it read last.
+
+### Why
+context-editor's guide, INTRO_TEXT, trace row and apply report named `context_tag`, `context_list` bare: in 18 sessions (host 2.1.325–2.1.341, 2026-11-14…12-11) the agent's first call after the session's start or after an apply went to `context_tag` and failed with `No such tool available`, though the tool was in every request's list ([SP_CTX_02_27](../../docs/context_editor.stages.sp.md#SP_CTX_02_27), [SP_CTX_02_64](../../docs/context_editor.curation.edits.sp.md#SP_CTX_02_64)). The visual mod's texts name `session_view tool (mcp__visual__session_view)` and had no such failure.
+
+### Examples
+
+**Correct:**
+```ts
+// mods/context-editor/hooks/stages.ts
+export const TOOL_NAMES = `Call the mod's tools by their full names, as your tool list gives them: ${OWN_TOOLS}context_tag, not context_tag; …`
+```
+
+**Incorrect:**
+```ts
+'At the start of a logical stage call context_tag with {"tags":[{"op":"open","stage":"<name>"}]}'
+```
+
+**Provenance:** task `task_20261211_130524_bare-tool-names` (fix), [SP_CTX_02_27](../../docs/context_editor.stages.sp.md#SP_CTX_02_27).

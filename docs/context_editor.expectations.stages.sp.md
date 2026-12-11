@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-10-17
+> **Updated:** 2026-12-11
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (етапи, телеметрія, нотатки, доставки, нагадування, кеш). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -45,11 +45,13 @@
 | BlockReport | обхід | `passed`, закриття етапу | кінець — PASSED_ADVICE, без STAGE_ADVICE |
 | CompactRoute | обхід | `passed`; голий `/compact`; `/compact host`; `/compact <текст>` | `brief`; `host`; `pass` |
 | SessionIntro | GuideText | SKILL.md з frontmatter `---…---` | GUIDE_FRAME + текст після другого `---` без пробілів по краях; файл без frontmatter — увесь текст; порожній або з незакритим frontmatter — нічого |
-| SessionIntro | нова сесія | `/clear`, потім промпт людини | сховище нової сесії, реєстру немає — INTRO_TEXT знову [тест: «SessionIntro — перший промпт»] |
+| SessionIntro | нова сесія | `/clear`, потім промпт людини | сховище нової сесії, реєстру немає — вступ знову (посібник; без нього — INTRO_WITH_NAMES) [тест: «SessionIntro — перший промпт»] |
 | SessionIntro | промпт відхилено | нижчий обробник повертає `drop` | `introduced` лишається `false` |
 | SessionIntro | реєстр нечитабельний | TagRegistry `unreadable` | INTRO_TEXT не додається |
 | SessionIntro | перезавантаження модуля | `introduced = true`, модуль перезавантажено | INTRO_TEXT не повторюється [тест: «SessionIntro — перший промпт»] |
-| SessionIntro | INTRO_TEXT | константа | ≤ 1000 символів (998, з фази 40; до неї 994); містить OPTIMIZE_MARK дослівно, `"op":"open"`, `"op":"close"`, `"count":0`, речення про власні виклики `context_*` `When edits apply, your own context_* calls are removed from the conversation; …` (P13, з фази 15), речення про рядок `[context-editor: suggestion] … it only informs: decide by the logical state of the work.` (фаза 23) без «Nothing reminds you by size» і `context-editor:` + SKILL |
+| SessionIntro | INTRO_TEXT | константа | ≤ 1000 символів (993, з 2026-12-11; до того 997, з фази 40 — 998, до неї 994); містить OPTIMIZE_MARK дослівно, `"op":"open"`, `"op":"close"`, `"count":0`, приклад виклику повною назвою `call mcp__context-editor__context_tag with {"tags":` (2026-12-11), речення про власні виклики `context_*` `When edits apply, your own context_* calls leave the conversation; …` (P13, з фази 15; до 2026-12-11 — «are removed from the conversation»), речення про рядок `[context-editor: suggestion] … it only informs: decide by the logical state of the work.` (фаза 23) без «Nothing reminds you by size» і `context-editor:` + SKILL |
+| SessionIntro | GUIDE_FRAME і TOOL_NAMES | константи | GUIDE_FRAME містить TOOL_NAMES і закінчується порожнім рядком; TOOL_NAMES називає `mcp__context-editor__context_tag, not context_tag` і кожен інструмент TOOLS (2026-12-11) [тест: «SessionIntro — GuideText»] |
+| SessionIntro | вступ без посібника | GUIDE_UNREAD або `reintroduce` | доставлено INTRO_WITH_NAMES = INTRO_TEXT + " " + TOOL_NAMES (2026-12-11, рецензія) [тест: «SessionIntro — introFor and withIntroduced with reintroduce»; «SessionIntro — перший промпт»] |
 | SKILL.md | файл навички | `mods/context-editor/skills/<SKILL>/SKILL.md` | `name` = SKILL; `description` ≤ 250 символів і називає відкривач `Later, your context_edit` і рядки `[context-editor]`; є всі розділи таблиці [SP_CTX_02_27](./context_editor.stages.sp.md#SP_CTX_02_27), зокрема «Compressed rows and mod texts» з початками текстів замін, як у коді (фаза 28; до неї — «Rows marked [context-editor]», фаза 26); ≤ 9000 символів; `claude plugin validate` проходить [not covered by a unit test: `claude plugin test` runs without a file system; `sh mods/context-editor/tests/skill-limits.sh` checks description ≤ 250 and file ≤ 9000 chars (phase 28: 236 / 8988), `claude plugin validate` the frontmatter, the sections by hand (02_27)] |
 | DetectOptimize | мітка не ставить замін ([SP_CTX_DEC_37](./context_editor.decisions-21.sp.md#SP_CTX_DEC_37)) | мітка; у реєстрі `disposable` на парі `a`; агент поставив summarize `b` | у черзі лише `b`; `waiting = marked`; Flush застосовує `b` і продовжує сесію (промпт продовження з WaitingAdvice) [тест: «DetectOptimize — мітка з відкритим етапом»; «AfterTurn — Flush sees the queue as the steps before it left it»] |
 | DetectOptimize | друга мітка зливає блоки | `waiting = advised`, `lastClosed` — етап «A» (#3..#10); наступний хід без етапу, мітка, рядки до #20 / при відкритому етапі «B» | `lastClosed = { name «A», after як у «A», end #20 }` / `{ name відсутня, after як у «A», end #20 }`, `stage` знято; `waiting = marked` |
@@ -171,6 +173,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-11 | Виправлення голих назв інструментів: рядки SessionIntro — INTRO_TEXT 993 символи з прикладом виклику повною назвою, GUIDE_FRAME і TOOL_NAMES ([SP_CTX_02_27](./context_editor.stages.sp.md#SP_CTX_02_27)) |
 | 2026-10-15 | Рядки §05_01 перенесено дослівно з [context_editor.expectations.sp.md](./context_editor.expectations.sp.md): поділ таблиці за модулями (structural-event) |
 | 2026-10-17 | Аудит коду (SPEC-21, TST-6): тексти підказки — `the prompt cache of all the request's messages` ([SP_CTX_02_37](./context_editor.telemetry.sp.md#SP_CTX_02_37)); назва тесту «AfterTurn — Flush sees the queue as the steps before it left it» |
 | 2026-10-17 | Аудит коду (TST-5): рядки SessionIntro — GUIDE_UNREAD і «компактизація до вступу» — `[тест: «…»]` на наявні тести за правилом [SP_CTX_05_01](./context_editor.expectations.sp.md#SP_CTX_05_01) |

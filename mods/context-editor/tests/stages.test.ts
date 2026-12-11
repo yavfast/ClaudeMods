@@ -26,6 +26,8 @@ import {
   detectOptimize,
   distinctive,
   GUIDE_FRAME,
+  TOOL_NAMES,
+  INTRO_WITH_NAMES,
   guideText,
   INTRO_TEXT,
   TRAILER_ECHO,
@@ -66,6 +68,7 @@ import { contextTag, EMPTY_REGISTRY, parseRegistry, rebindTags, tagLabels, type 
 import { MAX_NOTES } from '../hooks/notes'
 import { apiOf, prompt, reg, reply, result, use as callRow, missingRead, okRead, unreadableRead } from './row-fixtures'
 import { parseTrailers } from '../hooks/trailers'
+import { TOOLS } from '../hooks/tools'
 
 const think = (): SessionMessage => ({ role: 'assistant', text: '', toolUses: [] })
 // every call here reads its own file: the block reports count reproducible pairs by path
@@ -976,13 +979,21 @@ test('SessionIntro — GuideText: GUIDE_FRAME and the body after the frontmatter
   expect(guideText('')).toBeUndefined()
   expect(guideText('---\nname: a\nbody')).toBeUndefined()
   expect(GUIDE_FRAME.startsWith('context-editor: the guide of skill context-editor:context-stages')).toBe(true)
+  // [SP_CTX_02_27] the frame names the tools in full before the guide's short names
+  expect(GUIDE_FRAME).toContain(TOOL_NAMES)
+  expect(TOOL_NAMES).toContain('mcp__context-editor__context_tag, not context_tag')
+  // every tool the mod registers is named
+  for (const t of TOOLS) expect(TOOL_NAMES).toContain(t.name)
+  expect(GUIDE_FRAME.endsWith('\n\n')).toBe(true)
 })
 
 test('SessionIntro — introFor and withIntroduced with reintroduce', async () => {
   expect(introFor(okRead({ ...EMPTY_REGISTRY }), 'G')).toBe('G')
-  expect(introFor(okRead({ ...EMPTY_REGISTRY }))).toBe(INTRO_TEXT)
+  expect(introFor(okRead({ ...EMPTY_REGISTRY }))).toBe(INTRO_WITH_NAMES)
   expect(introFor(okRead({ ...EMPTY_REGISTRY, introduced: true }), 'G')).toBeUndefined()
-  expect(introFor(okRead({ ...EMPTY_REGISTRY, introduced: true, reintroduce: true }), 'G')).toBe(INTRO_TEXT)
+  expect(introFor(okRead({ ...EMPTY_REGISTRY, introduced: true, reintroduce: true }), 'G')).toBe(INTRO_WITH_NAMES)
+  // [SP_CTX_02_27] the intro as delivered: INTRO_TEXT, then the tools' full names
+  expect(INTRO_WITH_NAMES).toBe(`${INTRO_TEXT} ${TOOL_NAMES}`)
   // компактизація до вступу: introduced = false wins, the guide comes
   expect(introFor(okRead({ ...EMPTY_REGISTRY, reintroduce: true }), 'G')).toBe('G')
   expect(withIntroduced(okRead({ ...EMPTY_REGISTRY, introduced: true, reintroduce: true }))).toEqual({ ...EMPTY_REGISTRY, introduced: true })
@@ -991,7 +1002,7 @@ test('SessionIntro — introFor and withIntroduced with reintroduce', async () =
 
 test('SessionIntro — INTRO_TEXT: at most 1000 chars; holds the mark, open, close, count 0 and the skill', async () => {
   expect(INTRO_TEXT.length <= 1000).toBe(true)
-  expect(INTRO_TEXT.length).toBe(997)
+  expect(INTRO_TEXT.length).toBe(993)
   expect(INTRO_TEXT).toContain('Trailers end an answer, each on its own line:')
   // [SP_FOLD_02_06] the three trailers
   expect(INTRO_TEXT).toContain('[context-editor: close] (no wait), [context-editor: note <text>]')
@@ -1000,15 +1011,17 @@ test('SessionIntro — INTRO_TEXT: at most 1000 chars; holds the mark, open, clo
   // [SP_CTX_02_69] the curation rules
   expect(INTRO_TEXT).toContain('curation rules: context_list with "rules":true')
   // [SP_CTX_02_37] the suggestion line in a few words: it only informs (phase 23)
-  expect(INTRO_TEXT).toContain('A [context-editor: suggestion] line may propose compressing earlier outputs, with gain, cache cost and a verdict; it only informs: decide by the logical state of the work.')
+  expect(INTRO_TEXT).toContain('A [context-editor: suggestion] line may propose compressing outputs, with gain, cache cost and a verdict; it only informs: decide by the logical state of the work.')
   expect(INTRO_TEXT.includes('Nothing reminds you by size')).toBe(false)
   // [SP_CTX_01_12] P13: the sentence about the agent's own calls (keep_cache, which keeps some, is told by its field)
-  expect(INTRO_TEXT).toContain('When edits apply, your own context_* calls are removed from the conversation; tags and notes stay.')
+  expect(INTRO_TEXT).toContain('When edits apply, your own context_* calls leave the conversation; tags and notes stay.')
   expect(INTRO_TEXT).toContain(OPTIMIZE_MARK)
   expect(INTRO_TEXT).toContain('"op":"open"')
   expect(INTRO_TEXT).toContain('"op":"close"')
   expect(INTRO_TEXT).toContain('"count":0')
   expect(INTRO_TEXT).toContain(`context-editor:${SKILL}`)
+  // [SP_CTX_02_27] the call example names the tool in full
+  expect(INTRO_TEXT).toContain('call mcp__context-editor__context_tag with {"tags":')
 })
 
 // ---- [SP_CTX_02_30] DetectOptimize

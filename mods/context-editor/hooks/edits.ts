@@ -982,11 +982,11 @@ export function dependencyNote(label: string, op: Edit['op'], hits: { rows: read
 // from their inputs (a refused call is named too: "called", not "queued"),
 // one item per tool in order of its first call; at most MAX_TRACE chars.
 export function traceText(calls: readonly ToolUseSummary[]): string {
-  const items = new Map<string, { n: number; edits: number; tag: Map<string, number>; added: number; removed: number }>()
+  const items = new Map<string, { tool: string; n: number; edits: number; tag: Map<string, number>; added: number; removed: number }>()
   for (const u of calls) {
     const tool = u.tool.startsWith(OWN_TOOLS) ? u.tool.slice(OWN_TOOLS.length) : u.tool
-    const item = items.get(tool) ?? { n: 0, edits: 0, tag: new Map(), added: 0, removed: 0 }
-    items.set(tool, item)
+    const item = items.get(u.tool) ?? { tool, n: 0, edits: 0, tag: new Map(), added: 0, removed: 0 }
+    items.set(u.tool, item)
     item.n++
     const input = (u.input ?? {}) as Record<string, unknown>
     const list = (key: string) => (Array.isArray(input[key]) ? (input[key] as unknown[]) : []).map(x => (typeof x === 'object' && x !== null ? (x as Record<string, unknown>) : {}))
@@ -1010,25 +1010,40 @@ export function traceText(calls: readonly ToolUseSummary[]): string {
       else if (n.op === 'remove') item.removed++
     }
   }
-  const words = [...items].map(([tool, item]) => {
-    switch (tool) {
+  // [SP_CTX_02_64] each tool by its full name: the trace stands where the
+  // calls were, the only example of a call the agent has after the apply
+  const words = [...items].map(([name, item]) => {
+    switch (item.tool) {
       case 'context_list':
-        return item.n > 1 ? `${tool} ${item.n} times` : tool
+        return item.n > 1 ? `${name} ${item.n} times` : name
       case 'context_edit':
-        return `${tool} with ${item.edits} edit(s)`
+        return `${name} with ${item.edits} edit(s)`
       case 'context_tag': {
         const parts = [...item.tag].map(([part, m]) =>
           part.startsWith('add:') ? `add ${m} ${part.slice(4)} tag(s)` : part === 'remove' ? `remove ${m} tag(s)` : part,
         )
-        return parts.length ? `${tool} to ${parts.join(', ')}` : tool
+        return parts.length ? `${name} to ${parts.join(', ')}` : name
       }
       case 'context_note':
-        return `${tool} (${item.added} added, ${item.removed} removed)`
+        return `${name} (${item.added} added, ${item.removed} removed)`
       default:
-        return tool
+        return name
     }
   })
-  return oneLine(`${TRACE_OPENER}; you had called ${words.join(', ')}.`, MAX_TRACE - 1)
+  // [SP_CTX_02_64] whole items within MAX_TRACE, "…" for the rest: a cut
+  // never splits a tool's name; one item too long alone is cut by OneLine
+  const head = `${TRACE_OPENER}; you had called `
+  let body = ''
+  for (const [k, word] of words.entries()) {
+    const next = body ? `${body}, ${word}` : word
+    const end = k < words.length - 1 ? ', ….' : '.'
+    if (body && (head + next + end).length > MAX_TRACE - 1) {
+      body += ', …'
+      break
+    }
+    body = next
+  }
+  return oneLine(`${head}${body}.`, MAX_TRACE - 1)
 }
 
 // Every tool_use in rows[from..to] must have its result there too, and back.
@@ -2812,14 +2827,15 @@ export function formatReport(r: ApplyReport, archive: string, kind: ReportKind, 
 }
 
 // [SP_CTX_01_05] [SP_CTX_DEC_17] (A″) The report's sentence on the agent's
-// own context_* calls DropOwnCalls removed. It counts every own pair
+// own context_* calls DropOwnCalls removed, each tool named in full, as the
+// trace names them [SP_CTX_02_64]. It counts every own pair
 // (context_list, context_note, context_tag, context_edit); when an edit
 // applied, the calls that queued the replacements are among them (a
 // context_edit, or the context_tag of a disposable tag).
 export function ownCallsText(n: number, replaced: boolean): string {
   return replaced
-    ? `Your context_* calls (${n}), including the ones that queued these replacements, were removed from the conversation; tags and notes stay — see context_list.`
-    : `Your context_* calls (${n}) were removed from the conversation; tags and notes stay — see context_list.`
+    ? `Your ${OWN_TOOLS}context_* calls (${n}), including the ones that queued these replacements, were removed from the conversation; tags and notes stay — see ${OWN_TOOLS}context_list.`
+    : `Your ${OWN_TOOLS}context_* calls (${n}) were removed from the conversation; tags and notes stay — see ${OWN_TOOLS}context_list.`
 }
 
 // [SP_CTX_02_43] ApplyLine: the person's line after an apply ($.ui.log; the

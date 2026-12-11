@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-11-14
+> **Updated:** 2026-12-11
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (перегляд, правки, застосування, Flush, звіт). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -167,7 +167,7 @@
 | context_list | `review` без причини | тег `review` без `reason`, записаний до фази 15 / агентський `review`, поставлений з фази 15 | `[review]` / `[review: agent]` [тест: «context_list — позначки:»] |
 | ScreenPinned | `pin` і `state` | пакет: summarize пари з `pin`, collapse з рядком `state`, rewrite рядка `state`; реєстр нечитабельний | summarize — `refused` (`target is pinned`); collapse і rewrite лишаються, разом із ними повертаються піни й слот для обходу ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)) / кожна правка `tag registry unreadable`; той самий результат у HandleCompaction і BuildSeed [тест: «ScreenPinned — `pin` і `state`»] |
 | DropOwnCalls | лічильник | прибрано пари `context_note` і `context_list`; пара `context_tag` лишилась біля медіа | `removed = 2` |
-| FormatReport | власні виклики (P13) | компактизація з непорожнім `applied`, `ownCallsRemoved = 2` / `ownCallsRemoved = 0` / компактизація без застосованих правок / засів без правок, `ownCallsRemoved = 1` | звіт закінчується ` Your context_* calls (2), including the ones that queued these replacements, were removed from the conversation; tags and notes stay — see context_list.` / речення немає / речення немає (розмова не змінилась) / `context-editor: Your context_* calls (1) were removed from the conversation; …` (без замін — без «including the ones that queued these replacements»); засів із застосованою правкою — з ним (фаза 28, OwnCallsText) [тест: «FormatReport — власні виклики (P13)»] |
+| FormatReport | власні виклики (P13) | компактизація з непорожнім `applied`, `ownCallsRemoved = 2` / `ownCallsRemoved = 0` / компактизація без застосованих правок / засів без правок, `ownCallsRemoved = 1` | звіт закінчується ` Your mcp__context-editor__context_* calls (2), including the ones that queued these replacements, were removed from the conversation; tags and notes stay — see mcp__context-editor__context_list.` / речення немає / речення немає (розмова не змінилась) / `context-editor: Your mcp__context-editor__context_* calls (1) were removed from the conversation; …` (без замін — без «including the ones that queued these replacements»); засів із застосованою правкою — з ним (фаза 28, OwnCallsText) [тест: «FormatReport — власні виклики (P13)»] |
 | FormatReport | NowIndex (фаза 18) | `applied` [`rewrite #23`, `summarize a`, `drop b`, `collapse #3..#6`]; `produced` [`rewrite #23` → 18, `summarize a` → 9, `collapse #3..#6` → 4] | `applied 4 edit(s): rewrite #23 (now #18); summarize a (now #9); drop b; collapse #3..#6 (now #4).`; `report.applied` після форматування — без суфіксів |
 | FormatReport | NowIndex без запису | застосовано `rewrite #5`, а його рядка в кінцевому списку немає (запису в `produced` немає) / індекс не змінився (`describe #0` → 0) | `rewrite #5` без суфікса / `describe #0 (now #0)` |
 | HandleCompaction | NowIndex після DropOwnCalls | у пакеті `rewrite #23`; до рядка 23 — 5 рядків власних викликів мода | звіт черги містить `rewrite #23 (now #18)`; рядок #18 повернених рядків — `[context-editor] you rewrote this row …`; RebindTags звіряє правки з пакетом за `applied` без суфіксів (стан етапів і нотаток — як до фази 18) |
@@ -241,6 +241,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-11 | Виправлення голих назв інструментів: рядок FormatReport (P13) — `Your mcp__context-editor__context_* calls …` ([SP_CTX_01_05](./context_editor.structures.sp.md#SP_CTX_01_05)) |
 | 2026-11-14 | PL_FOLD, фаза 3 ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)): рядки «context_edit — повідомлення людини», «ScreenPinned — `pin` і `state`», «HandleCompaction — слот стану при застосуванні», «PersonWords — доставка від людини» — згортання бере слова людини в архів і обходить пін та слот; нові тексти відмов |
 | 2026-10-17 | Аудит коду (SPEC-21, TST-6): `context_edit` над повідомленнями людини — відмова PERSON_WORDS ([SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)), а не попередження; назва тесту «DeliverReport — ADVICE_FAILED / нічого не чекає» |
 | 2026-10-16 | Фаза 41: рядок «хто написав заміну» — відкривач `summarize` з джерелом |

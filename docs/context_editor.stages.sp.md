@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-11
-> **Updated:** 2026-11-17
+> **Updated:** 2026-12-11
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 > **Used by:** [курування історії](./context_editor.curation.sp.md) — спирається на [SP_CTX_02_27](#SP_CTX_02_27), [SP_CTX_02_29](#SP_CTX_02_29)
 >
@@ -42,8 +42,9 @@ Processing logic (pseudocode):
     # частина хука prompt.submit DeliverReport (SP_CTX_02_08)
     ON prompt submitted (main conversation, passes the mod's hooks):
         IF storage ready AND TagRegistry state IN (ok, missing):
-            IF introduced = false: text = GuideText() ?? INTRO_TEXT          # SP_CTX_DEC_36: посібник; файл не прочитано — INTRO_TEXT
-            ELSE IF reintroduce = true: text = INTRO_TEXT                   # після чужої компактизації, що лишилась
+            IF introduced = false: text = GuideText() ?? INTRO_WITH_NAMES    # SP_CTX_DEC_36: посібник; файл не прочитано — INTRO_WITH_NAMES
+            ELSE IF reintroduce = true: text = INTRO_WITH_NAMES             # після чужої компактизації, що лишилась
+    INTRO_WITH_NAMES = INTRO_TEXT + " " + TOOL_NAMES                       # 2026-12-11; межа 1000 — лише INTRO_TEXT
             IF text: add text as hidden context, before the report
             once the prompt entered (no drop): on the registry chain, re-read TagRegistry; IF not unreadable: introduced = true, reintroduce = false; write (missing → a new registry with defaults)
 
@@ -52,7 +53,7 @@ Processing logic (pseudocode):
         body = file after its frontmatter (the lines from the first `---` to the next `---`), trimmed
         RETURN body empty OR frontmatter left open OR read failed ? none : GUIDE_FRAME + body
 
-Посібник — сам файл навички, тож другого тексту посібника, який треба тримати узгодженим, немає; GUIDE_FRAME каже агенту, що навичку відкривати не треба (інакше `Skill` вставив би той самий текст удруге). Застосування мода першого промпту не прибирає: рядок має `pin`, а прихований контекст промпту — вкладення, яке хост перепитує після компактизації (навичка plugin-hooks, пункт 59). Чужа компактизація, що лишилась (підсумок хоста: `/compact host`, автоматична), прибирає перший промпт разом із посібником, тож її спостерігач ([SP_CTX_02_18](./context_editor.tags.sp.md#SP_CTX_02_18)) ставить `reintroduce = true`, і наступний промпт, що проходить хуки мода, несе INTRO_TEXT (повний посібник вдруге — ні: ~2,3 тисячі токенів на кожен підсумок; INTRO_TEXT називає навичку). Субагентам посібник не доставляється: `prompt.submit` — лише основної розмови, а їхні виклики `context_*` мод відхиляє.
+Посібник — сам файл навички, тож другого тексту посібника, який треба тримати узгодженим, немає; GUIDE_FRAME каже агенту, що навичку відкривати не треба (інакше `Skill` вставив би той самий текст удруге), і несе TOOL_NAMES: повні назви інструментів `mcp__context-editor__<name>`, якими їх перелічує хост, бо посібник пише назви голими, а на старті сесії в розмові ще немає жодного виклику, з якого агент узяв би повну назву; приклад виклику в INTRO_TEXT — теж повною назвою, а сам INTRO_TEXT іде з TOOL_NAMES (INTRO_WITH_NAMES): після чужої компактизації, що лишилась, викликів у розмові теж немає, а INTRO_TEXT називає повною назвою лише `context_tag` (2026-12-11: агент копіював голу назву з текстів мода у виклик, хост відповідав `No such tool available: context_tag` (18 сесій, хост 2.1.325–2.1.341: перший хід сесії й перший виклик після застосування, коли в розмові немає прикладу виклику)). Застосування мода першого промпту не прибирає: рядок має `pin`, а прихований контекст промпту — вкладення, яке хост перепитує після компактизації (навичка plugin-hooks, пункт 59). Чужа компактизація, що лишилась (підсумок хоста: `/compact host`, автоматична), прибирає перший промпт разом із посібником, тож її спостерігач ([SP_CTX_02_18](./context_editor.tags.sp.md#SP_CTX_02_18)) ставить `reintroduce = true`, і наступний промпт, що проходить хуки мода, несе INTRO_TEXT (повний посібник вдруге — ні: ~2,3 тисячі токенів на кожен підсумок; INTRO_TEXT називає навичку). Субагентам посібник не доставляється: `prompt.submit` — лише основної розмови, а їхні виклики `context_*` мод відхиляє.
 
 Прапорець `introduced` живе в реєстрі тегів сесії ([SP_CTX_01_10](./context_editor.structures.sp.md#SP_CTX_01_10)), тож перезавантаження модуля інструкції не повторює. Сесія — за ідентифікатором: після `/clear` чи `/resume` у тому самому процесі сховище інше (PrepareStorage, [SP_CTX_02_15](./context_editor.tags.sp.md#SP_CTX_02_15)), і перший промпт нової сесії отримує інструкцію знову; відновлена `/resume` сесія, що вже мала інструкцію, має `introduced = true` і повтору не отримує. Передача копіює реєстр з `introduced = false` ([SP_CTX_02_21](./context_editor.handoff.sp.md#SP_CTX_02_21)). Промпти, які мод надсилає сам (продовження, хід оптимізації, Deliver передачі), хука не проходять (F1), тож інструкцію несе перший промпт людини або іншого розширення. Сховище недоступне або реєстр `unreadable` — інструкції немає: інструменти тоді й так відмовляють, а доставку нема де записати.
 
@@ -403,6 +404,7 @@ Errors: відмов немає. Рядка немає, коли жодна пр
 
 | Date | Change |
 |------|--------|
+| 2026-12-11 | Виправлення: 02_27 — GUIDE_FRAME несе TOOL_NAMES (повні назви `mcp__context-editor__<name>`), приклад виклику в INTRO_TEXT — `mcp__context-editor__context_tag` (993 символи), вступ без посібника — INTRO_WITH_NAMES (INTRO_TEXT + TOOL_NAMES, рецензія); агент копіював голу назву з текстів мода у виклик, хост відповідав `No such tool available: context_tag` (18 сесій, хост 2.1.325–2.1.341: перший хід сесії й перший виклик після застосування, коли в розмові немає прикладу виклику) |
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_02_07](./context_helper.errands.sp.md#SP_HELP_02_07), [SP_HELP_02_08](./context_helper.errands.sp.md#SP_HELP_02_08)): 02_30 — MarkDue вставок з назвами закритих областей (`[]` — блок без області; мітка блоку, закритого інструментом у цьому ході, — без назв); блок доставки в промпті ходу стискання ходу не наповнює; 02_33 — нагадування — перша частина блоку доставки: і з промптом, і в тексті власних промптів мода; ворота DeliveryPending; блок несуть операції доручень `context_helper`, не несуть `context_recall` і `ask` (пара повертається слідом); рядок «your note» і в промпті; 02_42 — промпт стискання через SubmitWithBlock, відмова повертає блок |
 | 2026-11-17 | PL_HELP фаза 6 ([SP_HELP_02_12](./context_helper.batches.sp.md#SP_HELP_02_12)): 02_42 — хук `command.run` мода бачить власну команду StartRun з таймера `session.start` (повторного входу хост там не пропускає); CompactRoute пропускає її за походженням `plugin` |
 | 2026-11-17 | PL_HELP фаза 4 ([SP_HELP_02_10](./context_helper.batches.sp.md#SP_HELP_02_10)): 02_30 — порожній не перерваний хід стискання з відкладеними правками в тому самому записі черги ставить `applyDeferred` і знімає `coldSince`, без COMPACT_NOTHING; перерваний хід і хід із власною правкою — нічого; 02_42 — Flush кінця такого ходу застосовує всі пакети без продовження |

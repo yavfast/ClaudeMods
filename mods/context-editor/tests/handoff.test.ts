@@ -154,7 +154,7 @@ test('BuildSeed — правки й медіа: summarize and drop applied, the 
   expect(shot.text.endsWith(carryNote([{ mediaType: 'image/png', bytes: 8, data: PNG }], [`${FOLDER}/1.png`]))).toBe(true)
   expect(seed.rows.some(r => r.toolUses.some(u => u.tool.endsWith('context_handoff')))).toBe(false)
   // [SP_CTX_02_64] the trace row names the removed call instead
-  expect(seed.rows.some(r => r.text === 'Later, your context_* calls here were removed when your edits applied; you had called context_handoff.')).toBe(true)
+  expect(seed.rows.some(r => r.text === 'Later, your context_* calls here were removed when your edits applied; you had called mcp__context-editor__context_handoff.')).toBe(true)
   expect(JSON.stringify(seed.rows)).not.toContain('Grep')
   expect(JSON.stringify(seed.rows)).not.toContain('x'.repeat(100))
   expect(seed.rows.every(r => r.handle === undefined)).toBe(true)
@@ -432,13 +432,13 @@ test('BuildSeed — засів без правок: an empty queue, or every edi
   expect(await runHandoff(empty.io, empty.s.mem, 0)).toBe('transcript')
   // [SP_CTX_01_05] P13: a seed always replaces the conversation, so the removed own calls are named
   expect(empty.s.submitted[0]).toBe(
-    'context-editor: this session continues old (transcript).\ncontext-editor: Your context_* calls (2) were removed from the conversation; tags and notes stay — see context_list.\n\ncontext-editor: the resume prompt you set before the handoff: go on',
+    'context-editor: this session continues old (transcript).\ncontext-editor: Your mcp__context-editor__context_* calls (2) were removed from the conversation; tags and notes stay — see mcp__context-editor__context_list.\n\ncontext-editor: the resume prompt you set before the handoff: go on',
   )
   const failing = host({ rows, api: listingApi() })
   failing.s.queues.set('/s/old', { ...failing.oldQueue(), edits: [{ op: 'drop', tool_use_id: 'gone' }] })
   expect(await runHandoff(failing.io, failing.s.mem, 0)).toBe('transcript')
   expect(failing.s.submitted[0]).toBe(
-    'context-editor: this session continues old (transcript).\ncontext-editor: no queued edit was applied. Not applied: drop gone: call or result not found. Your context_* calls (2) were removed from the conversation; tags and notes stay — see context_list.\n\ncontext-editor: the resume prompt you set before the handoff: go on',
+    'context-editor: this session continues old (transcript).\ncontext-editor: no queued edit was applied. Not applied: drop gone: call or result not found. Your mcp__context-editor__context_* calls (2) were removed from the conversation; tags and notes stay — see mcp__context-editor__context_list.\n\ncontext-editor: the resume prompt you set before the handoff: go on',
   )
   for (const text of [empty.s.submitted[0]!, failing.s.submitted[0]!]) {
     expect(text).not.toContain('Conversation ~')

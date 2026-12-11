@@ -79,15 +79,27 @@ export const CALIB_MAX = 8.0
 export const CALIB_TOKENS = 20_000
 
 // [SP_CTX_02_27] [SP_CTX_DEC_11] The intro in the hidden context of the first prompt of a session.
+// Its call example names the tool in full (TOOL_NAMES).
 export const INTRO_TEXT = modText(
-  'you can manage your own context. At the start of a logical stage call context_tag with {"tags":[{"op":"open","stage":"<name>"}]}; when done, {"tags":[{"op":"close"}]} returns its rows, size, candidates and advice; compress what is processed there with ONE context_edit (context_recall unfolds a fold record; quote the person\'s words still in force; keep rules and skills in use). Trailers end an answer, each on its own line: [context-editor: optimize] (block done: it waits; compress it at the next stage), [context-editor: close] (no wait), [context-editor: note <text>]. context_list with "count":0 shows telemetry. A [context-editor: suggestion] line may propose compressing earlier outputs, with gain, cache cost and a verdict; it only informs: decide by the logical state of the work. When edits apply, your own context_* calls are removed from the conversation; tags and notes stay. Guide: skill context-editor:context-stages; curation rules: context_list with "rules":true.',
+  `you can manage your own context. At the start of a logical stage call ${OWN_TOOLS}context_tag with {"tags":[{"op":"open","stage":"<name>"}]}; when done, {"tags":[{"op":"close"}]} returns its rows, size, candidates and advice; compress what is processed with ONE context_edit (context_recall unfolds a fold record; quote the person's words still in force; keep rules and skills in use). Trailers end an answer, each on its own line: [context-editor: optimize] (block done: it waits; compress it at the next stage), [context-editor: close] (no wait), [context-editor: note <text>]. context_list with "count":0 shows telemetry. A [context-editor: suggestion] line may propose compressing outputs, with gain, cache cost and a verdict; it only informs: decide by the logical state of the work. When edits apply, your own context_* calls leave the conversation; tags and notes stay. Guide: skill context-editor:context-stages; curation rules: context_list with "rules":true.`,
 )
 
+// [SP_CTX_02_27] The tools' full names, where the conversation holds no call
+// of them yet (the session's start): the host lists them as
+// mcp__context-editor__<name>, and a call by the short name the mod's texts
+// use fails with "No such tool available" (seen 2.1.325–2.1.341).
+export const TOOL_NAMES = `Call the mod's tools by their full names, as your tool list gives them: ${OWN_TOOLS}context_tag, not context_tag; the same prefix ${OWN_TOOLS} goes before context_list, context_edit, context_note, context_recall, context_helper and context_handoff.`
+
 // [SP_CTX_02_27] [SP_CTX_DEC_36] The opener of the skill's guide in the
-// hidden context of the first prompt (phase 33).
+// hidden context of the first prompt (phase 33), with TOOL_NAMES.
 export const GUIDE_FRAME = modText(
-  `the guide of skill context-editor:${SKILL}, loaded into your context at the start of the session; you need not open the skill.\n\n`,
+  `the guide of skill context-editor:${SKILL}, loaded into your context at the start of the session; you need not open the skill. ${TOOL_NAMES}\n\n`,
 )
+
+// [SP_CTX_02_27] The intro as delivered: INTRO_TEXT (≤ 1000 chars) and
+// TOOL_NAMES; after another compaction that stands, no call is left to copy
+// a full name from either.
+export const INTRO_WITH_NAMES = `${INTRO_TEXT} ${TOOL_NAMES}`
 
 // [SP_CTX_02_29] [C_CTX_DEC_04] D: the advice of a closed stage, of a block
 // waiting for compression and of the /compact turn; it names the reproducible pairs by the listing's `~`
@@ -1219,14 +1231,14 @@ export function guideText(file: string): string | undefined {
   return body ? GUIDE_FRAME + body : undefined
 }
 
-// The guide (or INTRO_TEXT without one) while the registry (ok or missing)
-// has not recorded the intro; INTRO_TEXT once another compaction took it
-// (`reintroduce`); none from an unreadable registry: there is nowhere to
-// record the delivery.
+// The guide (or INTRO_WITH_NAMES without one) while the registry (ok or
+// missing) has not recorded the intro; INTRO_WITH_NAMES once another
+// compaction took it (`reintroduce`); none from an unreadable registry: there
+// is nowhere to record the delivery.
 export function introFor(read: Read<TagRegistry>, guide?: string): string | undefined {
   if (read.state === 'unreadable') return undefined
-  if (!read.value.introduced) return guide ?? INTRO_TEXT
-  return read.value.reintroduce ? INTRO_TEXT : undefined
+  if (!read.value.introduced) return guide ?? INTRO_WITH_NAMES
+  return read.value.reintroduce ? INTRO_WITH_NAMES : undefined
 }
 
 // The registry once the intro entered: a missing one is made with defaults;

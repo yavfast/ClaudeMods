@@ -233,7 +233,7 @@ test('DropOwnCalls: an own call rebuilt out of a response rebuilds every assista
   // [SP_CTX_02_64] the trace row stands right before the row of the removed call
   expect(out.map(r => r.handle)).toEqual(['p0', undefined, undefined, undefined, undefined, undefined])
   expect(out[1]!.text).toBe('Listing first.')
-  expect(out[2]!.text).toBe(`${TRACE_OPENER}; you had called context_list.`)
+  expect(out[2]!.text).toBe(`${TRACE_OPENER}; you had called mcp__context-editor__context_list.`)
   expect(out[5]!.text).toBe('Done.')
 })
 
@@ -775,7 +775,7 @@ test('the plugin own calls are dropped with their results', async () => {
   const out = dropOwnCalls(input)
   // the pair goes; one trace row stands in its place
   expect(out.length).toBe(10)
-  expect(out.filter(r => r.text.startsWith(TRACE_OPENER)).map(r => r.text)).toEqual([`${TRACE_OPENER}; you had called context_list.`])
+  expect(out.filter(r => r.text.startsWith(TRACE_OPENER)).map(r => r.text)).toEqual([`${TRACE_OPENER}; you had called mcp__context-editor__context_list.`])
   expect(out.some(r => r.toolUses.some(u => u.tool_use_id === 'z'))).toBe(false)
 })
 
@@ -1020,15 +1020,15 @@ test('FormatReport — NowIndex без запису: no produced entry leaves th
 test('FormatReport — власні виклики (P13): applied with 2 removed / 0 removed / no edit applied / a seed without edits with 1 removed', async () => {
   const base = { applied: ['drop c'], failed: [], charsBefore: 100, charsAfter: 60, originals: [], produced: [], notesDropped: [], ownCallsRemoved: 2, mediaFiles: [] }
   // [SP_CTX_DEC_17] (A″) tied to the replacements the calls made
-  const sentence = 'Your context_* calls (2), including the ones that queued these replacements, were removed from the conversation; tags and notes stay — see context_list.'
+  const sentence = 'Your mcp__context-editor__context_* calls (2), including the ones that queued these replacements, were removed from the conversation; tags and notes stay — see mcp__context-editor__context_list.'
   expect(formatReport(base, '', 'compaction').endsWith(` ${sentence}`)).toBe(true)
   expect(formatReport({ ...base, ownCallsRemoved: 0 }, '', 'compaction')).not.toContain('context_* calls')
   expect(formatReport({ ...base, applied: [], failed: ['x'] }, '', 'compaction')).not.toContain('context_* calls')
   // a seed without an applied edit made no replacement
   expect(formatReport({ ...base, applied: [], ownCallsRemoved: 1 }, '', 'seed')).toBe(
-    'context-editor: Your context_* calls (1) were removed from the conversation; tags and notes stay — see context_list.',
+    'context-editor: Your mcp__context-editor__context_* calls (1) were removed from the conversation; tags and notes stay — see mcp__context-editor__context_list.',
   )
-  expect(formatReport({ ...base, ownCallsRemoved: 1 }, '', 'seed')).toContain('Your context_* calls (1), including the ones that queued these replacements, were removed')
+  expect(formatReport({ ...base, ownCallsRemoved: 1 }, '', 'seed')).toContain('Your mcp__context-editor__context_* calls (1), including the ones that queued these replacements, were removed')
   // after the notes dropped
   expect(formatReport({ ...base, notesDropped: ['n2'] }, '', 'compaction')).toContain(`Notes dropped (their rows were removed): n2. ${sentence}`)
 })
@@ -1571,7 +1571,7 @@ const ownCall = (id: string, tool: string, input: unknown, h?: string): SessionM
 test('TraceText — §05_05: an open of a stage and a context_edit with three edits give one line; each tool by its input, in order of its first call; at most MAX_TRACE', async () => {
   const u = (tool: string, input: unknown) => ownCall('x', tool, input).toolUses[0]!
   expect(traceText([u('context_tag', { tags: [{ op: 'open', stage: 'x' }] }), u('context_edit', { edits: [{}, {}, {}] })])).toBe(
-    `${TRACE_OPENER}; you had called context_tag to open stage "x", context_edit with 3 edit(s).`,
+    `${TRACE_OPENER}; you had called mcp__context-editor__context_tag to open stage "x", mcp__context-editor__context_edit with 3 edit(s).`,
   )
   const all = traceText([
     u('context_list', { count: 0 }),
@@ -1583,13 +1583,26 @@ test('TraceText — §05_05: an open of a stage and a context_edit with three ed
     u('context_handoff', {}),
   ])
   expect(all).toBe(
-    `${TRACE_OPENER}; you had called context_list 2 times, context_tag to close the stage, add 2 pin tag(s), remove 1 tag(s), context_note (2 added, 1 removed), context_edit with 3 edit(s), context_handoff.`,
+    `${TRACE_OPENER}; you had called mcp__context-editor__context_list 2 times, mcp__context-editor__context_tag to close the stage, add 2 pin tag(s), remove 1 tag(s), mcp__context-editor__context_note (2 added, 1 removed), mcp__context-editor__context_edit with 3 edit(s), mcp__context-editor__context_handoff.`,
   )
   // a refused call is named by its input too; a bad input names the tool alone
-  expect(traceText([u('context_tag', 'bad'), u('context_edit', null)])).toBe(`${TRACE_OPENER}; you had called context_tag, context_edit with 0 edit(s).`)
+  expect(traceText([u('context_tag', 'bad'), u('context_edit', null)])).toBe(`${TRACE_OPENER}; you had called mcp__context-editor__context_tag, mcp__context-editor__context_edit with 0 edit(s).`)
   const long = traceText([u('context_tag', { tags: Array.from({ length: 30 }, (_, i) => ({ op: 'open', stage: `stage number ${i}` })) })])
   expect(long.length).toBe(MAX_TRACE)
   expect(long.endsWith('…')).toBe(true)
+  // [SP_CTX_02_64] whole items only: the items past MAX_TRACE go as "…", no tool name is split
+  const busy = traceText([
+    u('context_list', {}), u('context_list', {}), u('context_list', {}),
+    u('context_tag', { tags: [{ op: 'open', stage: 'a stage with a rather long name for the trace' }, { op: 'close' }, { op: 'add', kind: 'pin' }] }),
+    u('context_edit', { edits: [{}] }),
+    u('context_note', { notes: [{ op: 'add' }] }),
+    u('context_recall', {}),
+    u('context_helper', {}),
+  ])
+  expect(busy.length <= MAX_TRACE - 1).toBe(true)
+  expect(busy.endsWith(', ….')).toBe(true)
+  for (const part of busy.slice(busy.indexOf('you had called ') + 15, -1).split(', ').filter(p => p.startsWith('mcp__'))) expect(/^mcp__context-editor__context_(list|tag|edit|note|recall|helper)\b/.test(part)).toBe(true)
+  expect(busy.includes('mcp__context-editor__context_helper')).toBe(false)
 })
 
 test('TraceOwnCalls — один рядок на відрізок: two stretches with own pairs get one trace row each, right before the first removed call; a stretch without one gets none', async () => {
@@ -1612,8 +1625,8 @@ test('TraceOwnCalls — один рядок на відрізок: two stretches
   expect(removed).toBe(3)
   const traces = out.map((r, i) => [i, r.text] as const).filter(([, t]) => t.startsWith(TRACE_OPENER))
   expect(traces).toEqual([
-    [1, `${TRACE_OPENER}; you had called context_list, context_tag to close the stage.`],
-    [8, `${TRACE_OPENER}; you had called context_edit with 2 edit(s).`],
+    [1, `${TRACE_OPENER}; you had called mcp__context-editor__context_list, mcp__context-editor__context_tag to close the stage.`],
+    [8, `${TRACE_OPENER}; you had called mcp__context-editor__context_edit with 2 edit(s).`],
   ])
   expect(out[1]!.role).toBe('assistant')
   expect(out[1]!.handle).toBeUndefined()
@@ -1636,7 +1649,7 @@ test('TraceOwnCalls — збережені пари (§05_06): own pairs of the 
   expect(out.rows.some(r => r.text.startsWith(TRACE_OPENER))).toBe(false)
   // without the prefix the first stretch gets its trace; the media stretch still none
   const open = dropOwnCallsCounted(input, new Set([ownerKey({ tool_use_id: 'shot' })]))
-  expect(open.rows.filter(r => r.text.startsWith(TRACE_OPENER)).map(r => r.text)).toEqual([`${TRACE_OPENER}; you had called context_list.`])
+  expect(open.rows.filter(r => r.text.startsWith(TRACE_OPENER)).map(r => r.text)).toEqual([`${TRACE_OPENER}; you had called mcp__context-editor__context_list.`])
 })
 
 // ---- [SP_CTX_02_63] DependencyCheck (phase 42)
@@ -1743,7 +1756,7 @@ test('TraceOwnCalls — у відповіді з викликом, що лиша
 })
 
 test('TraceText — open без назви: a refused open with no string stage reads "open a stage"', async () => {
-  expect(traceText([ownCall('x', 'context_tag', { tags: [{ op: 'open' }] }).toolUses[0]!])).toBe(`${TRACE_OPENER}; you had called context_tag to open a stage.`)
+  expect(traceText([ownCall('x', 'context_tag', { tags: [{ op: 'open' }] }).toolUses[0]!])).toBe(`${TRACE_OPENER}; you had called mcp__context-editor__context_tag to open a stage.`)
 })
 
 test('DependencyCheck — проза й значення входу: a trailing comma and markdown emphasis leave the fragment; a drop matches the input values, not their JSON escapes; a long hyphen run stays fast', async () => {

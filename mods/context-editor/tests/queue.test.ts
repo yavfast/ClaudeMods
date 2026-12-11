@@ -24,7 +24,7 @@ import {
   type QueueIO,
 } from '../hooks/queue'
 import type { Read } from '../hooks/store'
-import { adviceFor, adviseWaiting, GUIDE_FRAME, guideText, INTRO_TEXT, introFor, STAGE_ADVICE, waitingAdvice, withIntroduced } from '../hooks/stages'
+import { adviceFor, adviseWaiting, GUIDE_FRAME, guideText, INTRO_WITH_NAMES, introFor, STAGE_ADVICE, waitingAdvice, withIntroduced } from '../hooks/stages'
 import { EMPTY_REGISTRY, type TagRegistry } from '../hooks/tags'
 import type { QueuedDelivery } from '../hooks/deliveries'
 import { AGENT_TEXT, PERSON_TEXT, TASK_TEXT } from './delivery-fixtures'
@@ -394,12 +394,12 @@ test('SessionIntro — перший промпт: the hidden context starts with
   const h = deliverHarness({ ...EMPTY_QUEUE, report: 'R', reportId: 3 })
   await deliverReport(h.io)
   await deliverReport(h.io)
-  expect(h.log.seen).toEqual([[INTRO_TEXT, 'R'], []])
+  expect(h.log.seen).toEqual([[INTRO_WITH_NAMES, 'R'], []])
   expect(h.log.reg.state === 'ok' && h.log.reg.value.introduced).toBe(true)
   // a registry with introduced = false gets it too
   const fresh = deliverHarness({ ...EMPTY_QUEUE }, okRead({ ...EMPTY_REGISTRY }))
   await deliverReport(fresh.io)
-  expect(fresh.log.seen).toEqual([[INTRO_TEXT]])
+  expect(fresh.log.seen).toEqual([[INTRO_WITH_NAMES]])
 })
 
 test('SessionIntro — перший промпт (фаза 33): the guide in place of INTRO_TEXT; GUIDE_UNREAD gives INTRO_TEXT', async () => {
@@ -415,7 +415,7 @@ test('SessionIntro — після чужої компактизації: reintro
   const h = deliverHarness({ ...EMPTY_QUEUE }, okRead({ ...EMPTY_REGISTRY, introduced: true, reintroduce: true }), {}, 'GUIDE')
   await deliverReport(h.io)
   await deliverReport(h.io)
-  expect(h.log.seen).toEqual([[INTRO_TEXT], []])
+  expect(h.log.seen).toEqual([[INTRO_WITH_NAMES], []])
   expect(h.log.reg.state === 'ok' && h.log.reg.value).toEqual({ ...EMPTY_REGISTRY, introduced: true })
 })
 
@@ -433,7 +433,7 @@ test('SessionIntro — промпт відхилено / реєстр нечит
   })
   await deliverReport(unwritten.io)
   await deliverReport(unwritten.io)
-  expect(unwritten.log.seen).toEqual([[INTRO_TEXT], [INTRO_TEXT]])
+  expect(unwritten.log.seen).toEqual([[INTRO_WITH_NAMES], [INTRO_WITH_NAMES]])
 })
 
 test('DeliverReport — порада про блок, що чекає: WaitingAdvice of block "A" after the report, no indexes; once entered, advised', async () => {

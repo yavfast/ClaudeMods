@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-17
-> **Updated:** 2026-11-14
+> **Updated:** 2026-12-11
 > **Umbrella:** [SP_CTX](./context_editor.sp.md); частина [курування історії](./context_editor.curation.sp.md)
 > **Concept:** [C_CTX_06](./context_editor.curation.concept.md#C_CTX_06)
 >
@@ -52,7 +52,8 @@
 | ReplacementOpeners | розпізнавання | старі й нові відкривачі | ReplacementText — так для обох [тест: «ReplacementOpeners — відкривачі з джерелом»; «ReplacementText — тексти фази 28 і старі»] |
 | DependencyCheck | цитата в пізнішому тексті | ідентифікатор оригіналу є лише в пізнішому тексті агента | прийнято із застереженням, що називає рядок і фрагмент; заміна каже `which you quoted from later` [тест: «DependencyCheck — §05_05»; «queueEdits — DependencyCheck»; «ApplyEdits — quoted»] |
 | DependencyCheck | інше джерело лишається | той самий фрагмент і в іншому рядку поза ціллю | застереження немає [тест: «DependencyCheck — §05_05»] |
-| TraceOwnCalls | відрізок з `context_tag` і `context_edit` | `open` етапу й правка з трьома правками | один рядок `…; you had called context_tag to open stage "x", context_edit with 3 edit(s).` [тест: «TraceText — §05_05»] |
+| TraceOwnCalls | відрізок з `context_tag` і `context_edit` | `open` етапу й правка з трьома правками | один рядок `…; you had called mcp__context-editor__context_tag to open stage "x", mcp__context-editor__context_edit with 3 edit(s).` [тест: «TraceText — §05_05»] |
+| TraceOwnCalls | межа MAX_TRACE | відрізок із вісьмома викликами шести інструментів, рядок довший за MAX_TRACE | рядок ≤ MAX_TRACE − 1 закінчується `, ….`; кожна названа назва інструмента ціла, пункти після межі не названо (2026-12-11) [тест: «TraceText — §05_05»] |
 | TraceOwnCalls | заморожений префікс | `keep_cache`, власні пари в префіксі | сліду для них немає [тест: «TraceOwnCalls — збережені пари (§05_06)»] |
 | SupersededRead | той самий діапазон, інший текст | друге `Read` того самого файлу після зміни | раннє читання — `review superseded` |
 | SupersededRead | інший діапазон, спільні рядки різні | `Read` рядків 40–60 після повного читання і зміни рядка 50 | `superseded` |
@@ -123,6 +124,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-11 | Виправлення голих назв інструментів: рядок TraceOwnCalls §05_05 — слід називає інструменти повними назвами ([SP_CTX_02_64](./context_editor.curation.edits.sp.md#SP_CTX_02_64)) |
 | 2026-11-14 | PL_FOLD, фаза 3 ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)): рядки PersonWords §05_05 і сценарій «Слова людини» — згортання над словами людини приймається, відмова лише для доставленого посеред ходу й `drop` відповіді; нові тексти |
 | 2026-10-17 | structural-event: розділи 05_05, 05_06, 05_07, 05_08 перенесено дослівно з [context_editor.curation.sp.md](./context_editor.curation.sp.md) (аудит dev-flow, Docs Scaling `hard_split`: 14 640 слів); якорі незмінні |
 | 2026-10-17 | Аудит коду (TST-5): рядки §05_05 без тесту за правилом [SP_CTX_05_01](./context_editor.expectations.sp.md#SP_CTX_05_01) — `[тест: «…»]` на наявні тести (PersonWords, DescribePasted, RecordHostRows, HostList, ReplacementOpeners, DependencyCheck, TraceOwnCalls, CurationTexts); «CurationTexts — файл понад межу» — `[not covered]` (перевіряє `tests/skill-limits.sh`) |

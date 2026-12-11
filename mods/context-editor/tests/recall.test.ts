@@ -230,7 +230,7 @@ test('DropOwnCalls — пари розгортання: a recall pair with a rec
   const kept = dropOwnCalls(rows, new Set(), undefined, undefined, new Set(['r1']))
   expect(kept.flatMap(r => r.toolUses.map(u => u.tool_use_id))).toEqual(['r1', 'r2'])
   const trace = kept.find(r => r.text.startsWith(TRACE_OPENER))
-  expect(trace?.text).toBe(`${TRACE_OPENER}; you had called context_recall.`)
+  expect(trace?.text).toBe(`${TRACE_OPENER}; you had called mcp__context-editor__context_recall.`)
   // without the records (a seed) every recall pair goes
   expect(dropOwnCalls(rows).flatMap(r => r.toolUses)).toEqual([])
 })
