@@ -74,6 +74,13 @@ export const shellQuote = (s: string): string => `'${s.split("'").join("'\\''")}
 
 // ---- [SP_NVAL_01_05] grammar helpers
 
+// The name grammar for a whole string (a file's table, a session record, an env variable): one home for
+// toml.ts and space.ts (STRUCT-01); one class with a quantifier, no adjacent quantifiers (PERF-01).
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/
+export const isIdent = (s: string): boolean => IDENT.test(s)
+export const isName = (s: string): boolean => s.length <= NAME_MAX && IDENT.test(s)
+export const isReserved = (s: string): boolean => SPACE_SET.has(s) || BUILTIN_SET.has(s)
+
 const isFirst = (c: string): boolean => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c === '_'
 const isNameChar = (c: string): boolean => isFirst(c) || (c >= '0' && c <= '9')
 
@@ -292,7 +299,7 @@ export async function expand(
   ownTool: string,
 ): Promise<Expanded> {
   if (tool === ownTool) return { kind: 'ok', input, changed: false, capture: null }
-  const skip = new Set(UNEXPANDED_FIELDS[tool] ?? [])
+  const skip = new Set(Object.hasOwn(UNEXPANDED_FIELDS, tool) ? UNEXPANDED_FIELDS[tool] : [])
   const run: Run = { port, refs: 0, chars: 0, parsed: new Map(), resolved: new Map(), errors: [], sites: new Set(), capture: null, current: '' }
   let out: Record<string, unknown> = input
   try {

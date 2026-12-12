@@ -1,0 +1,248 @@
+// [SP_NVAL_02_02] [SP_NVAL_01_06] [SP_NVAL_02_08] Resolve: a name to its content and metadata, with
+// shadowing SESSION → PROJECT → GLOBAL and RUNTIME for the built-in names; the sources `env` and `command`
+// read by a child process, one entry per value in the process memory (`sources`); Lookup for `share`
+// (shadowing without resolving: a source is never run); ListValues, the available values by space with
+// shadowing (the data of `values op=list` and of SPAWN_LINE). Pure behind SourceIO and the spaces' view.
+
+import { refText } from './refs'
+import {
+  BUILTIN_SET,
+  BUILTINS,
+  CONTENT_MISSING,
+  HIDDEN_MIN,
+  type NvCode,
+  PREVIEW_MAX,
+  SOURCE,
+  SOURCE_TIMEOUT_MS,
+  type Space,
+  VALUE_MAX,
+} from './texts'
+import { type Memory, noteUsed, type Operation, type SpacesView, type Unreadable, unreadableReason, valueFile, localDate } from './space'
+import { codePoints, cutCodePoints, type Origin, type PersonDef, type PersonEntry } from './toml'
+import type { SessionMeta } from './space'
+
+// ---- the port of the sources
+
+export type SourceRun =
+  | { kind: 'done'; exitCode: number; stdout: string; truncated: boolean } // truncated: the host cut stdout
+  | { kind: 'timeout' }
+  | { kind: 'failed' } // the command did not start
+
+export interface SourceIO {
+  env(name: string, timeoutMs: number): Promise<SourceRun> // `printenv <NAME>`: the host API reads only literal names
+  run(argv: readonly string[], timeoutMs: number): Promise<SourceRun> // no shell
+}
+
+// ---- Resolve
+
+export interface Found {
+  kind: 'found'
+  ref: string // RefText
+  content: string
+  capture: boolean // origin = capture: opaque ([SP_NVAL_02_03])
+  space: Space
+  name: string
+  hidden: boolean
+  readonly: boolean
+  owner: string
+  note: string
+  origin: Origin
+}
+
+export type Resolution = Found | { kind: 'missing' } | { kind: 'error'; code: NvCode; ref: string | null; reason: string | null }
+
+export interface ResolveDeps {
+  op: Operation
+  mem: Memory
+  src: SourceIO
+  // [SP_NVAL_01_10] the old hidden content of a source the person changed goes to `retired` (Mask, phase 4)
+  retire: (content: string, ref: string) => void
+}
+
+const PERSON_SPACES = ['PROJECT', 'GLOBAL'] as const
+const ORDER = ['SESSION', ...PERSON_SPACES] as const
+
+function builtin(op: Operation, name: string): string | undefined {
+  switch (name) {
+    case 'project_root':
+      return op.root
+    case 'session_id':
+      return op.session
+    case 'agent_id':
+      return op.agent
+    case 'date':
+      return localDate(op.now)
+    default:
+      return undefined
+  }
+}
+
+const sourceKey = (def: PersonDef): string => ('env' in def ? `env:${def.env}` : 'command' in def ? `command:${JSON.stringify(def.command)}` : '')
+
+// readSource: stdout without one final newline; a failure is a reason, never the command's output.
+async function readSource(src: SourceIO, def: { env: string } | { command: string[] }): Promise<{ content: string } | { reason: string }> {
+  const run = 'env' in def ? await src.env(def.env, SOURCE_TIMEOUT_MS) : await src.run(def.command, SOURCE_TIMEOUT_MS)
+  if (run.kind === 'timeout') return { reason: SOURCE.timeout }
+  if (run.kind === 'failed') return { reason: SOURCE.start }
+  if (run.exitCode !== 0) return { reason: 'env' in def ? SOURCE.unset(def.env) : SOURCE.exit(run.exitCode) }
+  if (run.truncated) return { reason: SOURCE.tooBig }
+  const content = run.stdout.endsWith('\n') ? run.stdout.slice(0, -1) : run.stdout
+  if (content === '') return { reason: SOURCE.empty }
+  // over VALUE_MAX is a failure, not a cut: a cut secret is another secret
+  if (content.length > VALUE_MAX && codePoints(content) > VALUE_MAX) return { reason: SOURCE.tooBig }
+  return { content }
+}
+
+// The content of a person's value: its `value`, or its source through `sources` (one entry per value; a
+// source the person changed is read again and replaces the entry, its old hidden content retired).
+async function personContent(d: ResolveDeps, ref: string, e: PersonEntry): Promise<{ content: string } | { reason: string }> {
+  if ('content' in e.def) return { content: e.def.content }
+  const source = sourceKey(e.def)
+  const old = d.mem.sources.get(ref)
+  if (old && old.source === source) {
+    old.hidden = e.hidden
+    return { content: old.content }
+  }
+  if (old) {
+    d.mem.sources.delete(ref)
+    if (old.hidden) d.retire(old.content, ref)
+  }
+  const got = await readSource(d.src, e.def)
+  if ('content' in got) d.mem.sources.set(ref, { source, content: got.content, hidden: e.hidden })
+  return got
+}
+
+const found = (space: Space, name: string, content: string, f: Omit<Found, 'kind' | 'ref' | 'content' | 'space' | 'name'>): Found => ({
+  kind: 'found',
+  ref: refText(space, name),
+  content,
+  space,
+  name,
+  ...f,
+})
+
+export async function resolve(d: ResolveDeps, name: string, space: Space | null): Promise<Resolution> {
+  const { op } = d
+  if (space === 'RUNTIME' || (space === null && BUILTIN_SET.has(name))) {
+    const v = builtin(op, name)
+    if (v === undefined) return { kind: 'missing' }
+    return found('RUNTIME', name, v, { capture: false, hidden: false, readonly: true, owner: 'person', note: '', origin: 'person' })
+  }
+  for (const s of space === null ? ORDER : [space]) {
+    const ref = refText(s, name)
+    if (s === 'SESSION') {
+      const meta = (await op.sessionSnap()).doc.values[name]
+      if (!meta) continue
+      const content = await op.content(name)
+      if (content === undefined) return { kind: 'error', code: 'NV_SPACE_UNREADABLE', ref, reason: `${valueFile(op.session, name)}: ${CONTENT_MISSING}` }
+      if (meta.hidden && codePoints(content) < HIDDEN_MIN) return { kind: 'error', code: 'NV_HIDDEN_SHORT', ref, reason: null }
+      return found(s, name, content, { capture: meta.origin === 'capture', hidden: meta.hidden, readonly: meta.readonly, owner: meta.owner, note: meta.note, origin: meta.origin })
+    }
+    const snap = await op.person(s)
+    if (snap.kind === 'unreadable') return { kind: 'error', code: 'NV_SPACE_UNREADABLE', ref: null, reason: unreadableReason(snap.at) }
+    const e = snap.entries.get(name)
+    if (!e) continue
+    const got = await personContent(d, ref, e)
+    if ('reason' in got) return { kind: 'error', code: 'NV_SOURCE_FAILED', ref, reason: got.reason }
+    if (e.hidden && codePoints(got.content) < HIDDEN_MIN) return { kind: 'error', code: 'NV_HIDDEN_SHORT', ref, reason: null }
+    if (e.hidden) noteUsed(d.mem, s, name) // a pending change of `used`; FlushUsed writes it ([SP_NVAL_02_10])
+    return found(s, name, got.content, { capture: e.origin === 'capture', hidden: e.hidden, readonly: e.readonly, owner: e.owner, note: e.note, origin: e.origin })
+  }
+  return { kind: 'missing' }
+}
+
+// ---- [SP_NVAL_02_08] Lookup: Resolve's shadowing without resolving
+
+export type Looked =
+  | { kind: 'person'; space: 'PROJECT' | 'GLOBAL'; entry: PersonEntry } // the definition as written
+  | { kind: 'session'; meta: SessionMeta; content: string }
+  | { kind: 'error'; code: NvCode; reason: string | null }
+
+export async function lookup(view: SpacesView & { session: string }, name: string, space: Space | null): Promise<Looked> {
+  if (space === 'RUNTIME') return { kind: 'error', code: 'NV_NOT_FOUND', reason: null }
+  for (const s of space === null ? ORDER : [space]) {
+    if (s === 'SESSION') {
+      const meta = (await view.sessionSnap()).doc.values[name]
+      if (!meta) continue
+      const content = await view.content(name)
+      if (content === undefined) return { kind: 'error', code: 'NV_SPACE_UNREADABLE', reason: `${valueFile(view.session, name)}: ${CONTENT_MISSING}` }
+      return { kind: 'session', meta, content }
+    }
+    const snap = await view.person(s)
+    if (snap.kind === 'unreadable') return { kind: 'error', code: 'NV_SPACE_UNREADABLE', reason: unreadableReason(snap.at) }
+    const e = snap.entries.get(name)
+    if (e) return { kind: 'person', space: s, entry: e }
+  }
+  return { kind: 'error', code: 'NV_NOT_FOUND', reason: null }
+}
+
+// ---- ListValues
+
+export interface ListRow {
+  space: Space
+  name: string
+  hidden: boolean
+  readonly: boolean
+  size: number | null // null: a source not read (a list never runs one)
+  source: 'env' | 'command' | null
+  owner: string
+  note: string
+  preview: string | null // a visible person value's first line or a built-in; a session value's — by the list op (phase 5)
+  shadowedBy: Space | null
+}
+
+export interface ListResult {
+  rows: ListRow[]
+  unreadable: { space: Space; at: Unreadable }[]
+}
+
+const firstLine = (s: string): string => {
+  const nl = s.indexOf('\n')
+  return cutCodePoints(nl === -1 ? s : s.slice(0, nl), PREVIEW_MAX)
+}
+
+// The values the operation's agent can name, by space in the order SESSION, PROJECT, GLOBAL, RUNTIME and by
+// name, each with the nearer space that shadows it. Reads no content file and runs no source.
+export async function listValues(op: Operation): Promise<ListResult> {
+  const rows: ListRow[] = []
+  const unreadable: ListResult['unreadable'] = []
+  const seen = new Map<string, Space>()
+  const push = (row: Omit<ListRow, 'shadowedBy'>): void => {
+    rows.push({ ...row, shadowedBy: seen.get(row.name) ?? null })
+  }
+  const session = (await op.sessionSnap()).doc.values
+  const names = Object.keys(session).sort()
+  for (const n of names) {
+    const m = session[n]!
+    push({ space: 'SESSION', name: n, hidden: m.hidden, readonly: m.readonly, size: m.size, source: null, owner: m.owner, note: m.note, preview: null })
+  }
+  for (const n of names) seen.set(n, 'SESSION')
+  for (const s of PERSON_SPACES) {
+    const snap = await op.person(s)
+    if (snap.kind === 'unreadable') {
+      unreadable.push({ space: s, at: snap.at })
+      continue
+    }
+    const entries = [...snap.entries.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    for (const e of entries) {
+      const content = 'content' in e.def ? e.def.content : null
+      push({
+        space: s,
+        name: e.name,
+        hidden: e.hidden,
+        readonly: e.readonly,
+        size: content === null ? null : codePoints(content),
+        source: 'env' in e.def ? 'env' : 'command' in e.def ? 'command' : null,
+        owner: e.owner,
+        note: e.note,
+        preview: content !== null && !e.hidden ? firstLine(content) : null,
+      })
+    }
+    for (const e of entries) if (!seen.has(e.name)) seen.set(e.name, s)
+  }
+  for (const n of [...BUILTINS].sort()) {
+    const v = builtin(op, n)!
+    push({ space: 'RUNTIME', name: n, hidden: false, readonly: true, size: codePoints(v), source: null, owner: 'person', note: '', preview: firstLine(v) })
+  }
+  return { rows, unreadable }
+}

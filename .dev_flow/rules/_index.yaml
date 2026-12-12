@@ -44,6 +44,9 @@ categories:
       - name: STRUCT-08
         severity: should
         summary: Name a mod's own tools by their full host names in a text the agent reads where no call of them stands before it
+      - name: STRUCT-09
+        severity: should
+        summary: Key a dictionary by a name an agent or a person writes only in a Map or a null-prototype object
   - category: error-handling
     file: errors.md
     summary: How background hook work records the failures it swallows.

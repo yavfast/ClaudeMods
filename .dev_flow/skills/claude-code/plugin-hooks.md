@@ -13,7 +13,7 @@ freshness:
 
 # Моди Claude Code: поведінка хоста, яку треба знати
 
-Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (168 пунктів) лежать у дев'яти тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
+Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (169 пунктів) лежать у дев'яти тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
 
 ## Contents
 
@@ -21,7 +21,7 @@ freshness:
 - [Context](#context) — звідки взялися пункти
 - [Key Concepts](#key-concepts) — форма хука, валідатор, `.catch`, тести, типи
 - [Usage in This Project](#usage-in-this-project) — де в `context-editor` застосовано компактизацію, команди і живі прогони
-- [Pitfalls](#pitfalls) — покажчик пунктів 1–168 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
+- [Pitfalls](#pitfalls) — покажчик пунктів 1–169 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
   - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, `$.model`, `$.agent`, порядок хуків
   - [plugin-hooks-commands.md](plugin-hooks-commands.md) — Команди, ходи й промпти плагіна: `$.command.run`, неінтерактивний хост, події ходу, `$.prompt.submit`, `$.ui.log`
   - [plugin-hooks-compaction.md](plugin-hooks-compaction.md) — Компактизація від обробника, `handle`, злиття за `message.id`, `--resume` і ремонт
@@ -233,6 +233,7 @@ freshness:
 | 166 | `agent.spawn`: `subagentType`, `provider`, `parentModel`, `permissionMode`, `background`, `fork`, `name` — без визначення агента | [plugin-hooks-context.md#p166](plugin-hooks-context.md#p166) |
 | 167 | stream-json 2.1.346: `TeamCreate` немає навіть з `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` | [plugin-hooks-messaging.md#p167](plugin-hooks-messaging.md#p167) |
 | 168 | Транскрипти проби несуть пошту облікового запису (`session_context`) — замінити перед кешем; драйвер із сусіднім модулем — без `python3 -I` | [plugin-hooks-dev.md#p168](plugin-hooks-dev.md#p168) |
+| 169 | Цикл по символах у модулі хуків ~130 нс на символ — лічба й перевірки рядків нативними regex, `indexOf`, `replace` | [plugin-hooks-dev.md#p169](plugin-hooks-dev.md#p169) |
 
 ## References
 

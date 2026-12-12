@@ -198,3 +198,29 @@ export const TOOL_NAMES = `Call the mod's tools by their full names, as your too
 ```
 
 **Provenance:** task `task_20261211_130524_bare-tool-names` (fix), [SP_CTX_02_27](../../docs/context_editor.stages.sp.md#SP_CTX_02_27).
+
+## STRUCT-09 — Key a dictionary by a name an agent or a person writes only in a `Map` or a null-prototype object (should)  {#STRUCT-09}
+
+**Applies to:** `mods/*/hooks/**` — every lookup table whose keys come from outside the code: names of values, tools, agents, records read from a file or a tool input.
+
+Hold such a table in a `Map`, or in an object made by `Object.create(null)` (a parsed JSON object copied into one); read a plain object literal of fixed keys only with `Object.hasOwn`. A plain `{}` read as `obj[name]` answers an inherited member for `constructor`, `toString`, `hasOwnProperty`, and `obj['__proto__'] = v` sets the prototype instead of a record, which `JSON.stringify` then drops.
+
+### Why
+named-values' session space held `values` and `reserved` as plain objects: valid value names such as `constructor` and `toString` resolved to `NV_SPACE_UNREADABLE`, Reserve of a free `toString` answered `NV_CAPTURE_BUSY`, and a captured `__proto__` vanished from `space.json` (review round 15 of PL_NVAL phase 3, finding M1, 2026-12-12).
+
+### Examples
+
+**Correct:**
+```ts
+// mods/named-values/hooks/space.ts
+const records = <T>(from?: Record<string, unknown>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, from)
+const skip = new Set(Object.hasOwn(UNEXPANDED_FIELDS, tool) ? UNEXPANDED_FIELDS[tool] : [])
+```
+
+**Incorrect:**
+```ts
+const doc = { values: {}, reserved: {} }
+const cur = doc.values[name] // `constructor` → Object
+```
+
+**Provenance:** task `task_20261212_085424_named-values` (review round 15, M1), [SP_NVAL_01_04](../../docs/named_values.storage.sp.md#SP_NVAL_01_04).

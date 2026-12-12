@@ -141,7 +141,79 @@ export const spawnLine = (tool: string, names: readonly SpawnName[], more: numbe
   if (more > 0) listed.push(`+${more} more`)
   return (
     `Named values: ${MARK}name in any tool input is replaced with its value outside your context ` +
-    `(${MARK}SPACE${SPACE_SEP}name, ${MARK}name${MOD_SEP}sh); list and read them with ${tool}. ` +
+    `(${MARK}SPACE${SPACE_SEP}name, ${MARK}name${MOD_SEP}${MOD_SH}); list and read them with ${tool}. ` +
     `Available: ${listed.length > 0 ? listed.join(', ') : 'none'}.`
   )
 }
+
+// ---- [SP_NVAL_01_02] [SP_NVAL_01_03] [SP_NVAL_02_02] [SP_NVAL_02_09] [SP_NVAL_02_10] storage: constants
+// beside §01_09 and the reasons a refusal names (a file and a line, never a value's content or a
+// command's output)
+
+export const NOTE_MAX = 500 // [SP_NVAL_01_02] one line of a note
+export const DAY_MS = 86_400_000 // [SP_NVAL_02_10] SweepSessions runs at most once a day
+export const LOCK_POLL_MS = 25 // [SP_NVAL_02_09] the pause between two tries of a held lock
+export const MOD_FOLDER = '.claude/named-values' // [SP_NVAL_01_01] under $HOME
+export const GLOBAL_FILE = 'global.toml'
+export const PROJECTS_FOLDER = 'projects'
+export const SESSIONS_FOLDER = 'sessions'
+export const SESSION_FILE = 'space.json'
+export const VALUES_FOLDER = 'values'
+export const SWEEP_FILE = '.sweep'
+export const LOCK_SUFFIX = '.lock'
+export const TMP_SUFFIX = '.tmp'
+export const BAD_SUFFIX = '.bad-' // space.json.bad-<time> ([SP_NVAL_01_04])
+
+// [SP_NVAL_01_03] the TOML subset: a parse error names the first line it fails on and one of these
+export const TOML = {
+  unterminatedMulti: 'unterminated multi-line string',
+  control: 'control character in string',
+  badEscape: 'bad escape',
+  badString: 'unterminated or invalid string',
+  afterValue: 'unexpected text after value',
+  arrayStrings: 'arrays hold single-line strings only',
+  arraySep: 'expected , or ] in the array',
+  unquoted: 'unsupported value (strings must be quoted)',
+  arrayOfTables: 'array of tables is not supported',
+  badHeader: 'bad table header',
+  afterHeader: 'text after table header',
+  duplicateTable: (name: string) => `duplicate table ${name}`,
+  keyValue: 'expected key = value',
+  duplicateKey: (key: string) => `duplicate key ${key}`,
+  noVersion: 'version = 1 is required before the first table',
+  badVersion: 'version must be 1',
+  noRoot: 'root is required in a project file',
+  rootInGlobal: 'root is not allowed in global.toml',
+  rootKey: (key: string) => `unknown key ${key} before the first table`,
+  badName: (name: string) => `bad name ${name}`,
+  reservedName: (name: string) => `reserved name ${name}`,
+  tooMany: `more than ${VALUES_MAX} values`,
+  unknownKey: (key: string) => `unknown key ${key}`,
+  badType: (key: string, type: string) => `${key} must be ${type}`,
+  oneDef: 'exactly one of value, env, command is required',
+  valueTooBig: `value over ${VALUE_MAX} characters`,
+  valueNul: 'value holds NUL',
+  command: `command holds 1 to ${COMMAND_ARGS_MAX} strings`,
+  env: 'env must be a variable name',
+  note: `note is one line of at most ${NOTE_MAX} characters`,
+  owner: 'owner is person or <session>/<agent>',
+  origin: 'origin is person, agent or capture',
+} as const
+
+// [SP_NVAL_01_03] [SP_NVAL_02_09] reasons of NV_SPACE_UNREADABLE and NV_TOO_BIG about a whole file
+export const FILE_TOO_BIG = `file over ${FILE_MAX} bytes`
+export const FILE_UNREADABLE = 'cannot read the file'
+export const SPACE_FILE_TOO_BIG = 'space file over FILE_MAX bytes' // [SP_NVAL_02_09] the spec's literal
+export const CONTENT_MISSING = 'content file missing' // [SP_NVAL_01_04] a record without values/<name>
+export const OTHER_ROOT = 'the file belongs to another project root with the same key' // [SP_NVAL_01_01] [SP_NVAL_02_09]
+export const WRITE_CHECK_FAILED = 'internal: the written file does not read back' // I4 guard
+
+// [SP_NVAL_02_02] reasons of NV_SOURCE_FAILED: the value's name and why, no output of the command
+export const SOURCE = {
+  unset: (env: string) => `variable ${env} is not set`,
+  exit: (code: number) => `exit code ${code}`,
+  timeout: `no answer within ${SOURCE_TIMEOUT_MS} ms`,
+  start: 'the command did not start',
+  empty: 'empty output',
+  tooBig: 'output over VALUE_MAX', // the spec's literal
+} as const

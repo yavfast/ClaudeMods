@@ -259,6 +259,19 @@
    ]
   },
   {
+   "id": "nval.storage",
+   "name": "Сховище іменованих значень",
+   "kind": "module",
+   "about": "Простори на диску: підмножина TOML файлів людини, space.json сесії, замок, Resolve, Lookup, ListValues, прибирання сесій (PL_NVAL фаза 3)",
+   "bind": [
+    "mods/named-values/hooks/toml.ts",
+    "mods/named-values/hooks/space.ts",
+    "mods/named-values/hooks/lock.ts",
+    "mods/named-values/hooks/resolve.ts",
+    "mods/named-values/hooks/sweep.ts"
+   ]
+  },
+  {
    "id": "nval.tests",
    "name": "Тести named-values",
    "kind": "module",
@@ -686,6 +699,16 @@
    "from": "nval",
    "to": "docs.nval",
    "kind": "refines"
+  },
+  {
+   "from": "nval.storage",
+   "to": "nval",
+   "kind": "partOf"
+  },
+  {
+   "from": "nval.storage",
+   "to": "nval.refs",
+   "kind": "uses"
   }
  ]
 }

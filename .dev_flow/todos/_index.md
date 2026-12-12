@@ -28,7 +28,8 @@
 | TD_20261212_171051_named-values-round9 | Знахідки рецензії SP_NVAL і PL_NVAL, раунд 9: правило замка «без вкладення», `share` у той самий простір, `share` із RUNTIME, примітка в WriteRules, причина без `$.store`, права кореня теки, Verify «Покинуте резервування», оцінки слів кроку A, NoteUsed для перенесеного прихованого | Standard | spec (крок A фази 1 PL_NVAL) | SP_NVAL поділено (крок A фази 1 PL_NVAL виконано) | promoted |
 | TD_20261212_174135_named-values-round10 | Знахідки рецензії поділу SP_NVAL, раунд 10: `used` і копія `share`, `share` з `move` прихованого значення людини, `NV_LOCKED` після виклику, NoteUsed раз на операцію, `$.state` у причині, рядок фази 3 | Standard | spec (крок C фази 1 PL_NVAL) | крок C фази 1 PL_NVAL: результати проби правлять SP_NVAL | promoted |
 | TD_20261212_191315_named-values-round12 | Знахідки рецензії кроку C фази 1 PL_NVAL, раунд 12: винятки режиму плану й інструментів людини в Goal і DEC_02, документація мода для меж маскування (`README.md`), рядок §05_04 без перезавантаження, нотатка фази 3 про NoteUsed, рядок навички про allow мода, Release у `.catch` у §04_02 | Standard | spec / plan (фаза 2 PL_NVAL) | починається фаза 2 PL_NVAL або наступна змістовна правка C_NVAL, SP_NVAL чи PL_NVAL | promoted |
-| TD_20261212_204531_named-values-round14 | Знахідки рецензії фази 2 PL_NVAL, раунд 14: ключ «одна помилка на місце» в §02_03 — поля самої помилки, рядок §05_01 «межа роботи» без входу перевірки розбору раз на виклик, літерал `sh` у `spawnLine` | Standard | spec / code (фаза 3 PL_NVAL) | починається фаза 3 PL_NVAL або наступна змістовна правка `refs.ts`, `texts.ts` чи refs §02_03 | candidate |
+| TD_20261212_204531_named-values-round14 | Знахідки рецензії фази 2 PL_NVAL, раунд 14: ключ «одна помилка на місце» в §02_03 — поля самої помилки, рядок §05_01 «межа роботи» без входу перевірки розбору раз на виклик, літерал `sh` у `spawnLine` | Standard | spec / code (фаза 3 PL_NVAL) | починається фаза 3 PL_NVAL або наступна змістовна правка `refs.ts`, `texts.ts` чи refs §02_03 | promoted |
+| TD_20261212_214624_named-values-round15 | Рекомендаційні знахідки рецензії фази 3 PL_NVAL, раунд 15: потрійний розбір файлу `PROJECT` у WriteEntry, залишки в тестах, дубль тесту `hiden`, обрізання `abandoned`, перевірка `updated` як часу, контракт SourceIO, навичка plugin-hooks-dev, час у файлі задачі | Standard | code / spec (фаза 4 PL_NVAL) | починається фаза 4 PL_NVAL або наступна змістовна правка `toml.ts`, `space.ts` чи `resolve.ts` | candidate |
 | TD_20261212_160934_named-values-spec-backlog | Беклог PL_NVAL: рекомендаційні знахідки рецензії SP_NVAL, раунд 7 (замок сесії в `share`, залишок `retired` після зняття `hidden`, межа виводу джерела, три уточнення §04_02/§05_04/changelog) | Standard | spec (беклог PL_NVAL) | пишеться план PL_NVAL | promoted |
 
 ## Entries
@@ -211,7 +212,7 @@
 
 ### TD_20261212_204531_named-values-round14 — Знахідки рецензії фази 2 PL_NVAL, раунд 14
 
-> **Status:** candidate — **Created:** 2026-12-12
+> **Status:** promoted (2026-12-12) — **Created:** 2026-12-12 — **Виконано:** 2026-12-12, на старті фази 3 PL_NVAL: N1 — ключ у refs §02_03, N2 — рядок §05_01, `spawnLine` — `MOD_SH`
 
 - **Idea:** виправити рекомендаційні знахідки раунду 14 рецензії (confirm правок раунду 13; розробник: «Виправити, confirm, коміт (Рекомендовано)» — нові рекомендаційні знахідки йдуть у беклог без правок):
   - N1 (should): [refs](../../docs/named_values.refs.sp.md) §02_03 каже, що помилка збирається «один раз на місце (код, символи посилання, RefText значення, що його містить)», а код (`mods/named-values/hooks/refs.ts`, `addError`) бере ключ із полів самої помилки (`code`, `raw`, `ref` з [§01_10](../../docs/named_values.sp.md#SP_NVAL_01_10)): для `NV_CYCLE` `ref` — значення, до якого повертається цикл, для помилки Resolve — знайдене значення, а не контейнер. Поведінка коду правильна (дві такі помилки текстом однакові) — переписати ключ у §02_03 як «однакові помилки (код, raw, ref за §01_10) збираються один раз»; код без змін.
@@ -222,6 +223,29 @@
 - **Scope / suggested phase:** Standard — на старті фази 3 PL_NVAL.
 - **Context snapshot:** раунд 14 (знімок `cd7b8db`) — PASS with warnings, F1–F13 раунду 13 підтверджено, без блокувальних.
 - **Return trigger:** починається фаза 3 PL_NVAL або наступна змістовна правка `refs.ts`, `texts.ts` чи refs §02_03.
+
+### TD_20261212_214624_named-values-round15 — Рекомендаційні знахідки рецензії фази 3 PL_NVAL, раунд 15
+
+> **Status:** candidate — **Created:** 2026-12-12
+
+- **Idea:** розробник після раунду 15: «M1, S1–S9, P1, P7, P9, confirm (Рекомендовано)» — решта prefer іде сюди:
+  - P2: `writePersonEntry` розбирає файл `PROJECT` тричі (`space.ts`, `toml.ts` двічі) — хай `writeTable` повертає корінь, один розбір на обидві перевірки.
+  - P3: `expect(WRITE_CHECK_FAILED.length > 0)` у `toml.test.ts` лише тримає імпорт; лічильник `FakeFs.reads` не вжито — прибрати або перевірити ним кеш знімка за (mtime, size).
+  - P4: тест `toml.test` «Файл людини з помилкою» повторює випадок `hiden` з тесту про підмножину й рядок, який перевіряє `resolve.test`, — прибрати копію.
+  - P5: `mem.abandoned` не обрізається — прибирати id, коли запис уже вилучив його резервування.
+  - P6: `updated` у файлі людини не перевіряється як час, хоча storage §01_03 каже про обмеження §01_02 («час») — перевіряти форму ISO або звільнити `updated` у §01_03.
+  - P8: контракт SourceIO не каже, що порт не відхиляє проміс; FakeSources ігнорує `timeoutMs` — записати «never rejects» або ловити й зводити до `SOURCE.start`.
+  - P10: `.dev_flow/skills/claude-code/plugin-hooks-dev.md` — `topics` у шапці без `performance, regex`, `written_against` різний у файлі й `_index.yaml`, вступ не називає 168 і 169.
+  - P11: час `Last updated` підзадачі фази 3 у файлі задачі відставав від записів (виправлено разом із раундом 15, лишено для перевірки confirm).
+  - Раунд 16 (confirm, знімок `7ca5f9f`, PASS with warnings; нові рекомендаційні знахідки — сюди без правок, за рішенням розробника до раундів 13–15):
+    - N1 (should, DOC-01): парасолька §04_02, рядок «Reserved → покинуте в пам'яті процесу» — умова вже каже «чи не записали його (збій запису)», а наслідок для обох умов досі «StoreCapture нічого не пише, `{ deny: CAPTURE_SKIPPED(locked) }`»; код за збою запису StoreCapture кидає виняток, і хук відповідає `RESULT_WITHHELD` (hooks §02_04 «Збій хука»), а файл вмісту чи запис уже може бути записано (порядок storage §02_09). Розділити наслідок: замок не взято — `CAPTURE_SKIPPED(locked)`, нічого не записано; збій запису `space.json` чи `values/<name>` — збій хука після `next`, `RESULT_WITHHELD`, резервування покинуте, щось уже може бути записано; у storage §02_10 «замок не взято» — лише про замок; рядки changelog в обох.
+    - N2 (prefer): позначку `abandoned` у `catch` StoreCapture (`space.ts`) не перевіряє жоден тест — у тесті I6 зіпсувати запис вмісту нового видимого захоплення (`values/<name>.tmp`), чекати винятку, перевірити `st.mem.abandoned.has(id)` і що інший власник резервує ім'я.
+    - N3 (prefer): `USED_MAX` ужито в `parseSessionDoc` раніше за оголошення (`space.ts`) — оголосити поруч з `emptyDoc`.
+- **Relevant docs:** SP_NVAL (storage §01_03, §02_02, §02_09), код `mods/named-values/hooks/toml.ts`, `space.ts`, `resolve.ts`, тести; задача [task_20261212_085424_named-values](../tasks/task_20261212_085424_named-values.md) (Review Rounds, раунд 15).
+- **Feasibility (at capture):** feasible — дрібні правки коду, тестів і тексту.
+- **Scope / suggested phase:** Standard — на старті фази 4 PL_NVAL.
+- **Context snapshot:** раунд 15 (знімок `891ee86`) — FAIL: M1 must (імена членів `Object.prototype` у просторі сесії), S1–S9 should, P1–P11 prefer; виправлено M1, S1–S9, P1, P7, P9.
+- **Return trigger:** починається фаза 4 PL_NVAL або наступна змістовна правка `toml.ts`, `space.ts` чи `resolve.ts` (N1 — і наступна правка парасольки §04_02 чи storage §02_10).
 
 ### TD_20261212_111839_named-values-required — Декларація потрібних іменованих значень
 
