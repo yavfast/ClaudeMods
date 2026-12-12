@@ -25,7 +25,7 @@
 ```ebnf
 item       = escape | capture | reference ;           (* усе інше — буквальний текст *)
 escape     = "※" "※" ;                                (* дає один буквальний "※" *)
-reference  = "※" [ space "::" ] name { "@" modifier } [ "«" fallback "»" ] ;
+reference  = "※" [ space "::" ] name { "@" modifier } [ "«" fallback "»" { "@" modifier } ] ;
 capture    = "※" "→" name { "@" capmod } ;
 space      = "SESSION" | "PROJECT" | "GLOBAL" | "RUNTIME" ;
 name       = first { first | digit } ;                (* ≤ NAME_MAX символів *)
@@ -43,7 +43,7 @@ fallback   = { будь-який символ, крім "»" } ;
 | Простір | перший ідентифікатор, що дорівнює назві простору (з урахуванням регістру) й має далі `::`, — простір; назва простору без `::` — помилка `NV_RESERVED` |
 | Уточнення | `@` + слово, що дорівнює `modifier` (для посилання) чи `capmod` (для захоплення) і після якого не йде символ імені; інакше `@` — буквальний текст після посилання (`※user@shop` — посилання `user` і текст `@shop`) |
 | Запасний вміст | `«` одразу після імені чи уточнень і до першого `»`; без `»` до кінця рядка `«` — буквальний текст. Запасний вміст — буквальний: посилань у ньому мод не шукає, `»` у ньому не буває ([SP_NVAL_DEC_04](./named_values.sp.md#SP_NVAL_DEC_04)) |
-| Порядок | спершу уточнення, потім запасний вміст: `※branch@sh«main»` |
+| Порядок | уточнення стоять перед запасним вмістом чи після нього: `※branch@sh«main»` і `※branch«main»@sh` рівнозначні; уточнення після `»` — те саме `@` + слово з `modifier`, що й перед `«` ([SP_NVAL_DEC_04](./named_values.sp.md#SP_NVAL_DEC_04)) |
 | Захоплення | лише в просторі сесії: `※→PROJECT::x` — помилка `NV_BAD_NAME`; не більше одного на виклик, у всіх полях разом ([SP_NVAL_DEC_05](./named_values.sp.md#SP_NVAL_DEC_05)); вирізаються рівно символи позначки, сусідні пробіли лишаються |
 | Вміст значення | у вмісті, який мод розгортає вкладено ([§02_03](#SP_NVAL_02_03)), діють `escape` і `reference`; `※→` у вмісті — буквальний текст |
 
@@ -82,6 +82,7 @@ WHILE i < len(text):
     ELSE IF next in first: parse ident; IF ident in SPACES:
               IF text continues with '::' → parse name; ELSE error NV_RESERVED
            parse modifiers (known words only); parse fallback « … » if closed
+           IF fallback parsed: parse modifiers again (known words only)   # ※n«x»@sh ≡ ※n@sh«x»
            append ref
     ELSE: append literal MARK; i += 1
 merge adjacent literals
@@ -140,3 +141,4 @@ ShellQuote(s) = "'" + s with every "'" replaced by "'\''" + "'"        # пор�
 | Date | Change |
 |------|--------|
 | 2026-12-12 | Поділ SP_NVAL (PL_NVAL фаза 1, крок A; [PL_NVAL_DEC_02](./named_values.plan.md#PL_NVAL_DEC_02)): §01_05 граматика посилань, §02_01 ParseItems, §02_03 Expand перенесено дослівно з [named_values.sp.md](./named_values.sp.md), якорі без змін |
+| 2026-12-12 | Жива проба PL_NVAL, фаза 1, крок B: уточнення стоять і після запасного вмісту (§01_05, §02_01; SP_NVAL_DEC_04) — промах моделі `※branch«main»@sh` за справжнім описом інструмента |

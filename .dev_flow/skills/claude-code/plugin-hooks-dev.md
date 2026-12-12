@@ -1,7 +1,7 @@
 ---
 skill: ClaudeCodePluginHooksDev
 domain: claude-code
-topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide]
+topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide, transcripts, privacy, python-isolated]
 source: implementation
 updated: 2026-12-12
 kind: procedural
@@ -64,6 +64,9 @@ freshness:
 
 <a id="p157"></a>
 157. **`screen -X stuff` сам підставляє `$VAR` у набраний текст** (screen на цій машині, 2026-12-12; спайк `docs/named_values.spike.md`, r7). Драйвер, що набирає промпт через `screen -S <name> -p 0 -X stuff`, віддає моделі текст із уже підставленими, часто порожніми змінними, і це схоже на відповідь хоста, доки не прочитаєш вхід інструмента. У тексті, який набирає драйвер, не вживати `$`: нехай модель пише змінну сама (`term2.py` зонда перевіряє це). Вставка через `screen -X readbuf <файл>` і `paste .` — не перевірено. Режим дозволів процесу-зонда береться з налаштувань людини (у r4 це був auto, і зонд отримав відмову замість діалогу), тож драйвер задає `--permission-mode` явно.
+
+<a id="p168"></a>
+168. **Транскрипти живої проби несуть адресу облікового запису; драйвер із сусіднім модулем не йде під `python3 -I`** (проба PL_NVAL фази 1, крок B, CLI 2.1.346, 2026-12-12; `.dev_flow/cache/live-test/named-values-probe/stepB/`). Вкладення `session_context` у транскрипті тримає пошту облікового запису людини: перед копіюванням транскриптів у `.dev_flow/cache/` її замінюють заглушкою (`<email-redacted>`) і перевіряють пошуком. Драйвер, що імпортує сусідній модуль (`drive.py` → `fixtures.py`), під `python3 -I` не запускається: `-I` прибирає теку скрипта з `sys.path`, тож такий драйвер запускають без `-I` або дають шлях модулів явно. Бриф живого прогону називає обидва факти.
 
 ## Structural events
 

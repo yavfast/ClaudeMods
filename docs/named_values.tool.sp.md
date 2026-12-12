@@ -18,7 +18,7 @@
 
 ### 02_08. Інструмент values  {#SP_NVAL_02_08}
 
-**Purpose:** перелік, читання, запис, видалення й спільний вжиток значень для агента й субагентів (3.4 концепту). Опис — TOOL_DESCRIPTION, статичний.
+**Purpose:** перелік, читання, запис, видалення й спільний вжиток значень для агента й субагентів (3.4 концепту). Опис — TOOL_DESCRIPTION, статичний. Мод реєструє інструмент із `isDeferred: false`: він завжди стоїть у переліку інструментів моделі (TOOL_DESCRIPTION — близько 1 540 символів, приблизно 400 токенів у кешованому переліку). Без цього хост ставить інструмент плагіна за пошуком інструментів, і форми посилань модель бачить лише після того, як сама його завантажить (жива проба фази 1, plugin-hooks 162; розробник: «Завжди в переліку (Рекомендовано)»).
 
 **Input:**
 | Parameter | Type | Required | Default | Constraints |
@@ -82,7 +82,9 @@ WriteRules(name, space, def, note, flags, overwrite, origin):   # усереди
         # визначення env чи command перевіряє Resolve, як джерело людини (§02_02)
     WriteEntry(space file, {def, note ?? "", hidden, readonly, owner: caller, origin, updated: now})
         # з ключів value, env, command лишається один — з def; інші ключі запису видаляються
-delete(name, space, overwrite): WITH lock(space file): DeleteRules — те саме без запису вмісту; захоплюване ім'я → NV_CAPTURE_BUSY; RO → NV_READONLY; чуже без overwrite → NV_FOREIGN
+delete(name, space, overwrite):
+    CheckName(name); IF space == RUNTIME: NV_READONLY   # до замків
+    WITH lock(space file): DeleteRules — те саме без запису вмісту; захоплюване ім'я → NV_CAPTURE_BUSY; RO → NV_READONLY; чуже без overwrite → NV_FOREIGN
 share(name, space?, to, move, note?, flags, overwrite):
     CheckName(name)                                  # NV_BAD_NAME; NV_RESERVED для SPACES і BUILTINS — вбудоване не ділиться
     IF space == RUNTIME: NV_NOT_FOUND                # у RUNTIME лише вбудовані, а їх CheckName уже відмовив
@@ -95,10 +97,12 @@ share(name, space?, to, move, note?, flags, overwrite):
         WriteRules(name, to, src.def, note ?? src.note, target flags, overwrite, origin)   # усередині тіла з замком `to`
         IF src.space == SESSION AND target flags.hidden: NoteUsed(to, name)   # усередині тіла з замком сесії: копія маскується й після перезавантаження модуля
         IF move: DeleteRules(name, src.space, overwrite)                  # усередині тіла з замком src
+    IF move AND src.space IN [PROJECT, GLOBAL] AND target flags.hidden AND RefText(src.space, name) ∈ used:
+        NoteUsed(to, name)                           # після зняття замків просторів людини, з власним замком сесії: копія маскується й після перезавантаження модуля; замок не взято — зміна відкладена, відповідь — успіх
 ```
 `src.def` — визначення джерела як записано: `{content}` для `value` і для значення сесії (вміст `values/<name>`), `{env}` чи `{command}` для джерела людини. Тож `share` визначення `env` чи `command` у файл `to` пише той самий ключ, а не вміст.
 
-**Lookup(name, space)** — затінення Resolve без розв'язання: запис файлу людини з `value`, `env` чи `command` як записано, у SESSION — запис і вміст `values/<name>`; імені немає — `NV_NOT_FOUND`. Lookup не запускає джерела й не викликає NoteUsed: `share` не віддає вмісту моделі, а визначення `env` чи `command` копіюється нерозв'язаним; лише копія прихованого значення сесії додається в `used` кроком `share` (вміст, який множина маскування вже тримала, лишається замаскованим). Коли `space` — null, мод спершу бере замок сесії й шукає ім'я в знімку SESSION, прочитаному під цим замком: є — далі все під ним разом із замком `to`; немає — знімає його, визначає простір джерела `s` за знімками PROJECT і GLOBAL (`s` = `to` — `NV_BAD_OP` `share into the same space` до замків), бере замки `s` і `to` за тим самим порядком і повторює Lookup(name, s) лише в `s` (імені там уже немає — `NV_NOT_FOUND`). Тож резервування не з'явиться між перевіркою й видаленням, а жоден замок не береться двічі.
+**Lookup(name, space)** — затінення Resolve без розв'язання: запис файлу людини з `value`, `env` чи `command` як записано, у SESSION — запис і вміст `values/<name>`; імені немає — `NV_NOT_FOUND`. Lookup не запускає джерела й не викликає NoteUsed: `share` не віддає вмісту моделі, а визначення `env` чи `command` копіюється нерозв'язаним; лише копія прихованого значення сесії, а з `move` — і копія прихованого значення людини, чий RefText є в `used`, додається в `used` кроком `share` (вміст, який множина маскування вже тримала, лишається замаскованим). Коли `space` — null, мод спершу бере замок сесії й шукає ім'я в знімку SESSION, прочитаному під цим замком: є — далі все під ним разом із замком `to`; немає — знімає його, визначає простір джерела `s` за знімками PROJECT і GLOBAL (`s` = `to` — `NV_BAD_OP` `share into the same space` до замків), бере замки `s` і `to` за тим самим порядком і повторює Lookup(name, s) лише в `s` (імені там уже немає — `NV_NOT_FOUND`). Тож резервування не з'явиться між перевіркою й видаленням, а жоден замок не береться двічі.
 
 Власник `caller` — `<session_id>/<агент виклику>`. Агент тієї самої сесії з тим самим ідентифікатором — той самий власник; агент іншої сесії — інший ([SP_NVAL_DEC_06](./named_values.sp.md#SP_NVAL_DEC_06)).
 
@@ -108,3 +112,5 @@ share(name, space?, to, move, note?, flags, overwrite):
 |------|--------|
 | 2026-12-12 | Поділ SP_NVAL (PL_NVAL фаза 1, крок A; [PL_NVAL_DEC_02](./named_values.plan.md#PL_NVAL_DEC_02)): §02_08 інструмент `values`: операції list, read, write, delete, share, помилки перенесено дослівно з [named_values.sp.md](./named_values.sp.md), якорі без змін |
 | 2026-12-12 | Рецензія, раунд 9 (TD_20261212_171051_named-values-round9): `share` у той самий простір — `NV_BAD_OP` до запису, і для затінення, що веде в `to` (у Lookup — до замків); `share` зі `space: RUNTIME` — `NV_NOT_FOUND` до замків; WriteRules бере `note` явно (`write` — запитана, `share` — запитана, інакше примітка джерела); копія прихованого значення сесії — NoteUsed під замком сесії; коментарі замків — за правилом «без вкладення» (§02_09) |
+| 2026-12-12 | Жива проба PL_NVAL, фаза 1, крок B: інструмент реєструється з `isDeferred: false` (розробник: «Завжди в переліку (Рекомендовано)»). Беклог TD_20261212_174135_named-values-round10: `share` з `move` прихованого значення людини з `used` додає копію в `used` (NoteUsed після зняття замків просторів людини); `delete` перевіряє ім'я й `RUNTIME` до замків |
+| 2026-12-12 | Рецензія кроку C, раунд 11: NoteUsed після `share` з `move` за зайнятого замка — відповідь успіх, зміна відкладена (F2) |

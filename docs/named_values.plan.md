@@ -20,7 +20,7 @@
 - вміст прихованих значень мод маскує в результатах, відмовах, помилках інструментів, звітах субагентів і доставках;
 - позначка `※→name` зберігає результат виклику як значення сесії, не показуючи його;
 - інструмент `values` дає перелік, читання, запис, видалення й спільний вжиток значень у просторах SESSION, PROJECT і GLOBAL, а також вбудовані значення RUNTIME;
-- виклик, вхід якого мод змінив, іде без діалогу дозволу, а `deny` ядра лишається.
+- виклик, вхід якого мод змінив, іде без діалогу дозволу, крім виклику під правилом `ask` людини (межа хоста, DEC_02 концепту), а `deny` ядра лишається.
 
 Очікуваний результат:
 
@@ -33,18 +33,18 @@
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Мова й місце | TypeScript, `mods/named-values/` (`.claude-plugin/plugin.json`, `hooks/hooks.json`, `hooks/*.ts`, `tests/*.test.ts`, `tsconfig.json`) | модулі хуків хоста, шаблон портів (CLAUDE.md, «Ports pattern»); правило STRUCT-02 |
-| Розклад модулів | чисті модулі за контрактами SP_NVAL: `texts.ts` (тексти, константи, схема інструмента), `refs.ts` (граматика, ParseItems, Expand, ShellQuote, RefText), `toml.ts` (підмножина TOML: розбір і хірургічний запис), `space.ts` (файли просторів, простір сесії, резервування), `lock.ts` (замок), `resolve.ts` (Resolve, Lookup, джерела, вбудовані), `mask.ts` (множина маскування, `retired`, Mask, MaskText), `calls.ts` (OnToolCall, OnToolCheck), `agents.ts` (OnAgentSpawn, OnAgentReport, OnReceive), `tool.ts` (`values`), `sweep.ts`; `register.ts` лише зв'язує | [PL_NVAL_DEC_03](#PL_NVAL_DEC_03); модулі згруповано за дочірніми частинами специфікації (крок A фази 1): `refs` — `refs.sp`; `toml`, `space`, `lock`, `resolve`, `sweep` — `storage.sp`; `mask`, `calls`, `agents` — `hooks.sp`; `tool` — `tool.sp`; `texts` — §01_07–§01_09 парасольки |
+| Розклад модулів | чисті модулі за контрактами SP_NVAL: `texts.ts` (тексти, константи, схема інструмента), `refs.ts` (граматика, ParseItems, Expand, ShellQuote, RefText), `toml.ts` (підмножина TOML: розбір і хірургічний запис), `space.ts` (файли просторів, простір сесії, резервування), `lock.ts` (замок), `resolve.ts` (Resolve, Lookup, джерела, вбудовані), `mask.ts` (множина маскування, `retired`, Mask, MaskText), `calls.ts` (OnToolCall, OnToolCheck), `agents.ts` (OnAgentSpawn, OnAgentReport, OnReceive, OnAppend), `tool.ts` (`values`), `sweep.ts`; `register.ts` лише зв'язує | [PL_NVAL_DEC_03](#PL_NVAL_DEC_03); модулі згруповано за дочірніми частинами специфікації (крок A фази 1): `refs` — `refs.sp`; `toml`, `space`, `lock`, `resolve`, `sweep` — `storage.sp`; `mask`, `calls`, `agents` — `hooks.sp`; `tool` — `tool.sp`; `texts` — §01_07–§01_09 парасольки |
 | Розбір посилань і маскування | скан за індексом (`indexOf` від `※`), без регулярних виразів із суміжними квантифікаторами; маскування — від довшого вмісту до коротшого, заміна циклом `indexOf`; членство — `Set` | PERF-01, PERF-03; вхід пишуть модель і людина |
 | Підмножина TOML | власний розбір і хірургічний запис, перенесені з прототипу спайку `q2-toml-subset.js` (`.dev_flow/cache/live-test/named-values-forms/`) | модулі хуків без залежностей npm; [SP_NVAL_DEC_01](./named_values.sp.md#SP_NVAL_DEC_01) |
 | Запис файлів | `$.fs.write` у `<file>.tmp` поруч, потім `$.fs.rename` поверх файлу: перенесення одним кроком на тому самому пристрої, новий файл належить лише власникові (типи хоста 2.1.339, `fs.rename`, `fs.copy`); теки — `$.process.run(['sh', '-c', 'umask 077 && mkdir -p "$1" && chmod 700 "$2" "$1"', 'sh', dir, root])`, як `mkdir` у `mods/context-editor/hooks/register.ts` (`chmod 700 "$2" "$1"`): `root` — тека мода `$HOME/.claude/named-values/`, її режим 700 ставиться й тоді, коли тека вже була; у `$.fs` немає створення теки, а `mkdir -m` дає режим лише останній теці; теки мода створюються до першого `$.fs.write`, бо `$.fs.write` сам створює відсутні теки з режимом за umask | [§02_09](./named_values.storage.sp.md#SP_NVAL_02_09), режими 700 і 600 з [§01_01](./named_values.sp.md#SP_NVAL_01_01) |
 | Замок | тека `<file>.lock`, створена `mkdir` через `$.process.run` (атомарно); покинутий замок перебирається перейменуванням — алгоритм `takeLock`/`releaseLock` з `mods/context-editor/hooks/lock.ts`, скопійований, бо плагін не імпортує модулі іншого плагіна | форма SP_ENV_02_02, яку називає [§02_09](./named_values.storage.sp.md#SP_NVAL_02_09) |
 | Джерела | `$.process.run(['printenv', NAME])` для `env`; `$.process.run(argv, { timeoutMs: SOURCE_TIMEOUT_MS })` для `command`, без оболонки; вивід понад VALUE_MAX — `NV_SOURCE_FAILED` | [§02_02](./named_values.storage.sp.md#SP_NVAL_02_02); `$.env.get` читає лише імена-літерали |
 | Пам'ять процесу | пам'ять модуля в `register.ts`: час завантаження модуля, множина переписаних викликів за `tool_use_id`, кеш знімків за (час зміни, розмір), `sources`, `used`, `retired`; чисті модулі отримують її як порт. Перезавантаження модуля скидає її: `sources` читаються наново, `used` відновлюється з `space.json`, `retired` — ні (межа з [§01_10](./named_values.sp.md#SP_NVAL_01_10)) | [§01_10](./named_values.sp.md#SP_NVAL_01_10), [§02_10](./named_values.storage.sp.md#SP_NVAL_02_10) |
-| Хуки хоста | `tool.call` і `tool.check` без матчера (по одному в модулі), `agent.spawn`, `agent.report`, `session.receive`, `session.start` (прибирання); інструмент — `$.tool.register` | сім можливостей хоста з [4.1 концепту](./named_values.concept.md#C_NVAL_04_01); хук `tool.call` без матчера вже мають context-editor і visual, тож нових утрат (фонове перенесення веб-запиту, живий вивід) мод не додає |
+| Хуки хоста | `tool.call` і `tool.check` без матчера (по одному в модулі), `agent.spawn`, `agent.report`, `session.receive`, `session.append` (двері `prompt`, origin `peer`), `session.start` (прибирання); інструмент — `$.tool.register` з `isDeferred: false` | вісім можливостей хоста з [4.1 концепту](./named_values.concept.md#C_NVAL_04_01); хук `tool.call` без матчера вже мають context-editor і visual, тож нових утрат (фонове перенесення веб-запиту, живий вивід) мод не додає |
 | Повна назва інструмента | `<tool>` у REFUSAL, CAPTURE_CARD і SPAWN_LINE — назва з `$.tool.list()`, очікувано `mcp__named-values__values` (форма назв інструментів context-editor) | STRUCT-08; фаза 6 звіряє назву |
 | Тести й типи | `claude plugin test mods/named-values` (`claude-code/testing`, підробні порти); під час фаз — лише тести зміненого (тимчасова тека з `hooks/` і вибраними файлами тестів); `tsc` — `tsconfig.json` над `.claude-plugin/types/`, яку хост пише при `--plugin-dir` (мод не керований), інакше тимчасовий tsconfig із вбудованими типами | CLAUDE.md, «Commands»; пам'ять проєкту «лише зачеплені тести» |
 | Розробка й установлення | розробка й живі прогони — окремий процес `claude --plugin-dir mods/named-values`; рядок `named-values` у `.claude-plugin/marketplace.json`; установлення в user scope — після фази 7, за словом розробника | [PL_NVAL_DEC_04](#PL_NVAL_DEC_04); `visual@claudemods` встановлено так само |
-| Моделі живих прогонів | `claude-haiku-5-5` для контрактів хоста; `claude-sonnet-5-5` для форм за описом інструмента й довшої сесії | [§05_03](./named_values.sp.md#SP_NVAL_05_03) («sonnet; довша сесія»); пам'ять проєкту: власні виклики моделі мода — sonnet |
+| Моделі живих прогонів | `claude-sonnet-5-5` для всіх живих прогонів: проба фази 1, димовий запуск фази 6, прогін фази 7 | розробник на кроці B фази 1: «Краще перевіряти лише на sonnet»; [§05_03](./named_values.sp.md#SP_NVAL_05_03) («sonnet; довша сесія») |
 
 ## Required Knowledge
 
@@ -63,7 +63,7 @@
 | rule | PERF-01, PERF-02, PERF-03 | фази 2–4 | скан за індексом; межа часу джерела рахує весь запуск; `Set` для членства |
 | rule | DOC-01 | фази 1, 7 | зміна правила за результатами проби чи прогону — у всіх твердженнях концепту, специфікації й глосарія тією самою правкою |
 | rule | PROC-01 | усі | час у документах і файлі задачі — з годинника чи git |
-| skill (apply) | `claude-code/plugin-hooks.md` (+ теми `api`, `context`, `dev`; пункти 152–158; `messaging` — пункти 109 і 113 про `session.receive`; `lists` — пункт 143: `skill.prompt` не доходить до плагіна рівня user) | фази 1, 4, 6 | здебільшого `stale`: фаза 1 звіряє наживо те, на що спираються фази 4 і 6 |
+| skill (apply) | `claude-code/plugin-hooks.md` (+ теми `api`, `context`, `dev`; пункти 152–168, з них 159–168 — проба фази 1 на 2.1.346; `messaging` — пункти 109 і 113 про `session.receive`, 163 і 167; `lists` — пункт 143: `skill.prompt` не доходить до плагіна рівня user) | фази 1, 4, 6 | здебільшого `stale`: фаза 1 звіряє наживо те, на що спираються фази 4 і 6 |
 | skill (apply) | `context-editing/named-values-evidence.md` | фази 1, 2, 7 | `current`: ціна форм і маркерів у токенах, точність, TOML проти YAML, пастки 6–8 |
 | skill (update) | `claude-code/plugin-hooks-context.md`, `plugin-hooks-api.md` | фаза 1 | нові пункти: `agent.report` і `session.receive` у плагіні рівня user, текст `{ deny }` після виконання, режим плану, якщо проба покаже нове |
 | skill (update) | `context-editing/named-values-evidence.md` | фази 1, 7 | точність форм на sonnet, виміри економії й накладних витрат |
@@ -71,7 +71,7 @@
 
 ## Progress
 
-- [ ] [Phase 1 — Поділ SP_NVAL і жива проба контрактів хоста](#PL_NVAL_P1)
+- [x] [Phase 1 — Поділ SP_NVAL і жива проба контрактів хоста](#PL_NVAL_P1)
 - [ ] [Phase 2 — Скелет мода й ядро посилань](#PL_NVAL_P2)
 - [ ] [Phase 3 — Простори, файли й розв'язання](#PL_NVAL_P3)
 - [ ] [Phase 4 — Хуки викликів і маскування](#PL_NVAL_P4)
@@ -81,11 +81,12 @@
 
 ## Phases
 
-### Phase 1 — Поділ SP_NVAL і жива проба контрактів хоста [IN PROGRESS]  {#PL_NVAL_P1}
+### Phase 1 — Поділ SP_NVAL і жива проба контрактів хоста [DONE]  {#PL_NVAL_P1}
 
 **Depends on:** none
 **Implements:** поділ специфікації ([PL_NVAL_DEC_02](#PL_NVAL_DEC_02)); перевірки [DEC_02](./named_values.concept.md#C_NVAL_DEC_02) (`deny` правил людини лишається) і [DEC_07](./named_values.concept.md#C_NVAL_DEC_07) (модель пише форми за описом інструмента) концепту; розв'язання [SP_NVAL_DEC_02](./named_values.sp.md#SP_NVAL_DEC_02) (довідка захоплення через `{ deny }`)
 **Verify:** [SP_NVAL_05_03](./named_values.sp.md#SP_NVAL_05_03) — усі рядки на пробному плагіні, крім доставки тімейта, коли команда агентів на цій машині не запускається: тоді `unobserved` з причиною й пункт беклогу (прогін P6); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I2 (живі шляхи) і I3; [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Режим плану, інструмент людини». Плюс: набір якорів корпусу до й після поділу однаковий; протокол проби з версією хоста — у `.dev_flow/cache/live-test/named-values-probe/`, з рядком у `_index.yaml` кешу.
+**Result:** крок A — SP_NVAL поділено (коміт `3e14e0a`). Крок B — 12 запусків `claude` 2.1.346 на sonnet (протокол `.dev_flow/cache/live-test/named-values-probe/stepB/protocol.md`): форми за описом інструмента — 21 з 22; режим auto, довідка захоплення через `{ deny }`, субагент і фоновий звіт, маскування й схема виходу, режим плану, порядок із context-editor — pass; `deny` правил людини лишається; `ask` правила людини стоїть над allow мода — межа хоста (DEC_02 концепту); повідомлення субагента головній розмові не проходить `session.receive` — маскування в `session.append` (§02_07); доставка тімейта — unobserved (беклог). Крок C — результати в концепті, специфікації, навичці `plugin-hooks` (пункти 159–168) і `named-values-evidence`; беклог раунду 10 (TD_20261212_174135_named-values-round10) закрито.
 
 **Крок A — поділ SP_NVAL.** Після правок раунду 8 рецензії специфікація має 12 374 слова: це понад `hard_split` (12 000), тож новий текст у неї йде лише після поділу, а результати проби лягають уже в дочірні файли. Розділи переносяться дослівно, з тими самими якорями:
 
@@ -109,18 +110,18 @@
 - заглушка інструмента `values` зі справжнім TOOL_DESCRIPTION з [§01_08](./named_values.sp.md#SP_NVAL_01_08) — для сценарію форм;
 - кожна подія пише в `out/<run>.hooks.jsonl`, що хук побачив і що повернув.
 
-Прогони (≤ 12 запусків `claude`; змінні `CLAUDE*` знято, plugin-hooks 90; `--permission-mode` явно; `※` через `screen -X stuff` — без `$`-розгортання, plugin-hooks 157; лише підробні значення):
+Прогони (усі — на sonnet, за словом розробника; ≤ 12 запусків `claude`; змінні `CLAUDE*` знято, plugin-hooks 90; `--permission-mode` явно; `※` через `screen -X stuff` — без `$`-розгортання, plugin-hooks 157; лише підробні значення):
 
 | # | Сценарій ([§05_03](./named_values.sp.md#SP_NVAL_05_03)) | Поверхня й режим | Модель | Записати |
 |---|----------|------------------|--------|----------|
 | P1 | Модель пише форми за описом інструмента | stream-json, default | sonnet | ≥ 10 задач, по кілька на кожну форму, без підказок у промпті; скільки форм записано за граматикою |
-| P2 | Режим default без діалогу; правило заборони на розгорнутий вхід | термінал під screen, правило `ask` для Bash і `deny` на шлях зі значення | haiku | діалогу немає; `deny` ядра лишається (DEC_02 концепту); текст відмови замасковано |
-| P3 | Режим auto | stream-json, `--permission-mode auto`; другий запуск без пробного плагіна | haiku | відмови класифікатора немає; без плагіна команда йде з буквальним `※` |
-| P4 | Довідка захоплення | stream-json | haiku | модель читає «… withheld its result: named-values: captured …»; другий виклик іде з токеном, результат замасковано; транскрипт тримає посилання (I3) |
-| P5 | Субагент і фоновий звіт | stream-json | haiku | SPAWN_LINE у промпті; виклик субагента розгорнуто; `agent.report` маскує фоновий звіт; що несе `agent.spawn` про тип субагента (для пункту беклогу `requires_vars`) |
-| P6 | Доставка тімейта | термінал, команда агентів | haiku | `session.receive` у процесі лідера маскує текст; якщо команда агентів на цій машині не запускається (tmux немає), — `unobserved` з причиною, пункт беклогу |
-| P7 | Маскування й схема виходу | stream-json | haiku | `{ result }` з RefText проходить перевірку схеми Read і Bash; помилку модель читає як помилку, замасковану |
-| P8 | Режим плану, інструмент людини ([§05_04](./named_values.sp.md#SP_NVAL_05_04)) | термінал | haiku | вердикт хоста лишається |
+| P2 | Режим default без діалогу; правило заборони на розгорнутий вхід | термінал під screen, правило `ask` для Bash і `deny` на шлях зі значення | sonnet | діалогу немає; `deny` ядра лишається (DEC_02 концепту); текст відмови замасковано |
+| P3 | Режим auto | stream-json, `--permission-mode auto`; другий запуск без пробного плагіна | sonnet | відмови класифікатора немає; без плагіна команда йде з буквальним `※` |
+| P4 | Довідка захоплення | stream-json | sonnet | модель читає «… withheld its result: named-values: captured …»; другий виклик іде з токеном, результат замасковано; транскрипт тримає посилання (I3) |
+| P5 | Субагент і фоновий звіт | stream-json | sonnet | SPAWN_LINE у промпті; виклик субагента розгорнуто; `agent.report` маскує фоновий звіт; що несе `agent.spawn` про тип субагента (для пункту беклогу `requires_vars`) |
+| P6 | Доставка тімейта | термінал, команда агентів | sonnet | `session.receive` у процесі лідера маскує текст; якщо команда агентів на цій машині не запускається (tmux немає), — `unobserved` з причиною, пункт беклогу |
+| P7 | Маскування й схема виходу | stream-json | sonnet | `{ result }` з RefText проходить перевірку схеми Read і Bash; помилку модель читає як помилку, замасковану |
+| P8 | Режим плану, інструмент людини ([§05_04](./named_values.sp.md#SP_NVAL_05_04)) | термінал | sonnet | вердикт хоста лишається |
 | P9 | Порядок із context-editor | будь-який з P4–P7 (керований context-editor стоїть зовні) | — | його записи й архіви тримають посилання й замасковані результати |
 
 **Крок C — результати.** SP_NVAL_DEC_02 → `resolved` з датою й посиланням на протокол, або змінене рішення разом із правкою контрактів. Перевірки DEC_02 і DEC_07 концепту — рядки в changelog концепту. Контракт, якого хост не тримає, змінює концепт і специфікацію до фази 4 (DOC-01). Нові пункти навички `plugin-hooks` — з номерами й версією хоста; точність форм на sonnet — у `named-values-evidence.md`.
@@ -129,7 +130,7 @@
 
 **Depends on:** Phase 1 (форми й тексти, підтверджені наживо)
 **Implements:** [§01_05](./named_values.refs.sp.md#SP_NVAL_01_05), [§01_07](./named_values.sp.md#SP_NVAL_01_07), [§01_08](./named_values.sp.md#SP_NVAL_01_08), [§01_09](./named_values.sp.md#SP_NVAL_01_09), [§01_10](./named_values.sp.md#SP_NVAL_01_10) (Item, Error), [§02_01](./named_values.refs.sp.md#SP_NVAL_02_01), [§02_03](./named_values.refs.sp.md#SP_NVAL_02_03), [§03_02](./named_values.sp.md#SP_NVAL_03_02) (I1, I7), [SP_NVAL_DEC_04](./named_values.sp.md#SP_NVAL_DEC_04), [SP_NVAL_DEC_07](./named_values.sp.md#SP_NVAL_DEC_07)
-**Verify:** [SP_NVAL_05_01](./named_values.sp.md#SP_NVAL_05_01) — рядки ParseItems (5) і Expand (6); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I1, I7 (з підробним Resolve); [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Ключ словника AI_DSL у файлі, який пише агент», «`※` перед кирилицею чи цифрою», «Два захоплення в одному виклику». Плюс: `claude plugin validate` і `tsc` проходять на скелеті.
+**Verify:** [SP_NVAL_05_01](./named_values.sp.md#SP_NVAL_05_01) — рядки ParseItems (5) і Expand (6); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I1, I7 (з підробним Resolve); [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Ключ словника AI_DSL у файлі, який пише агент», «`※` перед кирилицею чи цифрою», «Два захоплення в одному виклику», «Уточнення після запасного вмісту». Плюс: `claude plugin validate` і `tsc` проходять на скелеті.
 
 What to create:
 | Entity | Module | Purpose |
@@ -150,7 +151,7 @@ Pseudocode sketch:
             push text s[i..j]
             IF s[j+1] == MARK: push text MARK; i = j + 2; CONTINUE
             IF s[j+1] == '→': capture = readName(j+2) + modifiers(@show|@overwrite)
-            ELSE IF startsName(s[j+1]): ref = [SPACE '::'] name, modifiers(@sh), [«fallback до першого »]
+            ELSE IF startsName(s[j+1]): ref = [SPACE '::'] name, modifiers(@sh), [«fallback до першого », modifiers(@sh)]
             ELSE: push text MARK; i = j + 1; CONTINUE
             push capture or ref; i = end of it
         push text s[i..]; RETURN merged items
@@ -159,13 +160,13 @@ Pseudocode sketch:
 
 **Depends on:** Phase 2
 **Implements:** [§01_01](./named_values.sp.md#SP_NVAL_01_01)–[§01_04](./named_values.storage.sp.md#SP_NVAL_01_04), [§01_06](./named_values.storage.sp.md#SP_NVAL_01_06), [§02_02](./named_values.storage.sp.md#SP_NVAL_02_02) (Resolve, `readSource`, `sources`), Lookup ([§02_08](./named_values.tool.sp.md#SP_NVAL_02_08)), [§02_09](./named_values.storage.sp.md#SP_NVAL_02_09), [§02_10](./named_values.storage.sp.md#SP_NVAL_02_10), [§03_01](./named_values.sp.md#SP_NVAL_03_01), [§03_02](./named_values.sp.md#SP_NVAL_03_02) (I4, I6), [§04](./named_values.sp.md#SP_NVAL_04), [SP_NVAL_DEC_01](./named_values.sp.md#SP_NVAL_DEC_01), [SP_NVAL_DEC_06](./named_values.sp.md#SP_NVAL_DEC_06), [SP_NVAL_DEC_08](./named_values.sp.md#SP_NVAL_DEC_08)
-**Verify:** [SP_NVAL_05_01](./named_values.sp.md#SP_NVAL_05_01) — рядки Resolve (3) і WriteEntry (2); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I4, I6; [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Файл людини з помилкою», «`PROJECT` іншого кореня з тим самим ключем», «Дві сесії пишуть `GLOBAL`», «Покинутий замок», «Команда-джерело висить», «Джерело змінено людиною», «`command` понад межу», «Таблиць понад межу», «Паралельні захоплення на межі», «Покинуте резервування» (половина простору: покинуте не рахується до межі й вилучається наступним записом; `write tok` — у фазі 5), «Вивід джерела понад межу». Плюс: перенесений розбір TOML проходить випадки прототипу спайку; частини рядків, які закінчуються маскуванням чи відповіддю хука й тому перевіряються у фазі 4 («Обірваний StoreCapture», «Нечитаний `space.json`», «Змінене джерело», «Резервування вилучено як покинуте»), тут — на рівні простору: StoreCapture повертає «не записано», нечитаний `space.json` відкладено вбік, `sources` тримає один запис на значення.
+**Verify:** [SP_NVAL_05_01](./named_values.sp.md#SP_NVAL_05_01) — рядки Resolve (3) і WriteEntry (2); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I4, I6; [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Файл людини з помилкою», «`PROJECT` іншого кореня з тим самим ключем», «Дві сесії пишуть `GLOBAL`» (на рівні простору: WITH lock і WriteEntry; `write` — у фазі 5), «Покинутий замок», «Команда-джерело висить», «Джерело змінено людиною», «`command` понад межу», «Таблиць понад межу», «Паралельні захоплення на межі», «Покинуте резервування» (половина простору: покинуте не рахується до межі й вилучається наступним записом; `write tok` — у фазі 5), «Вивід джерела понад межу». Плюс: перенесений розбір TOML проходить випадки прототипу спайку; частини рядків, які закінчуються маскуванням чи відповіддю хука й тому перевіряються у фазі 4 («Обірваний StoreCapture», «Нечитаний `space.json`», «Змінене джерело», «Резервування вилучено як покинуте»), тут — на рівні простору: StoreCapture повертає «не записано», нечитаний `space.json` відкладено вбік, `sources` тримає один запис на значення.
 
 What to create:
 | Entity | Module | Purpose |
 |--------|--------|---------|
 | підмножина TOML | `hooks/toml.ts` | розбір за [§01_03](./named_values.storage.sp.md#SP_NVAL_01_03) з рядком помилки; хірургічний запис запису: інші байти, CRLF і кінцевий перенос — без змін |
-| простори | `hooks/space.ts` | ReadSpace з кешем знімка, WriteEntry, простір сесії `space.json` і `values/<name>`, Reserve, Release, StoreCapture, NoteUsed; порт `SpaceIO` (`read`, `write`, `rename`, `stat`, `list`, `remove`, `mkdir`, `now`) |
+| простори | `hooks/space.ts` | ReadSpace з кешем знімка, WriteEntry, простір сесії `space.json` і `values/<name>`, Reserve, Release, StoreCapture, NoteUsed, FlushUsed, позначка покинутого резервування в пам'яті процесу; порт `SpaceIO` (`read`, `write`, `rename`, `stat`, `list`, `remove`, `mkdir`, `now`) |
 | замок | `hooks/lock.ts` | `takeLock` і `releaseLock` за алгоритмом context-editor, порт `LockIO` |
 | розв'язання | `hooks/resolve.ts` | Resolve (затінення SESSION → PROJECT → GLOBAL, RUNTIME для вбудованих), Lookup для `share`, ListValues — доступні значення за просторами з затіненням (дані операції `list` фази 5 і SPAWN_LINE фази 4), `readSource` через порт `SourceIO` (`env`, `run`), `sources` — один запис на значення |
 | прибирання | `hooks/sweep.ts` | SweepSessions: раз на добу (`.sweep`), теки без змін SESSION_KEEP_DAYS днів, крім поточної |
@@ -174,20 +175,20 @@ What to create:
 Notes:
 - Резервування живе з `at` не раніше за час завантаження модуля; покинуті вилучає наступний запис у `space.json` під замком.
 - Наявне видиме значення, що стає прихованим, — спершу запис із `hidden = true`, потім вміст; новий вміст — спершу файл `values/<name>`, потім запис.
-- Замок — без вкладення ([§02_09](./named_values.storage.sp.md#SP_NVAL_02_09)): крок бере замок на своє тіло й знімає до повернення, ніколи на час роботи інструмента; кілька замків — у порядку SESSION, PROJECT, GLOBAL; NoteUsed за зайнятого замка лишає посилання відкладеним.
+- Замок — без вкладення ([§02_09](./named_values.storage.sp.md#SP_NVAL_02_09)): крок бере замок на своє тіло й знімає до повернення, ніколи на час роботи інструмента; кілька замків — у порядку SESSION, PROJECT, GLOBAL; NoteUsed лише додає відкладену зміну `used`, а FlushUsed пише відкладені зміни раз на виклик; за зайнятого замка зміни лишаються відкладеними; Release чи StoreCapture без замка позначають резервування покинутим у пам'яті процесу.
 
 ### Phase 4 — Хуки викликів і маскування (`hooks/mask.ts`, `hooks/calls.ts`, `hooks/agents.ts`) [TODO]  {#PL_NVAL_P4}
 
 **Depends on:** Phase 3; Phase 1 (контракти `{ deny }`, `{ result }`, `agent.report`, `session.receive`)
 **Implements:** [§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04), [§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05), [§02_06](./named_values.hooks.sp.md#SP_NVAL_02_06), [§02_07](./named_values.hooks.sp.md#SP_NVAL_02_07), [§01_10](./named_values.sp.md#SP_NVAL_01_10) (`used`, `retired`), [§03_02](./named_values.sp.md#SP_NVAL_03_02) (I2, I3, I5 для захоплення, I6), [SP_NVAL_DEC_02](./named_values.sp.md#SP_NVAL_DEC_02), [SP_NVAL_DEC_03](./named_values.sp.md#SP_NVAL_DEC_03), [SP_NVAL_DEC_05](./named_values.sp.md#SP_NVAL_DEC_05), [SP_NVAL_DEC_09](./named_values.sp.md#SP_NVAL_DEC_09)
-**Verify:** [SP_NVAL_05_01](./named_values.sp.md#SP_NVAL_05_01) — рядки OnToolCall (6), Mask (4), OnToolCheck (2), OnAgentReport (1), OnReceive (3); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I2 (unit), I3 (вхід, який OnToolCall передає ядру, — новий об'єкт, а вхід події лишається незмінним), I5 (захоплення `@show`), I6; [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Паралельні субагенти захоплюють одне ім'я», «Захоплення понад VALUE_MAX», «Короткий прихований результат», «Видалене приховане значення людини», «Нечитаний `global.toml`», «Обірваний StoreCapture», «Нечитаний `space.json`», «Змінене джерело», «Резервування вилучено як покинуте», «Перезавантаження модуля», «`@show` над прихованим», «Видалене приховане значення сесії», «Пам'ять маскування переповнена», «Межа символів `retired`», «Людина зняла `hidden`», «Людина повернула давніший вміст і зняла `hidden`», «Приховане значення, записане моделлю буквально», «NoteUsed за зайнятого замка».
+**Verify:** [SP_NVAL_05_01](./named_values.sp.md#SP_NVAL_05_01) — рядки OnToolCall (6), Mask (4), OnToolCheck (2), OnAgentReport (1), OnReceive (3), OnAppend (2); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I2 (unit), I3 (вхід, який OnToolCall передає ядру, — новий об'єкт, а вхід події лишається незмінним), I5 (захоплення `@show`), I6; [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Паралельні субагенти захоплюють одне ім'я», «Захоплення понад VALUE_MAX», «Короткий прихований результат», «Видалене приховане значення людини», «Нечитаний `global.toml`», «Обірваний StoreCapture», «Нечитаний `space.json`», «Змінене джерело», «Резервування вилучено як покинуте», «Перезавантаження модуля», «`@show` над прихованим», «Видалене приховане значення сесії», «Пам'ять маскування переповнена», «Межа символів `retired`», «Людина зняла `hidden`», «Людина повернула давніший вміст і зняла `hidden`», «Приховане значення, записане моделлю буквально», «FlushUsed за зайнятого замка», «Замок зайнятий після виклику», «Рядок промпту від субагента», «Кілька нових прихованих посилань за зайнятого замка».
 
 What to create:
 | Entity | Module | Purpose |
 |--------|--------|---------|
 | маскування | `hooks/mask.ts` | MaskSet (приховані сесії, `used`, `retired` з межами й витісненням найстарішого, файли `values/` без запису), Mask результату, MaskText |
-| виклики | `hooks/calls.ts` | OnToolCall (Expand → `{ deny }` REFUSAL до виконання; Reserve; виклик ядра; захоплення → StoreCapture і `{ deny: CAPTURE_CARD }`; помилка → CAPTURE_SKIPPED; Mask кожного результату; збій хука до `next` — `deny`, після — RESULT_WITHHELD), OnToolCheck (`ask` → `allow` для переписаних) |
-| агенти й доставки | `hooks/agents.ts` | OnAgentSpawn (SPAWN_LINE до SPAWN_NAMES_MAX імен з ListValues фази 3), OnAgentReport (MaskText, REPORT_WITHHELD), OnReceive (MaskText для всіх, крім `bridge`; DELIVERY_WITHHELD) |
+| виклики | `hooks/calls.ts` | OnToolCall (Expand → `{ deny }` REFUSAL до виконання; FlushUsed; Reserve; виклик ядра; захоплення → StoreCapture і `{ deny: CAPTURE_CARD }`; помилка → CAPTURE_SKIPPED; Mask кожного результату; збій хука до `next` — `deny`, після — RESULT_WITHHELD), OnToolCheck (`ask` → `allow` для переписаних) |
+| агенти й доставки | `hooks/agents.ts` | OnAgentSpawn (SPAWN_LINE до SPAWN_NAMES_MAX імен з ListValues фази 3), OnAgentReport (MaskText, REPORT_WITHHELD), OnReceive (MaskText для всіх, крім `bridge`; DELIVERY_WITHHELD), OnAppend (MaskText рядка дверей `prompt` з origin `peer`; DELIVERY_WITHHELD) |
 | тести | `tests/mask.test.ts`, `tests/calls.test.ts`, `tests/agents.test.ts` | рядки Verify |
 
 Pseudocode sketch:
@@ -195,6 +196,7 @@ Pseudocode sketch:
         ctx = context(e)                              # сесія, корінь, агент, знімки — раз на виклик
         x = expand(e input, ctx)
         IF x.errors: RETURN { deny: REFUSAL(x.errors) }
+        IF pendingUsed AND NOT x.capture: flushUsed()   # один запис space.json на виклик
         IF x.capture: reserve(x.capture) else RETURN { deny: REFUSAL(code) }
         IF x.changed: rewritten.add(e.tool_use_id)
         r = next(x.changed ? x.input : e)
@@ -208,7 +210,7 @@ Pseudocode sketch:
 
 **Depends on:** Phases 3, 4
 **Implements:** [§02_08](./named_values.tool.sp.md#SP_NVAL_02_08) (`list`, `read`, `write`, `delete`, `share` з Lookup і замками), LIST_TAIL ([§01_08](./named_values.sp.md#SP_NVAL_01_08)), I5 і половина I7 для `share` ([§03_02](./named_values.sp.md#SP_NVAL_03_02))
-**Verify:** [SP_NVAL_05_01](./named_values.sp.md#SP_NVAL_05_01) — рядки values (6); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I5, I7 (`share` захопленого значення лишає `origin = capture`); [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Запис у захоплюване ім'я», «`share` захоплюваного імені», «`share` прихованого значення людини з джерелом», «`share` у той самий простір», «`share` із `RUNTIME`», «`share` прихованого значення сесії», «Замок не тримається під час роботи інструмента», «Покинуте резервування» (`write tok` проходить), «Обірване приховане захоплення поверх власного видимого» (`read` — `NV_HIDDEN_READ`). Плюс: схема інструмента називає кожну межу входу (STRUCT-06).
+**Verify:** [SP_NVAL_05_01](./named_values.sp.md#SP_NVAL_05_01) — рядки values (6); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I5, I7 (`share` захопленого значення лишає `origin = capture`); [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Запис у захоплюване ім'я», «`share` захоплюваного імені», «`share` прихованого значення людини з джерелом», «`share` у той самий простір», «`share` із `RUNTIME`», «`share` прихованого значення сесії», «Замок не тримається під час роботи інструмента», «Покинуте резервування» (`write tok` проходить), «Обірване приховане захоплення поверх власного видимого» (`read` — `NV_HIDDEN_READ`), «`share` з `move` прихованого значення людини з `used`», «`share` з `move` за зайнятого замка сесії», «`delete` у `RUNTIME`», «Дві сесії пишуть `GLOBAL`» (два `write`). Плюс: схема інструмента називає кожну межу входу (STRUCT-06).
 
 What to create:
 | Entity | Module | Purpose |
@@ -220,11 +222,11 @@ What to create:
 ### Phase 6 — Зв'язування з хостом і пакування (`hooks/register.ts`, `hooks/hooks.json`, `.claude-plugin/marketplace.json`, `.session-view/map.json`, `CLAUDE.md`, `docs/_framework.md`) [TODO]  {#PL_NVAL_P6}
 
 **Depends on:** Phases 1, 5
-**Implements:** зв'язування семи можливостей з [4.1 концепту](./named_values.concept.md#C_NVAL_04_01); SweepSessions на `session.start` ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)); тека сховища ([§01_01](./named_values.sp.md#SP_NVAL_01_01)); пам'ять процесу ([§01_10](./named_values.sp.md#SP_NVAL_01_10))
-**Verify:** `claude plugin validate mods/named-values`, `claude plugin test mods/named-values` (увесь набір), `tsc`. Плюс: димовий запуск в окремому процесі (`--plugin-dir mods/named-values`, stream-json, haiku) — одне посилання розгорнуто, одне захоплення, `values op=list`; повна назва `values` з `$.tool.list()` збігається з `<tool>` у текстах; перевірка карти проєкту (`session_view` op `map`) — ok.
+**Implements:** зв'язування восьми можливостей з [4.1 концепту](./named_values.concept.md#C_NVAL_04_01); SweepSessions на `session.start` ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)); тека сховища ([§01_01](./named_values.sp.md#SP_NVAL_01_01)); пам'ять процесу ([§01_10](./named_values.sp.md#SP_NVAL_01_10))
+**Verify:** `claude plugin validate mods/named-values`, `claude plugin test mods/named-values` (увесь набір), `tsc`. Плюс: димовий запуск в окремому процесі (`--plugin-dir mods/named-values`, stream-json, sonnet) — одне посилання розгорнуто, одне захоплення, `values op=list`; інструмент `values` стоїть у переліку інструментів моделі (`isDeferred: false`); повна назва `values` з `$.tool.list()` збігається з `<tool>` у текстах; перевірка карти проєкту (`session_view` op `map`) — ok.
 
 What to implement:
-- `register.ts`: хуки `tool.call` і `tool.check` без матчера, `agent.spawn`, `agent.report`, `session.receive`, `session.start`; `$.tool.register` інструмента `values`; порти `SpaceIO`, `LockIO`, `SourceIO` над `$.fs` і `$.process.run`; пам'ять модуля; `.catch` у хуках, які можуть відмовити (`tool.call`, `tool.check`), за §02_04 і §02_06.
+- `register.ts`: хуки `tool.call` і `tool.check` без матчера, `agent.spawn`, `agent.report`, `session.receive`, `session.append` (двері `prompt`), `session.start`; `$.tool.register` інструмента `values` з `isDeferred: false`; порти `SpaceIO`, `LockIO`, `SourceIO` над `$.fs` і `$.process.run`; пам'ять модуля; `.catch` у хуках, які можуть відмовити (`tool.call`, `tool.check`), за §02_04 і §02_06.
 - Рядок `named-values` у маркетплейсі `claudemods`; відкат — за [§06_01](./named_values.sp.md#SP_NVAL_06_01): плагін вимикають чи прибирають із маркетплейсу, тека `$HOME/.claude/named-values/` лишається.
 - Карта проєкту: об'єкт мода й його модулів, зв'язок із `docs.nval`; CLAUDE.md — третій мод у «What this repo is», «Commands» і «Architecture»; `docs/_framework.md` — розділ мода (шари модулів, де живе стан).
 
@@ -232,7 +234,7 @@ What to implement:
 
 **Depends on:** Phase 6
 **Implements:** [§05_03](./named_values.sp.md#SP_NVAL_05_03) — усі рядки на справжньому моді; перевірка цінності з [1.2 концепту](./named_values.concept.md#C_NVAL_01_02)
-**Verify:** [SP_NVAL_05_03](./named_values.sp.md#SP_NVAL_05_03) — усі рядки в терміналі й stream-json, з тим самим винятком доставки тімейта, що у фазі 1; [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Режим плану, інструмент людини». Плюс: виміри записано в протокол `.dev_flow/cache/live-test/named-values-live/` з рядком у `_index.yaml` кешу.
+**Verify:** [SP_NVAL_05_03](./named_values.sp.md#SP_NVAL_05_03) — усі рядки в терміналі й stream-json, з тим самим винятком доставки тімейта, що у фазі 1; рядок «Повідомлення субагента головній розмові» — і на початку ходу головної розмови, і посеред ходу; [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Режим плану, інструмент людини». Плюс: виміри записано в протокол `.dev_flow/cache/live-test/named-values-live/` з рядком у `_index.yaml` кешу.
 
 What to measure:
 | Вимір | Як | Записати |
@@ -245,12 +247,14 @@ What to measure:
 
 ## Backlog
 
-- Декларація потрібних значень у визначенні субагента чи навички, як `requires_vars` у C_VAR_AI_DSL (TD_20261212_111839_named-values-required). Здійсненність за типами хоста 2.1.339: `agent.spawn` несе `subagentType`, за яким мод знаходить файл визначення субагента; подія `skill.prompt` несе frontmatter навички (`SkillPromptInput.frontmatter`), але до плагіна рівня user на машині з керованими налаштуваннями `sec-default` її не пропускає (plugin-hooks 143), тож для навичок лишається читати файл навички за назвою з виклику Skill; проба P5 перевіряє, що саме несе запуск — return when: прогін фази 7 чи робота розробника покаже відмови перших викликів субагентів або навичок через відсутні значення, або розробник попросить після того, як перша версія стане стабільною.
+- Декларація потрібних значень у визначенні субагента чи навички, як `requires_vars` у C_VAR_AI_DSL (TD_20261212_111839_named-values-required). Здійсненність за типами хоста 2.1.339: `agent.spawn` несе `subagentType`, за яким мод знаходить файл визначення субагента; подія `skill.prompt` несе frontmatter навички (`SkillPromptInput.frontmatter`), але до плагіна рівня user на машині з керованими налаштуваннями `sec-default` її не пропускає (plugin-hooks 143), тож для навичок лишається читати файл навички за назвою з виклику Skill; проба P5 (2.1.346) показала, що `agent.spawn` несе `tool_use_id`, `description`, `subagentType`, `provider`, `parentModel`, `permissionMode`, `background`, `fork`, `name` і не несе визначення агента, тож мод шукає файл визначення за `subagentType` (plugin-hooks 166) — return when: прогін фази 7 чи робота розробника покаже відмови перших викликів субагентів або навичок через відсутні значення, або розробник попросить після того, як перша версія стане стабільною.
 - Посилення безпеки (TD_20261212_102209_named-values-security) — return when: тригер пункту «основний функціонал мода `mods/named-values` працює стабільно».
 - Швидший шлях маскування (кеш множини маскування між викликами, без читання `space.json` і переліку `values/` на кожен виклик) — return when: медіана накладних витрат у фазі 7 понад 20 мс на виклик.
-- Живий сценарій доставки тімейта, якщо P6 і фаза 7 дадуть `unobserved` — return when: команда агентів запускається на цій машині (tmux чи режим у процесі).
+- Живий сценарій доставки тімейта: у фазі 1 — `unobserved`, бо в stream-json 2.1.346 інструмента `TeamCreate` немає навіть з `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` і `teammateMode: "in-process"`, а tmux на машині немає (plugin-hooks 167) — return when: команда агентів запускається на цій машині (tmux чи режим у процесі в терміналі).
+- Виклик під правилом `ask` людини без діалогу: ключ `allowModsToOverrideDenyRules` у керованих чи користувацьких налаштуваннях або мод рівня prepend, що змінює DEC_01 концепту; за рішенням розробника діалог лишається — межа хоста (DEC_02 концепту, plugin-hooks 159) — return when: розробник попросить прибрати цей діалог.
 - Замок як умовний `$.fs.write` (`ifVersion: 0`) замість теки через процес — return when: виміри фази 7 покажуть час замка помітною частиною запису.
 - Робота на Windows (`printenv`, `mkdir -m`) — return when: мод запускають на Windows.
+- Поділ парасольки SP_NVAL: після кроку C фази 1 вона має 8 413 слів — понад `soft_split` (8 000), стан `split-planned`; запланований поділ — §05 (Verification Criteria) у дочірній `named_values.verify.sp.md`, якорі без змін, за тією самою процедурою, що й крок A — return when: наступна змістовна правка парасольки SP_NVAL або парасолька перейде `hard_split` (12 000).
 
 ## Design Decisions  {#PL_NVAL_DEC}
 
@@ -331,3 +335,6 @@ What to measure:
 | 2026-12-12 | Перша версія: сім фаз; до плану в SP_NVAL внесено рекомендаційні знахідки раунду 7 рецензії (TD_20261212_160934_named-values-spec-backlog) і повну назву інструмента в текстах (STRUCT-08) |
 | 2026-12-12 | Рецензія, раунд 8: форма створення тек (`umask 077`, `chmod 700`, теки до першого `$.fs.write`); пам'ять процесу скидає перезавантаження модуля; рядки Verify — у фазі, що будує результат (фази 3 → 4, 4 → 5), ListValues у `resolve.ts`; I3 у фазі 4, I7 для `share` у фазі 5; виняток доставки тімейта у Verify фаз 1 і 7; групи модулів за дочірніми файлами специфікації й правило читання фаз; Mask (4); навички `messaging` (109, 113) і `lists` (143) у Required Knowledge; здійсненність `requires_vars` без `skill.prompt` для плагіна рівня user |
 | 2026-12-12 | Фаза 1, крок A: SP_NVAL поділено (слова в таблиці кроку A й у варіанті A PL_NVAL_DEC_02 — виміряні після поділу); мапа префіксів `docs/_index.md` веде кожен якір до його файлу, як для SP_CTX, — речення кроку A виправлено. Рецензія, раунд 9 (TD_20261212_171051_named-values-round9): `chmod 700` і на теку мода; замок «без вкладення» в нотатках фази 3; «Покинуте резервування» — половина простору у фазі 3, `write tok` у фазі 5; нові рядки §05_04 — у Verify фаз 4 і 5 |
+| 2026-12-12 | Фаза 1, крок B: усі прогони проби — на sonnet замість haiku; розробник: «Краще перевіряти лише на sonnet» |
+| 2026-12-12 | Фаза 1 → `[DONE]` з рядком Result. Крок C: моделі всіх живих прогонів — sonnet (розробник: «Краще перевіряти лише на sonnet»), димовий запуск фази 6 теж; хук `session.append` (двері `prompt`, origin `peer`) і `isDeferred: false` у Technology Decisions і фазі 6, вісім можливостей хоста; OnAppend, FlushUsed і нові рядки Verify у фазах 2–5; рядок фази 3 «Дві сесії пишуть `GLOBAL`» — на рівні простору (N6 раунду 10); фаза 7 — повідомлення субагента на початку й посеред ходу; беклог — доставка тімейта з причиною, діалог правила `ask` людини, поля `agent.spawn` для `requires_vars`, поділ парасольки SP_NVAL (`split-planned`, 8 413 слів) |
+| 2026-12-12 | Рецензія кроку C, раунд 11: Goal — виняток правила `ask` людини, `agents.ts` з OnAppend, Required Knowledge — пункти 159–168 (F4); Verify фази 4 — «FlushUsed за зайнятого замка» (F6); Verify фази 5 — «Дві сесії пишуть `GLOBAL`» і «`share` з `move` за зайнятого замка сесії» (F10, F2) |

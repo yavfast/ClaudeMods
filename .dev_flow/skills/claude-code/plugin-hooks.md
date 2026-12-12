@@ -13,7 +13,7 @@ freshness:
 
 # Моди Claude Code: поведінка хоста, яку треба знати
 
-Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (158 пунктів) лежать у дев'яти тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
+Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (168 пунктів) лежать у дев'яти тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
 
 ## Contents
 
@@ -21,7 +21,7 @@ freshness:
 - [Context](#context) — звідки взялися пункти
 - [Key Concepts](#key-concepts) — форма хука, валідатор, `.catch`, тести, типи
 - [Usage in This Project](#usage-in-this-project) — де в `context-editor` застосовано компактизацію, команди і живі прогони
-- [Pitfalls](#pitfalls) — покажчик пунктів 1–158 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
+- [Pitfalls](#pitfalls) — покажчик пунктів 1–168 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
   - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, `$.model`, `$.agent`, порядок хуків
   - [plugin-hooks-commands.md](plugin-hooks-commands.md) — Команди, ходи й промпти плагіна: `$.command.run`, неінтерактивний хост, події ходу, `$.prompt.submit`, `$.ui.log`
   - [plugin-hooks-compaction.md](plugin-hooks-compaction.md) — Компактизація від обробника, `handle`, злиття за `message.id`, `--resume` і ремонт
@@ -223,6 +223,16 @@ freshness:
 | 156 | `$.env.set` → змінна в кожному Bash; команда з `$VAR` — `ask` ядра («A variable … can't be checked»), режим auto виконав без діалогу; видно лише ім'я | [plugin-hooks-api.md#p156](plugin-hooks-api.md#p156) |
 | 157 | Драйвер під screen: `-X stuff` підставляє `$VAR` у набраний текст — `$` у набраному не вживати | [plugin-hooks-dev.md#p157](plugin-hooks-dev.md#p157) |
 | 158 | Bash із `${{`: хост не розбирає команду — у режимі dontAsk відмовляє розбір дозволу, у режимі auto й на heredoc — перевірка безпеки («can't be sure it read this command»), ще до класифікатора; спецсимвол-маркер (`※`) проходить — файл писати `Write` | [plugin-hooks-context.md#p158](plugin-hooks-context.md#p158) |
+| 159 | Правило `ask` людини стоїть над allow плагіна рівня user (sec-default), діалог показує переписаний вхід; `allowModsToOverrideDenyRules` у `--settings` не діє | [plugin-hooks-context.md#p159](plugin-hooks-context.md#p159) |
+| 160 | Відмова ядра за `deny` доходить до `tool.call` як `{ isError, text }` з переписаним входом; Read каталогу з `deny` — відмова до `tool.check` | [plugin-hooks-context.md#p160](plugin-hooks-context.md#p160) |
+| 161 | `{ deny }` після успіху — `is_error: true` з «… ran, and a plugin withheld its result:»; на помилку ядра — без префікса | [plugin-hooks-context.md#p161](plugin-hooks-context.md#p161) |
+| 162 | `$.tool.register` без `isDeferred` — інструмент за ToolSearch; `isDeferred: false` — у переліку | [plugin-hooks-context.md#p162](plugin-hooks-context.md#p162) |
+| 163 | `SendMessage` субагента до `main`: немає `session.receive`, переписаний `prompt.submit` хост відкидає на початку ходу; працює `session.append` дверей `prompt` з origin `peer` | [plugin-hooks-messaging.md#p163](plugin-hooks-messaging.md#p163) |
+| 164 | Режим плану й інструменти людини: allow плагіна ігнорується; діалоги AskUserQuestion і ExitPlanMode показують переписаний вхід; безголовий режим плану розв'язує `ask` запитом `side_query` | [plugin-hooks-context.md#p164](plugin-hooks-context.md#p164) |
+| 165 | sec-default оминає частину дверей `tool.describe` плагіна рівня user | [plugin-hooks-context.md#p165](plugin-hooks-context.md#p165) |
+| 166 | `agent.spawn`: `subagentType`, `provider`, `parentModel`, `permissionMode`, `background`, `fork`, `name` — без визначення агента | [plugin-hooks-context.md#p166](plugin-hooks-context.md#p166) |
+| 167 | stream-json 2.1.346: `TeamCreate` немає навіть з `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` | [plugin-hooks-messaging.md#p167](plugin-hooks-messaging.md#p167) |
+| 168 | Транскрипти проби несуть пошту облікового запису (`session_context`) — замінити перед кешем; драйвер із сусіднім модулем — без `python3 -I` | [plugin-hooks-dev.md#p168](plugin-hooks-dev.md#p168) |
 
 ## References
 

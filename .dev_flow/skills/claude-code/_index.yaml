@@ -54,10 +54,10 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-context.md
-    skill: ClaudeCodePluginHooksContext      # пункти 33, 37, 41, 53–55, 67, 69, 70, 74, 86
-    topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, auto-mode, tool-result-clearing, session.append, safe-point]
+    skill: ClaudeCodePluginHooksContext      # пункти 33, 37, 41, 53–55, 67, 69, 70, 74, 86; 152–155, 158 (спайки named_values і named_values_forms, 2026-12-12); 159–162, 164–166 (проба PL_NVAL фази 1, крок B, 2026-12-12)
+    topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, auto-mode, tool-result-clearing, session.append, safe-point, tool.call, tool.check, input-rewrite, result-masking, permissions, agent.spawn, ask-rule, sec-default, isDeferred, tool.describe, ToolSearch, plan-mode]
     source: implementation
-    updated: 2026-12-01
+    updated: 2026-12-12
     written_against: Claude Code 2.1.296
     state: stale        # пункт 86 — наживо на 2.1.325 (2026-11-16, спайк context_supervisor); як у plugin-hooks.md: на 2.1.299/2.1.301 не перезвірено
     promotion: candidate
@@ -72,19 +72,19 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-messaging.md
-    skill: ClaudeCodePluginHooksMessaging      # пункти 108–115 (спайк agent_messaging, 2026-11-26); 127–128 — у plugin-hooks-commands.md (аудит skills 2026-12-01)
-    topics: [session.send, session.receive, SendMessage, ListAgents, peer, cross-session, crossSessionInbound, sessions-registry, rename, rate-limit, prompt.submit]
+    skill: ClaudeCodePluginHooksMessaging      # пункти 108–115 (спайк agent_messaging, 2026-11-26); 127–128 — у plugin-hooks-commands.md (аудит skills 2026-12-01); 163, 167 (проба PL_NVAL фази 1, крок B, CLI 2.1.346, 2026-12-12)
+    topics: [session.send, session.receive, SendMessage, ListAgents, peer, cross-session, crossSessionInbound, sessions-registry, rename, rate-limit, prompt.submit, session.append, agent-teams, TeamCreate]
     source: implementation
-    updated: 2026-12-01
+    updated: 2026-12-12
     written_against: Claude Code 2.1.332
     state: stale        # хост 2.1.333 новіший за written_against (аудит skills 2026-12-01); наживо на CLI 2.1.332 (термінал під screen і stream-json), 2026-11-26, спайк agent_messaging; VS Code — лише справжній обмін головної сесії
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-dev.md
-    skill: ClaudeCodePluginHooksDev      # пункти 31, 42, 56, 90, 96, 134 (з plugin-hooks-api.md), 132, 133, 135 (з plugin-hooks-ui.md); поділ — аудит skills 2026-12-01
-    topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide]
+    skill: ClaudeCodePluginHooksDev      # пункти 31, 42, 56, 90, 96, 134 (з plugin-hooks-api.md), 132, 133, 135 (з plugin-hooks-ui.md); поділ — аудит skills 2026-12-01; 157 (спайк named_values), 168 (проба PL_NVAL фази 1, 2026-12-12)
+    topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide, transcripts, privacy, python-isolated]
     source: implementation
-    updated: 2026-12-11
+    updated: 2026-12-12
     written_against: 'Claude Code 2.1.295–2.1.332 (кожен пункт — зі своєю версією)'
     state: stale        # установлений хост 2.1.333 новіший за всі пункти файлу
     promotion: candidate
