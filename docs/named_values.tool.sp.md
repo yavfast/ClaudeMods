@@ -40,8 +40,8 @@
 **Output** (текст):
 | Op | Результат |
 |----|-----------|
-| list | рядок на значення: `※<SPACE>::<name>  <visible\|hidden> <RW\|RO>  <size> chars  <owner коротко>  ["<перегляд>"]  [— <note>]  [(shadowed by <SPACE>)]`; перегляд — лише видимого, перший рядок до PREVIEW_MAX символів; вбудовані — з вмістом; нечитаний простір — рядок з назвою файлу й рядком помилки; порядок — `SESSION`, `PROJECT`, `GLOBAL`, `RUNTIME`, за абеткою; не більше LIST_MAX рядків, далі — LIST_TAIL |
-| read | вміст видимого значення до READ_MAX символів; `lines` — рядки з номерами; `search` — до SEARCH_MAX рядків із номерами; понад межу — обрізано з підказкою `lines`; вкладені посилання — як записано, нерозгорнутими; відповідь проходить Mask ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)), тож прихований вміст у видимому значенні показано як RefText |
+| list | рядок на значення: `※<SPACE>::<name>  <visible\|hidden> <RW\|RO>  <size> chars  <owner коротко>  ["<перегляд>"]  [— <note>]  [(shadowed by <SPACE>)]`; значення людини з джерелом, яке перелік не запускає, замість розміру має `env source` чи `command source`; власник коротко — `person`, агент цієї сесії (`main` чи id субагента) або для іншої сесії перші 8 символів її id, `…` і `/<агент>`, а для захопленого значення ще ` (capture)` (походження, 3.4 концепту); перегляд — лише видимого, перший рядок до PREVIEW_MAX символів, у лапках як рядок JSON; MaskText множини маскування виклику діє на весь вміст до того, як мод бере перший рядок, обрізає його й бере в лапки, тож обрізання чи екранування лапок не розриває прихованого вмісту; вбудовані — з вмістом; нечитаний простір — рядок `<SPACE> unreadable: <файл>:<рядок>: <причина>`; порядок — `SESSION`, `PROJECT`, `GLOBAL`, `RUNTIME`, за абеткою; не більше LIST_MAX рядків, далі — LIST_TAIL; жодного рядка — NO_VALUES |
+| read | вміст видимого значення до READ_MAX символів; MaskText множини маскування виклику діє на весь вміст до `lines`, `search`, обрізання й лічби READ_CUT, тож рядки, пошук і обрізання бачать RefText, а не частини прихованого вмісту, і пошук підрядка прихованого значення дає NO_MATCH; `lines` — рядки з номерами, кожен `<номер>\t<рядок>`; `search` — до SEARCH_MAX таких рядків, що містять текст, а з `lines` — лише в цих рядках; понад SEARCH_MAX — SEARCH_MORE, жодного — NO_MATCH; понад READ_MAX — обрізано з READ_CUT; вкладені посилання — як записано, нерозгорнутими; вбудовані імена читаються; видиме значення людини з джерелом — через Resolve ([§02_02](./named_values.storage.sp.md#SP_NVAL_02_02)); відповідь проходить Mask ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)), тож прихований вміст у видимому значенні показано як RefText |
 | write | `written ※<SPACE>::<name> (<visible\|hidden>, <size> chars)` |
 | delete | `deleted ※<SPACE>::<name>` |
 | share | `copied\|moved ※<FROM>::<name> to ※<TO>::<name>` |
@@ -49,7 +49,7 @@
 **Errors:**
 | Code | Condition | Guidance |
 |------|-----------|----------|
-| NV_BAD_OP | невідома операція чи бракує обов'язкового поля; `share` у той самий простір (`share into the same space`): простір джерела — `to` | схема інструмента; для `share` — інший `to` |
+| NV_BAD_OP | невідома операція, бракує обов'язкового поля чи поле іншого типу; примітка не в один рядок до 500 символів; `lines` не у формі `<від>-<до>` чи за кінцем значення; NUL у вмісті для `PROJECT` чи `GLOBAL` (підмножина TOML NUL не тримає, [storage §01_03](./named_values.storage.sp.md#SP_NVAL_01_03)); `share` у той самий простір (`share into the same space`): простір джерела — `to` | схема інструмента; для `share` — інший `to` |
 | NV_BAD_NAME, NV_RESERVED | ім'я поза граматикою; зарезервоване ім'я (SPACES, BUILTINS) | інше ім'я |
 | NV_NOT_FOUND | `read`, `delete`, `share` — імені немає; `share` зі `space: RUNTIME` | `list` |
 | NV_HIDDEN_READ | `read` прихованого значення | вміст не показується; вживати `※name` |
@@ -90,8 +90,9 @@ share(name, space?, to, move, note?, flags, overwrite):
     IF space == RUNTIME: NV_NOT_FOUND                # у RUNTIME лише вбудовані, а їх CheckName уже відмовив
     IF space == to: NV_BAD_OP(share into the same space)
     WITH locks of src space and `to`, each once, in the order SESSION, PROJECT, GLOBAL:   # простір джерела при space = null — Lookup нижче
+        IF space IN [null, SESSION] AND live reserved[name]: NV_CAPTURE_BUSY   # до Lookup і запису в `to`: ім'я, яке захоплює виклик, ще може не мати значення
         src = Lookup(name, space)                    # визначення як записано: джерело не запускається
-        IF src.space == SESSION AND live reserved[name]: NV_CAPTURE_BUSY   # до запису в `to`
+        IF move: умови DeleteRules (RO, власник) для src   # до запису в `to`: відмовлене перенесення нічого не копіює
         target flags = src flags OR requested flags  # лише посилення
         origin = src.origin == capture ? capture : agent   # непрозорість захопленого переходить разом із ним (I7)
         WriteRules(name, to, src.def, note ?? src.note, target flags, overwrite, origin)   # усередині тіла з замком `to`
@@ -103,6 +104,8 @@ share(name, space?, to, move, note?, flags, overwrite):
 `src.def` — визначення джерела як записано: `{content}` для `value` і для значення сесії (вміст `values/<name>`), `{env}` чи `{command}` для джерела людини. Тож `share` визначення `env` чи `command` у файл `to` пише той самий ключ, а не вміст.
 
 **Lookup(name, space)** — затінення Resolve без розв'язання: запис файлу людини з `value`, `env` чи `command` як записано, у SESSION — запис і вміст `values/<name>`; імені немає — `NV_NOT_FOUND`; запис сесії без файлу вмісту — `NV_SPACE_UNREADABLE` ([storage §01_04](./named_values.storage.sp.md#SP_NVAL_01_04)). Lookup не запускає джерела й не викликає NoteUsed: `share` не віддає вмісту моделі, а визначення `env` чи `command` копіюється нерозв'язаним; лише копія прихованого значення сесії, а з `move` — і копія прихованого значення людини, чий RefText є в `used`, додається в `used` кроком `share` (вміст, який множина маскування вже тримала, лишається замаскованим). Коли `space` — null, мод спершу бере замок сесії й шукає ім'я в знімку SESSION, прочитаному під цим замком: є — далі все під ним разом із замком `to`; немає — знімає його, визначає простір джерела `s` за знімками PROJECT і GLOBAL (`s` = `to` — `NV_BAD_OP` `share into the same space` до замків), бере замки `s` і `to` за тим самим порядком і повторює Lookup(name, s) лише в `s` (імені там уже немає — `NV_NOT_FOUND`). Тож резервування не з'явиться між перевіркою й видаленням, а жоден замок не береться двічі.
+
+**Відповідь** інструмента — текст: успіх за таблицею Output, відмова — VALUES_ERROR з кодом таблиці помилок і порадою, збій порту (читання чи запис файлу) — VALUES_FAILED із рядком налагодження без вмісту ([§01_08](./named_values.sp.md#SP_NVAL_01_08)); обидві відмови хук прив'язки віддає як помилку виклику. Старий вміст прихованого значення, яке `write` чи `share` замінив або `delete` видалив, іде в `retired` одразу, як і вміст, замінений StoreCapture ([§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05)): між заміною й наступною побудовою множини маскування його могли б і не побачити.
 
 Власник `caller` — `<session_id>/<агент виклику>`. Агент тієї самої сесії з тим самим ідентифікатором — той самий власник; агент іншої сесії — інший ([SP_NVAL_DEC_06](./named_values.sp.md#SP_NVAL_DEC_06)).
 
@@ -117,3 +120,5 @@ share(name, space?, to, move, note?, flags, overwrite):
 | 2026-12-12 | Код фази 3 PL_NVAL: `NV_TOO_BIG` і для `write` чи `share`, після якого файл людини перейшов би FILE_MAX байтів (§02_08; storage §02_09) |
 | 2026-12-12 | Код фази 3 PL_NVAL: `NV_SPACE_UNREADABLE` і для `write` чи `share` у файл `PROJECT` іншого кореня з тим самим ключем (§02_08; storage §02_09) |
 | 2026-12-12 | Рецензія фази 3, раунд 15: запис сесії без файлу вмісту — `NV_SPACE_UNREADABLE` у Lookup і в таблиці помилок (S7, DOC-01) |
+| 2026-12-12 | Код фази 5 PL_NVAL (рішення агента, Autonomy: full): форми відповідей `list` і `read` (власник коротко, `env source` / `command source`, рядок нечитаного простору, `<номер>\t<рядок>`, `search` у межах `lines`), VALUES_ERROR і VALUES_FAILED; NV_BAD_OP для поля іншого типу, примітки, `lines` і NUL у файл людини; `share` відмовляє NV_CAPTURE_BUSY за живого резервування імені до Lookup і перевіряє умови перенесення до копії; старий прихований вміст після `write` і `delete` — у `retired` одразу |
+| 2026-12-13 | Рецензія фази 5, раунд 19: `read` і `list` маскують вміст до рядків, пошуку, обрізання й перегляду (F1 must, I2); перелік позначає захоплене значення ` (capture)` (P4); `share` поверх прихованого значення в `to` — старий вміст у `retired` одразу (S3) |

@@ -189,3 +189,15 @@ test('[SP_NVAL_02_04] Збій хука: before `next` the call is refused, afte
   expect(await onToolCall(w.call(), bashCall('ls', 'tu-4'), failing('next'))).toEqual({ deny: RESULT_WITHHELD })
   expect(w.fs.debug.filter(l => l.startsWith('named-values: OnToolCall Bash: ')).length).toBe(4)
 })
+
+test('[SP_NVAL_02_04] A call with a capture mark skips FlushUsed: under a held lock it waits once, at Reserve (M11, round 17)', async () => {
+  const w = new World()
+  w.person('GLOBAL', "[a]\nvalue = 'secret-aaaaaaaa'\nhidden = true\n")
+  w.fs.dirs.set(`${SPACE_JSON}.lock`, w.fs.clock)
+  const t0 = w.fs.clock
+  const run = recorder(() => bash('x'))
+  expect(await onToolCall(w.call(), bashCall('use ※GLOBAL::a ※→out'), run.next)).toEqual({ deny: refusal(OWN, ['※→out: NV_LOCKED']) })
+  const waited = w.fs.clock - t0
+  expect(waited >= LOCK_WAIT_MS && waited < 2 * LOCK_WAIT_MS).toBe(true)
+  expect(run.seen).toHaveLength(0)
+})

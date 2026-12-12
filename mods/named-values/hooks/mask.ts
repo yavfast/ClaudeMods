@@ -6,9 +6,10 @@
 import { isName, refText } from './refs'
 import { resolve, type ResolveDeps, sourceKey, type SourceIO } from './resolve'
 import { dropUsed, type FileEntry, type Operation, sessionFolder, type SessionMeta, type Store } from './space'
-import { codePoints } from './toml'
+import { codePoints, type PersonEntry } from './toml'
 import {
   ERROR_NOTES_WITHHELD,
+  FAILED_RETRY_MS,
   HIDDEN_MIN,
   MARK,
   RETIRED_CHARS_MAX,
@@ -35,9 +36,20 @@ export interface MaskMemory {
   prev: { session: string; pairs: Map<string, string> } | null // RefText → content of the session's last build
   files: Map<string, { mtimeMs: number; bytes: number; text: string }> // the content files of the last listing, by path
   chain: Promise<unknown> // the builds of this memory run one after another (F1, round 17)
+  // RefText → the person's entry whose source failed in a build, and when: no build runs it again while the
+  // file holds that very entry (a changed file is parsed anew, its entries are new objects) and FAILED_RETRY_MS
+  // has not passed (N1, round 18; S2, round 19)
+  failed: Map<string, { entry: PersonEntry; at: number }>
 }
 
-export const newMaskMemory = (): MaskMemory => ({ retired: new Map(), retiredChars: 0, prev: null, files: new Map(), chain: Promise.resolve() })
+export const newMaskMemory = (): MaskMemory => ({
+  retired: new Map(),
+  retiredChars: 0,
+  prev: null,
+  files: new Map(),
+  chain: Promise.resolve(),
+  failed: new Map(),
+})
 
 // [SP_NVAL_DEC_09] The old content of a hidden value goes to `retired`: one entry per content with the newest
 // RefText, which also becomes the newest to evict; past RETIRED_MAX entries or RETIRED_CHARS_MAX characters
@@ -102,17 +114,52 @@ const longEnough = (c: string): boolean => c.length >= 2 * HIDDEN_MIN || (c.leng
 // build had and this one has not (or has with other content) retires, unless the value is now visible with
 // that content; a retired entry whose value is now visible with that very content goes; a `sources` entry of a
 // value the readable snapshot no longer gives a source goes. The builds of one memory run one after another:
-// each compares with the last finished build, so overlapping calls lose no content (F1, round 17).
-export function maskSet(d: MaskDeps): Promise<Pair[]> {
+// each compares with the last finished build, so overlapping calls lose no content (F1, round 17). A wait in
+// that queue counts against the hook's own budget, so the one step that may run a source — the person values
+// of `used` — runs before the build joins it, in the call's own `$` wait, which the budget does not count;
+// a source that failed is not run again by a build until the person's file changes (N1, round 18).
+export async function maskSet(d: MaskDeps): Promise<Pair[]> {
+  const people = await personPairs(d)
   const run = d.mm.chain.then(
-    () => build(d),
-    () => build(d),
+    () => build(d, people),
+    () => build(d, people),
   )
   d.mm.chain = run.catch(() => undefined)
   return run
 }
 
-async function build(d: MaskDeps): Promise<Pair[]> {
+// The hidden person values of `used` with their content (RefText → content). `used` loses a reference whose
+// readable snapshot no longer holds it hidden; an unreadable file and a failed source keep the reference,
+// without a pair.
+async function personPairs(d: MaskDeps): Promise<Map<string, string>> {
+  const { st, op, mm } = d
+  const out = new Map<string, string>()
+  const rd: ResolveDeps = { op, mem: st.mem, src: d.src, retire: (c, r) => retire(mm, c, r) }
+  await op.sessionSnap() // a fresh read of space.json brings its `used` back after a module reload ([SP_NVAL_01_10])
+  for (const ref of [...st.mem.used]) {
+    const at = parseRef(ref)
+    if (!at || (at.space !== 'PROJECT' && at.space !== 'GLOBAL')) continue
+    const snap = await op.person(at.space)
+    if (snap.kind === 'unreadable') continue // kept: masked again once the file reads
+    const e = snap.entries.get(at.name)
+    if (!e || !e.hidden) {
+      dropUsed(st.mem, ref)
+      continue
+    }
+    const cached = st.mem.sources.get(ref)
+    const f = mm.failed.get(ref)
+    if (!('content' in e.def) && !(cached && cached.source === sourceKey(e.def)) && f?.entry === e && op.now - f.at < FAILED_RETRY_MS) continue
+    const r = await resolve(rd, at.name, at.space)
+    if (r.kind === 'found') {
+      out.set(ref, r.content)
+      mm.failed.delete(ref)
+    } else if (r.kind === 'error' && r.code === 'NV_SOURCE_FAILED') mm.failed.set(ref, { entry: e, at: op.now })
+  }
+  for (const ref of [...mm.failed.keys()]) if (!st.mem.used.has(ref)) mm.failed.delete(ref)
+  return out
+}
+
+async function build(d: MaskDeps, people: ReadonlyMap<string, string>): Promise<Pair[]> {
   const { st, op, mm } = d
   const current = new Map<string, string>() // RefText → content: this build's values, compared with the last build
   const leftovers: Pair[] = [] // values/<name>.tmp: masked, never compared
@@ -139,20 +186,7 @@ async function build(d: MaskDeps): Promise<Pair[]> {
   }
   for (const p of mm.files.keys()) if (!listed.has(p)) mm.files.delete(p) // another session's files too (F4)
 
-  const rd: ResolveDeps = { op, mem: st.mem, src: d.src, retire: (c, r) => retire(mm, c, r) }
-  for (const ref of [...st.mem.used]) {
-    const at = parseRef(ref)
-    if (!at || (at.space !== 'PROJECT' && at.space !== 'GLOBAL')) continue
-    const snap = await op.person(at.space)
-    if (snap.kind === 'unreadable') continue // kept: masked again once the file reads
-    const e = snap.entries.get(at.name)
-    if (!e || !e.hidden) {
-      dropUsed(st.mem, ref)
-      continue
-    }
-    const r = await resolve(rd, at.name, at.space)
-    if (r.kind === 'found') current.set(ref, r.content) // a failed source keeps the reference, without a pair
-  }
+  for (const [ref, content] of people) current.set(ref, content)
   // [SP_NVAL_01_10] `sources` keeps entries of values the readable snapshots still give a source (F3, round 17)
   for (const ref of [...st.mem.sources.keys()]) {
     const at = parseRef(ref)

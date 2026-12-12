@@ -147,3 +147,13 @@ test('[SP_NVAL_02_08] ListValues: spaces in order, names by alphabet, shadowing,
   expect(rows[4]).toMatchObject({ source: 'env', size: null, preview: null })
   expect(rows[7]).toMatchObject({ preview: APP })
 })
+
+test('[SP_NVAL_02_02] A source port that rejects: NV_SOURCE_FAILED with SOURCE.start, never the error text (M20, round 17)', async () => {
+  const { fs, st, src, deps } = setup()
+  src.run = async (): Promise<never> => {
+    throw new Error('spawn EACCES /private/path')
+  }
+  fs.put(GLOBAL, "version = 1\n[tok]\ncommand = ['pass', 'show']\n")
+  expect(await resolve(deps(), 'tok', null)).toEqual({ kind: 'error', code: 'NV_SOURCE_FAILED', ref: '※GLOBAL::tok', reason: SOURCE.start })
+  expect(st.mem.sources.size).toBe(0)
+})

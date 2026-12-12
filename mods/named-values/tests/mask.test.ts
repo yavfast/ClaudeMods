@@ -3,9 +3,9 @@
 
 import { expect, test } from 'claude-code/testing'
 import { mask, maskSet, type MaskDeps, maskText, newMaskMemory, type Pair, retire } from '../hooks/mask'
-import { type ResolveDeps, resolve } from '../hooks/resolve'
+import { type ResolveDeps, resolve, type SourceRun } from '../hooks/resolve'
 import { flushUsed, operation, valueFile } from '../hooks/space'
-import { ERROR_NOTES_WITHHELD, LOCK_WAIT_MS, RETIRED_CHARS_MAX, RETIRED_MAX, VALUE_MAX } from '../hooks/texts'
+import { ERROR_NOTES_WITHHELD, FAILED_RETRY_MS, LOCK_WAIT_MS, RETIRED_CHARS_MAX, RETIRED_MAX, VALUE_MAX } from '../hooks/texts'
 import { done, ROOT } from './fs-fixtures'
 import { GLOBAL, SECRET, SID, SPACE_JSON, until, withIo, World } from './hook-fixtures'
 
@@ -182,7 +182,86 @@ test('[SP_NVAL_02_05] The content-file cache: a rewrite of the same length is re
   expect(await set(w)).toEqual({ 'AAAAAAAA-secret': '※SESSION::tok' })
   w.sessionValue('tok', 'BBBBBBBB-secret', { hidden: true }) // same length, new mtime
   expect((await set(w))['BBBBBBBB-secret']).toBe('※SESSION::tok')
+  // the same mtime with other bytes is read again too (M4b, round 18)
+  const path = `${ROOT}/${valueFile(SID, 'tok')}`
+  w.fs.put(path, 'CCCCCCCC-secret-longer', w.fs.files.get(path)!.mtimeMs)
+  expect((await set(w))['CCCCCCCC-secret-longer']).toBe('※SESSION::tok')
   // a build of another session keeps no cached content of this one
   await maskSet({ st: w.st, op: operation(w.st, { ...w.ids(), session: 'sess-2' }), src: w.src, mm: w.mm })
   expect([...w.mm.files.keys()].some(p => p.includes(`/${SID}/`))).toBe(false)
+})
+
+test("[SP_NVAL_02_05] A build of another session compares with nothing: none of the first session's values retire (M08, round 17)", async () => {
+  const w = new World()
+  w.sessionValue('tok', SECRET, { hidden: true })
+  expect(await set(w)).toEqual({ [SECRET]: '※SESSION::tok' })
+  const other = await maskSet({ st: w.st, op: operation(w.st, { ...w.ids(), session: 'sess-2' }), src: w.src, mm: w.mm })
+  expect([other, w.mm.retired.size]).toEqual([[], 0])
+})
+
+test('[SP_NVAL_01_10] `sources` loses the entry of a value the person turned into `value = …` (M3c, round 18)', async () => {
+  const w = new World({ 'pass show a': done('first-secret-A\n') })
+  w.person('GLOBAL', "[tok]\ncommand = ['pass', 'show', 'a']\nhidden = true\n")
+  await resolve(rd(w), 'tok', null)
+  expect(w.st.mem.sources.size).toBe(1)
+  w.person('GLOBAL', "[tok]\nvalue = 'plain-secret-C'\nhidden = true\n")
+  await maskSet(md(w))
+  expect(w.st.mem.sources.size).toBe(0)
+})
+
+test('[SP_NVAL_02_05] No source runs in the queue of builds: a build behind one that stands in a source ends first; a failed source runs again only once the file changes (N1, round 18)', async () => {
+  const w = new World()
+  w.person('GLOBAL', "[tok]\ncommand = ['pass', 'show']\nhidden = true\n")
+  w.st.mem.used.add('※GLOBAL::tok')
+  let open = (): void => undefined
+  const gate = new Promise<void>(r => (open = r))
+  let calls = 0
+  w.src.run = async (): Promise<SourceRun> => {
+    calls++
+    if (calls > 1) return { kind: 'failed' }
+    await gate
+    return done('slow-secret-1\n')
+  }
+  let aDone = false
+  const a = maskSet(md(w)).then(p => ((aDone = true), p))
+  await until(() => calls === 1)
+  let b: Pair[] | null = null
+  void maskSet(md(w)).then(p => (b = p))
+  await until(() => b !== null) // its own source failed; the queue held no source of the first build
+  expect([aDone, b, calls]).toEqual([false, [], 2])
+  await maskSet(md(w)) // the failed source is not run again while the file holds the same entry
+  expect(calls).toBe(2)
+  open()
+  expect(Object.fromEntries(await a)).toEqual({ 'slow-secret-1': '※GLOBAL::tok' })
+  expect(w.mm.failed.size).toBe(0)
+  // a failing source: one run per file version
+  const v = new World()
+  v.person('GLOBAL', "[tok]\ncommand = ['pass', 'show']\nhidden = true\n")
+  v.st.mem.used.add('※GLOBAL::tok')
+  await maskSet(md(v))
+  await maskSet(md(v))
+  expect(v.src.runs).toEqual(['pass show'])
+  v.person('GLOBAL', "[tok]\ncommand = ['pass', 'show']\nhidden = true\n") // the same text, a new file version
+  await maskSet(md(v))
+  expect(v.src.runs).toEqual(['pass show', 'pass show'])
+  // the same file version after FAILED_RETRY_MS: retried, so a source that recovers is masked again (S2, round 19)
+  v.fs.clock += FAILED_RETRY_MS
+  await maskSet(md(v))
+  expect(v.src.runs).toEqual(['pass show', 'pass show', 'pass show'])
+})
+
+test('[SP_NVAL_02_05] A source that recovered through Expand is masked although a build remembers its failure; `failed` keeps only references of `used` (S1, round 19)', async () => {
+  const w = new World()
+  w.person('GLOBAL', "[tok]\ncommand = ['pass', 'show']\nhidden = true\n")
+  w.st.mem.used.add('※GLOBAL::tok')
+  let calls = 0
+  w.src.run = async (): Promise<SourceRun> => (++calls === 1 ? { kind: 'failed' } : done('recovered-secret\n'))
+  expect(await maskSet(md(w))).toEqual([])
+  expect(w.mm.failed.size).toBe(1)
+  await resolve(rd(w), 'tok', null) // a call's Expand runs the source: `sources` holds the content
+  expect(Object.fromEntries(await maskSet(md(w)))).toEqual({ 'recovered-secret': '※GLOBAL::tok' })
+  // a remembered failure whose reference left `used` goes with the next build
+  w.mm.failed.set('※GLOBAL::gone', { entry: w.mm.failed.get('※GLOBAL::tok')?.entry ?? ({} as never), at: 0 })
+  await maskSet(md(w))
+  expect(w.mm.failed.has('※GLOBAL::gone')).toBe(false)
 })

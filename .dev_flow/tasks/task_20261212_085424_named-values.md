@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261212_085424_named-values`
 > **Created:** 2026-12-12 08:54
-> **Last updated:** 2026-12-12 23:27
+> **Last updated:** 2026-12-13 00:19
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a66b7f48`
 > **Autonomy:** full — "Далі продовжуй в автономному режимі" (розробник, 2026-12-12 23:14, з фази 4 PL_NVAL; до цього — `checkpoints`)
@@ -18,7 +18,7 @@
 
 | Field | Value |
 |-------|-------|
-| Pipeline phase | implement — PL_NVAL фаза 4 |
+| Pipeline phase | implement — PL_NVAL фаза 6 (наступна) |
 | Role style | `formal` |
 
 ## Subtasks
@@ -271,9 +271,9 @@ Activity:
 - 2026-12-12 22:18 Commit sign-off фази 3: розробник на «Ready to commit?» — «Ок».
 - 2026-12-12 22:18 Коміт `92c12b9` [PL_NVAL][SP_NVAL]: фаза 3 — сховище мода (`toml`, `lock`, `space`, `resolve`, `sweep`), 32 постійні тести (Keep-Test: spec — 1, complex — 31), рецензія, раунди 15–16, правило STRUCT-09, plugin-hooks 169. Далі — фаза 4.
 
-### claude-session-a66b7f48 — implement PL_NVAL phase 4 (in-progress)
+### claude-session-a66b7f48 — implement PL_NVAL phase 4 (done)
 
-> Author: `claude-session-a66b7f48` — Created: 2026-12-12 22:30 — Last updated: 2026-12-12 23:27 — Status: in-progress
+> Author: `claude-session-a66b7f48` — Created: 2026-12-12 22:30 — Last updated: 2026-12-12 23:28 — Status: done
 
 **Phase start:** ▶ implement · chat uk / docs uk · style formal · rules concurrency (CONC-01, CONC-02), structure (STRUCT-01, STRUCT-02, STRUCT-08, STRUCT-09), error-handling (ERR-01), performance (PERF-01, PERF-02, PERF-03), docs (DOC-01), process (PROC-01) · skills claude-code/plugin-hooks (`stale`; `tool.call`, `tool.check`, `agent.spawn`, `agent.report`, `session.receive`, `session.append` звірено з типами 2.1.339; пункти 100, 152–167), context-editing/named-values-evidence (`current`) · tools phase-start (`failing` — пункти вручну) · stage working
 
@@ -284,9 +284,9 @@ Activity:
 - [x] Перевірки фази: `claude plugin test mods/named-values` — 71 pass (набір задачі — усі тести мода); `claude plugin validate` — passed; `tsc` 5.6.3 strict над типами 2.1.339 — exit 0, і з `noUnusedLocals` — без зауважень; hooks §02_05 — коли вміст іде в `retired`; карта — об'єкт `nval.hooks`; фаза 4 плану → `[DONE]`.
 - [x] Рецензія, раунд 17 (full, знімок `64d772d`): FAIL — F1, F3 must, F2, F4, F5 should, F6–F8 prefer; розробник: «F1–F5, F7, confirm (Рекомендовано)»; виправлено, тести — 74 pass (кожну правку ловить тест: 8 мутацій на копії — усі вбито); F6 — TD_20261212_231655_named-values-round17.
 - [x] Рецензія, раунд 18 (confirm, знімок `b559fb5`): PASS with warnings — F1–F5, F7 підтверджено; нові N1–N5 — у TD_20261212_231655_named-values-round17 без правок (порядок розробника), N1 — до фази 6; правило CONC-03.
-- [ ] Коміт фази 4 (Autonomy: full).
+- [x] Коміт фази 4 без зупинки (Autonomy: full): `cd63e6b`.
 
-**Next:** коміт фази 4, потім фаза 5 — docs/named_values.plan.md § Phase 5
+**Next:** фаза 5 PL_NVAL — інструмент `values` (`hooks/tool.ts`); на старті — беклог TD_20261212_231655_named-values-round17 (N1 — до фази 6) — docs/named_values.plan.md § Phase 5
 
 Activity:
 - 2026-12-12 22:30 Старт фази 4 PL_NVAL; беклог раунду 15 внесено (TD_20261212_214624 → `promoted`): позначка `abandoned` тепер за сесією й знімається, коли файл сесії вже не тримає резервування (P5); `updated` файлу людини — час (P6); відхилений порт джерела — `SOURCE.start` (P8).
@@ -298,7 +298,30 @@ Activity:
 - 2026-12-12 23:27 Рецензія, раунд 18 (confirm, знімок `b559fb5`): PASS with warnings — шість переносів підтверджено мутаційними пробами (усі вбито), 74 тести, validate і `tsc` зелені. Нові: N1 should — черга побудов рахує очікування у власний бюджет хука, а джерело `used` запускається в черзі: після зв'язування фази 6 хук доставки чи звіту міг би перебрати 10 с і пропустити незамасковане (безпекова, гіпотетична до фази 6); N2 — неповний рядок реєстру todo; N3 — DOC-01 у §01_10 `sources`; N4, N5 prefer. Усе — у TD_20261212_231655_named-values-round17 без правок (порядок розробника); N2 і рядок шапки підзадачі виправлено як записи.
 - 2026-12-12 23:27 Friction рецензента: `space.json.used` тримає `GLOBAL::tok` без `※` — перша проба N1 записала з маркером (знайдено другим читанням); конструкція `xargs sh -c` у zsh нічого не вивела; неекранований glob `--include=*.ts` у zsh.
 - 2026-12-12 23:27 {s:pin} Перехід фаза 4 → коміт (transition checkpoint): фаза 4 дала хуки викликів і маскування; рецензія знайшла клас «порівняння-й-заміна спільної пам'яті процесу через `await`» (F1) і наслідок черги — очікування в бюджеті хука (N1). Урок без відповідного правила — нове правило CONC-03 (`should`, записано без питання, `.dev_flow/rules/concurrency.md`). Повтор B1 раунду 5 (F3) — пункт специфікації без фази плану, що його реалізує: на старті фази звіряти Implements із рядками §01_10, які фаза торкає.
+- 2026-12-12 23:28 Коміт `cd63e6b` [PL_NVAL][SP_NVAL] без зупинки (Autonomy: full): фаза 4 — хуки викликів і маскування, 22 постійні тести (Keep-Test: complex — 22), рецензія, раунди 17–18, правило CONC-03. Далі — фаза 5.
 
+### claude-session-a66b7f48 — implement PL_NVAL phase 5 (done)
+
+> Author: `claude-session-a66b7f48` — Created: 2026-12-12 23:31 — Last updated: 2026-12-13 00:19 — Status: done
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules concurrency (CONC-01, CONC-02, CONC-03), structure (STRUCT-01, STRUCT-02, STRUCT-06, STRUCT-08, STRUCT-09), error-handling (ERR-01), performance (PERF-01, PERF-02, PERF-03), docs (DOC-01), process (PROC-01) · skills claude-code/plugin-hooks (`stale`; `$.tool.register` і бюджет хука звірено з типами 2.1.339; пункти 100, 162), context-editing/named-values-evidence (`current`) · tools phase-start (`failing` — пункти вручну) · stage working
+
+- [x] Старт фази: ворота «план → код» (design sign-off — у блоці plan; фаза 5 з Verify; Intent — ціль та сама); Reach — новий модуль `tool.ts` і тести, правки `mask.ts`, документів; точки відновлення — чистий коміт `cd63e6b`, нові файли створює задача; Autonomy: full — коміт без зупинки.
+- [x] Беклог TD_20261212_231655_named-values-round17 → `promoted`: N1 — джерела `used` розв'язуються до черги побудов маскування, збій джерела пам'ятається до зміни файлу людини (`failed`); тести M08, M19, M20, M11, N1, M3c, M4b; N3, N4 — документи; 80 pass, 6 мутацій — усі вбито.
+- [x] Код: `tool.ts` (list, read, write, delete, share), схема входу з межами (STRUCT-06) і тексти відповідей у `texts.ts`, PutSessionValue і RemoveSessionValue у `space.ts`; тести `tool.test.ts` (15) за рядками Verify.
+- [x] Перевірки фази: `claude plugin test mods/named-values` — 95 pass; `claude plugin validate` — passed; `tsc` 5.6.3 strict з `noUnusedLocals` над типами 2.1.339 — exit 0; 17 мутацій `tool.ts` на копії — усі вбито. Документи: tool §02_08 (форми відповідей, NV_BAD_OP, `share` і резервування), §01_08 (тексти відповідей), §05_04 (рядок зайнятого замка — зі `space: GLOBAL`), hooks §02_05 (`retired` після `write` і `delete`); карта — об'єкт `nval.tool` (перевірка — ok, 41 об'єкт); фаза 5 плану → `[DONE]`.
+- [x] Рецензія, раунд 19 (full, знімок `0a29a3b`): FAIL — F1 must (`read` і перегляд `list` різали вміст до маскування); виправлено F1, S1–S3, P2–P4, P6 (100 pass; 17 мутацій — усі вбито); P1, P5 — TD_20261213_000823_named-values-round19.
+- [x] Рецензія, раунд 20 (confirm, знімок `8b675a3`): PASS with warnings — F1, S1–S3, P2–P4, P6 підтверджено мутаційними пробами; нові N1–N4 — у TD_20261213_000823_named-values-round19 без правок (порядок розробника до перевірочних раундів), там же поправка до P1.
+- [x] Коміт фази 5 без зупинки (Autonomy: full).
+
+**Next:** фаза 6 PL_NVAL — зв'язування з хостом і пакування (`hooks/register.ts`, `hooks.json`, маркетплейс, карта, CLAUDE.md, `docs/_framework.md`, `README.md`); на старті — беклог TD_20261213_000823_named-values-round19 (N1–N4; P1, P5 — за тригером) — docs/named_values.plan.md § Phase 6
+
+Activity:
+- 2026-12-12 23:38 Старт фази 5 PL_NVAL; беклог раунду 17–18 внесено (TD_20261212_231655 → `promoted`). N1: побудова множини маскування тепер розв'язує приховані значення людини з `used` до черги — очікування черги рахується у власний бюджет хука, а очікування виклику `$` — ні; джерело, що не відповіло в побудові, не запускається знову, доки файл людини тримає той самий запис (рішення агента: тотожність запису розбору як ознака незміненого файлу). Тест, що впав після правки, показав справжню залежність: `used` повертається з `space.json` лише читанням знімка сесії — тепер його читають до розв'язання.
+- 2026-12-12 23:48 Код фази 5: `tool.ts`, 15 тестів (95 разом). Прочитання агента, внесені в специфікацію без зупинки (Autonomy: full): форми рядків `list` (власник коротко, `env source` / `command source`, рядок нечитаного простору, перегляд у лапках JSON) і `read` (`<номер>\t<рядок>`, `search` у межах `lines`), тексти відповідей VALUES_ERROR і VALUES_FAILED (§01_08); NV_BAD_OP для поля іншого типу, примітки, `lines` і NUL у файл людини; `share` відмовляє NV_CAPTURE_BUSY за живого резервування імені ще до Lookup (ім'я, яке захоплює виклик, може не мати значення) і перевіряє умови перенесення до копії; старий прихований вміст після `write` і `delete` — у `retired` одразу. Розбіжність специфікації: рядок §05_04 «`share` з `move` за зайнятого замка сесії» без `space` суперечив Lookup (за `space` null перший замок — сесії, і зайнятий дає `NV_LOCKED`) — вхід рядка доповнено `space: GLOBAL` (DOC-01).
+- 2026-12-13 00:08 Рецензія, раунд 19 (full, знімок `0a29a3b`): FAIL — F1 must: `read` (рядки, пошук, обрізання READ_MAX) і перегляд `list` (обрізання, лапки JSON) міняли форму видимого вмісту до Mask, тож прихований вміст у ньому виходив частинами, а пошук ставав оракулом підрядків (проби рецензента P2–P5); S1 — 12 перевірок без тесту; S2 — `failed` зупиняв повтор джерела назавжди до зміни файлу; S3 — `share` не відправляв старого прихованого вмісту `to` в `retired`; P1–P6 prefer. Рішення агента (Autonomy: full): виправити F1 (порт `pairs` у ToolDeps, MaskText на весь вміст до розбиття), S1 (тести), S2 (повтор після FAILED_RETRY_MS = 60 с, межа маскування названа в §01_10), S3, P2 (схема — NUL і FILE_MAX), P3 (§01_08), P4 (позначка ` (capture)` у переліку — походження з 3.4 концепту), P6 (шапка підзадачі); P1, P5 — у беклог TD_20261213_000823_named-values-round19.
+- 2026-12-13 00:08 Friction рецензента: context-editor обрізав два виводи Bash (7433 і 7126 символів; другий прочитано з архіву); два хибні «вбиті» мутанти через синтаксис самої мутації; бриф забороняв `session_view`, хоча субагент має власний план (урок для брифу — дозволити власний план, заборонити лише op `map`).
+- 2026-12-13 00:18 Рецензія, раунд 20 (confirm, знімок `8b675a3`): PASS with warnings — усі переноси раунду 19 підтверджено (20 мутаційних проб рецензента); нові N1 should (тест `retired` після `share` між просторами людини), N2–N4 prefer — у беклог без правок; поправка рецензента до P1: перегляд, замаскований під час запису, повернув би F1 — у беклозі тепер сирий початок вмісту з маскуванням під час `list`. Friction: сторінка `Read` диф-файлу обрізана хостом на 25k токенів (дочитано зі зсувом); бриф не ніс якорів мутантів раунду 19 — урок для брифів confirm-раундів.
 ## Review Rounds
 
 | Round | Scope | Mode | Level | Baseline | Verdict | Carry-over (identity → severity, recurrence, prescribed fix[, bypassed list]) |
@@ -321,6 +344,8 @@ Activity:
 | 16 | delta 891ee86 → 7ca5f9f ∪ M1, S1–S9, P1, P7, P9 | confirm | standard | 7ca5f9fe104ed2d7feb52f733da7a9014397cc93 | PASS with warnings | M1, S1–S9, P1, P7, P9 → підтверджено; N1 should, N2, N3 prefer → TD_20261212_214624_named-values-round15 |
 | 17 | PL_NVAL фаза 4: `mask.ts`, `calls.ts`, `agents.ts`, тести; беклог раунду 15; документи — від `92c12b9` | full | standard | 64d772de94adb78fbaec3639083b41caed17609e | FAIL | F1 must (паралельні побудови маскування губили `prev`) → виправлено; F3 must (`sources` без прибирання, повтор B1 раунду 5) → виправлено; F2, F4, F5 should → виправлено; F7 prefer → виправлено; F6 prefer → TD_20261212_231655_named-values-round17; F8 → трейлери Keep-Test |
 | 18 | delta 64d772d → b559fb5 ∪ F1–F5, F7 | confirm | standard | b559fb5d6e239d9c30c132d6d747ccba32ba9e33 | PASS with warnings | F1, F2, F3, F4, F5, F7 → підтверджено (мутаційні проби); N1 should (безпекова, гіпотетична до фази 6), N2, N3 should, N4, N5 prefer → TD_20261212_231655_named-values-round17 |
+| 19 | full — фаза 5: `tool.ts`, правка черги маскування, документи | full | standard | 0a29a3bc1aac06794836c66da83e634b1b4d958a | FAIL — 1 must (blocking); 3 should і 6 prefer (advisory за обмеженням раунду 3) | F1 contract/I2 (`tool.ts` read і list, `resolve.ts` перегляд — Mask після власного розбиття, пошуку, обрізання й лапок) → must, 1, MaskText на вміст до `lines`/`search`/обрізання READ_MAX і до перегляду (порт `pairs` у ToolDeps), рядки §02_08 і I2 §05_02, проби P2–P5 як тести |
+| 20 | delta 0a29a3b → 8b675a3 ∪ F1 | confirm | standard | 8b675a3b9393cfb1b75918805b0c0ed969cdfd40 | PASS with warnings | F1 → підтверджено (мутаційні проби); N1 should, N2–N4 prefer — TD_20261213_000823_named-values-round19 |
 
 ## Coordination Notes
 

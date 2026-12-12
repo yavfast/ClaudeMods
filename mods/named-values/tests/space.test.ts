@@ -305,3 +305,12 @@ test('[SP_NVAL_01_04] Names like `constructor`, `toString` and `__proto__` are o
   expect(snap.doc.values.valueOf).toBeUndefined()
   expect(snap.doc.reserved.hasOwnProperty).toBeUndefined()
 })
+
+test("[SP_NVAL_02_10] An abandoned mark ends only by its own session's file: a write of this session keeps another session's mark (M19, round 17)", async () => {
+  const fs = new FakeFs()
+  const st = store(fs)
+  st.mem.abandoned.set('tu-other', 'sess-2')
+  st.mem.abandoned.set('tu-mine', SID)
+  await withSession(st, SID, LOCK_WAIT_MS, async () => ({ result: null, write: true }))
+  expect([...st.mem.abandoned.keys()]).toEqual(['tu-other'])
+})

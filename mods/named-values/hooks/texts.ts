@@ -46,11 +46,13 @@ export const SEARCH_MAX = 50
 export const PREVIEW_MAX = 60
 export const SPAWN_NAMES_MAX = 30
 export const SOURCE_TIMEOUT_MS = 10_000
+export const FAILED_RETRY_MS = 60_000 // [SP_NVAL_01_10] a build retries a failed source after this (S2, round 19)
 export const LOCK_WAIT_MS = 3000
 export const LOCK_STALE_MS = 10_000
 export const SESSION_KEEP_DAYS = 30
 export const KEY_MAX = 120
 export const TOOL_NAME = 'values'
+export const NOTE_MAX = 500 // [SP_NVAL_01_02] one line of a note
 
 // ---- [SP_NVAL_01_10] error codes ([SP_NVAL_02_01]–[SP_NVAL_02_08])
 
@@ -140,6 +142,90 @@ export const ERROR_NOTES_WITHHELD =
 
 export const listTail = (more: number): string => `+${more} more: narrow the list with prefix`
 
+// ---- [SP_NVAL_02_08] the tool `values`: its ops, its answers and its input schema
+
+export const OPS = ['list', 'read', 'write', 'delete', 'share'] as const
+export type Op = (typeof OPS)[number]
+export const SHARE_SPACES = ['PROJECT', 'GLOBAL'] as const
+
+// [SP_NVAL_01_08] VALUES_ERROR: an op the tool refused, its code, a detail and what to do; never a value's content
+export const GUIDANCE: Readonly<Record<NvCode, string>> = {
+  NV_BAD_NAME: 'choose another name',
+  NV_BAD_OP: 'see the tool schema',
+  NV_CAPTURE_BUSY: 'wait until the call that captures it ends',
+  NV_CAPTURE_TWICE: 'one capture per call',
+  NV_CYCLE: 'a value must not name itself',
+  NV_DEPTH: `nest references at most ${DEPTH_MAX} deep`,
+  NV_FOREIGN: 'set overwrite: true to change a value another writer owns',
+  NV_HIDDEN_READ: `its content is never shown; use ${MARK}name in a call`,
+  NV_HIDDEN_SHORT: `a hidden value needs at least ${HIDDEN_MIN} characters; make it longer or visible`,
+  NV_LOCKED: 'try again',
+  NV_LOOSEN: 'only the person loosens rights, in the space file',
+  NV_NOT_FOUND: 'list names with op=list',
+  NV_READONLY: 'only the person lifts readonly, in the space file',
+  NV_RESERVED: 'choose another name',
+  NV_SOURCE_FAILED: "the person fixes the value's source",
+  NV_SPACE_FULL: `a space holds at most ${VALUES_MAX} values; delete ones you no longer need`,
+  NV_SPACE_UNREADABLE: 'the person fixes the file',
+  NV_TOO_BIG: 'write less content, or into another space',
+  NV_UNKNOWN_NAME: 'list names with op=list',
+}
+
+export const valuesError = (op: string, code: NvCode, detail: string | null): string =>
+  `named-values: ${op} refused: ${code}${detail !== null ? ` (${detail})` : ''}; ${GUIDANCE[code]}.`
+
+export const VALUES_FAILED = (op: string): string => `named-values: ${op} failed: ${INTERNAL_ERROR}; try again.`
+export const SAME_SPACE = 'share into the same space' // the spec's literal
+export const WRITTEN_BY = (owner: string): string => `written by ${owner}`
+export const NEED = (field: string): string => `${field} is required`
+export const BAD_FIELD = (field: string, what: string): string => `${field} must be ${what}`
+export const BAD_LINES = 'lines is <from>-<to>, from 1'
+export const PAST_END = (lines: number): string => `the value has ${lines} lines`
+
+export const written = (ref: string, hidden: boolean, size: number): string => `written ${ref} (${hidden ? 'hidden' : 'visible'}, ${size} chars)`
+export const deleted = (ref: string): string => `deleted ${ref}`
+export const shared = (move: boolean, from: string, to: string): string => `${move ? 'moved' : 'copied'} ${from} to ${to}`
+export const NO_VALUES = 'no values'
+export const NO_MATCH = 'no line contains the text'
+export const readCut = (size: number, lines: number): string =>
+  `[cut at ${READ_MAX} chars: ${size} chars, ${lines} lines in all; read parts with lines or search]`
+export const searchMore = (more: number): string => `[+${more} more matching lines: narrow the search or use lines]`
+
+// [SP_NVAL_02_08] STRUCT-06: every limit the tool puts on its input is named here
+export const VALUES_SCHEMA = {
+  type: 'object',
+  properties: {
+    op: { type: 'string', enum: [...OPS], description: 'list, read, write, delete or share.' },
+    name: {
+      type: 'string',
+      description: `For every op but list. ASCII letters, digits and _, not starting with a digit, at most ${NAME_MAX} characters; not a space name; the RUNTIME names are read-only.`,
+    },
+    space: {
+      type: 'string',
+      enum: [...SPACES],
+      description:
+        'write: where to write (default SESSION). read, delete, share: where the value is (default: the nearest space that has the name). list: only this space. RUNTIME is read-only.',
+    },
+    prefix: { type: 'string', description: `list: only names that start with this; a list shows at most ${LIST_MAX} lines.` },
+    value: {
+      type: 'string',
+      description: `write: the content, at most ${VALUE_MAX} characters; a space holds at most ${VALUES_MAX} values. PROJECT and GLOBAL: no NUL character, and their file stays under ${FILE_MAX} bytes.`,
+    },
+    note: { type: 'string', description: `write, share: one line of at most ${NOTE_MAX} characters.` },
+    hidden: {
+      type: 'boolean',
+      description: `write, share: never shown again, masked in results; at least ${HIDDEN_MIN} characters. An agent cannot set it back to false.`,
+    },
+    readonly: { type: 'boolean', description: 'write, share: no agent may change, delete or move it. An agent cannot set it back to false.' },
+    overwrite: { type: 'boolean', description: 'write, delete, share: allow changing a value another agent or the person wrote.' },
+    lines: { type: 'string', description: `read: a line range <from>-<to>, from 1; a read shows at most ${READ_MAX} characters.` },
+    search: { type: 'string', description: `read: only the lines that hold this text (case-sensitive), at most ${SEARCH_MAX} lines.` },
+    to: { type: 'string', enum: [...SHARE_SPACES], description: 'share: the space to copy into.' },
+    move: { type: 'boolean', description: 'share: delete the source after the copy.' },
+  },
+  required: ['op'],
+} as const
+
 export interface SpawnName {
   space: Space
   name: string
@@ -161,7 +247,6 @@ export const spawnLine = (tool: string, names: readonly SpawnName[], more: numbe
 // beside §01_09 and the reasons a refusal names (a file and a line, never a value's content or a
 // command's output)
 
-export const NOTE_MAX = 500 // [SP_NVAL_01_02] one line of a note
 export const DAY_MS = 86_400_000 // [SP_NVAL_02_10] SweepSessions runs at most once a day
 export const LOCK_POLL_MS = 25 // [SP_NVAL_02_09] the pause between two tries of a held lock
 export const MOD_FOLDER = '.claude/named-values' // [SP_NVAL_01_01] under $HOME

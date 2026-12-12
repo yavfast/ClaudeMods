@@ -1,0 +1,550 @@
+// [SP_NVAL_02_08] The tool `values`: list, read, write, delete and share, with the rights (owner and
+// `overwrite`, tightening only, read-only), the limits and the answers of §02_08. Its answer passes Mask in
+// OnToolCall ([SP_NVAL_02_04]): a hidden value never shows. Pure behind the spaces, the sources and the
+// masking memory; register.ts binds the call to `$`.
+
+import { type MaskMemory, maskText, type Pair, retire } from './mask'
+import { isName, isReserved, refText } from './refs'
+import { firstLine, listValues, lookup, type ListRow, resolve, type ResolveDeps, type SourceIO } from './resolve'
+import {
+  errorText,
+  flushUsed,
+  type Ids,
+  noteUsed,
+  operation,
+  type Operation,
+  putSessionValue,
+  readContent,
+  readPerson,
+  removeSessionValue,
+  type SessionMeta,
+  type Store,
+  unreadableReason,
+  valueFile,
+  withPersonLock,
+  withSession,
+  writePersonEntry,
+  isoTime,
+} from './space'
+import {
+  BAD_FIELD,
+  BAD_LINES,
+  BUILTIN_SET,
+  CONTENT_MISSING,
+  deleted,
+  HIDDEN_MIN,
+  LIST_MAX,
+  listTail,
+  LOCK_WAIT_MS,
+  NEED,
+  NO_MATCH,
+  NO_VALUES,
+  type NvCode,
+  type Op,
+  OPS,
+  PAST_END,
+  READ_MAX,
+  readCut,
+  SAME_SPACE,
+  SEARCH_MAX,
+  searchMore,
+  shared,
+  SHARE_SPACES,
+  type Space,
+  SPACE_SET,
+  SPACES,
+  TOML,
+  VALUE_MAX,
+  VALUES_FAILED,
+  VALUES_MAX,
+  valuesError,
+  written,
+  WRITTEN_BY,
+} from './texts'
+import { codePoints, cutCodePoints, isNote, lineCount, type Origin, type PersonDef, type SpaceKind } from './toml'
+
+export interface ToolDeps {
+  st: Store
+  src: SourceIO
+  mm: MaskMemory
+  ids: Ids // the session, the root, the agent and the clock of this call (CONC-01)
+  // the masking set of the call ([SP_NVAL_02_05]): `read` and `list` mask a content before they cut, split or
+  // quote it, so no reshaping splits hidden content that Mask of the answer would then miss (F1, round 19)
+  pairs(): Promise<readonly Pair[]>
+}
+
+export interface ToolAnswer {
+  ok: boolean
+  text: string
+}
+
+// A refusal on its way out: thrown inside a step, turned into VALUES_ERROR at the top.
+class Refused {
+  constructor(
+    readonly code: NvCode,
+    readonly detail: string | null = null,
+  ) {}
+}
+
+const refuse = (code: NvCode, detail: string | null = null): never => {
+  throw new Refused(code, detail)
+}
+
+// ---- the input: the model's arguments, read by known keys only (STRUCT-09)
+
+interface Flags {
+  hidden?: boolean
+  readonly?: boolean
+}
+
+function str(a: Record<string, unknown>, key: string): string | undefined {
+  const v = a[key]
+  if (v === undefined) return undefined
+  if (typeof v !== 'string') refuse('NV_BAD_OP', BAD_FIELD(key, 'a string'))
+  return v as string
+}
+
+function bool(a: Record<string, unknown>, key: string): boolean | undefined {
+  const v = a[key]
+  if (v === undefined) return undefined
+  if (typeof v !== 'boolean') refuse('NV_BAD_OP', BAD_FIELD(key, 'true or false'))
+  return v as boolean
+}
+
+function spaceOf(a: Record<string, unknown>): Space | null {
+  const v = str(a, 'space')
+  if (v === undefined) return null
+  if (!SPACE_SET.has(v)) refuse('NV_BAD_OP', BAD_FIELD('space', SPACES.join(', ')))
+  return v as Space
+}
+
+// A name of the grammar, or NV_BAD_NAME naming what was sent, cut to NAME_SHOWN characters.
+const NAME_SHOWN = 64
+function nameOf(a: Record<string, unknown>): string {
+  const name = str(a, 'name')
+  if (name === undefined) return refuse('NV_BAD_OP', NEED('name'))
+  if (!isName(name)) refuse('NV_BAD_NAME', name.length > NAME_SHOWN ? `${cutCodePoints(name, NAME_SHOWN)}…` : name)
+  return name
+}
+
+// CheckName: a name agents may write — the space names and the built-in names are reserved ([SP_NVAL_01_05]).
+function checkName(a: Record<string, unknown>): string {
+  const name = nameOf(a)
+  if (isReserved(name)) refuse('NV_RESERVED', name)
+  return name
+}
+
+function noteOf(a: Record<string, unknown>): string | undefined {
+  const note = str(a, 'note')
+  if (note !== undefined && !isNote(note)) refuse('NV_BAD_OP', TOML.note)
+  return note
+}
+
+const flagsOf = (a: Record<string, unknown>): Flags => ({ hidden: bool(a, 'hidden'), readonly: bool(a, 'readonly') })
+
+// ---- the rights of a write ([SP_NVAL_02_08] WriteRules), the same for both kinds of space
+
+interface Current {
+  hidden: boolean
+  readonly: boolean
+  note: string
+  owner: string
+}
+
+interface Target {
+  hidden: boolean
+  readonly: boolean
+  note: string
+}
+
+function writeRules(cur: Current | undefined, count: number, flags: Flags, note: string | undefined, overwrite: boolean, caller: string): Target {
+  if (cur) {
+    if (cur.readonly) refuse('NV_READONLY')
+    if (cur.owner !== caller && !overwrite) refuse('NV_FOREIGN', WRITTEN_BY(cur.owner))
+    if ((cur.hidden && flags.hidden === false) || (cur.readonly && flags.readonly === false)) refuse('NV_LOOSEN')
+    return { hidden: flags.hidden ?? cur.hidden, readonly: flags.readonly ?? cur.readonly, note: note ?? cur.note }
+  }
+  if (count >= VALUES_MAX) refuse('NV_SPACE_FULL')
+  return { hidden: flags.hidden ?? false, readonly: flags.readonly ?? false, note: note ?? '' }
+}
+
+function deleteRules(cur: Current, overwrite: boolean, caller: string): void {
+  if (cur.readonly) refuse('NV_READONLY')
+  if (cur.owner !== caller && !overwrite) refuse('NV_FOREIGN', WRITTEN_BY(cur.owner))
+}
+
+function checkContent(def: PersonDef, hidden: boolean, person: boolean): void {
+  if (!('content' in def)) return // a source is checked by Resolve, like a person's source ([SP_NVAL_02_02])
+  if (hidden && codePoints(def.content) < HIDDEN_MIN) refuse('NV_HIDDEN_SHORT')
+  if (person && def.content.includes('\u0000')) refuse('NV_BAD_OP', TOML.valueNul) // [SP_NVAL_01_03]
+}
+
+const caller = (ids: Ids): string => `${ids.session}/${ids.agent}`
+
+// The locked step's answer: NV_LOCKED when the lock did not come within LOCK_WAIT_MS.
+function unlocked<T>(r: { kind: 'ok'; value: T } | { kind: 'locked' }): T {
+  if (r.kind === 'locked') return refuse('NV_LOCKED')
+  return r.value
+}
+
+// ---- WriteRules + WriteEntry of a person's file, inside the body of a step holding its lock
+
+interface PersonWrite {
+  hidden: boolean
+  previous: string | null // the replaced hidden content, when known
+}
+
+async function writePerson(
+  d: ToolDeps,
+  kind: SpaceKind,
+  name: string,
+  def: PersonDef,
+  note: string | undefined,
+  flags: Flags,
+  overwrite: boolean,
+  origin: Origin,
+): Promise<PersonWrite> {
+  const snap = await readPerson(d.st, kind, d.ids.root)
+  if (snap.kind === 'unreadable') refuse('NV_SPACE_UNREADABLE', unreadableReason(snap.at))
+  const entries = snap.kind === 'ok' ? snap.entries : new Map()
+  const cur = entries.get(name)
+  const t = writeRules(cur, entries.size, flags, note, overwrite, caller(d.ids))
+  checkContent(def, t.hidden, true)
+  const rec = { def, note: t.note, hidden: t.hidden, readonly: t.readonly, owner: caller(d.ids), origin, updated: isoTime(d.ids.now) }
+  const w = await writePersonEntry(d.st, kind, d.ids.root, name, rec)
+  if (w.kind === 'refused') refuse(w.code, w.reason)
+  return { hidden: t.hidden, previous: cur?.hidden ? personContent(d, kind, name, cur.def) : null }
+}
+
+// What the process knows of a person value's content without running its source.
+function personContent(d: ToolDeps, kind: SpaceKind, name: string, def: PersonDef): string | null {
+  if ('content' in def) return def.content
+  return d.st.mem.sources.get(refText(kind, name))?.content ?? null
+}
+
+function retireIfChanged(d: ToolDeps, previous: string | null, now: string | null, ref: string): void {
+  if (previous !== null && previous !== now) retire(d.mm, previous, ref) // [SP_NVAL_01_10] old hidden content at once
+}
+
+// ---- list
+
+function ownerShort(owner: string, session: string): string {
+  if (owner === 'person') return owner
+  if (owner.startsWith(`${session}/`)) return owner.slice(session.length + 1)
+  const slash = owner.indexOf('/')
+  return slash > SESSION_SHOWN ? `${owner.slice(0, SESSION_SHOWN)}…${owner.slice(slash)}` : owner
+}
+const SESSION_SHOWN = 8
+
+async function listRow(op: Operation, r: ListRow, show: (c: string) => string): Promise<string> {
+  const parts = [`${refText(r.space, r.name)}  ${r.hidden ? 'hidden' : 'visible'} ${r.readonly ? 'RO' : 'RW'}`]
+  parts.push(r.size !== null ? `${r.size} chars` : `${r.source} source`)
+  parts.push(`${ownerShort(r.owner, op.session)}${r.origin === 'capture' ? ' (capture)' : ''}`)
+  let preview = r.preview
+  if (r.space === 'SESSION' && !r.hidden) {
+    const c = await op.content(r.name)
+    preview = c === undefined ? null : firstLine(show(c))
+  }
+  if (preview !== null && !r.hidden) parts.push(JSON.stringify(preview))
+  let line = parts.join('  ')
+  if (r.note !== '') line += `  — ${r.note}`
+  if (r.shadowedBy !== null) line += `  (shadowed by ${r.shadowedBy})`
+  return line
+}
+
+async function list(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
+  const space = spaceOf(a)
+  const prefix = str(a, 'prefix') ?? ''
+  const op = operation(d.st, d.ids)
+  const pairs = await d.pairs()
+  const show = (c: string): string => maskText(c, pairs)
+  const all = await listValues(op, show)
+  const out: string[] = []
+  let more = 0
+  const add = async (make: () => Promise<string> | string): Promise<void> => {
+    if (out.length < LIST_MAX) out.push(await make())
+    else more++
+  }
+  for (const s of SPACES) {
+    if (space !== null && s !== space) continue
+    const bad = all.unreadable.find(u => u.space === s)
+    if (bad) await add(() => `${s} unreadable: ${unreadableReason(bad.at)}`)
+    for (const r of all.rows) if (r.space === s && r.name.startsWith(prefix)) await add(() => listRow(op, r, show))
+  }
+  if (more > 0) out.push(listTail(more))
+  return out.length > 0 ? out.join('\n') : NO_VALUES
+}
+
+// ---- read
+
+const RANGE = /^([1-9][0-9]*)-([1-9][0-9]*)$/u
+
+function splitLines(content: string): string[] {
+  const all = content.split('\n')
+  if (content.endsWith('\n')) all.pop()
+  return all
+}
+
+async function readContentOf(d: ToolDeps, op: Operation, name: string, space: Space | null): Promise<string> {
+  const rd: ResolveDeps = { op, mem: d.st.mem, src: d.src, retire: (c, r) => retire(d.mm, c, r) }
+  if (space === 'RUNTIME' || (space === null && BUILTIN_SET.has(name))) {
+    const r = await resolve(rd, name, 'RUNTIME')
+    if (r.kind !== 'found') return refuse('NV_NOT_FOUND')
+    return r.content
+  }
+  const l = await lookup(op, name, space)
+  if (l.kind === 'error') return refuse(l.code, l.reason)
+  if (l.kind === 'session') {
+    if (l.meta.hidden) refuse('NV_HIDDEN_READ')
+    return l.content
+  }
+  if (l.entry.hidden) refuse('NV_HIDDEN_READ')
+  if ('content' in l.entry.def) return l.entry.def.content
+  const r = await resolve(rd, name, l.space) // a visible source: read through `sources`
+  if (r.kind === 'error') return refuse(r.code, r.reason)
+  if (r.kind !== 'found') return refuse('NV_NOT_FOUND')
+  return r.content
+}
+
+async function read(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
+  const name = nameOf(a)
+  if (SPACE_SET.has(name)) refuse('NV_RESERVED', name) // a built-in name is readable
+  const space = spaceOf(a)
+  const range = str(a, 'lines')
+  const search = str(a, 'search')
+  let from = 1
+  let to = Number.MAX_SAFE_INTEGER
+  if (range !== undefined) {
+    const m = RANGE.exec(range)
+    if (!m || Number(m[2]) < Number(m[1])) refuse('NV_BAD_OP', BAD_LINES)
+    from = Number(m![1])
+    to = Number(m![2])
+  }
+  // masked as a whole first: lines, search and the cut see RefText, never a piece of hidden content (F1, round 19)
+  const content = maskText(await readContentOf(d, operation(d.st, d.ids), name, space), await d.pairs())
+  const size = codePoints(content)
+  let text: string
+  if (range === undefined && search === undefined) text = content
+  else {
+    const all = splitLines(content)
+    if (from > all.length) refuse('NV_BAD_OP', PAST_END(all.length))
+    const shown: string[] = []
+    let more = 0
+    for (let i = from - 1; i < Math.min(to, all.length); i++) {
+      const line = all[i]!
+      if (search !== undefined && !line.includes(search)) continue
+      if (search !== undefined && shown.length >= SEARCH_MAX) more++
+      else shown.push(`${i + 1}\t${line}`)
+    }
+    if (search !== undefined && shown.length === 0) return NO_MATCH
+    text = shown.join('\n') + (more > 0 ? `\n${searchMore(more)}` : '')
+  }
+  if (text.length > READ_MAX && codePoints(text) > READ_MAX) text = `${cutCodePoints(text, READ_MAX)}\n${readCut(size, lineCount(content))}`
+  return text
+}
+
+// ---- write
+
+async function write(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
+  const name = checkName(a)
+  const space = spaceOf(a) ?? 'SESSION'
+  if (space === 'RUNTIME') refuse('NV_READONLY')
+  const value = str(a, 'value')
+  if (value === undefined) return refuse('NV_BAD_OP', NEED('value'))
+  if (value.length > VALUE_MAX && codePoints(value) > VALUE_MAX) refuse('NV_TOO_BIG')
+  const note = noteOf(a)
+  const flags = flagsOf(a)
+  const overwrite = bool(a, 'overwrite') ?? false
+  const ref = refText(space, name)
+  if (space !== 'SESSION') {
+    const kind = space as SpaceKind
+    const w = unlocked(await withPersonLock(d.st, kind, d.ids.root, LOCK_WAIT_MS, () => writePerson(d, kind, name, { content: value }, note, flags, overwrite, 'agent')))
+    retireIfChanged(d, w.previous, value, ref)
+    return written(ref, w.hidden, codePoints(value))
+  }
+  const r = unlocked(
+    await withSession(d.st, d.ids.session, LOCK_WAIT_MS, async (doc, commit) => {
+      if (doc.reserved[name]) refuse('NV_CAPTURE_BUSY') // a live reservation: withSession removed the others
+      const cur = doc.values[name]
+      const count = new Set([...Object.keys(doc.values), ...Object.keys(doc.reserved)]).size
+      const t = writeRules(cur, count, flags, note, overwrite, caller(d.ids))
+      checkContent({ content: value }, t.hidden, false)
+      const previous = cur?.hidden ? ((await readContent(d.st, d.ids.session, name)) ?? null) : null
+      const meta: SessionMeta = {
+        hidden: t.hidden,
+        readonly: t.readonly,
+        note: t.note,
+        owner: caller(d.ids),
+        origin: 'agent',
+        size: codePoints(value),
+        lines: lineCount(value),
+        truncated: false,
+        updated: isoTime(d.ids.now),
+      }
+      await putSessionValue(d.st, d.ids.session, doc, commit, name, meta, value)
+      return { result: { hidden: t.hidden, previous }, write: true }
+    }),
+  )
+  retireIfChanged(d, r.previous, value, ref)
+  return written(ref, r.hidden, codePoints(value))
+}
+
+// ---- delete
+
+async function remove(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
+  const name = checkName(a)
+  const space = spaceOf(a)
+  if (space === 'RUNTIME') refuse('NV_READONLY') // before any lock
+  const overwrite = bool(a, 'overwrite') ?? false
+  if (space === null || space === 'SESSION') {
+    const r = unlocked(
+      await withSession(d.st, d.ids.session, LOCK_WAIT_MS, async (doc, commit) => {
+        if (doc.reserved[name]) refuse('NV_CAPTURE_BUSY')
+        const cur = doc.values[name]
+        if (!cur) {
+          if (space === 'SESSION') refuse('NV_NOT_FOUND')
+          return { result: null, write: false }
+        }
+        deleteRules(cur, overwrite, caller(d.ids))
+        const previous = cur.hidden ? ((await readContent(d.st, d.ids.session, name)) ?? null) : null
+        await removeSessionValue(d.st, d.ids.session, doc, commit, name)
+        return { result: { previous }, write: true }
+      }),
+    )
+    if (r !== null) {
+      retireIfChanged(d, r.previous, null, refText('SESSION', name))
+      return deleted(refText('SESSION', name))
+    }
+  }
+  const kind = space === null ? await personSpaceOf(d, name) : (space as SpaceKind)
+  const previous = unlocked(
+    await withPersonLock(d.st, kind, d.ids.root, LOCK_WAIT_MS, async () => {
+      const snap = await readPerson(d.st, kind, d.ids.root)
+      if (snap.kind === 'unreadable') return refuse('NV_SPACE_UNREADABLE', unreadableReason(snap.at))
+      const cur = snap.entries.get(name)
+      if (!cur) return refuse('NV_NOT_FOUND')
+      deleteRules(cur, overwrite, caller(d.ids))
+      const w = await writePersonEntry(d.st, kind, d.ids.root, name, null)
+      if (w.kind === 'refused') refuse(w.code, w.reason)
+      return cur.hidden ? personContent(d, kind, name, cur.def) : null
+    }),
+  )
+  retireIfChanged(d, previous, null, refText(kind, name))
+  return deleted(refText(kind, name))
+}
+
+// The person's space the name resolves to by shadowing (PROJECT before GLOBAL), from snapshots read now.
+async function personSpaceOf(d: ToolDeps, name: string): Promise<SpaceKind> {
+  const op = operation(d.st, d.ids)
+  for (const s of SHARE_SPACES) {
+    const snap = await op.person(s)
+    if (snap.kind === 'unreadable') return refuse('NV_SPACE_UNREADABLE', unreadableReason(snap.at))
+    if (snap.entries.has(name)) return s
+  }
+  return refuse('NV_NOT_FOUND')
+}
+
+// ---- share
+
+const ORDER: Readonly<Record<SpaceKind, number>> = { PROJECT: 0, GLOBAL: 1 }
+
+async function share(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
+  const name = checkName(a) // NV_RESERVED for the built-in names too: they are not shared
+  const space = spaceOf(a)
+  if (space === 'RUNTIME') refuse('NV_NOT_FOUND')
+  const toRaw = str(a, 'to')
+  if (toRaw === undefined) return refuse('NV_BAD_OP', NEED('to'))
+  if (toRaw !== 'PROJECT' && toRaw !== 'GLOBAL') refuse('NV_BAD_OP', BAD_FIELD('to', SHARE_SPACES.join(' or ')))
+  const to = toRaw as SpaceKind
+  if (space === to) refuse('NV_BAD_OP', SAME_SPACE)
+  const move = bool(a, 'move') ?? false
+  const note = noteOf(a)
+  const flags = flagsOf(a)
+  const overwrite = bool(a, 'overwrite') ?? false
+  const me = caller(d.ids)
+  const toRef = refText(to, name)
+
+  if (space === null || space === 'SESSION') {
+    // the session lock first: a reservation cannot appear between the check and the move ([SP_NVAL_02_08] Lookup)
+    const done = unlocked(
+      await withSession(d.st, d.ids.session, LOCK_WAIT_MS, async (doc, commit) => {
+        if (doc.reserved[name]) refuse('NV_CAPTURE_BUSY') // the name is being captured: nothing goes to `to`
+        const meta = doc.values[name]
+        if (!meta) {
+          if (space === 'SESSION') refuse('NV_NOT_FOUND')
+          return { result: false, write: false }
+        }
+        const content = await readContent(d.st, d.ids.session, name)
+        if (content === undefined) refuse('NV_SPACE_UNREADABLE', `${valueFile(d.ids.session, name)}: ${CONTENT_MISSING}`)
+        if (move) deleteRules(meta, overwrite, me) // checked before the copy: a refused move copies nothing
+        const target: Flags = { hidden: meta.hidden || flags.hidden === true, readonly: meta.readonly || flags.readonly === true }
+        const origin: Origin = meta.origin === 'capture' ? 'capture' : 'agent' // I7: opacity goes with the value
+        const w = unlocked(
+          await withPersonLock(d.st, to, d.ids.root, LOCK_WAIT_MS, () =>
+            writePerson(d, to, name, { content: content! }, note ?? meta.note, target, overwrite, origin),
+          ),
+        )
+        retireIfChanged(d, w.previous, content!, toRef) // the hidden content `to` held before (S3, round 19)
+        if (target.hidden) noteUsed(d.st.mem, to, name) // under the held session lock: written with this step
+        if (move) await removeSessionValue(d.st, d.ids.session, doc, commit, name)
+        return { result: true, write: true }
+      }),
+    )
+    if (done) return shared(move, refText('SESSION', name), toRef)
+  }
+
+  const from = space === null ? await personSpaceOf(d, name) : (space as SpaceKind)
+  if (from === to) refuse('NV_BAD_OP', SAME_SPACE) // before the locks
+  const [first, second] = ORDER[from] < ORDER[to] ? [from, to] : [to, from]
+  const hidden = unlocked(
+    await withPersonLock(d.st, first, d.ids.root, LOCK_WAIT_MS, async () =>
+      unlocked(
+        await withPersonLock(d.st, second, d.ids.root, LOCK_WAIT_MS, async () => {
+          const snap = await readPerson(d.st, from, d.ids.root)
+          if (snap.kind === 'unreadable') return refuse('NV_SPACE_UNREADABLE', unreadableReason(snap.at))
+          const src = snap.entries.get(name) // the definition as written: a source is never run
+          if (!src) return refuse('NV_NOT_FOUND')
+          if (move) deleteRules(src, overwrite, me)
+          const target: Flags = { hidden: src.hidden || flags.hidden === true, readonly: src.readonly || flags.readonly === true }
+          const origin: Origin = src.origin === 'capture' ? 'capture' : 'agent'
+          const w = await writePerson(d, to, name, src.def, note ?? src.note, target, overwrite, origin)
+          retireIfChanged(d, w.previous, 'content' in src.def ? src.def.content : null, toRef)
+          if (move) {
+            const w = await writePersonEntry(d.st, from, d.ids.root, name, null)
+            if (w.kind === 'refused') refuse(w.code, w.reason)
+          }
+          return target.hidden === true
+        }),
+      ),
+    ),
+  )
+  // after the person locks, with its own session lock: the copy of a moved hidden value the session resolved
+  // stays masked after a module reload; a held lock leaves the change pending, the answer is a success
+  if (move && hidden && d.st.mem.used.has(refText(from, name))) {
+    noteUsed(d.st.mem, to, name)
+    await flushUsed(d.st, d.ids.session, LOCK_WAIT_MS)
+  }
+  return shared(move, refText(from, name), toRef)
+}
+
+// ---- the call
+
+const RUN: Readonly<Record<Op, (d: ToolDeps, a: Record<string, unknown>) => Promise<string>>> = { list, read, write, delete: remove, share }
+
+// [SP_NVAL_02_08] One call of `values`: `args` are the tool's arguments in a null-prototype object. A refusal
+// is VALUES_ERROR; a port's failure is VALUES_FAILED with a debug line (ERR-01), never a value's content.
+export async function runValues(deps: ToolDeps, args: Record<string, unknown>): Promise<ToolAnswer> {
+  let pairs: Promise<readonly Pair[]> | null = null
+  const d: ToolDeps = { ...deps, pairs: () => (pairs ??= deps.pairs()) } // one masking set per call
+  const op = args.op
+  if (typeof op !== 'string' || !(OPS as readonly string[]).includes(op)) {
+    return { ok: false, text: valuesError(typeof op === 'string' ? op.slice(0, 20) : 'values', 'NV_BAD_OP', BAD_FIELD('op', OPS.join(', '))) }
+  }
+  try {
+    return { ok: true, text: await RUN[op as Op](d, args) }
+  } catch (err) {
+    if (err instanceof Refused) return { ok: false, text: valuesError(op, err.code, err.detail) }
+    d.st.io.debug(`named-values: values ${op}: ${errorText(err)}`)
+    return { ok: false, text: VALUES_FAILED(op) }
+  }
+}

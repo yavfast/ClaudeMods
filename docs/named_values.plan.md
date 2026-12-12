@@ -75,7 +75,7 @@
 - [x] [Phase 2 — Скелет мода й ядро посилань](#PL_NVAL_P2)
 - [x] [Phase 3 — Простори, файли й розв'язання](#PL_NVAL_P3)
 - [x] [Phase 4 — Хуки викликів і маскування](#PL_NVAL_P4)
-- [ ] [Phase 5 — Інструмент values](#PL_NVAL_P5)
+- [x] [Phase 5 — Інструмент values](#PL_NVAL_P5)
 - [ ] [Phase 6 — Зв'язування з хостом і пакування](#PL_NVAL_P6)
 - [ ] [Phase 7 — Живий прогін на моді й перевірка цінності](#PL_NVAL_P7)
 
@@ -211,7 +211,7 @@ Pseudocode sketch:
 
 **Result:** 2026-12-12 — модулі `mask.ts` (MaskSet за побудовою на виклик: приховані значення сесії, файли `values/` без запису й залишки `.tmp`, приховані значення людини з `used`, `retired` з межами й витісненням найстарішого, порівняння з попередньою побудовою сесії; Mask і MaskText), `calls.ts` (OnToolCall: Expand, REFUSAL, FlushUsed, Reserve, захоплення з CAPTURE_CARD чи CAPTURE_SKIPPED, Mask кожного результату, захист від збою до й після `next`; OnToolCheck), `agents.ts` (OnAgentSpawn, OnAgentReport, OnReceive, OnAppend); тести `mask`, `calls`, `agents` (22 нових, разом — 74) і `tests/hook-fixtures.ts`; на старті — беклог раунду 15 (TD_20261212_214624); рецензія, раунд 17: побудови маскування по черзі, свіжі знімки після виконання інструмента, прибирання `sources`, кеш файлів за (mtime, байти)
 
-### Phase 5 — Інструмент values (`hooks/tool.ts`) [TODO]  {#PL_NVAL_P5}
+### Phase 5 — Інструмент values (`hooks/tool.ts`) [DONE]  {#PL_NVAL_P5}
 
 **Depends on:** Phases 3, 4
 **Implements:** [§02_08](./named_values.tool.sp.md#SP_NVAL_02_08) (`list`, `read`, `write`, `delete`, `share` з Lookup і замками), LIST_TAIL ([§01_08](./named_values.sp.md#SP_NVAL_01_08)), I5 і половина I7 для `share` ([§03_02](./named_values.sp.md#SP_NVAL_03_02))
@@ -223,6 +223,8 @@ What to create:
 | інструмент | `hooks/tool.ts` | п'ять операцій, права (власник, `overwrite`, лише посилення, RO), межі (VALUES_MAX, LIST_MAX, READ_MAX, SEARCH_MAX), відповіді за форматом §02_08; відповідь проходить Mask |
 | схема | `hooks/texts.ts` | JSON-схема входу з межами й переліками; TOOL_DESCRIPTION |
 | тести | `tests/tool.test.ts` | рядки Verify |
+
+**Result:** 2026-12-12 — модуль `tool.ts` (п'ять операцій за §02_08: WriteRules і DeleteRules для обох видів простору, `share` із замком сесії перед Lookup, умови перенесення до копії, NoteUsed копії прихованого значення; відповіді й відмови VALUES_ERROR, збій порту VALUES_FAILED), у `texts.ts` — схема входу VALUES_SCHEMA з усіма межами (STRUCT-06) і тексти відповідей, у `space.ts` — PutSessionValue і RemoveSessionValue (StoreCapture пише через першу); тести `tool` (15, разом — 95). На старті — беклог раундів 17–18 (TD_20261212_231655): значення `used` розв'язуються до черги побудов маскування, збій джерела пам'ятається до зміни файлу людини (`failed`), тести мутацій, що вижили. Прочитання коду, внесені в специфікацію: форми рядків `list` і `read`, тексти відповідей (§01_08), NV_BAD_OP для полів, `share` відмовляє за живого резервування імені до Lookup, старий прихований вміст після `write` і `delete` — у `retired` одразу, рядок §05_04 зайнятого замка — зі `space: GLOBAL`. Рецензія, раунд 19: `read` і `list` маскують вміст до рядків, пошуку, обрізання й перегляду (F1 must: інакше прихований вміст у видимому значенні виходив частинами, а пошук ставав оракулом підрядків) — `ToolDeps.pairs`; тести на 12 перевірок без тесту (S1), повтор джерела після FAILED_RETRY_MS (S2), `retired` після `share` (S3); решта — TD_20261213_000823_named-values-round19.
 
 ### Phase 6 — Зв'язування з хостом і пакування (`hooks/register.ts`, `hooks/hooks.json`, `.claude-plugin/marketplace.json`, `.session-view/map.json`, `CLAUDE.md`, `docs/_framework.md`, `README.md`) [TODO]  {#PL_NVAL_P6}
 
@@ -350,3 +352,4 @@ What to measure:
 | 2026-12-12 | Фаза 3, рецензія раунду 15: Result — виправлення M1, S1–S9, P1, P7, P9; решта prefer — TD_20261212_214624_named-values-round15 |
 | 2026-12-12 | Фаза 4 → [DONE]: Result; беклог TD_20261212_214624_named-values-round15 внесено на старті |
 | 2026-12-12 | Фаза 4, рецензія раунду 17: Implements — і `sources` з §01_10; Result — правки F1–F5, F7; F6 — TD_20261212_231655_named-values-round17 |
+| 2026-12-12 | Фаза 5 → [DONE]: інструмент `values`, беклог раундів 17–18 на старті (Result) |

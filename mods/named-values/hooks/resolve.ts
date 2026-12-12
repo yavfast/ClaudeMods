@@ -192,6 +192,7 @@ export interface ListRow {
   size: number | null // null: a source not read (a list never runs one)
   source: 'env' | 'command' | null
   owner: string
+  origin: Origin
   note: string
   preview: string | null // a visible person value's first line or a built-in; a session value's — by the list op (phase 5)
   shadowedBy: Space | null
@@ -202,14 +203,16 @@ export interface ListResult {
   unreadable: { space: Space; at: Unreadable }[]
 }
 
-const firstLine = (s: string): string => {
+export const firstLine = (s: string): string => {
   const nl = s.indexOf('\n')
   return cutCodePoints(nl === -1 ? s : s.slice(0, nl), PREVIEW_MAX)
 }
 
 // The values the operation's agent can name, by space in the order SESSION, PROJECT, GLOBAL, RUNTIME and by
-// name, each with the nearer space that shadows it. Reads no content file and runs no source.
-export async function listValues(op: Operation): Promise<ListResult> {
+// name, each with the nearer space that shadows it. Reads no content file and runs no source. `show` is applied
+// to a content before its preview is cut: the list op passes MaskText, so a cut never splits hidden content (F1,
+// round 19).
+export async function listValues(op: Operation, show: (content: string) => string = c => c): Promise<ListResult> {
   const rows: ListRow[] = []
   const unreadable: ListResult['unreadable'] = []
   const seen = new Map<string, Space>()
@@ -220,7 +223,7 @@ export async function listValues(op: Operation): Promise<ListResult> {
   const names = Object.keys(session).sort()
   for (const n of names) {
     const m = session[n]!
-    push({ space: 'SESSION', name: n, hidden: m.hidden, readonly: m.readonly, size: m.size, source: null, owner: m.owner, note: m.note, preview: null })
+    push({ space: 'SESSION', name: n, hidden: m.hidden, readonly: m.readonly, size: m.size, source: null, owner: m.owner, origin: m.origin, note: m.note, preview: null })
   }
   for (const n of names) seen.set(n, 'SESSION')
   for (const s of PERSON_SPACES) {
@@ -240,15 +243,16 @@ export async function listValues(op: Operation): Promise<ListResult> {
         size: content === null ? null : codePoints(content),
         source: 'env' in e.def ? 'env' : 'command' in e.def ? 'command' : null,
         owner: e.owner,
+        origin: e.origin,
         note: e.note,
-        preview: content !== null && !e.hidden ? firstLine(content) : null,
+        preview: content !== null && !e.hidden ? firstLine(show(content)) : null,
       })
     }
     for (const e of entries) if (!seen.has(e.name)) seen.set(e.name, s)
   }
   for (const n of [...BUILTINS].sort()) {
     const v = builtin(op, n)!
-    push({ space: 'RUNTIME', name: n, hidden: false, readonly: true, size: codePoints(v), source: null, owner: 'person', note: '', preview: firstLine(v) })
+    push({ space: 'RUNTIME', name: n, hidden: false, readonly: true, size: codePoints(v), source: null, owner: 'person', origin: 'person', note: '', preview: firstLine(show(v)) })
   }
   return { rows, unreadable }
 }

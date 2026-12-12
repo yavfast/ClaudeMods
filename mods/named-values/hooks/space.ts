@@ -433,9 +433,39 @@ export type StoreResult =
   | { kind: 'lost' } // the reservation was removed as abandoned: nothing written
   | { kind: 'locked' } // no lock within `waitMs`: the reservation is abandoned in memory
 
-// StoreCapture: under its own lock, checks the reservation is still this call's; writes the content to
-// values/<name> before the record — except a visible value that becomes hidden, whose record goes first,
-// so a broken write never leaves hidden content under a visible record. The count is Reserve's.
+// [SP_NVAL_02_09] WriteEntry in the session space, inside a withSession body: the content file before the
+// record — except a visible value that becomes hidden, whose record goes first, so a broken write never
+// leaves hidden content under a visible record.
+export async function putSessionValue(
+  st: Store,
+  sid: string,
+  doc: SessionDoc,
+  commit: () => Promise<void>,
+  name: string,
+  meta: SessionMeta,
+  content: string,
+): Promise<void> {
+  const cur = doc.values[name]
+  doc.values[name] = meta
+  if (cur && !cur.hidden && meta.hidden) {
+    await commit()
+    await writeAtomic(st, valueFile(sid, name), content)
+  } else {
+    await writeAtomic(st, valueFile(sid, name), content)
+    await commit()
+  }
+}
+
+// The record first, then the content file: a broken removal leaves a content file without a record, which
+// MaskSet masks ([SP_NVAL_02_05]), never a record without its content.
+export async function removeSessionValue(st: Store, sid: string, doc: SessionDoc, commit: () => Promise<void>, name: string): Promise<void> {
+  delete doc.values[name]
+  await commit()
+  await st.io.remove(abs(st, valueFile(sid, name)))
+}
+
+// StoreCapture: under its own lock, checks the reservation is still this call's, then writes through
+// putSessionValue. The count is Reserve's.
 export async function storeCapture(
   st: Store,
   sid: string,
@@ -455,14 +485,8 @@ export async function storeCapture(
     const size = codePoints(text)
     const lines = lineCount(text)
     delete doc.reserved[name]
-    doc.values[name] = { hidden, readonly: false, note: cur?.note ?? '', owner, origin: 'capture', size, lines, truncated, updated: isoTime(st.io.now()) }
-    if (cur && !cur.hidden && hidden) {
-      await commit()
-      await writeAtomic(st, valueFile(sid, name), text)
-    } else {
-      await writeAtomic(st, valueFile(sid, name), text)
-      await commit()
-    }
+    const meta: SessionMeta = { hidden, readonly: false, note: cur?.note ?? '', owner, origin: 'capture', size, lines, truncated, updated: isoTime(st.io.now()) }
+    await putSessionValue(st, sid, doc, commit, name, meta, text)
     return { result: { kind: 'stored', size, lines, truncated, previous }, write: true }
   }
   let r: Locked<StoreResult>
