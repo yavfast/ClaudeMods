@@ -325,6 +325,15 @@
    ]
   },
   {
+   "id": "docs.nval",
+   "name": "Документи іменованих значень",
+   "kind": "document",
+   "about": "C_NVAL, SP_NVAL і два спайки: іменовані значення агента з підстановкою у виклики, маскуванням, захопленням і просторами",
+   "bind": [
+    "docs/named_values*"
+   ]
+  },
+  {
    "id": "devflow",
    "name": "Стан dev-flow",
    "kind": "other",
@@ -469,6 +478,11 @@
   },
   {
    "from": "docs.mail",
+   "to": "docs",
+   "kind": "partOf"
+  },
+  {
+   "from": "docs.nval",
    "to": "docs",
    "kind": "partOf"
   },

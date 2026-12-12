@@ -1,9 +1,9 @@
 ---
 skill: ClaudeCodePluginHooksContext
 domain: claude-code
-topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, auto-mode, tool-result-clearing, session.append, safe-point]
+topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, auto-mode, tool-result-clearing, session.append, safe-point, tool.call, tool.check, input-rewrite, result-masking, permissions, agent.spawn]
 source: implementation
-updated: 2026-12-05
+updated: 2026-12-12
 kind: procedural
 promotion: candidate
 freshness:
@@ -13,7 +13,7 @@ freshness:
 
 # Моди Claude Code: розмір контексту, кеш промпту, thinking, субагенти й класифікатор авто-режиму
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 33, 37, 41, 53, 54, 55, 67, 69, 70, 74, 86 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» / «навичка, пункт N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 33, 37, 41, 53, 54, 55, 67, 69, 70, 74, 86, 152, 153, 154, 155 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» / «навичка, пункт N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
 
 ## Applicability Boundary
 
@@ -55,6 +55,21 @@ freshness:
 
 <a id="p86"></a>
 86. **Безпечна точка для `$.session.append` посеред ходу** (2.1.325, stream-json, haiku, n = 1; зонд `.dev_flow/cache/live-test/supervisor-probe/`, спайк `docs/context_supervisor.spike.md`, Entry 2). Рядок, доданий поки йде потокова відповідь головної моделі, транскрипт зберігає перед цією відповіддю. Наступний запит отримує запис `thinking_drop` з `reason: prefix_mismatch` і `messagesHistoryChanged` (два блоки мислення за два ходи), а читання кешу відкочується до межі попереднього ходу. У зонді застаріла порада ще й збила агента: він пропустив крок і хибно переказав запит. Та сама порада, утримана й додана з наступного хука `tool.call` або між кроками, пройшла без втрат. Асинхронний результат (форк, субагент, таймер) ставити в чергу й віддавати лише з `tool.call`, з `turn.complete` або як `context` із `prompt.submit`.
+
+<a id="p152"></a>
+152. **Переписаний у `tool.call` вхід бачать усі, хто стоїть після хука, а модель і транскрипт — ні** (CLI 2.1.346, зонд `nv-probe` рівня user через `--plugin-dir`, sonnet; `.dev_flow/cache/live-test/named-values-probe/`, спайк `docs/named_values.spike.md`; r1–r5, по одному запуску на випадок). Інструмент виконується з переписаним входом: Bash, Read, Write, інструмент MCP плагіна, власні виклики субагента з `agentId`. Вхід моделі зберігають `tool_use.input` у транскрипті, `$.session.messages()` (і `{ as: 'api' }`) та наступний хід моделі. Переписаний вхід бачать і судять: `tool.check`, правила заборони, перевірки робочих каталогів, діалог дозволу людини з його пропозиціями «always allow» (r5), класичні PreToolUse і PostToolUse, плагіни нижче в ланцюгу, події stream-json `permission_denied` і `result.permission_denials[].tool_input`. Текст відмови чи помилки, який читає модель, цитує вхід у виконаному вигляді, тож його переписують окремо: `{ deny: text }` з `tool.call` (r2) або рядок `tool-result` у `session.append` (r3).
+
+<a id="p153"></a>
+153. **Режим auto відмовляє переписаному входу, якщо плагін сам не дасть allow у `tool.check`** (CLI 2.1.346, зонд `nv-probe` рівня user через `--plugin-dir`, sonnet; `.dev_flow/cache/live-test/named-values-probe/`, спайк `docs/named_values.spike.md`; термінал, r4, r8). Виклику, якому потрібен серверний класифікатор, після переписування в `tool.call` відмовлено: «The server-side auto mode classifier gave no verdict for Bash: a hook changed this call's input after auto mode reviewed it … The hook produced this input: {…}». Текст цитує моделі переписаний вхід і радить повторити виклик саме з ним. Якщо `tool.check` того ж плагіна відповідає на цей `tool_use_id` `{ decision: 'allow', reason }` (типи 2.1.339, d.ts:21047–21060), виклик виконується без відмови й без діалогу; у журналі налагодження — `tool.check Bash …: ask -> allow by plugins …`. Allow плагіна перекриває `ask` ядра, тут — для запису поза робочим каталогом. sec-default не обходить `tool.check` рівня user. Виклик без переписування в режимі auto йде звичайним шляхом (r7, r8).
+
+<a id="p154"></a>
+154. **Результат, переписаний у `tool.call`, замінює й `toolUseResult` у транскрипті** (CLI 2.1.346, зонд `nv-probe` рівня user через `--plugin-dir`, sonnet; `.dev_flow/cache/live-test/named-values-probe/`, спайк `docs/named_values.spike.md`; stream-json, r1, r3; пор. пункт 83). Відповідь `{ result: … }` після `next(e)`, без `ref` і `text`, — це і те, що читає модель, і те, що транскрипт пише в `content` і `toolUseResult`; оригіналу хост не зберігає. Класичний PostToolUse усе одно отримує незамаскований `tool_response`. Відмова йде окремим шляхом (`{ deny }`, пункт 152). Переписування рядка `tool-result` у `session.append` теж покриває обидва поля, але sec-default обходить частину дверей `session.append` плагіна рівня user: близько 26 рядків «bypassed by cc-plugin-sec-default (tier user)» за запуск і рядок «…its session.append hook was skipped…» у терміналі.
+
+<a id="p155"></a>
+155. **Власний виклик `Agent` проходить `tool.call` раніше за `agent.spawn`** (CLI 2.1.346, зонд `nv-probe` рівня user через `--plugin-dir`, sonnet; `.dev_flow/cache/live-test/named-values-probe/`, спайк `docs/named_values.spike.md`; stream-json, r2, r6). `prompt` інструмента `Agent`, переписаний у `tool.call`, доходить до субагента, а `agent.spawn` бачить його вже переписаним; у транскрипті батька `tool_use.input.prompt` лишається вхід моделі. `prompt`, переписаний у `agent.spawn`, теж доходить до субагента. Власні виклики субагента проходять `tool.call` з `agentId` у тому самому екземплярі модуля, і переписування з маскуванням там працюють. Звіт субагента (результат `Agent`) маскується в `tool.call`, як будь-який результат.
+
+<a id="p158"></a>
+158. **Команду Bash з `${{` хост судить як незрозумілу** (спайк `docs/named_values_forms.spike.md`, Q1: CLI, режими dontAsk і default, 2026-12-12; головна сесія у VS Code того ж дня; `.dev_flow/cache/live-test/named-values-forms/`). У режимі dontAsk розбір дозволу відмовив кожному виклику Bash, де є `${{` (спостережено). Перевірка безпеки видалень відмовила команді, що писала скрипт через heredoc з `${{` у тексті: «Claude Code can't be sure it read this command the way the shell will» (двічі в Q1, один раз у головній сесії; команда нічого не видаляла). Heredoc у лапках і `printf '…${{…}}…'` в одинарних лапках у Q1 виконались. Причину показав Q1b: у режимі auto команду `printf '%s\n' ${{PROJECT:repo_dir}}` без лапок відмовила та сама перевірка («can't be sure it read this command») ще до класифікатора, бо хост не розбирає `${{`; та сама команда з `※PROJECT::repo_dir` виконалась. Обхід: файл із таким текстом пише `Write`, а Bash лише запускає його. Через це мод іменованих значень відмовився від форми `${{…}}` на користь маркера `※` (C_NVAL DEC_07).
 
 ## Structural events
 

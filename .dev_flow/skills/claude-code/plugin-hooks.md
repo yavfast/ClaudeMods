@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-12-11
+updated: 2026-12-12
 kind: procedural
 promotion: established
 freshness:
@@ -13,7 +13,7 @@ freshness:
 
 # Моди Claude Code: поведінка хоста, яку треба знати
 
-Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (137 пунктів) лежать у восьми тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
+Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (158 пунктів) лежать у дев'яти тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
 
 ## Contents
 
@@ -21,7 +21,7 @@ freshness:
 - [Context](#context) — звідки взялися пункти
 - [Key Concepts](#key-concepts) — форма хука, валідатор, `.catch`, тести, типи
 - [Usage in This Project](#usage-in-this-project) — де в `context-editor` застосовано компактизацію, команди і живі прогони
-- [Pitfalls](#pitfalls) — покажчик пунктів 1–147 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
+- [Pitfalls](#pitfalls) — покажчик пунктів 1–158 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
   - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, `$.model`, `$.agent`, порядок хуків
   - [plugin-hooks-commands.md](plugin-hooks-commands.md) — Команди, ходи й промпти плагіна: `$.command.run`, неінтерактивний хост, події ходу, `$.prompt.submit`, `$.ui.log`
   - [plugin-hooks-compaction.md](plugin-hooks-compaction.md) — Компактизація від обробника, `handle`, злиття за `message.id`, `--resume` і ремонт
@@ -216,6 +216,13 @@ freshness:
 | 149 | VS Code 2.1.337: таблиця `Markdown` у картці й на панелі — на ширину місця (у картці — на всю ширину розмови, ширше за `e.viewport`), перенос клітинок по словах, стовпці під вміст; 9 стовпців у ≈ 465 px без прокрутки; `Svg`-таблиця 720 рве слова | [plugin-hooks-ui.md#p149](plugin-hooks-ui.md#p149) |
 | 150 | `prompt.submit` плагіна користувацького рівня: `context` доходить до моделі поруч із sec-default, і для запиту-команди; `turn.start` команди — розмітка `<command-name>…<command-args>…`, не розгорнутий текст | [plugin-hooks-commands.md#p150](plugin-hooks-commands.md#p150) |
 | 151 | Фоновий субагент, що закінчив хід під час власної фонової команди: `agent.report` `completed` і сповіщення головному; команда скінчилась — новий `turn.start` з тим самим `agentId` | [plugin-hooks-commands.md#p151](plugin-hooks-commands.md#p151) |
+| 152 | `tool.call` переписує вхід: модель і транскрипт тримають вхід моделі; `tool.check`, правила, діалог дозволу, класичні хуки, `permission_denied` stream-json бачать переписаний; текст відмови цитує його — `{ deny }` | [plugin-hooks-context.md#p152](plugin-hooks-context.md#p152) |
+| 153 | Режим auto: переписаному входу виклику з класифікатором відмовлено (текст цитує вхід); allow плагіна в `tool.check` для свого `tool_use_id` вирішує виклик без відмови й діалогу і перекриває `ask` ядра | [plugin-hooks-context.md#p153](plugin-hooks-context.md#p153) |
+| 154 | `{ result }` у `tool.call` переписує й `toolUseResult` транскрипту, оригіналу немає; PostToolUse бачить незамасковане; sec-default обходить частину `session.append` рівня user | [plugin-hooks-context.md#p154](plugin-hooks-context.md#p154) |
+| 155 | Виклик `Agent` проходить `tool.call` раніше за `agent.spawn`; переписаний `prompt` доходить до субагента з обох місць; виклики субагента — `tool.call` з `agentId` | [plugin-hooks-context.md#p155](plugin-hooks-context.md#p155) |
+| 156 | `$.env.set` → змінна в кожному Bash; команда з `$VAR` — `ask` ядра («A variable … can't be checked»), режим auto виконав без діалогу; видно лише ім'я | [plugin-hooks-api.md#p156](plugin-hooks-api.md#p156) |
+| 157 | Драйвер під screen: `-X stuff` підставляє `$VAR` у набраний текст — `$` у набраному не вживати | [plugin-hooks-dev.md#p157](plugin-hooks-dev.md#p157) |
+| 158 | Bash із `${{`: хост не розбирає команду — у режимі dontAsk відмовляє розбір дозволу, у режимі auto й на heredoc — перевірка безпеки («can't be sure it read this command»), ще до класифікатора; спецсимвол-маркер (`※`) проходить — файл писати `Write` | [plugin-hooks-context.md#p158](plugin-hooks-context.md#p158) |
 
 ## References
 

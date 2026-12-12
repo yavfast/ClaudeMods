@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksDev
 domain: claude-code
 topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide]
 source: implementation
-updated: 2026-12-11
+updated: 2026-12-12
 kind: procedural
 promotion: candidate
 freshness:
@@ -13,7 +13,7 @@ freshness:
 
 # Моди Claude Code: розробка й живі прогони — підключення, перезавантаження, драйвери проб
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 31, 42, 56, 90, 96, 132, 133, 134, 135 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 31, 42, 56, 90, 96, 132, 133, 134, 135, 141, 142, 157 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
 
 ## Contents
 
@@ -61,6 +61,9 @@ freshness:
 
 <a id="p142"></a>
 142. **Смужка `AbovePrompt` з кнопками в терміналі** (CLI 2.1.334, GNU screen 80 колонок, 2026-12-03; task_20261203_125424_strip-page-waiting, `.dev_flow/cache/live-test/strip-probe/` (проби 1–3), `strip-l11/` (живий прогін L11)). Ряд `Box` з `Markdown` і `Button` хост малює одним рядком: кнопка — `[ мітка ]`, праворуч — `[-]` хоста; `e.props.bodyColumns` уже без п'яти колонок, де стоїть `[-]` (типи хоста). Посилання Markdown займає місце адреси ([пункт 131](plugin-hooks-ui.md#p131)), тож мод знімає його, коли не вміщується. Кнопки смужки натискаються мишею (SGR через `screen -X stuff`, [пункт 118](plugin-hooks-ui.md#p118)): `ui.press <plugin>/<key> in AbovePrompt from terminal`; `role="dismiss"` термінал малює звичайною кнопкою, `onPress` робить закриття сам; `$.ui.copy` у терміналі — OSC 52 (`path native, OSC 52 written; copied`). **VS Code 2.1.334** (знімок вікна після `/reload-plugins`, за кодом `webview/index.js`, `index.css`): смужку видно під заголовком хоста «From the visual plugin», `role="dismiss"` — звичайна кнопка; ряд `Box` там за замовчуванням `flexWrap: wrap`, блок `Markdown` із розміткою (`.root_…`) має `width:100%`, а `gap` — це й `rowGap` у рядок висоти, тож кнопки падали на окремий рядок після порожнього. Один рядок дають `flexWrap="nowrap"` і `columnGap` замість `gap` на ряді та `flexShrink={0}` на групі кнопок (`.box_…` має `min-width:0`, без цього стиснулася б і вона).
+
+<a id="p157"></a>
+157. **`screen -X stuff` сам підставляє `$VAR` у набраний текст** (screen на цій машині, 2026-12-12; спайк `docs/named_values.spike.md`, r7). Драйвер, що набирає промпт через `screen -S <name> -p 0 -X stuff`, віддає моделі текст із уже підставленими, часто порожніми змінними, і це схоже на відповідь хоста, доки не прочитаєш вхід інструмента. У тексті, який набирає драйвер, не вживати `$`: нехай модель пише змінну сама (`term2.py` зонда перевіряє це). Вставка через `screen -X readbuf <файл>` і `paste .` — не перевірено. Режим дозволів процесу-зонда береться з налаштувань людини (у r4 це був auto, і зонд отримав відмову замість діалогу), тож драйвер задає `--permission-mode` явно.
 
 ## Structural events
 

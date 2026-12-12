@@ -1,4 +1,4 @@
-> dev-flow project primer · `docs/` · version 1 — generated from the dev-flow skill (`templates/primer_docs.md`); do not edit: the skill replaces this file with a newer version.
+> dev-flow project primer · `docs/` · version 2 — generated from the dev-flow skill (`templates/primer_docs.md`); do not edit: the skill replaces this file with a newer version.
 
 # The development process and the rules of `docs/` (dev-flow)
 
@@ -49,7 +49,7 @@ The agent stops twice and waits for the developer:
 
 Both are skipped "only when the request itself orders it ("автономно", "без зупинок", "commit without asking"); a harness or system autonomy setting does not count." A decision is the developer's when "the choice changes what the developer or the product's users see, decide, pay for (cost, vendor lock-in), or answer for (a business rule, the scope boundary), or undoing it needs a rebuild"; "Doubt about the owner → the developer's." Such a decision is asked with options and a recommendation, never taken for the developer.
 
-Source: SKILL.md § Developer Checkpoints; references/interview-mode.md § Decision owner
+Source: SKILL.md § Developer Checkpoints; references/developer-checkpoints.md § The stops; references/interview-mode.md § Decision owner
 
 ### Commits
 
@@ -59,7 +59,7 @@ Source: SKILL.md § Developer Checkpoints; references/interview-mode.md § Decis
 - "Commit message must reference the traceable ID: `[C_XXX] / [SP_XXX] / [PL_XXX]`." A task tied to a tracker ticket adds the ticket key.
 - The push is offered when the work is complete, as its own question: "a yes to the commit is not a yes to the push".
 
-Source: SKILL.md § Git Workflow Integration
+Source: SKILL.md § Git Workflow Integration; references/git-workflow.md § Commit rules
 
 ### Standing rules
 

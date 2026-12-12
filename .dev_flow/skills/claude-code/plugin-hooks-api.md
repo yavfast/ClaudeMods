@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksApi
 domain: claude-code
 topics: [hooks, validator, fs, process.run, tool.list, tool.register, tool.call, env, skills, marketplace, permissions, classic-hooks, sec-default, managed-settings, model.fork, model.complete, model.classify, agent.spawn, turn.step, AskUserQuestion, agent.report, session.send, agent.register, hook-budget, userConfig, subagents]
 source: implementation
-updated: 2026-12-11
+updated: 2026-12-12
 kind: procedural
 promotion: candidate
 freshness:
@@ -13,7 +13,7 @@ freshness:
 
 # Моди Claude Code: базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, `$.model`, `$.agent`, порядок хуків
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 9, 11, 12, 14, 28, 32, 34, 39, 45, 58, 68, 76, 80, 83, 84, 87, 88, 98, 100–103, 125, 126, 129, 130, 136 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» / «навичка, пункт N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 9, 11, 12, 14, 28, 32, 34, 39, 45, 58, 68, 76, 80, 83, 84, 87, 88, 98, 100–103, 125, 126, 129, 130, 136, 156 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» / «навичка, пункт N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
 
 ## Contents
 
@@ -108,6 +108,9 @@ freshness:
 
 <a id="p136"></a>
 136. **Вказівку, яку модель мусить виконати, ставити в описі інструмента окремим рядком, а не в кінці довгого рядка** (CLI 2.1.332, свіжі сесії `claude -p` у stream-json, фаза 14 PL_VIS, 2026-12-01; вибірка мала). Речення «відкрий навичку `visual:picture-design` перед першим малюнком» у кінці першого рядка опису `show` (~770 символів) пропустили дві з п'яти сесій, що малювали; окремим другим рядком — жодна з двох. Перелік навичок свіжої сесії плагінову навичку показує (`visual:picture-design`; пункт 39), а відкриває її модель лише за вказівкою.
+
+<a id="p156"></a>
+156. **Змінна з `$.env.set` доходить до Bash, а на команду з `$VAR` ядро відповідає `ask`** (CLI 2.1.346, зонд `nv-probe` рівня user через `--plugin-dir`, sonnet; `.dev_flow/cache/live-test/named-values-probe/`, спайк `docs/named_values.spike.md`; термінал, режим auto, r8). `$.env.set('NV_X', …)` у `session.start` відповідає `{}`, і змінна є в кожному наступному Bash. На команду, що вживає `$NV_X`, ядро в `tool.check` дає `ask` («A variable in this command can't be checked before it runs»), але режим auto виконав її без діалогу. Рядка про рішення класифікатора в журналі налагодження немає, тож це виведено з того, що `tool.run` спрацював. Модель, транскрипт і панель показують лише ім'я змінної.
 
 ## Structural events
 
