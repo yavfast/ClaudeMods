@@ -321,7 +321,8 @@ function checkKey(k: string, v: TomlValue): string | null {
     case 'origin':
       return typeof v === 'string' && ORIGINS.has(v) ? null : TOML.origin
     case 'updated':
-      return typeof v === 'string' && !v.includes('\n') ? null : TOML.badType(k, 'a quoted time')
+      // [SP_NVAL_01_02] a time: a one-line string the clock reads (P6, round 15)
+      return typeof v === 'string' && !v.includes('\n') && !Number.isNaN(Date.parse(v)) ? null : TOML.badType(k, 'a quoted time')
     default:
       return TOML.unknownKey(k)
   }
@@ -513,7 +514,11 @@ export function newSpaceFile(kind: SpaceKind, root: string): string {
   return kind === 'PROJECT' ? `version = 1\nroot = ${serialize(root, '\n')}\n` : 'version = 1\n'
 }
 
-export type WriteResult = { kind: 'ok'; text: string } | { kind: 'unreadable'; line: number; reason: string } | { kind: 'too-big' }
+// `root`: the file's root before the write (PROJECT), so the caller needs no parse of its own (P2, round 15)
+export type WriteResult =
+  | { kind: 'ok'; text: string; root: string | null }
+  | { kind: 'unreadable'; line: number; reason: string }
+  | { kind: 'too-big'; root: string | null }
 
 // [SP_NVAL_02_09] WriteEntry's text: `rec` replaces (or adds) the table `name`, null deletes it. Lines
 // outside the table stay byte for byte, CRLF and a missing final newline included; inside it, a key
@@ -525,7 +530,7 @@ export function writeTable(text: string, kind: SpaceKind, name: string, rec: Per
   if (r.kind === 'error') return { kind: 'unreadable', line: r.line, reason: r.reason }
   const doc = r.doc
   const t = doc.tables.get(name)
-  if (rec === null && !t) return { kind: 'ok', text }
+  if (rec === null && !t) return { kind: 'ok', text, root: doc.root }
   const eol = text.includes('\r\n') ? '\r\n' : '\n'
   const L = doc.lines.slice()
   // a file without a final newline: work as if it had one, and take it away at the end
@@ -571,8 +576,8 @@ export function writeTable(text: string, kind: SpaceKind, name: string, rec: Per
   if (back.kind === 'error') return { kind: 'unreadable', line: back.line, reason: WRITE_CHECK_FAILED }
   const got = back.entries.get(name)
   if (rec === null ? got !== undefined : !got || !sameRecord(got, rec)) return { kind: 'unreadable', line: 0, reason: WRITE_CHECK_FAILED }
-  if (utf8Bytes(out) > FILE_MAX) return { kind: 'too-big' }
-  return { kind: 'ok', text: out }
+  if (utf8Bytes(out) > FILE_MAX) return { kind: 'too-big', root: doc.root }
+  return { kind: 'ok', text: out, root: doc.root }
 }
 
 function sameRecord(a: PersonRecord, b: PersonRecord): boolean {

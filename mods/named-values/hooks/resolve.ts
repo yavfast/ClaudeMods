@@ -28,6 +28,7 @@ export type SourceRun =
   | { kind: 'timeout' }
   | { kind: 'failed' } // the command did not start
 
+// A port may reject: readSource reads a rejection as SOURCE.start, never the error's text (P8, round 15).
 export interface SourceIO {
   env(name: string, timeoutMs: number): Promise<SourceRun> // `printenv <NAME>`: the host API reads only literal names
   run(argv: readonly string[], timeoutMs: number): Promise<SourceRun> // no shell
@@ -77,11 +78,16 @@ function builtin(op: Operation, name: string): string | undefined {
   }
 }
 
-const sourceKey = (def: PersonDef): string => ('env' in def ? `env:${def.env}` : 'command' in def ? `command:${JSON.stringify(def.command)}` : '')
+export const sourceKey = (def: PersonDef): string => ('env' in def ? `env:${def.env}` : 'command' in def ? `command:${JSON.stringify(def.command)}` : '')
 
 // readSource: stdout without one final newline; a failure is a reason, never the command's output.
 async function readSource(src: SourceIO, def: { env: string } | { command: string[] }): Promise<{ content: string } | { reason: string }> {
-  const run = 'env' in def ? await src.env(def.env, SOURCE_TIMEOUT_MS) : await src.run(def.command, SOURCE_TIMEOUT_MS)
+  let run: SourceRun
+  try {
+    run = 'env' in def ? await src.env(def.env, SOURCE_TIMEOUT_MS) : await src.run(def.command, SOURCE_TIMEOUT_MS)
+  } catch {
+    return { reason: SOURCE.start }
+  }
   if (run.kind === 'timeout') return { reason: SOURCE.timeout }
   if (run.kind === 'failed') return { reason: SOURCE.start }
   if (run.exitCode !== 0) return { reason: 'env' in def ? SOURCE.unset(def.env) : SOURCE.exit(run.exitCode) }

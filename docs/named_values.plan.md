@@ -74,7 +74,7 @@
 - [x] [Phase 1 — Поділ SP_NVAL і жива проба контрактів хоста](#PL_NVAL_P1)
 - [x] [Phase 2 — Скелет мода й ядро посилань](#PL_NVAL_P2)
 - [x] [Phase 3 — Простори, файли й розв'язання](#PL_NVAL_P3)
-- [ ] [Phase 4 — Хуки викликів і маскування](#PL_NVAL_P4)
+- [x] [Phase 4 — Хуки викликів і маскування](#PL_NVAL_P4)
 - [ ] [Phase 5 — Інструмент values](#PL_NVAL_P5)
 - [ ] [Phase 6 — Зв'язування з хостом і пакування](#PL_NVAL_P6)
 - [ ] [Phase 7 — Живий прогін на моді й перевірка цінності](#PL_NVAL_P7)
@@ -180,10 +180,10 @@ Notes:
 
 **Result:** 2026-12-12 — модулі `toml.ts` (розбір і хірургічний запис підмножини, лічба кодових точок і байтів нативними regex), `lock.ts` (алгоритм context-editor і `withLock`), `space.ts` (ReadSpace з кешем знімка, WriteEntry у файл людини, простір сесії: `withSession`, Reserve, Release, StoreCapture, NoteUsed, FlushUsed, пам'ять процесу), `resolve.ts` (Resolve, джерела з одним записом на значення, Lookup, ListValues), `sweep.ts`; тести `toml`, `space`, `resolve`, `sweep` (32 нових після рецензії, разом із фазою 2 — 53) і `tests/fs-fixtures.ts` — підробна файлова система, замок і годинник у пам'яті. Код знайшов дві прогалини специфікації, закриті рішеннями агента до коду й оголошені розробникові: запис, після якого файл людини перейшов би FILE_MAX, — `NV_TOO_BIG`; файл `PROJECT` іншого кореня з тим самим ключем не переписується — `NV_SPACE_UNREADABLE`. Цикл по символах у середовищі хуків повільний (~130 нс на символ), тож лічба й перевірки рядків — нативними regex і `replace` (plugin-hooks 169). Порти: SpaceIO — ще `debug`; LockIO — ще `now`, `sleep`, `debug`. Рецензія, раунд 15: записи простору сесії — об'єкти без прототипу (імена `constructor`, `toString`, `__proto__`), тека замка — до замка (`withPersonLock`, `withSession`), відкладені зміни `used` — за станом на запис, розбір рядків `"…"` і `"""…"""` — лінійний; решта рекомендацій — TD_20261212_214624_named-values-round15.
 
-### Phase 4 — Хуки викликів і маскування (`hooks/mask.ts`, `hooks/calls.ts`, `hooks/agents.ts`) [TODO]  {#PL_NVAL_P4}
+### Phase 4 — Хуки викликів і маскування (`hooks/mask.ts`, `hooks/calls.ts`, `hooks/agents.ts`) [DONE]  {#PL_NVAL_P4}
 
 **Depends on:** Phase 3; Phase 1 (контракти `{ deny }`, `{ result }`, `agent.report`, `session.receive`)
-**Implements:** [§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04), [§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05), [§02_06](./named_values.hooks.sp.md#SP_NVAL_02_06), [§02_07](./named_values.hooks.sp.md#SP_NVAL_02_07), [§01_10](./named_values.sp.md#SP_NVAL_01_10) (`used`, `retired`), [§03_02](./named_values.sp.md#SP_NVAL_03_02) (I2, I3, I5 для захоплення, I6), [SP_NVAL_DEC_02](./named_values.sp.md#SP_NVAL_DEC_02), [SP_NVAL_DEC_03](./named_values.sp.md#SP_NVAL_DEC_03), [SP_NVAL_DEC_05](./named_values.sp.md#SP_NVAL_DEC_05), [SP_NVAL_DEC_09](./named_values.sp.md#SP_NVAL_DEC_09)
+**Implements:** [§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04), [§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05), [§02_06](./named_values.hooks.sp.md#SP_NVAL_02_06), [§02_07](./named_values.hooks.sp.md#SP_NVAL_02_07), [§01_10](./named_values.sp.md#SP_NVAL_01_10) (`used`, `retired`, `sources`), [§03_02](./named_values.sp.md#SP_NVAL_03_02) (I2, I3, I5 для захоплення, I6), [SP_NVAL_DEC_02](./named_values.sp.md#SP_NVAL_DEC_02), [SP_NVAL_DEC_03](./named_values.sp.md#SP_NVAL_DEC_03), [SP_NVAL_DEC_05](./named_values.sp.md#SP_NVAL_DEC_05), [SP_NVAL_DEC_09](./named_values.sp.md#SP_NVAL_DEC_09)
 **Verify:** [SP_NVAL_05_01](./named_values.sp.md#SP_NVAL_05_01) — рядки OnToolCall (6), Mask (4), OnToolCheck (2), OnAgentReport (1), OnReceive (3), OnAppend (2); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I2 (unit), I3 (вхід, який OnToolCall передає ядру, — новий об'єкт, а вхід події лишається незмінним), I5 (захоплення `@show`), I6; [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Паралельні субагенти захоплюють одне ім'я», «Захоплення понад VALUE_MAX», «Короткий прихований результат», «Видалене приховане значення людини», «Нечитаний `global.toml`», «Обірваний StoreCapture», «Нечитаний `space.json`», «Змінене джерело», «Резервування вилучено як покинуте», «Перезавантаження модуля», «`@show` над прихованим», «Видалене приховане значення сесії», «Пам'ять маскування переповнена», «Межа символів `retired`», «Людина зняла `hidden`», «Людина повернула давніший вміст і зняла `hidden`», «Приховане значення, записане моделлю буквально», «FlushUsed за зайнятого замка», «Замок зайнятий після виклику», «Рядок промпту від субагента», «Кілька нових прихованих посилань за зайнятого замка».
 
 What to create:
@@ -208,6 +208,8 @@ Pseudocode sketch:
     ON toolCheck(e, next):
         v = next(e)
         RETURN rewritten.has(e.tool_use_id) AND v.decision == 'ask' ? allow(ALLOW_REASON) : v
+
+**Result:** 2026-12-12 — модулі `mask.ts` (MaskSet за побудовою на виклик: приховані значення сесії, файли `values/` без запису й залишки `.tmp`, приховані значення людини з `used`, `retired` з межами й витісненням найстарішого, порівняння з попередньою побудовою сесії; Mask і MaskText), `calls.ts` (OnToolCall: Expand, REFUSAL, FlushUsed, Reserve, захоплення з CAPTURE_CARD чи CAPTURE_SKIPPED, Mask кожного результату, захист від збою до й після `next`; OnToolCheck), `agents.ts` (OnAgentSpawn, OnAgentReport, OnReceive, OnAppend); тести `mask`, `calls`, `agents` (22 нових, разом — 74) і `tests/hook-fixtures.ts`; на старті — беклог раунду 15 (TD_20261212_214624); рецензія, раунд 17: побудови маскування по черзі, свіжі знімки після виконання інструмента, прибирання `sources`, кеш файлів за (mtime, байти)
 
 ### Phase 5 — Інструмент values (`hooks/tool.ts`) [TODO]  {#PL_NVAL_P5}
 
@@ -346,3 +348,5 @@ What to measure:
 | 2026-12-12 | Фаза 2 → `[DONE]` з рядком Result (рецензія, раунди 13–14) |
 | 2026-12-12 | Фаза 3 → [DONE]: Result; рядки Verify WriteEntry — і «файл понад FILE_MAX після запису»; дві прогалини специфікації, знайдені кодом (FILE_MAX після запису, файл `PROJECT` іншого кореня), закрито рішеннями агента |
 | 2026-12-12 | Фаза 3, рецензія раунду 15: Result — виправлення M1, S1–S9, P1, P7, P9; решта prefer — TD_20261212_214624_named-values-round15 |
+| 2026-12-12 | Фаза 4 → [DONE]: Result; беклог TD_20261212_214624_named-values-round15 внесено на старті |
+| 2026-12-12 | Фаза 4, рецензія раунду 17: Implements — і `sources` з §01_10; Result — правки F1–F5, F7; F6 — TD_20261212_231655_named-values-round17 |

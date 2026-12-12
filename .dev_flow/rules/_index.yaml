@@ -13,6 +13,9 @@ categories:
       - name: CONC-02
         severity: should
         summary: Commit side effects only after the last abort check
+      - name: CONC-03
+        severity: should
+        summary: Serialize a compare-and-set of shared process memory across awaits, and keep long waits out of it
   - category: structure
     file: structure.md
     summary: Where shared row predicates, host-matched literals and state decisions live in hook modules.

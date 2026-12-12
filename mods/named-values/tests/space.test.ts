@@ -50,6 +50,13 @@ test('[SP_NVAL_05_04] `PROJECT` іншого кореня з тим самим �
   expect(rootKey(mine)).toBe(rootKey(APP))
   const snap = await readPerson(st, 'PROJECT', mine)
   expect(snap.kind === 'ok' && snap.entries.size).toBe(0)
+  // ReadSpace's cache by (mtime, size): an unchanged file is not read again; a changed one is (P3, round 15)
+  const reads = fs.reads
+  expect(await readPerson(st, 'PROJECT', mine)).toBe(snap)
+  expect(fs.reads).toBe(reads)
+  fs.put(`${ROOT}/${personFile('PROJECT', APP)}`, other, fs.clock + 5)
+  await readPerson(st, 'PROJECT', mine)
+  expect(fs.reads).toBe(reads + 1)
   const w = await writePersonEntry(st, 'PROJECT', mine, 'y', rec('mine'))
   expect(w).toEqual({ kind: 'refused', code: 'NV_SPACE_UNREADABLE', reason: `${personFile('PROJECT', APP)}: ${OTHER_ROOT}` })
   expect(fs.text(`${ROOT}/${personFile('PROJECT', APP)}`)).toBe(other)
@@ -125,6 +132,7 @@ test('[SP_NVAL_05_02] I6: a reservation is made before the call and gone at any 
   // the abandoned reservation does not hold the name, and the next write removes it
   expect(await reserve(st, SID, cap, `${SID}/sub`, 'tu-4', LOCK_WAIT_MS)).toEqual({ kind: 'reserved' })
   expect(Object.values(doc(fs).reserved).map((r: any) => r.tool_use_id)).toEqual(['tu-4'])
+  expect(st.mem.abandoned.has('tu-3')).toBe(false)
   expect(await reserve(st, SID, { ...cap, name: 'busy' }, ME, 'tu-5', LOCK_WAIT_MS)).toEqual({ kind: 'reserved' })
   // a Release whose write fails: abandoned in memory as well, the name free in this process (P9)
   fs.failWrite = p => p.endsWith('space.json.tmp')
@@ -132,6 +140,22 @@ test('[SP_NVAL_05_02] I6: a reservation is made before the call and gone at any 
   expect(fs.debug.some(l => l.startsWith('named-values: Release: write failed'))).toBe(true)
   fs.failWrite = () => false
   expect(await reserve(st, SID, { ...cap, name: 'busy' }, `${SID}/sub`, 'tu-6', LOCK_WAIT_MS)).toEqual({ kind: 'reserved' })
+  expect(st.mem.abandoned.has('tu-5')).toBe(false)
+  // N2 (round 16): a StoreCapture whose content write fails throws, abandons the reservation in memory, and
+  // another owner reserves the name; the next write removes the old reservation and its mark
+  expect(await reserve(st, SID, { name: 'vis', show: true, overwrite: false }, ME, 'tu-7', LOCK_WAIT_MS)).toEqual({ kind: 'reserved' })
+  fs.failWrite = p => p.endsWith(`/${valueFile(SID, 'vis')}.tmp`)
+  let threw = false
+  try {
+    await storeCapture(st, SID, 'vis', 'tu-7', 'visible output', false, ME, LOCK_WAIT_MS)
+  } catch {
+    threw = true
+  }
+  fs.failWrite = () => false
+  expect(threw).toBe(true)
+  expect(st.mem.abandoned.get('tu-7')).toBe(SID)
+  expect(await reserve(st, SID, { name: 'vis', show: true, overwrite: false }, `${SID}/sub`, 'tu-8', LOCK_WAIT_MS)).toEqual({ kind: 'reserved' })
+  expect(st.mem.abandoned.has('tu-7')).toBe(false)
 })
 
 test('[SP_NVAL_04_02] Reserve: a foreign value, a read-only one, `@show` over a hidden one', async () => {
@@ -193,7 +217,7 @@ test('[SP_NVAL_02_10] StoreCapture: content before the record; a lost reservatio
   // [SP_NVAL_05_04] Резервування вилучено як покинуте: StoreCapture writes nothing
   await reserve(st, SID, { name: 'tok', show: false, overwrite: false }, ME, 'tu-2', LOCK_WAIT_MS)
   const before = fs.text(`${ROOT}/${sessionFile(SID)}`)
-  st.mem.abandoned.add('tu-2')
+  st.mem.abandoned.set('tu-2', SID)
   expect(await storeCapture(st, SID, 'tok', 'tu-2', 'secret-value-1', true, ME, LOCK_WAIT_MS)).toEqual({ kind: 'lost' })
   expect(fs.text(`${ROOT}/${sessionFile(SID)}`)).toBe(before)
   expect(fs.text(`${ROOT}/${valueFile(SID, 'tok')}`)).toBeUndefined()

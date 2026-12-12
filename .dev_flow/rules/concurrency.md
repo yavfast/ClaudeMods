@@ -61,3 +61,32 @@ if (io.isAborted()) return ABANDONED   // the tags stay for rows the host droppe
 ```
 
 **Provenance:** [task_PL_AUD_CTX](../tasks/task_PL_AUD_CTX.md) Ф1+Ф2 (CF-2), archived in [session_2026-10-17](../session_history/session_2026-10-17.md).
+
+## CONC-03 — Serialize a compare-and-set of shared process memory across awaits, and keep long waits out of it (should)  {#CONC-03}
+
+**Applies to:** `mods/*/hooks/**` — module memory that several hook calls read, compare and replace (a "last build", a cache, a counter) with an `await` between the read and the write.
+
+Work that reads shared module memory, awaits, and then replaces that memory from what it read runs one call at a time: every call joins one promise chain of that memory (`chain = chain.then(run, run)`, the chain kept alive with `.catch`), so each compares with the last finished call. Inside the chain stay only short waits on host calls (`$.fs`, `$.process` with a bound); a step that may wait long — a source command, a lock poll, a model call — runs before the call joins the chain, because a wait on the module's own promise counts against the hook's time budget (`NextBudget` of the host types: only waits on `next` and `$` calls are free).
+
+### Why
+Parallel tool calls built the masking set of named-values at once: a build that listed the session folder earlier finished later and replaced the newer build's `prev`, so a hidden value created between the two listings and deleted before the next build never reached `retired` and came back unmasked (round 17, F1, reviewer's probe). The queue that fixed it made a build wait for a build blocked in a source command — counted against the hook's own 10 s budget (round 18, N1).
+
+### Examples
+
+**Correct:**
+```ts
+// mods/named-values/hooks/mask.ts — every build of one MaskMemory joins its chain
+export function maskSet(d: MaskDeps): Promise<Pair[]> {
+  const run = d.mm.chain.then(() => build(d), () => build(d))
+  d.mm.chain = run.catch(() => undefined)
+  return run
+}
+```
+
+**Incorrect:**
+```ts
+const pairs = await readEverything()   // two calls interleave here
+mm.prev = pairs                         // the later one replaces the newer one's state
+```
+
+**Provenance:** [task_20261212_085424_named-values](../tasks/task_20261212_085424_named-values.md), Review Rounds 17 (F1) and 18 (N1).

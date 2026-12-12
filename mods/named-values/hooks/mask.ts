@@ -1,0 +1,276 @@
+// [SP_NVAL_02_05] [SP_NVAL_01_10] [SP_NVAL_DEC_03] [SP_NVAL_DEC_09] Masking: the masking set of a session
+// (the hidden values of its space, the hidden person values in `used`, the content files without a record,
+// `retired`), built once per call; Mask of a call's result and MaskText of one text. Pure behind the
+// spaces' ports and the process memory of masking (MaskMemory).
+
+import { isName, refText } from './refs'
+import { resolve, type ResolveDeps, sourceKey, type SourceIO } from './resolve'
+import { dropUsed, type FileEntry, type Operation, sessionFolder, type SessionMeta, type Store } from './space'
+import { codePoints } from './toml'
+import {
+  ERROR_NOTES_WITHHELD,
+  HIDDEN_MIN,
+  MARK,
+  RETIRED_CHARS_MAX,
+  RETIRED_MAX,
+  type Space,
+  SPACE_SEP,
+  SPACE_SET,
+  TMP_SUFFIX,
+  VALUES_FOLDER,
+} from './texts'
+
+// (content, RefText): every occurrence of the content becomes the RefText
+export type Pair = readonly [content: string, ref: string]
+
+interface RetiredEntry {
+  ref: string
+  size: number // code points of the content
+}
+
+// The process memory of masking ([SP_NVAL_01_10]): it lives while the mod's module stays loaded.
+export interface MaskMemory {
+  retired: Map<string, RetiredEntry> // content → its newest RefText; the order of the map is the order of eviction
+  retiredChars: number
+  prev: { session: string; pairs: Map<string, string> } | null // RefText → content of the session's last build
+  files: Map<string, { mtimeMs: number; bytes: number; text: string }> // the content files of the last listing, by path
+  chain: Promise<unknown> // the builds of this memory run one after another (F1, round 17)
+}
+
+export const newMaskMemory = (): MaskMemory => ({ retired: new Map(), retiredChars: 0, prev: null, files: new Map(), chain: Promise.resolve() })
+
+// [SP_NVAL_DEC_09] The old content of a hidden value goes to `retired`: one entry per content with the newest
+// RefText, which also becomes the newest to evict; past RETIRED_MAX entries or RETIRED_CHARS_MAX characters
+// the oldest leave. Content under HIDDEN_MIN is never masked, so it never enters.
+export function retire(mm: MaskMemory, content: string, ref: string): void {
+  const had = mm.retired.get(content)
+  if (had) {
+    mm.retired.delete(content)
+    mm.retired.set(content, { ref, size: had.size })
+    return
+  }
+  const size = codePoints(content)
+  if (size < HIDDEN_MIN) return
+  mm.retired.set(content, { ref, size })
+  mm.retiredChars += size
+  for (const [c, e] of mm.retired) {
+    if (mm.retired.size <= RETIRED_MAX && mm.retiredChars <= RETIRED_CHARS_MAX) break
+    mm.retired.delete(c)
+    mm.retiredChars -= e.size
+  }
+}
+
+function forget(mm: MaskMemory, content: string): void {
+  const e = mm.retired.get(content)
+  if (!e) return
+  mm.retired.delete(content)
+  mm.retiredChars -= e.size
+}
+
+function parseRef(ref: string): { space: Space; name: string } | null {
+  if (!ref.startsWith(MARK)) return null
+  const sep = ref.indexOf(SPACE_SEP)
+  const space = ref.slice(MARK.length, sep)
+  const name = ref.slice(sep + SPACE_SEP.length)
+  return sep > 0 && SPACE_SET.has(space) && isName(name) ? { space: space as Space, name } : null
+}
+
+export interface MaskDeps {
+  st: Store
+  op: Operation // the call's view: the session, the root and the snapshots, once per call (CONC-01)
+  src: SourceIO
+  mm: MaskMemory
+}
+
+// A content file through the cache by the listing's (mtime, bytes).
+async function fileText(d: MaskDeps, path: string, f: FileEntry): Promise<string | undefined> {
+  const hit = d.mm.files.get(path)
+  if (hit && hit.mtimeMs === f.mtimeMs && hit.bytes === f.size) return hit.text
+  const text = await d.st.io.read(path)
+  if (text === undefined) {
+    d.mm.files.delete(path)
+    return undefined
+  }
+  d.mm.files.set(path, { mtimeMs: f.mtimeMs, bytes: f.size, text })
+  return text
+}
+
+const longEnough = (c: string): boolean => c.length >= 2 * HIDDEN_MIN || (c.length >= HIDDEN_MIN && codePoints(c) >= HIDDEN_MIN)
+
+// [SP_NVAL_02_05] MaskSet: the pairs of the session, the longer content first. It also keeps the process
+// memory: `used` loses a reference whose readable snapshot no longer holds it hidden; what the session's last
+// build had and this one has not (or has with other content) retires, unless the value is now visible with
+// that content; a retired entry whose value is now visible with that very content goes; a `sources` entry of a
+// value the readable snapshot no longer gives a source goes. The builds of one memory run one after another:
+// each compares with the last finished build, so overlapping calls lose no content (F1, round 17).
+export function maskSet(d: MaskDeps): Promise<Pair[]> {
+  const run = d.mm.chain.then(
+    () => build(d),
+    () => build(d),
+  )
+  d.mm.chain = run.catch(() => undefined)
+  return run
+}
+
+async function build(d: MaskDeps): Promise<Pair[]> {
+  const { st, op, mm } = d
+  const current = new Map<string, string>() // RefText → content: this build's values, compared with the last build
+  const leftovers: Pair[] = [] // values/<name>.tmp: masked, never compared
+  const values = (await op.sessionSnap()).doc.values
+  const dir = `${st.root}/${sessionFolder(op.session)}/${VALUES_FOLDER}`
+  const visibleFiles = new Map<string, FileEntry>() // name → the listing of a visible record's content file
+  const listed = new Set<string>()
+  for (const f of await st.io.list(dir)) {
+    if (f.kind !== 'file') continue
+    const tmp = f.name.endsWith(TMP_SUFFIX)
+    const name = tmp ? f.name.slice(0, -TMP_SUFFIX.length) : f.name
+    if (!isName(name)) continue
+    const path = `${dir}/${f.name}`
+    listed.add(path)
+    const meta: SessionMeta | undefined = tmp ? undefined : values[name]
+    if (meta && !meta.hidden) {
+      visibleFiles.set(name, f)
+      continue
+    }
+    const text = await fileText(d, path, f)
+    if (text === undefined) continue
+    if (tmp) leftovers.push([text, refText('SESSION', name)])
+    else current.set(refText('SESSION', name), text) // a hidden record, or a file without one
+  }
+  for (const p of mm.files.keys()) if (!listed.has(p)) mm.files.delete(p) // another session's files too (F4)
+
+  const rd: ResolveDeps = { op, mem: st.mem, src: d.src, retire: (c, r) => retire(mm, c, r) }
+  for (const ref of [...st.mem.used]) {
+    const at = parseRef(ref)
+    if (!at || (at.space !== 'PROJECT' && at.space !== 'GLOBAL')) continue
+    const snap = await op.person(at.space)
+    if (snap.kind === 'unreadable') continue // kept: masked again once the file reads
+    const e = snap.entries.get(at.name)
+    if (!e || !e.hidden) {
+      dropUsed(st.mem, ref)
+      continue
+    }
+    const r = await resolve(rd, at.name, at.space)
+    if (r.kind === 'found') current.set(ref, r.content) // a failed source keeps the reference, without a pair
+  }
+  // [SP_NVAL_01_10] `sources` keeps entries of values the readable snapshots still give a source (F3, round 17)
+  for (const ref of [...st.mem.sources.keys()]) {
+    const at = parseRef(ref)
+    if (!at || (at.space !== 'PROJECT' && at.space !== 'GLOBAL')) {
+      st.mem.sources.delete(ref)
+      continue
+    }
+    const snap = await op.person(at.space)
+    if (snap.kind === 'unreadable') continue
+    const e = snap.entries.get(at.name)
+    if (!e || 'content' in e.def) st.mem.sources.delete(ref)
+  }
+
+  // the value of `ref` is visible now with this content
+  const visibleWith = async (ref: string, content: string, size: number): Promise<boolean> => {
+    const at = parseRef(ref)
+    if (!at) return false
+    if (at.space === 'SESSION') {
+      const m = values[at.name]
+      const f = visibleFiles.get(at.name)
+      if (!m || m.hidden || m.size !== size || f === undefined) return false
+      return (await fileText(d, `${dir}/${at.name}`, f)) === content
+    }
+    if (at.space !== 'PROJECT' && at.space !== 'GLOBAL') return false
+    const snap = await op.person(at.space)
+    const e = snap.kind === 'ok' ? snap.entries.get(at.name) : undefined
+    if (!e || e.hidden) return false
+    if ('content' in e.def) return e.def.content === content
+    const s = st.mem.sources.get(ref) // a source not read since: unknown, so the content stays masked
+    return s !== undefined && s.source === sourceKey(e.def) && s.content === content
+  }
+
+  if (mm.prev && mm.prev.session === op.session) {
+    for (const [ref, content] of mm.prev.pairs) {
+      if (current.get(ref) === content) continue
+      const size = codePoints(content)
+      if (size < HIDDEN_MIN || (await visibleWith(ref, content, size))) continue
+      retire(mm, content, ref)
+    }
+  }
+  for (const [content, e] of [...mm.retired]) if (await visibleWith(e.ref, content, e.size)) forget(mm, content)
+  mm.prev = { session: op.session, pairs: current }
+
+  const byContent = new Map<string, string>()
+  for (const [ref, c] of current) if (!byContent.has(c)) byContent.set(c, ref)
+  for (const [c, ref] of leftovers) if (!byContent.has(c)) byContent.set(c, ref)
+  for (const [c, e] of mm.retired) if (!byContent.has(c)) byContent.set(c, e.ref)
+  const pairs: Pair[] = []
+  for (const [c, ref] of byContent) if (longEnough(c)) pairs.push([c, ref])
+  return pairs.sort((a, b) => b[0].length - a[0].length)
+}
+
+// ---- Mask and MaskText
+
+// MaskText: every occurrence of each content, the longer first, becomes its RefText (native split/join, PERF-01).
+export function maskText(text: string, pairs: readonly Pair[]): string {
+  let out = text
+  for (const [c, ref] of pairs) if (out.includes(c)) out = out.split(c).join(ref)
+  return out
+}
+
+const isPlain = (v: object): boolean => {
+  const p = Object.getPrototypeOf(v)
+  return p === Object.prototype || p === null
+}
+
+// Every string of a value, deep, copy on write: an untouched value is the same object.
+function maskDeep(v: unknown, pairs: readonly Pair[]): unknown {
+  if (typeof v === 'string') return maskText(v, pairs)
+  if (Array.isArray(v)) {
+    let out: unknown[] | null = null
+    for (let i = 0; i < v.length; i++) {
+      const y = maskDeep(v[i], pairs)
+      if (y !== v[i]) (out ??= v.slice())[i] = y
+    }
+    return out ?? v
+  }
+  if (v !== null && typeof v === 'object' && isPlain(v)) {
+    const o = v as Record<string, unknown>
+    let out: Record<string, unknown> | null = null
+    for (const k of Object.keys(o)) {
+      const y = maskDeep(o[k], pairs)
+      if (y !== o[k]) (out ??= { ...o })[k] = y
+    }
+    return out ?? v
+  }
+  return v
+}
+
+// What a `tool.call` hook gets from `next` and returns (the host's ToolCallResult, loosely).
+export interface CallResult {
+  deny?: string
+  result?: unknown
+  text?: string
+  context?: readonly string[]
+  isError?: true
+  ref?: number
+  isReadOnly?: true
+}
+
+// [SP_NVAL_02_05] Mask: the same object when nothing is masked; a result without error keeps its shape, so
+// the tool's output schema still holds; an error the mod masked comes back as `{ deny }`, which the model reads
+// as an error (a hook's own `{ result }` reads as an answer): its text, or ERROR_NOTES_WITHHELD when it had
+// none and only the notes of other hooks held hidden values; `{ deny }` has no `context`.
+export function mask(r: CallResult, pairs: readonly Pair[]): CallResult {
+  if (pairs.length === 0) return r
+  if (r.deny !== undefined) {
+    const t = maskText(r.deny, pairs)
+    return t === r.deny ? r : { deny: t }
+  }
+  const context = r.context === undefined ? undefined : (maskDeep(r.context, pairs) as readonly string[])
+  if (r.isError) {
+    const text = r.text ?? ''
+    const t = maskText(text, pairs)
+    if (t === text && context === r.context) return r
+    return { deny: t !== '' ? t : ERROR_NOTES_WITHHELD }
+  }
+  const result = maskDeep(r.result, pairs)
+  if (result === r.result && context === r.context) return r
+  return context === undefined ? { result } : { result, context }
+}

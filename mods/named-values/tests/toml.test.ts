@@ -3,7 +3,7 @@
 // [SP_NVAL_05_04].
 
 import { expect, test } from 'claude-code/testing'
-import { COMMAND_ARGS_MAX, FILE_MAX, TOML, VALUES_MAX, WRITE_CHECK_FAILED } from '../hooks/texts'
+import { COMMAND_ARGS_MAX, FILE_MAX, TOML, VALUES_MAX } from '../hooks/texts'
 import { codePoints, cutCodePoints, lineCount, parseSpaceFile, type PersonRecord, utf8Bytes, writeTable } from '../hooks/toml'
 
 const SRC = `# Values of project /home/me/app  (hand-edited, keep this header)
@@ -122,7 +122,7 @@ test('[SP_NVAL_05_01] WriteEntry: файл понад FILE_MAX після зап
   const part = 'x'.repeat(FILE_MAX / 4 - 60)
   const big = `version = 1\n${[1, 2, 3, 4].map(i => `[big${i}]\nvalue = '${part}'\n`).join('')}`
   expect(utf8Bytes(big) < FILE_MAX).toBe(true)
-  expect(writeTable(big, 'GLOBAL', 'more', rec({ def: { content: 'y'.repeat(1000) } }))).toEqual({ kind: 'too-big' })
+  expect(writeTable(big, 'GLOBAL', 'more', rec({ def: { content: 'y'.repeat(1000) } }))).toEqual({ kind: 'too-big', root: null })
 })
 
 test('[SP_NVAL_05_02] I4: CRLF, a missing final newline and every byte outside the table hold', () => {
@@ -175,6 +175,7 @@ test('[SP_NVAL_01_03] TOML: what is outside the subset fails on its line', () =>
     ["[a]\nenv = 'GH-TOKEN'\n", 3, TOML.env],
     ["[a]\nvalue = 'x'\nowner = 'me'\n", 4, TOML.owner],
     ["[a]\nvalue = 'x'\nhidden = 'yes'\n", 4, TOML.badType('hidden', 'true or false')],
+    ["[a]\nvalue = 'x'\nupdated = 'soon'\n", 4, TOML.badType('updated', 'a quoted time')],
     ['[a]\nvalue = "a\\u0000b"\n', 3, TOML.valueNul],
   ]
   for (const [text, line, reason] of bad) expect(parseSpaceFile(head + text, 'GLOBAL')).toEqual({ kind: 'error', line, reason })
@@ -183,10 +184,6 @@ test('[SP_NVAL_01_03] TOML: what is outside the subset fails on its line', () =>
   expect(parseSpaceFile("version = 1\nroot = '/x'\n", 'GLOBAL')).toEqual({ kind: 'error', line: 2, reason: TOML.rootInGlobal })
   expect(parseSpaceFile("version = 1\n[a]\nvalue = 'x'\n", 'PROJECT')).toEqual({ kind: 'error', line: 2, reason: TOML.noRoot })
   expect(writeTable(head + "[a]\nvalue='x'\nvalue='y'\n", 'GLOBAL', 'a', rec({ def: { content: 'z' } })).kind).toBe('unreadable')
-})
-
-test('[SP_NVAL_05_04] Файл людини з помилкою: `hiden = true` makes the space unreadable with its line', () => {
-  expect(parseSpaceFile("version = 1\n[tok]\nvalue = 'secret-value'\nhiden = true\n", 'GLOBAL')).toEqual({ kind: 'error', line: 4, reason: TOML.unknownKey('hiden') })
 })
 
 test('[SP_NVAL_05_04] `command` понад межу і таблиць понад межу', () => {
@@ -202,5 +199,4 @@ test('[SP_NVAL_01_04] code points, UTF-8 bytes and lines', () => {
   expect(cutCodePoints('a🙂б', 2)).toBe('a🙂')
   expect(utf8Bytes('a🙂б')).toBe(1 + 4 + 2)
   expect([lineCount(''), lineCount('a'), lineCount('a\n'), lineCount('a\nb'), lineCount('\n\n')]).toEqual([0, 1, 1, 2, 2])
-  expect(WRITE_CHECK_FAILED.length > 0).toBe(true)
 })

@@ -272,6 +272,17 @@
    ]
   },
   {
+   "id": "nval.hooks",
+   "name": "Хуки викликів і маскування",
+   "kind": "module",
+   "about": "OnToolCall, OnToolCheck, маскування результатів (MaskSet, retired), рядок субагента, маскування звітів, доставок і рядків промпту від субагента (PL_NVAL фаза 4)",
+   "bind": [
+    "mods/named-values/hooks/mask.ts",
+    "mods/named-values/hooks/calls.ts",
+    "mods/named-values/hooks/agents.ts"
+   ]
+  },
+  {
    "id": "nval.tests",
    "name": "Тести named-values",
    "kind": "module",
@@ -707,6 +718,21 @@
   },
   {
    "from": "nval.storage",
+   "to": "nval.refs",
+   "kind": "uses"
+  },
+  {
+   "from": "nval.hooks",
+   "to": "nval",
+   "kind": "partOf"
+  },
+  {
+   "from": "nval.hooks",
+   "to": "nval.storage",
+   "kind": "uses"
+  },
+  {
+   "from": "nval.hooks",
    "to": "nval.refs",
    "kind": "uses"
   }

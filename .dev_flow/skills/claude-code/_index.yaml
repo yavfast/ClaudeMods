@@ -85,8 +85,8 @@ skills:
     topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide, transcripts, privacy, python-isolated, performance, regex]
     source: implementation
     updated: 2026-12-12
-    written_against: 'Claude Code 2.1.295–2.1.332 (кожен пункт — зі своєю версією)'
-    state: stale        # установлений хост 2.1.333 новіший за всі пункти файлу
+    written_against: 'Claude Code 2.1.295–2.1.346 (кожен пункт — зі своєю версією)'
+    state: stale        # пункти 168, 169 — на 2.1.346; решта — на старших хостах
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-lists.md

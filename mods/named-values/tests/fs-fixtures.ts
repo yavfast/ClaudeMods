@@ -39,13 +39,13 @@ export class FakeFs {
       if (!p.startsWith(prefix)) continue
       const rest = p.slice(prefix.length)
       const slash = rest.indexOf('/')
-      if (slash === -1) out.set(rest, { name: rest, kind: 'file', mtimeMs: f.mtimeMs })
-      else out.set(rest.slice(0, slash), { name: rest.slice(0, slash), kind: 'dir', mtimeMs: 0 })
+      if (slash === -1) out.set(rest, { name: rest, kind: 'file', size: utf8Bytes(f.text), mtimeMs: f.mtimeMs })
+      else out.set(rest.slice(0, slash), { name: rest.slice(0, slash), kind: 'dir', size: 0, mtimeMs: 0 })
     }
     for (const d of this.dirs.keys()) {
       if (!d.startsWith(prefix)) continue
       const rest = d.slice(prefix.length)
-      if (!rest.includes('/')) out.set(rest, { name: rest, kind: 'dir', mtimeMs: 0 })
+      if (!rest.includes('/')) out.set(rest, { name: rest, kind: 'dir', size: 0, mtimeMs: 0 })
     }
     return [...out.values()]
   }

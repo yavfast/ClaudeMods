@@ -46,6 +46,7 @@ import {
 export interface FileEntry {
   name: string
   kind: 'file' | 'dir' | 'other'
+  size: number // bytes; 0 for a folder
   mtimeMs: number // 0 for a folder
 }
 
@@ -77,7 +78,9 @@ export interface Memory {
   used: Set<string> // RefText ([SP_NVAL_01_10])
   usedAdd: Set<string> // pending additions to space.json.used
   usedRemove: Set<string> // pending removals from it
-  abandoned: Set<string> // tool_use_id of reservations Release or StoreCapture could not lock
+  // tool_use_id → session id of reservations Release or StoreCapture could not lock or write; an entry goes
+  // once that session's space.json no longer holds the reservation (P5, round 15)
+  abandoned: Map<string, string>
 }
 
 export const newMemory = (loadedAt: number): Memory => ({
@@ -87,7 +90,7 @@ export const newMemory = (loadedAt: number): Memory => ({
   used: new Set(),
   usedAdd: new Set(),
   usedRemove: new Set(),
-  abandoned: new Set(),
+  abandoned: new Map(),
 })
 
 // One binding of the spaces: the ports, the mod's folder and the process memory.
@@ -196,13 +199,10 @@ export async function writePersonEntry(st: Store, kind: SpaceKind, root: string,
   const text = (await st.io.read(abs(st, rel))) ?? newSpaceFile(kind, root) // read now, not from the cache
   const refuse = (code: NvCode, reason: string): EntryWrite => ({ kind: 'refused', code, reason })
   if (utf8Bytes(text) > FILE_MAX) return refuse('NV_SPACE_UNREADABLE', unreadableReason({ file: rel, line: 0, reason: FILE_TOO_BIG }))
-  if (kind === 'PROJECT') {
-    // a file of another root with the same key is that root's: never written over ([SP_NVAL_01_01])
-    const p = parseSpaceFile(text, kind)
-    if (p.kind === 'ok' && p.root !== root) return refuse('NV_SPACE_UNREADABLE', unreadableReason({ file: rel, line: 0, reason: OTHER_ROOT }))
-  }
   const w = writeTable(text, kind, name, rec)
   if (w.kind === 'unreadable') return refuse('NV_SPACE_UNREADABLE', unreadableReason({ file: rel, line: w.line, reason: w.reason }))
+  // a file of another root with the same key is that root's: never written over ([SP_NVAL_01_01])
+  if (kind === 'PROJECT' && w.root !== root) return refuse('NV_SPACE_UNREADABLE', unreadableReason({ file: rel, line: 0, reason: OTHER_ROOT }))
   if (w.kind === 'too-big') return refuse('NV_TOO_BIG', SPACE_FILE_TOO_BIG)
   if (w.text !== text) await writeAtomic(st, rel, w.text)
   return { kind: 'ok' }
@@ -244,6 +244,7 @@ export interface SessionSnap {
 // [SP_NVAL_01_04] `values` and `reserved` are null-prototype objects: any name of the grammar
 // (`constructor`, `toString`, `__proto__`) is an own key or absent, never an inherited member (M1, round 15)
 const records = <T>(from?: Record<string, unknown>): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, from)
+const USED_MAX = 2 * VALUES_MAX // [SP_NVAL_01_04] entries of space.json.used
 const emptyDoc = (sid: string): SessionDoc => ({ version: 1, session: sid, values: records(), reserved: records(), used: [] })
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -294,7 +295,6 @@ export function parseSessionDoc(text: string, sid: string): SessionDoc | null {
   return { version: 1, session: sid, values: records<SessionMeta>(v.values), reserved: records<Reservation>(v.reserved), used }
 }
 
-const USED_MAX = 2 * VALUES_MAX // [SP_NVAL_01_04] entries of space.json.used
 const toRefText = (fileRef: string): string => `${MARK}${fileRef}`
 const toFileRef = (ref: string): string => ref.slice(MARK.length)
 
@@ -347,6 +347,7 @@ export async function withSession<T>(st: Store, sid: string, waitMs: number, bod
       await st.io.rename(path, `${path}${BAD_SUFFIX}${isoTime(st.io.now()).replace(/:/g, '-')}`)
       doc = emptyDoc(sid)
     }
+    const readIds = new Set(Object.values(doc.reserved).map(r => r.tool_use_id))
     let dirty = false
     for (const [name, r] of Object.entries(doc.reserved)) {
       if (!isLive(st.mem, r)) {
@@ -373,6 +374,9 @@ export async function withSession<T>(st: Store, sid: string, waitMs: number, bod
     }
     const out = await body(doc, commit)
     if (!committed && !out.quiet && (out.write || dirty || pending())) await commit()
+    // an abandoned mark of this session ends once the file holds its reservation no more (P5, round 15)
+    const held = committed ? new Set(Object.values(doc.reserved).map(r => r.tool_use_id)) : readIds
+    for (const [id, s] of st.mem.abandoned) if (s === sid && !held.has(id)) st.mem.abandoned.delete(id)
     return out.result
   })
 }
@@ -418,7 +422,7 @@ export async function release(st: Store, sid: string, name: string, toolUseId: s
     r = { kind: 'locked' }
   }
   if (r.kind === 'locked') {
-    st.mem.abandoned.add(toolUseId)
+    st.mem.abandoned.set(toolUseId, sid)
     return 'abandoned'
   }
   return 'released'
@@ -465,11 +469,11 @@ export async function storeCapture(
   try {
     r = await withSession(st, sid, waitMs, body)
   } catch (err) {
-    st.mem.abandoned.add(toolUseId) // a failed write: the name is free in this process (I6); the hook withholds the result
+    st.mem.abandoned.set(toolUseId, sid) // a failed write: the name is free in this process (I6); the hook withholds the result
     throw err
   }
   if (r.kind === 'locked') {
-    st.mem.abandoned.add(toolUseId)
+    st.mem.abandoned.set(toolUseId, sid)
     return { kind: 'locked' }
   }
   return r.value

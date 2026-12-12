@@ -1,19 +1,19 @@
 ---
 skill: ClaudeCodePluginHooksDev
 domain: claude-code
-topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide, transcripts, privacy, python-isolated]
+topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide, transcripts, privacy, python-isolated, performance, regex]
 source: implementation
 updated: 2026-12-12
 kind: procedural
 promotion: candidate
 freshness:
-  written_against: 'Claude Code 2.1.295–2.1.341 (кожен пункт — зі своєю версією)'
+  written_against: 'Claude Code 2.1.295–2.1.346 (кожен пункт — зі своєю версією)'
   state: stale
 ---
 
 # Моди Claude Code: розробка й живі прогони — підключення, перезавантаження, драйвери проб
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 31, 42, 56, 90, 96, 132, 133, 134, 135, 141, 142, 157 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 31, 42, 56, 90, 96, 132, 133, 134, 135, 141, 142, 157, 168, 169 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
 
 ## Contents
 

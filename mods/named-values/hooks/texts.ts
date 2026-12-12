@@ -89,6 +89,10 @@ export const UNEXPANDED_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Bash: ['description'],
 }
 
+// [SP_NVAL_02_04] the keys of a `tool.call` event beside the tool's own arguments: never expanded; a
+// rewritten input keeps them as the event had them
+export const EVENT_KEYS: ReadonlySet<string> = new Set(['tool', 'tool_use_id', 'agentId', 'requestMeta', 'consent'])
+
 // ---- [SP_NVAL_01_08] texts the model and the host read
 
 export const TOOL_DESCRIPTION = "Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are never shown: results and errors show ※SPACE::name in their place. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL). Agents may make a value hidden or read-only, never the reverse. An unknown name refuses the call before it runs."
@@ -98,6 +102,13 @@ export const TOOL_DESCRIPTION = "Named values: short names for paths, results an
 
 export const refusal = (tool: string, reasons: readonly string[]): string =>
   `named-values: refused before running: ${reasons.join('; ')}. List names with ${tool} op=list; write ${MARK}${MARK} for a literal ${MARK}.`
+
+// [SP_NVAL_01_08] one reason of REFUSAL: the reference and the code, never a value's content
+export const INTERNAL_ERROR = 'internal error'
+export const expandReason = (raw: string, code: string, ref: string | null, reason: string | null): string =>
+  `${raw === '' ? 'input' : raw}: ${code}${ref !== null && ref !== raw ? ` at ${ref}` : ''}${reason !== null ? ` (${reason})` : ''}`
+export const captureReason = (name: string, code: string, owner?: string): string =>
+  `${MARK}${ARROW}${name}: ${code}${owner !== undefined ? ` (written by ${owner})` : ''}`
 
 export interface CaptureCardFacts {
   name: string
