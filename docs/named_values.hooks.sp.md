@@ -30,7 +30,7 @@
 **Errors:**
 | Code | Condition | Guidance |
 |------|-----------|----------|
-| NV_UNKNOWN_NAME, NV_RESERVED, NV_BAD_NAME, NV_CYCLE, NV_DEPTH, NV_SPACE_UNREADABLE, NV_SOURCE_FAILED, NV_HIDDEN_SHORT, NV_CAPTURE_TWICE | Expand повернув помилки | REFUSAL до виконання; виклик не виконується |
+| NV_UNKNOWN_NAME, NV_RESERVED, NV_BAD_NAME, NV_CYCLE, NV_DEPTH, NV_TOO_BIG, NV_SPACE_UNREADABLE, NV_SOURCE_FAILED, NV_HIDDEN_SHORT, NV_CAPTURE_TWICE | Expand повернув помилки (`NV_TOO_BIG` — межа роботи, [SP_NVAL_DEC_10](./named_values.sp.md#SP_NVAL_DEC_10)) | REFUSAL до виконання; виклик не виконується |
 | NV_FOREIGN, NV_READONLY, NV_CAPTURE_BUSY, NV_LOOSEN, NV_SPACE_FULL | резервування імені захоплення відмовлено ([§04_02](./named_values.sp.md#SP_NVAL_04_02)) | REFUSAL до виконання |
 | NV_LOCKED | замок `space.json` не взято за LOCK_WAIT_MS: Reserve — до виконання, Release чи StoreCapture — після | Reserve — REFUSAL до виконання; Release — резервування покинуте в пам'яті процесу; StoreCapture — те саме й `{ deny: CAPTURE_SKIPPED(locked) }`, результат утримано ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) |
 
@@ -123,3 +123,4 @@ RETURN v.decision == 'ask' ? { decision: 'allow', reason: ALLOW_REASON } : v    
 | 2026-12-12 | Рецензія, раунд 9 (TD_20261212_171051_named-values-round9): вилучення посилань з `used` у MaskSet — у пам'яті процесу, без замка, у файл — з найближчим записом `space.json` (§02_05; правило замка «без вкладення» — §02_09) |
 | 2026-12-12 | Жива проба PL_NVAL, фаза 1, крок B (CLI 2.1.346, sonnet): OnAppend — маскування рядка промпту з origin `peer` у `session.append` (розробник: «session.append + межа (Рекомендовано)»), OnReceive не бачить повідомлення субагента головній розмові (§02_07); OnToolCheck — `ask` правила людини стоїть над allow мода (§02_06, межа хоста, DEC_02 концепту); відмова ядра доходить як помилка (§02_05). Беклог TD_20261212_174135_named-values-round10: `NV_LOCKED` у Errors і псевдокоді OnToolCall, StoreCapture `locked`, Release у `.catch` без очікування замка, FlushUsed раз на виклик (§02_04); копії `share` у множині маскування (§02_05) |
 | 2026-12-12 | Рецензія кроку C, раунд 11: множина маскування — «копії, які `share` додав у `used`» (§02_05, F7); origin `peer` — і повідомлення іншої сесії (§02_07, F9) |
+| 2026-12-12 | Код фази 2 PL_NVAL: `NV_TOO_BIG` серед помилок Expand, що відмовляють виклик до виконання (§02_04; межа роботи Expand, [SP_NVAL_DEC_10](./named_values.sp.md#SP_NVAL_DEC_10)) |

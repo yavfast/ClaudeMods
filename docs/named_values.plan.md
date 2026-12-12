@@ -20,7 +20,7 @@
 - вміст прихованих значень мод маскує в результатах, відмовах, помилках інструментів, звітах субагентів і доставках;
 - позначка `※→name` зберігає результат виклику як значення сесії, не показуючи його;
 - інструмент `values` дає перелік, читання, запис, видалення й спільний вжиток значень у просторах SESSION, PROJECT і GLOBAL, а також вбудовані значення RUNTIME;
-- виклик, вхід якого мод змінив, іде без діалогу дозволу, крім виклику під правилом `ask` людини (межа хоста, DEC_02 концепту), а `deny` ядра лишається.
+- виклик, вхід якого мод змінив, іде без діалогу дозволу, крім виклику під правилом `ask` людини, виклику, що не є читанням, у режимі плану, й інструмента, якому потрібна людина (межа хоста, DEC_02 і 3.8 концепту), а `deny` ядра лишається.
 
 Очікуваний результат:
 
@@ -60,7 +60,7 @@
 | rule | STRUCT-07 | фаза 5 | відповіді `list`, `write`, `share` називають значення й простір, не лише кількість |
 | rule | STRUCT-08 | фази 2, 6 | REFUSAL, CAPTURE_CARD, SPAWN_LINE — з повною назвою інструмента |
 | rule | ERR-01 | фази 3, 6 | збої прибирання, NoteUsed і фонової роботи — рядок налагодження з міткою й помилкою, без вмісту значень |
-| rule | PERF-01, PERF-02, PERF-03 | фази 2–4 | скан за індексом; межа часу джерела рахує весь запуск; `Set` для членства |
+| rule | PERF-01, PERF-02, PERF-03 | фази 2–4 | скан за індексом; межа часу джерела рахує весь запуск, межа роботи Expand — кожне вставлене посилання й кожен розібраний і дописаний символ ([SP_NVAL_DEC_10](./named_values.sp.md#SP_NVAL_DEC_10)); `Set` для членства |
 | rule | DOC-01 | фази 1, 7 | зміна правила за результатами проби чи прогону — у всіх твердженнях концепту, специфікації й глосарія тією самою правкою |
 | rule | PROC-01 | усі | час у документах і файлі задачі — з годинника чи git |
 | skill (apply) | `claude-code/plugin-hooks.md` (+ теми `api`, `context`, `dev`; пункти 152–168, з них 159–168 — проба фази 1 на 2.1.346; `messaging` — пункти 109 і 113 про `session.receive`, 163 і 167; `lists` — пункт 143: `skill.prompt` не доходить до плагіна рівня user) | фази 1, 4, 6 | здебільшого `stale`: фаза 1 звіряє наживо те, на що спираються фази 4 і 6 |
@@ -72,7 +72,7 @@
 ## Progress
 
 - [x] [Phase 1 — Поділ SP_NVAL і жива проба контрактів хоста](#PL_NVAL_P1)
-- [ ] [Phase 2 — Скелет мода й ядро посилань](#PL_NVAL_P2)
+- [x] [Phase 2 — Скелет мода й ядро посилань](#PL_NVAL_P2)
 - [ ] [Phase 3 — Простори, файли й розв'язання](#PL_NVAL_P3)
 - [ ] [Phase 4 — Хуки викликів і маскування](#PL_NVAL_P4)
 - [ ] [Phase 5 — Інструмент values](#PL_NVAL_P5)
@@ -126,11 +126,12 @@
 
 **Крок C — результати.** SP_NVAL_DEC_02 → `resolved` з датою й посиланням на протокол, або змінене рішення разом із правкою контрактів. Перевірки DEC_02 і DEC_07 концепту — рядки в changelog концепту. Контракт, якого хост не тримає, змінює концепт і специфікацію до фази 4 (DOC-01). Нові пункти навички `plugin-hooks` — з номерами й версією хоста; точність форм на sonnet — у `named-values-evidence.md`.
 
-### Phase 2 — Скелет мода й ядро посилань (`mods/named-values/`, `hooks/texts.ts`, `hooks/refs.ts`) [TODO]  {#PL_NVAL_P2}
+### Phase 2 — Скелет мода й ядро посилань (`mods/named-values/`, `hooks/texts.ts`, `hooks/refs.ts`) [DONE]  {#PL_NVAL_P2}
 
 **Depends on:** Phase 1 (форми й тексти, підтверджені наживо)
-**Implements:** [§01_05](./named_values.refs.sp.md#SP_NVAL_01_05), [§01_07](./named_values.sp.md#SP_NVAL_01_07), [§01_08](./named_values.sp.md#SP_NVAL_01_08), [§01_09](./named_values.sp.md#SP_NVAL_01_09), [§01_10](./named_values.sp.md#SP_NVAL_01_10) (Item, Error), [§02_01](./named_values.refs.sp.md#SP_NVAL_02_01), [§02_03](./named_values.refs.sp.md#SP_NVAL_02_03), [§03_02](./named_values.sp.md#SP_NVAL_03_02) (I1, I7), [SP_NVAL_DEC_04](./named_values.sp.md#SP_NVAL_DEC_04), [SP_NVAL_DEC_07](./named_values.sp.md#SP_NVAL_DEC_07)
-**Verify:** [SP_NVAL_05_01](./named_values.sp.md#SP_NVAL_05_01) — рядки ParseItems (5) і Expand (6); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I1, I7 (з підробним Resolve); [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Ключ словника AI_DSL у файлі, який пише агент», «`※` перед кирилицею чи цифрою», «Два захоплення в одному виклику», «Уточнення після запасного вмісту». Плюс: `claude plugin validate` і `tsc` проходять на скелеті.
+**Implements:** [§01_05](./named_values.refs.sp.md#SP_NVAL_01_05), [§01_07](./named_values.sp.md#SP_NVAL_01_07), [§01_08](./named_values.sp.md#SP_NVAL_01_08), [§01_09](./named_values.sp.md#SP_NVAL_01_09), [§01_10](./named_values.sp.md#SP_NVAL_01_10) (Item, Error), [§02_01](./named_values.refs.sp.md#SP_NVAL_02_01), [§02_03](./named_values.refs.sp.md#SP_NVAL_02_03), [§03_02](./named_values.sp.md#SP_NVAL_03_02) (I1, I7), [SP_NVAL_DEC_04](./named_values.sp.md#SP_NVAL_DEC_04), [SP_NVAL_DEC_07](./named_values.sp.md#SP_NVAL_DEC_07), [SP_NVAL_DEC_10](./named_values.sp.md#SP_NVAL_DEC_10)
+**Verify:** [SP_NVAL_05_01](./named_values.sp.md#SP_NVAL_05_01) — рядки ParseItems (5) і Expand (7, з межею роботи); [SP_NVAL_05_02](./named_values.sp.md#SP_NVAL_05_02) — I1, I7 (з підробним Resolve); [SP_NVAL_05_04](./named_values.sp.md#SP_NVAL_05_04) — «Ключ словника AI_DSL у файлі, який пише агент», «`※` перед кирилицею чи цифрою», «Два захоплення в одному виклику», «Уточнення після запасного вмісту». Плюс: `claude plugin validate` і `tsc` проходять на скелеті.
+**Result:** скелет `mods/named-values/` (маніфест, `hooks.json`, `tsconfig.json`, `register.ts` без хуків), `hooks/texts.ts` (тексти §01_08, TOOL_DESCRIPTION дослівно зі специфікації, константи §01_09, коди помилок, закритий перелік полів), `hooks/refs.ts` (ParseItems, Expand з межею роботи [SP_NVAL_DEC_10](./named_values.sp.md#SP_NVAL_DEC_10) — прогалину знайшов код, рішення розробника «Посилання + символи», ShellQuote, RefText), `tests/refs.test.ts` — 21 тест; `claude plugin validate` і `tsc` strict проходять; рецензія — раунди 13 (full) і 14 (confirm), без блокувальних; рекомендаційні знахідки раунду 14 — у беклозі задачі.
 
 What to create:
 | Entity | Module | Purpose |
@@ -175,7 +176,7 @@ What to create:
 Notes:
 - Резервування живе з `at` не раніше за час завантаження модуля; покинуті вилучає наступний запис у `space.json` під замком.
 - Наявне видиме значення, що стає прихованим, — спершу запис із `hidden = true`, потім вміст; новий вміст — спершу файл `values/<name>`, потім запис.
-- Замок — без вкладення ([§02_09](./named_values.storage.sp.md#SP_NVAL_02_09)): крок бере замок на своє тіло й знімає до повернення, ніколи на час роботи інструмента; кілька замків — у порядку SESSION, PROJECT, GLOBAL; NoteUsed лише додає відкладену зміну `used`, а FlushUsed пише відкладені зміни раз на виклик; за зайнятого замка зміни лишаються відкладеними; Release чи StoreCapture без замка позначають резервування покинутим у пам'яті процесу.
+- Замок — без вкладення ([§02_09](./named_values.storage.sp.md#SP_NVAL_02_09)): крок бере замок на своє тіло й знімає до повернення, ніколи на час роботи інструмента; кілька замків — у порядку SESSION, PROJECT, GLOBAL; NoteUsed у Resolve лише додає відкладену зміну `used`, а FlushUsed пише відкладені зміни раз на виклик; усередині `share` із простору сесії NoteUsed пише під уже взятим замком сесії, а в `share` з `move` прихованого значення людини — під власним замком `space.json` після зняття замків просторів людини ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)); за зайнятого замка зміни лишаються відкладеними; Release чи StoreCapture без замка позначають резервування покинутим у пам'яті процесу.
 
 ### Phase 4 — Хуки викликів і маскування (`hooks/mask.ts`, `hooks/calls.ts`, `hooks/agents.ts`) [TODO]  {#PL_NVAL_P4}
 
@@ -219,7 +220,7 @@ What to create:
 | схема | `hooks/texts.ts` | JSON-схема входу з межами й переліками; TOOL_DESCRIPTION |
 | тести | `tests/tool.test.ts` | рядки Verify |
 
-### Phase 6 — Зв'язування з хостом і пакування (`hooks/register.ts`, `hooks/hooks.json`, `.claude-plugin/marketplace.json`, `.session-view/map.json`, `CLAUDE.md`, `docs/_framework.md`) [TODO]  {#PL_NVAL_P6}
+### Phase 6 — Зв'язування з хостом і пакування (`hooks/register.ts`, `hooks/hooks.json`, `.claude-plugin/marketplace.json`, `.session-view/map.json`, `CLAUDE.md`, `docs/_framework.md`, `README.md`) [TODO]  {#PL_NVAL_P6}
 
 **Depends on:** Phases 1, 5
 **Implements:** зв'язування восьми можливостей з [4.1 концепту](./named_values.concept.md#C_NVAL_04_01); SweepSessions на `session.start` ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)); тека сховища ([§01_01](./named_values.sp.md#SP_NVAL_01_01)); пам'ять процесу ([§01_10](./named_values.sp.md#SP_NVAL_01_10))
@@ -228,7 +229,7 @@ What to create:
 What to implement:
 - `register.ts`: хуки `tool.call` і `tool.check` без матчера, `agent.spawn`, `agent.report`, `session.receive`, `session.append` (двері `prompt`), `session.start`; `$.tool.register` інструмента `values` з `isDeferred: false`; порти `SpaceIO`, `LockIO`, `SourceIO` над `$.fs` і `$.process.run`; пам'ять модуля; `.catch` у хуках, які можуть відмовити (`tool.call`, `tool.check`), за §02_04 і §02_06.
 - Рядок `named-values` у маркетплейсі `claudemods`; відкат — за [§06_01](./named_values.sp.md#SP_NVAL_06_01): плагін вимикають чи прибирають із маркетплейсу, тека `$HOME/.claude/named-values/` лишається.
-- Карта проєкту: об'єкт мода й його модулів, зв'язок із `docs.nval`; CLAUDE.md — третій мод у «What this repo is», «Commands» і «Architecture»; `docs/_framework.md` — розділ мода (шари модулів, де живе стан).
+- Карта проєкту: об'єкт мода й його модулів, зв'язок із `docs.nval`; CLAUDE.md — третій мод у «What this repo is», «Commands» і «Architecture»; `docs/_framework.md` — розділ мода (шари модулів, де живе стан); `README.md` — розділ `named-values` поруч із розділами context-editor і visual: що робить мод, форми посилань, межі маскування з [3.2 концепту](./named_values.concept.md#C_NVAL_03_02) і межі діалогу й режиму плану з [3.8](./named_values.concept.md#C_NVAL_03_08) — це «документація мода», яку називають 3.2 і 3.8 концепту.
 
 ### Phase 7 — Живий прогін на моді й перевірка цінності [TODO]  {#PL_NVAL_P7}
 
@@ -338,3 +339,6 @@ What to measure:
 | 2026-12-12 | Фаза 1, крок B: усі прогони проби — на sonnet замість haiku; розробник: «Краще перевіряти лише на sonnet» |
 | 2026-12-12 | Фаза 1 → `[DONE]` з рядком Result. Крок C: моделі всіх живих прогонів — sonnet (розробник: «Краще перевіряти лише на sonnet»), димовий запуск фази 6 теж; хук `session.append` (двері `prompt`, origin `peer`) і `isDeferred: false` у Technology Decisions і фазі 6, вісім можливостей хоста; OnAppend, FlushUsed і нові рядки Verify у фазах 2–5; рядок фази 3 «Дві сесії пишуть `GLOBAL`» — на рівні простору (N6 раунду 10); фаза 7 — повідомлення субагента на початку й посеред ходу; беклог — доставка тімейта з причиною, діалог правила `ask` людини, поля `agent.spawn` для `requires_vars`, поділ парасольки SP_NVAL (`split-planned`, 8 413 слів) |
 | 2026-12-12 | Рецензія кроку C, раунд 11: Goal — виняток правила `ask` людини, `agents.ts` з OnAppend, Required Knowledge — пункти 159–168 (F4); Verify фази 4 — «FlushUsed за зайнятого замка» (F6); Verify фази 5 — «Дві сесії пишуть `GLOBAL`» і «`share` з `move` за зайнятого замка сесії» (F10, F2) |
+| 2026-12-12 | Беклог TD_20261212_191315_named-values-round12 на старті фази 2: Goal — винятки межі хоста й для режиму плану та інструментів людини (N1); фаза 6 — розділ `named-values` у `README.md` як документація мода з 3.2 і 3.8 концепту (N2); нотатка фази 3 — NoteUsed усередині `share` (поза дельтою раунду 12) |
+| 2026-12-12 | Фаза 2: межа роботи Expand (SP_NVAL_DEC_10, розробник: «Посилання + символи (Рекомендовано)») — у Implements і Verify фази 2 та в рядку PERF-02 |
+| 2026-12-12 | Фаза 2 → `[DONE]` з рядком Result (рецензія, раунди 13–14) |

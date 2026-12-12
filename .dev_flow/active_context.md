@@ -12,7 +12,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Status | Contributors | Updated |
 |------|-------|--------|--------------|---------|
-| [task_20261212_085424_named-values](tasks/task_20261212_085424_named-values.md) — Дослідження й концепт C_NVAL: іменовані значення (змінні, макроси) у контексті сесії агента | implement — PL_NVAL фаза 1 | in-progress | a66b7f48 | 2026-12-12 |
+| [task_20261212_085424_named-values](tasks/task_20261212_085424_named-values.md) — Дослідження й концепт C_NVAL: іменовані значення (змінні, макроси) у контексті сесії агента | implement — PL_NVAL фаза 2 | in-progress | a66b7f48 | 2026-12-12 |
 | [task_20261205_090810_session-view-additions](tasks/task_20261205_090810_session-view-additions.md) — Сторінка «Сесія»: плани субагентів, нотатки викликів, крапки дії, лічильники токенів, заголовок | done | done | 311bda71 | 2026-12-05 |
 | [task_20261126_113903_agent-messaging](tasks/task_20261126_113903_agent-messaging.md) — Обмін повідомленнями між агентами різних проєктів | concept | in-progress | a8d9cb89 | 2026-11-26 |
 | [task_C_CTX](tasks/task_C_CTX.md) — Редактор контексту агента | plan (backlog PL_CTX; фази 1–48 закомічені) | in-progress | bd80217a, 8e44a3be, a3902d56, decd4bc6, d5614704, 4118db51, 4cdf50ec, 355660b2, af2d71e6, a477d71d | 2026-10-21 |

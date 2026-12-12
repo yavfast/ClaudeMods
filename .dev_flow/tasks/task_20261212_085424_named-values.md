@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261212_085424_named-values`
 > **Created:** 2026-12-12 08:54
-> **Last updated:** 2026-12-12 19:34
+> **Last updated:** 2026-12-12 20:45
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a66b7f48`
 > **Autonomy:** `checkpoints`
@@ -11,14 +11,14 @@
 ## Intent
 
 - **Goal (why):** з'ясувати, чи варто й як дати агентові та субагентам іменовані значення (змінні, макроси) у контексті сесії — для іменування понять, збереження й передачі проміжних результатів, економії токенів; кожне значення має ID, нотатку, права доступу (RO, RW, інші), область (сесія, проєкт, глобальна); агент читає перелік, додає, змінює й ділиться значеннями спеціальним інструментом, хук підставляє значення у виклики інших інструментів, можливе рекурсивне використання. Приклади розробника: каталог, логіни, токени (розробник: «/dev-flow research Використання іменованих значень або змінних (макросів) у контексті сесії …»).
-- **Target state:** спайк `docs/named_values.spike.md` (`concluded` або чесно `inconclusive`) з відповіддю на запитання, варіантами й рекомендаціями для майбутнього концепту; стійкі знахідки — у `.dev_flow/skills/`. Після спайку розробник продовжив: «/dev-flow concept» — концепт `docs/named_values.concept.md` (C_NVAL).
+- **Target state:** спайк `docs/named_values.spike.md` (`concluded` або чесно `inconclusive`) з відповіддю на запитання, варіантами й рекомендаціями для майбутнього концепту; стійкі знахідки — у `.dev_flow/skills/`. Після спайку розробник продовжив: «/dev-flow concept» — концепт `docs/named_values.concept.md` (C_NVAL); далі специфікація SP_NVAL, план PL_NVAL і код мода `mods/named-values` за планом (розробник: «продовжуй згідно плану»).
 - **Expected result:** знання й варіанти без дизайнерських рішень (спайк); концепт із рішеннями розробника на розвилках; специфікація — окремим кроком за словом розробника.
 
 ## Current Work Item
 
 | Field | Value |
 |-------|-------|
-| Pipeline phase | implement — PL_NVAL фаза 1 |
+| Pipeline phase | implement — PL_NVAL фаза 2 |
 | Role style | `formal` |
 
 ## Subtasks
@@ -166,9 +166,9 @@ Activity:
 - 2026-12-12 17:13 Коміт `b4e02b3` [PL_NVAL][SP_NVAL][C_NVAL]: план PL_NVAL, правки SP_NVAL раундів 7–8, знахідки раунду 9 у беклог; підзадача plan — done. Далі — фаза 1 PL_NVAL (implement), крок A: поділ SP_NVAL.
 - 2026-12-12 16:53 Рецензія, раунд 8: без блокувальних (межа раунду 3, supporting); S1 — залишок W7-1: `write` і `WriteEntry` теж брали замок, який уже тримала операція, — виправлено одним правилом незворотного замка для всіх операцій (§02_09, DOC-01); S2 — `retired` губиться при перезавантаженні модуля, названо межею; S3 — `mkdir -m` лишав батьківські теки 755; S4 — рядки Verify в фазах, що будують результат; P9 — цей рядок sign-off і `Last updated` (PROC-01).
 
-### claude-session-a66b7f48 — implement PL_NVAL phase 1 (in-progress)
+### claude-session-a66b7f48 — implement PL_NVAL phase 1 (done)
 
-> Author: `claude-session-a66b7f48` — Created: 2026-12-12 17:14 — Last updated: 2026-12-12 19:34 — Status: in-progress
+> Author: `claude-session-a66b7f48` — Created: 2026-12-12 17:14 — Last updated: 2026-12-12 19:34 — Status: done
 
 **Phase start:** ▶ implement · chat uk / docs uk · style formal · rules docs (DOC-01), process (PROC-01); категорії `mods/*/hooks/**` — не зачіпаються кроками A–C (код мода — з фази 2) · skills — для кроку A (документний); claude-code/plugin-hooks 152–158 (`stale`) і context-editing/named-values-evidence (`current`) — на кроці B · tools phase-start (`failing` — пункти вручну) · stage working
 
@@ -183,7 +183,7 @@ Activity:
 - [x] Рецензія, раунд 12 (confirm правок F1–F10): PASS with warnings; N1–N3 prefer — у беклог TD_20261212_191315_named-values-round12 без нових правок.
 - [x] «Ready to commit?» — розробник: «Продовжуй»; коміт кроку C фази 1.
 
-**Next:** commit sign-off «Ready to commit?» для кроку C фази 1 — references/developer-checkpoints.md, references/git-workflow.md, крок C
+**Next:** фаза 2 PL_NVAL — скелет мода й ядро посилань (`mods/named-values/`, `hooks/texts.ts`, `hooks/refs.ts`); на старті — беклог TD_20261212_191315_named-values-round12 — docs/named_values.plan.md § Phase 2, крок C
 
 Activity:
 - 2026-12-12 17:17 Поділ SP_NVAL (structural-event): §01_05, §02_01, §02_03 → `named_values.refs.sp.md`; §01_03, §01_04, §01_06, §02_02, §02_09, §02_10 → `named_values.storage.sp.md`; §02_04–§02_07 → `named_values.hooks.sp.md`; §02_08 → `named_values.tool.sp.md`; якорі без змін. Текст кроку A плану казав, що мапа префіксів веде `SP_NVAL_*` до парасольки, — це суперечило роутеру індексу з довідника масштабування й рядкам SP_CTX: мапа веде кожен якір до його файлу, речення плану виправлено.
@@ -205,6 +205,37 @@ Activity:
 - 2026-12-12 19:13 Рецензія, раунд 12 (confirm, знімок `fe94372`): PASS with warnings — F1–F10 виправлено й підтверджено; DOC-01, PROC-01 — pass; N1–N3 prefer і три зауваги поза дельтою — у беклог TD_20261212_191315_named-values-round12 без нових правок (рішення розробника до раунду 11).
 - 2026-12-12 19:13 Friction рецензента: ugrep на регулярному виразі поруч із кирилицею — «exceeds complexity limits» (обхід — скрипт Python, як радив бриф); Read файлу word-diff (90 КБ) обрізано межею сторінки — дочитано зі зсувом.
 - 2026-12-12 19:34 Commit sign-off кроку C: розробник на «Ready to commit?» — «Продовжуй».
+- 2026-12-12 19:34 Коміт `57b9965` [PL_NVAL][SP_NVAL][C_NVAL]: крок C фази 1 (результати проби в концепті, специфікації, плані й навичках; рецензія, раунди 11–12). Фаза 1 PL_NVAL завершена; далі — фаза 2 (код мода).
+- 2026-12-12 19:34 {s:pin} Перехід фаза 1 → фаза 2 (transition checkpoint): фаза 1 дала поділ SP_NVAL, живу пробу на sonnet і три рішення розробника (межа хоста для правила `ask`, маскування повідомлення субагента в `session.append`, інструмент у переліку). Урок: вердикти протоколу делегата звіряти з розділами прогонів перед записом у документи — вердикт p2 протоколу суперечив розділу p8b, і помилка дійшла до DEC_02 і пункту навички 159 (знахідка F1 раунду 11).
+
+### claude-session-a66b7f48 — implement PL_NVAL phase 2 (in-progress)
+
+> Author: `claude-session-a66b7f48` — Created: 2026-12-12 19:39 — Last updated: 2026-12-12 20:45 — Status: in-progress
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules structure (STRUCT-01, STRUCT-02, STRUCT-08), performance (PERF-01, PERF-03), docs (DOC-01 — для правок беклогу), process (PROC-01); concurrency, error-handling — не зачіпаються у фазі 2 (немає сховища й фонової роботи) · skills context-editing/named-values-evidence (`current`: форми, граматика, пастки), claude-code/plugin-hooks (`stale`; для скелета — лише validate і tsc з CLAUDE.md) · tools phase-start (`failing` — пункти вручну) · stage working
+
+- [x] Старт фази: ворота «план → код» (design sign-off — у блоці plan; фаза 2 з Verify; Intent — ціль та сама, цільовий стан доповнено кодом мода); Reach — лише нові файли `mods/named-values/` (викликів чи експортів інших модів не зачіпає; маркетплейс — фаза 6); точки відновлення — правки документів у репозиторії на чистому коміті `57b9965`, нові файли створює задача; фаза 2 плану → `[IN PROGRESS]`.
+- [x] Беклог TD_20261212_191315_named-values-round12 → `promoted`: Goal PL_NVAL, 3.1 і наслідок DEC_02 C_NVAL — винятки режиму плану й інструментів людини (N1); фаза 6 — розділ `named-values` у `README.md` (N2); §05_04 без перезавантаження модуля (N3); нотатка фази 3 про NoteUsed у `share`; рядок навички про allow мода; §04_02 — Release у `.catch`.
+- [x] Межа роботи Expand (прогалина специфікації, знайдена кодом): розробник — «Посилання + символи (Рекомендовано)» → SP_NVAL_DEC_10 (EXPAND_REFS_MAX, EXPAND_CHARS_MAX, `NV_TOO_BIG`) у специфікації, концепті (3.7, DEC_08) і плані до коду; поле без `※` не рахується.
+- [x] Скелет мода: `.claude-plugin/plugin.json`, `hooks/hooks.json`, `tsconfig.json`, `hooks/register.ts` без хуків; `claude plugin validate` — passed (попередження ICON_MISSING, як в інших модів).
+- [x] `hooks/texts.ts`: тексти §01_08 (TOOL_DESCRIPTION — дослівно зі специфікації скриптом), константи §01_09, коди помилок, закритий перелік виключених полів.
+- [x] `hooks/refs.ts`: ParseItems, Expand над портом `resolve` (межа роботи, розбір і розв'язання раз на виклик), ShellQuote, RefText; `tests/refs.test.ts`; карта проєкту — об'єкти `nval`, `nval.refs`, `nval.tests` (перевірка карти — ok).
+- [x] Перевірки фази: `claude plugin test mods/named-values` (набір задачі — лише `tests/refs.test.ts`) — 21 pass; `claude plugin validate` — passed; `tsc` 5.6.3 strict над типами 2.1.339 — exit 0.
+- [x] Рецензія, раунд 13 (full, знімок `8d5d6b9`): PASS with warnings, 0 блокувальних; розробник — F1: «Не фіксуйся на неіснуючій проблемі» (межа та сама, цифру DEC_10 виправлено), решта: «Виправити, confirm, коміт (Рекомендовано)»; F1–F11 і F13 виправлено, F12 — у TD_20261212_102209_named-values-security.
+- [x] Рецензія, раунд 14 (confirm, знімок `cd7b8db`): PASS with warnings — F1–F13 підтверджено; N1 should, N2 prefer і літерал `sh` у `spawnLine` — у TD_20261212_204531_named-values-round14 без правок (рішення розробника до раунду 13); фаза 2 плану → `[DONE]`.
+- [ ] «Ready to commit?» — коміт фази 2.
+
+**Next:** commit sign-off фази 2 — phases/implement.md § Implementation Workflow, крок 15
+
+Activity:
+- 2026-12-12 19:39 Старт фази 2 PL_NVAL; беклог раунду 12 внесено в документи (TD_20261212_191315 → `promoted`).
+- 2026-12-12 19:45 Прогалина специфікації, знайдена кодом Expand: DEPTH_MAX обмежував глибину, а не обсяг роботи (значення з тисячами вкладених посилань перебрало б 10 с бюджету хука, plugin-hooks 100). Розробник (AskUserQuestion): «Посилання + символи (Рекомендовано)» → SP_NVAL_DEC_10; правка специфікації (§01_09, §01_10, §03_01, §02_03, §02_04, §05), концепту (3.7, DEC_08) і плану до коду.
+- 2026-12-12 20:38 Прочитання специфікації агентом (оголошено розробникові): `※→` без імені — буквальний текст (граматика); незакритий `«` — до кінця рядкового поля; порада `read` у довідці захоплення — лише для видимого значення; рядок субагента без імен — `Available: none.`; формування причин REFUSAL — фаза 4.
+- 2026-12-12 20:38 Рецензія, раунд 13 (full, знімок `8d5d6b9`): PASS with warnings — 0 блокувальних; F1–F11 should/prefer, F12 безпека hypothetical, F13 prefer — advisory (supporting, межа раунду 3). Розробник: F1 — «Не фіксуйся на неіснуючій проблемі» (межу лишено, виправлено лише цифру DEC_10 за лічбою контракту); решта — «Виправити, confirm, коміт (Рекомендовано)».
+- 2026-12-12 20:38 Правки раунду 13: F2 — одна помилка на місце (код, raw, ref); F3 — I1 з запасним і захопленим вмістом; F4 — тест розбору раз на виклик через межу символів; F6 — межа роботи в 3.1 і 3.8 концепту; F7 — §01_10 `raw`/`ref`; F8 — §01_08; F9 — захоплення у вбудоване ім'я `NV_RESERVED` у ParseItems (рішення агента: дім перевірки — розбір, як для назви простору); F10 — слова уточнень з texts.ts з типами; F11 — `current` скидається після посилання; F12 — пункт TD_20261212_102209_named-values-security; F5 — причини keep у звіті й трейлерах коміту (`spec` — 2 рядки keep §05_01, `complex` — решта: розбір і розгортання).
+- 2026-12-12 20:38 Friction рецензента: context-editor обрізав `git diff` файлу задачі (4 631 символ відкладено) — перезапуск лише зі зміненими рядками; перевірка карти `session_view` op `map` субагентові відмовлена (NOT_KEEPER) — звірено скриптом; урок для брифу: перевірку карти робить головний агент.
+- 2026-12-12 20:45 Рецензія, раунд 14 (confirm, знімок `cd7b8db`): PASS with warnings — F1–F13 раунду 13 підтверджено, тести (21) і `tsc` зелені; нові N1 should (ключ «одна помилка на місце» у §02_03 — поля самої помилки), N2 prefer (рядок §05_01 «межа роботи» без входу перевірки розбору раз на виклик) і літерал `sh` у `spawnLine` поза дельтою — advisory, у TD_20261212_204531_named-values-round14 без правок.
+- 2026-12-12 20:45 Friction рецензента: context-editor обрізав `git diff` `refs.ts` і `texts.ts` (5 263 символи відкладено) — прочитано Read; рядок реєстру todos понад 2 000 символів — дифф показав лише голову, змінений шматок узято скриптом `difflib`.
 
 ## Review Rounds
 
@@ -222,6 +253,8 @@ Activity:
 | 10 | delta від 12a9610 (поділ SP_NVAL, правки раунду 9) ∪ F1–F9, безпека | confirm | standard — поділ специфікації й нове правило замка | cca9a5a16a50bc76684d52f72c462219671aa606 | PASS with warnings — F1–F9 і безпека confirmed; поділ підтверджено; N1–N3 should, N4–N6 prefer — advisory (межа раунду 3) | N1 should DOC-01 → `used`/множина маскування: «розв'язала сесія або скопіював `share` з простору сесії» у §01_04, §01_10, DEC_03, §02_05; N2 should security hypothetical → `share` з `move` прихованого значення людини з `used`: NoteUsed(to) власним замком після замків просторів людини, рядок §05_04; N3 should → гілка `NV_LOCKED` у Reserve (Errors §02_04) і в Release/StoreCapture після `next` (`CAPTURE_SKIPPED(locked)`, резервування — покинуте в пам'яті), рядок §05_04; N4 prefer → NoteUsed бере замок раз на операцію, втрачені відкладені додавання — у межі §01_10; N5 prefer → причина §01_10 і варіант C DEC_09 називають і `$.state`; N6 prefer → «Дві сесії пишуть `GLOBAL`» у фазі 3 — на рівні простору, `write` — у фазі 5 |
 | 11 | delta від cca9a5a (крок C фази 1: результати проби в C_NVAL, SP_NVAL, PL_NVAL, навичках; N1–N6 раунду 10) | confirm | standard — нові контракти після живої проби (OnAppend, FlushUsed, `NV_LOCKED` після виклику) | b0a0917eed79e735f7752dcf5e1a549134473bc2 | PASS with warnings — N1–N6 і `delete` з `RUNTIME` confirmed; DOC-01, граматика, сліди, PROC-01 — pass; F1–F5 should (F5 — безпека hypothetical), F6–F10 prefer — advisory (межа раунду 3) | F1 → should, new, DEC_02 і plugin-hooks 159: allow мода проти `ask` ядра без правила перевірено лише в auto (p3a), p8b — режим плану, де allow не діє; F2 → should, new, NoteUsed у `share` з `move` без гілки «замок не взято» (успіх, зміна відкладена); F3 → should, new, §04_02: наслідки Release без замка — відповідь гілки, що його кликала; F4 → should, new, PL_NVAL Goal без винятку правила `ask`, `agents.ts` без OnAppend, Required Knowledge без 159–168; F5 → should (security hypothetical), new, пропозиції «always allow» діалогу правила `ask` будуються з розгорнутого входу — назвати в TD_20261212_102209, DEC_02 і 3.8; F6 → prefer, рядок I2 у §05_02 і назва рядка «NoteUsed за зайнятого замка» → FlushUsed; F7 → prefer, визначення `used`: «копії, які `share` додав у `used`»; F8 → prefer, вступ меж маскування в 3.2 концепту — опис інструмента й документація мода; F9 → prefer, плагін-хуки 162 і 3.4 — висновок позначити; джерело правила `ask` — `--settings`; origin `peer` — і повідомлення іншої сесії; F10 → prefer, «Дві сесії пишуть `GLOBAL`» (`write`) — у Verify фази 5 |
 | 12 | delta від b0a0917 (правки F1–F10 раунду 11) ∪ F1–F10 | confirm | standard — правки контрактного тексту (гілка замка, таблиця станів) і запису рішення | fe94372cb46f161cd43893ae09764a2a6f22d3db | PASS with warnings — F1–F10 fixed; DOC-01, PROC-01 — pass; N1–N3 prefer — advisory, у беклог без правок (рішення розробника) | N1 → prefer, new, Goal і DEC_02 без винятків режиму плану й інструментів людини; N2 → prefer, new, «документація мода» для меж маскування — розділ `README.md` у фазі 6; N3 → prefer, new, рядок §05_04 «`share` з `move` за зайнятого замка сесії» — без перезавантаження модуля; усі — TD_20261212_191315_named-values-round12 |
+| 13 | full — перший код мода (фаза 2: скелет, `texts.ts`, `refs.ts`, тести) і дельта документів (беклог раунду 12, SP_NVAL_DEC_10) від `57b9965` | full | standard — новий код модуля supporting без живої поведінки хоста | 8d5d6b93f4026e12eae7d074198553657f1309b8 | PASS with warnings — 0 блокувальних; spec, план, PROC-01, STRUCT-02/08, PERF-01/03 — pass; STRUCT-01 (F10), PERF-02 (F2), DOC-01 (F6) — advisory | F1 should → межа роботи, цифра DEC_10 за лічбою контракту; F2 should PERF-02 → помилка один раз на місце; F3 should → I1 з запасним і захопленим вмістом; F4 should → тест розбору раз на виклик; F5 should → причини keep; F6 should DOC-01 → концепт 3.1, 3.8; F7 should → §01_10 raw/ref; F8 should → §01_08 none і порада read; F9 should → `※→session_id` NV_RESERVED; F10 should STRUCT-01 → слова уточнень з texts.ts; F11 prefer → `current` після посилання; F12 security hypothetical → TODO безпеки; F13 prefer → файл задачі |
+| 14 | delta від 8d5d6b9 (правки F1–F13 раунду 13) ∪ F1–F13 | confirm | standard — правки рекомендаційних знахідок (код, тести, текст специфікації) | cd7b8db05b8bb6aabbc2c4cffa5324ad66aa327c | PASS with warnings — F1–F13 confirmed; тести й `tsc` зелені; N1 should, N2 prefer — advisory, у беклог без правок (рішення розробника) | N1 → should, new, ключ «одна помилка на місце» у refs §02_03 — поля самої помилки (код без змін); N2 → prefer, new, рядок §05_01 «межа роботи» — вхід 800 000 × 2; поза дельтою — `sh` літералом у `spawnLine` (TD_20261212_204531_named-values-round14) |
 
 ## Coordination Notes
 

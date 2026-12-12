@@ -237,6 +237,37 @@
    ]
   },
   {
+   "id": "nval",
+   "name": "Мод named-values",
+   "kind": "component",
+   "about": "Іменовані значення агента: посилання ※name у викликах інструментів, маскування прихованого, захоплення результату, простори",
+   "bind": [
+    "mods/named-values/hooks/register.ts",
+    "mods/named-values/hooks/hooks.json",
+    "mods/named-values/tsconfig.json",
+    "mods/named-values/.claude-plugin/**"
+   ]
+  },
+  {
+   "id": "nval.refs",
+   "name": "Тексти й ядро посилань",
+   "kind": "module",
+   "about": "Тексти й константи мода, граматика ※, розбір і розгортання посилань з межею роботи",
+   "bind": [
+    "mods/named-values/hooks/texts.ts",
+    "mods/named-values/hooks/refs.ts"
+   ]
+  },
+  {
+   "id": "nval.tests",
+   "name": "Тести named-values",
+   "kind": "module",
+   "about": "Тести чистих модулів з підставним портом розв'язання",
+   "bind": [
+    "mods/named-values/tests/**"
+   ]
+  },
+  {
    "id": "ui-probe",
    "name": "Мод ui-probe",
    "kind": "component",
@@ -634,6 +665,26 @@
   {
    "from": "ctx.env",
    "to": "docs.env",
+   "kind": "refines"
+  },
+  {
+   "from": "nval.refs",
+   "to": "nval",
+   "kind": "partOf"
+  },
+  {
+   "from": "nval.tests",
+   "to": "nval",
+   "kind": "partOf"
+  },
+  {
+   "from": "nval",
+   "to": "host",
+   "kind": "uses"
+  },
+  {
+   "from": "nval",
+   "to": "docs.nval",
    "kind": "refines"
   }
  ]

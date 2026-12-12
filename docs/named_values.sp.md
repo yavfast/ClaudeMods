@@ -10,7 +10,7 @@
 > **Plan:** [PL_NVAL](./named_values.plan.md)
 > **Children:** чотири дочірні файли за модулями — таблиця «Дочірні файли набору» в [§02](#SP_NVAL_02)
 
-> Структури й контракти окремого мода `mods/named-values`: граматика посилань із маркером `※`, простори `SESSION`, `PROJECT`, `GLOBAL` і вбудований `RUNTIME`, файли просторів (підмножина TOML для людини, JSON і файли вмісту для сесії), підстановка в хуку виклику, рішення про дозвіл, маскування, захоплення, інструмент `values`, рядок субагента. Читати перед планом PL_NVAL і перед кодом мода. Ця парасолька тримає спільні структури, перевірки, життєві цикли, критерії перевірки, відкат і рішення SP_NVAL_DEC_01–DEC_09; граматика й підстановка — у [refs](./named_values.refs.sp.md), файли просторів і розв'язання — у [storage](./named_values.storage.sp.md), хуки й маскування — у [hooks](./named_values.hooks.sp.md), інструмент `values` — у [tool](./named_values.tool.sp.md).
+> Структури й контракти окремого мода `mods/named-values`: граматика посилань із маркером `※`, простори `SESSION`, `PROJECT`, `GLOBAL` і вбудований `RUNTIME`, файли просторів (підмножина TOML для людини, JSON і файли вмісту для сесії), підстановка в хуку виклику, рішення про дозвіл, маскування, захоплення, інструмент `values`, рядок субагента. Читати перед планом PL_NVAL і перед кодом мода. Ця парасолька тримає спільні структури, перевірки, життєві цикли, критерії перевірки, відкат і рішення SP_NVAL_DEC_01–DEC_10; граматика й підстановка — у [refs](./named_values.refs.sp.md), файли просторів і розв'язання — у [storage](./named_values.storage.sp.md), хуки й маскування — у [hooks](./named_values.hooks.sp.md), інструмент `values` — у [tool](./named_values.tool.sp.md).
 
 ## Contents
 
@@ -20,7 +20,7 @@
 - [04. State Transitions](#SP_NVAL_04) — значення, резервування захоплення, простір сесії
 - [05. Verification Criteria](#SP_NVAL_05) — функціональні очікування, інваріанти, інтеграційні сценарії, крайові випадки
 - [06. Reversibility](#SP_NVAL_06) — відкат
-- [07. Design Decisions](#SP_NVAL_DEC) — SP_NVAL_DEC_01–DEC_09
+- [07. Design Decisions](#SP_NVAL_DEC) — SP_NVAL_DEC_01–DEC_10
 - [Changelog](#changelog)
 
 ## 01. Data Structures  {#SP_NVAL_01}
@@ -78,7 +78,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 |-------|-------|
 | TOOL_DESCRIPTION | Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are never shown: results and errors show ※SPACE::name in their place. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL). Agents may make a value hidden or read-only, never the reverse. An unknown name refuses the call before it runs. |
 | REFUSAL | `named-values: refused before running: <reasons>. List names with <tool> op=list; write ※※ for a literal ※.` — `<reasons>` через `; `, кожна причина називає RefText чи ім'я й код ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)), без вмісту |
-| CAPTURE_CARD | `named-values: captured the result into ※SESSION::<name> (<hidden\|visible>, <size> chars, <lines> lines[, truncated to <VALUE_MAX> chars]). Use ※<name> in later calls[; read it with <tool> op=read].` Хост ставить перед ним «<called tool> ran, and a plugin withheld its result:», де `<called tool>` — назва інструмента, чий результат утримано ([SP_NVAL_DEC_02](#SP_NVAL_DEC_02)) |
+| CAPTURE_CARD | `named-values: captured the result into ※SESSION::<name> (<hidden\|visible>, <size> chars, <lines> lines[, truncated to <VALUE_MAX> chars]). Use ※<name> in later calls[; read it with <tool> op=read].` Порада `read` — лише для видимого значення: приховане `read` відмовляє (`NV_HIDDEN_READ`). Хост ставить перед ним «<called tool> ran, and a plugin withheld its result:», де `<called tool>` — назва інструмента, чий результат утримано ([SP_NVAL_DEC_02](#SP_NVAL_DEC_02)) |
 | CAPTURE_SKIPPED | `named-values: nothing was captured into ※<name>: <reason>.` — завжди в `{ deny }`: після відмови чи помилки виклику — за його замаскованим текстом, для надто короткого прихованого результату, для втраченого резервування (`reservation lost`, [§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) і для замка, якого StoreCapture не взяв (`locked`), — сам ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) |
 | ALLOW_REASON | `named-values rewrote this call's input (references, escapes or a capture mark)` — для кожного виклику, вхід якого мод змінив (DEC_02 концепту) |
 | RESULT_WITHHELD | `named-values: the call ran, but its result is withheld: masking failed` — збій маскування після виконання ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) |
@@ -86,7 +86,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | DELIVERY_WITHHELD | `named-values: a delivery's text is withheld: masking failed` — збій маскування доставки ([§02_07](./named_values.hooks.sp.md#SP_NVAL_02_07)) |
 | ERROR_NOTES_WITHHELD | `named-values: the call failed; notes other hooks added to its error were withheld because they held hidden values` — помилка без тексту, у `context` якої мод щось замаскував ([§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05)) |
 | LIST_TAIL | `+<N> more: narrow the list with prefix` — останній рядок переліку понад LIST_MAX ([§02_08](./named_values.tool.sp.md#SP_NVAL_02_08)) |
-| SPAWN_LINE | `Named values: ※name in any tool input is replaced with its value outside your context (※SPACE::name, ※name@sh); list and read them with <tool>. Available: <RefText без маркера>[ (hidden)], …[, +<N> more].` — до SPAWN_NAMES_MAX імен; `<tool>` — повна назва інструмента `values` |
+| SPAWN_LINE | `Named values: ※name in any tool input is replaced with its value outside your context (※SPACE::name, ※name@sh); list and read them with <tool>. Available: <RefText без маркера>[ (hidden)], …[, +<N> more].` — до SPAWN_NAMES_MAX імен; без жодного імені — `Available: none.`; `<tool>` — повна назва інструмента `values` |
 
 ### 01_09. Константи  {#SP_NVAL_01_09}
 
@@ -97,6 +97,8 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | BUILTINS | `project_root`, `session_id`, `agent_id`, `date` | вбудовані імена; зарезервовані |
 | NAME_MAX | 64 | довжина імені |
 | DEPTH_MAX | 4 | найбільша глибина вкладеного посилання: посилання у вході виклику — глибина 0, посилання у вмісті значення глибини d — глибина d + 1 ([§02_03](./named_values.refs.sp.md#SP_NVAL_02_03)) |
+| EXPAND_REFS_MAX | 10 000 | посилань, які Expand вставляє на один виклик, на будь-якій глибині, разом із тими, що дали запасний вміст ([§02_03](./named_values.refs.sp.md#SP_NVAL_02_03), [SP_NVAL_DEC_10](#SP_NVAL_DEC_10)) |
+| EXPAND_CHARS_MAX | 4 194 304 | символів роботи Expand на один виклик: розібрані (рядкові поля входу, що містять `※`, і вміст кожного значення — раз на виклик) і дописані до рядка на будь-якій глибині ([§02_03](./named_values.refs.sp.md#SP_NVAL_02_03), [SP_NVAL_DEC_10](#SP_NVAL_DEC_10)) |
 | HIDDEN_MIN | 8 | найкоротше приховане значення |
 | VALUE_MAX | 1 048 576 | символів вмісту одного значення |
 | VALUES_MAX | 1000 | значень одного простору: сесії, проєкту чи глобального |
@@ -138,9 +140,9 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | Field | Type | Description |
 |-------|------|-------------|
 | code | string | код помилки ([§02_01](./named_values.refs.sp.md#SP_NVAL_02_01)–[§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) |
-| raw | string | символи посилання чи позначки, яких вона стосується; без вмісту значень |
-| ref | string \| null | RefText знайденого значення, коли помилка стосується його (цикл, глибина, джерело, файл) |
-| reason | string \| null | причина джерела чи файлу (назва файлу й рядок), без вмісту й без виводу команди |
+| raw | string | символи посилання чи позначки, яких вона стосується; без вмісту значень. Для `NV_TOO_BIG` — символи посилання входу, яке розгорталося, коли межу перейдено; порожній рядок, коли межу перейшов буквальний текст поля |
+| ref | string \| null | RefText знайденого значення, коли помилка стосується його (цикл, глибина, джерело, файл); для помилки посилання чи розбору у вмісті значення — RefText значення, що його містить |
+| reason | string \| null | причина джерела, файлу (назва файлу й рядок) чи межі роботи (`expansion over limit`), без вмісту й без виводу команди |
 
 **ResolveContext** — те, що бачить одна операція (виклик інструмента чи операція `values`): поля операції (`session`, `root`, `agent`, `snapshots`) і посилання на пам'ять процесу (`sources`, `used`, `retired`), спільну для всіх операцій процесу. Пам'ять процесу — пам'ять модуля мода в процесі хоста: її скидає і кінець процесу, і перезавантаження модуля. Після скидання `sources` читаються наново, а `used` відновлюється з `space.json.used`; відкладені додавання `used`, ще не записані у файл, губляться разом із пам'яттю, тож вміст таких значень не маскується, доки сесія не розв'яже їх знову; `retired` не відновлюється — старий вміст видалених і замінених прихованих значень після цього не маскується: сховище, що переживає перезавантаження модуля, довше тримало б секрети на диску (тека сесії чи `$.store` хоста) або відкривало б їх кожному плагіну (`$.state` хоста) — відхилений варіант C [SP_NVAL_DEC_09](#SP_NVAL_DEC_09). Поля ResolveContext:
 
@@ -177,6 +179,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | Запис файлу людини | рівно одне з `value`, `env`, `command`; `hidden`, `readonly` — bool; `owner` — `person` чи `<id>/<агент>`; `origin` — `person`, `agent` чи `capture`; `command` — 1…COMMAND_ARGS_MAX рядків | помилка розбору з рядком |
 | Кількість значень | ≤ VALUES_MAX на простір; у просторі сесії — разом з іменами живих резервувань без значення | файл людини — помилка розбору; запис і захоплення — `NV_SPACE_FULL` |
 | Приховане значення | вміст ≥ HIDDEN_MIN | людина: посилання відмовляються (`NV_HIDDEN_SHORT`); агент: запис і захоплення відмовляються |
+| Розгортання входу | ≤ EXPAND_REFS_MAX посилань і ≤ EXPAND_CHARS_MAX символів роботи на виклик ([SP_NVAL_DEC_10](#SP_NVAL_DEC_10)) | `NV_TOO_BIG` з причиною `expansion over limit`, виклик відмовлено до виконання |
 | Вміст | рядок без NUL, ≤ VALUE_MAX | запис: `NV_TOO_BIG`; захоплення обрізає й позначає `truncated`; `value` у файлі людини — помилка розбору з рядком ключа |
 | Джерело | змінна є й непорожня; команда завершилась кодом 0 за SOURCE_TIMEOUT_MS з непорожнім виводом; вміст не довший за VALUE_MAX символів | `NV_SOURCE_FAILED` без виводу команди |
 | `root` файлу `PROJECT` | дорівнює кореню сесії | файл — порожній простір для цієї сесії |
@@ -221,7 +224,7 @@ stateDiagram-v2
 | будь-яке | — (відмова) | чуже значення без `@overwrite` → `NV_FOREIGN`; `readonly` → `NV_READONLY`; резервування іншого виклику → `NV_CAPTURE_BUSY`; `@show` над наявним прихованим значенням → `NV_LOOSEN` (I5); нове ім'я, коли значень простору сесії разом з іменами живих резервувань без значення вже VALUES_MAX → `NV_SPACE_FULL`; замок `space.json` не взято за LOCK_WAIT_MS → `NV_LOCKED` | REFUSAL до виконання |
 | Reserved | Stored | виклик завершився без помилки, і резервування ще своє ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) | StoreCapture; резервування знято |
 | Reserved | — | виклик завершився без помилки, але резервування вже вилучено як покинуте ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) | StoreCapture нічого не пише; `{ deny: CAPTURE_SKIPPED(reservation lost) }` |
-| Reserved | — (покинуте в пам'яті процесу) | Release чи StoreCapture не взяли замка `space.json` за LOCK_WAIT_MS | обидва: резервування позначено покинутим у пам'яті процесу — живі перевірки цього процесу його пропускають, наступний запис `space.json` його вилучає ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)); StoreCapture нічого не пише, відповідь — `{ deny: CAPTURE_SKIPPED(locked) }`; Release — відповідь гілки, що його кликала: `CAPTURE_SKIPPED(failed)` чи `CAPTURE_SKIPPED(too short to hide)` ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) |
+| Reserved | — (покинуте в пам'яті процесу) | Release чи StoreCapture не взяли замка `space.json` за LOCK_WAIT_MS; Release у `.catch` після збою хука — одразу, без очікування, бо бюджет `.catch` — близько 1 с ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) | обидва: резервування позначено покинутим у пам'яті процесу — живі перевірки цього процесу його пропускають, наступний запис `space.json` його вилучає ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)); StoreCapture нічого не пише, відповідь — `{ deny: CAPTURE_SKIPPED(locked) }`; Release — відповідь гілки, що його кликала: `CAPTURE_SKIPPED(failed)`, `CAPTURE_SKIPPED(too short to hide)` чи відповідь `.catch` — `REFUSAL(internal error)` до `next`, `RESULT_WITHHELD` після ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) |
 | Reserved | — | відмова, помилка, надто короткий прихований результат, перезапуск процесу чи перезавантаження модуля | резервування знято; резервування, старше за завантаження модуля в поточному процесі, вважається покинутим ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) |
 
 ### 04_03. Простір сесії  {#SP_NVAL_04_03}
@@ -239,6 +242,7 @@ stateDiagram-v2
 | ParseItems | незакритий запасний вміст | `※d«x` | посилання `d`, текст `«x` | unit |
 | ParseItems | простір без `::` | `※PROJECT` | `NV_RESERVED` | unit |
 | ParseItems | захоплення у вмісті значення | вміст `※→x` | текст | unit |
+| ParseItems | захоплення у вбудоване ім'я | `※→session_id` | `NV_RESERVED` | unit |
 | Resolve | затінення | `x` у SESSION і PROJECT | значення SESSION; `※PROJECT::x` — PROJECT | unit |
 | Resolve | вбудоване | `※project_root`, `※RUNTIME::date` | корінь; дата | unit |
 | Resolve | джерело-команда | `command = ['echo','token-12345']` | вміст `token-12345`; друге розв'язання бере кеш | unit |
@@ -248,6 +252,8 @@ stateDiagram-v2
 | Expand | аргумент оболонки | `v = "it's"`, `echo ※v@sh` | `echo 'it'\''s'` | unit |
 | Expand | запасний вміст | `※nope«main»`; `※nope` | `main`; `NV_UNKNOWN_NAME` | unit |
 | Expand | виключені поля | Bash `description`, Agent `prompt` з `※a` | не змінені | unit |
+| Expand | одна помилка на місце | значення `v = 'x ※nope'`, на яке посилаються 200 разів | одна `NV_UNKNOWN_NAME` (raw `※nope`, ref `※SESSION::v`) | unit |
+| Expand | межа роботи | значення `w` зі 101 посиланням `※v`, `v` зі 101 посиланням `※u`, `※w` у вході (10 303 вставки); окремо — вхід, чия робота перевищує EXPAND_CHARS_MAX | `NV_TOO_BIG` з причиною `expansion over limit`; вміст `v` розібрано один раз | unit |
 | OnToolCall | відмова до виконання | `※nope` у Bash | `{deny}` REFUSAL з `nope`, ядро не викликано | unit |
 | OnToolCall | захоплення | `gh auth token ※→tok` | виклик без позначки; `{deny: CAPTURE_CARD}`; значення `tok` приховане | unit |
 | OnToolCall | помилка під час захоплення | інструмент повернув помилку | `{deny}`: замаскований текст помилки й CAPTURE_SKIPPED; резервування знято | unit |
@@ -279,7 +285,7 @@ stateDiagram-v2
 
 | Invariant | Verification method | Test |
 |-----------|---------------------|------|
-| I1 | Expand на входах з невідомими, зарезервованими й циклічними посиланнями ніколи не повертає вхід з `※` + літера поза екрануванням без помилки | unit |
+| I1 | Expand на входах з невідомими, зарезервованими й циклічними посиланнями та понад межу роботи ([SP_NVAL_DEC_10](#SP_NVAL_DEC_10)) ніколи не повертає вхід з `※` + літера поза екрануванням, буквальним запасним вмістом і вмістом захопленого значення без помилки | unit |
 | I2 | Mask на результатах, де приховане стоїть у тексті, в об'єкті результату, у відмові, у помилці інструмента (у її тексті й у `context`), у звіті субагента, у доставці тімейта, у рядку промпту з повідомленням субагента головній розмові (OnAppend), у видимому захопленні й у відповіді `read`/`list` | unit; live (план, фаза 1) |
 | I3 | транскрипт після виклику з посиланням тримає посилання | live (план, фаза 1) |
 | I4 | порівняння байтів файлу до й після WriteEntry поза зміненим записом; зіпсований файл не змінюється | unit |
@@ -353,7 +359,7 @@ stateDiagram-v2
 | Уточнення після запасного вмісту | `※branch«main»@sh`, імені `branch` немає | `'main'` одним аргументом, як `※branch@sh«main»` | unit |
 | Замок зайнятий після виклику | інший процес тримає замок `space.json` довше за LOCK_WAIT_MS, коли виклик із `※→tok` завершився | `{ deny: CAPTURE_SKIPPED(locked) }`, результат утримано; резервування покинуте в пам'яті процесу: `write tok` проходить, наступний запис `space.json` вилучає резервування | unit |
 | `share` з `move` прихованого значення людини з `used` | `GLOBAL::tok` приховане й у `used`; `share tok` у PROJECT з `move`; модуль мода перезавантажився; вивід із вмістом `tok` | `used` має `PROJECT::tok`; вміст замасковано як `※PROJECT::tok` | unit |
-| `share` з `move` за зайнятого замка сесії | як у рядку вище, але інший процес тримає замок `space.json` довше за LOCK_WAIT_MS | `share` відповідає `moved ※GLOBAL::tok to ※PROJECT::tok`; `PROJECT::tok` — відкладена зміна `used` у пам'яті процесу, у файл іде з найближчим записом `space.json` | unit |
+| `share` з `move` за зайнятого замка сесії | як у рядку вище, але без перезавантаження модуля; інший процес тримає замок `space.json` довше за LOCK_WAIT_MS | `share` відповідає `moved ※GLOBAL::tok to ※PROJECT::tok`; `PROJECT::tok` — відкладена зміна `used` у пам'яті процесу, у файл іде з найближчим записом `space.json`; вивід із вмістом `tok` замасковано як `※PROJECT::tok` | unit |
 | `delete` у `RUNTIME` | `delete foo` зі `space: RUNTIME` | `NV_READONLY` до замків | unit |
 | Рядок промпту від субагента | рядок `session.append` дверей `prompt` з origin `peer`, у тексті — вміст прихованого значення | вміст замасковано RefText; рядок промпту людини не маскується | unit |
 | Кілька нових прихованих посилань за зайнятого замка | інший процес тримає замок `space.json`; виклик із трьома новими прихованими посиланнями людини | виклик чекає замка один раз (FlushUsed), а не тричі; посилання лишаються відкладеними; виклик виконується | unit |
@@ -516,6 +522,24 @@ stateDiagram-v2
 **Rationale:** рецензія специфікації (раунд 5) показала, що без межі пам'ять і робота маскування ростуть з кожним повторним прихованим захопленням у те саме ім'я. Розробник вибрав рекомендований варіант: «Витіснення найстарішого (Рекомендовано)» (2026-12-12). Функція не обмежується, а звужується лише маскування давно заміненого вмісту.
 **Rejected because:** B — зупиняє функцію заради маскування. C — секрети довше лежать на диску чи відкриті кожному плагіну (`$.state`), а межа однаково потрібна.
 
+### DEC_10 — Межа роботи Expand  {#SP_NVAL_DEC_10}
+
+> **Status:** resolved
+> **Date:** 2026-12-12
+
+**Question:** чим обмежено роботу Expand на один виклик, коли DEPTH_MAX обмежує лише глибину вкладення?
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — посилання й символи | ≤ EXPAND_REFS_MAX вставлених посилань і ≤ EXPAND_CHARS_MAX символів роботи (розібрані й дописані); вміст значення розбирається раз на виклик; робота хука обмежена й тоді, коли вкладені значення порожні |
+| B — лише символи результату | простіше; вкладені посилання на порожні значення роблять роботу без виводу, і її межа не рахує |
+| C — без межі | значення з тисячами посилань на значення з тисячами посилань дає на глибині 4 мільярди вставок; хук перебирає 10 с власного часу, хост його пропускає, і виклик іде з буквальними посиланнями (plugin-hooks 100) |
+
+**Decision:** A. Понад межу — `NV_TOO_BIG` з причиною `expansion over limit`, виклик відмовлено до виконання ([§02_03](./named_values.refs.sp.md#SP_NVAL_02_03)).
+**Rationale:** прогалину знайшов код фази 2 PL_NVAL: специфікація обмежувала глибину, а не обсяг роботи. Правило проєкту PERF-02 — межа, яка має обмежити час, рахує зроблену роботу, кожне читання теж. Розробник вибрав рекомендований варіант: «Посилання + символи (Рекомендовано)» (2026-12-12). EXPAND_CHARS_MAX = FILE_MAX: вхід, що прямо вставляє одне найбільше значення (розбір, складання й вставка VALUE_MAX у поле — 3 145 728 символів), проходить.
+**Rejected because:** B — робота без виводу лишається без межі. C — мовчазний провал під бюджетом хука.
+
 ## Changelog
 
 | Date | Change |
@@ -533,3 +557,6 @@ stateDiagram-v2
 | 2026-12-12 | Рецензія, раунд 9 (TD_20261212_171051_named-values-round9): правило замка «без вкладення» ([§02_09](./named_values.storage.sp.md#SP_NVAL_02_09)), NoteUsed з відкладеними змінами `used` ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10), §01_10), `share` у той самий простір і з `RUNTIME`, `note` у WriteRules, копія прихованого значення сесії в `used` ([§02_08](./named_values.tool.sp.md#SP_NVAL_02_08)), вилучення з `used` у MaskSet ([§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05)); §01_10 і варіант C SP_NVAL_DEC_09 — причина без `$.store` хоста; §05_04 — вхід «Дві сесії пишуть `GLOBAL`» і п'ять нових рядків |
 | 2026-12-12 | Жива проба PL_NVAL, фаза 1, крок B (CLI 2.1.346, sonnet; протокол `.dev_flow/cache/live-test/named-values-probe/stepB/protocol.md`): SP_NVAL_DEC_02 перевірено наживо; SP_NVAL_DEC_04 — уточнення й після запасного вмісту; §05_03 — режим default без правила `ask`, новий рядок «Правило `ask` людини» (межа хоста, DEC_02 концепту), доставка тімейта — unobserved у фазі 1, новий рядок «Повідомлення субагента головній розмові»; I2 — рядок промпту з повідомленням субагента; §05_01 — OnAppend. Беклог TD_20261212_174135_named-values-round10: `used` і копії `share` (§01_10, SP_NVAL_DEC_03), відкладені додавання `used` губляться з пам'яттю й `$.state` (§01_10, SP_NVAL_DEC_09), `NV_LOCKED` у §04_02, CAPTURE_SKIPPED(`locked`) (§01_08), нові рядки §05_04 |
 | 2026-12-12 | Рецензія кроку C, раунд 11: §04_02 — наслідки Release і StoreCapture без замка розділено (F3); §05_02 — I2 і рядок промпту субагента (F6); §05_04 — «FlushUsed за зайнятого замка» (F6), новий рядок «`share` з `move` за зайнятого замка сесії» (F2); §01_10 і SP_NVAL_DEC_03 — «копії, які `share` додав у `used`» (F7) |
+| 2026-12-12 | Беклог TD_20261212_191315_named-values-round12 на старті фази 2 PL_NVAL: §05_04 «`share` з `move` за зайнятого замка сесії» — без перезавантаження модуля, вивід замасковано (N3); §04_02 — Release у `.catch` без очікування замка і відповіді `.catch` (поза дельтою раунду 12) |
+| 2026-12-12 | Код фази 2 PL_NVAL знайшов прогалину: межа роботи Expand на один виклик — EXPAND_REFS_MAX і EXPAND_CHARS_MAX (§01_09), причина `expansion over limit` (§01_10), рядок «Розгортання входу» (§03_01), рядок Expand «межа роботи» (§05_01), I1 (§05_02), SP_NVAL_DEC_10 (розробник: «Посилання + символи (Рекомендовано)») |
+| 2026-12-12 | Рецензія фази 2 PL_NVAL, раунд 13: цифру SP_NVAL_DEC_10 виправлено за лічбою контракту, межа та сама (F1; розробник: «Не фіксуйся на неіснуючій проблемі»); §01_10 — `raw` для `NV_TOO_BIG` і `ref` контейнера (F7); §01_08 — `Available: none.` і порада `read` лише для видимого (F8); §05_01 — «захоплення у вбудоване ім'я» (F9), «одна помилка на місце» (F2); §05_02 I1 — запасний і захоплений вміст (F3) |
