@@ -28,6 +28,9 @@ export type SourceRun =
   | { kind: 'timeout' }
   | { kind: 'failed' } // the command did not start
 
+// A run the host rejected: a timeout once `timeoutMs` has passed, else a command that did not start.
+export const runOutcome = (elapsedMs: number, timeoutMs: number): SourceRun => (elapsedMs >= timeoutMs ? { kind: 'timeout' } : { kind: 'failed' })
+
 // A port may reject: readSource reads a rejection as SOURCE.start, never the error's text (P8, round 15).
 export interface SourceIO {
   env(name: string, timeoutMs: number): Promise<SourceRun> // `printenv <NAME>`: the host API reads only literal names

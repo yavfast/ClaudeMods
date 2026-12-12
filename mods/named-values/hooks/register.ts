@@ -1,5 +1,211 @@
-import type { Register } from 'claude-code'
+// [PL_NVAL_P6] [C_NVAL_04_01] The binding of the named-values mod: the hooks of the host's capabilities, the
+// tool `values` and the ports over $.fs, $.process.run and $.clock. Every decision lives in a pure module
+// with tests (STRUCT-02); this file only joins them to `$`.
 
-// [PL_NVAL_P2] The binding of the named-values mod. Phase 2 builds the pure core (texts.ts, refs.ts);
-// the hooks and the tool `values` are bound here in phase 6 ([PL_NVAL_P6], [C_NVAL_04_01]).
-export const register: Register = () => {}
+import type { EngineInterface, Register } from 'claude-code'
+import { type AgentDeps, appendWithheld, onAgentReport, onAgentSpawn, onAppend, onReceive, receiveWithheld, reportWithheld, type ReportResult } from './agents'
+import {
+  answersAtCall,
+  type CallDeps,
+  type CallEvent,
+  callWithheld,
+  type CheckEvent,
+  type CheckVerdict,
+  onToolCall,
+  onToolCheck,
+  valuesNext,
+  valuesRunFailed,
+} from './calls'
+import type { LockIO } from './lock'
+import { type CallResult, newMaskMemory } from './mask'
+import { runOutcome, type SourceIO, type SourceRun } from './resolve'
+import { errorText, type Ids, newMemory, type SpaceIO, type Store } from './space'
+import { sweepSessions } from './sweep'
+import { MAIN_AGENT, MOD_FOLDER, OWN_TOOL, TOOL_DESCRIPTION, TOOL_NAME, VALUES_SCHEMA } from './texts'
+
+// [SP_NVAL_01_10] The process memory of this module instance: a reload of the module starts it anew.
+const mem = newMemory(Date.now())
+const mm = newMaskMemory()
+const rewritten = new Set<string>()
+let ownTool = OWN_TOOL // the name the registration of the session answered (STRUCT-08)
+let callSeq = 0
+let homeOnce: Promise<string> | undefined
+
+// The id of a capture whose call has no tool_use_id (a plugin's own call): unique in this process.
+const callId = (): string => `nv-${mem.loadedAt.toString(36)}-${++callSeq}`
+
+function debugOf($: EngineInterface): (line: string) => void {
+  return line => $.ui.log(line, { to: 'debug' })
+}
+
+// A command that must succeed: a non-zero exit rejects.
+async function mustRun($: EngineInterface, argv: readonly string[]): Promise<void> {
+  const r = await $.process.run(argv)
+  if (r.exitCode !== 0) throw new Error(`${argv[0]} exited ${r.exitCode}: ${r.stderr.trim().slice(0, 200)}`)
+}
+
+// A command whose exit is the answer.
+function runsOk($: EngineInterface, argv: readonly string[]): Promise<boolean> {
+  return $.process.run(argv).then(
+    r => r.exitCode === 0,
+    () => false,
+  )
+}
+
+// [SP_NVAL_02_09] The files of the spaces: a missing path is undefined or empty, any other failure rejects;
+// folders with their parents owner-only, the mod's folder 700 too ([SP_NVAL_01_01]).
+function spaceIO($: EngineInterface, root: string): SpaceIO {
+  const absent = <T>(path: string, fallback: T) => async (err: unknown): Promise<T> => {
+    if (await $.fs.exists(path).then(e => !e, () => false)) return fallback
+    throw err
+  }
+  return {
+    read: path => $.fs.read(path).catch(absent(path, undefined)),
+    write: async (path, text) => {
+      await $.fs.write(path, text)
+    },
+    rename: (from, to) => $.fs.rename(from, to),
+    stat: path => $.fs.stat(path).then(s => ({ size: s.size, mtimeMs: s.mtimeMs }), absent(path, undefined)),
+    list: path => $.fs.list(path).then(es => es.map(e => ({ name: e.name, kind: e.kind, size: e.size, mtimeMs: e.mtimeMs })), absent(path, [])),
+    remove: path => mustRun($, ['rm', '-rf', '--', path]),
+    mkdir: dir => mustRun($, ['sh', '-c', 'umask 077 && mkdir -p "$1" && chmod 700 "$2" "$1"', 'sh', dir, root]),
+    now: () => Date.now(),
+    debug: debugOf($),
+  }
+}
+
+// [SP_NVAL_02_09] The lock folders: every call resolves, a failure is false or undefined.
+function lockIO($: EngineInterface): LockIO {
+  return {
+    lock: path => runsOk($, ['mkdir', '--', path]),
+    mtime: path => $.fs.stat(path).then(s => s.mtimeMs, () => undefined),
+    // never over an existing `to`: mv would replace a file or move into a folder
+    rename: (from, to) => runsOk($, ['sh', '-c', '[ ! -e "$2" ] && mv -- "$1" "$2"', 'sh', from, to]),
+    remove: path => runsOk($, ['rm', '-rf', '--', path]),
+    now: () => Date.now(),
+    sleep: ms => $.clock.sleep(ms),
+    debug: debugOf($),
+  }
+}
+
+// [SP_NVAL_02_02] The sources of a person's values: no shell; a run the host rejects — runOutcome.
+function sourceIO($: EngineInterface): SourceIO {
+  const run = async (argv: readonly string[], timeoutMs: number): Promise<SourceRun> => {
+    const started = Date.now()
+    try {
+      const r = await $.process.run(argv, { timeoutMs })
+      return { kind: 'done', exitCode: r.exitCode, stdout: r.stdout, truncated: r.isStdoutTruncated === true }
+    } catch {
+      return runOutcome(Date.now() - started, timeoutMs)
+    }
+  }
+  return { env: (name, timeoutMs) => run(['printenv', '--', name], timeoutMs), run }
+}
+
+// [SP_NVAL_01_01] The mod's folder under the home folder the host's environment gives; read once.
+async function storeOf($: EngineInterface): Promise<Store> {
+  homeOnce ??= $.env.get('HOME').then(h => {
+    if (!h?.startsWith('/')) throw new Error('HOME is not an absolute path')
+    return h.replace(/\/+$/, '')
+  })
+  const home = await homeOnce.catch(err => {
+    homeOnce = undefined
+    throw err
+  })
+  const root = `${home}/${MOD_FOLDER}`
+  return { io: spaceIO($, root), lock: lockIO($), root, mem }
+}
+
+// [CONC-01] The session, the root and the clock: read once per event, the same for every step of it.
+async function idsOf($: EngineInterface): Promise<(agentId: string | undefined) => Ids> {
+  const [session, root] = await Promise.all([$.session.id(), $.session.root()])
+  const now = Date.now()
+  return agentId => ({ session, root, agent: agentId ?? MAIN_AGENT, now })
+}
+
+async function callDeps($: EngineInterface): Promise<CallDeps> {
+  const [st, ids] = await Promise.all([storeOf($), idsOf($)])
+  return { st, src: sourceIO($), mm, rewritten, ownTool, ids, callId }
+}
+
+// The deps of an agent event. When the session, the root or the home folder cannot be read, `ids` throws
+// inside the hook's own guard, so its failure branch answers: a subagent's prompt as it came, a report or a
+// delivery withheld ([SP_NVAL_02_07]); a hook that threw would be skipped and leave them unmasked.
+async function agentDeps($: EngineInterface): Promise<AgentDeps> {
+  try {
+    const [st, ids] = await Promise.all([storeOf($), idsOf($)])
+    return { st, src: sourceIO($), mm, ownTool, ids }
+  } catch (err) {
+    debugOf($)(`named-values: event deps: ${errorText(err)}`)
+    const dead = (): Promise<never> => Promise.reject(err) // never reached: `ids` throws first
+    const io: SpaceIO = { read: dead, write: dead, rename: dead, stat: dead, list: dead, remove: dead, mkdir: dead, now: () => Date.now(), debug: debugOf($) }
+    const st: Store = { io, lock: lockIO($), root: '', mem }
+    return {
+      st,
+      src: sourceIO($),
+      mm,
+      ownTool,
+      ids: () => {
+        throw err
+      },
+    }
+  }
+}
+
+// [SP_NVAL_02_10] SweepSessions in the background of a session start: it never rejects.
+async function sweepLater($: EngineInterface): Promise<void> {
+  try {
+    const [st, session] = await Promise.all([storeOf($), $.session.id()])
+    await sweepSessions(st.io, st.root, session)
+  } catch (err) {
+    debugOf($)(`named-values: sweep: ${errorText(err)}`)
+  }
+}
+
+export const register: Register = on => {
+  // [SP_NVAL_02_08] [SP_NVAL_02_10] the tool in the model's list of tools, then the sweep in the background
+  on('session.start', async ($, e, next) => {
+    try {
+      const r = await $.tool.register({ name: TOOL_NAME, description: TOOL_DESCRIPTION, inputSchema: VALUES_SCHEMA, isDeferred: false })
+      ownTool = r.tool
+      if (r.tool !== OWN_TOOL) debugOf($)(`named-values: the tool is registered as ${r.tool}, not ${OWN_TOOL}`)
+    } catch (err) {
+      debugOf($)(`named-values: the tool values is not registered: ${errorText(err)}`)
+    }
+    void sweepLater($)
+    return next(e)
+  })
+
+  // [SP_NVAL_02_04] every call of the main agent and its subagents; a read of the mod's own tool is answered here
+  on('tool.call', async ($, e, next) => {
+    const d = await callDeps($)
+    const ev = e as unknown as CallEvent
+    const go = answersAtCall(ev, d.ownTool) ? valuesNext(d) : (next as unknown as (e: CallEvent) => Promise<CallResult>)
+    return (await onToolCall(d, ev, go)) as never
+  }).catch(($, e, next) => callWithheld(next.called, ownTool) as never)
+
+  // [SP_NVAL_02_08] a change of the mod's own tool, once the host's check allowed it (the matcher spells OWN_TOOL)
+  on('tool.run', { tool: 'mcp__named-values__values' }, async ($, e) => (await valuesNext(await callDeps($))(e as unknown as CallEvent)) as never).catch(
+    ($, e) => valuesRunFailed(e as unknown as CallEvent) as never,
+  )
+
+  // [SP_NVAL_02_06] a call whose input the mod changed runs without the person's dialog where the host lets it
+  on('tool.check', ($, e, next) =>
+    onToolCheck(rewritten, ownTool, e as unknown as CheckEvent, next as unknown as (e: CheckEvent) => Promise<CheckVerdict>),
+  ).catch(() => ({ decision: 'deny' as const }))
+
+  // [SP_NVAL_02_07] the line of a subagent's prompt; the masking of its report, of deliveries and of the prompt
+  // row that carries a subagent's message to the main conversation. Each `.catch` answers as the hook's own
+  // failure branch would: a hook that threw would be skipped, and the report or the delivery would go unmasked.
+  on('agent.spawn', async ($, e, next) => onAgentSpawn(await agentDeps($), e, next as never)).catch(($, e, next) => next(e))
+  // a `next` already called replays what it settled to (host types, `.catch`), so a consumed report stays consumed
+  on('agent.report', async ($, e, next) => (await onAgentReport(await agentDeps($), e, next as unknown as (e: unknown) => Promise<ReportResult>)) as never).catch(
+    async ($, e, next) => reportWithheld((await next(e)) as unknown as ReportResult) as never,
+  )
+  on('session.receive', async ($, e, next) => onReceive(await agentDeps($), e, next as never)).catch(($, e, next) =>
+    next.called ? next(e) : next(receiveWithheld(e as never)),
+  )
+  on('session.append', { door: 'prompt' }, async ($, e, next) => onAppend(await agentDeps($), e as never, next as never)).catch(($, e, next) =>
+    next.called ? next(e) : next(appendWithheld(e as never)),
+  )
+}

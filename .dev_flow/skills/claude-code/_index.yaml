@@ -54,10 +54,10 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-context.md
-    skill: ClaudeCodePluginHooksContext      # пункти 33, 37, 41, 53–55, 67, 69, 70, 74, 86; 152–155, 158 (спайки named_values і named_values_forms, 2026-12-12); 159–162, 164–166 (проба PL_NVAL фази 1, крок B, 2026-12-12)
+    skill: ClaudeCodePluginHooksContext      # пункти 33, 37, 41, 53–55, 67, 69, 70, 74, 86; 152–155, 158 (спайки named_values і named_values_forms, 2026-12-12); 159–162, 164–166 (проба PL_NVAL фази 1, крок B, 2026-12-12); 170 (димовий запуск PL_NVAL фази 6, 2026-12-13)
     topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, auto-mode, tool-result-clearing, session.append, safe-point, tool.call, tool.check, input-rewrite, result-masking, permissions, agent.spawn, ask-rule, sec-default, isDeferred, tool.describe, ToolSearch, plan-mode]
     source: implementation
-    updated: 2026-12-12
+    updated: 2026-12-13
     written_against: Claude Code 2.1.296
     state: stale        # пункт 86 — наживо на 2.1.325 (2026-11-16, спайк context_supervisor); як у plugin-hooks.md: на 2.1.299/2.1.301 не перезвірено
     promotion: candidate

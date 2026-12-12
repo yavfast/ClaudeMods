@@ -3,7 +3,7 @@
 
 import { expect, test } from 'claude-code/testing'
 import { SOURCE, TOML, VALUE_MAX } from '../hooks/texts'
-import { listValues, lookup, type ResolveDeps, resolve } from '../hooks/resolve'
+import { listValues, lookup, type ResolveDeps, resolve, runOutcome } from '../hooks/resolve'
 import { isoTime, localDate, operation, personFile, sessionFile, valueFile } from '../hooks/space'
 import { done, FakeFs, FakeSources, ROOT, store } from './fs-fixtures'
 
@@ -157,3 +157,8 @@ test('[SP_NVAL_02_02] A source port that rejects: NV_SOURCE_FAILED with SOURCE.s
   expect(await resolve(deps(), 'tok', null)).toEqual({ kind: 'error', code: 'NV_SOURCE_FAILED', ref: '※GLOBAL::tok', reason: SOURCE.start })
   expect(st.mem.sources.size).toBe(0)
 })
+
+test('[SP_NVAL_02_02] A run the host rejected: a timeout once the time limit has passed, else a command that did not start (F4, round 21)', () => {
+  expect([runOutcome(10_000, 10_000), runOutcome(12_000, 10_000), runOutcome(15, 10_000)]).toEqual([{ kind: 'timeout' }, { kind: 'timeout' }, { kind: 'failed' }])
+})
+

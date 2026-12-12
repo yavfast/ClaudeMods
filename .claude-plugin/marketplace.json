@@ -14,6 +14,11 @@
       "name": "visual",
       "source": "./mods/visual",
       "description": "Lets the agent show diagrams, charts, tables and forms in the chat: it describes them in a compact notation, the mod lays them out and draws SVG in a card under the call, a pane and a local page."
+    },
+    {
+      "name": "named-values",
+      "source": "./mods/named-values",
+      "description": "Lets the agent and its subagents use named values — paths, results and secrets — by short references (※name) that the mod expands in tool calls outside the model's context, masking hidden values in what comes back."
     }
   ]
 }

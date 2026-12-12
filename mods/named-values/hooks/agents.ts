@@ -43,6 +43,19 @@ export async function onAgentSpawn<R>(d: AgentDeps, e: SpawnEvent, next: (e: Spa
   return line === null ? next(e) : next({ ...e, prompt: `${e.prompt}\n\n${line}` })
 }
 
+// ---- The answers of a failed masking: one home for the hooks' own failure branches and the binding's `.catch`
+// (a hook that throws is skipped by the host, and what it guards would go on unmasked).
+
+// A report whose masking failed: its text withheld; a consumed report passes as it came.
+export const reportWithheld = (r: ReportResult): ReportResult => (typeof r.text === 'string' ? { text: REPORT_WITHHELD } : r)
+
+// A delivery whose masking failed: the person's own prompt from Remote Control as it came, any other without its text.
+export const receiveWithheld = <E extends ReceiveEvent>(e: E): E => (e.origin.kind === 'bridge' ? e : { ...e, text: DELIVERY_WITHHELD })
+
+// A row whose masking failed: a peer's prompt row with one text block DELIVERY_WITHHELD, any other row as it came.
+export const appendWithheld = <E extends AppendEvent>(e: E): E =>
+  e.door === 'prompt' && e.origin.kind === 'peer' ? { ...e, message: { ...e.message, content: [{ type: 'text', text: DELIVERY_WITHHELD }] } } : e
+
 // ---- OnAgentReport
 
 export interface ReportEvent {
@@ -63,7 +76,7 @@ export async function onAgentReport(d: AgentDeps, e: ReportEvent, next: (e: Repo
     return t === r.text ? r : { text: t }
   } catch (err) {
     d.st.io.debug(`named-values: OnAgentReport: ${errorText(err)}`)
-    return { text: REPORT_WITHHELD }
+    return reportWithheld(r)
   }
 }
 
@@ -85,7 +98,7 @@ export async function onReceive<R>(d: AgentDeps, e: ReceiveEvent, next: (e: Rece
     t = maskText(e.text, await pairsFor(d, e.agentId))
   } catch (err) {
     d.st.io.debug(`named-values: OnReceive: ${errorText(err)}`)
-    return next({ ...e, text: DELIVERY_WITHHELD })
+    return next(receiveWithheld(e))
   }
   return t === e.text ? next(e) : next({ ...e, text: t })
 }
@@ -125,7 +138,7 @@ export async function onAppend<R>(d: AgentDeps, e: AppendEvent, next: (e: Append
     if (changed) content = out
   } catch (err) {
     d.st.io.debug(`named-values: OnAppend: ${errorText(err)}`)
-    content = [{ type: 'text', text: DELIVERY_WITHHELD }]
+    return next(appendWithheld(e))
   }
   return content === null ? next(e) : next({ ...e, message: { ...e.message, content } })
 }

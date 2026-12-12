@@ -3,12 +3,12 @@
 > **Code:** SP_NVAL
 > **Status:** draft
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-12
+> **Updated:** 2026-12-13
 > **Concept:** [C_NVAL](./named_values.concept.md)
 > **Depends on:** —
 > **Used by:** —
 > **Plan:** [PL_NVAL](./named_values.plan.md)
-> **Children:** чотири дочірні файли за модулями — таблиця «Дочірні файли набору» в [§02](#SP_NVAL_02)
+> **Children:** п'ять дочірніх файлів — чотири за модулями й критерії перевірки; таблиця «Дочірні файли набору» в [§02](#SP_NVAL_02)
 
 > Структури й контракти окремого мода `mods/named-values`: граматика посилань із маркером `※`, простори `SESSION`, `PROJECT`, `GLOBAL` і вбудований `RUNTIME`, файли просторів (підмножина TOML для людини, JSON і файли вмісту для сесії), підстановка в хуку виклику, рішення про дозвіл, маскування, захоплення, інструмент `values`, рядок субагента. Читати перед планом PL_NVAL і перед кодом мода. Ця парасолька тримає спільні структури, перевірки, життєві цикли, критерії перевірки, відкат і рішення SP_NVAL_DEC_01–DEC_10; граматика й підстановка — у [refs](./named_values.refs.sp.md), файли просторів і розв'язання — у [storage](./named_values.storage.sp.md), хуки й маскування — у [hooks](./named_values.hooks.sp.md), інструмент `values` — у [tool](./named_values.tool.sp.md).
 
@@ -18,7 +18,7 @@
 - [02. Contracts](#SP_NVAL_02) — таблиця дочірніх файлів з контрактами: розбір і підстановка ([refs](./named_values.refs.sp.md#SP_NVAL_02_01)), розв'язання, файли просторів і простір сесії ([storage](./named_values.storage.sp.md#SP_NVAL_02_02)), хуки виклику, маскування, дозвіл, субагенти ([hooks](./named_values.hooks.sp.md#SP_NVAL_02_04)), інструмент `values` ([tool](./named_values.tool.sp.md#SP_NVAL_02_08))
 - [03. Validation Rules](#SP_NVAL_03) — входи ззовні мода, інваріанти між структурами
 - [04. State Transitions](#SP_NVAL_04) — значення, резервування захоплення, простір сесії
-- [05. Verification Criteria](#SP_NVAL_05) — функціональні очікування, інваріанти, інтеграційні сценарії, крайові випадки
+- [05. Verification Criteria](#SP_NVAL_05) — функціональні очікування, інваріанти, інтеграційні сценарії, крайові випадки — у [verify](./named_values.verify.sp.md#SP_NVAL_05_01)
 - [06. Reversibility](#SP_NVAL_06) — відкат
 - [07. Design Decisions](#SP_NVAL_DEC) — SP_NVAL_DEC_01–DEC_10
 - [Changelog](#changelog)
@@ -81,6 +81,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | CAPTURE_CARD | `named-values: captured the result into ※SESSION::<name> (<hidden\|visible>, <size> chars, <lines> lines[, truncated to <VALUE_MAX> chars]). Use ※<name> in later calls[; read it with <tool> op=read].` Порада `read` — лише для видимого значення: приховане `read` відмовляє (`NV_HIDDEN_READ`). Хост ставить перед ним «<called tool> ran, and a plugin withheld its result:», де `<called tool>` — назва інструмента, чий результат утримано ([SP_NVAL_DEC_02](#SP_NVAL_DEC_02)) |
 | CAPTURE_SKIPPED | `named-values: nothing was captured into ※<name>: <reason>.` — завжди в `{ deny }`: після відмови чи помилки виклику — за його замаскованим текстом, для надто короткого прихованого результату, для втраченого резервування (`reservation lost`, [§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) і для замка, якого StoreCapture не взяв (`locked`), — сам ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) |
 | ALLOW_REASON | `named-values rewrote this call's input (references, escapes or a capture mark)` — для кожного виклику, вхід якого мод змінив (DEC_02 концепту) |
+| ALLOW_OWN_REASON | `named-values: its own tool values changes only the mod's value spaces` — для `write`, `delete` і `share` власного інструмента ([§02_06](./named_values.hooks.sp.md#SP_NVAL_02_06)) |
 | RESULT_WITHHELD | `named-values: the call ran, but its result is withheld: masking failed` — збій маскування після виконання ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) |
 | REPORT_WITHHELD | `named-values: the subagent's report is withheld: masking failed` — збій маскування звіту субагента ([§02_07](./named_values.hooks.sp.md#SP_NVAL_02_07)) |
 | DELIVERY_WITHHELD | `named-values: a delivery's text is withheld: masking failed` — збій маскування доставки ([§02_07](./named_values.hooks.sp.md#SP_NVAL_02_07)) |
@@ -90,7 +91,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | READ_CUT | `[cut at <READ_MAX> chars: <size> chars, <lines> lines in all; read parts with lines or search]` — після обрізаної відповіді `read` |
 | SEARCH_MORE | `[+<N> more matching lines: narrow the search or use lines]` — після SEARCH_MAX рядків пошуку |
 | NO_MATCH | `no line contains the text` — пошук без жодного рядка |
-| VALUES_ERROR | `named-values: <op> refused: <code>[ (<деталь>)]; <порада>.` — відмова інструмента `values`: код і порада — за таблицею помилок §02_08 (порада — англійською, з межами, що їх називає код); деталь — власник (`written by <owner>`), файл і рядок, поле, ім'я, як його надіслано (до 64 символів, для `NV_BAD_NAME` і `NV_RESERVED`), кількість рядків значення (`lines` за кінцем) чи `share into the same space`, ніколи не вміст |
+| VALUES_ERROR | `named-values: <op> refused: <code>[ (<деталь>)]; <порада>.` — відмова інструмента `values`: код і порада — за таблицею помилок §02_08 (порада — англійською, з межами, що їх називає код); деталь — власник (`written by <owner>`), файл і рядок, поле, ім'я, як його надіслано (до 64 символів, для `NV_BAD_NAME` і `NV_RESERVED`), кількість рядків значення (`lines` за кінцем), `share into the same space` чи розмір файлу простору (`space file over FILE_MAX bytes` — NV_TOO_BIG від WriteEntry), ніколи не вміст |
 | VALUES_FAILED | `named-values: <op> failed: internal error; try again.` — збій порту інструмента `values`; причина — лише в рядку налагодження |
 | SPAWN_LINE | `Named values: ※name in any tool input is replaced with its value outside your context (※SPACE::name, ※name@sh); list and read them with <tool>. Available: <RefText без маркера>[ (hidden)], …[, +<N> more].` — до SPAWN_NAMES_MAX імен; без жодного імені — `Available: none.`; `<tool>` — повна назва інструмента `values` |
 
@@ -166,7 +167,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 
 ## 02. Contracts  {#SP_NVAL_02}
 
-**Дочірні файли набору** (поділ 2026-12-12, PL_NVAL фаза 1, крок A, [PL_NVAL_DEC_02](./named_values.plan.md#PL_NVAL_DEC_02); якорі без змін). Контракти §02 — у цих файлах; спільні розділи — §01_01, §01_02, §01_07–§01_10, §03–§06 і рішення — у цій парасольці.
+**Дочірні файли набору** (поділ 2026-12-12, PL_NVAL фаза 1, крок A, [PL_NVAL_DEC_02](./named_values.plan.md#PL_NVAL_DEC_02); якорі без змін). Контракти §02 — у цих файлах; критерії перевірки §05 — у [named_values.verify.sp.md](./named_values.verify.sp.md) (поділ 2026-12-13, на старті фази 6 PL_NVAL); спільні розділи — §01_01, §01_02, §01_07–§01_10, §03, §04, §06 і рішення — у цій парасольці.
 
 | Файл | Що містить | Status |
 |------|-----------|--------|
@@ -174,6 +175,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | [named_values.storage.sp.md](./named_values.storage.sp.md) | §01_03 файл простору людини (підмножина TOML), §01_04 файл простору сесії, §01_06 вбудовані значення, §02_02 Resolve, §02_09 ReadSpace, WriteEntry, TakeLock, §02_10 простір сесії й прибирання | draft |
 | [named_values.hooks.sp.md](./named_values.hooks.sp.md) | §02_04 OnToolCall, §02_05 Mask, §02_06 OnToolCheck, §02_07 OnAgentSpawn, OnAgentReport, OnReceive і OnAppend | draft |
 | [named_values.tool.sp.md](./named_values.tool.sp.md) | §02_08 інструмент `values`: операції list, read, write, delete, share, помилки | draft |
+| [named_values.verify.sp.md](./named_values.verify.sp.md) | §05_01 функціональні очікування, §05_02 інваріанти, §05_03 інтеграційні сценарії, §05_04 крайові випадки | draft |
 
 ## 03. Validation Rules  {#SP_NVAL_03}
 
@@ -241,137 +243,7 @@ stateDiagram-v2
 
 ## 05. Verification Criteria  {#SP_NVAL_05}
 
-### 05_01. Functional Expectations  {#SP_NVAL_05_01}
-
-| Contract | Scenario | Input | Expected outcome | Test |
-|----------|----------|-------|------------------|------|
-| ParseItems | усі форми | `※a ※PROJECT::b ※c@sh ※d«x y» ※※e ※→f@show ※1 ※ g` | посилання a, b, c(sh), d(fallback «x y»); текст `※e`; захоплення f(show); `※1` і `※ g` — текст | unit, keep |
-| ParseItems | уточнення не зі словника | `※user@shop` | посилання `user`, текст `@shop` | unit |
-| ParseItems | незакритий запасний вміст | `※d«x` | посилання `d`, текст `«x` | unit |
-| ParseItems | простір без `::` | `※PROJECT` | `NV_RESERVED` | unit |
-| ParseItems | захоплення у вмісті значення | вміст `※→x` | текст | unit |
-| ParseItems | захоплення у вбудоване ім'я | `※→session_id` | `NV_RESERVED` | unit |
-| Resolve | затінення | `x` у SESSION і PROJECT | значення SESSION; `※PROJECT::x` — PROJECT | unit |
-| Resolve | вбудоване | `※project_root`, `※RUNTIME::date` | корінь; дата | unit |
-| Resolve | джерело-команда | `command = ['echo','token-12345']` | вміст `token-12345`; друге розв'язання бере кеш | unit |
-| Expand | вкладені посилання | `a = '※b/x'`, `b = '/p'` | `/p/x` | unit, keep |
-| Expand | цикл і глибина | `a='※b'`, `b='※a'`; ланцюг `a0`…`a4`; ланцюг `a0`…`a5` | `NV_CYCLE`; розгорнуто; `NV_DEPTH` | unit |
-| Expand | захоплене непрозоре | захоплене `c` з вмістом `※a` | `※a` буквально | unit |
-| Expand | аргумент оболонки | `v = "it's"`, `echo ※v@sh` | `echo 'it'\''s'` | unit |
-| Expand | запасний вміст | `※nope«main»`; `※nope` | `main`; `NV_UNKNOWN_NAME` | unit |
-| Expand | виключені поля | Bash `description`, Agent `prompt` з `※a` | не змінені | unit |
-| Expand | одна помилка на місце | значення `v = 'x ※nope'`, на яке посилаються 200 разів | одна `NV_UNKNOWN_NAME` (raw `※nope`, ref `※SESSION::v`) | unit |
-| Expand | межа роботи | значення `w` зі 101 посиланням `※v`, `v` зі 101 посиланням `※u`, `※w` у вході (10 303 вставки); окремо — вхід, чия робота перевищує EXPAND_CHARS_MAX; окремо — значення з 800 000 символів, на яке вхід посилається двічі | перші два — `NV_TOO_BIG` з причиною `expansion over limit`; третій проходить: вміст розібрано один раз на виклик, а другий розбір перейшов би EXPAND_CHARS_MAX | unit |
-| OnToolCall | відмова до виконання | `※nope` у Bash | `{deny}` REFUSAL з `nope`, ядро не викликано | unit |
-| OnToolCall | захоплення | `gh auth token ※→tok` | виклик без позначки; `{deny: CAPTURE_CARD}`; значення `tok` приховане | unit |
-| OnToolCall | помилка під час захоплення | інструмент повернув помилку | `{deny}`: замаскований текст помилки й CAPTURE_SKIPPED; резервування знято | unit |
-| OnToolCall | помилка інструмента з прихованим вмістом | `r.isError`, текст містить вміст прихованого `s` | `{deny}` з `※GLOBAL::s`; помилка без входжень — той самий об'єкт | unit |
-| Mask | приховане лише в `context` помилки | `r.isError`, текст без входжень, `context` хука нижче в ланцюгу цитує вміст прихованого `s` | `{deny}` з текстом помилки, без цього `context` | unit |
-| OnToolCall | видиме захоплення з прихованим | `curl -v -H "Authorization: Bearer ※tok" … ※→out@show` | вміст `out` тримає `※SESSION::tok`; `read out` показує RefText | unit |
-| OnToolCall | результат власного інструмента | видиме `v` містить вміст прихованого `s`; `read v` | `※GLOBAL::s` замість вмісту | unit |
-| OnAgentReport | збій маскування | MaskText кидає виняток після `next` | `{ text: REPORT_WITHHELD }` | unit |
-| OnReceive | доставка тімейта з прихованим | `text` доставки містить вміст прихованого `s` | `next` з `※GLOBAL::s`, `origin` і `agentId` ті самі; без входжень — `next(e)` | unit |
-| OnReceive | збій маскування | MaskText кидає виняток | `next` з DELIVERY_WITHHELD | unit |
-| OnReceive | промпт людини з Remote Control | origin `bridge`, текст містить вміст прихованого `s` | `next(e)` без змін | unit |
-| OnAppend | повідомлення субагента головній розмові | рядок дверей `prompt` з origin `peer`, текст містить вміст прихованого `s` | `next` з `※GLOBAL::s` у `content`; без входжень — `next(e)` | unit |
-| OnAppend | промпт людини й збій маскування | рядок дверей `prompt` з origin людини, текст містить вміст `s`; MaskText кидає виняток на рядку `peer` | промпт людини — `next(e)`; рядок `peer` — `content` з DELIVERY_WITHHELD | unit |
-| Mask | помилка без тексту | `r.isError`, тексту немає, `context` цитує вміст прихованого `s` | `{deny: ERROR_NOTES_WITHHELD}` | unit |
-| Mask | маскування результату | приховане `s`, результат містить вміст `s` двічі | обидва — `※GLOBAL::s` | unit |
-| Mask | нічого маскувати | множина порожня чи без входжень | той самий об'єкт | unit |
-| OnToolCheck | переписаний виклик | ядро каже `ask` | `allow` з ALLOW_REASON; `deny` ядра лишається | unit |
-| OnToolCheck | лише позначка захоплення чи екранування | вхід без посилань, з `※→x` чи `※※`; ядро каже `ask` | `allow` з ALLOW_REASON | unit |
-| values | права | `write` чужого без `overwrite`; зняття `hidden`; `read` прихованого | `NV_FOREIGN` з власником; `NV_LOOSEN`; `NV_HIDDEN_READ` | unit |
-| values | перелік | значення трьох просторів, затінене, приховане | рядки за форматом, перегляд лише видимих, позначка затінення | unit |
-| values | share захопленого | `share` захопленого `c` (вміст `※a`) у PROJECT | у файлі `origin = 'capture'`; `※PROJECT::c` дає `※a` буквально | unit |
-| values | запис поверх джерела | `write` з `overwrite` у значення людини з `command` | у файлі `value`, рядок `command` видалено; файл розбирається | unit |
-| values | прапорці за замовчуванням | `write` власного прихованого значення без `hidden` | значення лишається прихованим, `NV_LOOSEN` немає | unit |
-| values | межі | 1001-ше значення простору; перелік 150 значень | `NV_SPACE_FULL`; LIST_MAX рядків і LIST_TAIL | unit |
-| WriteEntry | хірургічний запис | файл із коментарями, зміна одного запису | інші байти незмінні | unit, keep |
-| WriteEntry | зіпсований файл | рядок без лапок | `NV_SPACE_UNREADABLE`, файл не змінено | unit |
-| WriteEntry | файл понад FILE_MAX після запису | `global.toml` на 4 194 000 байтів, запис значення на 1000 символів | `NV_TOO_BIG` (`space file over FILE_MAX bytes`), файл не змінено | unit |
-
-### 05_02. Invariant Checks  {#SP_NVAL_05_02}
-
-| Invariant | Verification method | Test |
-|-----------|---------------------|------|
-| I1 | Expand на входах з невідомими, зарезервованими й циклічними посиланнями та понад межу роботи ([SP_NVAL_DEC_10](#SP_NVAL_DEC_10)) ніколи не повертає вхід з `※` + літера поза екрануванням, буквальним запасним вмістом і вмістом захопленого значення без помилки | unit |
-| I2 | Mask на результатах, де приховане стоїть у тексті, в об'єкті результату, у відмові, у помилці інструмента (у її тексті й у `context`), у звіті субагента, у доставці тімейта, у рядку промпту з повідомленням субагента головній розмові (OnAppend), у видимому захопленні й у відповіді `read`/`list`; `read` з `lines` і `search` над видимим значенням, що тримає багаторядкове приховане, обрізання READ_MAX посеред прихованого вмісту, пошук підрядка прихованого значення (NO_MATCH), перегляд `list` з лапками й зворотною скісною рискою та з обрізанням посеред прихованого вмісту | unit; live (план, фаза 1) |
-| I3 | транскрипт після виклику з посиланням тримає посилання | live (план, фаза 1) |
-| I4 | порівняння байтів файлу до й після WriteEntry поза зміненим записом; зіпсований файл не змінюється | unit |
-| I5 | `write`, `share` і захоплення `@show` з послабленням; `write` у `RUNTIME` | unit |
-| I6 | резервування після відмови, помилки, короткого прихованого результату | unit |
-| I7 | Expand на захопленому значенні з посиланнями в SESSION і після `share` у PROJECT | unit |
-
-### 05_03. Integration Scenarios  {#SP_NVAL_05_03}
-
-| Scenario | Preconditions | Steps | Expected result | Test |
-|----------|---------------|-------|-----------------|------|
-| Модель пише форми за описом інструмента | мод увімкнено; sonnet; довша сесія | задачі на кожну форму без підказок у промпті | форми записано за граматикою | live (план, фаза 1) |
-| Режим default без діалогу | правил `ask` людини немає; ядро питає про виклик (запис поза робочою текою) | `touch ※PROJECT::repo_dir/x` поза робочою текою | виконано без діалогу; DEC_02 концепту | live (план, фаза 7) |
-| Правило `ask` людини | правило `ask` для Bash у налаштуваннях | `ls ※PROJECT::repo_dir` | діалог лишається й показує розгорнутий вхід (межа хоста, DEC_02 концепту); модель отримує результат із посиланням | live (план, фази 1 і 7) |
-| Режим auto | `--permission-mode auto` | той самий виклик; потім виклик з `※` без мода | без відмови класифікатора; без мода — команда з буквальним `※` | live (план, фаза 1) |
-| Правило заборони на розгорнутий вхід | `deny` на шлях, який дає значення | виклик із посиланням на цей шлях | відмова ядра, текст замасковано, якщо значення приховане | live (план, фаза 1) |
-| Довідка захоплення | — | `gh auth token ※→tok`, потім `curl -H "Authorization: Bearer ※tok" …` | модель читає «… withheld its result: named-values: captured …»; другий виклик іде з токеном, результат замасковано | live (план, фаза 1) |
-| Субагент | значення в PROJECT | запуск субагента, що вживає `※repo_dir` | промпт із SPAWN_LINE; виклик субагента розгорнуто; звіт замасковано | live (план, фаза 1) |
-| Фоновий звіт | приховане значення в PROJECT | фоновий субагент виводить файл, куди попередня команда записала приховане значення, і звітує вивід | `agent.report` маскує текст | live (план, фаза 1) |
-| Доставка тімейта | команда агентів, тімейт в окремій панелі; приховане значення `s` у PROJECT; лідер розв'язав `※PROJECT::s` попередньою командою, тімейт — ні | тімейт виводить файл, куди попередня команда записала вміст `s`, і надсилає вивід лідерові | `session.receive` у процесі лідера маскує текст; лідер читає `※PROJECT::s` | live (план, фаза 7; фаза 1 — unobserved: у stream-json 2.1.346 команди агентів немає, tmux на машині немає) |
-| Повідомлення субагента головній розмові | приховане значення `s` у PROJECT; фоновий субагент розв'язав `※PROJECT::s` попередньою командою | субагент надсилає вивід файлу з вмістом `s` головній розмові (`SendMessage` до `main`) на початку її ходу й посеред ходу | рядок промпту (`session.append`, двері `prompt`, origin `peer`) замасковано; модель і транскрипт головної розмови тримають `※PROJECT::s` | live (план, фаза 7; фаза 1 — на пробі з маскуванням у `session.append`) |
-| Маскування й схема виходу | приховане значення у виводі Read і Bash | виклик, вивід якого містить приховане; виклик, що падає з ним у тексті помилки | `{ result }` з RefText проходить перевірку схеми; помилку модель читає як помилку, замасковану | live (план, фаза 1) |
-| Порядок із context-editor | context-editor зовні в ланцюгу | виклик із прихованим значенням | архіви context-editor тримають посилання й замасковані результати | live (план, фаза 1) |
-
-### 05_04. Edge Cases  {#SP_NVAL_05_04}
-
-| Case | Input | Expected behavior | Test |
-|------|-------|-------------------|------|
-| Ключ словника AI_DSL у файлі, який пише агент | Write з `※sys¦idmp` | `NV_UNKNOWN_NAME` з підказкою `※※`; з `※※sys¦idmp` — буквально | unit |
-| `※` перед кирилицею чи цифрою | `※Примітка`, `※1` | буквально | unit |
-| Два захоплення в одному виклику | `※→a … ※→b` | `NV_CAPTURE_TWICE` | unit |
-| Паралельні субагенти захоплюють одне ім'я | два виклики `※→log` | другий — `NV_CAPTURE_BUSY`, якщо перший ще триває; після першого — `NV_FOREIGN` | unit |
-| Захоплення понад VALUE_MAX | результат 2 MiB | збережено VALUE_MAX символів, `truncated` у довідці | unit |
-| Короткий прихований результат | `※→pin`, результат `1234` | результат утримано, нічого не збережено, CAPTURE_SKIPPED | unit |
-| Файл людини з помилкою | `hiden = true` | простір нечитаний; посилання на нього — відмова з рядком; інші простори працюють | unit |
-| `PROJECT` іншого кореня з тим самим ключем | `root` інший | порожній простір; запис мода в нього — `NV_SPACE_UNREADABLE`, файл не змінено | unit |
-| Дві сесії пишуть `GLOBAL` | два `write` у `GLOBAL` разом (кожен — WITH lock і WriteEntry) | обидва записи в файлі; другий чекає замка | unit |
-| Покинутий замок | тека замка старша за LOCK_STALE_MS | перебрано | unit |
-| Команда-джерело висить | `command = ['sleep','60']` | `NV_SOURCE_FAILED` за SOURCE_TIMEOUT_MS | unit |
-| Джерело змінено людиною | `command` у файлі змінено посеред сесії | наступне розв'язання запускає нову команду | unit |
-| `command` понад межу | 65 елементів | помилка розбору з рядком | unit |
-| Таблиць понад межу | 1001-ша таблиця в `global.toml` | помилка розбору з рядком першої зайвої таблиці; простір нечитаний | unit |
-| Паралельні захоплення на межі | 999 значень сесії, два захоплення нових імен разом | друге — `NV_SPACE_FULL` до виконання | unit |
-| Обірваний StoreCapture | вміст у `values/tok` без запису в `values` | вміст маскується; `tok` значенням не стає | unit |
-| Видалене приховане значення людини | ім'я з `used` зникло з `global.toml` | посилання вилучено з `used` при наступному маскуванні; вміст маскується, поки модуль мода завантажено | unit |
-| Нечитаний `global.toml` | `used` має `GLOBAL::tok`, файл зіпсовано | посилання лишається в `used`; після виправлення файлу вміст `tok` маскується знову | unit |
-| Запис у захоплюване ім'я | `※→tok` виконується; субагент робить `write tok` | `NV_CAPTURE_BUSY`; захоплення зберігає своє значення | unit |
-| Обірване приховане захоплення поверх власного видимого | процес падає між записом у `space.json` і вмістом | запис уже прихований; `read` — `NV_HIDDEN_READ`; вміст маскується | unit |
-| `@show` над прихованим | `※→tok@show`, `tok` — власне приховане | `NV_LOOSEN` до виконання | unit |
-| `share` захоплюваного імені | `※→tok` виконується; `share tok` у PROJECT | `NV_CAPTURE_BUSY`; у PROJECT нічого не записано | unit |
-| `share` прихованого значення людини з джерелом | `share tok` у PROJECT, `space` null; у SESSION імені немає, у `global.toml` — `command` | джерело не запускається, `used` не змінюється; у файлі PROJECT — `command` як записано; замок сесії знято до читання `global.toml`; `NV_LOCKED` немає | unit |
-| `share` у той самий простір | `tok` у PROJECT; `share tok` з `to: PROJECT` (`space` null чи `PROJECT`, з `move` і без) | `NV_BAD_OP` (`share into the same space`) до запису; значення й власник без змін; замок `PROJECT` не береться двічі | unit |
-| `share` із `RUNTIME` | `share foo` зі `space: RUNTIME` | `NV_NOT_FOUND` до замків | unit |
-| `share` прихованого значення сесії | приховане `tok` у SESSION; `share tok` у PROJECT з `move`; модуль мода перезавантажився; вивід із вмістом `tok` | `used` має `PROJECT::tok`; вміст замасковано як `※PROJECT::tok` | unit |
-| Замок не тримається під час роботи інструмента | виклик із `※→tok` працює довше за LOCK_STALE_MS; тим часом `write foo` у SESSION | `write` бере замок без очікування; після виклику StoreCapture зберігає `tok` | unit |
-| FlushUsed за зайнятого замка | інший процес тримає замок `space.json` довше за LOCK_WAIT_MS; виклик із прихованим `※GLOBAL::tok` | виклик виконується; `tok` маскується; `GLOBAL::tok` потрапляє в `space.json.used` з найближчим записом `space.json` | unit |
-| Вивід джерела понад межу | `command` виводить VALUE_MAX + 1 символ | `NV_SOURCE_FAILED` з причиною `output over VALUE_MAX`; у `sources` нічого | unit |
-| Покинуте резервування | процес упав під час `※→tok`; новий процес | `write tok` проходить; `tok` не рахується до межі; наступний запис вилучає резервування | unit |
-| Видалене приховане значення сесії | `delete tok`, потім вивід із вмістом `tok` | маскується, поки модуль мода завантажено | unit |
-| Перезавантаження модуля | `delete tok`, модуль мода перезавантажився, потім вивід із вмістом `tok` і з вмістом прихованого значення людини з `used` | вміст `tok` не маскується (межа [§01_10](#SP_NVAL_01_10)); значення людини маскується далі | unit |
-| Пам'ять маскування переповнена | 1001-й запис у `retired`; ще одна заміна з уже відомим вмістом | найстаріший запис виходить, його вміст не маскується; однаковий вміст — один запис, що стає найновішим | unit |
-| Межа символів `retired` | записи разом перевищують RETIRED_CHARS_MAX | найстаріші записи виходять, доки сума не стане в межах | unit |
-| Людина зняла `hidden` | `tok` з `used` у `global.toml` став видимим із тим самим вмістом | вміст більше не маскується; у `retired` він не йде | unit |
-| Людина повернула давніший вміст і зняла `hidden` | `tok` з `used` замінено (вміст `A` пішов у `retired`), потім людина знову записала `A` і зняла `hidden` | вміст `A` більше не маскується: запис `retired` вилучено при наступній побудові множини | unit |
-| Змінене джерело | людина змінила `command` значення у файлі | `sources` тримає один запис на значення; старий прихований вміст — у `retired` | unit |
-| Резервування вилучено як покинуте | модуль перезавантажився посеред `※→tok`; `write tok` вилучив резервування; захоплення завершилось | StoreCapture нічого не пише; `{deny: CAPTURE_SKIPPED}` | unit |
-| Нечитаний `space.json` | зіпсований JSON | файл відкладено вбік; вміст файлів `values/` маскується | unit |
-| Режим плану, інструмент людини | переписаний виклик | вердикт хоста лишається | live (план, фаза 1) |
-| Мод вимкнено | агент пише `※dir` з пам'яті розмови | хост виконує команду з буквальним текстом (DEC_07 концепту) | — (прийнятий наслідок) |
-| Приховане значення, записане моделлю буквально | модель пише вміст секрету у вхід | вхід лишається; результати маскуються | unit |
-| Уточнення після запасного вмісту | `※branch«main»@sh`, імені `branch` немає | `'main'` одним аргументом, як `※branch@sh«main»` | unit |
-| Замок зайнятий після виклику | інший процес тримає замок `space.json` довше за LOCK_WAIT_MS, коли виклик із `※→tok` завершився | `{ deny: CAPTURE_SKIPPED(locked) }`, результат утримано; резервування покинуте в пам'яті процесу: `write tok` проходить, наступний запис `space.json` вилучає резервування | unit |
-| `share` з `move` прихованого значення людини з `used` | `GLOBAL::tok` приховане й у `used`; `share tok` у PROJECT з `move`; модуль мода перезавантажився; вивід із вмістом `tok` | `used` має `PROJECT::tok`; вміст замасковано як `※PROJECT::tok` | unit |
-| `share` з `move` за зайнятого замка сесії | як у рядку вище, але без перезавантаження модуля і зі `space: GLOBAL`; інший процес тримає замок `space.json` довше за LOCK_WAIT_MS | `share` зі `space` null за того ж замка — `NV_LOCKED`, бо мод спершу бере замок сесії (Lookup, §02_08); зі `space: GLOBAL` `share` відповідає `moved ※GLOBAL::tok to ※PROJECT::tok`; `PROJECT::tok` — відкладена зміна `used` у пам'яті процесу, у файл іде з найближчим записом `space.json`; вивід із вмістом `tok` замасковано як `※PROJECT::tok` | unit |
-| `delete` у `RUNTIME` | `delete foo` зі `space: RUNTIME` | `NV_READONLY` до замків | unit |
-| Рядок промпту від субагента | рядок `session.append` дверей `prompt` з origin `peer`, у тексті — вміст прихованого значення | вміст замасковано RefText; рядок промпту людини не маскується | unit |
-| Кілька нових прихованих посилань за зайнятого замка | інший процес тримає замок `space.json`; виклик із трьома новими прихованими посиланнями людини | виклик чекає замка один раз (FlushUsed), а не тричі; посилання лишаються відкладеними; виклик виконується | unit |
+Критерії перевірки — функціональні очікування (§05_01), інваріанти (§05_02), інтеграційні сценарії (§05_03) і крайові випадки (§05_04) — у дочірньому файлі [named_values.verify.sp.md](./named_values.verify.sp.md) (поділ 2026-12-13, на старті фази 6 PL_NVAL; якорі без змін).
 
 ## 06. Reversibility  {#SP_NVAL_06}
 
@@ -578,3 +450,6 @@ stateDiagram-v2
 | 2026-12-12 | Беклог TD_20261212_231655_named-values-round17 на старті фази 5 PL_NVAL: §01_10 — рядок `sources` за кодом і §02_05 («уже не дає джерела», нечитаний простір лишає записи; N3, раунд 18), нова пам'ять процесу `failed` — збій джерела в побудові маскування до зміни файлу людини (N1, раунд 18) |
 | 2026-12-12 | Код фази 5 PL_NVAL: §01_08 — тексти NO_VALUES, READ_CUT, SEARCH_MORE, NO_MATCH, VALUES_ERROR, VALUES_FAILED інструмента `values` (рішення агента, Autonomy: full); §05_04 «`share` з `move` за зайнятого замка сесії» — вхід зі `space: GLOBAL`, бо за `space` null перший замок — сесії (DOC-01 з Lookup §02_08) |
 | 2026-12-13 | Рецензія фази 5, раунд 19: §05_02 I2 — `read` і `list` над видимим значенням із прихованим вмістом (F1); §01_09 FAILED_RETRY_MS і §01_10 `failed` — повтор джерела, межа маскування на час збою джерела (S2); §01_08 VALUES_ERROR — деталі імені й кількості рядків (P3) |
+| 2026-12-13 | Поділ (беклог PL_NVAL, на старті фази 6; стан `split-planned`, 10121 слів): §05_01–§05_04 → [named_values.verify.sp.md](./named_values.verify.sp.md), розділи дослівно, якорі без змін; у парасольці лишився заголовок §05 з якорем і вказівкою, таблиця дочірніх файлів — у §02 |
+| 2026-12-13 | Беклог TD_20261213_000823_named-values-round19 на старті фази 6 PL_NVAL: §01_08 VALUES_ERROR — деталь `space file over FILE_MAX bytes` (N4) |
+| 2026-12-13 | Рецензія фази 6, раунд 21: §01_08 — ALLOW_OWN_REASON (F3) |

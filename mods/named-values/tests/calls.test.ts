@@ -2,10 +2,24 @@
 // [SP_NVAL_05_01], I2, I3, I5, I6 of [SP_NVAL_05_02] and the call rows of [SP_NVAL_05_04] of phase 4 of PL_NVAL.
 
 import { expect, test } from 'claude-code/testing'
-import { type CallEvent, onToolCall, onToolCheck } from '../hooks/calls'
+import { answersAtCall, type CallEvent, callWithheld, onToolCall, onToolCheck, valuesNext, valuesRunFailed } from '../hooks/calls'
 import type { CallResult } from '../hooks/mask'
 import { release, reserve } from '../hooks/space'
-import { ALLOW_REASON, captureCard, captureSkipped, INTERNAL_ERROR, LOCK_WAIT_MS, refusal, RESULT_WITHHELD, VALUE_MAX } from '../hooks/texts'
+import {
+  ALLOW_OWN_REASON,
+  ALLOW_REASON,
+  captureCard,
+  captureSkipped,
+  INTERNAL_ERROR,
+  LOCK_WAIT_MS,
+  NO_MATCH,
+  refusal,
+  RESULT_WITHHELD,
+  VALUE_MAX,
+  VALUES_FAILED,
+  valuesError,
+  written,
+} from '../hooks/texts'
 import { store } from './fs-fixtures'
 import { bash, bashCall, failing, OWN, recorder, SECRET, SID, SPACE_JSON, until, withIo, World } from './hook-fixtures'
 
@@ -36,7 +50,7 @@ test('[SP_NVAL_05_01] OnToolCall: захоплення; OnToolCheck: переп�
   const verdicts: unknown[] = []
   const core = (engine: 'ask' | 'deny' | 'allow', out: (e: CallEvent) => CallResult) =>
     recorder(async e => {
-      verdicts.push(await onToolCheck(w.rewritten, { tool: e.tool, input: {}, tool_use_id: e.tool_use_id }, async () => ({ decision: engine })))
+      verdicts.push(await onToolCheck(w.rewritten, OWN, { tool: e.tool, input: {}, tool_use_id: e.tool_use_id }, async () => ({ decision: engine })))
       return out(e)
     })
   const allow = { decision: 'allow', reason: ALLOW_REASON }
@@ -201,3 +215,31 @@ test('[SP_NVAL_02_04] A call with a capture mark skips FlushUsed: under a held l
   expect(waited >= LOCK_WAIT_MS && waited < 2 * LOCK_WAIT_MS).toBe(true)
   expect(run.seen).toHaveLength(0)
 })
+
+test("[SP_NVAL_02_08] values: the binding answers the own tool through valuesNext — a result, a refusal as the call's error, the caller's agent", async () => {
+  const w = new World()
+  w.sessionValue('s', SECRET, { hidden: true })
+  w.sessionValue('v', `out: ${SECRET}`)
+  const d = w.call()
+  expect(await onToolCall(d, { tool: OWN, tool_use_id: 'tu-v1', op: 'read', name: 'v' }, valuesNext(d))).toEqual({ result: 'out: ※SESSION::s' })
+  expect(await onToolCall(d, { tool: OWN, tool_use_id: 'tu-v2', op: 'read', name: 's' }, valuesNext(d))).toEqual({ deny: valuesError('read', 'NV_HIDDEN_READ', null) })
+  // the tool gets the call's masking set: a search is no oracle of a hidden value's substrings (F2, round 21)
+  expect(await onToolCall(d, { tool: OWN, tool_use_id: 'tu-v4', op: 'read', name: 'v', search: SECRET.slice(0, 8) }, valuesNext(d))).toEqual({ result: NO_MATCH })
+  // the event's own keys are no arguments of the tool; the subagent of the call owns what it writes
+  const e = { tool: OWN, tool_use_id: 'tu-v3', agentId: 'a1', requestMeta: { k: 1 }, op: 'write', name: 'n', value: 'some text' }
+  expect(await onToolCall(d, e, valuesNext(d))).toEqual({ result: written('※SESSION::n', false, 9) })
+  expect(JSON.parse(w.fs.text(SPACE_JSON)!).values.n.owner).toBe(`${SID}/a1`)
+})
+
+test("[SP_NVAL_02_08] values: reads at `tool.call`, changes through the permission check — a change of the own tool gets `allow` for the engine's `ask`; the failure answers (F3, F4, round 21)", async () => {
+  const w = new World()
+  const call = (op: unknown): CallEvent => ({ tool: OWN, tool_use_id: 'tu-1', op })
+  expect(['list', 'read', 'write', 'delete', 'share', 'nope', 7].map(op => answersAtCall(call(op), OWN))).toEqual([true, true, false, false, false, false, false])
+  expect(answersAtCall({ tool: 'Bash', op: 'read' }, OWN)).toBe(false)
+  const check = (tool: string, engine: 'ask' | 'deny' | 'allow') => onToolCheck(w.rewritten, OWN, { tool, input: {}, tool_use_id: 'tu-9' }, async () => ({ decision: engine }))
+  expect(await check(OWN, 'ask')).toEqual({ decision: 'allow', reason: ALLOW_OWN_REASON })
+  expect([await check(OWN, 'deny'), await check(OWN, 'allow'), await check('Bash', 'ask')]).toEqual([{ decision: 'deny' }, { decision: 'allow' }, { decision: 'ask' }])
+  expect([callWithheld(false, OWN), callWithheld(true, OWN)]).toEqual([{ deny: refusal(OWN, [INTERNAL_ERROR]) }, { deny: RESULT_WITHHELD }])
+  expect([valuesRunFailed(call('write')), valuesRunFailed(call(undefined))]).toEqual([{ deny: VALUES_FAILED('write') }, { deny: VALUES_FAILED('values') }])
+})
+

@@ -7,7 +7,9 @@ import { type CallResult, mask, maskSet, type MaskDeps, type MaskMemory, maskTex
 import { expand, type NvError, refText } from './refs'
 import { resolve, type ResolveDeps, type SourceIO } from './resolve'
 import { errorText, flushUsed, type Ids, operation, release, reserve, type Store, storeCapture } from './space'
+import { runValues } from './tool'
 import {
+  ALLOW_OWN_REASON,
   ALLOW_REASON,
   captureCard,
   captureReason,
@@ -17,8 +19,10 @@ import {
   HIDDEN_MIN,
   INTERNAL_ERROR,
   LOCK_WAIT_MS,
+  READ_OPS,
   refusal,
   RESULT_WITHHELD,
+  VALUES_FAILED,
 } from './texts'
 import { codePoints } from './toml'
 
@@ -115,7 +119,32 @@ export async function onToolCall(d: CallDeps, e: CallEvent, next: (e: CallEvent)
   } catch (err) {
     d.st.io.debug(`named-values: OnToolCall ${e.tool}: ${errorText(err)}`)
     if (held) await release(d.st, ids.session, held.name, held.id, 0)
-    return started ? { deny: RESULT_WITHHELD } : { deny: refusal(d.ownTool, [INTERNAL_ERROR]) }
+    return callWithheld(started, d.ownTool)
+  }
+}
+
+// The answer of a call whose hook failed: before `next` the call is refused, after it the result is withheld
+// (an unmasked one could show a hidden value). One home for OnToolCall's own guard and the binding's `.catch`.
+export const callWithheld = (started: boolean, ownTool: string): CallResult =>
+  started ? { deny: RESULT_WITHHELD } : { deny: refusal(ownTool, [INTERNAL_ERROR]) }
+
+// [SP_NVAL_02_08] A `values` call the binding answers at `tool.call`, ahead of the permission check: `list` and
+// `read`, which change nothing. `write`, `delete` and `share` go through the host's check like any call, and
+// the binding's `tool.run` hook answers them once allowed (OnToolCheck turns the engine's `ask` into `allow`).
+export const answersAtCall = (e: CallEvent, ownTool: string): boolean => e.tool === ownTool && typeof e.op === 'string' && READ_OPS.has(e.op)
+
+// The answer of a `values` call whose `tool.run` hook failed: a port failure of the tool ([SP_NVAL_02_08]).
+export const valuesRunFailed = (e: CallEvent): CallResult => ({ deny: VALUES_FAILED(typeof e.op === 'string' ? e.op : 'values') })
+
+// [SP_NVAL_02_08] The tool `values` itself: the binding's `next` of a read at `tool.call` (answersAtCall) and its
+// `tool.run` answer of a change. A refusal or a port failure of the tool is the call's error. OnToolCall masks
+// the answer once more after it (I2).
+export function valuesNext(d: CallDeps): (e: CallEvent) => Promise<CallResult> {
+  return async e => {
+    const ids = d.ids(e.agentId)
+    const pairs = () => maskSet({ st: d.st, op: operation(d.st, ids), src: d.src, mm: d.mm })
+    const a = await runValues({ st: d.st, src: d.src, mm: d.mm, ids, pairs }, argsOf(e))
+    return a.ok ? { result: a.text } : { deny: a.text }
   }
 }
 
@@ -132,15 +161,18 @@ export interface CheckVerdict {
   reason?: string
 }
 
-// A call whose input the mod changed asks no one: the engine's `ask` becomes `allow`; `deny` and `allow`
-// stay. Where the host keeps its own verdict (a person's `ask` rule, plan mode, a tool that requires the
-// person) the host ignores this allow. A failure of the hook is the binding's `.catch`: `deny`.
+// A call whose input the mod changed, and a change of the mod's own tool (`write`, `delete`, `share` reach
+// the check; `list` and `read` are answered before it), ask no one: the engine's `ask` becomes `allow`; `deny`
+// and `allow` stay. Where the host keeps its own verdict (a person's `ask` rule, plan mode, a tool that requires
+// the person) the host ignores this allow. A failure of the hook is the binding's `.catch`: `deny`.
 export async function onToolCheck(
   rewritten: ReadonlySet<string>,
+  ownTool: string,
   e: CheckEvent,
   next: (e: CheckEvent) => Promise<CheckVerdict>,
 ): Promise<CheckVerdict> {
-  if (e.tool_use_id === undefined || !rewritten.has(e.tool_use_id)) return next(e)
+  const own = e.tool === ownTool
+  if (!own && (e.tool_use_id === undefined || !rewritten.has(e.tool_use_id))) return next(e)
   const v = await next(e)
-  return v.decision === 'ask' ? { decision: 'allow', reason: ALLOW_REASON } : v
+  return v.decision === 'ask' ? { decision: 'allow', reason: own ? ALLOW_OWN_REASON : ALLOW_REASON } : v
 }

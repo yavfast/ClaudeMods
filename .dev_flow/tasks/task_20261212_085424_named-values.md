@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261212_085424_named-values`
 > **Created:** 2026-12-12 08:54
-> **Last updated:** 2026-12-13 00:19
+> **Last updated:** 2026-12-13 01:13
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a66b7f48`
 > **Autonomy:** full — "Далі продовжуй в автономному режимі" (розробник, 2026-12-12 23:14, з фази 4 PL_NVAL; до цього — `checkpoints`)
@@ -18,7 +18,7 @@
 
 | Field | Value |
 |-------|-------|
-| Pipeline phase | implement — PL_NVAL фаза 6 (наступна) |
+| Pipeline phase | implement — PL_NVAL фаза 7 (наступна) |
 | Role style | `formal` |
 
 ## Subtasks
@@ -322,6 +322,36 @@ Activity:
 - 2026-12-13 00:08 Рецензія, раунд 19 (full, знімок `0a29a3b`): FAIL — F1 must: `read` (рядки, пошук, обрізання READ_MAX) і перегляд `list` (обрізання, лапки JSON) міняли форму видимого вмісту до Mask, тож прихований вміст у ньому виходив частинами, а пошук ставав оракулом підрядків (проби рецензента P2–P5); S1 — 12 перевірок без тесту; S2 — `failed` зупиняв повтор джерела назавжди до зміни файлу; S3 — `share` не відправляв старого прихованого вмісту `to` в `retired`; P1–P6 prefer. Рішення агента (Autonomy: full): виправити F1 (порт `pairs` у ToolDeps, MaskText на весь вміст до розбиття), S1 (тести), S2 (повтор після FAILED_RETRY_MS = 60 с, межа маскування названа в §01_10), S3, P2 (схема — NUL і FILE_MAX), P3 (§01_08), P4 (позначка ` (capture)` у переліку — походження з 3.4 концепту), P6 (шапка підзадачі); P1, P5 — у беклог TD_20261213_000823_named-values-round19.
 - 2026-12-13 00:08 Friction рецензента: context-editor обрізав два виводи Bash (7433 і 7126 символів; другий прочитано з архіву); два хибні «вбиті» мутанти через синтаксис самої мутації; бриф забороняв `session_view`, хоча субагент має власний план (урок для брифу — дозволити власний план, заборонити лише op `map`).
 - 2026-12-13 00:18 Рецензія, раунд 20 (confirm, знімок `8b675a3`): PASS with warnings — усі переноси раунду 19 підтверджено (20 мутаційних проб рецензента); нові N1 should (тест `retired` після `share` між просторами людини), N2–N4 prefer — у беклог без правок; поправка рецензента до P1: перегляд, замаскований під час запису, повернув би F1 — у беклозі тепер сирий початок вмісту з маскуванням під час `list`. Friction: сторінка `Read` диф-файлу обрізана хостом на 25k токенів (дочитано зі зсувом); бриф не ніс якорів мутантів раунду 19 — урок для брифів confirm-раундів.
+- 2026-12-13 00:19 Коміт `005af7a` [PL_NVAL][SP_NVAL] без зупинки (Autonomy: full): фаза 5 — інструмент `values`, беклог раундів 17–18 (N1), рецензія, раунди 19–20; 26 постійних тестів (Keep-Test: complex — 25, rule — 1). Далі — фаза 6.
+
+### claude-session-a66b7f48 — implement PL_NVAL phase 6 (done)
+
+> Author: `claude-session-a66b7f48` — Created: 2026-12-13 00:20 — Last updated: 2026-12-13 01:13 — Status: done
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules concurrency (CONC-01), structure (STRUCT-01, STRUCT-02, STRUCT-03, STRUCT-08), error-handling (ERR-01), docs (DOC-01), process (PROC-01) · skills claude-code/plugin-hooks (`stale`; `$.tool.register`, `ToolSpec`, `ToolCallResult`, `$.process.run`, `$.fs` звірено з типами 2.1.339; пункти 152–169), context-editing/named-values-evidence (`current`) · tools phase-start (`failing` — пункти вручну) · stage working
+
+- [x] Старт фази: ворота «план → код» (design sign-off — у блоці plan; фаза 6 з Verify; Intent — ціль та сама); Reach — `register.ts`, `calls.ts` (valuesNext), `agents.ts` (відповіді збою), `texts.ts`, тести, маркетплейс, карта, CLAUDE.md, `docs/_framework.md`, README, документи набору; точки відновлення — чистий коміт `005af7a`, нові файли створює задача, тека мода в домашній теці створена й прибрана задачею; Autonomy: full — коміт без зупинки.
+- [x] Поділ парасольки SP_NVAL (беклог плану, стан `split-planned`, 10 121 слово): §05 → `named_values.verify.sp.md`, парасолька — 7 137 слів; якорі ті самі, усі посилання ведуть на наявні якорі.
+- [x] Беклог TD_20261213_000823_named-values-round19: N1–N4 внесено (два тести, текст FAILED_RETRY_MS, деталь VALUES_ERROR); обидва нові тести вбивають свої мутанти; P1, P5 — за тригером.
+- [x] Код: `register.ts` — сім хуків (`session.start`, `tool.call`, `tool.check`, `agent.spawn`, `agent.report`, `session.receive`, `session.append` з дверима `prompt`), кожен із `.catch`; `$.tool.register` з `isDeferred: false`; порти `SpaceIO`, `LockIO`, `SourceIO`; `valuesNext` у `calls.ts`; відповіді збою агентських хуків — одне місце в `agents.ts`. 104 тести; `tsc` strict з `noUnusedLocals` — exit 0; `claude plugin validate` мода й маркетплейсу — passed.
+- [x] Димовий запуск на sonnet (stream-json, default без правил): pass за Verify фази 6; протокол — `.dev_flow/cache/live-test/named-values-smoke/`.
+- [x] Документи: tool §02_08 і hooks §02_04, §02_07, концепт 3.4, §01_08, план (рядок «Хуки хоста», фаза 6 → `[DONE]`, Result), README, CLAUDE.md, `docs/_framework.md`, карта (перевірка — ok, 41 об'єкт), маркетплейс, пункт 170 навички хоста.
+- [x] Рецензія, раунд 21 (full, знімок `d22da44`): PASS with warnings — F1–F5 should, F6 prefer; внесено всі (F3 — ширше: зміни `values` через перевірку дозволу); 106 тестів, 4 мутанти правок — усі вбито; друга серія димового запуску (default і план).
+- [x] Рецензія, раунд 22 (delta, mode full, знімок `8da5ea5`): PASS with warnings — F1–F6 підтверджено (10 мутантів убито); N1–N7 (документи) — TD_20261213_011319_named-values-round22 без правок.
+- [x] Коміт фази 6 без зупинки (Autonomy: full).
+
+**Next:** фаза 7 PL_NVAL — живий прогін на моді й перевірка цінності (усі рядки §05_03 у терміналі й stream-json, виміри економії, невідомих імен і накладних витрат на sonnet); на старті — беклог TD_20261213_011319_named-values-round22 (N1–N7) — docs/named_values.plan.md § Phase 7
+
+Activity:
+- 2026-12-13 00:41 Старт фази 6. Парасольку SP_NVAL поділено до правок фази (беклог плану: тригер «наступна змістовна правка парасольки» — правки фази 5 у неї вже були, поділ тоді пропущено; виправлено тепер).
+- 2026-12-13 00:41 Прогалина специфікації, рішення агента (Autonomy: full): де відповідати на виклик власного інструмента `values` — у `tool.call` мода до перевірки дозволу, як інструменти context-editor і `show` мода visual (інструмент пише лише простори мода, права й межі перевіряє сам); записано в tool §02_08, hooks §02_04, концепт 3.4, план. Розглянуто й відкинуто: `tool.run` після перевірки дозволу — діалог на кожен виклик `values` у режимі default.
+- 2026-12-13 00:41 Димовий запуск (sonnet, stream-json, default без правил): посилання, захоплення, маскування, `values op=list`, відмова невідомого імені — pass; захопленого токена немає ні в транскрипті, ні в потоці, ні в журналі; теки 700, файли 600. Новий факт хоста — пункт 170: виклику, на який мод відповів без `next()`, не бачать хуки `tool.call` плагінів нижче (visual). Тека мода в домашній теці (її до запуску не було) прибрана.
+- 2026-12-13 00:41 Валідатор назвав чотири агентські хуки без `.catch`: хук, що кинув, хост пропустив би, і звіт чи доставка пішли б незамаскованими — додано `.catch` з відповідями гілок збою (`reportWithheld`, `receiveWithheld`, `appendWithheld` в `agents.ts`), hooks §02_07.
+- 2026-12-13 01:01 Рецензія, раунд 21 (full, знімок `d22da44`): PASS with warnings — F1 (`.catch` звіту губив спожитий звіт), F2 (тест порту `pairs` у `valuesNext`: мутант M6 виживав, пошук знову ставав оракулом), F3 (DOC-01: відповідь `values` до перевірки дозволу оминала правило `ask` людини й режим плану і для `write`/`delete`/`share`), F4 (рішення в `register.ts`: `runOutcome`, `callWithheld`), F5 (межа маскування звітів робочого процесу в README), F6 prefer (перевірка дверей у `appendWithheld`, рядок назви в плані, лічба рядків, приклад «Запуск», «мертвий» порт запасних залежностей, `Updated`). Усе внесено.
+- 2026-12-13 01:01 Рішення агента замість рішення 00:41 (Autonomy: full; привід — F3): `list` і `read` мод віддає до перевірки дозволу, а `write`, `delete` і `share` проходять перевірку хоста (OnToolCheck: `ask` ядра → `allow`, ALLOW_OWN_REASON) і відповідає на них хук `tool.run` з матчером повної назви. Діалогу за замовчуванням так само немає, а правило `ask` людини, режим плану й `deny` діють і на зміни власного інструмента, як на виклики зі зміненим входом (DEC_02 концепту). Відкинуто: лишити все в `tool.call` й лише назвати межу — зміни файлів людини в режимі плану без людини.
+- 2026-12-13 01:01 Друга серія димового запуску: `smoke2` (default) — `values write` пройшов `tool.check` (`ask -> allow` мода) і `tool.run`, `read` повернув записане, відмов немає, токена в транскрипті немає; `smokeplan` (план) — `list` відповів, `write` модель сама не викликала (рядок режиму плану для `values write` — фаза 7). Тека мода в домашній теці знову прибрана.
+- 2026-12-13 01:13 Рецензія, раунд 22 (delta `d22da44` → `8da5ea5`, mode full): PASS with warnings — F1–F6 підтверджено, 10 мутантів убито; нові N1–N5 should, N6–N7 prefer (документи; DOC-01 повторилось — N1, N3) — у TD_20261213_011319_named-values-round22 без правок, за порядком розробника до перевірочних раундів; тригер — старт фази 7, яка й так правитиме ці документи (N3, N4 — її живі рядки). Friction рецензента: диф дельти більший за межу `Read`; неіндексований файл у `git diff <дерево>` — як видалений.
+
 ## Review Rounds
 
 | Round | Scope | Mode | Level | Baseline | Verdict | Carry-over (identity → severity, recurrence, prescribed fix[, bypassed list]) |
@@ -346,6 +376,8 @@ Activity:
 | 18 | delta 64d772d → b559fb5 ∪ F1–F5, F7 | confirm | standard | b559fb5d6e239d9c30c132d6d747ccba32ba9e33 | PASS with warnings | F1, F2, F3, F4, F5, F7 → підтверджено (мутаційні проби); N1 should (безпекова, гіпотетична до фази 6), N2, N3 should, N4, N5 prefer → TD_20261212_231655_named-values-round17 |
 | 19 | full — фаза 5: `tool.ts`, правка черги маскування, документи | full | standard | 0a29a3bc1aac06794836c66da83e634b1b4d958a | FAIL — 1 must (blocking); 3 should і 6 prefer (advisory за обмеженням раунду 3) | F1 contract/I2 (`tool.ts` read і list, `resolve.ts` перегляд — Mask після власного розбиття, пошуку, обрізання й лапок) → must, 1, MaskText на вміст до `lines`/`search`/обрізання READ_MAX і до перегляду (порт `pairs` у ToolDeps), рядки §02_08 і I2 §05_02, проби P2–P5 як тести |
 | 20 | delta 0a29a3b → 8b675a3 ∪ F1 | confirm | standard | 8b675a3b9393cfb1b75918805b0c0ed969cdfd40 | PASS with warnings | F1 → підтверджено (мутаційні проби); N1 should, N2–N4 prefer — TD_20261213_000823_named-values-round19 |
+| 21 | full — фаза 6: `register.ts`, `valuesNext`, відповіді збою агентських хуків, поділ парасольки (§05 → verify), README, CLAUDE.md, `_framework`, карта, маркетплейс, пункт 170 | full | standard | d22da44b15811c5ed68522338361339fa915e03e | PASS with warnings — 5 should, 6 prefer (advisory за обмеженням раунду 3) | F1 spec/§02_07 → should, 1, `reportWithheld(await next(e))` в обох гілках `.catch`; F2 test → should, 1, твердження `read search` підрядка прихованого → NO_MATCH у тесті `valuesNext`; F3 DOC-01 → should, 1, межі `ask` людини й режиму плану для власного інструмента в 3.8, §02_08, README (внесено ширше: зміни `values` через перевірку дозволу); F4 STRUCT-02 → should, 1, `runOutcome`, `callWithheld` у чисті модулі; F5 → should, 1, межа звітів робочого процесу в README; F6 → prefer, 1, шість дрібних |
+| 22 | delta d22da44 → 8da5ea5 ∪ F1–F6 | full | standard | 8da5ea59e3860c602ac07e8c2f94635c2a7b3a90 | PASS with warnings | F1–F6 → підтверджено (мутаційні проби M1–M10); N1–N5 should, N6–N7 prefer — TD_20261213_011319_named-values-round22 |
 
 ## Coordination Notes
 

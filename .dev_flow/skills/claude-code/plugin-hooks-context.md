@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksContext
 domain: claude-code
 topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, auto-mode, tool-result-clearing, session.append, safe-point, tool.call, tool.check, input-rewrite, result-masking, permissions, agent.spawn, ask-rule, sec-default, isDeferred, tool.describe, ToolSearch, plan-mode]
 source: implementation
-updated: 2026-12-12
+updated: 2026-12-13
 kind: procedural
 promotion: candidate
 freshness:
@@ -91,6 +91,9 @@ freshness:
 
 <a id="p166"></a>
 166. **`agent.spawn` несе поля запуску, але не визначення агента** (CLI 2.1.346, проба PL_NVAL фази 1, крок B: плагін `nv-probe` рівня user через `--plugin-dir`, sonnet, 2026-12-12; `.dev_flow/cache/live-test/named-values-probe/stepB/`; stream-json, p5, p6). На події: `tool_use_id`, `description`, `subagentType` (наприклад `general-purpose`), `provider` (`{ plugin, tier }`), `parentModel`, `permissionMode`, `background`, `fork`, `name`. Інструментів і тексту визначення субагента немає: плагін, якому вони потрібні, читає файл визначення за `subagentType`.
+
+<a id="p170"></a>
+170. **Хук `tool.call`, що відповідає без `next()`, — останній, хто бачить виклик** (CLI 2.1.346, димовий запуск PL_NVAL фази 6: мод `named-values` рівня user через `--plugin-dir`, stream-json, sonnet, 2026-12-13; `.dev_flow/cache/live-test/named-values-smoke/`). На виклик свого інструмента (`$.tool.register`) мод відповів у хуку `tool.call` без матчера, не кличучи `next`; журнал налагодження: `named-values (user) answered tool.call without next() in 19.2ms; nothing beneath it ran for this dispatch`. Хуки `tool.call` плагінів нижче в ланцюгу (тут `visual`, рівень user) цього виклику не бачать — ні виміру, ні нотатки дії; `tool.check` теж не йде, діалогу немає. Плагін вищого рівня (context-editor, prepend) бачить і виклик, і відповідь. Відповідь `{ deny }` після `next` (картка захоплення) дає `[WARN] <plugin>: tool.call hook refused after its next() was answered: what ran beneath it is not undone` — очікуваний рядок, не збій. Наслідок для інструмента плагіна: відповідь у `tool.call` оминає й правило `ask` людини на інструмент, і режим плану; операції, що змінюють дані, подавати в `tool.run` (після перевірки дозволу, як `export` мода visual), а в `tool.call` — лише читання (рецензія фази 6 PL_NVAL, раунд 21, F3).
 
 ## Structural events
 

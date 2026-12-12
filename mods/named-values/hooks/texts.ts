@@ -52,6 +52,10 @@ export const LOCK_STALE_MS = 10_000
 export const SESSION_KEEP_DAYS = 30
 export const KEY_MAX = 120
 export const TOOL_NAME = 'values'
+// [PL_NVAL_P6] the full host name `$.tool.register` gives `values` (form mcp__<plugin>__<name>, STRUCT-08): the
+// binding's default until the registration of the session answers, and what the smoke run checks
+export const OWN_TOOL = `mcp__named-values__${TOOL_NAME}`
+export const MAIN_AGENT = 'main' // [SP_NVAL_01_10] the agent of a call of the main conversation
 export const NOTE_MAX = 500 // [SP_NVAL_01_02] one line of a note
 
 // ---- [SP_NVAL_01_10] error codes ([SP_NVAL_02_01]–[SP_NVAL_02_08])
@@ -134,6 +138,8 @@ export const captureSkipped = (name: string, reason: SkipReason): string =>
   `named-values: nothing was captured into ${MARK}${name}: ${reason}.`
 
 export const ALLOW_REASON = "named-values rewrote this call's input (references, escapes or a capture mark)"
+// [SP_NVAL_02_06] the reason of the allow a change of the mod's own tool gets (write, delete, share)
+export const ALLOW_OWN_REASON = "named-values: its own tool values changes only the mod's value spaces"
 export const RESULT_WITHHELD = 'named-values: the call ran, but its result is withheld: masking failed'
 export const REPORT_WITHHELD = "named-values: the subagent's report is withheld: masking failed"
 export const DELIVERY_WITHHELD = "named-values: a delivery's text is withheld: masking failed"
@@ -145,6 +151,8 @@ export const listTail = (more: number): string => `+${more} more: narrow the lis
 // ---- [SP_NVAL_02_08] the tool `values`: its ops, its answers and its input schema
 
 export const OPS = ['list', 'read', 'write', 'delete', 'share'] as const
+// [SP_NVAL_02_08] the ops the binding answers at `tool.call`, ahead of the permission check: they change nothing
+export const READ_OPS: ReadonlySet<string> = new Set(['list', 'read'])
 export type Op = (typeof OPS)[number]
 export const SHARE_SPACES = ['PROJECT', 'GLOBAL'] as const
 

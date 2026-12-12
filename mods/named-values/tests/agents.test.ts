@@ -2,7 +2,19 @@
 // OnAppend rows of [SP_NVAL_05_01], the row «Рядок промпту від субагента» of [SP_NVAL_05_04] and SPAWN_LINE.
 
 import { expect, test } from 'claude-code/testing'
-import { type AppendEvent, onAgentReport, onAgentSpawn, onAppend, onReceive, type ReceiveEvent, type SpawnEvent } from '../hooks/agents'
+import {
+  type AgentDeps,
+  type AppendEvent,
+  appendWithheld,
+  onAgentReport,
+  onAgentSpawn,
+  onAppend,
+  onReceive,
+  type ReceiveEvent,
+  receiveWithheld,
+  reportWithheld,
+  type SpawnEvent,
+} from '../hooks/agents'
 import { DELIVERY_WITHHELD, REPORT_WITHHELD, SPAWN_NAMES_MAX, spawnLine } from '../hooks/texts'
 import { failing, OWN, SECRET, withIo, World } from './hook-fixtures'
 
@@ -92,4 +104,40 @@ test('[SP_NVAL_05_01] OnAppend: повідомлення субагента го
   expect(a.seen[3]).toBe(plain)
   await onAppend({ ...w.agents(), st: withIo(w.st, { list: failing('list') }) }, peer, a.next)
   expect(a.seen[4]).toEqual({ ...peer, message: { ...peer.message, content: [{ type: 'text', text: DELIVERY_WITHHELD }] } })
+})
+
+test("[SP_NVAL_02_07] Deps whose ids throw (the binding could not read the session, the root or the home folder): the prompt as it came, the report and a peer's row withheld, the person's rows untouched", async () => {
+  const w = new World()
+  const d: AgentDeps = {
+    ...w.agents(),
+    ids: () => {
+      throw new Error('no session')
+    },
+  }
+  const s = capture<SpawnEvent>()
+  const spawn: SpawnEvent = { prompt: 'do it' }
+  await onAgentSpawn(d, spawn, s.next)
+  expect(s.seen[0]).toBe(spawn)
+  expect(await onAgentReport(d, { agentId: 'a1', text: 'raw' }, async () => ({ text: 'report' }))).toEqual({ text: REPORT_WITHHELD })
+  const r = capture<ReceiveEvent>()
+  const delivery: ReceiveEvent = { origin: { kind: 'peer' }, text: 'output' }
+  await onReceive(d, delivery, r.next)
+  const bridge: ReceiveEvent = { origin: { kind: 'bridge' }, text: 'mine' }
+  await onReceive(d, bridge, r.next)
+  expect([r.seen[0], r.seen[1]]).toEqual([{ ...delivery, text: DELIVERY_WITHHELD }, bridge])
+  const a = capture<AppendEvent>()
+  const row = (kind: string): AppendEvent => ({ door: 'prompt', origin: { kind }, message: { content: [{ type: 'text', text: 'msg' }] } })
+  const peer = row('peer')
+  const person = row('composer')
+  await onAppend(d, peer, a.next)
+  await onAppend(d, person, a.next)
+  expect(a.seen[0]).toEqual({ ...peer, message: { content: [{ type: 'text', text: DELIVERY_WITHHELD }] } })
+  expect(a.seen[1]).toBe(person)
+  // the same answers the binding's `.catch` gives when a hook throws
+  const consumed = { consumed: 'taken' }
+  expect([reportWithheld({ text: 'r' }), reportWithheld(consumed)]).toEqual([{ text: REPORT_WITHHELD }, consumed])
+  expect([receiveWithheld(bridge), receiveWithheld(delivery)]).toEqual([bridge, { ...delivery, text: DELIVERY_WITHHELD }])
+  expect([appendWithheld(person) === person, appendWithheld(peer)]).toEqual([true, { ...peer, message: { content: [{ type: 'text', text: DELIVERY_WITHHELD }] } }])
+  const result: AppendEvent = { ...peer, door: 'tool-result' }
+  expect(appendWithheld(result)).toBe(result) // only the door `prompt` (F6, round 21)
 })

@@ -209,7 +209,7 @@ test('[SP_NVAL_01_10] `sources` loses the entry of a value the person turned int
   expect(w.st.mem.sources.size).toBe(0)
 })
 
-test('[SP_NVAL_02_05] No source runs in the queue of builds: a build behind one that stands in a source ends first; a failed source runs again only once the file changes (N1, round 18)', async () => {
+test('[SP_NVAL_02_05] No source runs in the queue of builds: a build behind one that stands in a source ends first; a failed source runs again only once the file changes or FAILED_RETRY_MS has passed (N1, round 18)', async () => {
   const w = new World()
   w.person('GLOBAL', "[tok]\ncommand = ['pass', 'show']\nhidden = true\n")
   w.st.mem.used.add('※GLOBAL::tok')

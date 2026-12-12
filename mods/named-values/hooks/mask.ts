@@ -117,7 +117,8 @@ const longEnough = (c: string): boolean => c.length >= 2 * HIDDEN_MIN || (c.leng
 // each compares with the last finished build, so overlapping calls lose no content (F1, round 17). A wait in
 // that queue counts against the hook's own budget, so the one step that may run a source — the person values
 // of `used` — runs before the build joins it, in the call's own `$` wait, which the budget does not count;
-// a source that failed is not run again by a build until the person's file changes (N1, round 18).
+// a source that failed is not run again by a build until the person's file changes or FAILED_RETRY_MS
+// has passed (N1, round 18; S2, round 19).
 export async function maskSet(d: MaskDeps): Promise<Pair[]> {
   const people = await personPairs(d)
   const run = d.mm.chain.then(

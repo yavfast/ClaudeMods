@@ -1,9 +1,9 @@
-# Архітектурна карта: context-editor і visual
+# Архітектурна карта: context-editor, visual і named-values
 
 > **Status:** active
-> **Updated:** 2026-12-11 (фаза 22 PL_SESS: навичка `visual:session-plan` — `PLAN_SKILL` у `session/constants`; вікно запуску `launchWindow` і переприв'язка `relocateLaunched` у `session/measure`, виклик — у `change()` `session/tool`; `session/remind` — нагадування за часом лише без плану ведучого чи за завершеного плану (`openKeeperPlan`), події ведучого лишаються з незавершеним планом); 2026-12-10 (фаза 21 PL_SESS: `session/stateview`, відкриття плану субагента в `session/agentplanstate`, події й час роботи в `session/remind`); 2026-12-09 (фаза 19 PL_SESS: план субагента як стан — `session/agentplanstate`; `register.tsx` читає `session/labels`); 2026-12-09 (фаза 18 PL_SESS: карта вкладки «Карта проєкту» — `drawMapTab` у `session/snapshot`); 2026-12-07 (фаза 19 PL_VIS: ширина місця — `places/width`, рідна таблиця — `draw/native`, WidthMemory); 2026-12-02 (фаза 18 PL_VIS: тема проєкту — `draw/palette`, `projectfile`, `projecttheme`, ThemeMemory); 2026-12-01 (фаза 14 PL_VIS: навичка мода visual); 2026-11-29 (фаза 12 PL_VIS: розділ «Мод visual»); 2026-10-17 (аудит коду 20261017_101904: граф 27 модулів, цикл L6 з `capabilities`, кандидати абстракцій PL_AUD2_CTX)
+> **Updated:** 2026-12-13 (фаза 6 PL_NVAL: розділ [Мод named-values](#мод-named-values) — порти, шари, стан)
 >
-> Жива карта шарів модів `mods/context-editor` і `mods/visual` (розділ [Мод visual](#мод-visual)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її лише `onboard` і `audit code`, не фічі.
+> Жива карта шарів модів `mods/context-editor`, `mods/visual` (розділ [Мод visual](#мод-visual)) і `mods/named-values` (розділ [Мод named-values](#мод-named-values)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її лише `onboard` і `audit code`, не фічі.
 
 ## Джерела
 
@@ -99,3 +99,20 @@
 
 **Де живе стан.** Диск, на сесію: `$HOME/.claude/visual/<session_id>/` — `sess/view.json`, `sess/measure.json`, `sess/requests.json` (стан частини `session/`, лише коли її ввімкнено), `gallery.json` (порядок і вибір), `vis/<tool_use_id>.json` (запис `show`: опис, стадія, стан форми й виду), `page.json` (порт, токен, `wanted`; з PL_SESS фази 16 — `stopped`, зупинка людиною, і `announced`, адреса, показана в чаті), `page/state.json` (знімок сторінки), `conv/` (кеш перетворювачів), `tmp/`. Пам'ять модуля: картки й намальовані малюнки з ключем теми, якою їх намальовано (і малюнки на ширині місця за ключем `(тема, представлення, W)`, до WIDTH_MEMORY на картку, [SP_VIS_01_15](./visual.places.sp.md#SP_VIS_01_15)), WidthMemory — ширина над полем вводу, намальована ширина, таймер перемальовування, ширина потоку (одна на екземпляр модуля, спільна для сесій), потоки `show`, запити, що чекають, рядки останньої дії (на диск не пишуться, [SP_VIS_02_12](./visual.places.sp.md#SP_VIS_02_12)), процес сервера сторінки, з увімкненою частиною `session/` — стан сесії хоста `host`, мітки кнопок смужки `stripMarks`, перша поверхня `surface` і тека власного старту `autoStarted` (PL_SESS фаза 16, [SP_SESS_01_08](./session_view.core.sp.md#SP_SESS_01_08)), ThemeMemory — тема кожного кореня зі `stamp` і `reported` кожної сесії (одна на екземпляр модуля, її тримає `PlacesMemory`, [SP_VIS_01_14](./visual.draw.sp.md#SP_VIS_01_14)). Проєкт: `.session-view/theme.json` (тема; мод лише читає) і `.session-view/recipes.md` (рецепти малюнків; пише й читає агент).
 
+## Мод named-values
+
+Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The named-values mod»), концепт [named_values.concept.md](./named_values.concept.md), специфікація [named_values.sp.md](./named_values.sp.md) з дочірніми `named_values.refs.sp.md`, `named_values.storage.sp.md`, `named_values.hooks.sp.md`, `named_values.tool.sp.md`, `named_values.verify.sp.md`, план [named_values.plan.md](./named_values.plan.md), пастки хоста — пункти 152–170 тематичних файлів [plugin-hooks.md](../.dev_flow/skills/claude-code/plugin-hooks.md).
+
+**Порти.** `SpaceIO` (`hooks/space.ts`: читання, запис, перейменування, стан і перелік файлів, видалення, теки, годинник, журнал налагодження), `LockIO` (`hooks/lock.ts`: тека замка), `SourceIO` (`hooks/resolve.ts`: `printenv` і команда без оболонки). Залежності подій — `CallDeps` (`calls.ts`), `AgentDeps` (`agents.ts`), `ToolDeps` (`tool.ts`), `MaskDeps` (`mask.ts`), `ResolveDeps` (`resolve.ts`). `register.ts` прив'язує порти до `$.fs`, `$.process.run`, `$.clock`, `$.env` і `$.session` і нічого не вирішує.
+
+**Шари (граф імпорту значень, фаза 6 PL_NVAL: 12 модулів  3 697 рядки).** Нижчий шар не імпортує значень вищого; імпорти типів не враховано.
+
+| Шар | Модулі | Імпортують |
+|-----|--------|-----------|
+| Основа | `texts` (тексти, константи, коди помилок, схема `values`) | — |
+| Граматика | `refs` (ParseItems, Expand з межею роботи, ShellQuote, RefText) | основа |
+| Сховище | `toml` (підмножина TOML: розбір і хірургічний запис), `lock` (тека замка), `space` (файли просторів, `space.json`, резервування, `used`, пам'ять процесу), `resolve` (Resolve, Lookup, джерела, `RUNTIME`, ListValues), `sweep` | основа, `refs`; усередині: `toml`, `lock` → `space` → `resolve`, `sweep` |
+| Хуки й інструмент | `mask` (MaskSet, `retired`, Mask, MaskText), `tool` (`values`), `calls` (OnToolCall, OnToolCheck, valuesNext, answersAtCall — які виклики `values` відповідаються до перевірки дозволу), `agents` (OnAgentSpawn, OnAgentReport, OnReceive, OnAppend) | сховище, `refs`, основа; усередині: `mask` → `tool` → `calls`; `mask` → `agents` |
+| Зв'язування | `register` | `agents`, `calls`, `mask`, `space`, `sweep`, основа |
+
+**Де живе стан.** Диск, `$HOME/.claude/named-values/` (700, файли 600): `global.toml` і `projects/<ключ кореня>.toml` — файли людини (підмножина TOML; мод пише в них хірургічно, під замком `<файл>.lock`); `sessions/<session_id>/space.json` (записи значень сесії, резервування захоплень, `used`) і `values/<name>` (вміст); `.sweep` (час прибирання). Пам'ять модуля (`register.ts`): `Memory` (час завантаження, кеш знімків, `sources`, `used` із відкладеними змінами, покинуті резервування), `MaskMemory` (`retired`, попередня побудова, кеш файлів вмісту, черга побудов, `failed`), множина переписаних викликів; перезавантаження модуля скидає її ([§01_10 SP_NVAL](./named_values.sp.md#SP_NVAL_01_10)).

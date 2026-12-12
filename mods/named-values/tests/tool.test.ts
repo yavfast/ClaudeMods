@@ -404,3 +404,24 @@ test('[SP_NVAL_02_08] share поверх наявного прихованого
   expect(await run(w, { op: 'share', name: 'tok', to: 'PROJECT' })).toEqual(ok(shared(false, '※SESSION::tok', '※PROJECT::tok')))
   expect(w.mm.retired.get('old-project-secret')?.ref).toBe('※PROJECT::tok')
 })
+
+test("[SP_NVAL_02_08] share між просторами людини поверх прихованого значення в `to`: старий вміст — у `retired` одразу, і для джерела `command` (N1, раунд 20)", async () => {
+  const w = new World()
+  w.person('PROJECT', `[tok]\nvalue = 'new-project-secret'\nhidden = true\nowner = '${ME}'\n\n[tok2]\ncommand = ['pass', 'tok2']\nhidden = true\nowner = '${ME}'\n`)
+  w.person('GLOBAL', `[tok]\nvalue = 'old-global-secret'\nhidden = true\nowner = '${ME}'\n\n[tok2]\nvalue = 'old-global-two'\nhidden = true\nowner = '${ME}'\n`)
+  expect(await run(w, { op: 'share', name: 'tok', space: 'PROJECT', to: 'GLOBAL' })).toEqual(ok(shared(false, '※PROJECT::tok', '※GLOBAL::tok')))
+  expect(w.mm.retired.get('old-global-secret')?.ref).toBe('※GLOBAL::tok')
+  // a source: the new content is unknown until it runs, the old one goes into `retired` all the same
+  expect(await run(w, { op: 'share', name: 'tok2', space: 'PROJECT', to: 'GLOBAL' })).toEqual(ok(shared(false, '※PROJECT::tok2', '※GLOBAL::tok2')))
+  expect([w.mm.retired.get('old-global-two')?.ref, w.src.runs]).toEqual(['※GLOBAL::tok2', []])
+  expect(entry(w, 'GLOBAL', 'tok2')).toMatchObject({ def: { command: ['pass', 'tok2'] }, hidden: true })
+})
+
+test('[SP_NVAL_05_02] I2: перегляд вбудованого значення маскується до обрізання PREVIEW_MAX (N2, раунд 20)', async () => {
+  const w = new World()
+  const root = `/home/me/${'p'.repeat(40)}/secret-part-xyz/app` // the hidden content crosses the cut at 60
+  w.ids = (agentId?: string) => ({ session: SID, root, agent: agentId ?? 'main', now: w.fs.clock })
+  w.sessionValue('s', 'secret-part-xyz', { hidden: true })
+  const row = (await run(w, { op: 'list' })).text.split('\n').find(l => l.startsWith('※RUNTIME::project_root '))!
+  expect([row.includes('secret'), row.includes(`${'p'.repeat(40)}/※SESSION::`)]).toEqual([false, true])
+})
