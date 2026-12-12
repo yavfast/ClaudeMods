@@ -7,7 +7,7 @@
 > **Concept:** [C_NVAL](./named_values.concept.md)
 > **Depends on:** —
 > **Used by:** —
-> **Plan:** PL_NVAL (ще не створено)
+> **Plan:** [PL_NVAL](./named_values.plan.md)
 
 > Структури й контракти окремого мода `mods/named-values`: граматика посилань із маркером `※`, простори `SESSION`, `PROJECT`, `GLOBAL` і вбудований `RUNTIME`, файли просторів (підмножина TOML для людини, JSON і файли вмісту для сесії), підстановка в хуку виклику, рішення про дозвіл, маскування, захоплення, інструмент `values`, рядок субагента. Читати перед планом PL_NVAL і перед кодом мода. Частини: структури, контракти, перевірки, життєві цикли, критерії перевірки, відкат, рішення SP_NVAL_DEC_01–DEC_09.
 
@@ -106,6 +106,7 @@ updated = '2026-12-12T13:40:00+02:00'
 | Коментарі | `#` до кінця рядка — на окремому рядку або після значення |
 | Рядки | LF чи CRLF; файл без кінцевого переносу дозволено |
 | Розмір | ≤ FILE_MAX байтів; більший файл — нечитаний |
+| Довжина значення | рядок `value` ≤ VALUE_MAX символів без NUL; довший — помилка розбору з рядком ключа ([§03_01](#SP_NVAL_03_01)) |
 | Кількість | ≤ VALUES_MAX таблиць; більше — помилка розбору з рядком першої зайвої таблиці |
 
 Файл, що не розбирається, — **нечитаний простір**: посилання на його значення відмовляються з назвою файлу й номером рядка, а запис у нього мод не робить ([§03_01](#SP_NVAL_03_01)). Відсутній файл — порожній простір.
@@ -192,13 +193,13 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 
 ### 01_08. Тексти  {#SP_NVAL_01_08}
 
-Тексти, які бачать модель і хост, — англійською, як тексти інших модів проєкту ([SP_NVAL_DEC_07](#SP_NVAL_DEC_07)). `<…>` — підстановка.
+Тексти, які бачать модель і хост, — англійською, як тексти інших модів проєкту ([SP_NVAL_DEC_07](#SP_NVAL_DEC_07)). `<…>` — підстановка; `<tool>` — повна назва інструмента `values`, як її дає хост, бо REFUSAL, CAPTURE_CARD і SPAWN_LINE агент читає там, де виклику цього інструмента перед ними немає (правило проєкту STRUCT-08).
 
 | Текст | Зміст |
 |-------|-------|
-| TOOL_DESCRIPTION | Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are never shown: results and errors show ※SPACE::name in their place. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the process runs, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL). Agents may make a value hidden or read-only, never the reverse. An unknown name refuses the call before it runs. |
-| REFUSAL | `named-values: refused before running: <reasons>. List names with values op=list; write ※※ for a literal ※.` — `<reasons>` через `; `, кожна причина називає RefText чи ім'я й код ([§02_04](#SP_NVAL_02_04)), без вмісту |
-| CAPTURE_CARD | `named-values: captured the result into ※SESSION::<name> (<hidden\|visible>, <size> chars, <lines> lines[, truncated to <VALUE_MAX> chars]). Use ※<name> in later calls[; read it with values op=read].` Хост ставить перед ним «<tool> ran, and a plugin withheld its result:» ([SP_NVAL_DEC_02](#SP_NVAL_DEC_02)) |
+| TOOL_DESCRIPTION | Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are never shown: results and errors show ※SPACE::name in their place. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL). Agents may make a value hidden or read-only, never the reverse. An unknown name refuses the call before it runs. |
+| REFUSAL | `named-values: refused before running: <reasons>. List names with <tool> op=list; write ※※ for a literal ※.` — `<reasons>` через `; `, кожна причина називає RefText чи ім'я й код ([§02_04](#SP_NVAL_02_04)), без вмісту |
+| CAPTURE_CARD | `named-values: captured the result into ※SESSION::<name> (<hidden\|visible>, <size> chars, <lines> lines[, truncated to <VALUE_MAX> chars]). Use ※<name> in later calls[; read it with <tool> op=read].` Хост ставить перед ним «<called tool> ran, and a plugin withheld its result:», де `<called tool>` — назва інструмента, чий результат утримано ([SP_NVAL_DEC_02](#SP_NVAL_DEC_02)) |
 | CAPTURE_SKIPPED | `named-values: nothing was captured into ※<name>: <reason>.` — завжди в `{ deny }`: після відмови чи помилки виклику — за його замаскованим текстом, для надто короткого прихованого результату й для втраченого резервування (`reservation lost`, [§02_10](#SP_NVAL_02_10)) — сам ([§02_04](#SP_NVAL_02_04)) |
 | ALLOW_REASON | `named-values rewrote this call's input (references, escapes or a capture mark)` — для кожного виклику, вхід якого мод змінив (DEC_02 концепту) |
 | RESULT_WITHHELD | `named-values: the call ran, but its result is withheld: masking failed` — збій маскування після виконання ([§02_04](#SP_NVAL_02_04)) |
@@ -262,7 +263,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | ref | string \| null | RefText знайденого значення, коли помилка стосується його (цикл, глибина, джерело, файл) |
 | reason | string \| null | причина джерела чи файлу (назва файлу й рядок), без вмісту й без виводу команди |
 
-**ResolveContext** — те, що бачить одна операція (виклик інструмента чи операція `values`): поля операції (`session`, `root`, `agent`, `snapshots`) і посилання на пам'ять процесу (`sources`, `used`, `retired`), спільну для всіх операцій процесу:
+**ResolveContext** — те, що бачить одна операція (виклик інструмента чи операція `values`): поля операції (`session`, `root`, `agent`, `snapshots`) і посилання на пам'ять процесу (`sources`, `used`, `retired`), спільну для всіх операцій процесу. Пам'ять процесу — пам'ять модуля мода в процесі хоста: її скидає і кінець процесу, і перезавантаження модуля. Після скидання `sources` читаються наново, а `used` відновлюється з `space.json.used`; `retired` не відновлюється — старий вміст видалених і замінених прихованих значень після цього не маскується (сховища, що переживає перезавантаження й не відкрите іншим плагінам, хост не дає):
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -272,7 +273,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | snapshots | map SPACES → `{entries: map name → NamedValue}` \| `{unreadable: {file, line, reason}}` | знімки файлів просторів, узяті один раз на операцію ([§02_02](#SP_NVAL_02_02)) |
 | sources | map (space, name) → (source, string) | вміст джерел у пам'яті процесу, один запис на значення; `source` — `env:<NAME>` чи argv команди: змінене людиною джерело читається наново й замінює запис, а старий прихований вміст іде в `retired`; запис значення, якого читаний знімок уже не має, вилучається при наступній побудові множини маскування; записів не більше, ніж значень у двох файлах людини (≤ 2 × VALUES_MAX) |
 | used | set of RefText | приховані значення людини, розв'язані в цьому процесі (для Mask) |
-| retired | list of (content, RefText), від найстарішого | останній вміст прихованих значень будь-якого простору, які процес бачив і які потім видалено чи замінено ([§04_01](#SP_NVAL_04_01)); тримається до кінця процесу (для Mask); однаковий вміст — один запис із найновішим RefText, який стає найновішим і за порядком витіснення; понад RETIRED_MAX записів чи RETIRED_CHARS_MAX символів найстаріші записи виходять, і їхній вміст більше не маскується ([SP_NVAL_DEC_09](#SP_NVAL_DEC_09)) |
+| retired | list of (content, RefText), від найстарішого | останній вміст прихованих значень будь-якого простору, які процес бачив і які потім видалено чи замінено ([§04_01](#SP_NVAL_04_01)); тримається, поки модуль мода завантажено, — до кінця процесу чи перезавантаження модуля (для Mask); однаковий вміст — один запис із найновішим RefText, який стає найновішим і за порядком витіснення; понад RETIRED_MAX записів чи RETIRED_CHARS_MAX символів найстаріші записи виходять, і їхній вміст більше не маскується ([SP_NVAL_DEC_09](#SP_NVAL_DEC_09)); запис, чиє значення (той самий RefText) новий знімок має видимим із тим самим вмістом, вилучається при наступній побудові множини маскування, бо видимі значення мод не маскує |
 
 ## 02. Contracts  {#SP_NVAL_02}
 
@@ -336,7 +337,7 @@ merge adjacent literals
 |------|-----------|----------|
 | NV_UNKNOWN_NAME | імені немає в жодному розглянутому просторі | перелік `values op=list`; запасний вміст `«…»` |
 | NV_SPACE_UNREADABLE | файл простору не розбирається | назва файлу й рядок — людині виправити файл |
-| NV_SOURCE_FAILED | змінної немає, команда впала, вийшла за SOURCE_TIMEOUT_MS чи дала порожній вивід | назва значення й причина, без виводу команди |
+| NV_SOURCE_FAILED | змінної немає, команда впала, вийшла за SOURCE_TIMEOUT_MS, дала порожній вивід чи вивід понад VALUE_MAX символів | назва значення й причина, без виводу команди |
 | NV_HIDDEN_SHORT | приховане значення людини коротше HIDDEN_MIN | людині подовжити чи зняти `hidden` |
 
 **Processing logic:**
@@ -355,7 +356,7 @@ FOR s IN order:
 ERROR NV_UNKNOWN_NAME
 ```
 
-`readSource`: `env` — значення змінної середовища хост-процесу, прочитане дочірнім процесом (`printenv <NAME>`), бо API хоста читає лише імена, відомі під час збирання модуля; `command` — argv без оболонки, з таймаутом SOURCE_TIMEOUT_MS; вміст — stdout без одного кінцевого переносу. Знімок файлу простору береться один раз на операцію (виклик інструмента чи операцію `values`) за станом файлу (час зміни й розмір).
+`readSource`: `env` — значення змінної середовища хост-процесу, прочитане дочірнім процесом (`printenv <NAME>`), бо API хоста читає лише імена, відомі під час збирання модуля; `command` — argv без оболонки, з таймаутом SOURCE_TIMEOUT_MS; вміст — stdout без одного кінцевого переносу. Вміст понад VALUE_MAX символів (змінна чи вивід команди) — `NV_SOURCE_FAILED` з причиною `output over VALUE_MAX`, без обрізання: обрізаний секрет — уже інший секрет; тож запис `sources` і `retired` не довший за VALUE_MAX. Знімок файлу простору береться один раз на операцію (виклик інструмента чи операцію `values`) за станом файлу (час зміни й розмір).
 
 ### 02_03. Expand  {#SP_NVAL_02_03}
 
@@ -458,7 +459,7 @@ RETURN Mask(r)                                                   # кожен в
 **Множина маскування** сесії — пари (вміст, RefText) для:
 - прихованих значень простору сесії (вміст із `values/<name>`);
 - прихованих значень людини, які розв'язала сесія: у пам'яті процесу та в `space.json.used` (після перезапуску процесу мод розв'язує їх наново при першому маскуванні); посилання мод при цьому вилучає з `used`, лише коли читаний знімок його простору не має цього імені чи має його з `hidden = false`; нечитаний простір і збій джерела посилання лишають;
-- останнього вмісту кожного прихованого значення будь-якого простору, який процес бачив і який потім видалено чи замінено: у пам'яті процесу (`retired`) до його кінця ([§04_01](#SP_NVAL_04_01)), у межах RETIRED_MAX і RETIRED_CHARS_MAX, понад які найстаріші записи виходять ([SP_NVAL_DEC_09](#SP_NVAL_DEC_09)); пара йде в `retired`, коли нова побудова множини не має пари попередньої чи має її з іншим вмістом (видалення, заміна, правка файлу людиною, новий вивід джерела); пара, чиє значення новий знімок має видимим із тим самим вмістом (людина зняла `hidden`), у `retired` не йде, бо видимі значення мод не маскує (3.2 концепту);
+- останнього вмісту кожного прихованого значення будь-якого простору, який процес бачив і який потім видалено чи замінено: у пам'яті процесу (`retired`), поки модуль мода завантажено ([§04_01](#SP_NVAL_04_01), [§01_10](#SP_NVAL_01_10)), у межах RETIRED_MAX і RETIRED_CHARS_MAX, понад які найстаріші записи виходять ([SP_NVAL_DEC_09](#SP_NVAL_DEC_09)); пара йде в `retired`, коли нова побудова множини не має пари попередньої чи має її з іншим вмістом (видалення, заміна, правка файлу людиною, новий вивід джерела); пара, чиє значення новий знімок має видимим із тим самим вмістом (людина зняла `hidden`), у `retired` не йде, бо видимі значення мод не маскує (3.2 концепту); з тієї ж причини вилучається й запис `retired` із RefText значення, яке новий знімок має видимим, і з тим самим вмістом, що й видиме (людина повернула давніший вміст і зняла `hidden`);
 - вмісту кожного файлу `values/<name>` без запису в `values`, незалежно від причини; ці файли мод визначає при кожній побудові множини ([§01_04](#SP_NVAL_01_04));
 - лише вмісту довжиною ≥ HIDDEN_MIN.
 
@@ -545,27 +546,35 @@ RETURN v.decision == 'ask' ? { decision: 'allow', reason: ALLOW_REASON } : v    
 ```
 write(name, space, value, flags, overwrite):
     CheckName(name); IF space == RUNTIME: NV_READONLY
-    WITH lock(space file):
-        IF space == SESSION AND live reserved[name]: NV_CAPTURE_BUSY   # ім'я захоплює виклик (DEC_13 концепту; живе — §02_10)
-        cur = read entry
-        IF cur:
-            IF cur.readonly: NV_READONLY
-            IF cur.owner != caller AND NOT overwrite: NV_FOREIGN(cur.owner)
-            IF (cur.hidden AND flags.hidden == false) OR (cur.readonly AND flags.readonly == false): NV_LOOSEN
-            absent flags and note ← cur
-        ELSE IF count(names(values) ∪ names(live reserved)) >= VALUES_MAX: NV_SPACE_FULL   # reserved — лише в SESSION
-        IF flags.hidden AND len(value) < HIDDEN_MIN: NV_HIDDEN_SHORT
-        store {content: value, note, hidden, readonly, owner: caller, origin (типово agent), updated: now}
-            # ключі env і command запису видаляються: вміст замінює джерело
-delete: те саме без запису вмісту; захоплюване ім'я → NV_CAPTURE_BUSY; RO → NV_READONLY; чуже без overwrite → NV_FOREIGN
+    WITH lock(space file):                           # §02_09: кожен замок операція бере один раз
+        WriteRules(name, space, {content: value}, flags, overwrite, origin = agent)
+WriteRules(name, space, def, flags, overwrite, origin):   # під замком файлу space, який уже тримає викликач
+    IF space == SESSION AND live reserved[name]: NV_CAPTURE_BUSY   # ім'я захоплює виклик (DEC_13 концепту; живе — §02_10)
+    cur = read entry
+    IF cur:
+        IF cur.readonly: NV_READONLY
+        IF cur.owner != caller AND NOT overwrite: NV_FOREIGN(cur.owner)
+        IF (cur.hidden AND flags.hidden == false) OR (cur.readonly AND flags.readonly == false): NV_LOOSEN
+        absent flags and note ← cur
+    ELSE IF count(names(values) ∪ names(live reserved)) >= VALUES_MAX: NV_SPACE_FULL   # reserved — лише в SESSION
+    IF flags.hidden AND def.content AND len(def.content) < HIDDEN_MIN: NV_HIDDEN_SHORT
+        # визначення env чи command перевіряє Resolve, як джерело людини (§02_02)
+    WriteEntry(space file, {def, note, hidden, readonly, owner: caller, origin, updated: now})
+        # з ключів value, env, command лишається один — з def; інші ключі запису видаляються
+delete(name, space, overwrite): WITH lock(space file): DeleteRules — те саме без запису вмісту; захоплюване ім'я → NV_CAPTURE_BUSY; RO → NV_READONLY; чуже без overwrite → NV_FOREIGN
 share(name, space?, to, move, flags, overwrite):
-    src = Resolve(name, space)                       # визначення env/command копіюється як є, не розв'язане
-    IF src.space == SESSION AND live reserved[name]: NV_CAPTURE_BUSY   # до запису в `to`
-    target flags = src flags OR requested flags      # лише посилення
-    origin = src.origin == capture ? capture : agent # непрозорість захопленого переходить разом із ним (I7)
-    write into `to` by the write rules (owner: caller, origin); IF move: delete src by the delete rules
+    CheckName(name)                                  # NV_BAD_NAME; NV_RESERVED для SPACES і BUILTINS — вбудоване не ділиться
+    WITH locks of src space and `to`, each once, in the order SESSION, PROJECT, GLOBAL:
+        src = Lookup(name, space)                    # визначення як записано: джерело не запускається, NoteUsed немає
+        IF src.space == SESSION AND live reserved[name]: NV_CAPTURE_BUSY   # до запису в `to`
+        target flags = src flags OR requested flags  # лише посилення
+        origin = src.origin == capture ? capture : agent   # непрозорість захопленого переходить разом із ним (I7)
+        WriteRules(name, to, src.def, target flags, overwrite, origin)   # під уже взятим замком `to`
+        IF move: DeleteRules(name, src.space, overwrite)                  # під уже взятим замком src, без повторного
 ```
-Коли `space` — null чи SESSION, мод бере замок простору сесії ще до Resolve; з `src` у SESSION читання джерела, перевірка резервування, запис у `to` й видалення джерела йдуть під цим одним замком; замок `to` береться всередині (порядок замків — SESSION, PROJECT, GLOBAL), тож резервування не з'явиться між перевіркою й видаленням.
+`src.def` — визначення джерела як записано: `{content}` для `value` і для значення сесії (вміст `values/<name>`), `{env}` чи `{command}` для джерела людини. Тож `share` визначення `env` чи `command` у файл `to` пише той самий ключ, а не вміст.
+
+**Lookup(name, space)** — затінення Resolve без розв'язання: запис файлу людини з `value`, `env` чи `command` як записано, у SESSION — запис і вміст `values/<name>`; імені немає — `NV_NOT_FOUND`. Lookup не запускає джерела й не викликає NoteUsed: `share` не віддає вмісту моделі, тож множини маскування він не змінює, а визначення `env` чи `command` копіюється нерозв'язаним. Коли `space` — null, мод спершу бере замок сесії й шукає ім'я в знімку SESSION, прочитаному під цим замком: є — далі все під ним разом із замком `to`; немає — знімає його, визначає простір джерела `s` за знімками PROJECT і GLOBAL, бере замки `s` і `to` за тим самим порядком і повторює Lookup(name, s) лише в `s` (імені там уже немає — `NV_NOT_FOUND`). Тож резервування не з'явиться між перевіркою й видаленням, а замок сесії не береться двічі.
 
 Власник `caller` — `<session_id>/<агент виклику>`. Агент тієї самої сесії з тим самим ідентифікатором — той самий власник; агент іншої сесії — інший ([SP_NVAL_DEC_06](#SP_NVAL_DEC_06)).
 
@@ -573,11 +582,12 @@ share(name, space?, to, move, flags, overwrite):
 
 **ReadSpace(path):** стан файлу (час зміни, розмір) → кеш знімка, якщо стан той самий; інакше читання й розбір ([§01_03](#SP_NVAL_01_03) чи [§01_04](#SP_NVAL_01_04)). Результат — `{entries: map name → NamedValue}` або `{unreadable: {file, line, reason}}`; файл `PROJECT` з іншим `root` — порожній простір.
 
-**WriteEntry(path, change):** під замком `<path>.lock`:
+**WITH lock(path):** TakeLock `<path>.lock` (≤ LOCK_WAIT_MS, інакше `NV_LOCKED`), тіло, ReleaseLock — і при помилці тіла. Замок не повторний: одна операція бере кожен замок один раз, і все під ним — WriteRules, DeleteRules, WriteEntry, Reserve, Release, StoreCapture, NoteUsed, вилучення покинутих резервувань — працює під уже взятим замком, не беручи його знову. Кілька замків операція бере в порядку SESSION, PROJECT, GLOBAL. Операції `write`, `delete`, `share` ([§02_08](#SP_NVAL_02_08)) і кроки [§02_10](#SP_NVAL_02_10) самі беруть замок; WriteEntry його не бере.
+
+**WriteEntry(path, change):** під замком `<path>.lock`, який тримає викликач:
 ```
-take lock (TakeLock, ≤ LOCK_WAIT_MS) else NV_LOCKED
 text = read file now (не з кешу); parsed = parse(text)
-IF parsed unreadable: release; NV_SPACE_UNREADABLE                # у зіпсований файл не пишемо
+IF parsed unreadable: NV_SPACE_UNREADABLE                         # у зіпсований файл не пишемо
 new = surgical edit of text:
     змінений запис — заміна рядків його ключів (кінцеві коментарі ключів лишаються),
     ключі, яких у новому записі немає (`env`, `command` після запису вмісту), — видалення їхніх рядків,
@@ -586,7 +596,7 @@ new = surgical edit of text:
     видалення — заголовок, ключі й один порожній рядок після них
     рядки поза записом — байт у байт; CRLF і відсутній кінцевий перенос зберігаються
     рядок пишеться як '…', коли можна; інакше '''…''' для багаторядкового без '''; інакше екранований "…"
-write new to a temporary file beside path (mode 600), rename over path; release lock
+write new to a temporary file beside path (mode 600), rename over path
 ```
 Новий файл `PROJECT` мод починає з `version = 1` і `root = '<корінь>'`, `global.toml` — з `version = 1`. Простір сесії — той самий замок над `space.json`; вміст значення пишеться у `values/<name>` раніше, ніж запис у `space.json`. Наявне видиме значення, яке стає прихованим (`write` чи приховане захоплення), — навпаки: спершу запис із `hidden = true`, потім вміст, тож обірваний запис не лишає прихованого вмісту під видимим записом; старий видимий вміст до заміни маскується, і це безпечно.
 
@@ -610,8 +620,8 @@ write new to a temporary file beside path (mode 600), rename over path; release 
 | Запис файлу людини | рівно одне з `value`, `env`, `command`; `hidden`, `readonly` — bool; `owner` — `person` чи `<id>/<агент>`; `origin` — `person`, `agent` чи `capture`; `command` — 1…COMMAND_ARGS_MAX рядків | помилка розбору з рядком |
 | Кількість значень | ≤ VALUES_MAX на простір; у просторі сесії — разом з іменами живих резервувань без значення | файл людини — помилка розбору; запис і захоплення — `NV_SPACE_FULL` |
 | Приховане значення | вміст ≥ HIDDEN_MIN | людина: посилання відмовляються (`NV_HIDDEN_SHORT`); агент: запис і захоплення відмовляються |
-| Вміст | рядок без NUL, ≤ VALUE_MAX | запис: `NV_TOO_BIG`; захоплення обрізає й позначає `truncated` |
-| Джерело | змінна є й непорожня; команда завершилась кодом 0 за SOURCE_TIMEOUT_MS з непорожнім виводом | `NV_SOURCE_FAILED` без виводу команди |
+| Вміст | рядок без NUL, ≤ VALUE_MAX | запис: `NV_TOO_BIG`; захоплення обрізає й позначає `truncated`; `value` у файлі людини — помилка розбору з рядком ключа |
+| Джерело | змінна є й непорожня; команда завершилась кодом 0 за SOURCE_TIMEOUT_MS з непорожнім виводом; вміст не довший за VALUE_MAX символів | `NV_SOURCE_FAILED` без виводу команди |
 | `root` файлу `PROJECT` | дорівнює кореню сесії | файл — порожній простір для цієї сесії |
 | Вхід інструмента `values` | схема [§02_08](#SP_NVAL_02_08) | `NV_BAD_OP` |
 
@@ -641,10 +651,10 @@ stateDiagram-v2
 | From | To | Condition | Side effects |
 |------|----|-----------|--------------|
 | — | Present | запис людини, `write`, `share`, StoreCapture | `owner`, `updated`; приховане — у множину маскування |
-| Present | Present | новий вміст від власника чи з `overwrite` | старий вміст зникає; приховане старе лишається в множині маскування до кінця процесу, у межах RETIRED_MAX і RETIRED_CHARS_MAX ([SP_NVAL_DEC_09](#SP_NVAL_DEC_09)) |
+| Present | Present | новий вміст від власника чи з `overwrite` | старий вміст зникає; приховане старе лишається в множині маскування, поки модуль мода завантажено, у межах RETIRED_MAX і RETIRED_CHARS_MAX ([SP_NVAL_DEC_09](#SP_NVAL_DEC_09)) |
 | Present | ReadOnly | `readonly = true` (агент чи людина) | агенти більше не змінюють |
 | ReadOnly | Present | людина редагує файл | — |
-| Present, ReadOnly | — | `delete`, `share` з `move`, людина, SweepSessions | файл вмісту сесії видаляється; приховане видалене лишається в множині маскування в пам'яті процесу до його кінця, у межах RETIRED_MAX і RETIRED_CHARS_MAX ([SP_NVAL_DEC_09](#SP_NVAL_DEC_09)) |
+| Present, ReadOnly | — | `delete`, `share` з `move`, людина, SweepSessions | файл вмісту сесії видаляється; приховане видалене лишається в множині маскування в пам'яті процесу, поки модуль мода завантажено, у межах RETIRED_MAX і RETIRED_CHARS_MAX ([SP_NVAL_DEC_09](#SP_NVAL_DEC_09)) |
 
 ### 04_02. Резервування захоплення  {#SP_NVAL_04_02}
 
@@ -652,7 +662,7 @@ stateDiagram-v2
 |------|----|-----------|--------------|
 | вільне чи своє ім'я | Reserved | Reserve: імені немає; або своє значення; або чуже з `@overwrite` і без `readonly`; і немає чужого резервування; і не `@show` над прихованим значенням | `reserved[name] = {owner, tool_use_id, at}` |
 | будь-яке | — (відмова) | чуже значення без `@overwrite` → `NV_FOREIGN`; `readonly` → `NV_READONLY`; резервування іншого виклику → `NV_CAPTURE_BUSY`; `@show` над наявним прихованим значенням → `NV_LOOSEN` (I5); нове ім'я, коли значень простору сесії разом з іменами живих резервувань без значення вже VALUES_MAX → `NV_SPACE_FULL` | REFUSAL до виконання |
-| Reserved | Stored | виклик завершився без помилки | StoreCapture; резервування знято |
+| Reserved | Stored | виклик завершився без помилки, і резервування ще своє ([§02_10](#SP_NVAL_02_10)) | StoreCapture; резервування знято |
 | Reserved | — | виклик завершився без помилки, але резервування вже вилучено як покинуте ([§02_10](#SP_NVAL_02_10)) | StoreCapture нічого не пише; `{ deny: CAPTURE_SKIPPED(reservation lost) }` |
 | Reserved | — | відмова, помилка, надто короткий прихований результат, перезапуск процесу чи перезавантаження модуля | резервування знято; резервування, старше за завантаження модуля в поточному процесі, вважається покинутим ([§02_10](#SP_NVAL_02_10)) |
 
@@ -752,17 +762,21 @@ stateDiagram-v2
 | Таблиць понад межу | 1001-ша таблиця в `global.toml` | помилка розбору з рядком першої зайвої таблиці; простір нечитаний | unit |
 | Паралельні захоплення на межі | 999 значень сесії, два захоплення нових імен разом | друге — `NV_SPACE_FULL` до виконання | unit |
 | Обірваний StoreCapture | вміст у `values/tok` без запису в `values` | вміст маскується; `tok` значенням не стає | unit |
-| Видалене приховане значення людини | ім'я з `used` зникло з `global.toml` | посилання вилучено з `used` при наступному маскуванні; вміст маскується до кінця процесу | unit |
+| Видалене приховане значення людини | ім'я з `used` зникло з `global.toml` | посилання вилучено з `used` при наступному маскуванні; вміст маскується, поки модуль мода завантажено | unit |
 | Нечитаний `global.toml` | `used` має `GLOBAL::tok`, файл зіпсовано | посилання лишається в `used`; після виправлення файлу вміст `tok` маскується знову | unit |
 | Запис у захоплюване ім'я | `※→tok` виконується; субагент робить `write tok` | `NV_CAPTURE_BUSY`; захоплення зберігає своє значення | unit |
 | Обірване приховане захоплення поверх власного видимого | процес падає між записом у `space.json` і вмістом | запис уже прихований; `read` — `NV_HIDDEN_READ`; вміст маскується | unit |
 | `@show` над прихованим | `※→tok@show`, `tok` — власне приховане | `NV_LOOSEN` до виконання | unit |
 | `share` захоплюваного імені | `※→tok` виконується; `share tok` у PROJECT | `NV_CAPTURE_BUSY`; у PROJECT нічого не записано | unit |
+| `share` прихованого значення людини з джерелом | `share tok` у PROJECT, `space` null; у SESSION імені немає, у `global.toml` — `command` | джерело не запускається, `used` не змінюється; у файлі PROJECT — `command` як записано; замок сесії знято до читання `global.toml`; `NV_LOCKED` немає | unit |
+| Вивід джерела понад межу | `command` виводить VALUE_MAX + 1 символ | `NV_SOURCE_FAILED` з причиною `output over VALUE_MAX`; у `sources` нічого | unit |
 | Покинуте резервування | процес упав під час `※→tok`; новий процес | `write tok` проходить; `tok` не рахується до межі; наступний запис вилучає резервування | unit |
-| Видалене приховане значення сесії | `delete tok`, потім вивід із вмістом `tok` | маскується до кінця процесу | unit |
+| Видалене приховане значення сесії | `delete tok`, потім вивід із вмістом `tok` | маскується, поки модуль мода завантажено | unit |
+| Перезавантаження модуля | `delete tok`, модуль мода перезавантажився, потім вивід із вмістом `tok` і з вмістом прихованого значення людини з `used` | вміст `tok` не маскується (межа [§01_10](#SP_NVAL_01_10)); значення людини маскується далі | unit |
 | Пам'ять маскування переповнена | 1001-й запис у `retired`; ще одна заміна з уже відомим вмістом | найстаріший запис виходить, його вміст не маскується; однаковий вміст — один запис, що стає найновішим | unit |
 | Межа символів `retired` | записи разом перевищують RETIRED_CHARS_MAX | найстаріші записи виходять, доки сума не стане в межах | unit |
-| Людина зняла `hidden` | `tok` у `global.toml` став видимим із тим самим вмістом | вміст більше не маскується; у `retired` він не йде | unit |
+| Людина зняла `hidden` | `tok` з `used` у `global.toml` став видимим із тим самим вмістом | вміст більше не маскується; у `retired` він не йде | unit |
+| Людина повернула давніший вміст і зняла `hidden` | `tok` з `used` замінено (вміст `A` пішов у `retired`), потім людина знову записала `A` і зняла `hidden` | вміст `A` більше не маскується: запис `retired` вилучено при наступній побудові множини | unit |
 | Змінене джерело | людина змінила `command` значення у файлі | `sources` тримає один запис на значення; старий прихований вміст — у `retired` | unit |
 | Резервування вилучено як покинуте | модуль перезавантажився посеред `※→tok`; `write tok` вилучив резервування; захоплення завершилось | StoreCapture нічого не пише; `{deny: CAPTURE_SKIPPED}` | unit |
 | Нечитаний `space.json` | зіпсований JSON | файл відкладено вбік; вміст файлів `values/` маскується | unit |
@@ -812,7 +826,7 @@ stateDiagram-v2
 **Options considered:**
 | Option | Consequence |
 |--------|-------------|
-| A — `{ deny: CAPTURE_CARD }` після виконання | хост приймає це для будь-якого інструмента: модель читає «<tool> ran, and a plugin withheld its result: <card>»; результат у транскрипт не йде |
+| A — `{ deny: CAPTURE_CARD }` після виконання | хост приймає це для будь-якого інструмента: модель читає «<called tool> ran, and a plugin withheld its result: <card>»; результат у транскрипт не йде |
 | B — `{ result: card }` | ядро перевіряє результат за схемою виходу інструмента: для інструментів зі схемою текст довідки не пройде |
 
 **Decision:** A.
@@ -938,4 +952,6 @@ stateDiagram-v2
 | 2026-12-12 | Рецензія, раунд 3: замаскована помилка враховує й `context` (§02_05); `write`, `delete` і `share` відмовляють `NV_CAPTURE_BUSY` для захоплюваного імені, лічба межі — імена `values` і `reserved` разом (§02_08); прихований вміст поверх видимого — спершу запис (§02_09); `used` втрачає посилання лише за читаного знімка, видалене приховане маскується до кінця процесу (§01_04, §02_05, §04_01); межі `agent.report` (§02_07); `@show` над прихованим — `NV_LOOSEN` (§04_02); нові рядки §05. |
 | 2026-12-12 | Рецензія, раунд 4 — рекомендаційні знахідки за вибором розробника («Спершу виправити A1–A5»): `share` перевіряє захоплення до запису (§02_08); живе резервування (§02_10); пам'ять маскування для видаленого й заміненого прихованого значення будь-якого простору (`retired`, §01_10, §02_05); OnReceive маскує доставки в сесію, DELIVERY_WITHHELD (§02_07); помилка без тексту — ERROR_NOTES_WITHHELD (§02_05); нові рядки §05. |
 | 2026-12-12 | Рецензія, раунд 5: межа пам'яті маскування `retired` — RETIRED_MAX і RETIRED_CHARS_MAX, витіснення найстарішого (SP_NVAL_DEC_09, розробник), `sources` — один запис на значення (§01_09, §01_10, §02_02, §02_05); живе резервування — від завантаження модуля, StoreCapture перевіряє своє резервування (§02_04, §02_10); `share` з джерелом у SESSION — під одним замком (§02_08); OnReceive не маскує промпт людини з Remote Control (§02_07); межа старого вмісту після перезапуску — у TOOL_DESCRIPTION; живий сценарій доставки тімейта уточнено (§05_03). |
-| 2026-12-12 | Рецензія, раунд 6: зняте людиною `hidden` не веде в `retired` (§02_05); межі `retired` у §04_01; гілка втраченого резервування в §04_02 і CAPTURE_SKIPPED (§01_08); `share` читає джерело під замком сесії (§02_08); порядок однакового вмісту в `retired`, рядки §05_04. |
+| 2026-12-12 | Рецензія, раунд 6: зняте людиною `hidden` не веде в `retired` (§02_05); межі `retired` у §04_01; гілка втраченого резервування в §04_02 і CAPTURE_SKIPPED (§01_08); `share` читає джерело під замком сесії (§02_08); порядок однакового вмісту в `retired` (§01_10), рядки §05_04. |
+| 2026-12-12 | Беклог плану PL_NVAL (рекомендаційні знахідки раунду 7, TD_20261212_160934_named-values-spec-backlog): `share` бере визначення через Lookup без запуску джерела й без NoteUsed, замки простору джерела й `to` — по одному разу, видалення джерела — під уже взятим замком (§02_08); вміст джерела понад VALUE_MAX — `NV_SOURCE_FAILED` (§02_02, §03_01); запис `retired` з RefText значення, яке тепер видиме з тим самим вмістом, вилучається (§01_10, §02_05); рядок Stored у §04_02; рядки §05_04; REFUSAL і CAPTURE_CARD називають інструмент повною назвою `<tool>` (§01_08, STRUCT-08). |
+| 2026-12-12 | Рецензія плану, раунд 8 — рекомендаційні знахідки: замок не повторний, операція бере кожен замок один раз, WriteEntry працює під замком викликача (WITH lock, §02_09); `write`, `delete` і `share` — через WriteRules і DeleteRules під уже взятими замками, `share` пише визначення джерела як записано й відмовляє `NV_RESERVED` для вбудованих, Lookup повторюється лише в знайденому просторі (§02_08); `retired` живе, поки модуль мода завантажено (§01_10, §02_05, §04_01, TOOL_DESCRIPTION, рядки §05_04, новий рядок «Перезавантаження модуля»); `value` у файлі людини ≤ VALUE_MAX (§01_03, §03_01); `<called tool>` у тексті хоста перед CAPTURE_CARD (§01_08, DEC_02) |

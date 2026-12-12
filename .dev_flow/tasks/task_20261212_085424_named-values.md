@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261212_085424_named-values`
 > **Created:** 2026-12-12 08:54
-> **Last updated:** 2026-12-12 16:09
+> **Last updated:** 2026-12-12 17:11
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a66b7f48`
 > **Autonomy:** `checkpoints`
@@ -18,8 +18,8 @@
 
 | Field | Value |
 |-------|-------|
-| Pipeline phase | review — round 1 |
-| Role style | `meticulous` |
+| Pipeline phase | plan — PL_NVAL |
+| Role style | `deliberate` |
 
 ## Subtasks
 
@@ -115,9 +115,9 @@ Activity:
 - 2026-12-12 16:09 {s:pin} Рецензія, раунд 7 (confirm, знімок `7dcfc7e`): PASS — V1–V5 підтверджено; 5 advisory (W7-1 should — замок сесії в `share`; W7-2…W7-5 prefer) → TD_20261212_160934_named-values-spec-backlog. Умову розробника виконано: коміт без нових правок документів.
 - 2026-12-12 16:09 Перехідна перевірка (review → commit): той самий клас дефекту двічі — правило змінено в одних твердженнях, а інші лишилися (F1 раунду 2, V1 раунду 6) → нове правило DOC-01 (`should`) у `.dev_flow/rules/docs.md`.
 
-### claude-session-a66b7f48 — review (in-progress)
+### claude-session-a66b7f48 — review (done)
 
-> Author: `claude-session-a66b7f48` — Created: 2026-12-12 14:03 — Last updated: 2026-12-12 16:09 — Status: in-progress
+> Author: `claude-session-a66b7f48` — Created: 2026-12-12 14:03 — Last updated: 2026-12-12 16:09 — Status: done
 
 **Phase start:** ▶ review · chat uk / docs uk · style meticulous · rules process (PROC-01) · skills context-editing/named-values-evidence, claude-code/plugin-hooks 152–158 · tools phase-start (`failing` — пункти вручну), check-інструментів для диффу немає · stage working
 
@@ -137,9 +137,33 @@ Activity:
 - [x] Виправлення V1–V5.
 - [x] Раунд 7 (confirm, знімок `7dcfc7e`): PASS — V1–V5 підтверджено; рекомендаційні W7-1…W7-5 → TD_20261212_160934_named-values-spec-backlog.
 - [x] Перехідна перевірка: урок двох раундів (F1, V1) → правило DOC-01 (`should`, `.dev_flow/rules/docs.md`).
-- [ ] Коміт документів задачі (умова розробника виконана: раунд 7 без must і без реального ризику безпеки).
+- [x] Коміт документів задачі `2cb6417` (умова розробника виконана: раунд 7 без must і без реального ризику безпеки).
 
-**Next:** коміт документів задачі; після нього — план PL_NVAL (`/dev-flow plan`) — references/git-workflow.md
+**Next:** —
+
+### claude-session-a66b7f48 — plan (in-progress)
+
+> Author: `claude-session-a66b7f48` — Created: 2026-12-12 16:19 — Last updated: 2026-12-12 17:11 — Status: in-progress
+
+**Phase start:** ▶ plan · chat uk / docs uk · style deliberate · rules docs (DOC-01 — для правок SP_NVAL з беклогу), process (PROC-01); категорії `mods/*/hooks/**` (CONC, STRUCT, ERR, PERF) — у Required Knowledge плану · skills claude-code/plugin-hooks (152–158; `stale`, фаза 1 плану звіряє наживо), context-editing/named-values-evidence (`current`) · tools phase-start (`failing` — пункти вручну) · stage working
+
+- [x] Старт фази: ворота «специфікація → план» (заборонених фраз немає; специфікація пройшла сім раундів рецензії); беклог TD_20261212_160934_named-values-spec-backlog і TD_20261212_111839_named-values-required повернулись (тригер «пишеться план PL_NVAL»).
+- [x] Правки SP_NVAL з беклогу: W7-1 (`share` через Lookup, замки — по одному разу), W7-2…W7-5, межа виводу джерела; плюс повна назва інструмента в REFUSAL і CAPTURE_CARD (STRUCT-08); рядок changelog SP_NVAL «Беклог плану PL_NVAL»; обидва пункти беклогу — `promoted`.
+- [x] План `docs/named_values.plan.md` (PL_NVAL, draft): сім фаз, PL_NVAL_DEC_01–04, беклог із тригерами; рядки в `docs/_index.md`, посилання на план у концепті й специфікації.
+- [x] Самоперевірка й ворота «план → код»: покрито всі розділи SP_NVAL, кожна фаза має Verify, посилання ведуть на наявні якорі, заборонених фраз немає.
+- [x] Design sign-off — PL_NVAL_DEC_02 поділ SP_NVAL: «Першим кроком фази 1»; наступний крок: «Рецензія, коміт, фаза 1»; погоджено план PL_NVAL (сім фаз, PL_NVAL_DEC_01, 03, 04 — агента) і правки SP_NVAL з беклогу.
+- [x] Рецензія, раунд 8 (повна для плану): без блокувальних; S1–S4 should і P1–P9 prefer виправлено в SP_NVAL, PL_NVAL, концепті й `todos`.
+- [x] Підтверджувальний раунд 9 (confirm S1–S4, P1–P9): без блокувальних; F1–F9 і рекомендацію безпеки — у TD_20261212_171051_named-values-round9 (розробник: «Коміт, правки після поділу»).
+- [ ] Коміт за словом розробника («Ready to commit?»).
+
+**Next:** «Ready to commit?», після коміту — фаза 1 PL_NVAL, крок A (поділ SP_NVAL), потім TD_20261212_171051_named-values-round9 — docs/named_values.plan.md § Phase 1
+
+Activity:
+- 2026-12-12 16:29 {s:pin} План PL_NVAL: сім фаз (поділ SP_NVAL і жива проба хоста → ядро посилань → простори → хуки й маскування → `values` → зв'язування → живий прогін із перевіркою цінності); у SP_NVAL внесено беклог раунду 7 і STRUCT-08; поділ SP_NVAL — `proposed`, чекає розробника.
+- 2026-12-12 16:29 Інцидент процесу: час у файлі задачі спершу записано без годинника (16:31 замість 16:19) — виправлено за PROC-01; правило вже є, нового уроку немає.
+- 2026-12-12 16:31 Design sign-off: PL_NVAL_DEC_02 → `resolved` (розробник: «Першим кроком фази 1»), наступний крок — «Рецензія, коміт, фаза 1».
+- 2026-12-12 17:11 Рецензія, раунд 9 (confirm): правки раунду 8 підтверджено, крім часу `Last updated` (16:55 пізніший за запис файлу — PROC-01, повтор P9; цей рядок і `Last updated` — з `date`); нові F1–F3 should, F4–F9 prefer, безпека hypothetical; SP_NVAL за `hard_split` (12 374) — розробник: «Коміт, правки після поділу» → TD_20261212_171051_named-values-round9.
+- 2026-12-12 16:53 Рецензія, раунд 8: без блокувальних (межа раунду 3, supporting); S1 — залишок W7-1: `write` і `WriteEntry` теж брали замок, який уже тримала операція, — виправлено одним правилом незворотного замка для всіх операцій (§02_09, DOC-01); S2 — `retired` губиться при перезавантаженні модуля, названо межею; S3 — `mkdir -m` лишав батьківські теки 755; S4 — рядки Verify в фазах, що будують результат; P9 — цей рядок sign-off і `Last updated` (PROC-01).
 
 ## Review Rounds
 
@@ -152,6 +176,8 @@ Activity:
 | 5 | delta від 5fd5967 ∪ A1–A5 | confirm | standard — дельта змінює контракти специфікації | 25295fe6078d90222bcbe97b30ac41d9a816418c | FAIL — A1–A5 confirmed; B1 must (blocking: межа раунду 3 must не знижує); W1–W3 should, P1–P5 prefer — advisory | B1 red flag 6 (колекція без межі) → must, 1, §01_10: `retired` — константи межі в §01_09, правило понад межу (розробник: витіснення найстарішого), межа в 3.2 концепту й TOOL_DESCRIPTION, рядок §05_04; `sources` — один запис на (space, name), змінене джерело замінює запис, старий вміст — у `retired`, ≤ 2 × VALUES_MAX |
 | 6 | delta від 25295fe ∪ B1 | confirm | standard — дельта змінює контракти специфікації | 6a1e991c71623df842716c2fe800c8753e3156ab | PASS — B1 closed; W1–W3, P1–P5 confirmed; V1–V2 should, V3–V5 prefer — advisory (межа раунду 3) | — |
 | 7 | delta від 6a1e991 ∪ V1–V5 | confirm | standard — дельта змінює контракти специфікації | 7dcfc7e538457c786a123eee6168940a7c4e101d | PASS — V1–V5 confirmed; W7-1 should, W7-2…W7-5 prefer — advisory → TD_20261212_160934_named-values-spec-backlog (умова розробника) | — |
+| 8 | delta від 7dcfc7e (новий план PL_NVAL, правки SP_NVAL з беклогу) ∪ W7-1…W7-5 | full | standard — новий план і зміни контрактів SP_NVAL | 756e5ad46c00f7da0c41557eeb87b07ccaa6b63a | PASS with warnings — W7-2…W7-5 і межа виводу джерела confirmed, W7-1 частково (S1); S1–S4 should, P1–P9 prefer — advisory (межа раунду 3, supporting), виправлено до коміту | — |
+| 9 | delta від 756e5ad ∪ S1–S4, P1–P9 | confirm | standard — дельта змінює контракти SP_NVAL і фази PL_NVAL | 12a9610fa1f99e82ff1f3d8957b175ace05e8567 | PASS with warnings — S1–S4, P1–P8 confirmed, P9 частково (F10); F1–F3, F10 should, F4–F9 prefer, безпека hypothetical — advisory (межа раунду 3, supporting) → TD_20261212_171051_named-values-round9 (розробник: «Коміт, правки після поділу»); F2 — повтор теми замка (W7-1, S1) | — |
 
 ## Coordination Notes
 

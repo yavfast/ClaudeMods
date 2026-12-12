@@ -27,6 +27,7 @@
 | [agent_mail.concept.md](agent_mail.concept.md) | C_MAIL | draft | Концепт мода «пошта агентів»: агенти різних проєктів на одній машині листуються без людини-посередника; адреса — проєкт, живій сесії лист передає вбудований канал хоста, а мод одержувача забирає його до утримання хоста й доставляє сам, закритій — скринька проєкту на диску з доставкою з найближчим промптом людини; лист у рамці «не від вашої людини», рівно один раз, ліміт нитки між промптами людини; DEC_01–DEC_05 — рішення розробника, DEC_08 і DEC_09 відкриті |
 | [named_values.concept.md](named_values.concept.md) | C_NVAL | draft | Концепт окремого мода іменованих значень: агент і субагенти вживають у викликах будь-яких інструментів посилання на значення (каталог, проміжний результат, великий вивід, логін, токен) з приміткою й правами (видиме чи приховане, RO чи RW) у трьох просторах (сесія, проєкт у домашній теці, глобальний); мод підставляє поза моделлю, сам дозволяє розгорнутий виклик (`ask` → `allow`, `deny` лишається), маскує приховані в результатах, відмовах і звітах субагентів; захоплення результату як значення; перелік на запит; DEC_01–DEC_04 і DEC_07 — розробника, DEC_12 — посилення безпеки після прототипу |
 | [named_values.sp.md](named_values.sp.md) | SP_NVAL | draft | Специфікація мода named-values: граматика посилань із маркером `※`, простори `SESSION`/`PROJECT`/`GLOBAL`/`RUNTIME`, файли просторів (підмножина TOML, JSON сесії), підстановка, дозвіл, маскування, захоплення, інструмент `values` |
+| [named_values.plan.md](named_values.plan.md) | PL_NVAL | draft | План реалізації мода named-values: сім фаз — поділ SP_NVAL на парасольку й дочірні файли та жива проба контрактів хоста на пробному плагіні (закриває перевірки DEC_02 і DEC_07 концепту та SP_NVAL_DEC_02), ядро посилань, простори й розв'язання, хуки викликів і маскування, інструмент `values`, зв'язування з хостом, живий прогін на моді з перевіркою цінності |
 
 ## Maps
 
@@ -135,6 +136,7 @@
 | `C_MAIL`, `C_MAIL_01`–`C_MAIL_04`, `C_MAIL_DEC_01`–`09` | [agent_mail.concept.md](agent_mail.concept.md) |
 | `C_NVAL`, `C_NVAL_01`–`C_NVAL_04`, `C_NVAL_DEC_01`–`14` | [named_values.concept.md](named_values.concept.md) |
 | `SP_NVAL`, `SP_NVAL_01`–`SP_NVAL_06`, `SP_NVAL_01_01`–`01_10`, `SP_NVAL_02_01`–`02_10`, `SP_NVAL_DEC_01`–`09` | [named_values.sp.md](named_values.sp.md) |
+| `PL_NVAL`, `PL_NVAL_P1`–`PL_NVAL_P7`, `PL_NVAL_DEC_01`–`04` | [named_values.plan.md](named_values.plan.md) |
 | `PL_CTX_P<N>` | `context_editor.p<NN>.plan.md` (N двома цифрами, напр. `PL_CTX_P7` → [context_editor.p07.plan.md](context_editor.p07.plan.md)) |
 | `PL_VIS_P<N>` | `visual.p<NN>.plan.md` (N двома цифрами, `PL_VIS_P1`–`P19`, напр. `PL_VIS_P15` → [visual.p15.plan.md](visual.p15.plan.md)) |
 | `PL_SESS_P<N>` | `session_view.p<NN>.plan.md` (N двома цифрами, `PL_SESS_P1`–`P22`, напр. `PL_SESS_P1` → [session_view.p01.plan.md](session_view.p01.plan.md)) |
