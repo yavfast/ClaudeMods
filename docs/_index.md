@@ -135,7 +135,11 @@
 | `PL_SESS`, `PL_SESS_BACKLOG`, `PL_SESS_DEC`, `PL_SESS_DEC_01` | [session_view.plan.md](session_view.plan.md) |
 | `C_MAIL`, `C_MAIL_01`–`C_MAIL_04`, `C_MAIL_DEC_01`–`09` | [agent_mail.concept.md](agent_mail.concept.md) |
 | `C_NVAL`, `C_NVAL_01`–`C_NVAL_04`, `C_NVAL_DEC_01`–`14` | [named_values.concept.md](named_values.concept.md) |
-| `SP_NVAL`, `SP_NVAL_01`–`SP_NVAL_06`, `SP_NVAL_01_01`–`01_10`, `SP_NVAL_02_01`–`02_10`, `SP_NVAL_DEC_01`–`09` | [named_values.sp.md](named_values.sp.md) |
+| `SP_NVAL`, `SP_NVAL_01`–`SP_NVAL_06`, `SP_NVAL_01_01`, `01_02`, `01_07`–`01_10`, `SP_NVAL_03_*`–`SP_NVAL_06_*`, `SP_NVAL_DEC_01`–`09` (парасолька) | [named_values.sp.md](named_values.sp.md) |
+| `SP_NVAL_01_05`, `02_01`, `02_03` (граматика, розбір, підстановка) | [named_values.refs.sp.md](named_values.refs.sp.md) |
+| `SP_NVAL_01_03`, `01_04`, `01_06`, `02_02`, `02_09`, `02_10` (файли просторів, вбудовані значення, розв'язання, простір сесії) | [named_values.storage.sp.md](named_values.storage.sp.md) |
+| `SP_NVAL_02_04`–`02_07` (хуки виклику, маскування, дозвіл, субагенти) | [named_values.hooks.sp.md](named_values.hooks.sp.md) |
+| `SP_NVAL_02_08` (інструмент `values`) | [named_values.tool.sp.md](named_values.tool.sp.md) |
 | `PL_NVAL`, `PL_NVAL_P1`–`PL_NVAL_P7`, `PL_NVAL_DEC_01`–`04` | [named_values.plan.md](named_values.plan.md) |
 | `PL_CTX_P<N>` | `context_editor.p<NN>.plan.md` (N двома цифрами, напр. `PL_CTX_P7` → [context_editor.p07.plan.md](context_editor.p07.plan.md)) |
 | `PL_VIS_P<N>` | `visual.p<NN>.plan.md` (N двома цифрами, `PL_VIS_P1`–`P19`, напр. `PL_VIS_P15` → [visual.p15.plan.md](visual.p15.plan.md)) |

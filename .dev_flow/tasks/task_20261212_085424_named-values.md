@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261212_085424_named-values`
 > **Created:** 2026-12-12 08:54
-> **Last updated:** 2026-12-12 17:11
+> **Last updated:** 2026-12-12 17:41
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-a66b7f48`
 > **Autonomy:** `checkpoints`
@@ -18,8 +18,8 @@
 
 | Field | Value |
 |-------|-------|
-| Pipeline phase | plan — PL_NVAL |
-| Role style | `deliberate` |
+| Pipeline phase | implement — PL_NVAL фаза 1 |
+| Role style | `formal` |
 
 ## Subtasks
 
@@ -141,9 +141,9 @@ Activity:
 
 **Next:** —
 
-### claude-session-a66b7f48 — plan (in-progress)
+### claude-session-a66b7f48 — plan (done)
 
-> Author: `claude-session-a66b7f48` — Created: 2026-12-12 16:19 — Last updated: 2026-12-12 17:11 — Status: in-progress
+> Author: `claude-session-a66b7f48` — Created: 2026-12-12 16:19 — Last updated: 2026-12-12 17:13 — Status: done
 
 **Phase start:** ▶ plan · chat uk / docs uk · style deliberate · rules docs (DOC-01 — для правок SP_NVAL з беклогу), process (PROC-01); категорії `mods/*/hooks/**` (CONC, STRUCT, ERR, PERF) — у Required Knowledge плану · skills claude-code/plugin-hooks (152–158; `stale`, фаза 1 плану звіряє наживо), context-editing/named-values-evidence (`current`) · tools phase-start (`failing` — пункти вручну) · stage working
 
@@ -154,16 +154,40 @@ Activity:
 - [x] Design sign-off — PL_NVAL_DEC_02 поділ SP_NVAL: «Першим кроком фази 1»; наступний крок: «Рецензія, коміт, фаза 1»; погоджено план PL_NVAL (сім фаз, PL_NVAL_DEC_01, 03, 04 — агента) і правки SP_NVAL з беклогу.
 - [x] Рецензія, раунд 8 (повна для плану): без блокувальних; S1–S4 should і P1–P9 prefer виправлено в SP_NVAL, PL_NVAL, концепті й `todos`.
 - [x] Підтверджувальний раунд 9 (confirm S1–S4, P1–P9): без блокувальних; F1–F9 і рекомендацію безпеки — у TD_20261212_171051_named-values-round9 (розробник: «Коміт, правки після поділу»).
-- [ ] Коміт за словом розробника («Ready to commit?»).
+- [x] Коміт `b4e02b3` (розробник на «Ready to commit?»: «продовжуй згідно плану»).
 
-**Next:** «Ready to commit?», після коміту — фаза 1 PL_NVAL, крок A (поділ SP_NVAL), потім TD_20261212_171051_named-values-round9 — docs/named_values.plan.md § Phase 1
+**Next:** —
 
 Activity:
 - 2026-12-12 16:29 {s:pin} План PL_NVAL: сім фаз (поділ SP_NVAL і жива проба хоста → ядро посилань → простори → хуки й маскування → `values` → зв'язування → живий прогін із перевіркою цінності); у SP_NVAL внесено беклог раунду 7 і STRUCT-08; поділ SP_NVAL — `proposed`, чекає розробника.
 - 2026-12-12 16:29 Інцидент процесу: час у файлі задачі спершу записано без годинника (16:31 замість 16:19) — виправлено за PROC-01; правило вже є, нового уроку немає.
 - 2026-12-12 16:31 Design sign-off: PL_NVAL_DEC_02 → `resolved` (розробник: «Першим кроком фази 1»), наступний крок — «Рецензія, коміт, фаза 1».
 - 2026-12-12 17:11 Рецензія, раунд 9 (confirm): правки раунду 8 підтверджено, крім часу `Last updated` (16:55 пізніший за запис файлу — PROC-01, повтор P9; цей рядок і `Last updated` — з `date`); нові F1–F3 should, F4–F9 prefer, безпека hypothetical; SP_NVAL за `hard_split` (12 374) — розробник: «Коміт, правки після поділу» → TD_20261212_171051_named-values-round9.
+- 2026-12-12 17:13 Коміт `b4e02b3` [PL_NVAL][SP_NVAL][C_NVAL]: план PL_NVAL, правки SP_NVAL раундів 7–8, знахідки раунду 9 у беклог; підзадача plan — done. Далі — фаза 1 PL_NVAL (implement), крок A: поділ SP_NVAL.
 - 2026-12-12 16:53 Рецензія, раунд 8: без блокувальних (межа раунду 3, supporting); S1 — залишок W7-1: `write` і `WriteEntry` теж брали замок, який уже тримала операція, — виправлено одним правилом незворотного замка для всіх операцій (§02_09, DOC-01); S2 — `retired` губиться при перезавантаженні модуля, названо межею; S3 — `mkdir -m` лишав батьківські теки 755; S4 — рядки Verify в фазах, що будують результат; P9 — цей рядок sign-off і `Last updated` (PROC-01).
+
+### claude-session-a66b7f48 — implement PL_NVAL phase 1 (in-progress)
+
+> Author: `claude-session-a66b7f48` — Created: 2026-12-12 17:14 — Last updated: 2026-12-12 17:41 — Status: in-progress
+
+**Phase start:** ▶ implement · chat uk / docs uk · style formal · rules docs (DOC-01), process (PROC-01); категорії `mods/*/hooks/**` — не зачіпаються кроками A–C (код мода — з фази 2) · skills — для кроку A (документний); claude-code/plugin-hooks 152–158 (`stale`) і context-editing/named-values-evidence (`current`) — на кроці B · tools phase-start (`failing` — пункти вручну) · stage working
+
+- [x] Старт фази: ворота «план → код» (design sign-off — у блоці plan; фази з Verify, рішення закрито); фаза 1 плану → `[IN PROGRESS]`.
+- [x] Крок A — поділ SP_NVAL: парасолька `named_values.sp.md` (7 423 слова) і дочірні `named_values.refs.sp.md` (1 092), `named_values.storage.sp.md` (1 993), `named_values.hooks.sp.md` (1 363), `named_values.tool.sp.md` (1 234); набір якорів корпусу до й після однаковий (1 070); шляхи посилань виправлено в плані (20) і глосарії (3); мапа префіксів `docs/_index.md` — за файлами.
+- [x] Правки раунду 9 (TD_20261212_171051_named-values-round9 → `promoted`): правило замка «без вкладення» наново (§02_09), NoteUsed з відкладеними змінами `used` (§02_10, §01_10), `share` у той самий простір і з `RUNTIME`, `note` у WriteRules, копія прихованого значення сесії в `used` (§02_08), вилучення з `used` у MaskSet (§02_05), причина без `$.store` (§01_10, варіант C DEC_09), п'ять рядків §05_04; у плані — `chmod 700` теки мода, «Покинуте резервування» між фазами 3 і 5, виміряні слова кроку A.
+- [x] Рецензія, раунд 10 (confirm поділу й правок раунду 9): PASS with warnings — поділ і F1–F9 з безпекою підтверджено; нові N1–N6 рекомендаційні (межа раунду 3).
+- [x] «Ready to commit?» — розробник: «Коміт, N1–N6 у беклог»; N1–N6 — у TD_20261212_174135_named-values-round10 (тригер — крок C фази 1).
+- [ ] Крок B — жива проба на `nv-probe` (прогони P1–P9).
+- [ ] Крок C — результати проби в концепті, специфікації й навичках; фаза 1 → `[DONE]`.
+
+**Next:** крок B фази 1 — жива проба на `nv-probe` (прогони P1–P9) — docs/named_values.plan.md § Phase 1, крок B
+
+Activity:
+- 2026-12-12 17:17 Поділ SP_NVAL (structural-event): §01_05, §02_01, §02_03 → `named_values.refs.sp.md`; §01_03, §01_04, §01_06, §02_02, §02_09, §02_10 → `named_values.storage.sp.md`; §02_04–§02_07 → `named_values.hooks.sp.md`; §02_08 → `named_values.tool.sp.md`; якорі без змін. Текст кроку A плану казав, що мапа префіксів веде `SP_NVAL_*` до парасольки, — це суперечило роутеру індексу з довідника масштабування й рядкам SP_CTX: мапа веде кожен якір до його файлу, речення плану виправлено.
+- 2026-12-12 17:22 Правки раунду 9 у дочірніх файлах SP_NVAL і в PL_NVAL; правило замка (третій раунд на цю тему: W7-1, S1, F2) переписано заново — замок береться лише на тіло одного кроку й ніколи на час роботи інструмента, NoteUsed за зайнятого замка відкладає запис `used`, а не зупиняє виклик (рішення агента в межах рекомендації рецензента). Статус пункту `open` не з конвенцій реєстру `todos` — замінено на `promoted`.
+- 2026-12-12 17:37 Рецензія, раунд 10 (confirm, знімок `cca9a5a`): PASS with warnings — поділ перевірено скриптом (розділи дослівно, змінено лише частину шляху посилань, 600 посилань ведуть на наявні якорі, набір якорів однаковий), F1–F9 і безпека підтверджено; нові N1 should (DOC-01: визначення `used` і множини маскування не кажуть про копію `share`), N2 should (безпека hypothetical: `share` з `move` прихованого значення людини з `used`), N3 should (`NV_LOCKED` у Reserve, Release, StoreCapture після `next` не описано; бюджет `.catch` ~1 с), N4–N6 prefer.
+- 2026-12-12 17:37 Friction рецензента: context-editor обрізав два виводи Bash (≈ 8 000 і ≈ 9 000 символів) — перечитано через `Read`; спільна тека scratchpad мала файл іншого агента з тією самою назвою, рецензент його перезаписав — бриф наступного рецензента дає окрему теку `/tmp/claudemods/agents/<run id>/`; `ugrep` відмовив на кириличному регулярному виразі — `python3 -I` (відомий факт профілю).
+- 2026-12-12 17:41 Commit sign-off: розробник — «Коміт, N1–N6 у беклог»; знахідки раунду 10 — у TD_20261212_174135_named-values-round10 (тригер — крок C фази 1).
 
 ## Review Rounds
 
@@ -178,6 +202,7 @@ Activity:
 | 7 | delta від 6a1e991 ∪ V1–V5 | confirm | standard — дельта змінює контракти специфікації | 7dcfc7e538457c786a123eee6168940a7c4e101d | PASS — V1–V5 confirmed; W7-1 should, W7-2…W7-5 prefer — advisory → TD_20261212_160934_named-values-spec-backlog (умова розробника) | — |
 | 8 | delta від 7dcfc7e (новий план PL_NVAL, правки SP_NVAL з беклогу) ∪ W7-1…W7-5 | full | standard — новий план і зміни контрактів SP_NVAL | 756e5ad46c00f7da0c41557eeb87b07ccaa6b63a | PASS with warnings — W7-2…W7-5 і межа виводу джерела confirmed, W7-1 частково (S1); S1–S4 should, P1–P9 prefer — advisory (межа раунду 3, supporting), виправлено до коміту | — |
 | 9 | delta від 756e5ad ∪ S1–S4, P1–P9 | confirm | standard — дельта змінює контракти SP_NVAL і фази PL_NVAL | 12a9610fa1f99e82ff1f3d8957b175ace05e8567 | PASS with warnings — S1–S4, P1–P8 confirmed, P9 частково (F10); F1–F3, F10 should, F4–F9 prefer, безпека hypothetical — advisory (межа раунду 3, supporting) → TD_20261212_171051_named-values-round9 (розробник: «Коміт, правки після поділу»); F2 — повтор теми замка (W7-1, S1) | — |
+| 10 | delta від 12a9610 (поділ SP_NVAL, правки раунду 9) ∪ F1–F9, безпека | confirm | standard — поділ специфікації й нове правило замка | cca9a5a16a50bc76684d52f72c462219671aa606 | PASS with warnings — F1–F9 і безпека confirmed; поділ підтверджено; N1–N3 should, N4–N6 prefer — advisory (межа раунду 3) | N1 should DOC-01 → `used`/множина маскування: «розв'язала сесія або скопіював `share` з простору сесії» у §01_04, §01_10, DEC_03, §02_05; N2 should security hypothetical → `share` з `move` прихованого значення людини з `used`: NoteUsed(to) власним замком після замків просторів людини, рядок §05_04; N3 should → гілка `NV_LOCKED` у Reserve (Errors §02_04) і в Release/StoreCapture після `next` (`CAPTURE_SKIPPED(locked)`, резервування — покинуте в пам'яті), рядок §05_04; N4 prefer → NoteUsed бере замок раз на операцію, втрачені відкладені додавання — у межі §01_10; N5 prefer → причина §01_10 і варіант C DEC_09 називають і `$.state`; N6 prefer → «Дві сесії пишуть `GLOBAL`» у фазі 3 — на рівні простору, `write` — у фазі 5 |
 
 ## Coordination Notes
 

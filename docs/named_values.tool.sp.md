@@ -1,0 +1,110 @@
+# Specification: Іменовані значення (мод named-values) — інструмент values
+
+> **Code:** SP_NVAL (дочірній файл набору)
+> **Status:** draft
+> **Created:** 2026-12-12
+> **Updated:** 2026-12-12
+> **Umbrella:** [SP_NVAL](./named_values.sp.md)
+>
+> Інструмент `values` (§02_08) специфікації [SP_NVAL](./named_values.sp.md): операції `list`, `read`, `write`, `delete`, `share`, їх входи, відповіді й помилки. Читати, коли змінюєте інструмент агента (модуль `hooks/tool.ts`).
+
+## Contents
+
+Розділи цього файлу:
+
+- [02_08. Інструмент values](#SP_NVAL_02_08)
+
+## 02. Contracts — інструмент values
+
+### 02_08. Інструмент values  {#SP_NVAL_02_08}
+
+**Purpose:** перелік, читання, запис, видалення й спільний вжиток значень для агента й субагентів (3.4 концепту). Опис — TOOL_DESCRIPTION, статичний.
+
+**Input:**
+| Parameter | Type | Required | Default | Constraints |
+|-----------|------|----------|---------|-------------|
+| op | `list` \| `read` \| `write` \| `delete` \| `share` | yes | — | — |
+| name | string | для всіх, крім `list` | — | граматика імені |
+| space | `SESSION` \| `PROJECT` \| `GLOBAL` \| `RUNTIME` | no | `write`: `SESSION`; `read`, `delete`, `share`: простір, куди веде затінення; `list`: усі простори | `share`: простір джерела; `list`: фільтр |
+| prefix | string | no | `""` | `list`: фільтр імен за початком |
+| value | string | для `write` | — | ≤ VALUE_MAX |
+| note | string | no | новий запис — `""`; наявний — без змін; `share` — примітка джерела | один рядок, ≤ 500 символів |
+| hidden | bool | no | новий запис — `false`; наявний — без змін; `share` — прапорець джерела | `write`, `share`: `false` для наявного прихованого — `NV_LOOSEN` |
+| readonly | bool | no | так само, як `hidden` | так само, як `hidden` |
+| overwrite | bool | no | `false` | `write`, `delete`, `share`: дозвіл змінити чуже значення |
+| lines | string | no | — | `read`: `<від>-<до>`, з 1 |
+| search | string | no | — | `read`: підрядок, з урахуванням регістру |
+| to | `PROJECT` \| `GLOBAL` | для `share` | — | простір призначення |
+| move | bool | no | `false` | `share`: видалити джерело після копії |
+
+**Output** (текст):
+| Op | Результат |
+|----|-----------|
+| list | рядок на значення: `※<SPACE>::<name>  <visible\|hidden> <RW\|RO>  <size> chars  <owner коротко>  ["<перегляд>"]  [— <note>]  [(shadowed by <SPACE>)]`; перегляд — лише видимого, перший рядок до PREVIEW_MAX символів; вбудовані — з вмістом; нечитаний простір — рядок з назвою файлу й рядком помилки; порядок — `SESSION`, `PROJECT`, `GLOBAL`, `RUNTIME`, за абеткою; не більше LIST_MAX рядків, далі — LIST_TAIL |
+| read | вміст видимого значення до READ_MAX символів; `lines` — рядки з номерами; `search` — до SEARCH_MAX рядків із номерами; понад межу — обрізано з підказкою `lines`; вкладені посилання — як записано, нерозгорнутими; відповідь проходить Mask ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)), тож прихований вміст у видимому значенні показано як RefText |
+| write | `written ※<SPACE>::<name> (<visible\|hidden>, <size> chars)` |
+| delete | `deleted ※<SPACE>::<name>` |
+| share | `copied\|moved ※<FROM>::<name> to ※<TO>::<name>` |
+
+**Errors:**
+| Code | Condition | Guidance |
+|------|-----------|----------|
+| NV_BAD_OP | невідома операція чи бракує обов'язкового поля; `share` у той самий простір (`share into the same space`): простір джерела — `to` | схема інструмента; для `share` — інший `to` |
+| NV_BAD_NAME, NV_RESERVED | ім'я поза граматикою; зарезервоване ім'я (SPACES, BUILTINS) | інше ім'я |
+| NV_NOT_FOUND | `read`, `delete`, `share` — імені немає; `share` зі `space: RUNTIME` | `list` |
+| NV_HIDDEN_READ | `read` прихованого значення | вміст не показується; вживати `※name` |
+| NV_READONLY | зміна, видалення чи перенесення значення з `readonly`; будь-яка зміна `RUNTIME` | лише людина знімає `readonly` у файлі |
+| NV_FOREIGN | значення записав інший власник, а `overwrite` немає | відмова називає власника; `overwrite: true` |
+| NV_LOOSEN | агент знімає `hidden` чи `readonly` наявного значення | лише людина послаблює права |
+| NV_HIDDEN_SHORT | приховане значення коротше HIDDEN_MIN | довший вміст чи видиме значення |
+| NV_TOO_BIG | вміст понад VALUE_MAX | захоплення обрізає, запис відмовляє |
+| NV_SPACE_UNREADABLE | файл простору не розбирається | людині виправити файл |
+| NV_LOCKED | замок файлу не взято за LOCK_WAIT_MS | повторити |
+| NV_SPACE_FULL | `write`, `share` чи захоплення нового імені в простір, що вже тримає VALUES_MAX значень (у просторі сесії лічба — імена `values` і живих резервувань разом, [§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) | видалити непотрібні значення |
+| NV_CAPTURE_BUSY | `write`, `delete` чи `share` імені простору сесії, яке зараз захоплює виклик ([§04_02](./named_values.sp.md#SP_NVAL_04_02)) | дочекатися кінця того виклику |
+
+**Processing logic:**
+```
+write(name, space, value, note?, flags, overwrite):
+    CheckName(name); IF space == RUNTIME: NV_READONLY
+    WITH lock(space file):                           # §02_09: замок на тіло операції, без вкладення
+        WriteRules(name, space, {content: value}, note, flags, overwrite, origin = agent)
+WriteRules(name, space, def, note, flags, overwrite, origin):   # усередині тіла з замком файлу space; власного замка не бере
+    IF space == SESSION AND live reserved[name]: NV_CAPTURE_BUSY   # ім'я захоплює виклик (DEC_13 концепту; живе — §02_10)
+    cur = read entry
+    IF cur:
+        IF cur.readonly: NV_READONLY
+        IF cur.owner != caller AND NOT overwrite: NV_FOREIGN(cur.owner)
+        IF (cur.hidden AND flags.hidden == false) OR (cur.readonly AND flags.readonly == false): NV_LOOSEN
+        absent flags ← cur; note absent → cur.note
+    ELSE IF count(names(values) ∪ names(live reserved)) >= VALUES_MAX: NV_SPACE_FULL   # reserved — лише в SESSION
+    IF flags.hidden AND def.content AND len(def.content) < HIDDEN_MIN: NV_HIDDEN_SHORT
+        # визначення env чи command перевіряє Resolve, як джерело людини (§02_02)
+    WriteEntry(space file, {def, note ?? "", hidden, readonly, owner: caller, origin, updated: now})
+        # з ключів value, env, command лишається один — з def; інші ключі запису видаляються
+delete(name, space, overwrite): WITH lock(space file): DeleteRules — те саме без запису вмісту; захоплюване ім'я → NV_CAPTURE_BUSY; RO → NV_READONLY; чуже без overwrite → NV_FOREIGN
+share(name, space?, to, move, note?, flags, overwrite):
+    CheckName(name)                                  # NV_BAD_NAME; NV_RESERVED для SPACES і BUILTINS — вбудоване не ділиться
+    IF space == RUNTIME: NV_NOT_FOUND                # у RUNTIME лише вбудовані, а їх CheckName уже відмовив
+    IF space == to: NV_BAD_OP(share into the same space)
+    WITH locks of src space and `to`, each once, in the order SESSION, PROJECT, GLOBAL:   # простір джерела при space = null — Lookup нижче
+        src = Lookup(name, space)                    # визначення як записано: джерело не запускається
+        IF src.space == SESSION AND live reserved[name]: NV_CAPTURE_BUSY   # до запису в `to`
+        target flags = src flags OR requested flags  # лише посилення
+        origin = src.origin == capture ? capture : agent   # непрозорість захопленого переходить разом із ним (I7)
+        WriteRules(name, to, src.def, note ?? src.note, target flags, overwrite, origin)   # усередині тіла з замком `to`
+        IF src.space == SESSION AND target flags.hidden: NoteUsed(to, name)   # усередині тіла з замком сесії: копія маскується й після перезавантаження модуля
+        IF move: DeleteRules(name, src.space, overwrite)                  # усередині тіла з замком src
+```
+`src.def` — визначення джерела як записано: `{content}` для `value` і для значення сесії (вміст `values/<name>`), `{env}` чи `{command}` для джерела людини. Тож `share` визначення `env` чи `command` у файл `to` пише той самий ключ, а не вміст.
+
+**Lookup(name, space)** — затінення Resolve без розв'язання: запис файлу людини з `value`, `env` чи `command` як записано, у SESSION — запис і вміст `values/<name>`; імені немає — `NV_NOT_FOUND`. Lookup не запускає джерела й не викликає NoteUsed: `share` не віддає вмісту моделі, а визначення `env` чи `command` копіюється нерозв'язаним; лише копія прихованого значення сесії додається в `used` кроком `share` (вміст, який множина маскування вже тримала, лишається замаскованим). Коли `space` — null, мод спершу бере замок сесії й шукає ім'я в знімку SESSION, прочитаному під цим замком: є — далі все під ним разом із замком `to`; немає — знімає його, визначає простір джерела `s` за знімками PROJECT і GLOBAL (`s` = `to` — `NV_BAD_OP` `share into the same space` до замків), бере замки `s` і `to` за тим самим порядком і повторює Lookup(name, s) лише в `s` (імені там уже немає — `NV_NOT_FOUND`). Тож резервування не з'явиться між перевіркою й видаленням, а жоден замок не береться двічі.
+
+Власник `caller` — `<session_id>/<агент виклику>`. Агент тієї самої сесії з тим самим ідентифікатором — той самий власник; агент іншої сесії — інший ([SP_NVAL_DEC_06](./named_values.sp.md#SP_NVAL_DEC_06)).
+
+## Changelog
+
+| Date | Change |
+|------|--------|
+| 2026-12-12 | Поділ SP_NVAL (PL_NVAL фаза 1, крок A; [PL_NVAL_DEC_02](./named_values.plan.md#PL_NVAL_DEC_02)): §02_08 інструмент `values`: операції list, read, write, delete, share, помилки перенесено дослівно з [named_values.sp.md](./named_values.sp.md), якорі без змін |
+| 2026-12-12 | Рецензія, раунд 9 (TD_20261212_171051_named-values-round9): `share` у той самий простір — `NV_BAD_OP` до запису, і для затінення, що веде в `to` (у Lookup — до замків); `share` зі `space: RUNTIME` — `NV_NOT_FOUND` до замків; WriteRules бере `note` явно (`write` — запитана, `share` — запитана, інакше примітка джерела); копія прихованого значення сесії — NoteUsed під замком сесії; коментарі замків — за правилом «без вкладення» (§02_09) |
