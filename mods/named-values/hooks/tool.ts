@@ -1,4 +1,4 @@
-// [SP_NVAL_02_08] The tool `values`: list, read, write, delete and share, with the rights (owner and
+// [SP_NVAL_02_08] The tool `values`: list, read, write, delete, share and guide, with the rights (owner and
 // `overwrite`, tightening only, read-only), the limits and the answers of §02_08. Its answer passes Mask in
 // OnToolCall ([SP_NVAL_02_04]): a hidden value never shows. Pure behind the spaces, the sources and the
 // masking memory; register.ts binds the call to `$`.
@@ -32,6 +32,10 @@ import {
   BUILTIN_SET,
   CONTENT_MISSING,
   deleted,
+  GUIDE_FAILED,
+  GUIDE_TOPICS,
+  guideFile,
+  type GuideTopic,
   HIDDEN_MIN,
   LIST_MAX,
   listTail,
@@ -71,6 +75,8 @@ export interface ToolDeps {
   // the masking set of the call ([SP_NVAL_02_05]): `read` and `list` mask a content before they cut, split or
   // quote it, so no reshaping splits hidden content that Mask of the answer would then miss (F1, round 19)
   pairs(): Promise<readonly Pair[]>
+  // [SP_NVAL_01_11] a document of the mod's skill, read through the binding on every call
+  guide(topic: GuideTopic): Promise<string>
 }
 
 export interface ToolAnswer {
@@ -88,6 +94,11 @@ class Refused {
 
 const refuse = (code: NvCode, detail: string | null = null): never => {
   throw new Refused(code, detail)
+}
+
+// A failure the op answers itself, as the call's error (GUIDE_FAILED): its debug line is already written.
+class Failed {
+  constructor(readonly text: string) {}
 }
 
 // ---- the input: the model's arguments, read by known keys only (STRUCT-09)
@@ -527,9 +538,26 @@ async function share(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
   return shared(move, refText(from, name), toRef)
 }
 
+// ---- guide
+
+// [SP_NVAL_02_08] One document of the mod's skill, whole ([SP_NVAL_DEC_11]); like every answer of the tool it
+// passes Mask in OnToolCall. A failed read is GUIDE_FAILED, with a debug line naming the file (ERR-01).
+async function guide(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
+  const topic = str(a, 'topic')
+  if (topic === undefined) return refuse('NV_BAD_OP', NEED('topic'))
+  if (!(GUIDE_TOPICS as readonly string[]).includes(topic)) refuse('NV_BAD_OP', BAD_FIELD('topic', GUIDE_TOPICS.join(' or ')))
+  const t = topic as GuideTopic
+  try {
+    return await d.guide(t)
+  } catch (err) {
+    d.st.io.debug(`named-values: values guide: ${guideFile(t)}: ${errorText(err)}`)
+    throw new Failed(GUIDE_FAILED(t))
+  }
+}
+
 // ---- the call
 
-const RUN: Readonly<Record<Op, (d: ToolDeps, a: Record<string, unknown>) => Promise<string>>> = { list, read, write, delete: remove, share }
+const RUN: Readonly<Record<Op, (d: ToolDeps, a: Record<string, unknown>) => Promise<string>>> = { list, read, write, delete: remove, share, guide }
 
 // [SP_NVAL_02_08] One call of `values`: `args` are the tool's arguments in a null-prototype object. A refusal
 // is VALUES_ERROR; a port's failure is VALUES_FAILED with a debug line (ERR-01), never a value's content.
@@ -544,6 +572,7 @@ export async function runValues(deps: ToolDeps, args: Record<string, unknown>): 
     return { ok: true, text: await RUN[op as Op](d, args) }
   } catch (err) {
     if (err instanceof Refused) return { ok: false, text: valuesError(op, err.code, err.detail) }
+    if (err instanceof Failed) return { ok: false, text: err.text }
     d.st.io.debug(`named-values: values ${op}: ${errorText(err)}`)
     return { ok: false, text: VALUES_FAILED(op) }
   }

@@ -58,6 +58,19 @@ export const OWN_TOOL = `mcp__named-values__${TOOL_NAME}`
 export const MAIN_AGENT = 'main' // [SP_NVAL_01_10] the agent of a call of the main conversation
 export const NOTE_MAX = 500 // [SP_NVAL_01_02] one line of a note
 
+// ---- [SP_NVAL_01_11] the mod's skill: its folder, its name in the host's list, the documents of `guide` and
+// the limits tests/skill-check.sh checks (the plugin tests read no files)
+
+export const SKILL_NAME = 'using-values'
+export const SKILL = `named-values:${SKILL_NAME}` // as the host lists the skill
+export const SKILL_DESC_MAX = 250
+export const SKILL_MAX = 4000
+export const GUIDE_TOPICS = ['scenarios', 'reference'] as const
+export type GuideTopic = (typeof GUIDE_TOPICS)[number]
+export const GUIDE_MAX = 9000
+// [SP_NVAL_02_08] the document of a topic, under the plugin root: one home for the binding's read and the debug line
+export const guideFile = (topic: GuideTopic): string => `skills/${SKILL_NAME}/${topic}.md`
+
 // ---- [SP_NVAL_01_10] error codes ([SP_NVAL_02_01]–[SP_NVAL_02_08])
 
 export const ERROR_CODES = [
@@ -101,7 +114,7 @@ export const EVENT_KEYS: ReadonlySet<string> = new Set(['tool', 'tool_use_id', '
 
 // ---- [SP_NVAL_01_08] texts the model and the host read
 
-export const TOOL_DESCRIPTION = "Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL). Agents may make a value hidden or read-only, never the reverse. An unknown name refuses the call before it runs."
+export const TOOL_DESCRIPTION = "Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL), guide (the skill's documents: topic scenarios or reference). Agents may make a value hidden or read-only, never the reverse. An unknown name refuses the call before it runs. Before you first name, capture or hand over a value, open the skill named-values:using-values."
 
 // `tool` in the texts below is the full host name of `values` (STRUCT-08): the agent reads them where no
 // call of the tool stands before them.
@@ -150,9 +163,9 @@ export const listTail = (more: number): string => `+${more} more: narrow the lis
 
 // ---- [SP_NVAL_02_08] the tool `values`: its ops, its answers and its input schema
 
-export const OPS = ['list', 'read', 'write', 'delete', 'share'] as const
+export const OPS = ['list', 'read', 'write', 'delete', 'share', 'guide'] as const
 // [SP_NVAL_02_08] the ops the binding answers at `tool.call`, ahead of the permission check: they change nothing
-export const READ_OPS: ReadonlySet<string> = new Set(['list', 'read'])
+export const READ_OPS: ReadonlySet<string> = new Set(['list', 'read', 'guide'])
 export type Op = (typeof OPS)[number]
 export const SHARE_SPACES = ['PROJECT', 'GLOBAL'] as const
 
@@ -183,6 +196,8 @@ export const valuesError = (op: string, code: NvCode, detail: string | null): st
   `named-values: ${op} refused: ${code}${detail !== null ? ` (${detail})` : ''}; ${GUIDANCE[code]}.`
 
 export const VALUES_FAILED = (op: string): string => `named-values: ${op} failed: ${INTERNAL_ERROR}; try again.`
+export const GUIDE_FAILED = (topic: string): string =>
+  `named-values: guide failed: ${topic}.md of the skill is missing or unreadable; the other ops work.`
 export const SAME_SPACE = 'share into the same space' // the spec's literal
 export const WRITTEN_BY = (owner: string): string => `written by ${owner}`
 export const NEED = (field: string): string => `${field} is required`
@@ -203,10 +218,10 @@ export const searchMore = (more: number): string => `[+${more} more matching lin
 export const VALUES_SCHEMA = {
   type: 'object',
   properties: {
-    op: { type: 'string', enum: [...OPS], description: 'list, read, write, delete or share.' },
+    op: { type: 'string', enum: [...OPS], description: 'list, read, write, delete, share or guide.' },
     name: {
       type: 'string',
-      description: `For every op but list. ASCII letters, digits and _, not starting with a digit, at most ${NAME_MAX} characters; not a space name; the RUNTIME names are read-only.`,
+      description: `For every op but list and guide. ASCII letters, digits and _, not starting with a digit, at most ${NAME_MAX} characters; not a space name; the RUNTIME names are read-only.`,
     },
     space: {
       type: 'string',
@@ -230,6 +245,11 @@ export const VALUES_SCHEMA = {
     search: { type: 'string', description: `read: only the lines that hold this text (case-sensitive), at most ${SEARCH_MAX} lines.` },
     to: { type: 'string', enum: [...SHARE_SPACES], description: 'share: the space to copy into.' },
     move: { type: 'boolean', description: 'share: delete the source after the copy.' },
+    topic: {
+      type: 'string',
+      enum: [...GUIDE_TOPICS],
+      description: `guide: a document of the skill ${SKILL}: scenarios (tasks step by step) or reference (forms, spaces, ops, rights, masking, errors).`,
+    },
   },
   required: ['op'],
 } as const
@@ -246,7 +266,8 @@ export const spawnLine = (tool: string, names: readonly SpawnName[], more: numbe
   if (more > 0) listed.push(`+${more} more`)
   return (
     `Named values: ${MARK}name in any tool input is replaced with its value outside your context ` +
-    `(${MARK}SPACE${SPACE_SEP}name, ${MARK}name${MOD_SEP}${MOD_SH}); list and read them with ${tool}. ` +
+    `(${MARK}SPACE${SPACE_SEP}name, ${MARK}name${MOD_SEP}${MOD_SH}); list and read them with ${tool}; ` +
+    `the skill ${SKILL} tells how to use them. ` +
     `Available: ${listed.length > 0 ? listed.join(', ') : 'none'}.`
   )
 }

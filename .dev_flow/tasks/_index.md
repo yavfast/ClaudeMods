@@ -30,6 +30,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261213_083812_named-values-skill](task_20261213_083812_named-values-skill.md) — `a66b7f48` — `done` 2026-12-13 — Навичка мода named-values: `named-values:using-values` (короткий опис, сценарії й довідник через операцію `guide`), поділ концепту C_NVAL, фаза 8 PL_NVAL
 - [task_20261212_085424_named-values](task_20261212_085424_named-values.md) — `a66b7f48` — `done` 2026-12-13 — Іменовані значення: спайки named_values і named_values_forms, концепт C_NVAL, специфікація SP_NVAL (парасолька й п'ять дочірніх), план PL_NVAL (7 фаз, `completed`) і мод `mods/named-values`; живий прогін на sonnet; мод не встановлено (слово розробника)
 - [task_20261211_133153_cost-ratios-average](task_20261211_133153_cost-ratios-average.md) — `06f11eb4` — `done` 2026-12-11 — context-editor: ваги ціни кешу — одна стала 40 / 100 для будь-якої моделі замість таблиці за версією (H1 TokenEconomizer, SP_CTX_DEC_48)
 - [task_20261211_130524_bare-tool-names](task_20261211_130524_bare-tool-names.md) — `9d6074af` — `done` 2026-12-11 — context-editor: голі назви інструментів мода → «No such tool available»; повні назви в GUIDE_FRAME (TOOL_NAMES), вступі без посібника (INTRO_WITH_NAMES), сліді й звіті (SP_CTX_02_27, 02_64, 01_05), правило STRUCT-08

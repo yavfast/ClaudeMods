@@ -10,17 +10,17 @@
 > **Plan:** [PL_NVAL](./named_values.plan.md)
 > **Children:** п'ять дочірніх файлів — чотири за модулями й критерії перевірки; таблиця «Дочірні файли набору» в [§02](#SP_NVAL_02)
 
-> Структури й контракти окремого мода `mods/named-values`: граматика посилань із маркером `※`, простори `SESSION`, `PROJECT`, `GLOBAL` і вбудований `RUNTIME`, файли просторів (підмножина TOML для людини, JSON і файли вмісту для сесії), підстановка в хуку виклику, рішення про дозвіл, маскування, захоплення, інструмент `values`, рядок субагента. Читати перед планом PL_NVAL і перед кодом мода. Ця парасолька тримає спільні структури, перевірки, життєві цикли, критерії перевірки, відкат і рішення SP_NVAL_DEC_01–DEC_10; граматика й підстановка — у [refs](./named_values.refs.sp.md), файли просторів і розв'язання — у [storage](./named_values.storage.sp.md), хуки й маскування — у [hooks](./named_values.hooks.sp.md), інструмент `values` — у [tool](./named_values.tool.sp.md).
+> Структури й контракти окремого мода `mods/named-values`: граматика посилань із маркером `※`, простори `SESSION`, `PROJECT`, `GLOBAL` і вбудований `RUNTIME`, файли просторів (підмножина TOML для людини, JSON і файли вмісту для сесії), підстановка в хуку виклику, рішення про дозвіл, маскування, захоплення, інструмент `values`, рядок субагента, навичка мода `named-values:using-values` з двома документами. Читати перед планом PL_NVAL і перед кодом мода. Ця парасолька тримає спільні структури, перевірки, життєві цикли, критерії перевірки, відкат і рішення SP_NVAL_DEC_01–DEC_11; граматика й підстановка — у [refs](./named_values.refs.sp.md), файли просторів і розв'язання — у [storage](./named_values.storage.sp.md), хуки й маскування — у [hooks](./named_values.hooks.sp.md), інструмент `values` — у [tool](./named_values.tool.sp.md).
 
 ## Contents
 
-- [01. Data Structures](#SP_NVAL_01) — позначення, сховище, значення, тексти, константи, структури розбору й розв'язання; граматика посилань — у [refs](./named_values.refs.sp.md#SP_NVAL_01_05), файли просторів і вбудовані значення — у [storage](./named_values.storage.sp.md#SP_NVAL_01_03)
+- [01. Data Structures](#SP_NVAL_01) — позначення, сховище, значення, тексти, константи, структури розбору й розв'язання, навичка мода; граматика посилань — у [refs](./named_values.refs.sp.md#SP_NVAL_01_05), файли просторів і вбудовані значення — у [storage](./named_values.storage.sp.md#SP_NVAL_01_03)
 - [02. Contracts](#SP_NVAL_02) — таблиця дочірніх файлів з контрактами: розбір і підстановка ([refs](./named_values.refs.sp.md#SP_NVAL_02_01)), розв'язання, файли просторів і простір сесії ([storage](./named_values.storage.sp.md#SP_NVAL_02_02)), хуки виклику, маскування, дозвіл, субагенти ([hooks](./named_values.hooks.sp.md#SP_NVAL_02_04)), інструмент `values` ([tool](./named_values.tool.sp.md#SP_NVAL_02_08))
 - [03. Validation Rules](#SP_NVAL_03) — входи ззовні мода, інваріанти між структурами
 - [04. State Transitions](#SP_NVAL_04) — значення, резервування захоплення, простір сесії
 - [05. Verification Criteria](#SP_NVAL_05) — функціональні очікування, інваріанти, інтеграційні сценарії, крайові випадки — у [verify](./named_values.verify.sp.md#SP_NVAL_05_01)
 - [06. Reversibility](#SP_NVAL_06) — відкат
-- [07. Design Decisions](#SP_NVAL_DEC) — SP_NVAL_DEC_01–DEC_10
+- [07. Design Decisions](#SP_NVAL_DEC) — SP_NVAL_DEC_01–DEC_11
 - [Changelog](#changelog)
 
 ## 01. Data Structures  {#SP_NVAL_01}
@@ -76,7 +76,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 
 | Текст | Зміст |
 |-------|-------|
-| TOOL_DESCRIPTION | Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL). Agents may make a value hidden or read-only, never the reverse. An unknown name refuses the call before it runs. |
+| TOOL_DESCRIPTION | Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL), guide (the skill's documents: topic scenarios or reference). Agents may make a value hidden or read-only, never the reverse. An unknown name refuses the call before it runs. Before you first name, capture or hand over a value, open the skill named-values:using-values. |
 | REFUSAL | `named-values: refused before running: <reasons>. List names with <tool> op=list; write ※※ for a literal ※.` — `<reasons>` через `; `, кожна причина називає RefText чи ім'я й код ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)), без вмісту: помилка Expand — `<raw>: <code>`, далі ` at <ref>`, коли `ref` є й відрізняється від `raw`, і ` (<reason>)`, коли причина є (`raw` порожній — `input`); відмова резервування — `※→<name>: <code>`, для `NV_FOREIGN` — ще ` (written by <owner>)`; збій хука до `next` — `internal error` |
 | CAPTURE_CARD | `named-values: captured the result into ※SESSION::<name> (<hidden\|visible>, <size> chars, <lines> lines[, truncated to <VALUE_MAX> chars]). Use ※<name> in later calls[; read it with <tool> op=read].` Порада `read` — лише для видимого значення: приховане `read` відмовляє (`NV_HIDDEN_READ`). Хост ставить перед ним «<called tool> ran, and a plugin withheld its result:», де `<called tool>` — назва інструмента, чий результат утримано ([SP_NVAL_DEC_02](#SP_NVAL_DEC_02)) |
 | CAPTURE_SKIPPED | `named-values: nothing was captured into ※<name>: <reason>.` — завжди в `{ deny }`: після відмови чи помилки виклику — за його замаскованим текстом, для надто короткого прихованого результату, для втраченого резервування (`reservation lost`, [§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) і для замка, якого StoreCapture не взяв (`locked`), — сам ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) |
@@ -93,7 +93,8 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | NO_MATCH | `no line contains the text` — пошук без жодного рядка |
 | VALUES_ERROR | `named-values: <op> refused: <code>[ (<деталь>)]; <порада>.` — відмова інструмента `values`: код і порада — за таблицею помилок §02_08 (порада — англійською, з межами, що їх називає код); деталь — власник (`written by <owner>`), файл і рядок, поле, ім'я, як його надіслано (до 64 символів, для `NV_BAD_NAME` і `NV_RESERVED`), кількість рядків значення (`lines` за кінцем), `share into the same space` чи розмір файлу простору (`space file over FILE_MAX bytes` — NV_TOO_BIG від WriteEntry), ніколи не вміст |
 | VALUES_FAILED | `named-values: <op> failed: internal error; try again.` — збій порту інструмента `values`; причина — лише в рядку налагодження |
-| SPAWN_LINE | `Named values: ※name in any tool input is replaced with its value outside your context (※SPACE::name, ※name@sh); list and read them with <tool>. Available: <RefText без маркера>[ (hidden)], …[, +<N> more].` — до SPAWN_NAMES_MAX імен; без жодного імені — `Available: none.`; `<tool>` — повна назва інструмента `values` |
+| GUIDE_FAILED | `named-values: guide failed: <topic>.md of the skill is missing or unreadable; the other ops work.` — документа навички немає чи він не читається ([§01_11](#SP_NVAL_01_11)); причина й шлях — лише в рядку налагодження |
+| SPAWN_LINE | `Named values: ※name in any tool input is replaced with its value outside your context (※SPACE::name, ※name@sh); list and read them with <tool>; the skill named-values:using-values tells how to use them. Available: <RefText без маркера>[ (hidden)], …[, +<N> more].` — до SPAWN_NAMES_MAX імен; без жодного імені — `Available: none.`; `<tool>` — повна назва інструмента `values` |
 
 ### 01_09. Константи  {#SP_NVAL_01_09}
 
@@ -125,6 +126,11 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | SESSION_KEEP_DAYS | 30 | днів без змін, після яких теку сесії прибирають |
 | KEY_MAX | 120 | довжина RootKey |
 | TOOL_NAME | `values` | назва інструмента мода |
+| SKILL_NAME | `using-values` | тека й ім'я навички мода; хост показує її як `named-values:using-values` ([§01_11](#SP_NVAL_01_11)) |
+| SKILL_DESC_MAX | 250 | символів опису навички, який хост завжди показує в переліку навичок |
+| SKILL_MAX | 4000 | символів файлу `SKILL.md`: загальний короткий опис ([SP_NVAL_DEC_11](#SP_NVAL_DEC_11)) |
+| GUIDE_TOPICS | `scenarios`, `reference` | теми операції `guide`; документи `<тема>.md` теки навички |
+| GUIDE_MAX | 9000 | символів одного документа навички |
 
 ### 01_10. Структури розбору й розв'язання  {#SP_NVAL_01_10}
 
@@ -165,6 +171,25 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | used | set of RefText | приховані значення людини, розв'язані в цьому процесі, і копії, які `share` додав у `used` ([§02_08](./named_values.tool.sp.md#SP_NVAL_02_08)) (для Mask значень із джерелом: приховане `value = …` Mask бере з файлу людини й без `used`, [DEC_03](#SP_NVAL_DEC_03)), з відкладеними змінами — додаваннями й вилученнями, ще не записаними в `space.json.used` ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) |
 | retired | list of (content, RefText), від найстарішого | останній вміст прихованих значень будь-якого простору, які процес бачив і які потім видалено чи замінено ([§04_01](#SP_NVAL_04_01)); тримається, поки модуль мода завантажено, — до кінця процесу чи перезавантаження модуля (для Mask); однаковий вміст — один запис із найновішим RefText, який стає найновішим і за порядком витіснення; понад RETIRED_MAX записів чи RETIRED_CHARS_MAX символів найстаріші записи виходять, і їхній вміст більше не маскується ([SP_NVAL_DEC_09](#SP_NVAL_DEC_09)); запис, чиє значення (той самий RefText) новий знімок має видимим із тим самим вмістом, вилучається при наступній побудові множини маскування, бо видимі значення мод не маскує |
 
+### 01_11. Навичка мода  {#SP_NVAL_01_11}
+
+Навичка `named-values:using-values` ([3.9 концепту](./named_values.mechanisms.concept.md#C_NVAL_03_09), [C_NVAL_DEC_15](./named_values.concept.md#C_NVAL_DEC_15)) — файли теки `mods/named-values/skills/<SKILL_NAME>/`. Хост знаходить навичку сам у теці `skills/` плагіна, показує її опис у переліку навичок як `named-values:<SKILL_NAME>`, а текст `SKILL.md` віддає, коли агент відкриває навичку. Документи навички віддає операція `guide` інструмента `values` ([tool §02_08](./named_values.tool.sp.md#SP_NVAL_02_08)).
+
+| Файл | Зміст | Межа |
+|------|-------|------|
+| `SKILL.md` | frontmatter: `name: <SKILL_NAME>`, `description:` — один рядок: коли відкривати навичку (перед першим іменуванням, захопленням чи передачею значення) і що в ній. Тіло — загальний короткий опис: що дають іменовані значення агентові в роботі з власним контекстом (назви понять і значень, проміжні результати поза контекстом, передача субагентам за іменем, секрет без показу); як почати (`values` з `op: list`); коротко — що назвати, коли захоплювати, що передавати субагентові; граматику дає опис інструмента; документи — `values` з `op: guide` і `topic` | опис ≤ SKILL_DESC_MAX символів; файл ≤ SKILL_MAX |
+| `scenarios.md` | сценарії, кожен — мета, кроки викликами, що бачить агент: назвати значення, яке повторюється; тримати великий результат поза контекстом (захоплення, читання частинами, вжиток далі за іменем); передати значення субагентові й отримати результат за іменем; користуватися секретом, не бачачи його; зберегти факт для наступних сесій (`share` у `PROJECT` чи `GLOBAL`); відмова і що робити (невідоме ім'я, чуже значення, RO, зайняте захоплення) | ≤ GUIDE_MAX |
+| `reference.md` | довідник: форми посилань і захоплення; простори, затінення, вбудовані значення `RUNTIME`; операції інструмента з їхніми входами; права (видимість, RO, власник, позначка перезапису); маскування і його межі; що бачить людина (діалоги, файли просторів); коди помилок і що робити з кожним | ≤ GUIDE_MAX |
+
+Тексти навички — англійською ([SP_NVAL_DEC_07](#SP_NVAL_DEC_07)). Тести мода файлів не читають (`claude plugin test` запускає їх без файлової системи), тож навичку перевіряє скрипт `mods/named-values/tests/skill-check.sh`:
+
+- ім'я у frontmatter і назва теки — SKILL_NAME з `hooks/texts.ts`;
+- опис непорожній і не довший за SKILL_DESC_MAX символів; `SKILL.md` не довший за SKILL_MAX; кожен документ GUIDE_TOPICS є і не довший за GUIDE_MAX;
+- `SKILL.md` і кожен документ називають інструмент повною назвою OWN_TOOL (`mcp__named-values__values`) у кожному прикладі виклику: агент читає навичку там, де виклику інструмента перед нею немає (правило STRUCT-08 для текстів хуків, тут — за тією самою причиною); скрипт перевіряє, що кожен файл навички містить OWN_TOOL;
+- кожне слово `NV_…` у файлах навички — код ERROR_CODES; кожне уточнення `@<слово>` одразу після посилання — з MODIFIERS, а одразу після позначки захоплення — з CAPTURE_MODIFIERS (граматика [refs §01_05](./named_values.refs.sp.md#SP_NVAL_01_05) лишає інше уточнення буквальним текстом); кожна назва перед `::` у посиланні — з SPACES; `reference.md` називає кожну операцію OPS, а `SKILL.md` — кожну тему GUIDE_TOPICS.
+
+Скрипт друкує лічбу символів і повертає ненульовий код на будь-якому порушенні.
+
 ## 02. Contracts  {#SP_NVAL_02}
 
 **Дочірні файли набору** (поділ 2026-12-12, PL_NVAL фаза 1, крок A, [PL_NVAL_DEC_02](./named_values.plan.md#PL_NVAL_DEC_02); якорі без змін). Контракти §02 — у цих файлах; критерії перевірки §05 — у [named_values.verify.sp.md](./named_values.verify.sp.md) (поділ 2026-12-13, на старті фази 6 PL_NVAL); спільні розділи — §01_01, §01_02, §01_07–§01_10, §03, §04, §06 і рішення — у цій парасольці.
@@ -174,7 +199,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | [named_values.refs.sp.md](./named_values.refs.sp.md) | §01_05 граматика посилань, §02_01 ParseItems, §02_03 Expand | active |
 | [named_values.storage.sp.md](./named_values.storage.sp.md) | §01_03 файл простору людини (підмножина TOML), §01_04 файл простору сесії, §01_06 вбудовані значення, §02_02 Resolve, §02_09 ReadSpace, WriteEntry, TakeLock, §02_10 простір сесії й прибирання | active |
 | [named_values.hooks.sp.md](./named_values.hooks.sp.md) | §02_04 OnToolCall, §02_05 Mask, §02_06 OnToolCheck, §02_07 OnAgentSpawn, OnAgentReport, OnReceive, OnAppend і OnSubmit | active |
-| [named_values.tool.sp.md](./named_values.tool.sp.md) | §02_08 інструмент `values`: операції list, read, write, delete, share, помилки | active |
+| [named_values.tool.sp.md](./named_values.tool.sp.md) | §02_08 інструмент `values`: операції list, read, write, delete, share, guide, помилки | active |
 | [named_values.verify.sp.md](./named_values.verify.sp.md) | §05_01 функціональні очікування, §05_02 інваріанти, §05_03 інтеграційні сценарії, §05_04 крайові випадки | active |
 
 ## 03. Validation Rules  {#SP_NVAL_03}
@@ -254,6 +279,7 @@ stateDiagram-v2
 | Data/state | Тека `$HOME/.claude/named-values/` лишається; людина видаляє її вручну. Простори сесій зникають самі за SESSION_KEEP_DAYS, поки мод увімкнено. |
 | Artifacts | Плагін `mods/named-values` вимикають або видаляють з маркетплейсу `claudemods`. |
 | Dependent modules | Інші моди від нього не залежать; context-editor і visual працюють як без нього. |
+| Навичка мода | Тека `mods/named-values/skills/using-values/` видаляється; з TOOL_DESCRIPTION — речення навички й операція `guide`, з SPAWN_LINE — речення навички, з VALUES_SCHEMA — `guide` і `topic`: кеш визначення інструмента переписується раз. |
 | External contracts | Немає. Посилання, які агент пише з пам'яті розмови після вимкнення, доходять до інструментів буквально (DEC_07 концепту). |
 
 ## 07. Design Decisions  {#SP_NVAL_DEC}
@@ -422,6 +448,24 @@ stateDiagram-v2
 **Rationale:** прогалину знайшов код фази 2 PL_NVAL: специфікація обмежувала глибину, а не обсяг роботи. Правило проєкту PERF-02 — межа, яка має обмежити час, рахує зроблену роботу, кожне читання теж. Розробник вибрав рекомендований варіант: «Посилання + символи (Рекомендовано)» (2026-12-12). EXPAND_CHARS_MAX = FILE_MAX: вхід, що прямо вставляє одне найбільше значення (розбір, складання й вставка VALUE_MAX у поле — 3 145 728 символів), проходить.
 **Rejected because:** B — робота без виводу лишається без межі. C — мовчазний провал під бюджетом хука.
 
+### DEC_11 — Розмір навички й відповідь посібника  {#SP_NVAL_DEC_11}
+
+> **Status:** resolved (agent)
+> **Date:** 2026-12-13
+
+**Question:** Які межі мають текст навички й документи і як `guide` їх віддає?
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — `SKILL.md` ≤ 4000 символів, документ ≤ 9000; `guide` віддає документ цілком | текст навички справді короткий; документ — одна відповідь, близько 2 300 токенів |
+| B — `SKILL.md` ≤ 9000, як навички інших модів | дозволяє довгий текст навички замість короткого опису |
+| C — `guide` з рядками й пошуком, як `read` | агент читає документ частинами й може пропустити розділ; більше входів у схемі |
+
+**Decision:** A.
+**Rationale:** розробник хотів у навичці «загальний короткий опис» ([C_NVAL_DEC_15](./named_values.concept.md#C_NVAL_DEC_15)), а межа 4000 тримає його коротким і перевіряється скриптом. Документ відкривають, щоб прочитати весь: сценарій чи розділ довідника, прочитаний частково, вчить гірше. Відповідь `guide`, як і кожна відповідь інструмента мода, проходить маскування OnToolCall ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)).
+**Rejected because:** B — довгий текст при кожному відкритті навички; C — складніший вхід без користі для документа на кілька тисяч символів.
+
 ## Changelog
 
 | Date | Change |
@@ -456,3 +500,5 @@ stateDiagram-v2
 | 2026-12-13 | Рецензія фази 6, раунд 21: §01_08 — ALLOW_OWN_REASON (F3) |
 | 2026-12-13 | Живий прогін фази 7 PL_NVAL: DEC_03 → D (приховане значення людини, записане як `value = …`, маскується від початку сесії, з джерелом — після першого вжитку); TOOL_DESCRIPTION (§01_08) каже, що маскування охоплює й звіти та повідомлення субагентів і коли маскується значення з джерелом; рядок `used` (§01_10) |
 | 2026-12-13 | Статус `active`: мод реалізовано за планом PL_NVAL і перевірено живим прогоном фази 7 |
+| 2026-12-13 | Навичка мода ([C_NVAL_DEC_15](./named_values.concept.md#C_NVAL_DEC_15), [C_NVAL_DEC_16](./named_values.concept.md#C_NVAL_DEC_16)): §01_11 файли навички, межі й скрипт перевірки; §01_08 TOOL_DESCRIPTION — операція `guide` і речення навички, SPAWN_LINE — речення навички, GUIDE_FAILED; §01_09 SKILL_NAME, SKILL_DESC_MAX, SKILL_MAX, GUIDE_TOPICS, GUIDE_MAX; §06_01 рядок відкату; DEC_11 |
+| 2026-12-13 | Рецензія фази 8, раунд 1 (F5): §01_11 — скрипт навички перевіряє уточнення посилання за MODIFIERS, а уточнення захоплення — за CAPTURE_MODIFIERS, окремо |

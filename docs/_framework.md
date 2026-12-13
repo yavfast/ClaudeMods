@@ -1,7 +1,7 @@
 # Архітектурна карта: context-editor, visual і named-values
 
 > **Status:** active
-> **Updated:** 2026-12-13 (фаза 6 PL_NVAL: розділ [Мод named-values](#мод-named-values) — порти, шари, стан)
+> **Updated:** 2026-12-13 (фаза 8 PL_NVAL: навичка й порт документів навички в розділі [Мод named-values](#мод-named-values))
 >
 > Жива карта шарів модів `mods/context-editor`, `mods/visual` (розділ [Мод visual](#мод-visual)) і `mods/named-values` (розділ [Мод named-values](#мод-named-values)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її лише `onboard` і `audit code`, не фічі.
 
@@ -103,7 +103,9 @@
 
 Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The named-values mod»), концепт [named_values.concept.md](./named_values.concept.md), специфікація [named_values.sp.md](./named_values.sp.md) з дочірніми `named_values.refs.sp.md`, `named_values.storage.sp.md`, `named_values.hooks.sp.md`, `named_values.tool.sp.md`, `named_values.verify.sp.md`, план [named_values.plan.md](./named_values.plan.md), пастки хоста — пункти 152–179 тематичних файлів [plugin-hooks.md](../.dev_flow/skills/claude-code/plugin-hooks.md).
 
-**Порти.** `SpaceIO` (`hooks/space.ts`: читання, запис, перейменування, стан і перелік файлів, видалення, теки, годинник, журнал налагодження), `LockIO` (`hooks/lock.ts`: тека замка), `SourceIO` (`hooks/resolve.ts`: `printenv` і команда без оболонки). Залежності подій — `CallDeps` (`calls.ts`), `AgentDeps` (`agents.ts`), `ToolDeps` (`tool.ts`), `MaskDeps` (`mask.ts`), `ResolveDeps` (`resolve.ts`). `register.ts` прив'язує порти до `$.fs`, `$.process.run`, `$.clock`, `$.env` і `$.session` і нічого не вирішує.
+**Порти.** `SpaceIO` (`hooks/space.ts`: читання, запис, перейменування, стан і перелік файлів, видалення, теки, годинник, журнал налагодження), `LockIO` (`hooks/lock.ts`: тека замка), `SourceIO` (`hooks/resolve.ts`: `printenv` і команда без оболонки). Залежності подій — `CallDeps` (`calls.ts`), `AgentDeps` (`agents.ts`), `ToolDeps` (`tool.ts`), `MaskDeps` (`mask.ts`), `ResolveDeps` (`resolve.ts`). `register.ts` прив'язує порти до `$.fs`, `$.process.run`, `$.clock`, `$.env` і `$.session` і нічого не вирішує; порт `guide` (`CallDeps`, `ToolDeps`) читає документ навички `skills/using-values/<тема>.md` з теки плагіна (`$.plugin.root`, шлях дає `guideFile` з `texts`).
+
+**Навичка.** `skills/using-values/` — `SKILL.md` (загальний короткий опис) і документи `scenarios.md`, `reference.md`, які віддає операція `guide`; межі й узгодженість з константами `texts.ts` перевіряє `tests/skill-check.sh`, бо тести плагіна файлів не читають.
 
 **Шари (граф імпорту значень, фаза 6 PL_NVAL: 12 модулів, 3 697 рядків).** Нижчий шар не імпортує значень вищого; імпорти типів не враховано.
 

@@ -10,7 +10,7 @@
 > **Depends on:** —
 > **Used by:** —
 >
-> Реалізація мода `mods/named-values` сімома фазами. Перша — поділ SP_NVAL на парасольку й дочірні файли та жива проба контрактів хоста на пробному плагіні: вона закриває перевірки DEC_02 і DEC_07 концепту та SP_NVAL_DEC_02. Далі — ядро посилань, простори й розв'язання, хуки викликів і маскування, інструмент `values`, зв'язування з хостом і, наостанок, живий прогін на моді з перевіркою цінності.
+> Реалізація мода `mods/named-values` вісьмома фазами (восьма — навичка мода). Перша — поділ SP_NVAL на парасольку й дочірні файли та жива проба контрактів хоста на пробному плагіні: вона закриває перевірки DEC_02 і DEC_07 концепту та SP_NVAL_DEC_02. Далі — ядро посилань, простори й розв'язання, хуки викликів і маскування, інструмент `values`, зв'язування з хостом і, наостанок, живий прогін на моді з перевіркою цінності.
 
 ## Goal
 
@@ -26,7 +26,8 @@
 
 - у сесії з модом агент пише `ls ※PROJECT::repo_dir`, і команда виконується зі шляхом;
 - після `gh auth token ※→tok` виклик `curl -H "Authorization: Bearer ※tok" …` проходить, а токена немає ні в контексті, ні в транскрипті;
-- живий прогін міряє, скільки токенів економлять значення і скільки посилань мод відмовив через невідоме ім'я — перевірка цінності з [1.2 концепту](./named_values.concept.md#C_NVAL_01_02).
+- живий прогін перевіряє можливості на справжньому моді, рахує посилання, які мод відмовив через невідоме ім'я, і міряє ціну мода в токенах і часі — перевірка цінності з [1.2 концепту](./named_values.concept.md#C_NVAL_01_02) (мета мода — можливості агента, не економія токенів).
+- навичка `named-values:using-values` вчить агента цих можливостей: короткий опис у тексті навички, сценарії й довідник — документи, які віддає операція `guide` інструмента `values` (фаза 8; [3.9 концепту](./named_values.mechanisms.concept.md#C_NVAL_03_09)).
 
 ## Technology Decisions
 
@@ -40,7 +41,8 @@
 | Замок | тека `<file>.lock`, створена `mkdir` через `$.process.run` (атомарно); покинутий замок перебирається перейменуванням — алгоритм `takeLock`/`releaseLock` з `mods/context-editor/hooks/lock.ts`, скопійований, бо плагін не імпортує модулі іншого плагіна | форма SP_ENV_02_02, яку називає [§02_09](./named_values.storage.sp.md#SP_NVAL_02_09) |
 | Джерела | `$.process.run(['printenv', NAME])` для `env`; `$.process.run(argv, { timeoutMs: SOURCE_TIMEOUT_MS })` для `command`, без оболонки; вивід понад VALUE_MAX — `NV_SOURCE_FAILED` | [§02_02](./named_values.storage.sp.md#SP_NVAL_02_02); `$.env.get` читає лише імена-літерали |
 | Пам'ять процесу | пам'ять модуля в `register.ts`: час завантаження модуля, множина переписаних викликів за `tool_use_id`, кеш знімків за (час зміни, розмір), `sources`, `used`, `retired`; чисті модулі отримують її як порт. Перезавантаження модуля скидає її: `sources` читаються наново, `used` відновлюється з `space.json`, `retired` — ні (межа з [§01_10](./named_values.sp.md#SP_NVAL_01_10)) | [§01_10](./named_values.sp.md#SP_NVAL_01_10), [§02_10](./named_values.storage.sp.md#SP_NVAL_02_10) |
-| Хуки хоста | `tool.call` і `tool.check` без матчера (по одному в модулі), `agent.spawn`, `agent.report`, `session.receive`, `session.append` (двері `prompt` і `delivery`, origin `peer`), `prompt.submit` (промпт `peer`, доставлений у хід, що йде), `session.start` (прибирання); інструмент — `$.tool.register` з `isDeferred: false`; на `list` і `read` інструмента `values` відповідає той самий хук `tool.call` мода через `valuesNext`, до перевірки дозволу (хуки `tool.call` плагінів під модом їх не бачать, plugin-hooks 170); `write`, `delete` і `share` проходять перевірку дозволу (OnToolCheck: `ask` ядра → `allow`), і відповідає на них хук `tool.run` з матчером повної назви | одинадцять можливостей хоста з [4.1 концепту](./named_values.concept.md#C_NVAL_04_01); хук `tool.call` без матчера вже мають context-editor і visual, тож нових утрат (фонове перенесення веб-запиту, живий вивід) мод не додає |
+| Хуки хоста | `tool.call` і `tool.check` без матчера (по одному в модулі), `agent.spawn`, `agent.report`, `session.receive`, `session.append` (двері `prompt` і `delivery`, origin `peer`), `prompt.submit` (промпт `peer`, доставлений у хід, що йде), `session.start` (прибирання); інструмент — `$.tool.register` з `isDeferred: false`; на `list`, `read` і `guide` інструмента `values` відповідає той самий хук `tool.call` мода через `valuesNext`, до перевірки дозволу (хуки `tool.call` плагінів під модом їх не бачать, plugin-hooks 170); `write`, `delete` і `share` проходять перевірку дозволу (OnToolCheck: `ask` ядра → `allow`), і відповідає на них хук `tool.run` з матчером повної назви | одинадцять можливостей хоста з [4.1 концепту](./named_values.concept.md#C_NVAL_04_01); хук `tool.call` без матчера вже мають context-editor і visual, тож нових утрат (фонове перенесення веб-запиту, живий вивід) мод не додає |
+| Навичка мода | файли `mods/named-values/skills/using-values/` (`SKILL.md`, `scenarios.md`, `reference.md`); хост знаходить навичку в теці `skills/` плагіна сам; документи читає порт операції `guide` через `$.fs.read` від `$.plugin.root`; межі й узгодженість із `texts.ts` — скрипт `tests/skill-check.sh` за зразком `mods/visual/tests/skill-check.sh` (тести мода файлів не читають) |
 | Повна назва інструмента | `<tool>` у REFUSAL, CAPTURE_CARD і SPAWN_LINE — назва з відповіді `$.tool.register` на `session.start` (до неї — OWN_TOOL `mcp__named-values__values`, форма назв інструментів context-editor); матчер хука `tool.run` пише ту саму назву літералом | STRUCT-08; фаза 6 звірила назву (димовий запуск) |
 | Тести й типи | `claude plugin test mods/named-values` (`claude-code/testing`, підробні порти); під час фаз — лише тести зміненого (тимчасова тека з `hooks/` і вибраними файлами тестів); `tsc` — `tsconfig.json` над `.claude-plugin/types/`, яку хост пише при `--plugin-dir` (мод не керований), інакше тимчасовий tsconfig із вбудованими типами | CLAUDE.md, «Commands»; пам'ять проєкту «лише зачеплені тести» |
 | Розробка й установлення | розробка й живі прогони — окремий процес `claude --plugin-dir mods/named-values`; рядок `named-values` у `.claude-plugin/marketplace.json`; установлення в user scope — після фази 7, за словом розробника | [PL_NVAL_DEC_04](#PL_NVAL_DEC_04); `visual@claudemods` встановлено так само |
@@ -63,6 +65,8 @@
 | rule | PERF-01, PERF-02, PERF-03 | фази 2–4 | скан за індексом; межа часу джерела рахує весь запуск, межа роботи Expand — кожне вставлене посилання й кожен розібраний і дописаний символ ([SP_NVAL_DEC_10](./named_values.sp.md#SP_NVAL_DEC_10)); `Set` для членства |
 | rule | DOC-01 | фази 1, 7 | зміна правила за результатами проби чи прогону — у всіх твердженнях концепту, специфікації й глосарія тією самою правкою |
 | rule | PROC-01 | усі | час у документах і файлі задачі — з годинника чи git |
+| rule | STRUCT-08 | фаза 8 | навичка й документи називають `mcp__named-values__values` у кожному прикладі виклику: агент читає їх без виклику інструмента перед ними |
+| skill (apply) | `claude-code/plugin-hooks-lists.md` (пункт 143) | фаза 8 | `skill.prompt` плагіна рівня user `sec-default` оминає: текст навички статичний, поточних значень у ньому немає |
 | skill (apply) | `claude-code/plugin-hooks.md` (+ теми `api`, `context`, `dev`; пункти 152–168, з них 159–168 — проба фази 1 на 2.1.346; `messaging` — пункти 109 і 113 про `session.receive`, 163 і 167; `lists` — пункт 143: `skill.prompt` не доходить до плагіна рівня user) | фази 1, 4, 6 | здебільшого `stale`: фаза 1 звіряє наживо те, на що спираються фази 4 і 6 |
 | skill (apply) | `context-editing/named-values-evidence.md` | фази 1, 2, 7 | `current`: ціна форм і маркерів у токенах, точність, TOML проти YAML, пастки 6–8 |
 | skill (update) | `claude-code/plugin-hooks-context.md`, `plugin-hooks-api.md` | фаза 1 | нові пункти: `agent.report` і `session.receive` у плагіні рівня user, текст `{ deny }` після виконання, режим плану, якщо проба покаже нове |
@@ -78,6 +82,7 @@
 - [x] [Phase 5 — Інструмент values](#PL_NVAL_P5)
 - [x] [Phase 6 — Зв'язування з хостом і пакування](#PL_NVAL_P6)
 - [x] [Phase 7 — Живий прогін на моді й перевірка цінності](#PL_NVAL_P7)
+- [x] [Phase 8 — Навичка мода](#PL_NVAL_P8)
 
 ## Phases
 
@@ -235,7 +240,7 @@ What to create:
 What to implement:
 - `register.ts`: хуки `tool.call` і `tool.check` без матчера, `agent.spawn`, `agent.report`, `session.receive`, `session.append` (двері `prompt`), `session.start`; `$.tool.register` інструмента `values` з `isDeferred: false`; порти `SpaceIO`, `LockIO`, `SourceIO` над `$.fs` і `$.process.run`; пам'ять модуля; `.catch` у хуках, які можуть відмовити (`tool.call`, `tool.check`), за §02_04 і §02_06.
 - Рядок `named-values` у маркетплейсі `claudemods`; відкат — за [§06_01](./named_values.sp.md#SP_NVAL_06_01): плагін вимикають чи прибирають із маркетплейсу, тека `$HOME/.claude/named-values/` лишається.
-- Карта проєкту: об'єкт мода й його модулів, зв'язок із `docs.nval`; CLAUDE.md — третій мод у «What this repo is», «Commands» і «Architecture»; `docs/_framework.md` — розділ мода (шари модулів, де живе стан); `README.md` — розділ `named-values` поруч із розділами context-editor і visual: що робить мод, форми посилань, межі маскування з [3.2 концепту](./named_values.concept.md#C_NVAL_03_02) і межі діалогу й режиму плану з [3.8](./named_values.concept.md#C_NVAL_03_08) — це «документація мода», яку називають 3.2 і 3.8 концепту.
+- Карта проєкту: об'єкт мода й його модулів, зв'язок із `docs.nval`; CLAUDE.md — третій мод у «What this repo is», «Commands» і «Architecture»; `docs/_framework.md` — розділ мода (шари модулів, де живе стан); `README.md` — розділ `named-values` поруч із розділами context-editor і visual: що робить мод, форми посилань, межі маскування з [3.2 концепту](./named_values.mechanisms.concept.md#C_NVAL_03_02) і межі діалогу й режиму плану з [3.8](./named_values.mechanisms.concept.md#C_NVAL_03_08) — це «документація мода», яку називають 3.2 і 3.8 концепту.
 
 **Result:** 2026-12-13 — на старті парасольку SP_NVAL поділено (§05 → `named_values.verify.sp.md`, 7 137 слів; пункт беклогу знято) і внесено N1–N4 раунду 20 (TD_20261213_000823; P1, P5 лишаються за тригером). `register.ts` зв'язує `session.start` (реєстрація `values` з `isDeferred: false`, SweepSessions у фоні), `tool.call` і `tool.check` без матчера, `agent.spawn`, `agent.report`, `session.receive`, `session.append` (двері `prompt`) і порти `SpaceIO`, `LockIO`, `SourceIO`; на `list` і `read` відповідає `valuesNext` (`calls.ts`) до перевірки дозволу, на `write`, `delete` і `share` — хук `tool.run` після перевірки, де мод дає allow (раунд 21, F3); залежності агентської події, що не прочиталися, ведуть у гілки збою хуків, і кожен хук має `.catch` з відповіддю своєї гілки збою. Маркетплейс, карта, CLAUDE.md, `docs/_framework.md`, README — розділи мода. Тести — 106; `tsc`, `validate` — ok. Димовий запуск на sonnet (`.dev_flow/cache/live-test/named-values-smoke/`): `values` у переліку з першого запиту, повна назва `mcp__named-values__values` = OWN_TOOL, посилання, захоплення, маскування, `values op=list`, відмова невідомого імені — pass; захопленого токена немає в транскрипті, потоці й журналі; теки 700, файли 600. Друга серія після раунду 21: `values write` — через `tool.check` (`ask` → `allow` мода) і `tool.run`; у режимі плану модель сама не викликала `write` (рядок режиму плану — фаза 7).
 
@@ -256,6 +261,33 @@ What to measure:
 
 **Result:** 2026-12-13 — на старті внесено беклог раунду 22 (TD_20261213_011319). 31 запуск `claude` 2.1.346 на sonnet у трьох серіях (дослідник `live7_20261213_011918`; протокол `.dev_flow/cache/live-test/named-values-live/protocol.md`, таблиця «Вердикти за хостами»). stream-json: рядки §05_03 — pass (форми, default без діалогу, auto, заборона, довідка захоплення, субагент, фоновий звіт, повідомлення субагента на початку ходу й посеред ходу — для моделі, маскування й схема виходу, порядок із context-editor); правило `ask` людини — відмова замість діалогу. Термінал (третя серія, за рецензією раунду 23, F1): default без діалогу, правило `ask` людини (діалог із розгорнутим входом), auto, заборона, довідка захоплення, субагент, фоновий звіт, повідомлення субагента на початку ходу й посеред ходу, маскування в Read, Bash і помилці, порядок із context-editor — pass. Форми (§05_03, перший рядок) прогнано лише в stream-json — рішення агента (Autonomy: full): опис інструмента й модель ті самі в обох хостах. «Доставка тімейта» — `unobserved` в обох хостах (команди агентів немає, plugin-hooks 175). §05_04: режим плану для `values write` — діалог у терміналі, одразу відмова в stream-json; правило `ask` людини на власний інструмент — `list` без діалогу, `write` — діалог у терміналі, відмова в stream-json. Перша серія знайшла дві прогалини маскування, виправлені в цій фазі: повідомлення субагента посеред ходу (тепер OnSubmit, `prompt.submit` з `turnId`; запас — OnAppend на дверях `delivery`) і приховане значення людини до першого вжитку (SP_NVAL_DEC_03 → D); друга й третя серії підтвердили обидва виправлення для моделі. Межа: транскрипт головної розмови тримає первісний текст повідомлення посеред ходу — у полі `origin.body` вкладення, а з вимкненим OnSubmit — у записі черги (plugin-hooks 172, 178). Виміри: економії токенів у трьох задачах немає (+2,6 %, +55 %, +3,3 % вхідних, −10…14 % вихідних; визначення інструмента ≈1 280 кешованих токенів у запиті); невідомих імен 0 на 128 посилань; накладні витрати — медіана 4–6 мс на виклик (p95 9–11 мс), тож пункт беклогу «швидший шлях маскування» не спрацював. Накладні міряла копія мода з рядками часу лише в теці дослідника (диф — `out/b3-measure.diff` протоколу).
 
+### Phase 8 — Навичка мода (`mods/named-values/skills/using-values/`, `hooks/texts.ts`, `hooks/tool.ts`, `hooks/register.ts`) [DONE]  {#PL_NVAL_P8}
+
+**Depends on:** Phase 7
+**Implements:** [3.9 концепту](./named_values.mechanisms.concept.md#C_NVAL_03_09) з [DEC_15](./named_values.concept.md#C_NVAL_DEC_15) і [DEC_16](./named_values.concept.md#C_NVAL_DEC_16); [§01_11](./named_values.sp.md#SP_NVAL_01_11), [§01_08](./named_values.sp.md#SP_NVAL_01_08) (TOOL_DESCRIPTION, SPAWN_LINE, GUIDE_FAILED), [§01_09](./named_values.sp.md#SP_NVAL_01_09) (SKILL_NAME, SKILL_DESC_MAX, SKILL_MAX, GUIDE_TOPICS, GUIDE_MAX), [§02_08](./named_values.tool.sp.md#SP_NVAL_02_08) (`guide`), [§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04) (`guide` у `valuesNext`), [§06_01](./named_values.sp.md#SP_NVAL_06_01) (рядок навички), [SP_NVAL_DEC_11](./named_values.sp.md#SP_NVAL_DEC_11); поділ концепту ([PL_NVAL_DEC_05](#PL_NVAL_DEC_05))
+**Verify:** [SP_NVAL_05_01](./named_values.verify.sp.md#SP_NVAL_05_01) — рядки values «посібник», «тема посібника», «документ не читається», valuesNext «посібник до перевірки дозволу», Тексти «вказівки на навичку» (unit) і «skill-check.sh» (script); [SP_NVAL_05_03](./named_values.verify.sp.md#SP_NVAL_05_03) — «Навичка в переліку й посібник» (live, stream-json, sonnet). Плюс: `claude plugin validate mods/named-values`, `claude plugin test mods/named-values`, `tsc`, `sh mods/named-values/tests/skill-check.sh`.
+
+**Крок A — поділ концепту C_NVAL** ([PL_NVAL_DEC_05](#PL_NVAL_DEC_05)). Після розділу 3.9 концепт має 9 830 слів, понад `soft_split` (8000). Розділ 3 (3.1–3.9, близько 2 830 слів) дослівно переходить у дочірній файл `named_values.mechanisms.concept.md` з тими самими якорями; парасолька тримає lead, Contents, розділи 1, 2, 4, DEC_01–DEC_16, Changelog і таблицю дочірніх файлів (близько 7 200 слів). Посилання на `#C_NVAL_03_*` з інших файлів (специфікація, план, глосарій, навички проєкту, задачі) отримують шлях дочірнього файлу, так само посилання між парасолькою й дочірнім файлом; мапа префіксів `docs/_index.md` веде `C_NVAL_03_*` до дочірнього файлу; рядок змін структурної події — в обох файлах. Перевірка — скрипт якорів: набір якорів до й після однаковий, жодне посилання не бите.
+
+**Крок B — код.** `texts.ts`: SKILL_NAME, SKILL_DESC_MAX, SKILL_MAX, GUIDE_TOPICS, GUIDE_MAX, `guide` в OPS і READ_OPS, `topic` у VALUES_SCHEMA (перелік GUIDE_TOPICS), GUIDE_FAILED(topic), речення навички в SPAWN_LINE (TOOL_DESCRIPTION змінено разом зі специфікацією). `tool.ts`: операція `guide` через порт `ToolDeps.guide(topic)`. `register.ts`: порт — `$.fs.read` файлу `${$.plugin.root}/skills/${SKILL_NAME}/${topic}.md`. Тести: tool (посібник, тема, документ не читається), calls (`valuesNext` для `guide`), тексти (вказівки на навичку й схема).
+
+```
+guide(d, args):
+    topic = args.topic
+    IF topic NOT IN GUIDE_TOPICS: Refused(NV_BAD_OP, BAD_FIELD('topic', GUIDE_TOPICS))
+    TRY text = await d.guide(topic)
+    CATCH err: debug('guide ' + topic + ': ' + reason); RETURN GUIDE_FAILED(topic)   # помилка виклику, як VALUES_FAILED
+    RETURN text                                       # цілком; маскування — в OnToolCall
+```
+
+**Крок C — навичка.** `skills/using-values/SKILL.md` (≤ SKILL_MAX), `scenarios.md` і `reference.md` (кожен ≤ GUIDE_MAX) англійською за §01_11, з повною назвою `mcp__named-values__values` у прикладах викликів; `tests/skill-check.sh` за §01_11. Довідник звіряється з кодом: форми, уточнення, простори, операції й коди помилок — з `texts.ts`.
+
+**Крок D — документи й карта.** README (розділ `named-values`: навичка й операція `guide`), CLAUDE.md (Commands — скрипт навички; розділ мода — навичка й `guide`), `docs/_framework.md` (навичка в розкладці мода), `.session-view/map.json` (об'єкт навички).
+
+**Крок E — живий прогін** рядка §05_03 «Навичка в переліку й посібник»: один-два запуски `claude` у stream-json на sonnet з `--plugin-dir mods/named-values`, вигадані значення, змінні `CLAUDE*` знято; протокол у `.dev_flow/cache/live-test/named-values-skill/` з рядком у `.dev_flow/cache/_index.yaml`; теку `~/.claude/named-values` після прогону видалити. Записати: чи навичка є в переліку навичок, чи агент відкрив навичку й викликав `guide` без діалогу, чи рядок субагента назвав навичку і чи субагент її відкрив.
+
+**Result:** 2026-12-13 — крок A: концепт поділено (парасолька 7 149 слів, [named_values.mechanisms.concept.md](./named_values.mechanisms.concept.md) — 3 082; 37 якорів без змін, посилання глосарія, плану й специфікації на `C_NVAL_03_*` ведуть у дочірній файл, мапа префіксів `docs/_index.md`). Код: операція `guide` (`tool.ts`, порт `ToolDeps.guide`; `register.ts` читає `${$.plugin.root}/skills/using-values/<тема>.md`, шлях дає `guideFile` з `texts.ts`), `guide` у READ_OPS — відповідь `valuesNext` до перевірки дозволу; TOOL_DESCRIPTION, SPAWN_LINE і VALUES_SCHEMA вказують на навичку; 113 тестів, `validate`, `tsc`. Навичка: `SKILL.md` 3 253 / 4 000, `scenarios.md` 5 114 / 9 000, `reference.md` 7 708 / 9 000 символів; `tests/skill-check.sh` — 12 навмисних поломок файлів навички зловлено всі (тему скрипт перевіряє викликом `guide` з `"topic": "<тема>"` у `SKILL.md`, як велить рядок `SKILL.md` таблиці §01_11). Живий прогін (`.dev_flow/cache/live-test/named-values-skill/protocol.md`; stream-json, sonnet, 2 запуски): навичка в переліку навичок — pass (skill1, skill2); агент відкрив навичку першим викликом без підказки в промпті — pass (skill1); `guide` без діалогу й без перевірки дозволу — pass (skill2, за проханням промпту); рядок субагента називає навичку — pass (skill1, skill2); субагент навички не відкривав (skill1, skill2: промпт головного агента давав йому готовий виклик); термінал не запускали.
+
 ## Backlog
 
 - Декларація потрібних значень у визначенні субагента чи навички, як `requires_vars` у C_VAR_AI_DSL (TD_20261212_111839_named-values-required). Здійсненність за типами хоста 2.1.339: `agent.spawn` несе `subagentType`, за яким мод знаходить файл визначення субагента; подія `skill.prompt` несе frontmatter навички (`SkillPromptInput.frontmatter`), але до плагіна рівня user на машині з керованими налаштуваннями `sec-default` її не пропускає (plugin-hooks 143), тож для навичок лишається читати файл навички за назвою з виклику Skill; проба P5 (2.1.346) показала, що `agent.spawn` несе `tool_use_id`, `description`, `subagentType`, `provider`, `parentModel`, `permissionMode`, `background`, `fork`, `name` і не несе визначення агента, тож мод шукає файл визначення за `subagentType` (plugin-hooks 166) — return when: прогін фази 7 чи робота розробника покаже відмови перших викликів субагентів або навичок через відсутні значення, або розробник попросить після того, як перша версія стане стабільною.
@@ -266,9 +298,8 @@ What to measure:
 - Замок як умовний `$.fs.write` (`ifVersion: 0`) замість теки через процес — return when: виміри фази 7 покажуть час замка помітною частиною запису.
 - Робота на Windows (`printenv`, `mkdir -m`) — return when: мод запускають на Windows.
 - Чистий транскрипт для повідомлення субагента посеред ходу: з OnSubmit первісний текст лишається в полі `origin.body` вкладення, з одним OnAppend на дверях `delivery` — у записі черги (третя серія фази 7, plugin-hooks 172, 178); не перевірено варіант, де OnSubmit маскує, а OnAppend справді змінює текст рядка дверей `delivery` (хост прибирає `origin.body` лише за справжньої зміни) — return when: розробник попросить чистий транскрипт або настане аудит безпеки (TD_20261212_102209).
-- Встановлення мода в user scope з маркетплейсу `claudemods` і одна сесія, у якій мод завантажено з маркетплейсу (PL_NVAL_DEC_04; після фази 7 розробник: «Поки не встановлювати») — return when: розробник скаже встановити.
-- Поділ концепту C_NVAL на парасольку й дочірні файли (після фази 7 — 8 802 слова, понад `soft_split` 8000; ідентифікатори й якорі не змінюються) — return when: наступна змістовна правка концепту.
-- Ціна визначення інструмента без економії токенів: фаза 7 виміряла ≈1 280 кешованих токенів у кожному запиті й не знайшла економії в трьох задачах; варіанти — коротший TOOL_DESCRIPTION чи `isDeferred: true` (тоді інструмент за ToolSearch, plugin-hooks 162; реєстрацію з `isDeferred: false` обрав розробник) — розробник після фази 7: «Лишити як є» (2026-12-13) — return when: розробник попросить зменшити ціну визначення.
+- Поділ парасольки SP_NVAL (після специфікації навички — близько 8 300 слів, понад `soft_split` 8000; кандидат — тексти, константи й навичка, §01_08–§01_11, в окремий дочірній файл; ідентифікатори й якорі не змінюються) — return when: наступна змістовна правка парасольки SP_NVAL.
+- Ціна визначення інструмента: фаза 7 виміряла ≈1 280 кешованих токенів у кожному запиті й не знайшла економії в трьох задачах; варіанти — коротший TOOL_DESCRIPTION чи `isDeferred: true` (тоді інструмент за ToolSearch, plugin-hooks 162; реєстрацію з `isDeferred: false` обрав розробник) — розробник після фази 7: «Лишити як є» (2026-12-13) — return when: розробник попросить зменшити ціну визначення.
 
 ## Design Decisions  {#PL_NVAL_DEC}
 
@@ -342,6 +373,25 @@ What to measure:
 **Rationale:** мод не керований, тож `--plugin-dir` для нього працює (на відміну від context-editor); установлення змінює всі сесії розробника, тож це його рішення в момент, коли прогін фази 7 пройшов.
 **Rejected because:** B — ризик для щоденної роботи розробника до живої перевірки.
 **Після фази 7** (2026-12-13): прогін пройшов, і розробник на питання про встановлення відповів «Поки не встановлювати»; мод лишається в репозиторії й запускається з `--plugin-dir mods/named-values` (пункт беклогу «Встановлення в user scope»).
+**Після фази 8** (2026-12-13): розробник установив мод у user scope (`named-values@claudemods`, читання на місці з `mods/named-values`) і завантажив його в запущену сесію командою `/reload-plugins`; у тій сесії з'явились інструмент `values` і навичка, `values` з `op: list` віддав значення `RUNTIME`, посилання на `RUNTIME::date` у Bash розгорнулось (plugin-hooks 180). Пункт беклогу знято.
+
+### DEC_05 — Поділ концепту C_NVAL  {#PL_NVAL_DEC_05}
+
+> **Status:** resolved (agent)
+> **Date:** 2026-12-13
+
+**Question:** Як поділити концепт, коли розділ 3.9 підняв його до 9 830 слів, понад `soft_split`?
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — один дочірній файл із розділом 3 (механізми, близько 2 830 слів); парасолька — lead, 1, 2, 4, DEC, Changelog (близько 7 200) | парасолька нижче `soft_split`; механізми читає той, хто змінює поведінку мода |
+| B — дочірній файл на групу механізмів (підстановка й маскування; інструмент, простори, субагенти, навичка) | менші файли, але 3.8 «Крайові випадки» посилається на всі механізми й мусить стати в один із них |
+| C — рішення DEC у дочірній файл | склад парасольки за правилом поділу тримає DEC у ній |
+
+**Decision:** A.
+**Rationale:** пункт беклогу «поділ концепту» мав тригер «наступна змістовна правка концепту» — це розділ 3.9. Одного дочірнього файлу досить, щоб парасолька лягла нижче `soft_split`; той самий підхід, що в кроці A фази 1 для SP_NVAL ([PL_NVAL_DEC_02](#PL_NVAL_DEC_02)).
+**Rejected because:** B — зайвий поділ, а крайові випадки лишаються без одного дому; C — правило складу парасольки.
 
 ## Changelog
 
@@ -370,3 +420,8 @@ What to measure:
 | 2026-12-13 | Фаза 7, рецензія раунду 23 (F1): Result за хостами — третя серія в терміналі; форми лише в stream-json (рішення агента); беклог — чистий транскрипт для повідомлення субагента посеред ходу |
 | 2026-12-13 | Статус `completed`: усі сім фаз виконано (фаза 7 — живий прогін і перевірка цінності) |
 | 2026-12-13 | Після фази 7: DEC_04 — розробник відклав установлення («Поки не встановлювати»), пункт беклогу; ціна визначення інструмента — «Лишити як є» |
+| 2026-12-13 | Goal і беклог: мета мода — можливості агента в роботі з власним контекстом, не економія токенів (розробник: «Цей мод не про економію токенів, а про розширення можливостей та функціоналу агента по роботі з власним контекстом.») |
+| 2026-12-13 | Фаза 8 — навичка мода (C_NVAL 3.9, DEC_15, DEC_16; SP_NVAL §01_11, DEC_11): крок A — поділ концепту ([PL_NVAL_DEC_05](#PL_NVAL_DEC_05), пункт беклогу знято), кроки B–E; статус `active`; Goal, Technology Decisions, Required Knowledge; беклог — поділ парасольки SP_NVAL |
+| 2026-12-13 | Фаза 8 [DONE]: поділ концепту, операція `guide`, вказівки на навичку в текстах, навичка `using-values` і `tests/skill-check.sh`, живий прогін на sonnet (Result фази 8); статус плану `completed` |
+| 2026-12-13 | Рецензія фази 8, раунд 1: Technology Decisions, «Хуки хоста» — `guide` відповідає `valuesNext` до перевірки дозволу (F1); Keep-Test нових тестів фази 8 — у файлі задачі (F3) |
+| 2026-12-13 | DEC_04: розробник установив мод у user scope і завантажив його `/reload-plugins` у запущену сесію; пункт беклогу «Встановлення в user scope» знято; рецензія фази 8, раунд 2 — PASS, N1 і коментар `answersAtCall` — у беклог (TD_20261213_092711_named-values-skill-round2) |

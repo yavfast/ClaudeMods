@@ -13,6 +13,7 @@ import {
   INTERNAL_ERROR,
   LOCK_WAIT_MS,
   NO_MATCH,
+  READ_OPS,
   refusal,
   RESULT_WITHHELD,
   VALUE_MAX,
@@ -245,4 +246,14 @@ test("[SP_NVAL_02_08] values: reads at `tool.call`, changes through the permissi
     'named-values: values share: tool.run throw: boom',
     'named-values: values values: tool.run timeout',
   ])
+})
+
+test('[SP_NVAL_02_04] valuesNext: guide is answered at `tool.call`, ahead of the permission check, and its answer is masked', async () => {
+  const w = new World()
+  w.sessionValue('s', SECRET, { hidden: true })
+  w.docs.set('scenarios', `example: ${SECRET}\n`)
+  const d = w.call()
+  const e = { tool: OWN, tool_use_id: 'tu-g1', op: 'guide', topic: 'scenarios' }
+  expect([READ_OPS.has('guide'), answersAtCall(e, OWN)]).toEqual([true, true])
+  expect(await onToolCall(d, e, valuesNext(d))).toEqual({ result: 'example: ※SESSION::s\n' })
 })

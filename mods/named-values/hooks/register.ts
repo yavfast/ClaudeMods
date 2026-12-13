@@ -34,7 +34,7 @@ import { type CallResult, newMaskMemory } from './mask'
 import { runOutcome, type SourceIO, type SourceRun } from './resolve'
 import { errorText, type Ids, newMemory, type SpaceIO, type Store } from './space'
 import { sweepSessions } from './sweep'
-import { MAIN_AGENT, MOD_FOLDER, OWN_TOOL, TOOL_DESCRIPTION, TOOL_NAME, VALUES_SCHEMA } from './texts'
+import { guideFile, MAIN_AGENT, MOD_FOLDER, OWN_TOOL, TOOL_DESCRIPTION, TOOL_NAME, VALUES_SCHEMA } from './texts'
 
 // [SP_NVAL_01_10] The process memory of this module instance: a reload of the module starts it anew.
 const mem = newMemory(Date.now())
@@ -144,7 +144,9 @@ async function idsOf($: EngineInterface): Promise<(agentId: string | undefined) 
 
 async function callDeps($: EngineInterface): Promise<CallDeps> {
   const [st, ids] = await Promise.all([storeOf($), idsOf($)])
-  return { st, src: sourceIO($), mm, rewritten, ownTool, ids, callId }
+  // [SP_NVAL_01_11] the skill's documents from the plugin's own folder: the host would ask the person before a
+  // Read outside the project (C_NVAL_DEC_16)
+  return { st, src: sourceIO($), mm, rewritten, ownTool, ids, callId, guide: topic => $.fs.read(`${$.plugin.root}/${guideFile(topic)}`) }
 }
 
 // The deps of an agent event. When the session, the root or the home folder cannot be read, `ids` throws

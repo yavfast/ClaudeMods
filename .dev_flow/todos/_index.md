@@ -33,6 +33,7 @@
 | TD_20261212_231655_named-values-round17 | Рекомендаційні знахідки рецензії фази 4 PL_NVAL, раунд 17: тести мутацій, що вижили (та сама сесія в порівнянні побудов, `sid` у позначках покинутих резервувань, відхилений порт джерела, пропуск FlushUsed із позначкою захоплення) | Standard | code / tests (фаза 5 PL_NVAL) | починається фаза 5 PL_NVAL; N1 — до фази 6 | promoted |
 | TD_20261213_000823_named-values-round19 | Рекомендаційні знахідки рецензії фази 5 PL_NVAL, раунд 19: перегляд `list` читає цілі файли вмісту, повтор правил запису в `writeRules` і Reserve | Standard | code (фаза 6 чи пізніше) | наступна змістовна правка `tool.ts` чи `space.ts` (Reserve) | candidate |
 | TD_20261213_023829_named-values-round24 | Рекомендаційні знахідки перевірочної рецензії фази 7 PL_NVAL, раунд 24: рядок `ask` людини в §05_03 за хостами, джерела рядків терміналу в Result, пункт 154, дати навичок | Trivial | docs | наступна змістовна правка C_NVAL, SP_NVAL чи PL_NVAL або аудит `.dev_flow/skills/` | candidate |
+| TD_20261213_092711_named-values-skill-round2 | Рекомендаційні знахідки перевірочної рецензії фази 8 PL_NVAL (навичка), раунд 2: цитата картки в `scenarios.md`, коментар `answersAtCall` | Trivial | docs | наступна змістовна правка файлів навички `using-values` чи `hooks/calls.ts` | candidate |
 | TD_20261213_011319_named-values-round22 | Рекомендаційні знахідки рецензії фази 6 PL_NVAL, раунд 22: межі режиму плану й правила `ask` для власного інструмента в документах, перелік можливостей хоста 4.1, рядки перевірки фази 7 | Standard | docs (старт фази 7) | починається фаза 7 PL_NVAL або наступна змістовна правка C_NVAL, SP_NVAL чи PL_NVAL | promoted |
 | TD_20261212_160934_named-values-spec-backlog | Беклог PL_NVAL: рекомендаційні знахідки рецензії SP_NVAL, раунд 7 (замок сесії в `share`, залишок `retired` після зняття `hidden`, межа виводу джерела, три уточнення §04_02/§05_04/changelog) | Standard | spec (беклог PL_NVAL) | пишеться план PL_NVAL | promoted |
 
@@ -336,3 +337,15 @@
 - **Scope / suggested phase:** Standard — фаза 6 PL_NVAL або пізніше.
 - **Return trigger:** наступна змістовна правка `tool.ts` чи Reserve у `space.ts`.
 
+
+### TD_20261213_092711_named-values-skill-round2 — Рекомендаційні знахідки перевірочної рецензії фази 8 PL_NVAL (навичка), раунд 2
+
+> **Status:** candidate — **Created:** 2026-12-13
+
+- **Idea:** перевірочний раунд 2 задачі навички (знімок `8669fc5`, PASS; F1–F6 раунду 1 виправлено); нові рекомендаційні — сюди без правок, за порядком розробника («F1–F6, confirm, коміт»):
+  - N1 (prefer): `mods/named-values/skills/using-values/scenarios.md`, сценарій 2, крок 1 — цитата картки захоплення без початку `named-values: ` і без кінця («Use … in later calls; read it with … op=read.»); виправлення: позначити цитату як уривок («`named-values: captured the result into … (visible, 48213 chars, 1702 lines). …`»). Маркер посилання в правці писати подвоєним, бо мод активний.
+  - Поза дельтою (prefer, DOC-01 у коментарі): `mods/named-values/hooks/calls.ts`, коментар `answersAtCall` (рядки 133–134) називає лише `list` і `read`, а READ_OPS містить `guide`; виправлення: «`list`, `read` і `guide`».
+- **Relevant docs:** SP_NVAL §01_11, tool §02_08; задача [task_20261213_083812_named-values-skill](../tasks/task_20261213_083812_named-values-skill.md) (Review Rounds, раунд 2).
+- **Feasibility (at capture):** feasible.
+- **Scope / suggested phase:** Trivial — правки тексту.
+- **Return trigger:** наступна змістовна правка файлів навички `using-values` чи `hooks/calls.ts`.

@@ -1,5 +1,6 @@
 // [SP_NVAL_02_08] The tool `values`: the values rows of [SP_NVAL_05_01], I5 and the `share` half of I7 of
-// [SP_NVAL_05_02] and the tool rows of [SP_NVAL_05_04] of phase 5 of PL_NVAL.
+// [SP_NVAL_05_02] and the tool rows of [SP_NVAL_05_04] of phase 5 of PL_NVAL; `guide` and the texts that
+// point at the skill (phase 8).
 
 import { expect, test } from 'claude-code/testing'
 import { maskSet, type MaskDeps, maskText } from '../hooks/mask'
@@ -8,8 +9,16 @@ import { resolve, type ResolveDeps } from '../hooks/resolve'
 import { localDate, operation, reserve, storeCapture, valueFile } from '../hooks/space'
 import { runValues, type ToolAnswer, type ToolDeps } from '../hooks/tool'
 import {
+  BAD_FIELD,
   BAD_LINES,
   deleted,
+  GUIDE_FAILED,
+  GUIDE_TOPICS,
+  NEED,
+  OPS,
+  SKILL,
+  spawnLine,
+  TOOL_DESCRIPTION,
   HIDDEN_MIN,
   LIST_MAX,
   listTail,
@@ -45,6 +54,7 @@ const td = (w: World, agent?: string): ToolDeps => ({
   mm: w.mm,
   ids: w.ids(agent),
   pairs: () => maskSet({ st: w.st, op: operation(w.st, w.ids(agent)), src: w.src, mm: w.mm }),
+  guide: w.guide,
 })
 const args = (o: Record<string, unknown>): Record<string, unknown> => Object.assign(Object.create(null) as Record<string, unknown>, o)
 const run = (w: World, o: Record<string, unknown>, agent?: string): Promise<ToolAnswer> => runValues(td(w, agent), args(o))
@@ -296,8 +306,8 @@ test('[SP_NVAL_02_08] delete: затінення, права; старий пр�
 
 test('[SP_NVAL_02_08] Вхід: невідома операція, бракує поля, хибний тип, NUL у файл людини, ім\'я поза граматикою', async () => {
   const w = new World()
-  expect(await run(w, { op: 'rename' })).toEqual(err('rename', 'NV_BAD_OP', 'op must be list, read, write, delete, share'))
-  expect(await run(w, {})).toEqual(err('values', 'NV_BAD_OP', 'op must be list, read, write, delete, share'))
+  expect(await run(w, { op: 'rename' })).toEqual(err('rename', 'NV_BAD_OP', 'op must be list, read, write, delete, share, guide'))
+  expect(await run(w, {})).toEqual(err('values', 'NV_BAD_OP', 'op must be list, read, write, delete, share, guide'))
   expect(await run(w, { op: 'write', name: 'a' })).toEqual(err('write', 'NV_BAD_OP', 'value is required'))
   expect(await run(w, { op: 'share', name: 'a' })).toEqual(err('share', 'NV_BAD_OP', 'to is required'))
   expect(await run(w, { op: 'write', name: 'a', value: 'v', hidden: 'yes' })).toEqual(err('write', 'NV_BAD_OP', 'hidden must be true or false'))
@@ -424,4 +434,38 @@ test('[SP_NVAL_05_02] I2: перегляд вбудованого значенн
   w.sessionValue('s', 'secret-part-xyz', { hidden: true })
   const row = (await run(w, { op: 'list' })).text.split('\n').find(l => l.startsWith('※RUNTIME::project_root '))!
   expect([row.includes('secret'), row.includes(`${'p'.repeat(40)}/※SESSION::`)]).toEqual([false, true])
+})
+
+test('[SP_NVAL_02_08] values: guide gives a document of the skill whole, read through the port on every call', async () => {
+  const w = new World()
+  w.docs.set('scenarios', '# Scenarios\n\nName a value that repeats.\n')
+  expect(await run(w, { op: 'guide', topic: 'scenarios' })).toEqual(ok('# Scenarios\n\nName a value that repeats.\n'))
+  expect(await run(w, { op: 'guide', topic: 'reference' })).toEqual(ok('# Reference\n'))
+  w.docs.set('reference', '# Reference, edited\n') // an edit of the document works without a restart
+  expect(await run(w, { op: 'guide', topic: 'reference' })).toEqual(ok('# Reference, edited\n'))
+})
+
+test('[SP_NVAL_02_08] values: guide without a topic or with one outside GUIDE_TOPICS is NV_BAD_OP', async () => {
+  const w = new World()
+  expect(await run(w, { op: 'guide' })).toEqual(err('guide', 'NV_BAD_OP', NEED('topic')))
+  expect(await run(w, { op: 'guide', topic: 'faq' })).toEqual(err('guide', 'NV_BAD_OP', BAD_FIELD('topic', 'scenarios or reference')))
+  expect(await run(w, { op: 'guide', topic: 5 })).toEqual(err('guide', 'NV_BAD_OP', BAD_FIELD('topic', 'a string')))
+})
+
+test('[SP_NVAL_02_08] values: an unreadable document is GUIDE_FAILED naming the topic, a debug line names the file; the other ops work', async () => {
+  const w = new World()
+  w.docs.delete('reference')
+  expect(await run(w, { op: 'guide', topic: 'reference' })).toEqual({ ok: false, text: GUIDE_FAILED('reference') })
+  expect(w.fs.debug.at(-1)).toBe('named-values: values guide: skills/using-values/reference.md: ENOENT: no such file reference.md')
+  expect((await run(w, { op: 'list' })).ok).toBe(true)
+})
+
+test('[SP_NVAL_01_08] the tool description, the subagent line and the schema point at the skill and its documents', () => {
+  const names = [{ space: 'SESSION' as const, name: 'dir', hidden: false }]
+  expect([TOOL_DESCRIPTION.includes(SKILL), spawnLine(OWN, names, 0).includes(SKILL), spawnLine(OWN, [], 0).includes(SKILL)]).toEqual([true, true, true])
+  expect(SKILL).toBe('named-values:using-values')
+  expect([...VALUES_SCHEMA.properties.op.enum]).toEqual([...OPS])
+  expect(OPS.includes('guide')).toBe(true)
+  expect([...VALUES_SCHEMA.properties.topic.enum]).toEqual([...GUIDE_TOPICS])
+  expect(GUIDE_TOPICS.every(t => VALUES_SCHEMA.properties.topic.description.includes(t))).toBe(true)
 })

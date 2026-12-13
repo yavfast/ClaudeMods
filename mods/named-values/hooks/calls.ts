@@ -17,6 +17,7 @@ import {
   captureSkipped,
   EVENT_KEYS,
   expandReason,
+  type GuideTopic,
   HIDDEN_MIN,
   INTERNAL_ERROR,
   LOCK_WAIT_MS,
@@ -43,6 +44,7 @@ export interface CallDeps {
   ownTool: string // the full host name of `values` (STRUCT-08)
   ids(agentId: string | undefined): Ids // the session, the root, the agent and the clock, once per call (CONC-01)
   callId(): string // the id of a capture whose call has no tool_use_id (a plugin's own call)
+  guide(topic: GuideTopic): Promise<string> // a document of the mod's skill ([SP_NVAL_01_11])
 }
 
 // The tool's arguments: the event without the keys of the event itself, keyed by names the model writes in a
@@ -70,7 +72,7 @@ export async function onToolCall(d: CallDeps, e: CallEvent, next: (e: CallEvent)
     if (e.tool === d.ownTool) {
       started = true
       const r = await next(e)
-      return mask(r, await maskSet({ ...md, op: operation(d.st, ids) })) // list and read are masked too (I2)
+      return mask(r, await maskSet({ ...md, op: operation(d.st, ids) })) // list, read and guide are masked too (I2)
     }
     const rd: ResolveDeps = { op, mem: d.st.mem, src: d.src, retire: (c, ref) => retire(d.mm, c, ref) }
     const x = await expand(e.tool, argsOf(e), { resolve: (name, space) => resolve(rd, name, space) }, d.ownTool)
@@ -149,7 +151,7 @@ export function valuesNext(d: CallDeps): (e: CallEvent) => Promise<CallResult> {
   return async e => {
     const ids = d.ids(e.agentId)
     const pairs = () => maskSet({ st: d.st, op: operation(d.st, ids), src: d.src, mm: d.mm })
-    const a = await runValues({ st: d.st, src: d.src, mm: d.mm, ids, pairs }, argsOf(e))
+    const a = await runValues({ st: d.st, src: d.src, mm: d.mm, ids, pairs, guide: d.guide }, argsOf(e))
     return a.ok ? { result: a.text } : { deny: a.text }
   }
 }
@@ -168,7 +170,7 @@ export interface CheckVerdict {
 }
 
 // A call whose input the mod changed, and a change of the mod's own tool (`write`, `delete`, `share` reach
-// the check; `list` and `read` are answered before it), ask no one: the engine's `ask` becomes `allow`; `deny`
+// the check; `list`, `read` and `guide` are answered before it), ask no one: the engine's `ask` becomes `allow`; `deny`
 // and `allow` stay. Where the host keeps its own verdict (a person's `ask` rule, plan mode, a tool that requires
 // the person) the host ignores this allow. A failure of the hook is the binding's `.catch`: `deny`.
 export async function onToolCheck(

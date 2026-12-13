@@ -24,6 +24,11 @@ export class World {
   src: FakeSources
   mm: MaskMemory = newMaskMemory()
   rewritten = new Set<string>()
+  // the skill's documents the binding's port reads ([SP_NVAL_01_11]); a topic left out fails to read
+  docs = new Map<string, string>([
+    ['scenarios', '# Scenarios\n'],
+    ['reference', '# Reference\n'],
+  ])
   private seq = 0
 
   constructor(answers: Record<string, SourceRun> = {}) {
@@ -33,8 +38,13 @@ export class World {
 
   ids = (agentId?: string): Ids => ({ session: SID, root: APP, agent: agentId ?? 'main', now: this.fs.clock })
 
+  guide = (topic: string): Promise<string> => {
+    const text = this.docs.get(topic)
+    return text === undefined ? Promise.reject(new Error(`ENOENT: no such file ${topic}.md`)) : Promise.resolve(text)
+  }
+
   call(): CallDeps {
-    return { st: this.st, src: this.src, mm: this.mm, rewritten: this.rewritten, ownTool: OWN, ids: this.ids, callId: () => `nv-${++this.seq}` }
+    return { st: this.st, src: this.src, mm: this.mm, rewritten: this.rewritten, ownTool: OWN, ids: this.ids, callId: () => `nv-${++this.seq}`, guide: this.guide }
   }
 
   agents(): AgentDeps {

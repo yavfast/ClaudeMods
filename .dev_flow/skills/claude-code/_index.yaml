@@ -81,7 +81,7 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-dev.md
-    skill: ClaudeCodePluginHooksDev      # пункти 31, 42, 56, 90, 96, 134 (з plugin-hooks-api.md), 132, 133, 135 (з plugin-hooks-ui.md); поділ — аудит skills 2026-12-01; 157 (спайк named_values), 173, 176, 179 (живий прогін PL_NVAL фази 7, 2026-12-13); 168 (проба PL_NVAL фази 1, 2026-12-12), 169 (код PL_NVAL фази 3: швидкість циклів у модулях хуків, 2026-12-12)
+    skill: ClaudeCodePluginHooksDev      # пункти 31, 42, 56, 90, 96, 134 (з plugin-hooks-api.md), 132, 133, 135 (з plugin-hooks-ui.md); поділ — аудит skills 2026-12-01; 157 (спайк named_values), 173, 176, 179 (живий прогін PL_NVAL фази 7, 2026-12-13); 180 (сесія фази 8 PL_NVAL: `/reload-plugins`, 2026-12-13); 168 (проба PL_NVAL фази 1, 2026-12-12), 169 (код PL_NVAL фази 3: швидкість циклів у модулях хуків, 2026-12-12)
     topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide, transcripts, privacy, python-isolated, performance, regex]
     source: implementation
     updated: 2026-12-13

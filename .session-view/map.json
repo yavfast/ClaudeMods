@@ -286,9 +286,18 @@
    "id": "nval.tool",
    "name": "Інструмент values",
    "kind": "module",
-   "about": "Операції list, read, write, delete, share з правами, межами й схемою входу (PL_NVAL фаза 5)",
+   "about": "Операції list, read, write, delete, share, guide з правами, межами й схемою входу (PL_NVAL фаза 5)",
    "bind": [
     "mods/named-values/hooks/tool.ts"
+   ]
+  },
+  {
+   "id": "nval.skill",
+   "name": "Навичка named-values",
+   "kind": "document",
+   "about": "Навичка using-values: короткий опис для агента, сценарії й довідник, які віддає операція guide (PL_NVAL фаза 8)",
+   "bind": [
+    "mods/named-values/skills/**"
    ]
   },
   {
@@ -707,6 +716,11 @@
   },
   {
    "from": "nval.tests",
+   "to": "nval",
+   "kind": "partOf"
+  },
+  {
+   "from": "nval.skill",
    "to": "nval",
    "kind": "partOf"
   },
