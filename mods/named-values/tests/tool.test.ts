@@ -460,9 +460,16 @@ test('[SP_NVAL_02_08] values: an unreadable document is GUIDE_FAILED naming the 
   expect((await run(w, { op: 'list' })).ok).toBe(true)
 })
 
-test('[SP_NVAL_01_08] the tool description, the subagent line and the schema point at the skill and its documents', () => {
+test('[SP_NVAL_05_01] Тексти: вказівки на навичку, константи — the tool description, the subagent line and the schema', () => {
   const names = [{ space: 'SESSION' as const, name: 'dir', hidden: false }]
   expect([TOOL_DESCRIPTION.includes(SKILL), spawnLine(OWN, names, 0).includes(SKILL), spawnLine(OWN, [], 0).includes(SKILL)]).toEqual([true, true, true])
+  // [C_NVAL_DEC_18] both ask for a readonly value in place of a path or command that repeats; the description also
+  // keeps hidden values out of documentation
+  expect([
+    TOOL_DESCRIPTION.includes('write it as a value with readonly: true'),
+    TOOL_DESCRIPTION.includes('never put a hidden value into documentation'),
+    spawnLine(OWN, names, 0).includes('make a path or command you repeat a readonly value and write its name'),
+  ]).toEqual([true, true, true])
   expect(SKILL).toBe('named-values:using-values')
   expect([...VALUES_SCHEMA.properties.op.enum]).toEqual([...OPS])
   expect(OPS.includes('guide')).toBe(true)

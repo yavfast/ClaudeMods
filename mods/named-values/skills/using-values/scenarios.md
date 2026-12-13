@@ -15,7 +15,7 @@ What you see: your calls keep `※repo_dir`; the tools get the path. Use `@sh` i
 
 Goal: a long log or listing you need to search or pass on, not to read whole.
 
-1. Bash `npm test 2>&1 ※→test_log@show`. The test runs as usual; instead of its output you see a card: `captured the result into ※SESSION::test_log (visible, 48213 chars, 1702 lines)`. The card comes back as the call's error, after "Bash ran, and a plugin withheld its result:"; the tests did run, so do not run them again.
+1. Bash `npm test 2>&1 ※→test_log@show`. The test runs as usual; instead of its output you see a card (excerpt): `named-values: captured the result into ※SESSION::test_log (visible, 48213 chars, 1702 lines). …`. The card comes back as the call's error, after "Bash ran, and a plugin withheld its result:"; the tests did run, so do not run them again.
 2. `mcp__named-values__values` with `{"op": "read", "name": "test_log", "search": "FAIL"}` gives the matching lines with their numbers (at most 50).
 3. `mcp__named-values__values` with `{"op": "read", "name": "test_log", "lines": "1180-1240"}` gives one part.
 4. Pass it on without reading: Write with `content` `※test_log` saves it to a file; a subagent can search it too.
@@ -53,7 +53,27 @@ Goal: a value worth having in the next session of this project, or in every proj
 
 What you see: `copied ※SESSION::repo_dir to ※PROJECT::repo_dir`. The person can edit or remove it in their space file. A hidden value stays hidden; a captured one stays opaque.
 
-## 6. A refusal and what to do
+## 6. Define constants for a path and a command
+
+Goal: a path, or a command with its flags, that you will write again and again, fixed once.
+
+1. A path: `mcp__named-values__values` with `{"op": "write", "name": "repo_dir", "value": "/home/me/src/app", "readonly": true, "note": "checkout of the app"}`. In a shell command write `※repo_dir@sh`, in other tools' fields `※repo_dir`.
+2. A command: `mcp__named-values__values` with `{"op": "write", "name": "test_cmd", "value": "npm test -- --runInBand --silent", "readonly": true}`. Bash `※test_cmd` runs it: without `@sh` the value becomes command text, words and flags as written.
+3. For later sessions of this project add `"space": "PROJECT"`, or `share` a session constant with `"to": "PROJECT"`. The next session finds it in the list beside its first prompt.
+
+What you see: `written ※SESSION::repo_dir (visible, 16 chars)`. Check the content before you write it read-only. No agent can change or delete a read-only value, you included: if it is wrong, write the right one under a new name. The person fixes a PROJECT or GLOBAL value in their space file.
+
+## 7. Write a script or a document with references
+
+Goal: a script or a README that uses your constants.
+
+1. Write with `content` holding references: `cd ※repo_dir@sh && ※test_cmd` in a script, `The app lives in ※repo_dir.` in a README. The file gets the values; your call keeps the references.
+2. To leave a reference as text in the file (a note about named values), write `※※repo_dir`: the file gets `※repo_dir`.
+3. A hidden value goes only into a file meant to hold a secret, such as `.env`; never into documentation, a README or a commit. The mod does not check where it goes.
+
+What you see: the file holds the expanded text, so a later Read shows the values, not the names.
+
+## 8. A refusal and what to do
 
 A reference error refuses the whole call before it runs; nothing ran. The refusal names the reference and the code.
 

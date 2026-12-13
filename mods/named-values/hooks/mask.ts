@@ -34,7 +34,9 @@ interface RetiredEntry {
 export interface MaskMemory {
   retired: Map<string, RetiredEntry> // content → its newest RefText; the order of the map is the order of eviction
   retiredChars: number
-  prev: { session: string; pairs: Map<string, string> } | null // RefText → content of the session's last build
+  // the session's last build: RefText → content of its hidden values, and the masking set it gave (the card of a
+  // `values` call masks with that set, [SP_NVAL_02_11])
+  prev: { session: string; pairs: Map<string, string>; masked: readonly Pair[] } | null
   files: Map<string, { mtimeMs: number; bytes: number; text: string }> // the content files of the last listing, by path
   chain: Promise<unknown> // the builds of this memory run one after another (F1, round 17)
   // RefText → the person's entry whose source failed in a build, and when: no build runs it again while the
@@ -238,7 +240,6 @@ async function build(d: MaskDeps, people: ReadonlyMap<string, string>): Promise<
     }
   }
   for (const [content, e] of [...mm.retired]) if (await visibleWith(e.ref, content, e.size)) forget(mm, content)
-  mm.prev = { session: op.session, pairs: current }
 
   const byContent = new Map<string, string>()
   for (const [ref, c] of current) if (!byContent.has(c)) byContent.set(c, ref)
@@ -246,8 +247,15 @@ async function build(d: MaskDeps, people: ReadonlyMap<string, string>): Promise<
   for (const [c, e] of mm.retired) if (!byContent.has(c)) byContent.set(c, e.ref)
   const pairs: Pair[] = []
   for (const [c, ref] of byContent) if (longEnough(c)) pairs.push([c, ref])
-  return pairs.sort((a, b) => b[0].length - a[0].length)
+  pairs.sort((a, b) => b[0].length - a[0].length)
+  mm.prev = { session: op.session, pairs: current, masked: pairs }
+  return pairs
 }
+
+// [SP_NVAL_02_11] The set the card of a `values` call masks with: the last build of this session, without a read;
+// another session's build or none gives none.
+export const lastPairs = (mm: MaskMemory, session: string): readonly Pair[] =>
+  mm.prev !== null && mm.prev.session === session ? mm.prev.masked : []
 
 // ---- Mask and MaskText
 

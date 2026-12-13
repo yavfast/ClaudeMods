@@ -125,7 +125,7 @@ updated = '2026-12-12T13:40:00+02:00'
 |-----------|------|----------|-------------|
 | name | string | yes | граматика імені |
 | space | SPACES \| null | yes | null — затінення |
-| ctx | ResolveContext | yes | [§01_10](./named_values.sp.md#SP_NVAL_01_10) |
+| ctx | ResolveContext | yes | [§01_10](./named_values.data.sp.md#SP_NVAL_01_10) |
 
 **Output:**
 | Field | Type | Description |

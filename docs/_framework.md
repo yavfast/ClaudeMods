@@ -1,7 +1,7 @@
 # Архітектурна карта: context-editor, visual і named-values
 
 > **Status:** active
-> **Updated:** 2026-12-13 (фаза 8 PL_NVAL: навичка й порт документів навички в розділі [Мод named-values](#мод-named-values))
+> **Updated:** 2026-12-13 (фаза 10 PL_NVAL: модуль `start` — перелік значень проєкту й глобальних на початку сесії в розділі [Мод named-values](#мод-named-values))
 >
 > Жива карта шарів модів `mods/context-editor`, `mods/visual` (розділ [Мод visual](#мод-visual)) і `mods/named-values` (розділ [Мод named-values](#мод-named-values)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її лише `onboard` і `audit code`, не фічі.
 
@@ -101,20 +101,20 @@
 
 ## Мод named-values
 
-Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The named-values mod»), концепт [named_values.concept.md](./named_values.concept.md), специфікація [named_values.sp.md](./named_values.sp.md) з дочірніми `named_values.refs.sp.md`, `named_values.storage.sp.md`, `named_values.hooks.sp.md`, `named_values.tool.sp.md`, `named_values.verify.sp.md`, план [named_values.plan.md](./named_values.plan.md), пастки хоста — пункти 152–179 тематичних файлів [plugin-hooks.md](../.dev_flow/skills/claude-code/plugin-hooks.md).
+Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The named-values mod»), концепт [named_values.concept.md](./named_values.concept.md), специфікація [named_values.sp.md](./named_values.sp.md) з дочірніми `named_values.data.sp.md`, `named_values.refs.sp.md`, `named_values.storage.sp.md`, `named_values.hooks.sp.md`, `named_values.tool.sp.md`, `named_values.verify.sp.md`, план [named_values.plan.md](./named_values.plan.md), пастки хоста — пункти 152–181 тематичних файлів [plugin-hooks.md](../.dev_flow/skills/claude-code/plugin-hooks.md).
 
 **Порти.** `SpaceIO` (`hooks/space.ts`: читання, запис, перейменування, стан і перелік файлів, видалення, теки, годинник, журнал налагодження), `LockIO` (`hooks/lock.ts`: тека замка), `SourceIO` (`hooks/resolve.ts`: `printenv` і команда без оболонки). Залежності подій — `CallDeps` (`calls.ts`), `AgentDeps` (`agents.ts`), `ToolDeps` (`tool.ts`), `MaskDeps` (`mask.ts`), `ResolveDeps` (`resolve.ts`). `register.ts` прив'язує порти до `$.fs`, `$.process.run`, `$.clock`, `$.env` і `$.session` і нічого не вирішує; порт `guide` (`CallDeps`, `ToolDeps`) читає документ навички `skills/using-values/<тема>.md` з теки плагіна (`$.plugin.root`, шлях дає `guideFile` з `texts`).
 
 **Навичка.** `skills/using-values/` — `SKILL.md` (загальний короткий опис) і документи `scenarios.md`, `reference.md`, які віддає операція `guide`; межі й узгодженість з константами `texts.ts` перевіряє `tests/skill-check.sh`, бо тести плагіна файлів не читають.
 
-**Шари (граф імпорту значень, фаза 6 PL_NVAL: 12 модулів, 3 697 рядків).** Нижчий шар не імпортує значень вищого; імпорти типів не враховано.
+**Шари (граф імпорту значень, фаза 10 PL_NVAL: 14 модулів, 4 074 рядки).** Нижчий шар не імпортує значень вищого; імпорти типів не враховано.
 
 | Шар | Модулі | Імпортують |
 |-----|--------|-----------|
 | Основа | `texts` (тексти, константи, коди помилок, схема `values`) | — |
 | Граматика | `refs` (ParseItems, Expand з межею роботи, ShellQuote, RefText) | основа |
 | Сховище | `toml` (підмножина TOML: розбір і хірургічний запис), `lock` (тека замка), `space` (файли просторів, `space.json`, резервування, `used`, пам'ять процесу), `resolve` (Resolve, Lookup, джерела, `RUNTIME`, ListValues), `sweep` | основа, `refs`; усередині: `toml`, `lock` → `space` → `resolve`, `sweep` |
-| Хуки й інструмент | `mask` (MaskSet, `retired`, Mask, MaskText), `tool` (`values`), `calls` (OnToolCall, OnToolCheck, valuesNext, answersAtCall — які виклики `values` відповідаються до перевірки дозволу), `agents` (OnAgentSpawn, OnAgentReport, OnReceive, OnAppend, OnSubmit) | сховище, `refs`, основа; усередині: `mask` → `tool` → `calls`; `mask` → `agents` |
-| Зв'язування | `register` | `agents`, `calls`, `mask`, `resolve`, `space`, `sweep`, основа |
+| Хуки й інструмент | `mask` (MaskSet, `retired`, Mask, MaskText), `tool` (`values`), `calls` (OnToolCall, OnToolCheck, valuesNext, answersAtCall — які виклики `values` відповідаються до перевірки дозволу), `agents` (OnAgentSpawn, OnAgentReport, OnReceive, OnAppend, OnSubmit), `card` (ValuesCard, OutputText, CardTree — картка виклику `values` для людини, фаза 9), `start` (StartList — перелік значень `PROJECT` і `GLOBAL` у прихованому контексті першого промпту сесії, фаза 10) | сховище, `refs`, основа; усередині: `mask` → `tool` → `calls`; `mask` → `agents`; `mask` → `card`; `mask`, `tool` → `start` |
+| Зв'язування | `register` | `agents`, `calls`, `card`, `mask`, `resolve`, `space`, `start`, `sweep`, основа |
 
-**Де живе стан.** Диск, `$HOME/.claude/named-values/` (700, файли 600): `global.toml` і `projects/<ключ кореня>.toml` — файли людини (підмножина TOML; мод пише в них хірургічно, під замком `<файл>.lock`); `sessions/<session_id>/space.json` (записи значень сесії, резервування захоплень, `used`) і `values/<name>` (вміст); `.sweep` (час прибирання). Пам'ять модуля (`register.ts`): `Memory` (час завантаження, кеш знімків, `sources`, `used` із відкладеними змінами, покинуті резервування), `MaskMemory` (`retired`, попередня побудова, кеш файлів вмісту, черга побудов, `failed`), множина переписаних викликів; перезавантаження модуля скидає її ([§01_10 SP_NVAL](./named_values.sp.md#SP_NVAL_01_10)).
+**Де живе стан.** Диск, `$HOME/.claude/named-values/` (700, файли 600): `global.toml` і `projects/<ключ кореня>.toml` — файли людини (підмножина TOML; мод пише в них хірургічно, під замком `<файл>.lock`); `sessions/<session_id>/space.json` (записи значень сесії, резервування захоплень, `used`) і `values/<name>` (вміст); `.sweep` (час прибирання). Пам'ять модуля (`register.ts`): `Memory` (час завантаження, кеш знімків, `sources`, `used` із відкладеними змінами, покинуті резервування), `MaskMemory` (`retired`, попередня побудова, кеш файлів вмісту, черга побудов, `failed`), множина переписаних викликів, множина `listed` (сесії, яким модуль дав перелік на початку сесії, [SP_NVAL_DEC_13](./named_values.sp.md#SP_NVAL_DEC_13)); перезавантаження модуля скидає її ([§01_10 SP_NVAL](./named_values.data.sp.md#SP_NVAL_01_10)).

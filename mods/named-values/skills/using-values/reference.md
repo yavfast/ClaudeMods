@@ -58,6 +58,12 @@ Example: `mcp__named-values__values` with `{"op": "write", "name": "api_key", "v
 - **Owner.** Each value records who wrote it: the person, or an agent of a session. Changing or deleting a value another writer owns needs `"overwrite": true` in the tool, or `@overwrite` on a capture.
 - **Agents only tighten.** You may make a value hidden or read-only, never the reverse; only the person lifts these, in the space file.
 
+## Constants, files and the start list
+
+- **Constant.** A read-only value: write a path, URL or command you repeat as one (`"readonly": true`) and use its name. A command value used in Bash without `@sh` becomes command text. Check it before: no agent can fix it.
+- **References in files.** In a file you write (Write, Edit, a script) a reference becomes the value; `※※` keeps a literal mark. A hidden value goes only into a file meant for a secret (`.env`), never into documentation; the mod does not check where it goes.
+- **Start list.** The first prompt of a session carries the PROJECT and GLOBAL values as `list` rows (every row masked, up to 4000 characters, the rest counted). It is not refreshed: `list` gives the current values.
+
 ## Masking
 
 The content of a hidden value is replaced by its reference (`※PROJECT::api_key`) in tool results, errors, refusals, subagent reports and messages. Covered: hidden values of this session, every hidden value written as text in PROJECT or GLOBAL, and a hidden value the person reads from an environment variable or a command once this session has used it. Not covered: transformed or derived text (base64, a part, a token the secret produced), values shorter than 8 characters, and old content of a deleted or replaced hidden value once the mod reloads or beyond its bounded memory. Masking guards against accidents; it does not stop an agent that tries to learn a secret.
@@ -67,6 +73,7 @@ The content of a hidden value is replaced by its reference (`※PROJECT::api_key
 - **Permission.** A call whose input the mod changed runs without the person's dialog. A deny rule applies to the expanded input. A dialog stays for a call under the person's own ask rule (it shows the expanded input, hidden values too; a non-interactive session refuses the call instead), for a non-read call in plan mode, and for tools that need the person.
 - **Files.** The person's values live in `~/.claude/named-values/global.toml` and `~/.claude/named-values/projects/<key>.toml`; session values in `~/.claude/named-values/sessions/`. The person reads and edits them; hidden values are plain text there. A person's value may read an environment variable or run a command.
 - **Transcript.** It keeps your input with references, not values.
+- **Card.** Under each `values` call the person sees a card you never see: the op, the name, the flags and the note, and for a visible write its content, cut; a hidden value shows only `hidden, N chars`. In the terminal the host's row above it prints the call's input, a hidden value too.
 
 ## Error codes
 

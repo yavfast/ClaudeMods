@@ -163,6 +163,7 @@ export async function onAppend<R>(d: AgentDeps, e: AppendEvent, next: (e: Append
 export interface SubmitEvent {
   text: string
   turnId?: string
+  context?: readonly string[] // [SP_NVAL_02_12] the hidden context the model reads beside the prompt
   origin?: { kind?: unknown; [key: string]: unknown }
   [key: string]: unknown
 }

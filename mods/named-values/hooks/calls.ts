@@ -131,8 +131,8 @@ export async function onToolCall(d: CallDeps, e: CallEvent, next: (e: CallEvent)
 export const callWithheld = (started: boolean, ownTool: string): CallResult =>
   started ? { deny: RESULT_WITHHELD } : { deny: refusal(ownTool, [INTERNAL_ERROR]) }
 
-// [SP_NVAL_02_08] A `values` call the binding answers at `tool.call`, ahead of the permission check: `list` and
-// `read`, which change nothing. `write`, `delete` and `share` go through the host's check like any call, and
+// [SP_NVAL_02_08] A `values` call the binding answers at `tool.call`, ahead of the permission check: `list`,
+// `read` and `guide`, which change nothing. `write`, `delete` and `share` go through the host's check like any call, and
 // the binding's `tool.run` hook answers them once allowed (OnToolCheck turns the engine's `ask` into `allow`).
 export const answersAtCall = (e: CallEvent, ownTool: string): boolean => e.tool === ownTool && typeof e.op === 'string' && READ_OPS.has(e.op)
 

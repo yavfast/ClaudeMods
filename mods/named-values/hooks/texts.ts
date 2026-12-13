@@ -45,6 +45,7 @@ export const READ_MAX = 8000
 export const SEARCH_MAX = 50
 export const PREVIEW_MAX = 60
 export const SPAWN_NAMES_MAX = 30
+export const START_LIST_MAX = 4000 // [SP_NVAL_02_12] START_LIST and its rows; START_TAIL goes past it
 export const SOURCE_TIMEOUT_MS = 10_000
 export const FAILED_RETRY_MS = 60_000 // [SP_NVAL_01_10] a build retries a failed source after this (S2, round 19)
 export const LOCK_WAIT_MS = 3000
@@ -68,6 +69,10 @@ export const SKILL_MAX = 4000
 export const GUIDE_TOPICS = ['scenarios', 'reference'] as const
 export type GuideTopic = (typeof GUIDE_TOPICS)[number]
 export const GUIDE_MAX = 9000
+// [SP_NVAL_01_09] The card under a `values` call ([SP_NVAL_02_11]): the visible content it shows (an expanded
+// card: READ_MAX characters, lines without a limit)
+export const CARD_VALUE_MAX = 600
+export const CARD_LINES_MAX = 10
 // [SP_NVAL_02_08] the document of a topic, under the plugin root: one home for the binding's read and the debug line
 export const guideFile = (topic: GuideTopic): string => `skills/${SKILL_NAME}/${topic}.md`
 
@@ -114,7 +119,7 @@ export const EVENT_KEYS: ReadonlySet<string> = new Set(['tool', 'tool_use_id', '
 
 // ---- [SP_NVAL_01_08] texts the model and the host read
 
-export const TOOL_DESCRIPTION = "Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL), guide (the skill's documents: topic scenarios or reference). Agents may make a value hidden or read-only, never the reverse. An unknown name refuses the call before it runs. Before you first name, capture or hand over a value, open the skill named-values:using-values."
+export const TOOL_DESCRIPTION = "Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL), guide (the skill's documents: topic scenarios or reference). Agents may make a value hidden or read-only, never the reverse. Constants: before you write the same path, URL or command a second time, write it as a value with readonly: true (then no agent can change or delete it) and use ※name in its place — in commands, scripts and documents. In a file you write, a reference becomes the value; never put a hidden value into documentation. An unknown name refuses the call before it runs. Before you first name, capture or hand over a value, open the skill named-values:using-values."
 
 // `tool` in the texts below is the full host name of `values` (STRUCT-08): the agent reads them where no
 // call of the tool stands before them.
@@ -206,6 +211,17 @@ export const BAD_LINES = 'lines is <from>-<to>, from 1'
 export const PAST_END = (lines: number): string => `the value has ${lines} lines`
 
 export const written = (ref: string, hidden: boolean, size: number): string => `written ${ref} (${hidden ? 'hidden' : 'visible'}, ${size} chars)`
+// [SP_NVAL_02_11] The card reads the visibility a write ended with from its answer, the form `written` gives
+const WRITTEN_FORM = /^written (\S+) \((visible|hidden), (\d+) chars\)$/
+export function parseWritten(text: string): { ref: string; hidden: boolean; size: number } | null {
+  const m = WRITTEN_FORM.exec(text)
+  return m === null ? null : { ref: m[1], hidden: m[2] === 'hidden', size: Number(m[3]) }
+}
+// [SP_NVAL_01_08] The lines of the card under a `values` call ([SP_NVAL_02_11])
+export const cardNote = (note: string): string => `note: ${note}`
+export const cardHidden = (size: number): string => `hidden, ${size} chars`
+export const cardMore = (rest: number): string => `… ${rest} more chars`
+export const cardFailed = (error: string): string => `named-values: values card: ${error}`
 export const deleted = (ref: string): string => `deleted ${ref}`
 export const shared = (move: boolean, from: string, to: string): string => `${move ? 'moved' : 'copied'} ${from} to ${to}`
 export const NO_VALUES = 'no values'
@@ -267,10 +283,18 @@ export const spawnLine = (tool: string, names: readonly SpawnName[], more: numbe
   return (
     `Named values: ${MARK}name in any tool input is replaced with its value outside your context ` +
     `(${MARK}SPACE${SPACE_SEP}name, ${MARK}name${MOD_SEP}${MOD_SH}); list and read them with ${tool}; ` +
+    `make a path or command you repeat a readonly value and write its name; ` +
     `the skill ${SKILL} tells how to use them. ` +
     `Available: ${listed.length > 0 ? listed.join(', ') : 'none'}.`
   )
 }
+
+// [SP_NVAL_02_12] the session-start list: its first line (START_LIST) and the line of the rows that did not fit
+// (START_TAIL)
+export const startHead = (tool: string): string =>
+  `named-values: values saved for this project (PROJECT) and for all sessions (GLOBAL); write ${MARK}name in tool calls; ` +
+  `${tool} op=list gives the current list, op=read a visible value:`
+export const startTail = (tool: string, more: number): string => `+${more} more: ${tool} op=list`
 
 // ---- [SP_NVAL_01_02] [SP_NVAL_01_03] [SP_NVAL_02_02] [SP_NVAL_02_09] [SP_NVAL_02_10] storage: constants
 // beside §01_09 and the reasons a refusal names (a file and a line, never a value's content or a

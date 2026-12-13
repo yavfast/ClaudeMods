@@ -14,6 +14,7 @@ import {
   receiveWithheld,
   reportWithheld,
   type ReportResult,
+  type SubmitEvent,
   submitWithheld,
 } from './agents'
 import {
@@ -29,17 +30,20 @@ import {
   runFailedLine,
   valuesRunFailed,
 } from './calls'
+import { cardState, cardTree, outputText, valuesCard } from './card'
 import type { LockIO } from './lock'
-import { type CallResult, newMaskMemory } from './mask'
+import { type CallResult, lastPairs, newMaskMemory } from './mask'
 import { runOutcome, type SourceIO, type SourceRun } from './resolve'
 import { errorText, type Ids, newMemory, type SpaceIO, type Store } from './space'
+import { afterSubmit, startList, withStartList } from './start'
 import { sweepSessions } from './sweep'
-import { guideFile, MAIN_AGENT, MOD_FOLDER, OWN_TOOL, TOOL_DESCRIPTION, TOOL_NAME, VALUES_SCHEMA } from './texts'
+import { cardFailed, guideFile, MAIN_AGENT, MOD_FOLDER, OWN_TOOL, TOOL_DESCRIPTION, TOOL_NAME, VALUES_SCHEMA } from './texts'
 
 // [SP_NVAL_01_10] The process memory of this module instance: a reload of the module starts it anew.
 const mem = newMemory(Date.now())
 const mm = newMaskMemory()
 const rewritten = new Set<string>()
+const listed = new Set<string>() // [SP_NVAL_DEC_13] the sessions whose start list this module instance gave
 let ownTool = OWN_TOOL // the name the registration of the session answered (STRUCT-08)
 let callSeq = 0
 let homeOnce: Promise<string> | undefined
@@ -229,7 +233,33 @@ export const register: Register = on => {
   on('session.append', { door: ['prompt', 'delivery'] }, async ($, e, next) => onAppend(await agentDeps($), e as never, next as never)).catch(($, e, next) =>
     next.called ? next(e) : next(appendWithheld(e as never)),
   )
-  on('prompt.submit', async ($, e, next) => onSubmit(await agentDeps($), e as never, next as never)).catch(($, e, next) =>
-    next.called ? next(e) : next(submitWithheld(e as never)),
-  )
+  // [SP_NVAL_02_12] [SP_NVAL_02_07] one hook: the start list in the hidden context of the prompt that starts the
+  // session's first main turn, then the masking of a peer's prompt delivered into a running turn; the two never
+  // meet (no turnId and no peer, against turnId and peer). The `.catch` keeps OnSubmit's answer; the list is a
+  // hint, so a failure gives none.
+  on('prompt.submit', async ($, e, next) => {
+    const d = await agentDeps($)
+    const ev = e as unknown as SubmitEvent
+    const text = await startList(d, ev, listed)
+    const result = await onSubmit(d, withStartList(ev, text), next as never)
+    afterSubmit(d, listed, text, result)
+    return result as never
+  }).catch(($, e, next) => next.called ? next(e) : next(submitWithheld(e as never)))
+
+  // [SP_NVAL_02_11] the card under each `values` call: the host's row, then the call's input for the person; the
+  // row of any other tool passes untouched. A failure draws the host's row alone: the card only shows.
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    if (e.props.tool !== ownTool) return next(e)
+    const row = await next(e)
+    try {
+      const pairs = lastPairs(mm, await $.session.id())
+      const lines = valuesCard(e.props.input, outputText(e.props.output), cardState(e.props), e.props.isExpanded === true, pairs)
+      if (lines.length === 0) return row
+      const { Box, Text } = $.ui.resolve(e)
+      return cardTree({ Box, Text }, row, lines)
+    } catch (err) {
+      debugOf($)(cardFailed(errorText(err)))
+      return row
+    }
+  })
 }

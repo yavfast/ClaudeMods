@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-12-12
+updated: 2026-12-13
 kind: procedural
 promotion: established
 freshness:
@@ -13,7 +13,7 @@ freshness:
 
 # Моди Claude Code: поведінка хоста, яку треба знати
 
-Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (180 пунктів) лежать у дев'яти тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
+Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (181 пункт) лежать у дев'яти тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
 
 ## Contents
 
@@ -21,7 +21,7 @@ freshness:
 - [Context](#context) — звідки взялися пункти
 - [Key Concepts](#key-concepts) — форма хука, валідатор, `.catch`, тести, типи
 - [Usage in This Project](#usage-in-this-project) — де в `context-editor` застосовано компактизацію, команди і живі прогони
-- [Pitfalls](#pitfalls) — покажчик пунктів 1–180 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
+- [Pitfalls](#pitfalls) — покажчик пунктів 1–181 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
   - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, `$.model`, `$.agent`, порядок хуків
   - [plugin-hooks-commands.md](plugin-hooks-commands.md) — Команди, ходи й промпти плагіна: `$.command.run`, неінтерактивний хост, події ходу, `$.prompt.submit`, `$.ui.log`
   - [plugin-hooks-compaction.md](plugin-hooks-compaction.md) — Компактизація від обробника, `handle`, злиття за `message.id`, `--resume` і ремонт
@@ -245,6 +245,7 @@ freshness:
 | 178 | Переписаний рядок дверей `delivery` хост бере; `origin.body` прибирає лише справжня зміна `content`; запис черги — з `prompt.submit` | [plugin-hooks-messaging.md#p178](plugin-hooks-messaging.md#p178) |
 | 179 | `screen -X stuff` мовчки губить довгий рядок (786 символів) — набирати частинами | [plugin-hooks-dev.md#p179](plugin-hooks-dev.md#p179) |
 | 180 | `/reload-plugins` завантажує щойно встановлений плагін рівня user у запущену сесію: інструмент, навичку й хуки | [plugin-hooks-dev.md#p180](plugin-hooks-dev.md#p180) |
+| 181 | VS Code: рядок MCP-інструмента плагіна показує лише `OUT`; картка мода `ui.render` `ToolUse` — під `OUT` у рамці плагіна; термінал показує вхід | [plugin-hooks-ui.md#p181](plugin-hooks-ui.md#p181) |
 
 ## References
 

@@ -263,27 +263,39 @@ async function listRow(op: Operation, r: ListRow, show: (c: string) => string): 
   return line
 }
 
-async function list(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
-  const space = spaceOf(a)
-  const prefix = str(a, 'prefix') ?? ''
-  const op = operation(d.st, d.ids)
-  const pairs = await d.pairs()
-  const show = (c: string): string => maskText(c, pairs)
+// The lines of `list` for `spaces`, in the order SESSION, PROJECT, GLOBAL, RUNTIME: a space's unreadable line,
+// then its rows whose names start with `prefix`; at most `max` lines are built, the rest only counted. StartList
+// takes the lines of PROJECT and GLOBAL in the same form ([SP_NVAL_02_12]).
+export async function listLines(
+  op: Operation,
+  show: (c: string) => string,
+  spaces: readonly Space[],
+  prefix: string,
+  max: number,
+): Promise<{ lines: string[]; more: number }> {
   const all = await listValues(op, show)
-  const out: string[] = []
+  const lines: string[] = []
   let more = 0
   const add = async (make: () => Promise<string> | string): Promise<void> => {
-    if (out.length < LIST_MAX) out.push(await make())
+    if (lines.length < max) lines.push(await make())
     else more++
   }
   for (const s of SPACES) {
-    if (space !== null && s !== space) continue
+    if (!spaces.includes(s)) continue
     const bad = all.unreadable.find(u => u.space === s)
     if (bad) await add(() => `${s} unreadable: ${unreadableReason(bad.at)}`)
     for (const r of all.rows) if (r.space === s && r.name.startsWith(prefix)) await add(() => listRow(op, r, show))
   }
-  if (more > 0) out.push(listTail(more))
-  return out.length > 0 ? out.join('\n') : NO_VALUES
+  return { lines, more }
+}
+
+async function list(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
+  const space = spaceOf(a)
+  const op = operation(d.st, d.ids)
+  const pairs = await d.pairs()
+  const { lines, more } = await listLines(op, c => maskText(c, pairs), space === null ? SPACES : [space], str(a, 'prefix') ?? '', LIST_MAX)
+  if (more > 0) lines.push(listTail(more))
+  return lines.length > 0 ? lines.join('\n') : NO_VALUES
 }
 
 // ---- read

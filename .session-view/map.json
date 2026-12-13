@@ -279,16 +279,18 @@
    "bind": [
     "mods/named-values/hooks/mask.ts",
     "mods/named-values/hooks/calls.ts",
-    "mods/named-values/hooks/agents.ts"
+    "mods/named-values/hooks/agents.ts",
+    "mods/named-values/hooks/start.ts"
    ]
   },
   {
    "id": "nval.tool",
    "name": "Інструмент values",
    "kind": "module",
-   "about": "Операції list, read, write, delete, share, guide з правами, межами й схемою входу (PL_NVAL фаза 5)",
+   "about": "Операції list, read, write, delete, share, guide з правами, межами й схемою входу (PL_NVAL фаза 5); картка виклику values для людини (ValuesCard, PL_NVAL фаза 9)",
    "bind": [
-    "mods/named-values/hooks/tool.ts"
+    "mods/named-values/hooks/tool.ts",
+    "mods/named-values/hooks/card.ts"
    ]
   },
   {

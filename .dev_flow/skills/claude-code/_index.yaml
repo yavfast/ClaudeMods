@@ -7,7 +7,7 @@ skills:
     skill: ClaudeCodePluginHooks      # вхід: межі, поняття, покажчик пунктів 1–136 → тематичні файли нижче (поділ 2026-10-17 і 2026-11-25, номери й якорі #p<N> збережено)
     topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
     source: implementation
-    updated: 2026-12-11
+    updated: 2026-12-13
     written_against: Claude Code 2.1.296
     state: stale        # пункти 93–103 — наживо на 2.1.330/2.1.331 (2026-11-24/25, спайки render_surfaces і session_view); пункти 84–90 — наживо на 2.1.325 (2026-11-16, спайки context_supervisor і context_helper); аудит 2026-10-17: встановлений хост 2.1.299, хост VS Code 2.1.301; пункти 1–70 на них не перезвірено
     promotion: established   # аудит skills 2026-12-01: застосовано в PL_CTX, PL_FOLD, PL_HELP, PL_VIS, PL_SESS
