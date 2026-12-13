@@ -1,9 +1,9 @@
 # Specification: Іменовані значення (мод named-values) — граматика посилань, розбір і підстановка
 
 > **Code:** SP_NVAL (дочірній файл набору)
-> **Status:** draft
+> **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-12
+> **Updated:** 2026-12-13
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
 > Граматика посилань із маркером `※` (§01_05), розбір тексту на частини ParseItems (§02_01) і підстановка значень Expand (§02_03) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте форми посилань, їх розбір чи розгортання (модулі `hooks/refs.ts`, `hooks/texts.ts`).

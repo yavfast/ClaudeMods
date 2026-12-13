@@ -1,7 +1,8 @@
 // [SP_NVAL_02_05] [SP_NVAL_01_10] [SP_NVAL_DEC_03] [SP_NVAL_DEC_09] Masking: the masking set of a session
-// (the hidden values of its space, the hidden person values in `used`, the content files without a record,
-// `retired`), built once per call; Mask of a call's result and MaskText of one text. Pure behind the
-// spaces' ports and the process memory of masking (MaskMemory).
+// (the hidden values of its space, the person's hidden values written as `value = …`, the person's hidden
+// values with a source in `used`, the content files without a record, `retired`), built once per call; Mask
+// of a call's result and MaskText of one text. Pure behind the spaces' ports and the process memory of
+// masking (MaskMemory).
 
 import { isName, refText } from './refs'
 import { resolve, type ResolveDeps, sourceKey, type SourceIO } from './resolve'
@@ -129,9 +130,10 @@ export async function maskSet(d: MaskDeps): Promise<Pair[]> {
   return run
 }
 
-// The hidden person values of `used` with their content (RefText → content). `used` loses a reference whose
-// readable snapshot no longer holds it hidden; an unreadable file and a failed source keep the reference,
-// without a pair.
+// The person's hidden values with their content (RefText → content): every one written as `value = …` in a
+// readable file, used by the session or not, and those of `used` (a source runs only for a value the session
+// used). `used` loses a reference whose readable snapshot no longer holds it hidden; an unreadable file and a
+// failed source keep the reference, without a pair.
 async function personPairs(d: MaskDeps): Promise<Map<string, string>> {
   const { st, op, mm } = d
   const out = new Map<string, string>()
@@ -157,6 +159,13 @@ async function personPairs(d: MaskDeps): Promise<Map<string, string>> {
     } else if (r.kind === 'error' && r.code === 'NV_SOURCE_FAILED') mm.failed.set(ref, { entry: e, at: op.now })
   }
   for (const ref of [...mm.failed.keys()]) if (!st.mem.used.has(ref)) mm.failed.delete(ref)
+  // [SP_NVAL_DEC_03] no source to run: masked before the session uses the value (live run of phase 7: such
+  // content reached the model through a read and a background report before any reference resolved it)
+  for (const space of ['PROJECT', 'GLOBAL'] as const) {
+    const snap = await op.person(space)
+    if (snap.kind === 'unreadable') continue
+    for (const [name, e] of snap.entries) if (e.hidden && 'content' in e.def) out.set(refText(space, name), e.def.content)
+  }
   return out
 }
 

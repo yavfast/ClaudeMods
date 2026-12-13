@@ -3,7 +3,19 @@
 // with tests (STRUCT-02); this file only joins them to `$`.
 
 import type { EngineInterface, Register } from 'claude-code'
-import { type AgentDeps, appendWithheld, onAgentReport, onAgentSpawn, onAppend, onReceive, receiveWithheld, reportWithheld, type ReportResult } from './agents'
+import {
+  type AgentDeps,
+  appendWithheld,
+  onAgentReport,
+  onAgentSpawn,
+  onAppend,
+  onReceive,
+  onSubmit,
+  receiveWithheld,
+  reportWithheld,
+  type ReportResult,
+  submitWithheld,
+} from './agents'
 import {
   answersAtCall,
   type CallDeps,
@@ -14,6 +26,7 @@ import {
   onToolCall,
   onToolCheck,
   valuesNext,
+  runFailedLine,
   valuesRunFailed,
 } from './calls'
 import type { LockIO } from './lock'
@@ -36,6 +49,12 @@ const callId = (): string => `nv-${mem.loadedAt.toString(36)}-${++callSeq}`
 
 function debugOf($: EngineInterface): (line: string) => void {
   return line => $.ui.log(line, { to: 'debug' })
+}
+
+// [SP_NVAL_02_08] the answer of the `tool.run` hook's own failure: VALUES_FAILED with a debug line naming it
+function runFailed($: EngineInterface, e: CallEvent, failure: { kind: string; message?: string }): CallResult {
+  debugOf($)(runFailedLine(e, failure))
+  return valuesRunFailed(e)
 }
 
 // A command that must succeed: a non-zero exit rejects.
@@ -186,7 +205,7 @@ export const register: Register = on => {
 
   // [SP_NVAL_02_08] a change of the mod's own tool, once the host's check allowed it (the matcher spells OWN_TOOL)
   on('tool.run', { tool: 'mcp__named-values__values' }, async ($, e) => (await valuesNext(await callDeps($))(e as unknown as CallEvent)) as never).catch(
-    ($, e) => valuesRunFailed(e as unknown as CallEvent) as never,
+    ($, e, next) => runFailed($, e as unknown as CallEvent, next.error) as never,
   )
 
   // [SP_NVAL_02_06] a call whose input the mod changed runs without the person's dialog where the host lets it
@@ -205,7 +224,10 @@ export const register: Register = on => {
   on('session.receive', async ($, e, next) => onReceive(await agentDeps($), e, next as never)).catch(($, e, next) =>
     next.called ? next(e) : next(receiveWithheld(e as never)),
   )
-  on('session.append', { door: 'prompt' }, async ($, e, next) => onAppend(await agentDeps($), e as never, next as never)).catch(($, e, next) =>
+  on('session.append', { door: ['prompt', 'delivery'] }, async ($, e, next) => onAppend(await agentDeps($), e as never, next as never)).catch(($, e, next) =>
     next.called ? next(e) : next(appendWithheld(e as never)),
+  )
+  on('prompt.submit', async ($, e, next) => onSubmit(await agentDeps($), e as never, next as never)).catch(($, e, next) =>
+    next.called ? next(e) : next(submitWithheld(e as never)),
   )
 }

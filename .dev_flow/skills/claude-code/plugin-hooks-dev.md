@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksDev
 domain: claude-code
 topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide, transcripts, privacy, python-isolated, performance, regex]
 source: implementation
-updated: 2026-12-12
+updated: 2026-12-13
 kind: procedural
 promotion: candidate
 freshness:
@@ -70,6 +70,15 @@ freshness:
 
 <a id="p169"></a>
 169. **Цикл по символах рядка в модулі хуків повільний: рахувати й перевіряти рядки нативними regex і `replace`** (код PL_NVAL фази 3, `claude plugin test` на CLI 2.1.346, 2026-12-12; `mods/named-values/hooks/toml.ts`). У середовищі, де хост виконує модулі плагіна, цикл `for` з `charCodeAt` іде близько 130 нс на символ (1 млн символів — 130 мс), а `RegExp.test`, `indexOf` і `String.replace` того самого рядка — 0–4 мс: виміряно в тесті плагіна, середовище тестів — те саме, що в хуків. Розбір файлу з одним значенням на 1 млн символів циклами брав 442 мс, після переходу на `indexOf` і regex з одним класом символів — 4 мс. Тож лічба кодових точок, байтів UTF-8, рядків і пошук керівних символів у великих рядках — через `s.length - s.replace(/[клас]/g, '').length`, `regex.exec` з `lastIndex` і `indexOf`, а не цикл по символах; regex — з одним класом, без суміжних квантифікаторів (PERF-01).
+
+<a id="p173"></a>
+173. **Хост блокує окремий `sleep` на передньому плані** (CLI 2.1.346, живий прогін PL_NVAL фази 7: мод `named-values` рівня user через `--plugin-dir`, sonnet, 2026-12-13; `.dev_flow/cache/live-test/named-values-live/`). «Blocked: standalone sleep 60…» для `sleep 60` (і `sleep 50; …`), `tail -f /dev/null` — за правилом робочої теки, Monitor з `$((SECONDS+60))` — теж. Тримати хід головної розмови зайнятим — скрипт у робочій теці (`./busy.sh`) або until-цикл під `timeout`; бриф живого прогону має це казати.
+
+<a id="p176"></a>
+176. **Транскрипт 2.1.346 повторює доставлений текст у службових рядках; context-editor дає перебудованим парам суфікс `_ce…`** (CLI 2.1.346, живий прогін PL_NVAL фази 7: мод `named-values` рівня user через `--plugin-dir`, sonnet, 2026-12-13; `.dev_flow/cache/live-test/named-values-live/`). Рядки `api-request-blob`, `api-request-shape` і `queue-operation` несуть текст доставок і промптів; вкладення — поля, яких немає в типах ([172](plugin-hooks-messaging.md#p172)). Перебудовані context-editor пари повторюються в транскрипті з `tool_use.id` із суфіксом `_ce…`. **Як застосувати:** лічити виклики за `id` без суфікса; перевіряти вміст обходом усіх полів усіх рядків.
+
+<a id="p179"></a>
+179. **`screen -X stuff` мовчки губить довгий рядок** (CLI 2.1.346, живий прогін PL_NVAL фази 7, третя серія: мод `named-values` рівня user і його копії через `--plugin-dir`, sonnet, 2026-12-13; `.dev_flow/cache/live-test/named-values-live/`). Промпт на 786 символів двічі не дійшов (порожнє поле вводу, у транскрипті немає рядка користувача); 696 і 708 символів і дві половини по 393 дійшли. **Як застосувати:** у драйвері під screen набирати довгий промпт частинами й перевіряти панель (`hardcopy`) перед Enter.
 
 ## Structural events
 

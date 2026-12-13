@@ -1,7 +1,8 @@
 // [SP_NVAL_02_04] [SP_NVAL_02_06] [SP_NVAL_DEC_02] [SP_NVAL_DEC_05] OnToolCall and OnToolCheck: the
 // `tool.call` hook of every call of the main agent and its subagents (expansion, the capture with its
 // reservation, the masking of the result) and the `tool.check` hook that lets a call whose input the mod
-// changed run without the person's dialog. Pure behind the spaces, the sources and the masking memory.
+// changed, and a change of the mod's own tool, run without the person's dialog. Pure behind the spaces, the
+// sources and the masking memory.
 
 import { type CallResult, mask, maskSet, type MaskDeps, type MaskMemory, maskText, retire } from './mask'
 import { expand, type NvError, refText } from './refs'
@@ -134,7 +135,12 @@ export const callWithheld = (started: boolean, ownTool: string): CallResult =>
 export const answersAtCall = (e: CallEvent, ownTool: string): boolean => e.tool === ownTool && typeof e.op === 'string' && READ_OPS.has(e.op)
 
 // The answer of a `values` call whose `tool.run` hook failed: a port failure of the tool ([SP_NVAL_02_08]).
-export const valuesRunFailed = (e: CallEvent): CallResult => ({ deny: VALUES_FAILED(typeof e.op === 'string' ? e.op : 'values') })
+const opName = (e: CallEvent): string => (typeof e.op === 'string' ? e.op : 'values')
+export const valuesRunFailed = (e: CallEvent): CallResult => ({ deny: VALUES_FAILED(opName(e)) })
+// [SP_NVAL_02_08] the debug line of the `tool.run` hook's own failure (`next.error` of its `.catch`): the op,
+// the kind of failure and its message
+export const runFailedLine = (e: CallEvent, failure: { kind: string; message?: string }): string =>
+  `named-values: values ${opName(e)}: tool.run ${failure.kind}${failure.message === undefined ? '' : `: ${failure.message}`}`
 
 // [SP_NVAL_02_08] The tool `values` itself: the binding's `next` of a read at `tool.call` (answersAtCall) and its
 // `tool.run` answer of a change. A refusal or a port failure of the tool is the call's error. OnToolCall masks

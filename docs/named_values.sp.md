@@ -1,7 +1,7 @@
 # Specification: Іменовані значення (мод named-values)
 
 > **Code:** SP_NVAL
-> **Status:** draft
+> **Status:** active
 > **Created:** 2026-12-12
 > **Updated:** 2026-12-13
 > **Concept:** [C_NVAL](./named_values.concept.md)
@@ -76,7 +76,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 
 | Текст | Зміст |
 |-------|-------|
-| TOOL_DESCRIPTION | Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are never shown: results and errors show ※SPACE::name in their place. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL). Agents may make a value hidden or read-only, never the reverse. An unknown name refuses the call before it runs. |
+| TOOL_DESCRIPTION | Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL). Agents may make a value hidden or read-only, never the reverse. An unknown name refuses the call before it runs. |
 | REFUSAL | `named-values: refused before running: <reasons>. List names with <tool> op=list; write ※※ for a literal ※.` — `<reasons>` через `; `, кожна причина називає RefText чи ім'я й код ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)), без вмісту: помилка Expand — `<raw>: <code>`, далі ` at <ref>`, коли `ref` є й відрізняється від `raw`, і ` (<reason>)`, коли причина є (`raw` порожній — `input`); відмова резервування — `※→<name>: <code>`, для `NV_FOREIGN` — ще ` (written by <owner>)`; збій хука до `next` — `internal error` |
 | CAPTURE_CARD | `named-values: captured the result into ※SESSION::<name> (<hidden\|visible>, <size> chars, <lines> lines[, truncated to <VALUE_MAX> chars]). Use ※<name> in later calls[; read it with <tool> op=read].` Порада `read` — лише для видимого значення: приховане `read` відмовляє (`NV_HIDDEN_READ`). Хост ставить перед ним «<called tool> ran, and a plugin withheld its result:», де `<called tool>` — назва інструмента, чий результат утримано ([SP_NVAL_DEC_02](#SP_NVAL_DEC_02)) |
 | CAPTURE_SKIPPED | `named-values: nothing was captured into ※<name>: <reason>.` — завжди в `{ deny }`: після відмови чи помилки виклику — за його замаскованим текстом, для надто короткого прихованого результату, для втраченого резервування (`reservation lost`, [§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) і для замка, якого StoreCapture не взяв (`locked`), — сам ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) |
@@ -162,7 +162,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | snapshots | map SPACES → `{entries: map name → NamedValue}` \| `{unreadable: {file, line, reason}}` | знімки файлів просторів, узяті один раз на операцію ([§02_02](./named_values.storage.sp.md#SP_NVAL_02_02)); множина маскування результату виклику, побудована після виконання інструмента, бере знімки наново — ті самі сесія й корінь ([§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05)) |
 | sources | map (space, name) → (source, string) | вміст джерел у пам'яті процесу, один запис на значення; `source` — `env:<NAME>` чи argv команди: змінене людиною джерело читається наново й замінює запис, а старий прихований вміст іде в `retired`; запис значення, якому читаний знімок уже не дає джерела (значення зникло чи тепер має `value`), вилучається при наступній побудові множини маскування, а нечитаний простір свої записи лишає; записів не більше, ніж значень у двох файлах людини (≤ 2 × VALUES_MAX) |
 | failed | map RefText → (запис файлу людини, час збою) | приховане значення людини з `used`, чиє джерело не відповіло в побудові множини маскування, і час збою: наступні побудови не запускають його, доки файл людини тримає той самий запис (змінений файл розбирається наново, і запис стає новим) і не минуло FAILED_RETRY_MS; розв'язання виклику джерело запускає, як завжди, і його вдалий вивід побудова бере з `sources`; поки джерело не відповідає, його вміст не маскується (після перезапуску процесу чи перезавантаження модуля `sources` порожні) — межа маскування, не довша за FAILED_RETRY_MS після того, як джерело знову відповідає; запис виходить, коли джерело відповіло чи посилання вже немає в `used`; записів не більше, ніж у `used` ([§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05)) |
-| used | set of RefText | приховані значення людини, розв'язані в цьому процесі, і копії, які `share` додав у `used` ([§02_08](./named_values.tool.sp.md#SP_NVAL_02_08)) (для Mask), з відкладеними змінами — додаваннями й вилученнями, ще не записаними в `space.json.used` ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) |
+| used | set of RefText | приховані значення людини, розв'язані в цьому процесі, і копії, які `share` додав у `used` ([§02_08](./named_values.tool.sp.md#SP_NVAL_02_08)) (для Mask значень із джерелом: приховане `value = …` Mask бере з файлу людини й без `used`, [DEC_03](#SP_NVAL_DEC_03)), з відкладеними змінами — додаваннями й вилученнями, ще не записаними в `space.json.used` ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) |
 | retired | list of (content, RefText), від найстарішого | останній вміст прихованих значень будь-якого простору, які процес бачив і які потім видалено чи замінено ([§04_01](#SP_NVAL_04_01)); тримається, поки модуль мода завантажено, — до кінця процесу чи перезавантаження модуля (для Mask); однаковий вміст — один запис із найновішим RefText, який стає найновішим і за порядком витіснення; понад RETIRED_MAX записів чи RETIRED_CHARS_MAX символів найстаріші записи виходять, і їхній вміст більше не маскується ([SP_NVAL_DEC_09](#SP_NVAL_DEC_09)); запис, чиє значення (той самий RefText) новий знімок має видимим із тим самим вмістом, вилучається при наступній побудові множини маскування, бо видимі значення мод не маскує |
 
 ## 02. Contracts  {#SP_NVAL_02}
@@ -171,11 +171,11 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 
 | Файл | Що містить | Status |
 |------|-----------|--------|
-| [named_values.refs.sp.md](./named_values.refs.sp.md) | §01_05 граматика посилань, §02_01 ParseItems, §02_03 Expand | draft |
-| [named_values.storage.sp.md](./named_values.storage.sp.md) | §01_03 файл простору людини (підмножина TOML), §01_04 файл простору сесії, §01_06 вбудовані значення, §02_02 Resolve, §02_09 ReadSpace, WriteEntry, TakeLock, §02_10 простір сесії й прибирання | draft |
-| [named_values.hooks.sp.md](./named_values.hooks.sp.md) | §02_04 OnToolCall, §02_05 Mask, §02_06 OnToolCheck, §02_07 OnAgentSpawn, OnAgentReport, OnReceive і OnAppend | draft |
-| [named_values.tool.sp.md](./named_values.tool.sp.md) | §02_08 інструмент `values`: операції list, read, write, delete, share, помилки | draft |
-| [named_values.verify.sp.md](./named_values.verify.sp.md) | §05_01 функціональні очікування, §05_02 інваріанти, §05_03 інтеграційні сценарії, §05_04 крайові випадки | draft |
+| [named_values.refs.sp.md](./named_values.refs.sp.md) | §01_05 граматика посилань, §02_01 ParseItems, §02_03 Expand | active |
+| [named_values.storage.sp.md](./named_values.storage.sp.md) | §01_03 файл простору людини (підмножина TOML), §01_04 файл простору сесії, §01_06 вбудовані значення, §02_02 Resolve, §02_09 ReadSpace, WriteEntry, TakeLock, §02_10 простір сесії й прибирання | active |
+| [named_values.hooks.sp.md](./named_values.hooks.sp.md) | §02_04 OnToolCall, §02_05 Mask, §02_06 OnToolCheck, §02_07 OnAgentSpawn, OnAgentReport, OnReceive, OnAppend і OnSubmit | active |
+| [named_values.tool.sp.md](./named_values.tool.sp.md) | §02_08 інструмент `values`: операції list, read, write, delete, share, помилки | active |
+| [named_values.verify.sp.md](./named_values.verify.sp.md) | §05_01 функціональні очікування, §05_02 інваріанти, §05_03 інтеграційні сценарії, §05_04 крайові випадки | active |
 
 ## 03. Validation Rules  {#SP_NVAL_03}
 
@@ -296,21 +296,22 @@ stateDiagram-v2
 
 ### DEC_03 — Множина маскування  {#SP_NVAL_DEC_03}
 
-> **Status:** resolved (agent)
-> **Date:** 2026-12-12
+> **Status:** resolved (delegated) — змінено 2026-12-13 (Autonomy: full); перше рішення — resolved (agent), 2026-12-12
+> **Date:** 2026-12-13
 
 **Question:** які приховані значення маскувати й у яких викликах?
 
 **Options considered:**
 | Option | Consequence |
 |--------|-------------|
-| A — приховані значення сесії й розв'язані сесією приховані значення людини, у кожному виклику | ловить секрет і у виводі пізніших команд без посилань; джерела запускаються лише тоді, коли сесія вживає значення |
+| A — приховані значення сесії й розв'язані сесією приховані значення людини, у кожному виклику | ловить секрет і у виводі пізніших команд без посилань; але приховане значення людини, якого сесія ще не вжила, проходить незамасковане (живий прогін фази 7: читання файлу й фоновий звіт до першого посилання) |
 | B — лише виклики з посиланнями | пропускає секрет у виводі пізніших команд |
 | C — усі приховані значення людини, навіть не розв'язані | кожна команда-джерело запускається на старті сесії |
+| D — приховані значення сесії; приховані значення людини, записані як `value = …`, від початку сесії; приховані значення людини з джерелом — після того, як сесія їх розв'язала; у кожному виклику | джерела запускаються лише тоді, коли сесія вживає значення; файл людини мод читає й так на кожну побудову множини |
 
-**Decision:** A: усі приховані значення простору сесії та приховані значення людини, які сесія розв'язала, і копії, які `share` додав у `used` (пам'ять процесу плюс `space.json.used`), — у результаті кожного виклику кожного агента й у звіті субагента.
-**Rationale:** секрет з'являється й у викликах без посилань, наприклад у `cat` файлу, куди його записала попередня команда. Маскувати всі приховані значення людини, навіть не розв'язані, означало б запускати кожну команду-джерело на старті сесії.
-**Rejected because:** B — пропускає вивід пізніших команд; C — зайві запуски джерел.
+**Decision:** D: усі приховані значення простору сесії; усі приховані значення людини, записані як `value = …` у читаному файлі, розв'язала їх сесія чи ні; приховані значення людини з джерелом (`env`, `command`), які сесія розв'язала, і копії, які `share` додав у `used` (пам'ять процесу плюс `space.json.used`), — у результаті кожного виклику кожного агента, у звіті субагента, у доставках і в повідомленні субагента головній розмові.
+**Rationale:** секрет з'являється й у викликах без посилань, наприклад у `cat` файлу, куди його записала попередня команда, і ще до першого посилання: живий прогін фази 7 (`.dev_flow/cache/live-test/named-values-live/protocol.md`, прогони sj-main і sj-agents) показав, як вміст прихованого значення людини, якого сесія ще не вжила, дійшов до моделі й транскрипту через читання файлу й звіт фонового субагента. Значенню без джерела для маскування не треба нічого запускати: вміст уже в знімку файлу, який побудова множини читає. Маскувати приховані значення з джерелом наперед означало б запускати кожну команду-джерело на старті сесії.
+**Rejected because:** A — пропускає приховане значення людини до першого вжитку; B — пропускає вивід пізніших команд; C — зайві запуски джерел.
 
 ### DEC_04 — Межі імені, уточнень і запасного вмісту  {#SP_NVAL_DEC_04}
 
@@ -453,3 +454,5 @@ stateDiagram-v2
 | 2026-12-13 | Поділ (беклог PL_NVAL, на старті фази 6; стан `split-planned`, 10121 слів): §05_01–§05_04 → [named_values.verify.sp.md](./named_values.verify.sp.md), розділи дослівно, якорі без змін; у парасольці лишився заголовок §05 з якорем і вказівкою, таблиця дочірніх файлів — у §02 |
 | 2026-12-13 | Беклог TD_20261213_000823_named-values-round19 на старті фази 6 PL_NVAL: §01_08 VALUES_ERROR — деталь `space file over FILE_MAX bytes` (N4) |
 | 2026-12-13 | Рецензія фази 6, раунд 21: §01_08 — ALLOW_OWN_REASON (F3) |
+| 2026-12-13 | Живий прогін фази 7 PL_NVAL: DEC_03 → D (приховане значення людини, записане як `value = …`, маскується від початку сесії, з джерелом — після першого вжитку); TOOL_DESCRIPTION (§01_08) каже, що маскування охоплює й звіти та повідомлення субагентів і коли маскується значення з джерелом; рядок `used` (§01_10) |
+| 2026-12-13 | Статус `active`: мод реалізовано за планом PL_NVAL і перевірено живим прогоном фази 7 |

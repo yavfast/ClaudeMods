@@ -1,6 +1,7 @@
-// [SP_NVAL_02_07] OnAgentSpawn, OnAgentReport, OnReceive and OnAppend: the line a subagent's prompt gets,
-// and the masking of a subagent's report, of a delivery into the session and of the prompt row that carries a
-// subagent's message to the main conversation. Pure behind the spaces, the sources and the masking memory.
+// [SP_NVAL_02_07] OnAgentSpawn, OnAgentReport, OnReceive, OnAppend and OnSubmit: the line a subagent's prompt
+// gets, and the masking of a subagent's report, of a delivery into the session and of a subagent's message to
+// the main conversation (the prompt row of an idle conversation, the delivery and the prompt of a running
+// turn). Pure behind the spaces, the sources and the masking memory.
 
 import { maskSet, type MaskMemory, maskText, type Pair } from './mask'
 import { listValues, type SourceIO } from './resolve'
@@ -52,9 +53,22 @@ export const reportWithheld = (r: ReportResult): ReportResult => (typeof r.text 
 // A delivery whose masking failed: the person's own prompt from Remote Control as it came, any other without its text.
 export const receiveWithheld = <E extends ReceiveEvent>(e: E): E => (e.origin.kind === 'bridge' ? e : { ...e, text: DELIVERY_WITHHELD })
 
-// A row whose masking failed: a peer's prompt row with one text block DELIVERY_WITHHELD, any other row as it came.
+// A row OnAppend masks: origin `peer` (a subagent's message to the main conversation, another Claude session's
+// message), at the door `prompt` (it starts a turn of an idle conversation) or as the `queued_command`
+// attachment of the door `delivery` (it reaches a running turn; live run of phase 7).
+export const peerRow = (e: AppendEvent): boolean =>
+  e.origin?.kind === 'peer' && (e.door === 'prompt' || (e.door === 'delivery' && e.message.type === 'attachment' && e.message.name === 'queued_command'))
+
+// A row whose masking failed: a peer's row with one text block DELIVERY_WITHHELD, any other row as it came.
 export const appendWithheld = <E extends AppendEvent>(e: E): E =>
-  e.door === 'prompt' && e.origin.kind === 'peer' ? { ...e, message: { ...e.message, content: [{ type: 'text', text: DELIVERY_WITHHELD }] } } : e
+  peerRow(e) ? { ...e, message: { ...e.message, content: [{ type: 'text', text: DELIVERY_WITHHELD }] } } : e
+
+// A prompt a peer delivers into a running turn: `turnId` set (types 2.1.339: only then does a rewrite of its
+// text apply), origin `peer`.
+const peerSubmit = (e: SubmitEvent): boolean => e.turnId !== undefined && e.origin?.kind === 'peer'
+
+// A prompt whose masking failed: a peer's delivered prompt with the text DELIVERY_WITHHELD, any other as it came.
+export const submitWithheld = <E extends SubmitEvent>(e: E): E => (peerSubmit(e) ? { ...e, text: DELIVERY_WITHHELD } : e)
 
 // ---- OnAgentReport
 
@@ -113,17 +127,16 @@ export interface AppendBlock {
 
 export interface AppendEvent {
   door: string
-  origin: { kind: string; [key: string]: unknown }
-  message: { content: AppendBlock[]; [key: string]: unknown }
+  origin?: { kind?: unknown; [key: string]: unknown }
+  message: { content: AppendBlock[]; type?: unknown; name?: unknown; [key: string]: unknown }
   agentId?: string
   [key: string]: unknown
 }
 
-// A row of the door `prompt` with origin `peer` (a subagent's message to the main conversation, another
-// Claude session's message): each text block masked before the host records it. Other rows pass untouched.
+// A peer's row (peerRow): each text block masked before the host records it. Other rows pass untouched.
 // A failed masking leaves one text block, DELIVERY_WITHHELD.
 export async function onAppend<R>(d: AgentDeps, e: AppendEvent, next: (e: AppendEvent) => Promise<R>): Promise<R> {
-  if (e.door !== 'prompt' || e.origin.kind !== 'peer') return next(e)
+  if (!peerRow(e)) return next(e)
   let content: AppendBlock[] | null = null
   try {
     const pairs = await pairsFor(d, e.agentId)
@@ -140,5 +153,33 @@ export async function onAppend<R>(d: AgentDeps, e: AppendEvent, next: (e: Append
     d.st.io.debug(`named-values: OnAppend: ${errorText(err)}`)
     return next(appendWithheld(e))
   }
-  return content === null ? next(e) : next({ ...e, message: { ...e.message, content } })
+  if (content === null) return next(e)
+  d.st.io.debug(`named-values: OnAppend masked a ${e.door} row of origin peer`)
+  return next({ ...e, message: { ...e.message, content } })
+}
+
+// ---- OnSubmit
+
+export interface SubmitEvent {
+  text: string
+  turnId?: string
+  origin?: { kind?: unknown; [key: string]: unknown }
+  [key: string]: unknown
+}
+
+// [SP_NVAL_02_07] A peer's prompt delivered into a running turn (peerSubmit): its text masked at
+// `prompt.submit`, so the delivery the model reads and the queue record get the masked text. A prompt that
+// starts a turn takes no rewrite here: OnAppend masks its row. A failed masking delivers DELIVERY_WITHHELD.
+export async function onSubmit<R>(d: AgentDeps, e: SubmitEvent, next: (e: SubmitEvent) => Promise<R>): Promise<R> {
+  if (!peerSubmit(e)) return next(e)
+  let text: string
+  try {
+    text = maskText(e.text, await pairsFor(d, undefined))
+  } catch (err) {
+    d.st.io.debug(`named-values: OnSubmit: ${errorText(err)}`)
+    return next(submitWithheld(e))
+  }
+  if (text === e.text) return next(e)
+  d.st.io.debug('named-values: OnSubmit masked a prompt of origin peer delivered into a running turn')
+  return next({ ...e, text })
 }

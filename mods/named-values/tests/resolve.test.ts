@@ -161,4 +161,3 @@ test('[SP_NVAL_02_02] A source port that rejects: NV_SOURCE_FAILED with SOURCE.s
 test('[SP_NVAL_02_02] A run the host rejected: a timeout once the time limit has passed, else a command that did not start (F4, round 21)', () => {
   expect([runOutcome(10_000, 10_000), runOutcome(12_000, 10_000), runOutcome(15, 10_000)]).toEqual([{ kind: 'timeout' }, { kind: 'timeout' }, { kind: 'failed' }])
 })
-

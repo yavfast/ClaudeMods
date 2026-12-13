@@ -265,3 +265,20 @@ test('[SP_NVAL_02_05] A source that recovered through Expand is masked although 
   await maskSet(md(w))
   expect(w.mm.failed.has('※GLOBAL::gone')).toBe(false)
 })
+
+test('[SP_NVAL_05_04] Приховане значення людини до першого вжитку: `value = …` is masked at once, a source only once the session used it (DEC_03, live run of phase 7)', async () => {
+  const w = new World({ 'pass show k': done('source-secret-K\n') })
+  w.person('PROJECT', `[lit]\nvalue = '${SECRET}'\nhidden = true\n[seen]\nvalue = 'visible-value-1'\n`)
+  w.person('GLOBAL', "[src]\ncommand = ['pass', 'show', 'k']\nhidden = true\n")
+  expect(await set(w)).toEqual({ [SECRET]: '※PROJECT::lit' })
+  expect([w.src.runs, w.st.mem.used.size]).toEqual([[], 0]) // no source ran; nothing went into `used`
+  await resolve(rd(w), 'src', null)
+  expect(await set(w)).toEqual({ 'source-secret-K': '※GLOBAL::src', [SECRET]: '※PROJECT::lit' })
+  // the person changes the literal value: the old content stays masked from `retired`
+  w.person('PROJECT', "[lit]\nvalue = 'replaced-secret-L'\nhidden = true\n")
+  expect(await set(w)).toEqual({ 'source-secret-K': '※GLOBAL::src', 'replaced-secret-L': '※PROJECT::lit', [SECRET]: '※PROJECT::lit' })
+  // a broken PROJECT file skips that space only: a GLOBAL literal is still masked (F5, round 23)
+  w.person('GLOBAL', "[src]\ncommand = ['pass', 'show', 'k']\nhidden = true\n[glit]\nvalue = 'global-literal-G'\nhidden = true\n")
+  w.person('PROJECT', "[lit]\nvalue = 'replaced-secret-L'\nhiden = true\n")
+  expect((await set(w))['global-literal-G']).toBe('※GLOBAL::glit')
+})

@@ -1,5 +1,6 @@
-// [SP_NVAL_02_07] OnAgentSpawn, OnAgentReport, OnReceive and OnAppend: the OnAgentReport, OnReceive and
-// OnAppend rows of [SP_NVAL_05_01], the row «Рядок промпту від субагента» of [SP_NVAL_05_04] and SPAWN_LINE.
+// [SP_NVAL_02_07] OnAgentSpawn, OnAgentReport, OnReceive, OnAppend and OnSubmit: the OnAgentReport, OnReceive,
+// OnAppend and OnSubmit rows of [SP_NVAL_05_01], the rows «Рядок промпту від субагента» and «Повідомлення
+// субагента посеред ходу» of [SP_NVAL_05_04] and SPAWN_LINE.
 
 import { expect, test } from 'claude-code/testing'
 import {
@@ -10,10 +11,13 @@ import {
   onAgentSpawn,
   onAppend,
   onReceive,
+  onSubmit,
   type ReceiveEvent,
   receiveWithheld,
   reportWithheld,
   type SpawnEvent,
+  type SubmitEvent,
+  submitWithheld,
 } from '../hooks/agents'
 import { DELIVERY_WITHHELD, REPORT_WITHHELD, SPAWN_NAMES_MAX, spawnLine } from '../hooks/texts'
 import { failing, OWN, SECRET, withIo, World } from './hook-fixtures'
@@ -139,5 +143,44 @@ test("[SP_NVAL_02_07] Deps whose ids throw (the binding could not read the sessi
   expect([receiveWithheld(bridge), receiveWithheld(delivery)]).toEqual([bridge, { ...delivery, text: DELIVERY_WITHHELD }])
   expect([appendWithheld(person) === person, appendWithheld(peer)]).toEqual([true, { ...peer, message: { content: [{ type: 'text', text: DELIVERY_WITHHELD }] } }])
   const result: AppendEvent = { ...peer, door: 'tool-result' }
-  expect(appendWithheld(result)).toBe(result) // only the door `prompt` (F6, round 21)
+  expect(appendWithheld(result)).toBe(result) // only a peer's row (F6, round 21)
+})
+
+test('[SP_NVAL_05_01] OnAppend at the door `delivery`, OnSubmit; [SP_NVAL_05_04] Повідомлення субагента посеред ходу (live run of phase 7)', async () => {
+  const w = new World()
+  w.person('GLOBAL', `[s]\nvalue = '${SECRET}'\nhidden = true\n`) // never used by the session: masked all the same (DEC_03)
+  const delivery = (kind: string, name = 'queued_command'): AppendEvent => ({
+    door: 'delivery',
+    origin: { kind },
+    uuid: 'u2',
+    message: { type: 'attachment', name, content: [{ type: 'text', text: `out: ${SECRET}` }] },
+  })
+  const a = capture<AppendEvent>()
+  const peer = delivery('peer')
+  await onAppend(w.agents(), peer, a.next)
+  expect(a.seen[0]).toEqual({ ...peer, message: { ...peer.message, content: [{ type: 'text', text: 'out: ※GLOBAL::s' }] } })
+  const typed = delivery('composer') // the person's own message typed during the turn
+  await onAppend(w.agents(), typed, a.next)
+  expect(a.seen[1]).toBe(typed)
+  const other = delivery('peer', 'nested_memory')
+  await onAppend(w.agents(), other, a.next)
+  expect(a.seen[2]).toBe(other)
+  expect([appendWithheld(other) === other, appendWithheld(peer).message.content]).toEqual([true, [{ type: 'text', text: DELIVERY_WITHHELD }]])
+
+  const s = capture<SubmitEvent>()
+  const mid: SubmitEvent = { text: `out: ${SECRET}`, turnId: 't1', origin: { kind: 'peer' }, isMeta: true, wait: false }
+  await onSubmit(w.agents(), mid, s.next)
+  expect(s.seen[0]).toEqual({ ...mid, text: 'out: ※GLOBAL::s' })
+  const { turnId: _t, ...starts } = mid // a prompt that starts a turn takes no rewrite: OnAppend masks its row
+  await onSubmit(w.agents(), starts, s.next)
+  expect(s.seen[1]).toBe(starts)
+  const person: SubmitEvent = { ...mid, origin: { kind: 'composer' } }
+  await onSubmit(w.agents(), person, s.next)
+  expect(s.seen[2]).toBe(person)
+  const plain: SubmitEvent = { ...mid, text: 'nothing hidden' }
+  await onSubmit(w.agents(), plain, s.next)
+  expect(s.seen[3]).toBe(plain)
+  await onSubmit({ ...w.agents(), st: withIo(w.st, { list: failing('list') }) }, mid, s.next)
+  expect(s.seen[4]).toEqual({ ...mid, text: DELIVERY_WITHHELD })
+  expect([submitWithheld(person) === person, submitWithheld(starts) === starts, submitWithheld(mid)]).toEqual([true, true, { ...mid, text: DELIVERY_WITHHELD }])
 })

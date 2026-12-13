@@ -2,7 +2,7 @@
 // [SP_NVAL_05_01], I2, I3, I5, I6 of [SP_NVAL_05_02] and the call rows of [SP_NVAL_05_04] of phase 4 of PL_NVAL.
 
 import { expect, test } from 'claude-code/testing'
-import { answersAtCall, type CallEvent, callWithheld, onToolCall, onToolCheck, valuesNext, valuesRunFailed } from '../hooks/calls'
+import { answersAtCall, type CallEvent, callWithheld, onToolCall, onToolCheck, runFailedLine, valuesNext, valuesRunFailed } from '../hooks/calls'
 import type { CallResult } from '../hooks/mask'
 import { release, reserve } from '../hooks/space'
 import {
@@ -241,5 +241,8 @@ test("[SP_NVAL_02_08] values: reads at `tool.call`, changes through the permissi
   expect([await check(OWN, 'deny'), await check(OWN, 'allow'), await check('Bash', 'ask')]).toEqual([{ decision: 'deny' }, { decision: 'allow' }, { decision: 'ask' }])
   expect([callWithheld(false, OWN), callWithheld(true, OWN)]).toEqual([{ deny: refusal(OWN, [INTERNAL_ERROR]) }, { deny: RESULT_WITHHELD }])
   expect([valuesRunFailed(call('write')), valuesRunFailed(call(undefined))]).toEqual([{ deny: VALUES_FAILED('write') }, { deny: VALUES_FAILED('values') }])
+  expect([runFailedLine(call('share'), { kind: 'throw', message: 'boom' }), runFailedLine(call(undefined), { kind: 'timeout' })]).toEqual([
+    'named-values: values share: tool.run throw: boom',
+    'named-values: values values: tool.run timeout',
+  ])
 })
-

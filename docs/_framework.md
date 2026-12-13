@@ -101,18 +101,18 @@
 
 ## Мод named-values
 
-Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The named-values mod»), концепт [named_values.concept.md](./named_values.concept.md), специфікація [named_values.sp.md](./named_values.sp.md) з дочірніми `named_values.refs.sp.md`, `named_values.storage.sp.md`, `named_values.hooks.sp.md`, `named_values.tool.sp.md`, `named_values.verify.sp.md`, план [named_values.plan.md](./named_values.plan.md), пастки хоста — пункти 152–170 тематичних файлів [plugin-hooks.md](../.dev_flow/skills/claude-code/plugin-hooks.md).
+Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The named-values mod»), концепт [named_values.concept.md](./named_values.concept.md), специфікація [named_values.sp.md](./named_values.sp.md) з дочірніми `named_values.refs.sp.md`, `named_values.storage.sp.md`, `named_values.hooks.sp.md`, `named_values.tool.sp.md`, `named_values.verify.sp.md`, план [named_values.plan.md](./named_values.plan.md), пастки хоста — пункти 152–179 тематичних файлів [plugin-hooks.md](../.dev_flow/skills/claude-code/plugin-hooks.md).
 
 **Порти.** `SpaceIO` (`hooks/space.ts`: читання, запис, перейменування, стан і перелік файлів, видалення, теки, годинник, журнал налагодження), `LockIO` (`hooks/lock.ts`: тека замка), `SourceIO` (`hooks/resolve.ts`: `printenv` і команда без оболонки). Залежності подій — `CallDeps` (`calls.ts`), `AgentDeps` (`agents.ts`), `ToolDeps` (`tool.ts`), `MaskDeps` (`mask.ts`), `ResolveDeps` (`resolve.ts`). `register.ts` прив'язує порти до `$.fs`, `$.process.run`, `$.clock`, `$.env` і `$.session` і нічого не вирішує.
 
-**Шари (граф імпорту значень, фаза 6 PL_NVAL: 12 модулів  3 697 рядки).** Нижчий шар не імпортує значень вищого; імпорти типів не враховано.
+**Шари (граф імпорту значень, фаза 6 PL_NVAL: 12 модулів, 3 697 рядків).** Нижчий шар не імпортує значень вищого; імпорти типів не враховано.
 
 | Шар | Модулі | Імпортують |
 |-----|--------|-----------|
 | Основа | `texts` (тексти, константи, коди помилок, схема `values`) | — |
 | Граматика | `refs` (ParseItems, Expand з межею роботи, ShellQuote, RefText) | основа |
 | Сховище | `toml` (підмножина TOML: розбір і хірургічний запис), `lock` (тека замка), `space` (файли просторів, `space.json`, резервування, `used`, пам'ять процесу), `resolve` (Resolve, Lookup, джерела, `RUNTIME`, ListValues), `sweep` | основа, `refs`; усередині: `toml`, `lock` → `space` → `resolve`, `sweep` |
-| Хуки й інструмент | `mask` (MaskSet, `retired`, Mask, MaskText), `tool` (`values`), `calls` (OnToolCall, OnToolCheck, valuesNext, answersAtCall — які виклики `values` відповідаються до перевірки дозволу), `agents` (OnAgentSpawn, OnAgentReport, OnReceive, OnAppend) | сховище, `refs`, основа; усередині: `mask` → `tool` → `calls`; `mask` → `agents` |
-| Зв'язування | `register` | `agents`, `calls`, `mask`, `space`, `sweep`, основа |
+| Хуки й інструмент | `mask` (MaskSet, `retired`, Mask, MaskText), `tool` (`values`), `calls` (OnToolCall, OnToolCheck, valuesNext, answersAtCall — які виклики `values` відповідаються до перевірки дозволу), `agents` (OnAgentSpawn, OnAgentReport, OnReceive, OnAppend, OnSubmit) | сховище, `refs`, основа; усередині: `mask` → `tool` → `calls`; `mask` → `agents` |
+| Зв'язування | `register` | `agents`, `calls`, `mask`, `resolve`, `space`, `sweep`, основа |
 
 **Де живе стан.** Диск, `$HOME/.claude/named-values/` (700, файли 600): `global.toml` і `projects/<ключ кореня>.toml` — файли людини (підмножина TOML; мод пише в них хірургічно, під замком `<файл>.lock`); `sessions/<session_id>/space.json` (записи значень сесії, резервування захоплень, `used`) і `values/<name>` (вміст); `.sweep` (час прибирання). Пам'ять модуля (`register.ts`): `Memory` (час завантаження, кеш знімків, `sources`, `used` із відкладеними змінами, покинуті резервування), `MaskMemory` (`retired`, попередня побудова, кеш файлів вмісту, черга побудов, `failed`), множина переписаних викликів; перезавантаження модуля скидає її ([§01_10 SP_NVAL](./named_values.sp.md#SP_NVAL_01_10)).

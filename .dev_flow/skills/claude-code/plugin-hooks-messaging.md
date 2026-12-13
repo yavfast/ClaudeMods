@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksMessaging
 domain: claude-code
 topics: [session.send, session.receive, SendMessage, ListAgents, peer, cross-session, crossSessionInbound, sessions-registry, rename, rate-limit, prompt.submit, session.append, agent-teams, TeamCreate]
 source: implementation
-updated: 2026-12-12
+updated: 2026-12-13
 kind: procedural
 promotion: candidate
 freshness:
@@ -59,6 +59,18 @@ freshness:
 
 <a id="p167"></a>
 167. **У stream-json 2.1.346 команди агентів немає** (CLI 2.1.346, проба PL_NVAL фази 1, крок B: плагін `nv-probe` рівня user через `--plugin-dir`, sonnet, 2026-12-12; `.dev_flow/cache/live-test/named-values-probe/stepB/`; p6). Інструмента `TeamCreate` модель не отримує навіть з `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` і `teammateMode: "in-process"` у налаштуваннях; `Agent` з `name` дає фонового субагента без ознаки тімейта. Доставку тімейта (`session.receive` з повідомленням тімейта) у stream-json не спостерегти; у терміналі вона потребує tmux чи режиму в процесі, а tmux на цій машині немає.
+
+<a id="p171"></a>
+171. **Повідомлення субагента посеред ходу головної розмови: `prompt.submit` з `turnId` бере переписаний текст** (CLI 2.1.346, живий прогін PL_NVAL фази 7: мод `named-values` рівня user через `--plugin-dir`, sonnet, 2026-12-13; `.dev_flow/cache/live-test/named-values-live/`). `SendMessage` субагента до `main`, поки головна розмова працює, дає `prompt.submit` з `turnId` і `origin.kind: "peer"` (у прогоні подія приходила двічі: повідомлення з origin `peer` і сповіщення з origin `task-notification`), потім `session.append` дверей `delivery` — вкладення `queued_command` — і рядок `queue-operation` з `absorbed_mid_turn`. Переписаний у `prompt.submit` текст хост бере (`prompt.submit: text rewritten by a hook (73 -> 59 chars)`), і він доходить до запису черги, поля `prompt` вкладення (з `promptRewritten: true`) і запиту до моделі; хук `session.append` дверей `delivery` бачить уже переписаний текст. Доповнює [163](#p163): промпт, що починає хід, переписаного тексту не бере. **Як застосувати:** маскувати повідомлення `peer` посеред ходу в `prompt.submit` (умова — `turnId`), на початку ходу — у `session.append` дверей `prompt`.
+
+<a id="p172"></a>
+172. **Поле `origin.body` вкладення `queued_command` у транскрипті — первісний текст повідомлення peer, недосяжний для плагінів** (CLI 2.1.346, живий прогін PL_NVAL фази 7: мод `named-values` рівня user через `--plugin-dir`, sonnet, 2026-12-13; `.dev_flow/cache/live-test/named-values-live/`). Після переписування в `prompt.submit` ([171](#p171)) транскрипт пише вкладення з `origin: {kind, from, senderTaskId, name, body}`, де `body` — текст, як його надіслав субагент; у подіях `prompt.submit` і `session.append` `origin` несе лише `kind` (проба-плагін під модом у ланцюгу), модель `body` не отримує. Повідомлення, що починає хід, `body` в `origin` транскрипту не має. **Як застосувати:** перевірка «прихованого вмісту немає в транскрипті» має обходити поля рядків, не лише типи рядків; вміст у `origin.body` плагін прибрати не може, поки маскує в `prompt.submit` — це межа, яку треба назвати; справжня зміна `content` рядка дверей `delivery` поле прибирає, але тоді лишається запис черги ([178](#p178)).
+
+<a id="p175"></a>
+175. **Команди агентів немає й у терміналі 2.1.346** (CLI 2.1.346, живий прогін PL_NVAL фази 7: мод `named-values` рівня user через `--plugin-dir`, sonnet, 2026-12-13; `.dev_flow/cache/live-test/named-values-live/`). З `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` і `teammateMode: "in-process"` у налаштуваннях інструмента `TeamCreate` модель не отримує й у терміналі (tmux на машині немає); хост усе одно створює й прибирає `~/.claude/teams/session-<id8>`. Доповнює [167](#p167) (stream-json).
+
+<a id="p178"></a>
+178. **Переписаний рядок дверей `delivery` хост бере; `origin.body` прибирає лише справжня зміна `content`; запис черги бере текст лише з `prompt.submit`** (CLI 2.1.346, живий прогін PL_NVAL фази 7, третя серія: мод `named-values` рівня user і його копії через `--plugin-dir`, sonnet, 2026-12-13; `.dev_flow/cache/live-test/named-values-live/`). Копія мода з вимкненим маскуванням у `prompt.submit` маскувала вкладення `queued_command` повідомлення peer посеред ходу в `session.append` дверей `delivery`: модель отримала замасковане, поле `prompt` вкладення замасковане, `origin.body` хост прибрав, але `queue-operation.content` лишився з первісним текстом. Копія, що маскує в `prompt.submit` і щоразу віддає в `session.append` новий масив `content` з тим самим текстом, `origin.body` не прибрала. Отже, з будь-яким із двох хуків одна копія первісного тексту лишається в транскрипті: у `origin.body` чи в записі черги. Не перевірено: маскування в `prompt.submit` плюс справжня зміна тексту рядка дверей `delivery`. Шляхи доставки однакові в терміналі й stream-json: двері `prompt`, коли розмова стоїть; `prompt.submit` з `turnId` і двері `delivery` посеред ходу.
 
 ## Structural events
 

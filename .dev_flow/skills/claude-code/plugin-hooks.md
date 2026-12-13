@@ -13,7 +13,7 @@ freshness:
 
 # Моди Claude Code: поведінка хоста, яку треба знати
 
-Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (170 пунктів) лежать у дев'яти тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
+Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (179 пунктів) лежать у дев'яти тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
 
 ## Contents
 
@@ -21,7 +21,7 @@ freshness:
 - [Context](#context) — звідки взялися пункти
 - [Key Concepts](#key-concepts) — форма хука, валідатор, `.catch`, тести, типи
 - [Usage in This Project](#usage-in-this-project) — де в `context-editor` застосовано компактизацію, команди і живі прогони
-- [Pitfalls](#pitfalls) — покажчик пунктів 1–170 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
+- [Pitfalls](#pitfalls) — покажчик пунктів 1–179 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
   - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, `$.model`, `$.agent`, порядок хуків
   - [plugin-hooks-commands.md](plugin-hooks-commands.md) — Команди, ходи й промпти плагіна: `$.command.run`, неінтерактивний хост, події ходу, `$.prompt.submit`, `$.ui.log`
   - [plugin-hooks-compaction.md](plugin-hooks-compaction.md) — Компактизація від обробника, `handle`, злиття за `message.id`, `--resume` і ремонт
@@ -235,6 +235,15 @@ freshness:
 | 168 | Транскрипти проби несуть пошту облікового запису (`session_context`) — замінити перед кешем; драйвер із сусіднім модулем — без `python3 -I` | [plugin-hooks-dev.md#p168](plugin-hooks-dev.md#p168) |
 | 169 | Цикл по символах у модулі хуків ~130 нс на символ — лічба й перевірки рядків нативними regex, `indexOf`, `replace` | [plugin-hooks-dev.md#p169](plugin-hooks-dev.md#p169) |
 | 170 | `tool.call` без `next()`: хуки `tool.call` плагінів нижче виклику не бачать, `tool.check` не йде; `{ deny }` після `next` — рядок WARN | [plugin-hooks-context.md#p170](plugin-hooks-context.md#p170) |
+| 171 | Повідомлення `peer` посеред ходу: `prompt.submit` з `turnId` бере переписаний текст; далі вкладення `queued_command` дверей `delivery` | [plugin-hooks-messaging.md#p171](plugin-hooks-messaging.md#p171) |
+| 172 | Поле `origin.body` вкладення `queued_command` у транскрипті — первісний текст peer, недосяжний для плагінів | [plugin-hooks-messaging.md#p172](plugin-hooks-messaging.md#p172) |
+| 173 | Окремий `sleep` на передньому плані хост блокує; хід тримати зайнятим скриптом або until-циклом | [plugin-hooks-dev.md#p173](plugin-hooks-dev.md#p173) |
+| 174 | stream-json: правило `ask` людини — відмова; режим плану одразу відмовляє інструментові MCP плагіна | [plugin-hooks-context.md#p174](plugin-hooks-context.md#p174) |
+| 175 | Команди агентів немає й у терміналі 2.1.346 (`teammateMode: "in-process"`) | [plugin-hooks-messaging.md#p175](plugin-hooks-messaging.md#p175) |
+| 176 | Службові рядки транскрипту (`api-request-*`, `queue-operation`) повторюють текст; суфікс `_ce…` у перебудованих парах | [plugin-hooks-dev.md#p176](plugin-hooks-dev.md#p176) |
+| 177 | Плагін рівня prepend, що відповідає на свої інструменти без `next()`, закриває їх для плагінів рівня user | [plugin-hooks-context.md#p177](plugin-hooks-context.md#p177) |
+| 178 | Переписаний рядок дверей `delivery` хост бере; `origin.body` прибирає лише справжня зміна `content`; запис черги — з `prompt.submit` | [plugin-hooks-messaging.md#p178](plugin-hooks-messaging.md#p178) |
+| 179 | `screen -X stuff` мовчки губить довгий рядок (786 символів) — набирати частинами | [plugin-hooks-dev.md#p179](plugin-hooks-dev.md#p179) |
 
 ## References
 
