@@ -1,6 +1,6 @@
 # Rules: design documents in `docs/`
 
-How a change of a rule stays consistent across the concept, the specification and the glossary. Origin: transition checkpoint of task_20261212_085424_named-values (review of SP_NVAL, 2026-12-12).
+How a change of a rule stays consistent across the concept, the specification and the glossary, and how a plan records a live check. Origin: transition checkpoint of task_20261212_085424_named-values (review of SP_NVAL, 2026-12-12).
 
 ## DOC-01 — Align every statement of a changed rule in the same edit (should)  {#DOC-01}
 
@@ -25,3 +25,27 @@ widen DEC_02 → edit 3.1 and §02_06 only; 2.2 and §02_04 keep the old rule
 ```
 
 **Provenance:** [task_20261212_085424_named-values](../tasks/task_20261212_085424_named-values.md) (Review Rounds 1–2 and 6).
+
+## DOC-02 — A live-check Result gives each verdict per host, as the protocol has it (should)  {#DOC-02}
+
+**Applies to:** `docs/**` — the Result line of a plan phase whose Verify names live runs; phases implement, verify, review.
+
+Before a phase with live runs is marked `[DONE]`, compare its Verify with the protocol's verdict table host by host (terminal, stream-json, VS Code…): every row the Verify names for a host has a run there, is `unobserved` with its reason, or is narrowed by a recorded decision with its reason. The Result then states the verdicts per host as the table has them, with the series each one came from, and a summary elsewhere (cache index, task Activity) says no more than the Result.
+
+### Why
+In PL_NVAL phase 7 the Result and the cache index said «pass у терміналі й stream-json» while the terminal runs had called only Bash and the mod's tool: review round 23 failed on it (F1, must) and a third series of six runs followed. In phase 1 a delegate's verdict line contradicted its own run section (p2 vs p8b), caught only by a later review.
+
+### Examples
+
+**Correct:**
+```
+Verify: усі рядки §05_03 у терміналі й stream-json
+Result: stream-json — A1–A12 pass (перша серія); термінал — A2, A3, A5 (перша серія), A4, A6–A8, A10–A12 (третя серія) pass; A1 — лише stream-json (рішення агента: …); A9 — unobserved в обох (…)
+```
+
+**Incorrect:**
+```
+Result: рядки §05_03 — pass у терміналі й stream-json   (terminal runs covered three rows)
+```
+
+**Provenance:** [task_20261212_085424_named-values](../tasks/task_20261212_085424_named-values.md) (Review Rounds 23–24; phase 1 step C lesson).

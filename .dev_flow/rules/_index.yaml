@@ -87,11 +87,14 @@ categories:
         summary: Take log timestamps from git or the clock, never estimate them
   - category: docs
     file: docs.md
-    summary: How a change of a rule stays consistent across the concept, the specification and the glossary.
+    summary: How a change of a rule stays consistent across the concept, the specification and the glossary, and how a plan records a live check.
     applies_to:
       paths: ["docs/**"]
-      phases: [concept, spec, review, propagate]
+      phases: [concept, spec, implement, verify, review, propagate]
     rules:
       - name: DOC-01
         severity: should
         summary: When an edit changes a rule, align every statement of it and of its opposite in both documents and the glossary in the same edit
+      - name: DOC-02
+        severity: should
+        summary: Before a live-check phase is DONE, compare its Verify with the protocol per host; the Result states verdicts per host and series

@@ -23,7 +23,6 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Active Tasks
 
-- [task_20261212_085424_named-values](task_20261212_085424_named-values.md) — `a66b7f48` — `implement` — Дослідження й концепт C_NVAL: іменовані значення (змінні, макроси) у контексті сесії агента — підстановка хуком у виклики, області, права, передача субагентам
 - [task_20261205_090810_session-view-additions](task_20261205_090810_session-view-additions.md) — `311bda71` — `done` — Сторінка «Сесія»: плани субагентів, нотатки викликів, крапки дії, лічильники токенів, заголовок завдання
 - [task_20261126_113903_agent-messaging](task_20261126_113903_agent-messaging.md) — `a8d9cb89` — `concept` — Обмін повідомленнями між агентами різних проєктів (спайк agent_messaging concluded; концепт мода «пошта агентів», C_MAIL)
 - [task_C_CTX](task_C_CTX.md) — `bd80217a, 8e44a3be, a3902d56, decd4bc6, d5614704, 4118db51, 4cdf50ec, 355660b2, af2d71e6, a477d71d` — `plan` — Редактор контексту агента: фази PL_CTX 1–48 закомічені, відкрите — backlog PL_CTX
@@ -31,6 +30,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261212_085424_named-values](task_20261212_085424_named-values.md) — `a66b7f48` — `done` 2026-12-13 — Іменовані значення: спайки named_values і named_values_forms, концепт C_NVAL, специфікація SP_NVAL (парасолька й п'ять дочірніх), план PL_NVAL (7 фаз, `completed`) і мод `mods/named-values`; живий прогін на sonnet; мод не встановлено (слово розробника)
 - [task_20261211_133153_cost-ratios-average](task_20261211_133153_cost-ratios-average.md) — `06f11eb4` — `done` 2026-12-11 — context-editor: ваги ціни кешу — одна стала 40 / 100 для будь-якої моделі замість таблиці за версією (H1 TokenEconomizer, SP_CTX_DEC_48)
 - [task_20261211_130524_bare-tool-names](task_20261211_130524_bare-tool-names.md) — `9d6074af` — `done` 2026-12-11 — context-editor: голі назви інструментів мода → «No such tool available»; повні назви в GUIDE_FRAME (TOOL_NAMES), вступі без посібника (INTRO_WITH_NAMES), сліді й звіті (SP_CTX_02_27, 02_64, 01_05), правило STRUCT-08
 - [task_20261211_125855_adopt-token-economizer](task_20261211_125855_adopt-token-economizer.md) — `06f11eb4` — `done` 2026-12-11 — Повторний аналіз запозичень з TokenEconomizer (UPDATE @ `7993da5`): high 1 (H1 ваги ціни кешу за версією моделі), medium M1–M5 defer, D1–D2

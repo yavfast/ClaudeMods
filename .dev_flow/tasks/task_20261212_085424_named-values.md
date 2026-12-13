@@ -2,8 +2,8 @@
 
 > **Task ID:** `task_20261212_085424_named-values`
 > **Created:** 2026-12-12 08:54
-> **Last updated:** 2026-12-13 02:38
-> **Status:** `in-progress`
+> **Last updated:** 2026-12-13 07:53
+> **Status:** `done`
 > **Contributors:** `claude-session-a66b7f48`
 > **Autonomy:** full — "Далі продовжуй в автономному режимі" (розробник, 2026-12-12 23:14, з фази 4 PL_NVAL; до цього — `checkpoints`)
 > **Stage:** `working`
@@ -18,7 +18,7 @@
 
 | Field | Value |
 |-------|-------|
-| Pipeline phase | implement — PL_NVAL фаза 7 |
+| Pipeline phase | done |
 | Role style | `formal` |
 
 ## Subtasks
@@ -353,9 +353,9 @@ Activity:
 - 2026-12-13 01:13 Рецензія, раунд 22 (delta `d22da44` → `8da5ea5`, mode full): PASS with warnings — F1–F6 підтверджено, 10 мутантів убито; нові N1–N5 should, N6–N7 prefer (документи; DOC-01 повторилось — N1, N3) — у TD_20261213_011319_named-values-round22 без правок, за порядком розробника до перевірочних раундів; тригер — старт фази 7, яка й так правитиме ці документи (N3, N4 — її живі рядки). Friction рецензента: диф дельти більший за межу `Read`; неіндексований файл у `git diff <дерево>` — як видалений.
 - 2026-12-13 01:14 Коміт `2fa513c` [PL_NVAL][SP_NVAL][C_NVAL] без зупинки (Autonomy: full): фаза 6 — зв'язування з хостом і пакування, поділ парасольки, рецензія, раунди 21–22; 6 постійних тестів (Keep-Test: complex — 5, rule — 1). Далі — фаза 7; push і встановлення мода в user scope — за словом розробника.
 
-### claude-session-a66b7f48 — implement PL_NVAL phase 7 (in-progress)
+### claude-session-a66b7f48 — implement PL_NVAL phase 7 (done)
 
-> Author: `claude-session-a66b7f48` — Created: 2026-12-13 01:18 — Last updated: 2026-12-13 02:38 — Status: in-progress
+> Author: `claude-session-a66b7f48` — Created: 2026-12-13 01:18 — Last updated: 2026-12-13 07:53 — Status: done
 
 **Phase start:** ▶ implement · chat uk / docs uk · style formal · rules error-handling (ERR-01), structure (STRUCT-08), docs (DOC-01), process (PROC-01) · skills claude-code/plugin-hooks (`stale`; пункти 152–170 на 2.1.346), context-editing/named-values-evidence (`current`) · tools phase-start (failing — пункти вручну) · stage working
 
@@ -367,9 +367,10 @@ Activity:
 - [x] Результати в документи й навички (plugin-hooks 171–177, named-values-evidence), кеш `named-values-live`; фаза 7 → `[DONE]`.
 - [x] Рецензія чистим субагентом: раунд 23 (full) — FAIL через F1 must, виправлено третьою серією; раунд 24 (confirm) — PASS with warnings, нові рекомендаційні — TD_20261213_023829_named-values-round24.
 - [x] Синхронізація документів наприкінці: план — `completed`, концепт і специфікація (з дочірніми) — `active`.
-- [ ] Коміт фази 7 без зупинки (Autonomy: full); питання розробникові про встановлення в user scope (PL_NVAL_DEC_04).
+- [x] Коміт фази 7 без зупинки (Autonomy: full): `1425d54`.
+- [x] Питання розробникові: встановлення в user scope — «Поки не встановлювати» (пункт беклогу плану, PL_NVAL_DEC_04); ціна визначення інструмента — «Лишити як є».
+- [x] Закриття задачі: правило DOC-02 (урок фази 7), панель і каталог, архів «Recently Completed».
 
-**Next:** коміт фази 7 і питання розробникові про встановлення мода в user scope (PL_NVAL_DEC_04) — docs/named_values.plan.md § Phase 7
 
 Activity:
 - 2026-12-13 01:18 Старт фази 7; беклог раунду 22 внесено (N1 — hooks §02_06; N2 — десять можливостей хоста в 4.1 концепту й у плані; N5, N7 — `docs/_framework.md` і порожні рядки тестів; N6 — рядок налагодження й відповідь `.catch` хука `tool.run`; N3, N4 — рядки §05_04). 106 тестів, валідатор, tsc — зелені.
@@ -382,6 +383,8 @@ Activity:
 - 2026-12-13 02:30 Третя серія (6 запусків, за F1 раунду 23): у терміналі A4, A6, A7, A8, A10a, A10b, A11, A12 — pass для моделі; рядків «bypassed by cc-plugin-sec-default» немає. Проба дверей `delivery` копіями мода: з одним OnAppend хост бере переписаний рядок і прибирає `origin.body`, але запис черги лишається незамаскованим; новий масив з тим самим текстом `origin.body` не прибирає — межа транскрипту лишається в обох варіантах (plugin-hooks 178; беклог плану й пункт аудиту безпеки). Рішення агента (Autonomy: full, resolved (delegated)): форми (§05_03, перший рядок) лише в stream-json — опис інструмента й модель ті самі в обох хостах. Result фази 7 і кеш — за хостами.
 - 2026-12-13 02:30 Friction дослідника третьої серії: `screen -X stuff` мовчки губив промпт на 786 символів (≈6 хв; plugin-hooks 179); `pkill -f` зачепив власну оболонку.
 - 2026-12-13 02:38 Рецензія, раунд 24 (confirm, знімок `5cf2fca`): PASS with warnings — F1 виправлено, залишки F2, F8 і нові N1–N3 — TD_20261213_023829_named-values-round24 без правок (порядок розробника до перевірочних раундів). Синхронізація документів: план `completed`, концепт і специфікація `active`.
+- 2026-12-13 02:38 Коміт `1425d54` (фаза 7 PL_NVAL; без зупинки, Autonomy: full). Невідправлених комітів — 15. Далі — питання розробникові про встановлення мода в user scope.
+- 2026-12-13 07:53 Розробник: «Поки не встановлювати» (мод у user scope не встановлено; пункт беклогу плану) і «Лишити як є» (ціна визначення інструмента). Урок фази 7 → правило DOC-02 (should): Result живої перевірки — вердикти за хостами й серіями, як у протоколі. Задачу закрито: план PL_NVAL `completed`, C_NVAL і SP_NVAL `active`; відкрите — беклог плану PL_NVAL і пункти `.dev_flow/todos/` (аудит безпеки, раунд 24, `requires_vars`).
 
 ## Review Rounds
 
