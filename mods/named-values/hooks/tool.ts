@@ -4,8 +4,8 @@
 // masking memory; register.ts binds the call to `$`.
 
 import { type MaskMemory, maskText, type Pair, retire } from './mask'
-import { isName, isReserved, refText } from './refs'
-import { type Constant, firstLine, listValues, lookup, type ListRow, resolve, type ResolveDeps, type SourceIO } from './resolve'
+import { isName, isReserved, isSkillName, refText } from './refs'
+import { type Constant, firstLine, listValues, lookup, type ListRow, resolve, type ResolveDeps, runtimeOwns, type SourceIO } from './resolve'
 import {
   errorText,
   flushUsed,
@@ -29,7 +29,6 @@ import {
 import {
   BAD_FIELD,
   BAD_LINES,
-  BUILTIN_SET,
   CONSTANT_HIDDEN,
   CONSTANT_SHOW_MAX,
   constantSource,
@@ -60,6 +59,7 @@ import {
   shadowedTail,
   shared,
   SHARE_SPACES,
+  SKILL_ABSENT,
   type Space,
   SPACE_SET,
   SPACES,
@@ -144,7 +144,8 @@ function nameOf(a: Record<string, unknown>): string {
   return name
 }
 
-// CheckName: a name agents may write — the space names and the built-in names are reserved ([SP_NVAL_01_05]).
+// CheckName: a name agents may write — the space names, the built-in names and the SKILL_PREFIX names are reserved
+// ([SP_NVAL_01_05], [SP_NVAL_01_06]).
 function checkName(a: Record<string, unknown>): string {
   const name = nameOf(a)
   if (isReserved(name)) refuse('NV_RESERVED', name)
@@ -327,13 +328,14 @@ function splitLines(content: string): string[] {
 
 async function readContentOf(d: ToolDeps, op: Operation, name: string, space: Space | null): Promise<string> {
   const rd: ResolveDeps = { op, mem: d.st.mem, src: d.src, retire: (c, r) => retire(d.mm, c, r) }
-  if (space === 'RUNTIME' || (space === null && BUILTIN_SET.has(name))) {
+  if (space === 'RUNTIME' || (space === null && (await runtimeOwns(op, name)))) {
     const r = await resolve(rd, name, 'RUNTIME')
     if (r.kind !== 'found') return refuse('NV_NOT_FOUND', r.kind === 'missing' ? (r.reason ?? null) : null)
     return r.content
   }
   const l = await lookup(op, name, space)
-  if (l.kind === 'error') return refuse(l.code, l.reason)
+  // a SKILL_PREFIX name no skill folder gives and no space holds: the reason names it ([SP_NVAL_02_08])
+  if (l.kind === 'error') return refuse(l.code, l.code === 'NV_NOT_FOUND' && space === null && isSkillName(name) ? SKILL_ABSENT : l.reason)
   if (l.kind === 'session') {
     if (l.meta.hidden) refuse('NV_HIDDEN_READ')
     return l.content

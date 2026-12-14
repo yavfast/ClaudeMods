@@ -18,6 +18,7 @@ import {
   MOD_SH,
   MOD_SHOW,
   MODIFIERS,
+  SKILL_PREFIX,
   NAME_MAX,
   SPACE_SEP,
   SPACE_SET,
@@ -79,7 +80,9 @@ export const shellQuote = (s: string): string => `'${s.split("'").join("'\\''")}
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/
 export const isIdent = (s: string): boolean => IDENT.test(s)
 export const isName = (s: string): boolean => s.length <= NAME_MAX && IDENT.test(s)
-export const isReserved = (s: string): boolean => SPACE_SET.has(s) || BUILTIN_SET.has(s)
+// [SP_NVAL_01_06] [C_NVAL_DEC_21] a name of the built-in constants of the skill folders: the prefix is reserved whole
+export const isSkillName = (s: string): boolean => s.startsWith(SKILL_PREFIX)
+export const isReserved = (s: string): boolean => SPACE_SET.has(s) || BUILTIN_SET.has(s) || isSkillName(s)
 // [SP_NVAL_01_06] [SP_NVAL_03_01] A file (the person's TOML, a session's space.json) refuses only a space name: a
 // value named as a built-in, which may have become built-in after it was written, stays and RUNTIME shadows it.
 export const isSpaceName = (s: string): boolean => SPACE_SET.has(s)
@@ -175,8 +178,9 @@ function parseCapture(
     literal(text.slice(j, e))
     return e
   }
-  if (BUILTIN_SET.has(ident)) {
-    // ※session_id leads to RUNTIME, so a value of that name could never be reached ([SP_NVAL_01_05])
+  if (BUILTIN_SET.has(ident) || isSkillName(ident)) {
+    // ※session_id leads to RUNTIME, so a value of that name could never be reached; a SKILL_PREFIX name is
+    // reserved whole ([SP_NVAL_01_05], [C_NVAL_DEC_21])
     errors.push(error('NV_RESERVED', text.slice(j, e)))
     literal(text.slice(j, e))
     return e

@@ -89,8 +89,9 @@ function spaceIO($: EngineInterface, root: string): SpaceIO {
       await $.fs.write(path, text)
     },
     rename: (from, to) => $.fs.rename(from, to),
-    stat: path => $.fs.stat(path).then(s => ({ size: s.size, mtimeMs: s.mtimeMs }), absent(path, undefined)),
-    list: path => $.fs.list(path).then(es => es.map(e => ({ name: e.name, kind: e.kind, size: e.size, mtimeMs: e.mtimeMs })), absent(path, [])),
+    stat: path => $.fs.stat(path).then(s => ({ size: s.size, mtimeMs: s.mtimeMs, kind: s.kind }), absent(path, undefined)),
+    list: path =>
+      $.fs.list(path).then(es => es.map(e => ({ name: e.name, kind: e.kind, size: e.size, mtimeMs: e.mtimeMs, isLink: e.isLink === true })), absent(path, [])),
     remove: path => mustRun($, ['rm', '-rf', '--', path]),
     mkdir: dir => mustRun($, ['sh', '-c', 'umask 077 && mkdir -p "$1" && chmod 700 "$2" "$1"', 'sh', dir, root]),
     now: () => Date.now(),
@@ -137,13 +138,15 @@ async function storeOf($: EngineInterface): Promise<Store> {
     throw err
   })
   const root = `${home}/${MOD_FOLDER}`
-  return { io: spaceIO($, root), lock: lockIO($), root, mem, host: hostInfo($) }
+  return { io: spaceIO($, root), lock: lockIO($), root, home, mem, host: hostInfo($) }
 }
 
-// [SP_NVAL_01_06] The host's facts behind the built-ins scratchpad and git_root: the session's scratchpad folder and
-// the working copy of a folder the operation names (the project root; $.session.repo() follows a shell `cd`,
-// plugin-hooks 186). Absent → null; a rejection or a synchronous throw (an older host) is null too, with a debug
-// line (ERR-01). Which working copy counts as git_root is decided in space.ts (STRUCT-02).
+// [SP_NVAL_01_06] The host's facts behind the built-ins scratchpad, git_root, transcripts_dir and memory_dir and the
+// person's skills folder: the session's scratchpad folder, the working copy of a folder the operation names (the
+// project root; $.session.repo() follows a shell `cd`, plugin-hooks 186), the main conversation's transcript file
+// (a subagent's event names it too) and the value of CLAUDE_CONFIG_DIR as it is. Absent or empty → null; a
+// rejection or a synchronous throw (an older host) is null, with a debug line (ERR-01). Which working copy counts as
+// git_root, which folder each built-in is and which config folder counts are decided in space.ts (STRUCT-02).
 function hostInfo($: EngineInterface): HostInfo {
   const absent = (what: string) => (err: unknown): null => {
     debugOf($)(`named-values: host ${what}: ${errorText(err)}`)
@@ -155,6 +158,14 @@ function hostInfo($: EngineInterface): HostInfo {
       Promise.resolve()
         .then(() => $.vcs.detect({ path }))
         .then(w => (w === null ? null : { vcs: w.vcs, root: w.root }), absent('repository')),
+    transcriptPath: () =>
+      Promise.resolve()
+        .then(() => $.session.info())
+        .then(i => (typeof i.transcriptPath === 'string' && i.transcriptPath !== '' ? i.transcriptPath : null), absent('transcript')),
+    configDir: () =>
+      Promise.resolve()
+        .then(() => $.env.get('CLAUDE_CONFIG_DIR'))
+        .then(d => (typeof d === 'string' && d !== '' ? d : null), absent('config folder')),
   }
 }
 
@@ -183,7 +194,7 @@ async function agentDeps($: EngineInterface): Promise<AgentDeps> {
     debugOf($)(`named-values: event deps: ${errorText(err)}`)
     const dead = (): Promise<never> => Promise.reject(err) // never reached: `ids` throws first
     const io: SpaceIO = { read: dead, write: dead, rename: dead, stat: dead, list: dead, remove: dead, mkdir: dead, now: () => Date.now(), debug: debugOf($) }
-    const st: Store = { io, lock: lockIO($), root: '', mem }
+    const st: Store = { io, lock: lockIO($), root: '', home: '', mem }
     return {
       st,
       src: sourceIO($),

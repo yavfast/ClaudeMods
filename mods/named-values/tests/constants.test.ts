@@ -45,14 +45,14 @@ test('[SP_NVAL_05_01] Resolve: вбудовані константи хоста 
   const w = new World()
   let reads = 0
   const asked: string[] = []
-  w.st.host = { scratchpad: async () => (reads++, '/tmp/sp'), workingCopy: async path => (reads++, asked.push(path), { vcs: 'git', root: '/home/me/src' }) }
+  w.st.host = { scratchpad: async () => (reads++, '/tmp/sp'), workingCopy: async path => (reads++, asked.push(path), { vcs: 'git', root: '/home/me/src' }), transcriptPath: async () => null, configDir: async () => null }
   const d = rdOf(w)
   expect(await resolve(d, 'scratchpad', null)).toMatchObject({ kind: 'found', content: '/tmp/sp', space: 'RUNTIME', readonly: true })
   expect(await resolve(d, 'git_root', 'RUNTIME')).toMatchObject({ kind: 'found', content: '/home/me/src' })
   await resolve(d, 'scratchpad', null)
   expect(reads).toBe(2) // each read once in an operation
   expect(asked).toEqual([APP]) // the working copy of the project root, not of the shell's folder
-  w.st.host = { scratchpad: async () => null, workingCopy: async () => ({ vcs: 'hg', root: '/home/me/hg' }) }
+  w.st.host = { scratchpad: async () => null, workingCopy: async () => ({ vcs: 'hg', root: '/home/me/hg' }), transcriptPath: async () => null, configDir: async () => null }
   expect(await resolve(rdOf(w), 'git_root', 'RUNTIME')).toMatchObject({ kind: 'missing' }) // not a git working copy
   w.host(null, null)
   expect(await resolve(rdOf(w), 'git_root', 'RUNTIME')).toEqual({ kind: 'missing', reason: 'this session is not in a git repository' })
@@ -194,7 +194,7 @@ test('[SP_NVAL_05_01] ConstantHint: не той виклик — Read, a capture
 
 test('[SP_NVAL_05_01] ConstantHint: збій — ListConstants throws: the result as it came and a debug line without content', async () => {
   const w = new World()
-  w.st.host = { scratchpad: async () => Promise.reject(new Error('host down')), workingCopy: async () => null }
+  w.st.host = { scratchpad: async () => Promise.reject(new Error('host down')), workingCopy: async () => null, transcriptPath: async () => null, configDir: async () => null }
   expect(await onToolCall(w.call(), bashCall(`ls ${APP}`), async () => bash('ok'))).toEqual(bash('ok'))
   expect(w.fs.debug.at(-1)).toBe('named-values: constant hint failed: host down')
 })

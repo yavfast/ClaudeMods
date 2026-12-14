@@ -3,10 +3,10 @@
 > **Code:** SP_NVAL (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-13
+> **Updated:** 2026-12-14
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
-> Файли просторів людини (підмножина TOML, §01_03) і сесії (§01_04), вбудовані значення `RUNTIME` (§01_06), розв'язання імені Resolve (§02_02), читання, запис і замок файлів просторів (§02_09), резервування, захоплення й прибирання сесій (§02_10), константи з вмістом ListConstants (§02_14) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте сховище, формат файлів, замки чи розв'язання (модулі `hooks/toml.ts`, `hooks/space.ts`, `hooks/lock.ts`, `hooks/resolve.ts`, `hooks/sweep.ts`).
+> Файли просторів людини (підмножина TOML, §01_03) і сесії (§01_04), вбудовані значення `RUNTIME` (§01_06), розв'язання імені Resolve (§02_02), пошук тек навичок FindSkills (§02_15), читання, запис і замок файлів просторів (§02_09), резервування, захоплення й прибирання сесій (§02_10), константи з вмістом ListConstants (§02_14) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте сховище, формат файлів, замки чи розв'язання (модулі `hooks/toml.ts`, `hooks/space.ts`, `hooks/lock.ts`, `hooks/resolve.ts`, `hooks/sweep.ts`).
 
 ## Contents
 
@@ -19,6 +19,7 @@
 - [02_09. Файли просторів: ReadSpace, WriteEntry, TakeLock](#SP_NVAL_02_09)
 - [02_10. Простір сесії й прибирання](#SP_NVAL_02_10)
 - [02_14. ListConstants](#SP_NVAL_02_14)
+- [02_15. FindSkills](#SP_NVAL_02_15)
 
 ## 01. Data Structures — файли просторів і вбудовані значення
 
@@ -113,11 +114,16 @@ updated = '2026-12-12T13:40:00+02:00'
 | `project_root` | корінь проєкту сесії |
 | `scratchpad` | тека scratchpad сесії, як її дає хост (`$.session.info().scratchpadDir`); у сесії без такої теки значення немає |
 | `git_root` | корінь робочої копії git, у якій лежить корінь проєкту (`$.vcs.detect({ path: root })` з `vcs` = `git`; `$.session.repo()` йде за `cd` оболонки, plugin-hooks 186); поза репозиторієм git значення немає |
+| `transcripts_dir` | тека транскриптів проєкту — тека файлу транскрипту головної розмови (`$.session.info().transcriptPath`); у сесії без транскрипту на цій машині значення немає |
+| `memory_dir` | тека автопам'яті проєкту — `<transcripts_dir>/memory` (MEMORY_FOLDER), коли вона є текою; інакше значення немає |
+| `skill_<ім'я>` | тека навички людини чи проєкту, яку знайшов FindSkills ([§02_15](#SP_NVAL_02_15)); ім'я з SKILL_PREFIX, якого не дає жодна тека, вбудованим не є |
 | `session_id` | ідентифікатор сесії |
 | `agent_id` | агент виклику: `main` чи ідентифікатор субагента |
 | `date` | дата машини, `YYYY-MM-DD` |
 
-Значення `scratchpad` і `git_root` мод читає з хоста раз на операцію, коли вони знадобилися (`scratchpad`, `gitRoot` ResolveContext, [data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)). Значення, якого хост не дав (сесія без теки scratchpad, проєкт поза репозиторієм), не існує: посилання без запасного вмісту відмовляється з `NV_UNKNOWN_NAME` і причиною BUILTIN_ABSENT ([data §01_08](./named_values.data.sp.md#SP_NVAL_01_08): «this session has no scratchpad folder», «this session is not in a git repository»), `values op=read` — з `NV_NOT_FOUND` і тією самою причиною, перелік його не показує, а ім'я лишається зарезервованим. `project_root`, `scratchpad` і `git_root` — вбудовані константи (BUILTIN_CONSTANTS): перелік на початку сесії, рядок субагента й нагадування показують їх із вмістом ([§02_14](#SP_NVAL_02_14), [C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20)). Значення людини чи сесії з іменем, яке стало вбудованим пізніше, лишається у файлі: розбір файлу людини й `space.json` відкидає лише назву простору ([§03_01](./named_values.sp.md#SP_NVAL_03_01)), таке значення розв'язує лише посилання з явним простором, а `list` показує його з `(shadowed by RUNTIME)`; нове значення з таким іменем запис і захоплення відмовляють (`NV_RESERVED`).
+Значення `scratchpad`, `git_root`, `transcripts_dir` і `memory_dir` мод читає з хоста й диска раз на операцію, коли вони знадобилися (`scratchpad`, `gitRoot`, `transcriptsDir`, `memoryDir` ResolveContext, [data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)), теки навичок — раз на процес (`skills`, [§02_15](#SP_NVAL_02_15)). Значення, якого хост чи диск не дав (сесія без теки scratchpad чи транскрипту, проєкт поза репозиторієм чи без теки пам'яті), не існує: посилання без запасного вмісту відмовляється з `NV_UNKNOWN_NAME` і причиною BUILTIN_ABSENT ([data §01_08](./named_values.data.sp.md#SP_NVAL_01_08): «this session has no scratchpad folder», «this session is not in a git repository»), `values op=read` — з `NV_NOT_FOUND` і тією самою причиною, перелік його не показує, а ім'я лишається зарезервованим. `project_root`, `scratchpad`, `git_root`, `transcripts_dir`, `memory_dir` і теки навичок — вбудовані константи (BUILTIN_CONSTANTS): перелік на початку сесії, рядок субагента й нагадування показують їх із вмістом ([§02_14](#SP_NVAL_02_14), [C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20), [C_NVAL_DEC_21](./named_values.concept.md#C_NVAL_DEC_21)). Значення людини чи сесії з іменем, яке стало вбудованим пізніше, лишається у файлі: розбір файлу людини й `space.json` відкидає лише назву простору ([§03_01](./named_values.sp.md#SP_NVAL_03_01)), таке значення розв'язує лише посилання з явним простором, а `list` показує його з `(shadowed by RUNTIME)`; нове значення з таким іменем запис і захоплення відмовляють (`NV_RESERVED`).
+
+**Імена тек навичок.** Ім'я з SKILL_PREFIX вбудоване, лише поки його дає тека навички (FindSkills, [§02_15](#SP_NVAL_02_15)): тоді форма без простору знаходить `RUNTIME`, а значення людини чи сесії з тим самим іменем затінене (`(shadowed by RUNTIME)` у `list`) і доступне лише посиланням з явним простором. Ім'я з префіксом, якого не дає жодна тека, форма без простору шукає в `SESSION`, `PROJECT`, `GLOBAL`, як звичайне ім'я: значення, записане до появи префікса, розв'язується; немає його й там — `NV_UNKNOWN_NAME` з причиною BUILTIN_ABSENT `no skill folder gives this name`, як і `RUNTIME::skill_<ім'я>` без теки. Нове значення з будь-яким іменем, що починається з SKILL_PREFIX, запис і захоплення відмовляють у будь-який простір (`NV_RESERVED`), хоч би навички з таким іменем не було: відмова не залежить від того, які навички встановлено ([C_NVAL_DEC_21](./named_values.concept.md#C_NVAL_DEC_21)). Розбір файлу людини й `space.json` таке ім'я приймає. Видалення значення з таким іменем теж відмовляє (`NV_RESERVED`, CheckName [tool §02_08](./named_values.tool.sp.md#SP_NVAL_02_08)), як і значення з іменем із BUILTINS, записаного до того, як ім'я стало вбудованим: значення сесії лишається до прибирання сесії, значення людини — до правки її файлу.
 
 ## 02. Contracts — розв'язання, файли просторів і простір сесії
 
@@ -141,7 +147,7 @@ updated = '2026-12-12T13:40:00+02:00'
 **Errors:**
 | Code | Condition | Guidance |
 |------|-----------|----------|
-| NV_UNKNOWN_NAME | імені немає в жодному розглянутому просторі; вбудованої константи, якої хост не дав, — з причиною BUILTIN_ABSENT | перелік `values op=list`; запасний вміст `«…»` |
+| NV_UNKNOWN_NAME | імені немає в жодному розглянутому просторі; вбудованої константи, якої хост чи диск не дав, і імені з SKILL_PREFIX без теки й без значення в просторах — з причиною BUILTIN_ABSENT | перелік `values op=list`; запасний вміст `«…»` |
 | NV_SPACE_UNREADABLE | файл простору не розбирається; у просторі сесії — запис без файлу вмісту `values/<name>` ([§01_04](#SP_NVAL_01_04)) | назва файлу й рядок — людині виправити файл |
 | NV_SOURCE_FAILED | змінної немає, команда впала, вийшла за SOURCE_TIMEOUT_MS, дала порожній вивід чи вивід понад VALUE_MAX символів | назва значення й причина, без виводу команди |
 | NV_HIDDEN_SHORT | приховане значення людини коротше HIDDEN_MIN | людині подовжити чи зняти `hidden` |
@@ -149,7 +155,7 @@ updated = '2026-12-12T13:40:00+02:00'
 **Processing logic:**
 ```
 IF space == null:
-    order = name in BUILTINS ? [RUNTIME] : [SESSION, PROJECT, GLOBAL]
+    order = (name in BUILTINS OR name in names(FindSkills(ctx))) ? [RUNTIME] : [SESSION, PROJECT, GLOBAL]   # ім'я з SKILL_PREFIX без теки — звичайне (§01_06)
 ELSE order = [space]
 FOR s IN order:
     entry = s == RUNTIME ? Builtin(name, ctx) : lookup(ctx.snapshot(s), name)   # вбудованого, якого хост не дав, немає; нечитаний файл → NV_SPACE_UNREADABLE
@@ -159,7 +165,7 @@ FOR s IN order:
         IF entry.hidden AND len(content) < HIDDEN_MIN: ERROR NV_HIDDEN_SHORT
         IF entry.hidden AND s in [PROJECT, GLOBAL]: NoteUsed(s, name)   # відкладена зміна `used`; у файл — FlushUsed хука виклику (§02_10)
         RETURN entry with content, RefText(s, name)
-ERROR NV_UNKNOWN_NAME
+ERROR NV_UNKNOWN_NAME, reason BUILTIN_ABSENT(name) IF space in [null, RUNTIME] AND (name in BUILTIN_CONSTANTS OR name starts with SKILL_PREFIX)   # §01_06; ім'я з простором SESSION, PROJECT чи GLOBAL — без причини
 ```
 
 `readSource`: `env` — значення змінної середовища хост-процесу, прочитане дочірнім процесом (`printenv <NAME>`), бо API хоста читає лише імена, відомі під час збирання модуля; `command` — argv без оболонки, з таймаутом SOURCE_TIMEOUT_MS; вміст — stdout без одного кінцевого переносу. Вміст понад VALUE_MAX символів (змінна чи вивід команди) — `NV_SOURCE_FAILED` з причиною `output over VALUE_MAX`, без обрізання: обрізаний секрет — уже інший секрет; тож запис `sources` і `retired` не довший за VALUE_MAX. Знімок файлу простору береться один раз на операцію (виклик інструмента чи операцію `values`) за станом файлу (час зміни й розмір).
@@ -215,13 +221,13 @@ write new to a temporary file beside path (mode 600), rename over path
 | spaces | set of `SESSION` \| `PROJECT` \| `GLOBAL` | yes | простори, чиї значення з `readonly` стають константами |
 | show | string → string | no | для видимого вмісту; StartList і OnAgentSpawn дають MaskText(·, `pairs`); без нього — вміст як є |
 
-**Output:** список Constant ([data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)): спершу вбудовані константи BUILTIN_CONSTANTS, які є, тоді значення з `readonly` просторів `spaces` у порядку `SESSION`, `PROJECT`, `GLOBAL`, за абеткою.
+**Output:** список Constant ([data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)): спершу вбудовані константи BUILTIN_CONSTANTS, які є, у їхньому порядку (п'ять імен, тоді теки навичок за абеткою, [SP_NVAL_DEC_15](./named_values.sp.md#SP_NVAL_DEC_15)), тоді значення з `readonly` просторів `spaces` у порядку `SESSION`, `PROJECT`, `GLOBAL`, за абеткою.
 
 **Processing logic:**
 ```
 out = []
-FOR n IN BUILTIN_CONSTANTS:
-    v = Builtin(n, op)                                   # scratchpad і git_root може не бути (§01_06)
+FOR n IN [project_root, scratchpad, git_root, transcripts_dir, memory_dir] + names(FindSkills(op)):   # BUILTIN_CONSTANTS; FindSkills — за абеткою (§02_15)
+    v = Builtin(n, op)                                   # scratchpad, git_root, transcripts_dir і memory_dir може не бути (§01_06)
     IF v == null: CONTINUE
     IF n == git_root AND trimSlash(v) == trimSlash(op.root): CONTINUE   # корінь git, що збігається з коренем проєкту, не показується
     out.add({ ref: RefText(RUNTIME, n), builtin: true, content: show(v), source: null, note: '', shadowedBy: null })
@@ -233,11 +239,56 @@ FOR s IN [SESSION, PROJECT, GLOBAL] WHERE s IN spaces:
         out.add({ ref: RefText(s, name), builtin: false,
                   content: (e.hidden OR e.env OR e.command) ? null : show(e.content),   # константа сесії — вміст із values/<name>, як для read
                   source: e.hidden ? null : e.env ? env : e.command ? command : null,   # прихована — `(hidden)` і з джерелом
-                  note: e.note, shadowedBy: ShadowedBy(s, name, op) })   # RUNTIME для імені з BUILTINS, інакше перший простір перед s, що має ім'я
+                  note: e.note, shadowedBy: ShadowedBy(s, name, op) })   # RUNTIME для імені з BUILTINS чи імені теки навички, інакше перший простір перед s, що має ім'я
 RETURN out
 ```
 
-Джерел ListConstants не запускає й файлів не пише; знімки — ті самі, що бере операція ([§02_02](#SP_NVAL_02_02)). Збій читання кидає, і викликач іде своєю гілкою збою: StartList — без переліку, OnAgentSpawn — промпт без рядка, ConstantHint — без нагадування.
+Джерел ListConstants не запускає й файлів не пише; знімки — ті самі, що бере операція ([§02_02](#SP_NVAL_02_02)). FindSkills не кидає ([§02_15](#SP_NVAL_02_15)). Збій читання кидає, і викликач іде своєю гілкою збою: StartList — без переліку, OnAgentSpawn — промпт без рядка, ConstantHint — без нагадування.
+
+### 02_15. FindSkills  {#SP_NVAL_02_15}
+
+**Purpose:** знаходить теки навичок людини й проєкту, які дають вбудовані константи `skill_<ім'я>` ([§01_06](#SP_NVAL_01_06), [C_NVAL_DEC_21](./named_values.concept.md#C_NVAL_DEC_21)).
+
+**Input:**
+| Parameter | Type | Required | Constraints |
+|-----------|------|----------|-------------|
+| op | ResolveContext | yes | операція; з неї — `root` і пам'ять процесу `skills` ([data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)) |
+
+Теки навичок: людини — `<тека налаштувань>/skills`, де тека налаштувань — змінна середовища `CLAUDE_CONFIG_DIR` хост-процесу без скісних рисок у кінці, коли вона — абсолютний шлях, а не `/` сам, інакше `<домашня тека>/.claude` (домашня тека — та сама, з якої мод бере своє сховище, [§01_01](./named_values.sp.md#SP_NVAL_01_01)); проєкту — `<root>/.claude/skills`.
+
+**Output:** SkillFolder[] ([data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)) — одна тека на ім'я, за абеткою імен (кодові точки).
+
+**Errors:** немає. Теки навичок, якої немає, — жодної навички з неї; тека навичок, яку хост не прочитав (відмова, збій), — рядок налагодження `named-values: skill folder unread: <тека>: <причина>` і жодної навички з неї; інша тека навичок читається, як завжди. Тека всередині теки навичок, на якій хост дав збій (посилання, за яким він не йде, відмова `stat`), — той самий рядок налагодження зі шляхом цієї теки, і її пропущено; інші теки тієї самої теки навичок лишаються. Кожна з тек навичок — окремий крок: збій однієї не скасовує другої.
+
+**Processing logic:**
+```
+FindSkills(op):
+  key = (personFolder, op.root)
+  IF op.skills has key: RETURN op.skills[key]           # один пошук на пару тек за процес; паралельні операції чекають його
+  out = {}                                              # name → SkillFolder
+  FOR (folder, scope) IN [(personFolder, person), (op.root + "/.claude/skills", project)]:   # проєкт другим: його ім'я заміщує ім'я людини
+      entries = list(folder)                            # немає — []; не прочитано — рядок налагодження, []
+      seen = {}
+      FOR e IN entries sorted by name (code points):
+          IF e.kind == file: CONTINUE
+          n = SkillName(e.name)
+          IF n == null OR n IN seen: CONTINUE           # у тій самій теці навичок — перша тека за іменем; хоста не питають
+          IF e.kind == other AND NOT (e.isLink AND stat(folder/e.name).kind == dir): CONTINUE   # посилання на теку — тека
+          IF NOT exists(folder/e.name/SKILL_FILE): CONTINUE   # збій stat цієї теки — рядок налагодження, CONTINUE
+          seen.add(n); out[n] = { name: n, folder: folder + "/" + e.name, scope }
+  op.skills[key] = values(out) sorted by name
+  RETURN op.skills[key]
+
+SkillName(folderName):
+  s = folderName with every char outside [A-Za-z0-9_] replaced by "_"
+  IF s has no char in [A-Za-z0-9]: RETURN null           # тека без латинської літери чи цифри
+  n = SKILL_PREFIX + s
+  RETURN len(n) <= NAME_MAX ? n : null
+```
+
+**Межі.** Мод не читає `SKILL.md` — лише перевіряє, що файл є, тож ні вміст, ні поле `name` навички ім'я не змінюють. Тека, що з'явилася чи зникла посеред процесу, змінює константи з наступним процесом чи перезавантаженням модуля; константа зниклої теки веде на відсутню теку, і виклик з нею падає, як з будь-яким відсутнім шляхом. Коли корінь проєкту — домашня тека, тека навичок проєкту — та сама, що людини: кожна навичка дає одне ім'я зі `scope` = `project`. Навички плагінів і тека навички в мить її завантаження поза пошуком (варіанти C і D [C_NVAL_DEC_21](./named_values.concept.md#C_NVAL_DEC_21), з тригером).
+
+**Довіра.** Теку навичок людини пише лише людина (її тека налаштувань). Тека навичок проєкту лежить у репозиторії, і її вміст може прийти з чужого клону: її константи — лише видимі шляхи під коренем проєкту, без секретів, а ім'я з неї заміщує ім'я навички людини як ближча область ([C_NVAL_DEC_21](./named_values.concept.md#C_NVAL_DEC_21)). FindSkills нічого не пише й не запускає.
 
 ## Changelog
 
@@ -256,3 +307,6 @@ RETURN out
 | 2026-12-13 | §01_06 — розбір файлів відкидає лише назву простору; §02_14 — прихована константа без `source`, і з джерелом теж |
 | 2026-12-13 | §01_06: відмова для вбудованої константи, якої хост не дав, називає причину (BUILTIN_ABSENT); живий прогін фази 11 показав, що в сесії `claude -p` модель пише `※scratchpad` за описом інструмента й діставала загальну відмову |
 | 2026-12-13 | рецензія фази 11, раунд 1: §02_02 — NV_UNKNOWN_NAME з причиною BUILTIN_ABSENT (S5); §01_06 — `git_root` від робочої копії кореня проєкту, `$.vcs.detect` (S10) |
+| 2026-12-14 | C_NVAL_DEC_21: §01_06 — `transcripts_dir`, `memory_dir`, `skill_<ім'я>` і правило імен тек навичок; §02_02 — порядок для імені теки навички й причина відмови; §02_14 — порядок вбудованих констант; новий контракт §02_15 FindSkills |
+| 2026-12-14 | §01_06 — видалення значення з зарезервованим іменем (SKILL_PREFIX чи BUILTINS) відмовляє `NV_RESERVED`; значення лишається до прибирання сесії чи правки файлу людини (пункт беклогу PL_NVAL з рецензії фази 11, раунд 1, P3; PL_NVAL фаза 12, крок A) |
+| 2026-12-14 | Рецензія фази 12, раунд 1: §02_02 — причина BUILTIN_ABSENT лише для форми без простору чи з `RUNTIME`, як у §01_06 (DOC-01); §02_15 — тека налаштувань без скісних рисок у кінці, `/` — не тека; збій хоста на одній теці всередині теки навичок пропускає лише її |

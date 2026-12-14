@@ -52,9 +52,15 @@ export class World {
     return { st: this.st, src: this.src, mm: this.mm, ownTool: OWN, ids: this.ids }
   }
 
-  // [SP_NVAL_01_06] The host's facts behind the built-ins scratchpad and git_root; null: the host gives none.
-  host(scratchpad: string | null, gitRoot: string | null): void {
-    this.st.host = { scratchpad: async () => scratchpad, workingCopy: async () => (gitRoot === null ? null : { vcs: 'git', root: gitRoot }) }
+  // [SP_NVAL_01_06] The host's facts behind the built-ins scratchpad, git_root, transcripts_dir and memory_dir and the
+  // person's config folder; null: the host gives none.
+  host(scratchpad: string | null, gitRoot: string | null, transcript: string | null = null, configDir: string | null = null): void {
+    this.st.host = {
+      scratchpad: async () => scratchpad,
+      workingCopy: async () => (gitRoot === null ? null : { vcs: 'git', root: gitRoot }),
+      transcriptPath: async () => transcript,
+      configDir: async () => configDir,
+    }
   }
 
   // A value of the session space as StoreCapture or `write` leaves it.

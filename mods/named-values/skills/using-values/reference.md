@@ -1,6 +1,6 @@
 # Named values: reference
 
-The tool is `mcp__named-values__values`; every call example names it in full.
+The tool is `mcp__named-values__values`.
 
 ## Forms
 
@@ -32,9 +32,9 @@ Put the mark anywhere in a call's input; it is cut and the call runs as usual. I
 | SESSION | values of this session, shared by you and your subagents | while the session id stays: a resume keeps it, `/clear` does not |
 | PROJECT | values of this project root, in the person's file | until deleted |
 | GLOBAL | values of every project, in the person's file | until deleted |
-| RUNTIME | `project_root`, `scratchpad`, `git_root` (when the host gives them), `session_id`, `agent_id` (the calling agent), `date` | read-only, taken at each call |
+| RUNTIME | `project_root`, `scratchpad`, `git_root`, `transcripts_dir`, `memory_dir`, `skill_<name>` per installed skill (when present), `session_id`, `agent_id` (the calling agent), `date` | read-only, taken at each call |
 
-A nearer space shadows the same name further on; `list` marks the shadowed rows. Space and built-in names are never new value names; a value written before its name became built-in stays, shadowed by RUNTIME. A space holds at most 1000 values.
+A nearer space shadows the same name further on; `list` marks the shadowed rows. Space and built-in names, and any name starting with `skill_`, are never new value names; a value written before its name became built-in stays, shadowed by RUNTIME. A space holds at most 1000 values.
 
 ## Ops
 
@@ -47,7 +47,7 @@ A nearer space shadows the same name further on; `list` marks the shadowed rows.
 | `share` | `name`, `to` (PROJECT or GLOBAL), `space`, `move`, `note`, `hidden`, `readonly`, `overwrite` | copies a value into `to`; `move` deletes the source |
 | `guide` | `topic`: `scenarios` or `reference` | a document of this skill |
 
-`value`: at most 1 048 576 characters, no NUL in PROJECT and GLOBAL; a note: one line of at most 500. `list`, `read` and `guide` run before the permission check.
+`value`: at most 1 048 576 characters, no NUL in PROJECT and GLOBAL; a note: one line of at most 500.
 
 Example: `mcp__named-values__values` with `{"op": "write", "name": "api_key", "value": "…", "space": "PROJECT", "hidden": true, "note": "staging key"}`.
 
@@ -60,7 +60,7 @@ Example: `mcp__named-values__values` with `{"op": "write", "name": "api_key", "v
 
 ## Constants, files and the start list
 
-- **Constant (alias).** A read-only value named by what it means: a path, a command with its arguments, an identifier or a URL you repeat (`"readonly": true`). A command value in Bash without `@sh` becomes command text. Check it first: no agent can fix it. `project_root`, `scratchpad` and `git_root` are built-in constants.
+- **Constant (alias).** A read-only value named by what it means: a path, a command with its arguments, an identifier or a URL you repeat (`"readonly": true`). A command value in Bash without `@sh` becomes command text. Check it first: no agent can fix it. The folders of RUNTIME are built-in constants.
 - **References in files.** In a file you write a reference becomes the value, so a script takes paths as arguments and its run command passes constants; a document keeps the real path; `※※` keeps a literal mark. A hidden value goes only into a file meant for a secret (`.env`), never into documentation.
 - **Start list.** The first prompt carries the constants with their content (built-in, then PROJECT and GLOBAL), then the other PROJECT and GLOBAL values as `list` rows: every row masked, up to 4000 characters, the rest counted. `list` gives fresh values. A subagent's prompt gets the constants and other names.
 - **Reminder.** A Bash command that spells out a visible constant's content (12 characters or more) gets a line after its result naming it: at most 3 per command, 3 per constant.
@@ -82,7 +82,7 @@ The content of a hidden value is replaced by its reference (`※PROJECT::api_key
 |------|------|----|
 | NV_UNKNOWN_NAME | a reference names no value | `list` names; fix it or add a fallback |
 | NV_BAD_NAME | a name outside the grammar or over 64 characters | choose another name |
-| NV_RESERVED | a space or built-in name as a new value name, or a space name without `::` | choose another name |
+| NV_RESERVED | a space, built-in or `skill_` name as a new value name, or a space name without `::` | choose another name |
 | NV_BAD_OP | an unknown op, a missing or wrong field | see the tool schema |
 | NV_NOT_FOUND | the op's value is in no space | `list` names |
 | NV_CYCLE | a value names itself through its references | break the loop |

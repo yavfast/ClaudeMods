@@ -5,6 +5,7 @@
 import type { RenderElement } from 'claude-code'
 import { maskText, type Pair } from './mask'
 import { refText } from './refs'
+import { isObject } from './space'
 import { codePoints, cutCodePoints } from './toml'
 import {
   CARD_LINES_MAX,
@@ -12,6 +13,7 @@ import {
   cardHidden,
   cardMore,
   cardNote,
+  FLAGS,
   MARK,
   parseWritten,
   READ_MAX,
@@ -21,10 +23,6 @@ import {
 
 export type CardState = 'running' | 'failed' | 'done'
 
-// Flags in the order the card names them ([SP_NVAL_02_11])
-const FLAGS = ['hidden', 'readonly', 'overwrite', 'move'] as const
-
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const textOf = (v: Record<string, unknown>, key: string): string | undefined => (typeof v[key] === 'string' ? (v[key] as string) : undefined)
 
 // The text a stored result carries: a string, text blocks, or an object holding text blocks in `content`.

@@ -3,7 +3,7 @@
 > **Code:** SP_NVAL (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-13
+> **Updated:** 2026-12-14
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
 > Граматика посилань із маркером `※` (§01_05), розбір тексту на частини ParseItems (§02_01) і підстановка значень Expand (§02_03) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте форми посилань, їх розбір чи розгортання (модулі `hooks/refs.ts`, `hooks/texts.ts`).
@@ -44,7 +44,7 @@ fallback   = { будь-який символ, крім "»" } ;
 | Уточнення | `@` + слово, що дорівнює `modifier` (для посилання) чи `capmod` (для захоплення) і після якого не йде символ імені; інакше `@` — буквальний текст після посилання (`※user@shop` — посилання `user` і текст `@shop`) |
 | Запасний вміст | `«` одразу після імені чи уточнень і до першого `»`; без `»` до кінця рядка `«` — буквальний текст. Запасний вміст — буквальний: посилань у ньому мод не шукає, `»` у ньому не буває ([SP_NVAL_DEC_04](./named_values.sp.md#SP_NVAL_DEC_04)) |
 | Порядок | уточнення стоять перед запасним вмістом чи після нього: `※branch@sh«main»` і `※branch«main»@sh` рівнозначні; уточнення після `»` — те саме `@` + слово з `modifier`, що й перед `«` ([SP_NVAL_DEC_04](./named_values.sp.md#SP_NVAL_DEC_04)) |
-| Захоплення | лише в просторі сесії: `※→PROJECT::x` — помилка `NV_BAD_NAME`; ім'я з BUILTINS (`※→session_id`) — `NV_RESERVED`, бо `※session_id` веде до `RUNTIME`; не більше одного на виклик, у всіх полях разом ([SP_NVAL_DEC_05](./named_values.sp.md#SP_NVAL_DEC_05)); вирізаються рівно символи позначки, сусідні пробіли лишаються |
+| Захоплення | лише в просторі сесії: `※→PROJECT::x` — помилка `NV_BAD_NAME`; ім'я з BUILTINS (`※→session_id`) — `NV_RESERVED`, бо `※session_id` веде до `RUNTIME`; ім'я з префіксом SKILL_PREFIX (`※→skill_x`) — `NV_RESERVED`, хоч би навички з таким іменем не було ([storage §01_06](./named_values.storage.sp.md#SP_NVAL_01_06)); не більше одного на виклик, у всіх полях разом ([SP_NVAL_DEC_05](./named_values.sp.md#SP_NVAL_DEC_05)); вирізаються рівно символи позначки, сусідні пробіли лишаються |
 | Вміст значення | у вмісті, який мод розгортає вкладено ([§02_03](#SP_NVAL_02_03)), діють `escape` і `reference`; `※→` у вмісті — буквальний текст |
 
 ## 02. Contracts — розбір і підстановка
@@ -68,7 +68,7 @@ fallback   = { будь-який символ, крім "»" } ;
 **Errors:**
 | Code | Condition | Guidance |
 |------|-----------|----------|
-| NV_RESERVED | назва простору без `::`; захоплення у вбудоване ім'я (BUILTINS) | написати `※SPACE::name`, інше ім'я захоплення чи `※※` |
+| NV_RESERVED | назва простору без `::`; захоплення у вбудоване ім'я (BUILTINS) чи в ім'я з префіксом SKILL_PREFIX | написати `※SPACE::name`, інше ім'я захоплення чи `※※` |
 | NV_BAD_NAME | ім'я довше NAME_MAX; простір без імені після `::`; захоплення з простором | виправити ім'я |
 
 **Processing logic:**
@@ -78,7 +78,7 @@ WHILE i < len(text):
     IF text[i] != MARK: append literal text[i]; i += 1; CONTINUE
     next = text[i+1] or END
     IF next == MARK: append literal MARK; i += 2
-    ELSE IF next == '→' AND NOT inValue: parse capture name and capmods from i+2 → item or error (space → NV_RESERVED / NV_BAD_NAME, BUILTINS → NV_RESERVED)
+    ELSE IF next == '→' AND NOT inValue: parse capture name and capmods from i+2 → item or error (space → NV_RESERVED / NV_BAD_NAME, BUILTINS or a SKILL_PREFIX name → NV_RESERVED)
     ELSE IF next in first: parse ident; IF ident in SPACES:
               IF text continues with '::' → parse name; ELSE error NV_RESERVED
            parse modifiers (known words only); parse fallback « … » if closed
@@ -153,3 +153,4 @@ Charge(counter, n): counter += n
 | 2026-12-12 | Код фази 2 PL_NVAL: межа роботи Expand — EXPAND_REFS_MAX посилань і EXPAND_CHARS_MAX символів роботи на виклик, розбір вмісту й розв'язання імені запам'ятовуються на виклик, понад межу — `NV_TOO_BIG` (§02_03; [SP_NVAL_DEC_10](./named_values.sp.md#SP_NVAL_DEC_10), розробник) |
 | 2026-12-12 | Рецензія фази 2 PL_NVAL, раунд 13: захоплення у вбудоване ім'я — `NV_RESERVED` у ParseItems (§01_05, §02_01; F9, рішення агента: дім перевірки — розбір, як для назви простору); помилка Expand — одна на місце (§02_03; F2) |
 | 2026-12-12 | Беклог TD_20261212_204531_named-values-round14 (N1): ключ однакових помилок Expand — поля самої помилки (`code`, `raw`, `ref` за §01_10), а не контейнер (§02_03); поведінка коду без змін |
+| 2026-12-14 | C_NVAL_DEC_21: §01_05, §02_01 — захоплення в ім'я з префіксом SKILL_PREFIX — `NV_RESERVED` |

@@ -15,17 +15,29 @@ export const SPACES = ['SESSION', 'PROJECT', 'GLOBAL', 'RUNTIME'] as const
 export type Space = (typeof SPACES)[number]
 export const SPACE_SET: ReadonlySet<string> = new Set(SPACES)
 
-export const BUILTINS = ['project_root', 'scratchpad', 'git_root', 'session_id', 'agent_id', 'date'] as const
+export const BUILTINS = ['project_root', 'scratchpad', 'git_root', 'transcripts_dir', 'memory_dir', 'session_id', 'agent_id', 'date'] as const
 export type Builtin = (typeof BUILTINS)[number]
 export const BUILTIN_SET: ReadonlySet<string> = new Set(BUILTINS)
-// [SP_NVAL_01_09] [C_NVAL_DEC_20] the built-in constants: the start list, the subagent line and the hint show
-// them with their content
-export const BUILTIN_CONSTANTS = ['project_root', 'scratchpad', 'git_root'] as const
-// [SP_NVAL_01_06] The reason of a refusal for a built-in the session does not have (no fallback given).
+// [SP_NVAL_01_09] [C_NVAL_DEC_20] [C_NVAL_DEC_21] the built-in constants: the start list, the subagent line and the
+// hint show them with their content; ListConstants puts the names of the skill folders after these ([SP_NVAL_02_14])
+export const BUILTIN_CONSTANTS = ['project_root', 'scratchpad', 'git_root', 'transcripts_dir', 'memory_dir'] as const
+// [SP_NVAL_01_09] [C_NVAL_DEC_21] the built-in constants of the skill folders: SKILL_PREFIX and the folder's name
+// (reserved whole), a folder holding SKILL_FILE, the memory folder under the project's transcript folder
+export const SKILL_PREFIX = 'skill_'
+export const SKILL_FILE = 'SKILL.md'
+export const MEMORY_FOLDER = 'memory'
+// [SP_NVAL_01_06] The reason of a refusal for a built-in the host or the disk did not give (no fallback given).
+// memory_dir without a transcript path takes the reason of transcripts_dir ([SP_NVAL_01_08] BUILTIN_ABSENT).
 export const BUILTIN_ABSENT: Readonly<Record<string, string>> = {
   scratchpad: 'this session has no scratchpad folder',
   git_root: 'this session is not in a git repository',
+  transcripts_dir: 'this session keeps no transcript on this machine',
+  memory_dir: 'this project has no memory folder',
 }
+// a SKILL_PREFIX name no skill folder gives and no space holds
+export const SKILL_ABSENT = 'no skill folder gives this name'
+// [SP_NVAL_02_15] ERR-01: the debug line of a skills folder the host did not read
+export const skillFolderUnread = (folder: string, reason: string): string => `named-values: skill folder unread: ${folder}: ${reason}`
 
 export const MOD_SH = 'sh' // after a reference: one shell-quoted argument
 export const MOD_SHOW = 'show' // after a capture mark: the value stays readable
@@ -133,7 +145,7 @@ export const EVENT_KEYS: ReadonlySet<string> = new Set(['tool', 'tool_use_id', '
 
 // ---- [SP_NVAL_01_08] texts the model and the host read
 
-export const TOOL_DESCRIPTION = "Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, scratchpad, git_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL), guide (the skill's documents: topic scenarios or reference). Agents may make a value hidden or read-only, never the reverse. Required protocol for aliases (constants): an alias says what a value means, to you and to the person reading your calls, and a command alias with its arguments is checked once, so its flags, argument order and quoting stay right. 1. Trigger: when you see a long file path, a command with its arguments, a complex identifier (UUID, hash, database ID), a URL or a repeated parameter that you will need more than once, first create a short alias for it, named by what it means (repo_dir, test_cmd): a value with readonly: true (no agent can change or delete it). 2. Use: in every later tool call pass ※alias instead of the full value; every string field of every tool expands, a file path too: Bash ls ※project_root@sh/docs; Write file_path ※scratchpad/notes.md. 3. One source: never repeat a full long value in a tool call once it has an alias; the alias keeps every call the same. RUNTIME's project_root, scratchpad (the session's scratchpad folder) and git_root (the repository root) are aliases already, when the session has them. Pass a constant to a script in its run command (python3 ※scratchpad@sh/check.py ※project_root@sh): in a file you write a reference becomes the value, so a script takes its paths as arguments, a document keeps the real path, and a hidden value never goes into documentation. Before you start a subagent with its own work folder, write the folder as a constant and name it in the brief. An unknown name refuses the call before it runs. Before you first name, capture or hand over a value, open the skill named-values:using-values."
+export const TOOL_DESCRIPTION = "Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, scratchpad, git_root, transcripts_dir, memory_dir, skill_<name>, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL), guide (the skill's documents: topic scenarios or reference). Agents may make a value hidden or read-only, never the reverse. Required protocol for aliases (constants): an alias says what a value means, to you and to the person reading your calls, and a command alias with its arguments is checked once, so its flags, argument order and quoting stay right. 1. Trigger: when you see a long file path, a command with its arguments, a complex identifier (UUID, hash, database ID), a URL or a repeated parameter that you will need more than once, first create a short alias for it, named by what it means (repo_dir, test_cmd): a value with readonly: true (no agent can change or delete it). 2. Use: in every later tool call pass ※alias instead of the full value; every string field of every tool expands, a file path too: Bash ls ※project_root@sh/docs; Write file_path ※scratchpad/notes.md. 3. One source: never repeat a full long value in a tool call once it has an alias; the alias keeps every call the same. RUNTIME's project_root, scratchpad (the session's scratchpad folder), git_root (the repository root), transcripts_dir (the project's transcript folder), memory_dir (its memory folder) and skill_<name> (each installed skill's folder: skill_dev_flow for dev-flow) are aliases already, when the session has them. Pass a constant to a script in its run command (python3 ※scratchpad@sh/check.py ※project_root@sh): in a file you write a reference becomes the value, so a script takes its paths as arguments, a document keeps the real path, and a hidden value never goes into documentation. Before you start a subagent with its own work folder, write the folder as a constant and name it in the brief. An unknown name refuses the call before it runs. Before you first name, capture or hand over a value, open the skill named-values:using-values."
 
 // `tool` in the texts below is the full host name of `values` (STRUCT-08): the agent reads them where no
 // call of the tool stands before them.
@@ -244,6 +256,10 @@ export const readCut = (size: number, lines: number): string =>
   `[cut at ${READ_MAX} chars: ${size} chars, ${lines} lines in all; read parts with lines or search]`
 export const searchMore = (more: number): string => `[+${more} more matching lines: narrow the search or use lines]`
 
+// [SP_NVAL_02_11] the boolean fields of VALUES_SCHEMA in the order the card of a `values` call names them: one
+// source for the schema and the card (STRUCT-01; the check under the schema ties them)
+export const FLAGS = ['hidden', 'readonly', 'overwrite', 'move'] as const
+
 // [SP_NVAL_02_08] STRUCT-06: every limit the tool puts on its input is named here
 export const VALUES_SCHEMA = {
   type: 'object',
@@ -283,6 +299,9 @@ export const VALUES_SCHEMA = {
   },
   required: ['op'],
 } as const
+// every name of FLAGS is a boolean field of the schema: tsc refuses a flag the schema does not have
+const FLAGS_IN_SCHEMA: readonly { type: 'boolean' }[] = FLAGS.map(f => VALUES_SCHEMA.properties[f])
+void FLAGS_IN_SCHEMA
 
 // [SP_NVAL_01_08] One part of the subagent line: its items, and `, +<N> more` where the bounds cut the line ([SP_NVAL_02_07]).
 export const spawnPart = (items: readonly string[], more: number): string =>

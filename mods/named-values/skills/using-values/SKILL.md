@@ -5,7 +5,7 @@ description: Open before you first name, capture or hand over a named value (※
 
 # Named values
 
-Named values keep things outside your context while every tool call can still use them. Write `※name` in any string field of any tool input (a command, a file path, a file's content), yours or a subagent's, and the named-values mod puts the value in before the tool runs. Your text, the transcript and a subagent's prompt keep the short reference. The tool is `mcp__named-values__values`.
+Named values keep things outside your context while every tool call can still use them. Write `※name` in any string field of any tool input (a command, a file path, a file's content), yours or a subagent's, and the named-values mod puts the value in before the tool runs. Your text, the transcript and a subagent's prompt keep the reference. The tool is `mcp__named-values__values`; its description gives the grammar.
 
 What they add:
 
@@ -13,22 +13,22 @@ What they add:
 - **Results kept outside your context.** Put `※→name` in a call: it runs as usual, and a short card comes back instead of the output, as the call's error ("… a plugin withheld its result: …"); the call did run.
 - **Values handed to a subagent by name.** Name them in its prompt (a prompt is not expanded); the mod adds the constants with their content and the other names.
 - **Secrets used without being seen.** A hidden value works in calls; results, errors, reports and messages show `※PROJECT::name` in its place.
-- **Facts kept for later sessions.** `share` copies a value into PROJECT (this project) or GLOBAL (every project).
+- **Facts kept for later sessions.** `share` copies a value into PROJECT (this project) or GLOBAL (all projects).
 
 ## Start
 
-1. See what is there: the first prompt lists the constants with their content (the built-in `※project_root`, `※scratchpad`, `※git_root` and the person's) and the other PROJECT and GLOBAL values; `mcp__named-values__values` with `{"op": "list"}` gives the current list.
+1. See what is there: the first prompt lists the constants with their content (the built-in `※project_root`, `※scratchpad`, `※git_root`, `※transcripts_dir`, `※memory_dir`, `※skill_<name>` per skill, and the person's) and the other PROJECT and GLOBAL values; `mcp__named-values__values` with `{"op": "list"}` gives the current list.
 2. Use a name: Bash `ls ※project_root@sh/docs` (`@sh`: one shell-quoted argument); Write with `file_path` `※scratchpad/notes.md`.
 3. Write a value: `mcp__named-values__values` with `{"op": "write", "name": "build_dir", "value": "/tmp/build"}`.
-4. Capture a result you will read in parts: Bash `make test 2>&1 ※→test_log@show`, then `mcp__named-values__values` with `{"op": "read", "name": "test_log", "search": "FAIL"}`.
+4. Capture a result to read in parts: Bash `make test 2>&1 ※→test_log@show`, then `mcp__named-values__values` with `{"op": "read", "name": "test_log", "search": "FAIL"}`.
 
-The tool description gives the grammar. An unknown name refuses the whole call before it runs, so list names first.
+An unknown name refuses the whole call before it runs: list names first.
 
 ## Constants (aliases): required protocol
 
 1. **Trigger.** A long path, a command with its arguments, a complex identifier (UUID, hash, database ID), a URL or a parameter you will need more than once: first write it as a read-only alias named by what it means: `{"op": "write", "name": "test_cmd", "value": "npm test -- --runInBand", "readonly": true}`. Check it first: no agent can change it; a wrong one gets a new name.
-2. **Use.** Pass the alias in every later call: Bash `※test_cmd` runs the command, `※repo_dir@sh` is one path argument.
-3. **One source.** Never repeat the full value once it has an alias; the mod reminds you after a Bash command that spells one out.
+2. **Use.** Pass the alias in later calls: Bash `※test_cmd` runs the command, `※repo_dir@sh` is one path argument.
+3. **One source.** Never repeat the full value once it has an alias; the mod reminds you when a Bash command spells one out.
 
 In a file you write, a reference becomes the value: a script takes paths as arguments and its run command passes constants (`python3 ※scratchpad@sh/check.py ※project_root@sh`); a document keeps the real path. Never put a hidden value into documentation. Write a subagent's work folder as a constant and name it in the brief.
 

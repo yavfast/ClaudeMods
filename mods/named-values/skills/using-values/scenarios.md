@@ -57,7 +57,7 @@ What you see: `copied ※SESSION::repo_dir to ※PROJECT::repo_dir`. The person 
 
 Goal: a path, or a command with its arguments, that you will write again and again, fixed once under a name that says what it is.
 
-1. The mod gives three already, when the session has them: `※project_root`, `※scratchpad` (the session's scratchpad folder), `※git_root` (the repository root). The first prompt lists them with the person's constants.
+1. The mod gives these already, when the session has them: `※project_root`, `※scratchpad` (the session's scratchpad folder), `※git_root` (the repository root), `※transcripts_dir` and `※memory_dir` (the project's transcript and memory folders), and `※skill_<name>` for each installed skill's folder (`※skill_dev_flow@sh/phases` for dev-flow). The first prompt lists them with the person's constants.
 2. A path: `mcp__named-values__values` with `{"op": "write", "name": "repo_dir", "value": "/home/me/src/app", "readonly": true, "note": "checkout of the app"}`. In a shell command write `※repo_dir@sh`, in other tools' fields `※repo_dir`.
 3. A command: `mcp__named-values__values` with `{"op": "write", "name": "test_cmd", "value": "npm test -- --runInBand --silent", "readonly": true}`. Bash `※test_cmd` runs it: without `@sh` the value becomes command text, flags and arguments as checked once. A safe form works the same way (`rm -i`, a dry run).
 4. A subagent's work folder: write it as a constant before the launch and name it in the brief: "Work in `※lint_work`."

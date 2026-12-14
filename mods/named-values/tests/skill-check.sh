@@ -6,7 +6,8 @@
 # GUIDE_MAX chars; every file names the tool by its full host name OWN_TOOL (STRUCT-08: the agent reads the skill
 # where no call of the tool stands before it); every NV_ word is an ERROR_CODES code; every @word right after a
 # reference is in MODIFIERS, and right after a capture mark in CAPTURE_MODIFIERS; every name before :: in a reference is in
-# SPACES; reference.md names every op of OPS, and SKILL.md shows a guide call ("topic": "<topic>") for every topic of
+# SPACES; reference.md names every op of OPS; SKILL.md and reference.md name every BUILTIN_CONSTANTS name and
+# skill_<name> ([C_NVAL_DEC_21]); SKILL.md shows a guide call ("topic": "<topic>") for every topic of
 # GUIDE_TOPICS. Prints the counts; exits non-zero on any violation.
 #   sh mods/named-values/tests/skill-check.sh
 export LC_ALL=C.UTF-8
@@ -36,11 +37,12 @@ gmax=$(num GUIDE_MAX)
 tool="mcp__named-values__$(str TOOL_NAME)"
 topics=$(arr GUIDE_TOPICS)
 ops=$(arr OPS)
+builtins=$(arr BUILTIN_CONSTANTS)
 spaces=$(arr SPACES)
 refmods=$(arr MODIFIERS)
 capmods=$(arr CAPTURE_MODIFIERS)
 codes=$(sed -n '/^export const ERROR_CODES = \[/,/^\] as const/p' "$k" | grep -o "'NV_[A-Z_]*'" | tr -d "'")
-for v in sk dmax smax gmax topics ops spaces codes refmods capmods; do
+for v in sk dmax smax gmax topics ops builtins spaces codes refmods capmods; do
   eval "[ -n \"\$$v\" ]" || { echo "skill-check: cannot read $v from $k"; exit 1; }
 done
 grep -q "^export const OWN_TOOL = \`mcp__named-values__\${TOOL_NAME}\`" "$k" || fail "OWN_TOOL is no longer mcp__named-values__\${TOOL_NAME}"
@@ -76,6 +78,12 @@ done
 r="$dir/reference.md"
 [ ! -f "$r" ] || for o in $ops; do
   grep -q "\`$o\`" "$r" || fail "reference.md does not name the op $o"
+done
+for g in "$f" "$r"; do
+  [ -f "$g" ] || continue
+  for n in $builtins 'skill_<name>'; do
+    grep -qF "$n" "$g" || fail "$(basename "$g") does not name the built-in constant $n"
+  done
 done
 
 nc=0

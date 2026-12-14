@@ -39,7 +39,7 @@ skills:
     skill: NamedValuesEvidence
     topics: [named-values, token-cost, toml, file-format, variables, macros, placeholders, handles, secrets, masking, substitution, tool.call, agent.spawn, env, permissions, auto-mode, subagents, reference-syntax, recursion, prompt-injection, token-savings]
     source: research
-    updated: 2026-12-13
+    updated: 2026-12-14
     written_against: 'статті й документація вендорів, відкриті 2026-12-12; живий зонд — Claude Code 2.1.346 (типи 2.1.339), stream-json і термінал; заміри форм і формату — спайк named_values_forms, claude-haiku-5-5 і claude-opus-5-5, bash 5, zsh, node v26'
     state: current
     promotion: candidate

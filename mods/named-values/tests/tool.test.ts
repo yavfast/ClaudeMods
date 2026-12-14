@@ -11,12 +11,14 @@ import { runValues, type ToolAnswer, type ToolDeps } from '../hooks/tool'
 import {
   BAD_FIELD,
   BAD_LINES,
+  BUILTIN_ABSENT,
   deleted,
   GUIDE_FAILED,
   GUIDE_TOPICS,
   NEED,
   OPS,
   SKILL,
+  SKILL_ABSENT,
   spawnLine,
   startHead,
   TOOL_DESCRIPTION,
@@ -461,7 +463,7 @@ test('[SP_NVAL_02_08] values: an unreadable document is GUIDE_FAILED naming the 
   expect((await run(w, { op: 'list' })).ok).toBe(true)
 })
 
-test('[SP_NVAL_05_01] Тексти: вбудовані константи й файли — the tool description, the subagent line, the start list and the schema', () => {
+test('[SP_NVAL_05_01] Тексти: вбудовані константи й файли; теки навичок і сесії — the tool description, the subagent line, the start list, the schema and the reasons', () => {
   const line = spawnLine(OWN, 'c', 'o')
   expect([TOOL_DESCRIPTION.includes(SKILL), line.includes(SKILL), spawnLine(OWN, 'c', null).includes(SKILL)]).toEqual([true, true, true])
   // [C_NVAL_DEC_20] the developer's mandatory alias protocol with the aims of an alias (TD_20261213_150346)
@@ -479,9 +481,18 @@ test('[SP_NVAL_05_01] Тексти: вбудовані константи й ф�
       'in its run command',
       'a hidden value never goes into documentation',
       'write the folder as a constant and name it in the brief',
+      'transcripts_dir', // [C_NVAL_DEC_21] the built-ins of the session's and the skills' folders
+      'memory_dir',
+      'skill_<name>',
+      'skill_dev_flow for dev-flow',
     ].filter(s => !TOOL_DESCRIPTION.includes(s)),
   ).toEqual([])
-  expect([...TOOL_DESCRIPTION].length).toBe(3230) // tool §02_08 Purpose names the length
+  expect([BUILTIN_ABSENT.transcripts_dir, BUILTIN_ABSENT.memory_dir, SKILL_ABSENT]).toEqual([
+    'this session keeps no transcript on this machine',
+    'this project has no memory folder',
+    'no skill folder gives this name',
+  ])
+  expect([...TOOL_DESCRIPTION].length).toBe(3431) // tool §02_08 Purpose names the length
   expect([
     line.includes('write the reference instead of the path or command'),
     line.includes('named by what it means'),

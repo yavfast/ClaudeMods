@@ -1,4 +1,11 @@
 outcomes:
+  - id: OUT_20261214_01
+    task: task_20261214_143612_skill-constants
+    expected: "у сесіях, що працюють з навичкою dev-flow, команди Bash зі шляхами до теки навички йдуть через посилання (`skill_dev_flow`), а не повним шляхом"
+    signal: "транскрипти трьох сесій з dev-flow після коміту фази 12 PL_NVAL — `session_refs3.py` (`.dev_flow/cache/live-test/named-values-transcripts/`): частка посилань серед шляхів теки навички dev-flow у Bash головного агента й субагентів (до зміни: 0 — 34–115 повних шляхів за сесію)"
+    trigger: 2026-12-18
+    state: open
+    verdicts: []
   - id: OUT_20261211_02
     task: task_20261211_130524_bare-tool-names
     expected: "у нових сесіях немає `No such tool available: context_*`: агент кличе інструменти мода повною назвою на старті сесії й після застосувань"

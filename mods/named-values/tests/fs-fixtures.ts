@@ -20,6 +20,13 @@ export class FakeFs {
   reads = 0
   debug: string[] = []
   mkdirs: string[] = []
+  // [SP_NVAL_02_15] paths that are symbolic links: listed as `other` with isLink; `stat` says what they lead to (the
+  // files put under the path), missing when nothing is there (a broken link)
+  links = new Set<string>()
+  // a list of a folder for which this answers true rejects (a folder the host did not read)
+  failList: (path: string) => boolean = () => false
+  // a stat of a path for which this answers true rejects (a link the host cannot follow)
+  failStat: (path: string) => boolean = () => false
   // a write to a path for which this answers true rejects (a crash between two writes)
   failWrite: (path: string) => boolean = () => false
 
@@ -39,13 +46,18 @@ export class FakeFs {
       if (!p.startsWith(prefix)) continue
       const rest = p.slice(prefix.length)
       const slash = rest.indexOf('/')
-      if (slash === -1) out.set(rest, { name: rest, kind: 'file', size: utf8Bytes(f.text), mtimeMs: f.mtimeMs })
-      else out.set(rest.slice(0, slash), { name: rest.slice(0, slash), kind: 'dir', size: 0, mtimeMs: 0 })
+      if (slash === -1) out.set(rest, { name: rest, kind: 'file', size: utf8Bytes(f.text), mtimeMs: f.mtimeMs, isLink: false })
+      else out.set(rest.slice(0, slash), { name: rest.slice(0, slash), kind: 'dir', size: 0, mtimeMs: 0, isLink: false })
     }
     for (const d of this.dirs.keys()) {
       if (!d.startsWith(prefix)) continue
       const rest = d.slice(prefix.length)
-      if (!rest.includes('/')) out.set(rest, { name: rest, kind: 'dir', size: 0, mtimeMs: 0 })
+      if (!rest.includes('/')) out.set(rest, { name: rest, kind: 'dir', size: 0, mtimeMs: 0, isLink: false })
+    }
+    for (const l of this.links) {
+      if (!l.startsWith(prefix) || l.slice(prefix.length).includes('/')) continue
+      const name = l.slice(prefix.length)
+      out.set(name, { name, kind: 'other', size: 0, mtimeMs: 0, isLink: true })
     }
     return [...out.values()]
   }
@@ -76,13 +88,15 @@ export class FakeFs {
     },
     stat: async path => {
       await tick()
+      if (this.failStat(path)) throw new Error(`ELOOP: ${path}`)
       const f = this.files.get(path)
-      if (f) return { size: utf8Bytes(f.text), mtimeMs: f.mtimeMs }
+      if (f) return { size: utf8Bytes(f.text), mtimeMs: f.mtimeMs, kind: 'file' as const }
       const d = this.dirs.get(path)
-      return d === undefined ? undefined : { size: 0, mtimeMs: d }
+      return d === undefined ? undefined : { size: 0, mtimeMs: d, kind: 'dir' as const }
     },
     list: async path => {
       await tick()
+      if (this.failList(path)) throw new Error(`EACCES: ${path}`)
       return this.children(path)
     },
     remove: async path => {
@@ -136,7 +150,7 @@ export class FakeFs {
   }
 }
 
-export const store = (fs: FakeFs, loadedAt = fs.clock): Store => ({ io: fs.io, lock: fs.lock, root: ROOT, mem: newMemory(loadedAt) })
+export const store = (fs: FakeFs, loadedAt = fs.clock): Store => ({ io: fs.io, lock: fs.lock, root: ROOT, home: HOME, mem: newMemory(loadedAt) })
 
 // Sources by `env:<NAME>` or the argv joined by spaces; every run is counted.
 export class FakeSources implements SourceIO {

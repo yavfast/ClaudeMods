@@ -11,6 +11,7 @@ import {
   FILE_UNREADABLE,
   GLOBAL_FILE,
   KEY_MAX,
+  MEMORY_FOLDER,
   type NvCode,
   PROJECTS_FOLDER,
   SESSION_FILE,
@@ -25,6 +26,7 @@ import {
   VALUES_MAX,
 } from './texts'
 import { type Locked, type LockIO, withLock } from './lock'
+import { findSkills, type SkillFolder } from './skills'
 import {
   codePoints,
   cutCodePoints,
@@ -45,9 +47,10 @@ import {
 
 export interface FileEntry {
   name: string
-  kind: 'file' | 'dir' | 'other'
+  kind: 'file' | 'dir' | 'other' // the entry as it stands: a symbolic link is `other`
   size: number // bytes; 0 for a folder
   mtimeMs: number // 0 for a folder
+  isLink: boolean // [SP_NVAL_02_15] a symbolic link; `stat` says what it leads to
 }
 
 // What the spaces need from the host. Paths are absolute.
@@ -55,7 +58,7 @@ export interface SpaceIO {
   read(path: string): Promise<string | undefined> // undefined: missing; rejects on any other failure
   write(path: string, text: string): Promise<void> // a new file is owner-only (mode 600)
   rename(from: string, to: string): Promise<void> // one step, replacing `to`
-  stat(path: string): Promise<{ size: number; mtimeMs: number } | undefined> // undefined: missing
+  stat(path: string): Promise<{ size: number; mtimeMs: number; kind: 'file' | 'dir' | 'other' } | undefined> // what the path leads to; undefined: missing
   list(path: string): Promise<FileEntry[]> // [] when missing
   remove(path: string): Promise<void> // rm -rf; a missing path is no failure
   mkdir(dir: string): Promise<void> // with its parents, mode 700, and the mod's folder 700 ([SP_NVAL_01_01])
@@ -81,6 +84,9 @@ export interface Memory {
   // tool_use_id → session id of reservations Release or StoreCapture could not lock or write; an entry goes
   // once that session's space.json no longer holds the reservation (P5, round 15)
   abandoned: Map<string, string>
+  // [SP_NVAL_01_10] [SP_NVAL_02_15] the skill folders by the key `<person skills folder>\0<root>`: one search per
+  // pair per process; operations that come during it await the same promise
+  skills: Map<string, Promise<SkillFolder[]>>
 }
 
 export const newMemory = (loadedAt: number): Memory => ({
@@ -91,11 +97,14 @@ export const newMemory = (loadedAt: number): Memory => ({
   usedAdd: new Set(),
   usedRemove: new Set(),
   abandoned: new Map(),
+  skills: new Map(),
 })
 
 // One binding of the spaces: the ports, the mod's folder and the process memory.
-// [SP_NVAL_01_06] [SP_NVAL_01_10] What the host gives: the session's scratchpad folder (null: the session has none)
-// and the working copy a folder is in ($.vcs.detect; null: none). The operation asks each at most once, when needed.
+// [SP_NVAL_01_06] [SP_NVAL_01_10] What the host gives: the session's scratchpad folder (null: the session has none),
+// the working copy a folder is in ($.vcs.detect; null: none), the main conversation's transcript file (null: none
+// kept on this machine) and the value of CLAUDE_CONFIG_DIR as it is (null: unset or empty; configFolder decides).
+// The operation asks each at most once, when needed.
 export interface WorkingCopy {
   readonly vcs: string // `git` for a git repository
   readonly root: string
@@ -103,14 +112,17 @@ export interface WorkingCopy {
 export interface HostInfo {
   scratchpad(): Promise<string | null>
   workingCopy(path: string): Promise<WorkingCopy | null>
+  transcriptPath(): Promise<string | null>
+  configDir(): Promise<string | null>
 }
 
 export interface Store {
   io: SpaceIO
   lock: LockIO
   root: string // absolute: $HOME/.claude/named-values
+  home: string // the home folder the mod's folder is under: the person's skills folder defaults to <home>/.claude/skills
   mem: Memory
-  host?: HostInfo // absent: no scratchpad and no repository
+  host?: HostInfo // absent: no scratchpad, no repository, no transcript, no config folder
 }
 
 // ERR-01: a swallowed failure's debug line names its label and this, never a value's content
@@ -259,7 +271,8 @@ const records = <T>(from?: Record<string, unknown>): Record<string, T> => Object
 const USED_MAX = 2 * VALUES_MAX // [SP_NVAL_01_04] entries of space.json.used
 const emptyDoc = (sid: string): SessionDoc => ({ version: 1, session: sid, values: records(), reserved: records(), used: [] })
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+// a plain object, neither null nor an array: one home for the parsers of the mod (STRUCT-01)
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isInt = (v: unknown, min: number, max: number): boolean => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
 
 function isMeta(v: unknown): v is SessionMeta {
@@ -566,6 +579,34 @@ export interface SpacesView {
 export interface Operation extends Ids, SpacesView {
   scratchpad(): Promise<string | null> // [SP_NVAL_01_06] once per operation
   gitRoot(): Promise<string | null>
+  transcriptsDir(): Promise<string | null> // [SP_NVAL_01_10] the folder of the main conversation's transcript
+  memoryDir(): Promise<string | null> // <transcriptsDir>/MEMORY_FOLDER when it is a folder
+  skills(): Promise<SkillFolder[]> // [SP_NVAL_02_15] FindSkills: once per pair of folders per process; never rejects
+}
+
+// [SP_NVAL_02_15] The person's config folder from CLAUDE_CONFIG_DIR: an absolute path without its trailing slashes;
+// a relative value, none or `/` alone gives none, and the skills folder is then <home>/.claude/skills.
+export function configFolder(raw: string | null): string | null {
+  if (raw === null || !raw.startsWith('/')) return null
+  const d = raw.replace(/\/+$/, '')
+  return d === '' ? null : d
+}
+
+// [SP_NVAL_02_15] The skill folders of the person's skills folder and the project's, through the process memory: the
+// promise stands in `skills` with no await between the look and the set (CONC-03); a failure is none, never a rejection.
+async function skillsOf(st: Store, root: string): Promise<SkillFolder[]> {
+  const config = configFolder(st.host ? await st.host.configDir() : null)
+  const person = `${config ?? `${st.home}/.claude`}/skills`
+  const key = `${person}\0${root}`
+  let p = st.mem.skills.get(key)
+  if (!p) {
+    p = findSkills(st.io, person, `${root}/.claude/skills`).catch(err => {
+      st.io.debug(`named-values: FindSkills: ${errorText(err)}`)
+      return []
+    })
+    st.mem.skills.set(key, p)
+  }
+  return p
 }
 
 export function operation(st: Store, ids: Ids): Operation {
@@ -574,6 +615,11 @@ export function operation(st: Store, ids: Ids): Operation {
   const contents = new Map<string, Promise<string | undefined>>()
   let scratch: Promise<string | null> | null = null
   let git: Promise<string | null> | null = null
+  let transcripts: Promise<string | null> | null = null
+  let memory: Promise<string | null> | null = null
+  let skills: Promise<SkillFolder[]> | null = null
+  const transcriptsDir = (): Promise<string | null> =>
+    (transcripts ??= st.host ? st.host.transcriptPath().then(p => (p === null || p.lastIndexOf('/') <= 0 ? null : folderOf(p))) : Promise.resolve(null))
   return {
     ...ids,
     scratchpad() {
@@ -582,6 +628,21 @@ export function operation(st: Store, ids: Ids): Operation {
     // git_root: the git working copy of the project root, not of the shell's folder (plugin-hooks 186)
     gitRoot() {
       return (git ??= st.host ? st.host.workingCopy(ids.root).then(w => (w !== null && w.vcs === 'git' ? w.root : null)) : Promise.resolve(null))
+    },
+    transcriptsDir,
+    memoryDir() {
+      return (memory ??= transcriptsDir().then(async t => {
+        if (t === null) return null
+        const dir = `${t}/${MEMORY_FOLDER}`
+        const s = await st.io.stat(dir).catch(err => {
+          st.io.debug(`named-values: memory folder: ${errorText(err)}`)
+          return undefined
+        })
+        return s?.kind === 'dir' ? dir : null
+      }))
+    },
+    skills() {
+      return (skills ??= skillsOf(st, ids.root))
     },
     person(kind) {
       let p = persons.get(kind)

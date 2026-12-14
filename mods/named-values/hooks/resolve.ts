@@ -3,9 +3,10 @@
 // read by a child process, one entry per value in the process memory (`sources`); Lookup for `share`
 // (shadowing without resolving: a source is never run); ListValues, the available values by space with
 // shadowing (the data of `values op=list` and of SPAWN_LINE); ListConstants, the constants shown with their
-// content ([SP_NVAL_02_14]). Pure behind SourceIO and the spaces' view.
+// content ([SP_NVAL_02_14]); the built-in constants of the skill folders and of the session's folders
+// ([C_NVAL_DEC_21]). Pure behind SourceIO and the spaces' view.
 
-import { refText } from './refs'
+import { isSkillName, refText } from './refs'
 import {
   BUILTIN_CONSTANTS,
   BUILTIN_ABSENT,
@@ -15,6 +16,7 @@ import {
   HIDDEN_MIN,
   type NvCode,
   PREVIEW_MAX,
+  SKILL_ABSENT,
   SOURCE,
   SOURCE_TIMEOUT_MS,
   type Space,
@@ -69,8 +71,8 @@ export interface ResolveDeps {
 const PERSON_SPACES = ['PROJECT', 'GLOBAL'] as const
 const ORDER = ['SESSION', ...PERSON_SPACES] as const
 
-// [SP_NVAL_01_06] A built-in's content; null: the host did not give it (no scratchpad, no repository); undefined:
-// not a built-in name.
+// [SP_NVAL_01_06] A built-in's content; null: the host or the disk did not give it (no scratchpad, no repository, no
+// transcript, no memory folder, no skill folder of a SKILL_PREFIX name); undefined: not a built-in name.
 async function builtin(op: Operation, name: string): Promise<string | null | undefined> {
   switch (name) {
     case 'project_root':
@@ -79,6 +81,10 @@ async function builtin(op: Operation, name: string): Promise<string | null | und
       return op.scratchpad()
     case 'git_root':
       return op.gitRoot()
+    case 'transcripts_dir':
+      return op.transcriptsDir()
+    case 'memory_dir':
+      return op.memoryDir()
     case 'session_id':
       return op.session
     case 'agent_id':
@@ -86,8 +92,24 @@ async function builtin(op: Operation, name: string): Promise<string | null | und
     case 'date':
       return localDate(op.now)
     default:
-      return undefined
+      return isSkillName(name) ? ((await op.skills()).find(s => s.name === name)?.folder ?? null) : undefined
   }
+}
+
+// [SP_NVAL_02_02] Whether a name with no space leads to RUNTIME: a name of BUILTINS, or a SKILL_PREFIX name a skill
+// folder gives (only such a name starts the search of the skill folders). Any other SKILL_PREFIX name goes through
+// the spaces like any name.
+export async function runtimeOwns(op: Operation, name: string): Promise<boolean> {
+  if (BUILTIN_SET.has(name)) return true
+  return isSkillName(name) && (await op.skills()).some(s => s.name === name)
+}
+
+// [SP_NVAL_01_06] [SP_NVAL_01_08] The reason a built-in the session does not have is refused with (BUILTIN_ABSENT):
+// memory_dir without a transcript takes transcripts_dir's; a SKILL_PREFIX name, SKILL_ABSENT; undefined: none.
+export async function absentReason(op: Operation, name: string): Promise<string | undefined> {
+  if (name === 'memory_dir' && (await op.transcriptsDir()) === null) return BUILTIN_ABSENT.transcripts_dir
+  if (isSkillName(name)) return SKILL_ABSENT
+  return Object.hasOwn(BUILTIN_ABSENT, name) ? BUILTIN_ABSENT[name] : undefined
 }
 
 export const sourceKey = (def: PersonDef): string => ('env' in def ? `env:${def.env}` : 'command' in def ? `command:${JSON.stringify(def.command)}` : '')
@@ -141,10 +163,10 @@ const found = (space: Space, name: string, content: string, f: Omit<Found, 'kind
 
 export async function resolve(d: ResolveDeps, name: string, space: Space | null): Promise<Resolution> {
   const { op } = d
-  if (space === 'RUNTIME' || (space === null && BUILTIN_SET.has(name))) {
+  if (space === 'RUNTIME' || (space === null && (await runtimeOwns(op, name)))) {
     const v = await builtin(op, name)
-    if (v === null && Object.hasOwn(BUILTIN_ABSENT, name)) return { kind: 'missing', reason: BUILTIN_ABSENT[name] }
-    if (v === undefined || v === null) return { kind: 'missing' }
+    const reason = v === null ? await absentReason(op, name) : undefined
+    if (v === undefined || v === null) return reason === undefined ? { kind: 'missing' } : { kind: 'missing', reason }
     return found('RUNTIME', name, v, { capture: false, hidden: false, readonly: true, owner: 'person', note: '', origin: 'person' })
   }
   for (const s of space === null ? ORDER : [space]) {
@@ -167,7 +189,8 @@ export async function resolve(d: ResolveDeps, name: string, space: Space | null)
     if (e.hidden) noteUsed(d.mem, s, name) // a pending change of `used`; FlushUsed writes it ([SP_NVAL_02_10])
     return found(s, name, got.content, { capture: e.origin === 'capture', hidden: e.hidden, readonly: e.readonly, owner: e.owner, note: e.note, origin: e.origin })
   }
-  return { kind: 'missing' }
+  // a SKILL_PREFIX name no skill folder gives and no space holds ([SP_NVAL_02_02])
+  return space === null && isSkillName(name) ? { kind: 'missing', reason: SKILL_ABSENT } : { kind: 'missing' }
 }
 
 // ---- [SP_NVAL_02_08] Lookup: Resolve's shadowing without resolving
@@ -229,9 +252,11 @@ export async function listValues(op: Operation, show: (content: string) => strin
   const rows: ListRow[] = []
   const unreadable: ListResult['unreadable'] = []
   const seen = new Map<string, Space>()
-  // a name of BUILTINS in a file is RUNTIME's: a value written before its name became built-in ([SP_NVAL_01_06])
+  const skills = new Set((await op.skills()).map(s => s.name))
+  // a name of BUILTINS in a file is RUNTIME's: a value written before its name became built-in ([SP_NVAL_01_06]);
+  // so is a name a skill folder gives ([SP_NVAL_02_15])
   const push = (row: Omit<ListRow, 'shadowedBy'>): void => {
-    rows.push({ ...row, shadowedBy: BUILTIN_SET.has(row.name) ? 'RUNTIME' : (seen.get(row.name) ?? null) })
+    rows.push({ ...row, shadowedBy: BUILTIN_SET.has(row.name) || skills.has(row.name) ? 'RUNTIME' : (seen.get(row.name) ?? null) })
   }
   const session = (await op.sessionSnap()).doc.values
   const names = Object.keys(session).sort()
@@ -264,7 +289,7 @@ export async function listValues(op: Operation, show: (content: string) => strin
     }
     for (const e of entries) if (!seen.has(e.name)) seen.set(e.name, s)
   }
-  for (const n of [...BUILTINS].sort()) {
+  for (const n of [...BUILTINS, ...skills].sort()) {
     const v = await builtin(op, n)
     if (v === undefined || v === null) continue // a built-in the host did not give is not listed
     rows.push({ space: 'RUNTIME', name: n, hidden: false, readonly: true, size: codePoints(v), source: null, owner: 'person', origin: 'person', note: '', preview: firstLine(show(v)), shadowedBy: null })
@@ -285,8 +310,8 @@ export interface Constant {
 
 const trimSlash = (s: string): string => s.replace(/\/+$/, '')
 
-// The built-in constants the host gives (a git root equal to the project root is left out), then the read-only
-// values of `spaces` in the order SESSION, PROJECT, GLOBAL and by name. Runs no source and writes nothing; a
+// The built-in constants the host gives (a git root equal to the project root is left out), then the skill folders by
+// name ([SP_NVAL_DEC_15] D), then the read-only values of `spaces` in the order SESSION, PROJECT, GLOBAL and by name. Runs no source and writes nothing; a
 // session constant whose content file is missing has no row. A read that throws is the caller's failure branch.
 export async function listConstants(
   op: Operation,
@@ -300,8 +325,11 @@ export async function listConstants(
     if (n === 'git_root' && trimSlash(v) === trimSlash(op.root)) continue
     out.push({ ref: refText('RUNTIME', n), builtin: true, content: show(v), source: null, note: '', shadowedBy: null })
   }
+  const skills = await op.skills()
+  for (const s of skills) out.push({ ref: refText('RUNTIME', s.name), builtin: true, content: show(s.folder), source: null, note: '', shadowedBy: null })
+  const skillNames = new Set(skills.map(s => s.name))
   const seen = new Map<string, Space>() // the names of the spaces before, for the shadowing
-  const shadowOf = (name: string): Space | null => (BUILTIN_SET.has(name) ? 'RUNTIME' : (seen.get(name) ?? null))
+  const shadowOf = (name: string): Space | null => (BUILTIN_SET.has(name) || skillNames.has(name) ? 'RUNTIME' : (seen.get(name) ?? null))
   const session = (await op.sessionSnap()).doc.values
   const sessionNames = Object.keys(session).sort()
   if (spaces.includes('SESSION')) {
