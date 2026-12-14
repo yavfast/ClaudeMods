@@ -29,11 +29,12 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 ## Deferred (todos)
 
-_[Реєстр todos](todos/_index.md): 8 candidate · 0 queued · 0 contested_
+_[Реєстр todos](todos/_index.md): 9 candidate · 0 queued · 0 contested_
 _7 candidate · 1 queued · 0 contested — у [backlog PL_CTX](../docs/context_editor.plan.md#PL_CTX_BACKLOG)_
 _19 пунктів у [backlog PL_VIS](../docs/visual.plan.md#PL_VIS_BACKLOG) (3 узяті у фазу 8 — «Вигляд, обраний під час виклику `show`», «Рішення картки в `register.tsx`», «Дрібниці Verify фази 7 наживо»; 16 відкриті); нові 2026-11-27 після фази 8 — «Рецензія фази 8: відкладені знахідки», «Керування форм і галереї в терміналі», «Відгук першого натискання форми» (повернення — фаза 10); 2026-11-29 — «Зображення для агента», «Сторінка: форми, вузли й Ask», «Рецензія фази 9: відкладені знахідки»; оновлено `todo` розробника — темна схема малюнків з автоматичним вибором за темою IDE (повернення — планування фази 10); нові 2026-11-29 після фази 11 — «Залишок читабельності потоку», «Довгий підпис ребра» (повернення — фаза 12)_
 _Backlog [PL_SESS](../docs/session_view.plan.md#PL_SESS_BACKLOG): 1 queued — `TD_20261202_085800_page-icons-motion` (іконки й анімації сторінки «Сесія»), додано 2026-12-02 08:59; 4 candidate — `TD_20261203_165141_stage-times` (час етапів з подій, не з виклику ведучого), `TD_20261203_165141_token-counters` (завищені лічильники токенів), додано 2026-12-03 16:51; `TD_20261209_081548_map-select-any` (вибір будь-якого елемента карти), `TD_20261209_081548_map-expand-groups` (розгортання згорнутих груп карти), додано 2026-12-09 08:15; 1 deferred — `TD_20261209_090330_p18-review` (відкладені знахідки рецензії фази 18), додано 2026-12-09 09:03_
 _2 outcome checks open — next trigger: 2026-12-18 — see [evidence/ledger.yaml](evidence/ledger.yaml)_
+- ⚠ засів `journal-scan` відкладено до тригера [TD_20261214_133851_journal-scan-seed](todos/_index.md) (рішення розробника 2026-12-14) — збір досвіду його не засіває й не питає знову
 - ⚠ backlog [PL_SESS](../docs/session_view.plan.md#PL_SESS_BACKLOG) прив'язаний до **завершеного** плану PL_SESS (`completed`) — бере наступне планування PL_SESS або `/dev-flow do` за записом
 - ⚠ backlog CF-28…CF-53 ([план PL_AUD_CTX](audit/context-editor_20261011_182951.plan.md#PL_AUD_CTX_BACKLOG), кожен пункт з тригером) прив'язаний до **закритої** task_PL_AUD_CTX — бере `/dev-flow resume task_C_CTX`
 
