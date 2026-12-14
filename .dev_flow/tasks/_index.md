@@ -30,6 +30,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261214_130018_freehand-evidence](task_20261214_130018_freehand-evidence.md) — `dcc243e8` — `done` 2026-12-14 — Виміри FreeHand у навичку знань context-editing (M1): вимір агента-редактора, довжина задачі, рівень моделі, межі доказів
 - [task_20261214_120442_adopt-free-hand](task_20261214_120442_adopt-free-hand.md) — `dcc243e8` — `done` 2026-12-14 — Аналіз запозичень з microsoft/FreeHand (харнес, де модель сама керує своїм контекстом): FreeHand @ `a5e3ebe` + стаття arXiv 2612.02442: high 0; medium 5 — M1 виміри в навичку `context-editing` (take), M2–M5 defer; похідні D1–D2; рецензія: раунд 1 FAIL (4 should) → раунд 2 confirm PASS
 - [task_20261214_100246_audit-phase-start-v4](task_20261214_100246_audit-phase-start-v4.md) — `c5a0168e` — `done` 2026-12-14 — Аудит інструмента phase-start: засів v4 (27/27), рецензію інструмента зупинено, інструмент видалено рішенням розробника (навичка прибрала картку); файли-чеклисти `do` і `review`; рецензія: 2 раунди
 - [task_20261213_133158_verify-aliases](task_20261213_133158_verify-aliases.md) — `a66b7f48, c5a0168e` — `done` 2026-12-14 — Перевірка аліасів у Bash і скриптах: спайк named_values_aliases, фаза 11 PL_NVAL (вбудовані константи `scratchpad` і `git_root`, константи з вмістом, ConstantHint, протокол аліасів); рецензія: 3 раунди

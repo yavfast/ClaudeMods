@@ -1,14 +1,14 @@
 domain: context-editing
 description: 'Що виміряно для дизайну модів контексту агента (context-editor, іменовані значення): редагування агентом власної історії, службова інформація, наглядач і помічник, іменовані значення й секрети — ефекти, правила, ризики'
-updated: 2026-12-12
+updated: 2026-12-14
 
 skills:
   - file: history-editing-evidence.md
     skill: HistoryEditingEvidence
-    topics: [context-editing, self-editing, history, summarize, collapse, rewrite, lessons, interference, self-conditioning, consolidation, provenance, trust-framing, prompt-injection, thinking-signatures, auto-mode, handoff]
+    topics: [context-editing, self-editing, history, summarize, collapse, rewrite, lessons, interference, self-conditioning, consolidation, provenance, trust-framing, prompt-injection, thinking-signatures, auto-mode, handoff, freehand, model-tier, task-length, practice-runs]
     source: research
-    updated: 2026-12-01
-    written_against: 'література до 2026-09 (заморожені моделі); документація Claude API 2026-10; Claude Code 2.1.296'
+    updated: 2026-12-14
+    written_against: 'література до 2026-09 (заморожені моделі); FreeHand, arXiv 2612.02442 (2026-12); документація Claude API 2026-10; Claude Code 2.1.296'
     state: current
     promotion: candidate
   - file: service-info-evidence.md

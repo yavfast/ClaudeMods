@@ -1,4 +1,4 @@
-updated: 2026-12-12
+updated: 2026-12-14
 
 domains:
   - path: build/
@@ -11,7 +11,7 @@ domains:
     applies_to: { paths: ["mods/**"], phases: [implement, fix, test, review, verify] }
   - path: context-editing/
     description: 'Що виміряно для дизайну модів контексту агента (context-editor, іменовані значення): редагування агентом власної історії, службова інформація, наглядач і помічник, іменовані значення й секрети — ефекти, правила, ризики'
-    topics: [context-editing, self-editing, history, lessons, interference, provenance, trust-framing, prompt-injection, thinking-signatures, auto-mode, service-info, annotations, metrics, markers, folds, recall, trailers, supervisor, monitor, advice, helper, delegation, digests, archive-questions, named-values, placeholders, secrets, masking]
+    topics: [context-editing, self-editing, history, lessons, interference, model-tier, task-length, provenance, trust-framing, prompt-injection, thinking-signatures, auto-mode, service-info, annotations, metrics, markers, folds, recall, trailers, supervisor, monitor, advice, helper, delegation, digests, archive-questions, named-values, placeholders, secrets, masking]
     applies_to: { paths: ["mods/context-editor/**", "docs/context_editor*", "docs/context_folds*", "docs/context_service_info*", "docs/context_supervisor*", "docs/context_helper*", "docs/named_values*"], phases: [research, concept, spec, plan, implement, review] }
   - path: session-view/
     description: Представлення сесії для людини — хто веде прогрес, звідки метрики, відповідь на питання агента з іншої поверхні
