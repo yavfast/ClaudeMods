@@ -8,7 +8,7 @@
 ### Phase 7 — Живий прогін на моді й перевірка цінності [DONE]  {#PL_NVAL_P7}
 
 **Depends on:** Phase 6
-**Implements:** [§05_03](./named_values.verify.sp.md#SP_NVAL_05_03) — усі рядки на справжньому моді; перевірка цінності з [1.2 концепту](./named_values.concept.md#C_NVAL_01_02)
+**Implements:** [§05_03](./named_values.verify.sp.md#SP_NVAL_05_03) — усі рядки на справжньому моді; перевірка цінності з [1.2 концепту](./named_values.core.concept.md#C_NVAL_01_02)
 **Verify:** [SP_NVAL_05_03](./named_values.verify.sp.md#SP_NVAL_05_03) — усі рядки в терміналі й stream-json, з тим самим винятком доставки тімейта, що у фазі 1; рядок «Повідомлення субагента головній розмові» — і на початку ходу головної розмови, і посеред ходу; [SP_NVAL_05_04](./named_values.verify.sp.md#SP_NVAL_05_04) — «Режим плану, інструмент людини». Плюс: виміри записано в протокол `.dev_flow/cache/live-test/named-values-live/` з рядком у `_index.yaml` кешу.
 
 What to measure:

@@ -101,6 +101,9 @@ freshness:
 <a id="p177"></a>
 177. **Плагін рівня prepend, що відповідає на свої інструменти без `next()`, закриває ці виклики для плагінів рівня user** (CLI 2.1.346, живий прогін PL_NVAL фази 7: мод `named-values` рівня user через `--plugin-dir`, sonnet, 2026-12-13; `.dev_flow/cache/live-test/named-values-live/`). context-editor (керований, prepend) відповідає на `context_*` у своєму `tool.call`, тож мод рівня user не бачить ні входу (посилання в ньому лишаються буквальними), ні результату. Узагальнює [170](#p170) на рівні плагінів. **Як застосувати:** межа маскування й підстановки для інструментів плагінів, що стоять вище в ланцюгу.
 
+<a id="p183"></a>
+183. **`context` відповіді `tool.call` — вкладення `hook_additional_context` подачі `PostToolUse`, і модель його читає; `$VAR` за правила дозволу `Bash` — `allow`** (claude CLI 2.1.346, stream-json, sonnet, спайк `docs/named_values_aliases.spike.md`, 2026-12-13). Рядок, який хук `tool.call` повертає в `context` після `next()`, транскрипт пише вкладенням `hook_additional_context` з `hookName: tool.call` і `hookEvent: PostToolUse`; ретроспективи моделі посилаються на нього як на «хук». `context` першого промпту (`prompt.submit` без `turnId`) — вкладення того самого виду; блоки кількох плагінів ідуть у порядку ланцюга (context-editor, зонд, named-values). `$.env.set('NV_…', value)` на `session.start` відповів `{}`, і змінна дійшла до Bash. З правилом дозволу `Bash` у режимі `default` вердикт ядра в `tool.check` на команду з `$NV_…` — `{"decision":"allow","rule":"Bash"}` 9 разів з 9; `ask` пункту 156 стосується виклику без такого правила.
+
 ## Structural events
 
 - 2026-10-17 — створено поділом `plugin-hooks.md` (7760 слів > `full_read_limit` 4000): пункти перенесено дослівно, номери збережено (audit 2026-10-17, `claude-session-c265a77e`).

@@ -6,7 +6,7 @@
 > **Updated:** 2026-12-13
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
-> Файли просторів людини (підмножина TOML, §01_03) і сесії (§01_04), вбудовані значення `RUNTIME` (§01_06), розв'язання імені Resolve (§02_02), читання, запис і замок файлів просторів (§02_09), резервування, захоплення й прибирання сесій (§02_10) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте сховище, формат файлів, замки чи розв'язання (модулі `hooks/toml.ts`, `hooks/space.ts`, `hooks/lock.ts`, `hooks/resolve.ts`, `hooks/sweep.ts`).
+> Файли просторів людини (підмножина TOML, §01_03) і сесії (§01_04), вбудовані значення `RUNTIME` (§01_06), розв'язання імені Resolve (§02_02), читання, запис і замок файлів просторів (§02_09), резервування, захоплення й прибирання сесій (§02_10), константи з вмістом ListConstants (§02_14) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте сховище, формат файлів, замки чи розв'язання (модулі `hooks/toml.ts`, `hooks/space.ts`, `hooks/lock.ts`, `hooks/resolve.ts`, `hooks/sweep.ts`).
 
 ## Contents
 
@@ -18,6 +18,7 @@
 - [02_02. Resolve](#SP_NVAL_02_02)
 - [02_09. Файли просторів: ReadSpace, WriteEntry, TakeLock](#SP_NVAL_02_09)
 - [02_10. Простір сесії й прибирання](#SP_NVAL_02_10)
+- [02_14. ListConstants](#SP_NVAL_02_14)
 
 ## 01. Data Structures — файли просторів і вбудовані значення
 
@@ -110,9 +111,13 @@ updated = '2026-12-12T13:40:00+02:00'
 | Ім'я | Вміст |
 |------|-------|
 | `project_root` | корінь проєкту сесії |
+| `scratchpad` | тека scratchpad сесії, як її дає хост (`$.session.info().scratchpadDir`); у сесії без такої теки значення немає |
+| `git_root` | корінь робочої копії git, у якій лежить корінь проєкту (`$.vcs.detect({ path: root })` з `vcs` = `git`; `$.session.repo()` йде за `cd` оболонки, plugin-hooks 186); поза репозиторієм git значення немає |
 | `session_id` | ідентифікатор сесії |
 | `agent_id` | агент виклику: `main` чи ідентифікатор субагента |
 | `date` | дата машини, `YYYY-MM-DD` |
+
+Значення `scratchpad` і `git_root` мод читає з хоста раз на операцію, коли вони знадобилися (`scratchpad`, `gitRoot` ResolveContext, [data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)). Значення, якого хост не дав (сесія без теки scratchpad, проєкт поза репозиторієм), не існує: посилання без запасного вмісту відмовляється з `NV_UNKNOWN_NAME` і причиною BUILTIN_ABSENT ([data §01_08](./named_values.data.sp.md#SP_NVAL_01_08): «this session has no scratchpad folder», «this session is not in a git repository»), `values op=read` — з `NV_NOT_FOUND` і тією самою причиною, перелік його не показує, а ім'я лишається зарезервованим. `project_root`, `scratchpad` і `git_root` — вбудовані константи (BUILTIN_CONSTANTS): перелік на початку сесії, рядок субагента й нагадування показують їх із вмістом ([§02_14](#SP_NVAL_02_14), [C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20)). Значення людини чи сесії з іменем, яке стало вбудованим пізніше, лишається у файлі: розбір файлу людини й `space.json` відкидає лише назву простору ([§03_01](./named_values.sp.md#SP_NVAL_03_01)), таке значення розв'язує лише посилання з явним простором, а `list` показує його з `(shadowed by RUNTIME)`; нове значення з таким іменем запис і захоплення відмовляють (`NV_RESERVED`).
 
 ## 02. Contracts — розв'язання, файли просторів і простір сесії
 
@@ -136,7 +141,7 @@ updated = '2026-12-12T13:40:00+02:00'
 **Errors:**
 | Code | Condition | Guidance |
 |------|-----------|----------|
-| NV_UNKNOWN_NAME | імені немає в жодному розглянутому просторі | перелік `values op=list`; запасний вміст `«…»` |
+| NV_UNKNOWN_NAME | імені немає в жодному розглянутому просторі; вбудованої константи, якої хост не дав, — з причиною BUILTIN_ABSENT | перелік `values op=list`; запасний вміст `«…»` |
 | NV_SPACE_UNREADABLE | файл простору не розбирається; у просторі сесії — запис без файлу вмісту `values/<name>` ([§01_04](#SP_NVAL_01_04)) | назва файлу й рядок — людині виправити файл |
 | NV_SOURCE_FAILED | змінної немає, команда впала, вийшла за SOURCE_TIMEOUT_MS, дала порожній вивід чи вивід понад VALUE_MAX символів | назва значення й причина, без виводу команди |
 | NV_HIDDEN_SHORT | приховане значення людини коротше HIDDEN_MIN | людині подовжити чи зняти `hidden` |
@@ -147,7 +152,7 @@ IF space == null:
     order = name in BUILTINS ? [RUNTIME] : [SESSION, PROJECT, GLOBAL]
 ELSE order = [space]
 FOR s IN order:
-    entry = lookup(ctx.snapshot(s), name)        # нечитаний файл → NV_SPACE_UNREADABLE
+    entry = s == RUNTIME ? Builtin(name, ctx) : lookup(ctx.snapshot(s), name)   # вбудованого, якого хост не дав, немає; нечитаний файл → NV_SPACE_UNREADABLE
     IF entry:
         IF entry.env OR entry.command:
             content = ctx.sources[s, name].source == source(entry) ? ctx.sources[s, name].content : readSource(entry)   # один запис на значення; нове джерело замінює запис
@@ -199,6 +204,41 @@ write new to a temporary file beside path (mode 600), rename over path
 - **FlushUsed()** — хук виклику кличе його раз на виклик після Expand, коли є відкладені зміни `used`, а виклик не має позначки захоплення (тоді їх пише Reserve): одне тіло під замком `space.json`, тож кілька нових прихованих посилань одного виклику чекають замка один раз. Замок не взято за LOCK_WAIT_MS — зміни лишаються відкладеними, виклик іде далі. Кожен запис `space.json` під замком застосовує до `used` файлу, прочитаного під цим замком, відкладені додавання й вилучення пам'яті процесу, тож другий процес на тій самій сесії своїх посилань не губить.
 - **SweepSessions** — на `session.start`, не частіше раз на добу (`.sweep`): видаляє теки `sessions/<id>/`, де жоден файл не змінювався SESSION_KEEP_DAYS днів, крім теки поточної сесії ([SP_NVAL_DEC_08](./named_values.sp.md#SP_NVAL_DEC_08)). Збій — запис у журнал налагодження, сесія триває.
 
+### 02_14. ListConstants  {#SP_NVAL_02_14}
+
+**Purpose:** константи, які мод показує з вмістом: перелік на початку сесії (StartList, [hooks §02_12](./named_values.hooks.sp.md#SP_NVAL_02_12)), рядок субагента (OnAgentSpawn, [hooks §02_07](./named_values.hooks.sp.md#SP_NVAL_02_07)) і нагадування (ConstantHint, [hooks §02_13](./named_values.hooks.sp.md#SP_NVAL_02_13)); [3.10 концепту](./named_values.mechanisms.concept.md#C_NVAL_03_10), [C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20).
+
+**Input:**
+| Parameter | Type | Required | Constraints |
+|-----------|------|----------|-------------|
+| op | ResolveContext | yes | операція виклику чи переліку ([data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)) |
+| spaces | set of `SESSION` \| `PROJECT` \| `GLOBAL` | yes | простори, чиї значення з `readonly` стають константами |
+| show | string → string | no | для видимого вмісту; StartList і OnAgentSpawn дають MaskText(·, `pairs`); без нього — вміст як є |
+
+**Output:** список Constant ([data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)): спершу вбудовані константи BUILTIN_CONSTANTS, які є, тоді значення з `readonly` просторів `spaces` у порядку `SESSION`, `PROJECT`, `GLOBAL`, за абеткою.
+
+**Processing logic:**
+```
+out = []
+FOR n IN BUILTIN_CONSTANTS:
+    v = Builtin(n, op)                                   # scratchpad і git_root може не бути (§01_06)
+    IF v == null: CONTINUE
+    IF n == git_root AND trimSlash(v) == trimSlash(op.root): CONTINUE   # корінь git, що збігається з коренем проєкту, не показується
+    out.add({ ref: RefText(RUNTIME, n), builtin: true, content: show(v), source: null, note: '', shadowedBy: null })
+FOR s IN [SESSION, PROJECT, GLOBAL] WHERE s IN spaces:
+    snap = op.snapshot(s)
+    IF snap.unreadable: CONTINUE                         # рядок нечитаного простору дає list
+    FOR name IN sorted(snap.entries) WHERE snap.entries[name].readonly:
+        e = snap.entries[name]
+        out.add({ ref: RefText(s, name), builtin: false,
+                  content: (e.hidden OR e.env OR e.command) ? null : show(e.content),   # константа сесії — вміст із values/<name>, як для read
+                  source: e.hidden ? null : e.env ? env : e.command ? command : null,   # прихована — `(hidden)` і з джерелом
+                  note: e.note, shadowedBy: ShadowedBy(s, name, op) })   # RUNTIME для імені з BUILTINS, інакше перший простір перед s, що має ім'я
+RETURN out
+```
+
+Джерел ListConstants не запускає й файлів не пише; знімки — ті самі, що бере операція ([§02_02](#SP_NVAL_02_02)). Збій читання кидає, і викликач іде своєю гілкою збою: StartList — без переліку, OnAgentSpawn — промпт без рядка, ConstantHint — без нагадування.
+
 ## Changelog
 
 | Date | Change |
@@ -212,3 +252,7 @@ write new to a temporary file beside path (mode 600), rename over path
 | 2026-12-12 | Рецензія фази 3, раунд 15: `used` понад межу — запис лишає найновіші, читання файлу не відкладає (§01_04, P7); видалення запису, яким файл закінчувався, лишає рядок перед ним із переносом (§02_09, P1, рішення агента: I4 переважує); теку файлу мод створює до замка (§02_09, S1); збій запису Release чи StoreCapture покидає резервування в пам'яті процесу, як і зайнятий замок (§02_10, P9) |
 | 2026-12-12 | Беклог TD_20261212_214624_named-values-round15 на старті фази 4 PL_NVAL: StoreCapture без замка (`CAPTURE_SKIPPED(locked)`) і зі збоєм запису (`RESULT_WITHHELD`) розділено, позначка покинутого резервування знімається, коли файл сесії його вже не тримає (§02_10; N1 раунду 16, P5); `updated` — рядок часу (§01_03, P6) |
 | 2026-12-13 | Живий прогін фази 7: §01_04 — `used` потрібен для маскування значень людини з джерелом; приховане `value = …` маскується й без нього (SP_NVAL_DEC_03 → D) |
+| 2026-12-13 | Вбудовані константи ([C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20)): §01_06 — `scratchpad` і `git_root` з хоста, значення, якого хост не дав, ім'я, що стало вбудованим; §02_02 — Builtin у Resolve; новий §02_14 ListConstants |
+| 2026-12-13 | §01_06 — розбір файлів відкидає лише назву простору; §02_14 — прихована константа без `source`, і з джерелом теж |
+| 2026-12-13 | §01_06: відмова для вбудованої константи, якої хост не дав, називає причину (BUILTIN_ABSENT); живий прогін фази 11 показав, що в сесії `claude -p` модель пише `※scratchpad` за описом інструмента й діставала загальну відмову |
+| 2026-12-13 | рецензія фази 11, раунд 1: §02_02 — NV_UNKNOWN_NAME з причиною BUILTIN_ABSENT (S5); §01_06 — `git_root` від робочої копії кореня проєкту, `$.vcs.detect` (S10) |

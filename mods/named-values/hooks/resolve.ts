@@ -2,10 +2,13 @@
 // shadowing SESSION → PROJECT → GLOBAL and RUNTIME for the built-in names; the sources `env` and `command`
 // read by a child process, one entry per value in the process memory (`sources`); Lookup for `share`
 // (shadowing without resolving: a source is never run); ListValues, the available values by space with
-// shadowing (the data of `values op=list` and of SPAWN_LINE). Pure behind SourceIO and the spaces' view.
+// shadowing (the data of `values op=list` and of SPAWN_LINE); ListConstants, the constants shown with their
+// content ([SP_NVAL_02_14]). Pure behind SourceIO and the spaces' view.
 
 import { refText } from './refs'
 import {
+  BUILTIN_CONSTANTS,
+  BUILTIN_ABSENT,
   BUILTIN_SET,
   BUILTINS,
   CONTENT_MISSING,
@@ -53,7 +56,7 @@ export interface Found {
   origin: Origin
 }
 
-export type Resolution = Found | { kind: 'missing' } | { kind: 'error'; code: NvCode; ref: string | null; reason: string | null }
+export type Resolution = Found | { kind: 'missing'; reason?: string } | { kind: 'error'; code: NvCode; ref: string | null; reason: string | null }
 
 export interface ResolveDeps {
   op: Operation
@@ -66,10 +69,16 @@ export interface ResolveDeps {
 const PERSON_SPACES = ['PROJECT', 'GLOBAL'] as const
 const ORDER = ['SESSION', ...PERSON_SPACES] as const
 
-function builtin(op: Operation, name: string): string | undefined {
+// [SP_NVAL_01_06] A built-in's content; null: the host did not give it (no scratchpad, no repository); undefined:
+// not a built-in name.
+async function builtin(op: Operation, name: string): Promise<string | null | undefined> {
   switch (name) {
     case 'project_root':
       return op.root
+    case 'scratchpad':
+      return op.scratchpad()
+    case 'git_root':
+      return op.gitRoot()
     case 'session_id':
       return op.session
     case 'agent_id':
@@ -133,8 +142,9 @@ const found = (space: Space, name: string, content: string, f: Omit<Found, 'kind
 export async function resolve(d: ResolveDeps, name: string, space: Space | null): Promise<Resolution> {
   const { op } = d
   if (space === 'RUNTIME' || (space === null && BUILTIN_SET.has(name))) {
-    const v = builtin(op, name)
-    if (v === undefined) return { kind: 'missing' }
+    const v = await builtin(op, name)
+    if (v === null && Object.hasOwn(BUILTIN_ABSENT, name)) return { kind: 'missing', reason: BUILTIN_ABSENT[name] }
+    if (v === undefined || v === null) return { kind: 'missing' }
     return found('RUNTIME', name, v, { capture: false, hidden: false, readonly: true, owner: 'person', note: '', origin: 'person' })
   }
   for (const s of space === null ? ORDER : [space]) {
@@ -219,8 +229,9 @@ export async function listValues(op: Operation, show: (content: string) => strin
   const rows: ListRow[] = []
   const unreadable: ListResult['unreadable'] = []
   const seen = new Map<string, Space>()
+  // a name of BUILTINS in a file is RUNTIME's: a value written before its name became built-in ([SP_NVAL_01_06])
   const push = (row: Omit<ListRow, 'shadowedBy'>): void => {
-    rows.push({ ...row, shadowedBy: seen.get(row.name) ?? null })
+    rows.push({ ...row, shadowedBy: BUILTIN_SET.has(row.name) ? 'RUNTIME' : (seen.get(row.name) ?? null) })
   }
   const session = (await op.sessionSnap()).doc.values
   const names = Object.keys(session).sort()
@@ -254,8 +265,73 @@ export async function listValues(op: Operation, show: (content: string) => strin
     for (const e of entries) if (!seen.has(e.name)) seen.set(e.name, s)
   }
   for (const n of [...BUILTINS].sort()) {
-    const v = builtin(op, n)!
-    push({ space: 'RUNTIME', name: n, hidden: false, readonly: true, size: codePoints(v), source: null, owner: 'person', origin: 'person', note: '', preview: firstLine(show(v)) })
+    const v = await builtin(op, n)
+    if (v === undefined || v === null) continue // a built-in the host did not give is not listed
+    rows.push({ space: 'RUNTIME', name: n, hidden: false, readonly: true, size: codePoints(v), source: null, owner: 'person', origin: 'person', note: '', preview: firstLine(show(v)), shadowedBy: null })
   }
   return { rows, unreadable }
+}
+
+// ---- [SP_NVAL_02_14] ListConstants
+
+export interface Constant {
+  ref: string // RefText
+  builtin: boolean
+  content: string | null // a visible constant's content through `show`; null: hidden or with a source
+  source: 'env' | 'command' | null
+  note: string
+  shadowedBy: Space | null
+}
+
+const trimSlash = (s: string): string => s.replace(/\/+$/, '')
+
+// The built-in constants the host gives (a git root equal to the project root is left out), then the read-only
+// values of `spaces` in the order SESSION, PROJECT, GLOBAL and by name. Runs no source and writes nothing; a
+// session constant whose content file is missing has no row. A read that throws is the caller's failure branch.
+export async function listConstants(
+  op: Operation,
+  spaces: readonly ('SESSION' | 'PROJECT' | 'GLOBAL')[],
+  show: (content: string) => string = c => c,
+): Promise<Constant[]> {
+  const out: Constant[] = []
+  for (const n of BUILTIN_CONSTANTS) {
+    const v = await builtin(op, n)
+    if (v === undefined || v === null) continue
+    if (n === 'git_root' && trimSlash(v) === trimSlash(op.root)) continue
+    out.push({ ref: refText('RUNTIME', n), builtin: true, content: show(v), source: null, note: '', shadowedBy: null })
+  }
+  const seen = new Map<string, Space>() // the names of the spaces before, for the shadowing
+  const shadowOf = (name: string): Space | null => (BUILTIN_SET.has(name) ? 'RUNTIME' : (seen.get(name) ?? null))
+  const session = (await op.sessionSnap()).doc.values
+  const sessionNames = Object.keys(session).sort()
+  if (spaces.includes('SESSION')) {
+    for (const n of sessionNames) {
+      const m = session[n]!
+      if (!m.readonly) continue
+      let content: string | null = null
+      if (!m.hidden) {
+        const c = await op.content(n)
+        if (c === undefined) continue
+        content = show(c)
+      }
+      out.push({ ref: refText('SESSION', n), builtin: false, content, source: null, note: m.note, shadowedBy: shadowOf(n) })
+    }
+  }
+  for (const n of sessionNames) seen.set(n, 'SESSION')
+  for (const s of PERSON_SPACES) {
+    const snap = await op.person(s)
+    if (snap.kind === 'unreadable') continue // the row of an unreadable space comes from `list`
+    const entries = [...snap.entries.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    if (spaces.includes(s)) {
+      for (const e of entries) {
+        if (!e.readonly) continue
+        // a hidden constant shows `(hidden)` whatever its definition: one rule for CONSTANT_ROW
+        const source = e.hidden ? null : 'env' in e.def ? 'env' : 'command' in e.def ? 'command' : null
+        const content = !e.hidden && 'content' in e.def ? show(e.def.content) : null
+        out.push({ ref: refText(s, e.name), builtin: false, content, source, note: e.note, shadowedBy: shadowOf(e.name) })
+      }
+    }
+    for (const e of entries) if (!seen.has(e.name)) seen.set(e.name, s)
+  }
+  return out
 }

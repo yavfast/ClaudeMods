@@ -15,9 +15,17 @@ export const SPACES = ['SESSION', 'PROJECT', 'GLOBAL', 'RUNTIME'] as const
 export type Space = (typeof SPACES)[number]
 export const SPACE_SET: ReadonlySet<string> = new Set(SPACES)
 
-export const BUILTINS = ['project_root', 'session_id', 'agent_id', 'date'] as const
+export const BUILTINS = ['project_root', 'scratchpad', 'git_root', 'session_id', 'agent_id', 'date'] as const
 export type Builtin = (typeof BUILTINS)[number]
 export const BUILTIN_SET: ReadonlySet<string> = new Set(BUILTINS)
+// [SP_NVAL_01_09] [C_NVAL_DEC_20] the built-in constants: the start list, the subagent line and the hint show
+// them with their content
+export const BUILTIN_CONSTANTS = ['project_root', 'scratchpad', 'git_root'] as const
+// [SP_NVAL_01_06] The reason of a refusal for a built-in the session does not have (no fallback given).
+export const BUILTIN_ABSENT: Readonly<Record<string, string>> = {
+  scratchpad: 'this session has no scratchpad folder',
+  git_root: 'this session is not in a git repository',
+}
 
 export const MOD_SH = 'sh' // after a reference: one shell-quoted argument
 export const MOD_SHOW = 'show' // after a capture mark: the value stays readable
@@ -46,6 +54,12 @@ export const SEARCH_MAX = 50
 export const PREVIEW_MAX = 60
 export const SPAWN_NAMES_MAX = 30
 export const START_LIST_MAX = 4000 // [SP_NVAL_02_12] START_LIST and its rows; START_TAIL goes past it
+export const SPAWN_LINE_MAX = 4000 // [SP_NVAL_02_07] [SP_NVAL_DEC_14] characters of the subagent line
+export const CONSTANT_SHOW_MAX = 300 // [SP_NVAL_DEC_14] characters of a constant's content in CONSTANT_ROW
+export const HINT_MIN = 12 // [SP_NVAL_02_13] the shortest content of a constant the hint looks for
+export const HINT_NAMES_MAX = 3 // constants in one hint
+export const HINT_REPEAT_MAX = 3 // hints about one constant to one agent of a session while the mod stays loaded
+export const HINT_COMMAND_MAX = 20_000 // characters of a command the hint still looks at
 export const SOURCE_TIMEOUT_MS = 10_000
 export const FAILED_RETRY_MS = 60_000 // [SP_NVAL_01_10] a build retries a failed source after this (S2, round 19)
 export const LOCK_WAIT_MS = 3000
@@ -119,7 +133,7 @@ export const EVENT_KEYS: ReadonlySet<string> = new Set(['tool', 'tool_use_id', '
 
 // ---- [SP_NVAL_01_08] texts the model and the host read
 
-export const TOOL_DESCRIPTION = "Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL), guide (the skill's documents: topic scenarios or reference). Agents may make a value hidden or read-only, never the reverse. Constants: before you write the same path, URL or command a second time, write it as a value with readonly: true (then no agent can change or delete it) and use ※name in its place — in commands, scripts and documents. In a file you write, a reference becomes the value; never put a hidden value into documentation. An unknown name refuses the call before it runs. Before you first name, capture or hand over a value, open the skill named-values:using-values."
+export const TOOL_DESCRIPTION = "Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, scratchpad, git_root, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL), guide (the skill's documents: topic scenarios or reference). Agents may make a value hidden or read-only, never the reverse. Required protocol for aliases (constants): an alias says what a value means, to you and to the person reading your calls, and a command alias with its arguments is checked once, so its flags, argument order and quoting stay right. 1. Trigger: when you see a long file path, a command with its arguments, a complex identifier (UUID, hash, database ID), a URL or a repeated parameter that you will need more than once, first create a short alias for it, named by what it means (repo_dir, test_cmd): a value with readonly: true (no agent can change or delete it). 2. Use: in every later tool call pass ※alias instead of the full value; every string field of every tool expands, a file path too: Bash ls ※project_root@sh/docs; Write file_path ※scratchpad/notes.md. 3. One source: never repeat a full long value in a tool call once it has an alias; the alias keeps every call the same. RUNTIME's project_root, scratchpad (the session's scratchpad folder) and git_root (the repository root) are aliases already, when the session has them. Pass a constant to a script in its run command (python3 ※scratchpad@sh/check.py ※project_root@sh): in a file you write a reference becomes the value, so a script takes its paths as arguments, a document keeps the real path, and a hidden value never goes into documentation. Before you start a subagent with its own work folder, write the folder as a constant and name it in the brief. An unknown name refuses the call before it runs. Before you first name, capture or hand over a value, open the skill named-values:using-values."
 
 // `tool` in the texts below is the full host name of `values` (STRUCT-08): the agent reads them where no
 // call of the tool stands before them.
@@ -215,7 +229,7 @@ export const written = (ref: string, hidden: boolean, size: number): string => `
 const WRITTEN_FORM = /^written (\S+) \((visible|hidden), (\d+) chars\)$/
 export function parseWritten(text: string): { ref: string; hidden: boolean; size: number } | null {
   const m = WRITTEN_FORM.exec(text)
-  return m === null ? null : { ref: m[1], hidden: m[2] === 'hidden', size: Number(m[3]) }
+  return m === null ? null : { ref: m[1] ?? '', hidden: m[2] === 'hidden', size: Number(m[3]) }
 }
 // [SP_NVAL_01_08] The lines of the card under a `values` call ([SP_NVAL_02_11])
 export const cardNote = (note: string): string => `note: ${note}`
@@ -270,31 +284,40 @@ export const VALUES_SCHEMA = {
   required: ['op'],
 } as const
 
-export interface SpawnName {
-  space: Space
-  name: string
-  hidden: boolean
-}
-
-// `names` holds at most SPAWN_NAMES_MAX entries; `more` counts the rest ([SP_NVAL_02_07]).
-export const spawnLine = (tool: string, names: readonly SpawnName[], more: number): string => {
-  const listed = names.map(n => `${n.space}${SPACE_SEP}${n.name}${n.hidden ? ' (hidden)' : ''}`)
-  if (more > 0) listed.push(`+${more} more`)
-  return (
-    `Named values: ${MARK}name in any tool input is replaced with its value outside your context ` +
-    `(${MARK}SPACE${SPACE_SEP}name, ${MARK}name${MOD_SEP}${MOD_SH}); list and read them with ${tool}; ` +
-    `make a path or command you repeat a readonly value and write its name; ` +
-    `the skill ${SKILL} tells how to use them. ` +
-    `Available: ${listed.length > 0 ? listed.join(', ') : 'none'}.`
-  )
-}
+// [SP_NVAL_01_08] One part of the subagent line: its items, and `, +<N> more` where the bounds cut the line ([SP_NVAL_02_07]).
+export const spawnPart = (items: readonly string[], more: number): string =>
+  items.length === 0 && more === 0 ? 'none' : [...items, ...(more > 0 ? [`+${more} more`] : [])].join(', ')
+// `others` is null when the bounds cut the line in its constants part: the part after the cut is left out.
+export const spawnLine = (tool: string, constants: string, others: string | null): string =>
+  `Named values: ${MARK}name in any string field of any tool input (commands, file paths, file contents) is replaced with its value outside your context ` +
+  `(${MARK}SPACE${SPACE_SEP}name; ${MARK}name${MOD_SEP}${MOD_SH} for one shell argument); list and read them with ${tool}. ` +
+  `Constants — write the reference instead of the path or command, and pass a constant to a script in its run command: ${constants}. ` +
+  `When a long path, a command with its arguments, an identifier (UUID, hash, database ID), a URL or a parameter will be needed more than once, ` +
+  `first write it as a readonly alias named by what it means and pass ${MARK}alias from then on. ` +
+  `${others === null ? '' : `Other values: ${others}. `}The skill ${SKILL} tells how to use them.`
+// [SP_NVAL_01_08] an item of the other values: RefText without the marker
+export const spawnName = (space: Space, name: string, hidden: boolean): string => `${space}${SPACE_SEP}${name}${hidden ? ' (hidden)' : ''}`
 
 // [SP_NVAL_02_12] the session-start list: its first line (START_LIST) and the line of the rows that did not fit
 // (START_TAIL)
 export const startHead = (tool: string): string =>
-  `named-values: values saved for this project (PROJECT) and for all sessions (GLOBAL); write ${MARK}name in tool calls; ` +
-  `${tool} op=list gives the current list, op=read a visible value:`
+  `named-values: constants and values saved for this project (PROJECT) and for all sessions (GLOBAL). ` +
+  `Write a constant's reference instead of its path or command in any tool field (${MARK}name${MOD_SEP}${MOD_SH} for one shell argument; ` +
+  `a file path takes ${MARK}name as is); ${tool} op=list gives the current list, op=read a visible value:`
 export const startTail = (tool: string, more: number): string => `+${more} more: ${tool} op=list`
+
+// [SP_NVAL_01_08] the tails of a row of `list` and of CONSTANT_ROW: one home for both
+export const noteTail = (note: string): string => (note === '' ? '' : `  — ${note}`)
+export const shadowedTail = (by: string | null): string => (by === null ? '' : `  (shadowed by ${by})`)
+// [SP_NVAL_01_08] CONSTANT_ROW: `<RefText> = <content as a JSON string>[ CARD_MORE]`, `(hidden)` or `(<source> source)`,
+// then the note and the shadowing in the start list
+export const constantValue = (json: string, rest: number): string => ` = ${json}${rest > 0 ? ` ${cardMore(rest)}` : ''}`
+export const CONSTANT_HIDDEN = ' (hidden)'
+export const constantSource = (source: string): string => ` (${source} source)`
+// [SP_NVAL_01_08] CONSTANT_HINT: after a Bash command that spells out a constant's content ([SP_NVAL_02_13])
+export const constantHint = (refs: readonly string[]): string =>
+  `named-values: this command spells out the content of ${refs.join(', ')}; write the reference there next time ` +
+  `(${MARK}name${MOD_SEP}${MOD_SH} for a path as one shell argument): the mod puts the content back before the command runs.`
 
 // ---- [SP_NVAL_01_02] [SP_NVAL_01_03] [SP_NVAL_02_02] [SP_NVAL_02_09] [SP_NVAL_02_10] storage: constants
 // beside §01_09 and the reasons a refusal names (a file and a line, never a value's content or a

@@ -4,7 +4,7 @@
 // Ported from the spike's prototype `q2-toml-subset.js` (.dev_flow/cache/live-test/named-values-forms/).
 // Pure: no host API.
 
-import { isIdent, isName, isReserved } from './refs'
+import { isIdent, isName, isSpaceName } from './refs'
 import {
   COMMAND_ARGS_MAX,
   FILE_MAX,
@@ -370,7 +370,7 @@ function parseDoc(text: string, kind: SpaceKind): DocResult {
       }
       const name = k[0]
       if (!isName(name)) return fail(i, TOML.badName(name))
-      if (isReserved(name)) return fail(i, TOML.reservedName(name))
+      if (isSpaceName(name)) return fail(i, TOML.reservedName(name))
       if (tables.has(name)) return fail(i, TOML.duplicateTable(name))
       if (tables.size >= VALUES_MAX) return fail(i, TOML.tooMany)
       cur = { name, header: i, last: i, keys: new Map(), fields: new Map() }

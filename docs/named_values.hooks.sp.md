@@ -6,7 +6,7 @@
 > **Updated:** 2026-12-13
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
-> Хук виклику OnToolCall (§02_04), маскування Mask (§02_05), рішення про дозвіл OnToolCheck (§02_06), рядок субагента, маскування звітів, доставок і повідомлень субагента головній розмові (§02_07), перелік значень на початку сесії (§02_12) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте поведінку мода в подіях хоста (модулі `hooks/mask.ts`, `hooks/calls.ts`, `hooks/agents.ts`, `hooks/start.ts`).
+> Хук виклику OnToolCall (§02_04), маскування Mask (§02_05), рішення про дозвіл OnToolCheck (§02_06), рядок субагента, маскування звітів, доставок і повідомлень субагента головній розмові (§02_07), перелік значень на початку сесії (§02_12), нагадування про буквальний вміст константи (§02_13) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте поведінку мода в подіях хоста (модулі `hooks/mask.ts`, `hooks/calls.ts`, `hooks/agents.ts`, `hooks/start.ts`).
 
 ## Contents
 
@@ -17,6 +17,7 @@
 - [02_06. OnToolCheck](#SP_NVAL_02_06)
 - [02_07. OnAgentSpawn, OnAgentReport, OnReceive, OnAppend і OnSubmit](#SP_NVAL_02_07)
 - [02_12. StartList](#SP_NVAL_02_12)
+- [02_13. ConstantHint](#SP_NVAL_02_13)
 
 ## 02. Contracts — хуки виклику, маскування й субагенти
 
@@ -58,10 +59,11 @@ IF x.capture:
     IF s == lost: RETURN { deny: CAPTURE_SKIPPED(reservation lost) }   # резервування вилучено як покинуте (§02_10)
     IF s == locked: RETURN { deny: CAPTURE_SKIPPED(locked) }          # результат утримано; резервування покинуте в пам'яті процесу
     RETURN { deny: CAPTURE_CARD }
-RETURN Mask(r)                                                   # кожен виклик, з посиланнями чи без
+m = Mask(r)                                                      # кожен виклик, з посиланнями чи без
+RETURN ConstantHint(e, m)                                        # команда Bash з буквальним вмістом константи — нагадування в context (§02_13)
 ```
 
-Виклик без посилань, екранувань і позначки захоплення йде тим самим шляхом лише заради маскування: вхід не змінюється, і рішення про дозвіл його не стосується. Для `list`, `read` і `guide` власного інструмента `values` хук прив'язки дає як `next` сам інструмент — `valuesNext` ([tool §02_08](./named_values.tool.sp.md#SP_NVAL_02_08)): відповідь іде до перевірки дозволу. `write`, `delete` і `share` OnToolCall передає хостові звичайним `next`: вони проходять перевірку дозволу (§02_06), і на дозволений виклик відповідає хук `tool.run` мода тим самим інструментом. Обидві відповіді OnToolCall маскує ще раз. Аргументи виклику — поля події без `tool`, `tool_use_id`, `agentId`, `requestMeta` і `consent`; переписаний вхід — ці поля події, а поверх них аргументи після Expand. Захоплення у виклику без `tool_use_id` (власний виклик плагіна) резервується під id, який дає мод.
+Виклик без посилань, екранувань і позначки захоплення йде тим самим шляхом лише заради маскування: вхід не змінюється, і рішення про дозвіл його не стосується. Для `list`, `read` і `guide` власного інструмента `values` хук прив'язки дає як `next` сам інструмент — `valuesNext` ([tool §02_08](./named_values.tool.sp.md#SP_NVAL_02_08)): відповідь іде до перевірки дозволу. `write`, `delete` і `share` OnToolCall передає хостові звичайним `next`: вони проходять перевірку дозволу (§02_06), і на дозволений виклик відповідає хук `tool.run` мода тим самим інструментом. Обидві відповіді OnToolCall маскує ще раз. Аргументи виклику — поля події без `tool`, `tool_use_id`, `agentId`, `requestMeta` і `consent`; переписаний вхід — ці поля події, а поверх них аргументи після Expand. Захоплення у виклику без `tool_use_id` (власний виклик плагіна) резервується під id, який дає мод. Нагадування ConstantHint — останній крок і лише після виконання: відмова мода й захоплення його не дають ([§02_13](#SP_NVAL_02_13)).
 
 **Збій хука** (захист `.catch`): до `next` — `{ deny: REFUSAL(internal error) }`, виклик не виконується; після `next` — `{ deny: RESULT_WITHHELD }`, бо незамаскований результат міг би показати приховане значення. Відхилений `next` — теж збій після `next`: виклик міг виконатися, а пропущений хук лишив би хостові нерозгорнутий вхід. Резервування захоплення знімається в обох випадках; Release у `.catch` не чекає замка, бо бюджет `.catch` — близько 1 с: замок не взято одразу — резервування позначається покинутим у пам'яті процесу ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)).
 
@@ -112,7 +114,7 @@ RETURN v.decision == 'ask' ? { decision: 'allow', reason: own ? ALLOW_OWN_REASON
 
 ### 02_07. OnAgentSpawn, OnAgentReport, OnReceive, OnAppend і OnSubmit  {#SP_NVAL_02_07}
 
-**OnAgentSpawn** (`agent.spawn`): `next({ ...e, prompt: e.prompt + "\n\n" + SPAWN_LINE })`. Імена — з повного переліку значень, який дає операція `list` ([§02_08](./named_values.tool.sp.md#SP_NVAL_02_08)), без межі LIST_MAX, без затінених і вбудованих, у порядку `SESSION`, `PROJECT`, `GLOBAL`, за абеткою; понад SPAWN_NAMES_MAX — лише кількість. Посилань у промпті мод не розгортає (DEC_09 концепту). Збій формування рядка — промпт без рядка.
+**OnAgentSpawn** (`agent.spawn`): `next({ ...e, prompt: e.prompt + "\n\n" + SPAWN_LINE })`. Рядок будує свіжа операція: `pairs` — MaskSet ([§02_05](#SP_NVAL_02_05)); константи — ListConstants(op, [SESSION, PROJECT, GLOBAL], show = MaskText(·, `pairs`)) без затінених ([storage §02_14](./named_values.storage.sp.md#SP_NVAL_02_14)), кожна — CONSTANT_ROW без примітки, ще раз цілком через MaskText; решта — імена повного переліку значень, який дає операція `list` ([§02_08](./named_values.tool.sp.md#SP_NVAL_02_08)), без межі LIST_MAX, без затінених, вбудованих і констант, у порядку `SESSION`, `PROJECT`, `GLOBAL`, за абеткою. Позиції йдуть по черзі, доки їх не більше SPAWN_NAMES_MAX і рядок не довший за SPAWN_LINE_MAX; решта — кількістю ([data §01_08](./named_values.data.sp.md#SP_NVAL_01_08)). Посилань у промпті мод не розгортає (DEC_09 концепту). Збій формування рядка — промпт без рядка.
 
 **OnAgentReport** (`agent.report`): `r = await next(e)`; якщо `r.text` є — `{ text: MaskText(r.text) }` (`review` і `warning` хука хост відкидає, а попередження огляду доходить і так). Хост викликає цю подію для звіту кожного субагента, крім агентів `agent()` робочого процесу, тімейтів, віддалених агентів, спостерігачів і запуску з вимкненими хуками (типи хоста 2.1.339, `agent.report`), тож маскується й фоновий звіт, який не проходить результатом виклику `Agent`. Доставки тімейтів хост проводить через `session.receive`, і їх маскує OnReceive; звіти агентів робочого процесу, віддалених агентів і спостерігачів мод маскує, лише коли вони доходять до моделі результатом виклику інструмента (OnToolCall) чи доставкою (OnReceive); інакше це межа маскування (3.2 концепту). Маскування йде в `try` усередині хука: виняток після `next` — `{ text: REPORT_WITHHELD }`, бо хук, що кинув після `next`, хост пропускає й доставляє незамаскований звіт (типи хоста 2.1.339, `agent.report`).
 
@@ -130,17 +132,19 @@ RETURN v.decision == 'ask' ? { decision: 'allow', reason: own ? ALLOW_OWN_REASON
 
 **Подія.** Той самий хук `prompt.submit`, що й OnSubmit ([§02_07](#SP_NVAL_02_07)): модуль може зареєструвати подію без зіставника лише раз, тож хук спершу будує StartList і додає перелік до контексту події, а тоді передає її OnSubmit, що кличе один `next`. Умови двох кроків не перетинаються: StartList — промпт без `turnId` і не `peer`, OnSubmit — промпт `peer` з `turnId`.
 
-**Коли.** Промпт без `turnId` (він починає хід головної розмови) з origin, відмінним від `peer` (origin відсутній — промпт людини), сесії, якої ще немає в `listed` — множині id сесій у пам'яті модуля поза ResolveContext; вона тримається, поки модуль мода завантажено ([SP_NVAL_DEC_13](./named_values.sp.md#SP_NVAL_DEC_13)). Сесію мод додає в `listed` до того, як будує текст: порожній перелік і збій не повторюються на наступних промптах. Промпт з `turnId` і промпт `peer` сесії в `listed` не додають. Промпт, який ланцюг відкинув (`{ drop }` у відповіді OnSubmit), не ввійшов: коли він ніс перелік, сесія виходить із `listed` (AfterSubmit), і перелік дає наступний промпт; порожній перелік і збій лишаються в `listed`. Подія не несе `agentId`: промпт субагента приходить подією `agent.spawn`, і його рядок дає OnAgentSpawn.
+**Коли.** Промпт без `turnId` (він починає хід головної розмови) з origin, відмінним від `peer` (origin відсутній — промпт людини), сесії, якої ще немає в `listed` — множині id сесій у пам'яті модуля поза ResolveContext; вона тримається, поки модуль мода завантажено ([SP_NVAL_DEC_13](./named_values.sp.md#SP_NVAL_DEC_13)). Сесію мод додає в `listed` до того, як будує текст: порожній перелік і збій не повторюються на наступних промптах. Промпт з `turnId` і промпт `peer` сесії в `listed` не додають. Промпт, який ланцюг відкинув (`{ drop: <причина> }` у відповіді OnSubmit; `drop: undefined` — промпт увійшов), не ввійшов: коли він ніс перелік, сесія виходить із `listed` (AfterSubmit), і перелік дає наступний промпт; порожній перелік і збій лишаються в `listed`. Подія не несе `agentId`: промпт субагента приходить подією `agent.spawn`, і його рядок дає OnAgentSpawn.
 
-**Текст.** Свіжа операція, як для `valuesNext` ([tool §02_08](./named_values.tool.sp.md#SP_NVAL_02_08)): `pairs` — MaskSet ([§02_05](#SP_NVAL_02_05)); рядки — ті, що дає `list` для просторів `PROJECT` і `GLOBAL` (рядок нечитаного простору теж), у її порядку й формі, з попереднім переглядом видимого вмісту через MaskText(·, `pairs`) до його обрізання, без межі LIST_MAX; потім кожен рядок цілком ще раз проходить MaskText(·, `pairs`), як OnToolCall маскує відповідь `list` (примітка може тримати прихований вміст), і межу START_LIST_MAX рахує замаскований текст. Без жодного рядка — `next(e)` без контексту. Інакше текст — START_LIST і рядки, кожен з нового рядка, доки довжина тексту не перейде START_LIST_MAX; решта рядків — їхньою кількістю в START_TAIL. Хук передає `next({ ...e, context: [...(e.context ?? []), текст] })`: модель читає контекст поруч із промптом, людина його не бачить (типи хоста 2.1.339, `PromptSubmitInput.context`).
+**Текст.** Свіжа операція, як для `valuesNext` ([tool §02_08](./named_values.tool.sp.md#SP_NVAL_02_08)): `pairs` — MaskSet ([§02_05](#SP_NVAL_02_05)). Спершу рядки констант: ListConstants(op, [PROJECT, GLOBAL], show = MaskText(·, `pairs`)) ([storage §02_14](./named_values.storage.sp.md#SP_NVAL_02_14)) — вбудовані константи, тоді константи `PROJECT` і `GLOBAL`, кожна — CONSTANT_ROW з приміткою й затіненням ([data §01_08](./named_values.data.sp.md#SP_NVAL_01_08)). Далі — рядки, що дає `list` для просторів `PROJECT` і `GLOBAL` (рядок нечитаного простору теж), без значень з `readonly` (вони вже стоять серед констант), у її порядку й формі, з попереднім переглядом видимого вмісту через MaskText(·, `pairs`) до його обрізання, без межі LIST_MAX. Потім кожен рядок цілком ще раз проходить MaskText(·, `pairs`), як OnToolCall маскує відповідь `list` (примітка може тримати прихований вміст), і межу START_LIST_MAX рахує замаскований текст. Вбудована константа `project_root` є в кожній сесії, тож перелік з'являється завжди ([C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20)); без жодного рядка — `next(e)` без контексту. Інакше текст — START_LIST і рядки, кожен з нового рядка, доки довжина тексту не перейде START_LIST_MAX; решта рядків — їхньою кількістю в START_TAIL. Хук передає `next({ ...e, context: [...(e.context ?? []), текст] })`: модель читає контекст поруч із промптом, людина його не бачить (типи хоста 2.1.339, `PromptSubmitInput.context`).
 
 ```
 StartList(e, sid):
   IF e.turnId OR e.origin?.kind == 'peer' OR sid IN listed: RETURN null
   listed.add(sid)
   op = Operation(session sid); pairs = MaskSet(op)
-  rows = [MaskText(line, pairs) FOR line IN ListLines(op, show = c -> MaskText(c, pairs), spaces = {PROJECT, GLOBAL})]
-                                         # рядки `list`: нечитаний простір теж; кожен рядок замаскований цілком
+  show = c -> MaskText(c, pairs)
+  cons = [ConstantRow(c) FOR c IN ListConstants(op, [PROJECT, GLOBAL], show)]   # вбудовані, тоді PROJECT і GLOBAL
+  rest = ListLines(op, show, spaces = {PROJECT, GLOBAL}, readonly = false)     # рядки `list` без констант; нечитаний простір теж
+  rows = [MaskText(line, pairs) FOR line IN cons + rest]                        # кожен рядок замаскований цілком
   IF rows is empty: RETURN null
   text = START_LIST; n = 0
   FOR r IN rows: IF len(text) + 1 + len(r) > START_LIST_MAX: BREAK
@@ -149,12 +153,46 @@ StartList(e, sid):
   RETURN text
 
 AfterSubmit(sid, text, result):          # після відповіді OnSubmit
-  IF text != null AND result has drop: listed.remove(sid)
+  IF text != null AND result.drop is a string: listed.remove(sid)    # { drop: <reason> }; drop: undefined — the prompt entered
 ```
 
 **Збій.** Читання просторів, MaskSet чи формування тексту кидає → рядок налагодження без вмісту (`named-values: start list failed: <error>`), промпт іде без контексту: перелік — підказка агентові, а не умова роботи. `.catch` хука `prompt.submit` лишає відповідь OnSubmit ([§02_07](#SP_NVAL_02_07)) і для StartList додає нічого.
 
 **Межі.** Перелік стоїть один раз у хвості й застаріває посеред сесії; свіжий дає `list`. Стиснення розмови, яке прибирає прихований контекст першого промпту, прибирає й перелік (3.8 концепту). Після відновлення сесії в новому процесі чи перезавантаження модуля мода перший промпт без `turnId` дає перелік знову.
+
+### 02_13. ConstantHint  {#SP_NVAL_02_13}
+
+**Purpose:** нагадує агентові, що команда Bash пише буквально вміст константи, і називає посилання на неї ([3.10 концепту](./named_values.mechanisms.concept.md#C_NVAL_03_10), [C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20)): спайк [named_values_aliases](./named_values_aliases.spike.md) показав, що вказівки в описі інструмента поведінки не змінюють, а нагадування біля дії, за дослідженнями, працює.
+
+**Коли.** Останній крок OnToolCall ([§02_04](#SP_NVAL_02_04)) для виклику інструмента `Bash` головного агента чи субагента, який пройшов до ядра й повернув результат чи помилку: відмова мода, відмова ядра у формі `{ deny }` і захоплення нагадування не дають. Поле `command` входу — як його написала модель (до Expand), не довше HINT_COMMAND_MAX символів; довшої команди мод не перевіряє.
+
+**Константи.** ListConstants(op, [SESSION, PROJECT, GLOBAL]) операції, що будувала множину маскування після виконання ([storage §02_14](./named_values.storage.sp.md#SP_NVAL_02_14)): лише видимі, з вмістом, не коротшим за HINT_MIN символів, затінені теж; однаковий вміст дає одну константу — першу за порядком ListConstants (вбудована, тоді `SESSION`, `PROJECT`, `GLOBAL`), тож корінь git, що збігається з коренем проєкту, нагадування називає `project_root`. Прихованої константи мод не шукає: нагадування підтвердило б, що команда тримає секрет.
+
+**Збіг.** Вміст стоїть у команді, символ перед ним — не літера, цифра, `_`, `.`, `-` чи `/`, а символ після нього — не літера, цифра, `_`, `.` чи `-` (вміст, що кінчається на `/`, після не перевіряється): вміст як початок довшого шляху під константою (`<вміст>/файл`) — збіг; як кінець іншого слова чи шляху — ні; сусідня тека (`<вміст>2`, `<вміст>-old`, `<вміст>.bak`) — ні, бо жодне посилання її не пише. Константи переглядаються від довшого вмісту до коротшого, і кожне входження довшого вмісту займає своє місце — і тоді, коли його константа вже вичерпала HINT_REPEAT_MAX: коротший вміст шукається лише поза всіма зайнятими місцями, тож корінь проєкту всередині будь-якого входження теки під ним окремо не рахується. Константа з однаковим вмістом — перша в порядку ListConstants; нагадування називає не більше HINT_NAMES_MAX констант.
+
+**Частота.** Одне нагадування на виклик, до HINT_NAMES_MAX констант. Константа, про яку мод уже нагадав цьому агентові цієї сесії HINT_REPEAT_MAX разів, пропускається: `hinted` — лічильники за (сесія, агент, RefText) у пам'яті модуля поза ResolveContext; вони тримаються, поки модуль мода завантажено, як `listed` ([SP_NVAL_DEC_14](./named_values.sp.md#SP_NVAL_DEC_14)).
+
+**Вихід.** `{ ...r, context: [...(r.context ?? []), CONSTANT_HINT(refs)] }` — результат тієї самої форми (без помилки чи з помилкою `isError`) з одним рядком контексту; відмова `{ deny }` поля `context` не має, тож нагадування в ній немає. Модель читає нагадування після результату, людина його не бачить (типи хоста 2.1.339, `ToolCallResult.context`). Рядок називає лише RefText, без вмісту (I2).
+
+```
+ConstantHint(e, r):
+  c = args(e).command
+  IF e.tool != 'Bash' OR r.deny OR c is not a string OR len(c) > HINT_COMMAND_MAX: RETURN r
+  cs = first-by-content(x IN ListConstants(op, [SESSION, PROJECT, GLOBAL]) WHERE x.content != null AND len(x.content) >= HINT_MIN)
+  taken = []; refs = []
+  FOR x IN cs sorted by len(x.content) descending:
+      found = every index of x.content in c outside taken (and outside found) whose previous char is not [A-Za-z0-9_./-]
+              and whose next char is not [A-Za-z0-9_.-] (not checked after a content that ends with /)
+      IF found is empty: CONTINUE
+      taken.add(every [i, i + len(x.content)) of found)
+      IF hinted[sid, agent, x.ref] < HINT_REPEAT_MAX: refs.add(x.ref)    # a constant at its limit still takes its places
+      IF len(refs) == HINT_NAMES_MAX: BREAK
+  IF refs is empty: RETURN r
+  FOR ref IN refs: hinted[sid, agent, ref] += 1
+  RETURN { ...r, context: [...(r.context ?? []), CONSTANT_HINT(refs)] }
+```
+
+**Збій.** ListConstants чи пошук кидає → рядок налагодження без вмісту (`named-values: constant hint failed: <error>`), результат як є: нагадування — підказка, а не умова роботи.
 
 ## Changelog
 
@@ -182,3 +220,5 @@ AfterSubmit(sid, text, result):          # після відповіді OnSubmi
 | 2026-12-13 | §02_12 StartList — перелік значень проєкту й глобального на початку сесії в тому самому хуку `prompt.submit`, що й OnSubmit ([C_NVAL_DEC_19](./named_values.concept.md#C_NVAL_DEC_19), розробник; [SP_NVAL_DEC_13](./named_values.sp.md#SP_NVAL_DEC_13)) |
 | 2026-12-13 | Код фази 10 PL_NVAL: §02_12 — порядок кроків у хуку `prompt.submit`, як його робить код (StartList, потім OnSubmit з подією з переліком) |
 | 2026-12-13 | Рецензія фаз 9–10, раунд 1: StartList маскує кожен рядок цілком (примітку теж) і рахує межу за замаскованим текстом (F1); відкинутий промпт з переліком повертає сесію з `listed` — AfterSubmit (F2); псевдокод — рядок нечитаного простору (P5) |
+| 2026-12-13 | Вбудовані константи з вмістом і нагадування ([C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20)): §02_04 — останній крок ConstantHint; §02_07 — рядок субагента з константами (ListConstants, SPAWN_LINE_MAX); §02_12 — перелік на початку сесії з рядками констант першими, перелік є в кожній сесії; новий §02_13 ConstantHint |
+| 2026-12-13 | рецензія фази 11, раунд 1: §02_13 «Збіг» — кожне входження довшого вмісту займає місце (і за вичерпаного HINT_REPEAT_MAX), сусідня тека не збіг (S1, P1); §02_12 AfterSubmit — `drop` лише рядком (S8) |

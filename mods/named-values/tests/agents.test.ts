@@ -19,15 +19,16 @@ import {
   type SubmitEvent,
   submitWithheld,
 } from '../hooks/agents'
-import { DELIVERY_WITHHELD, REPORT_WITHHELD, SPAWN_NAMES_MAX, spawnLine } from '../hooks/texts'
-import { failing, OWN, SECRET, withIo, World } from './hook-fixtures'
+import { constantValue, DELIVERY_WITHHELD, REPORT_WITHHELD, spawnLine, spawnName, spawnPart } from '../hooks/texts'
+import { refText } from '../hooks/refs'
+import { APP, failing, OWN, SECRET, withIo, World } from './hook-fixtures'
 
 function capture<E>() {
   const seen: E[] = []
   return { seen, next: async (e: E) => (seen.push(e), { ok: true }) }
 }
 
-test('[SP_NVAL_02_07] OnAgentSpawn: SPAWN_LINE with the names, the shadowed and built-in left out, the rest counted', async () => {
+test('[SP_NVAL_02_07] OnAgentSpawn: SPAWN_LINE with the constants, then the names, the shadowed and built-in left out, the rest counted', async () => {
   const w = new World()
   w.sessionValue('dir', '/tmp/x')
   w.sessionValue('tok', SECRET, { hidden: true })
@@ -35,19 +36,16 @@ test('[SP_NVAL_02_07] OnAgentSpawn: SPAWN_LINE with the names, the shadowed and 
   const e: SpawnEvent = { prompt: 'Use ※dir.', description: 'd', subagentType: 'general-purpose' }
   const s = capture<SpawnEvent>()
   await onAgentSpawn(w.agents(), e, s.next)
-  const names = [
-    { space: 'SESSION' as const, name: 'dir', hidden: false },
-    { space: 'SESSION' as const, name: 'tok', hidden: true },
-    { space: 'PROJECT' as const, name: 'repo', hidden: false },
-  ]
-  expect(s.seen[0]).toEqual({ ...e, prompt: `Use ※dir.\n\n${spawnLine(OWN, names, 0)}` }) // the reference stays as written
-  // past SPAWN_NAMES_MAX only the count of the rest; no value at all — `Available: none.`
+  const root = refText('RUNTIME', 'project_root') + constantValue(JSON.stringify(APP), 0) // the built-in constant
+  const names = [spawnName('SESSION', 'dir', false), spawnName('SESSION', 'tok', true), spawnName('PROJECT', 'repo', false)]
+  expect(s.seen[0]).toEqual({ ...e, prompt: `Use ※dir.\n\n${spawnLine(OWN, spawnPart([root], 0), spawnPart(names, 0))}` }) // the reference stays as written
+  // past SPAWN_NAMES_MAX positions (the constant and 29 names) only the count of the rest; no other value — `none`
   const many = new World()
-  many.person('GLOBAL', Array.from({ length: SPAWN_NAMES_MAX + 5 }, (_, i) => `[v${String(i).padStart(2, '0')}]\nvalue = 'x'\n`).join(''))
+  many.person('GLOBAL', Array.from({ length: 35 }, (_, i) => `[v${String(i).padStart(2, '0')}]\nvalue = 'x'\n`).join(''))
   await onAgentSpawn(many.agents(), e, s.next)
-  expect(s.seen[1]!.prompt.endsWith(`GLOBAL::v${SPAWN_NAMES_MAX - 1}, +5 more.`)).toBe(true)
+  expect(s.seen[1]!.prompt.includes('GLOBAL::v28, +6 more. ')).toBe(true)
   await onAgentSpawn(new World().agents(), e, s.next)
-  expect(s.seen[2]!.prompt.endsWith('Available: none.')).toBe(true)
+  expect(s.seen[2]!.prompt.includes('Other values: none. ')).toBe(true)
   // a failure to build the line: the prompt as it came
   await onAgentSpawn({ ...w.agents(), st: withIo(w.st, { stat: failing('stat') }) }, e, s.next)
   expect(s.seen[3]).toBe(e)

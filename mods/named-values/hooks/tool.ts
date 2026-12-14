@@ -5,7 +5,7 @@
 
 import { type MaskMemory, maskText, type Pair, retire } from './mask'
 import { isName, isReserved, refText } from './refs'
-import { firstLine, listValues, lookup, type ListRow, resolve, type ResolveDeps, type SourceIO } from './resolve'
+import { type Constant, firstLine, listValues, lookup, type ListRow, resolve, type ResolveDeps, type SourceIO } from './resolve'
 import {
   errorText,
   flushUsed,
@@ -30,6 +30,10 @@ import {
   BAD_FIELD,
   BAD_LINES,
   BUILTIN_SET,
+  CONSTANT_HIDDEN,
+  CONSTANT_SHOW_MAX,
+  constantSource,
+  constantValue,
   CONTENT_MISSING,
   deleted,
   GUIDE_FAILED,
@@ -43,6 +47,7 @@ import {
   NEED,
   NO_MATCH,
   NO_VALUES,
+  noteTail,
   type NvCode,
   type Op,
   OPS,
@@ -52,6 +57,7 @@ import {
   SAME_SPACE,
   SEARCH_MAX,
   searchMore,
+  shadowedTail,
   shared,
   SHARE_SPACES,
   type Space,
@@ -257,21 +263,32 @@ async function listRow(op: Operation, r: ListRow, show: (c: string) => string): 
     preview = c === undefined ? null : firstLine(show(c))
   }
   if (preview !== null && !r.hidden) parts.push(JSON.stringify(preview))
-  let line = parts.join('  ')
-  if (r.note !== '') line += `  — ${r.note}`
-  if (r.shadowedBy !== null) line += `  (shadowed by ${r.shadowedBy})`
-  return line
+  return parts.join('  ') + noteTail(r.note) + shadowedTail(r.shadowedBy)
+}
+
+// [SP_NVAL_01_08] CONSTANT_ROW: a visible constant's content as a JSON string cut to CONSTANT_SHOW_MAX characters
+// (CARD_MORE after the quotes counts the rest), `(hidden)`, or `(<source> source)` (a list runs no source); the
+// start list adds the note and the shadowing, the subagent line does not.
+export function constantRow(c: Constant, withNote: boolean): string {
+  let body: string
+  if (c.content !== null) {
+    const size = codePoints(c.content)
+    body = constantValue(JSON.stringify(cutCodePoints(c.content, CONSTANT_SHOW_MAX)), size - Math.min(size, CONSTANT_SHOW_MAX))
+  } else body = c.source !== null ? constantSource(c.source) : CONSTANT_HIDDEN
+  return withNote ? c.ref + body + noteTail(c.note) + shadowedTail(c.shadowedBy) : c.ref + body
 }
 
 // The lines of `list` for `spaces`, in the order SESSION, PROJECT, GLOBAL, RUNTIME: a space's unreadable line,
 // then its rows whose names start with `prefix`; at most `max` lines are built, the rest only counted. StartList
-// takes the lines of PROJECT and GLOBAL in the same form ([SP_NVAL_02_12]).
+// takes the lines of PROJECT and GLOBAL in the same form, without the read-only values (`withReadonly` false:
+// they stand among its constants, [SP_NVAL_02_12]).
 export async function listLines(
   op: Operation,
   show: (c: string) => string,
   spaces: readonly Space[],
   prefix: string,
   max: number,
+  withReadonly = true,
 ): Promise<{ lines: string[]; more: number }> {
   const all = await listValues(op, show)
   const lines: string[] = []
@@ -284,7 +301,7 @@ export async function listLines(
     if (!spaces.includes(s)) continue
     const bad = all.unreadable.find(u => u.space === s)
     if (bad) await add(() => `${s} unreadable: ${unreadableReason(bad.at)}`)
-    for (const r of all.rows) if (r.space === s && r.name.startsWith(prefix)) await add(() => listRow(op, r, show))
+    for (const r of all.rows) if (r.space === s && r.name.startsWith(prefix) && (withReadonly || !r.readonly)) await add(() => listRow(op, r, show))
   }
   return { lines, more }
 }
@@ -312,7 +329,7 @@ async function readContentOf(d: ToolDeps, op: Operation, name: string, space: Sp
   const rd: ResolveDeps = { op, mem: d.st.mem, src: d.src, retire: (c, r) => retire(d.mm, c, r) }
   if (space === 'RUNTIME' || (space === null && BUILTIN_SET.has(name))) {
     const r = await resolve(rd, name, 'RUNTIME')
-    if (r.kind !== 'found') return refuse('NV_NOT_FOUND')
+    if (r.kind !== 'found') return refuse('NV_NOT_FOUND', r.kind === 'missing' ? (r.reason ?? null) : null)
     return r.content
   }
   const l = await lookup(op, name, space)

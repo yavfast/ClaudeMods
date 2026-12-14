@@ -5,39 +5,38 @@ description: Open before you first name, capture or hand over a named value (※
 
 # Named values
 
-Named values keep things outside your context while every tool call can still use them. Write `※name` in any string field of any tool input, yours or a subagent's, and the named-values mod puts the value in before the tool runs. Your own text, the transcript and a subagent's prompt keep the short reference. The tool is `mcp__named-values__values`.
+Named values keep things outside your context while every tool call can still use them. Write `※name` in any string field of any tool input (a command, a file path, a file's content), yours or a subagent's, and the named-values mod puts the value in before the tool runs. Your text, the transcript and a subagent's prompt keep the short reference. The tool is `mcp__named-values__values`.
 
-What they add to your work:
+What they add:
 
-- **Names for things you repeat.** A long path, a branch, a URL, a command: write it once as a constant, then use `※repo_dir`.
-- **Results kept outside your context.** Put `※→name` in a call: it runs as usual, and you get a short card (size, lines) instead of the output. The card comes back as the call's error ("… ran, and a plugin withheld its result: …"): the call did run, so do not run it again. Pass it on as `※name`, or read parts of a visible one later.
-- **Values handed to a subagent by name.** Write the names in its prompt (a prompt is not expanded); the subagent uses `※name` in its own calls, and the mod adds the list of names to its prompt. Its result can come back as a value it captured.
-- **Secrets used without being seen.** A hidden value works in calls, but its content never reaches you: results, errors, reports and messages show `※PROJECT::name` in its place.
+- **Aliases.** A name says what a value means, to you and to the person reading your calls; a command alias with its arguments is checked once, so flags, argument order and quoting stay right.
+- **Results kept outside your context.** Put `※→name` in a call: it runs as usual, and a short card comes back instead of the output, as the call's error ("… a plugin withheld its result: …"); the call did run.
+- **Values handed to a subagent by name.** Name them in its prompt (a prompt is not expanded); the mod adds the constants with their content and the other names.
+- **Secrets used without being seen.** A hidden value works in calls; results, errors, reports and messages show `※PROJECT::name` in its place.
 - **Facts kept for later sessions.** `share` copies a value into PROJECT (this project) or GLOBAL (every project).
 
 ## Start
 
-1. See what is there: the first prompt of a session lists the PROJECT and GLOBAL values (paths, logins or tokens the person prepared); `mcp__named-values__values` with `{"op": "list"}` gives the current list.
-2. Use a name: Bash `ls ※repo_dir@sh` (`@sh` makes it one shell-quoted argument).
-3. Write a value: `mcp__named-values__values` with `{"op": "write", "name": "build_dir", "value": "/tmp/build"}` (SESSION unless you give `space`).
+1. See what is there: the first prompt lists the constants with their content (the built-in `※project_root`, `※scratchpad`, `※git_root` and the person's) and the other PROJECT and GLOBAL values; `mcp__named-values__values` with `{"op": "list"}` gives the current list.
+2. Use a name: Bash `ls ※project_root@sh/docs` (`@sh`: one shell-quoted argument); Write with `file_path` `※scratchpad/notes.md`.
+3. Write a value: `mcp__named-values__values` with `{"op": "write", "name": "build_dir", "value": "/tmp/build"}`.
 4. Capture a result you will read in parts: Bash `make test 2>&1 ※→test_log@show`, then `mcp__named-values__values` with `{"op": "read", "name": "test_log", "search": "FAIL"}`.
 
-The tool description gives the grammar: the forms, the capture mark, the spaces and what masking covers. An unknown name refuses the whole call before it runs, so list names first.
+The tool description gives the grammar. An unknown name refuses the whole call before it runs, so list names first.
 
-## What to name, capture and pass on
+## Constants (aliases): required protocol
 
-- Name a value that repeats, is long, or must not be retyped wrong.
-- Capture what you need later or elsewhere but not in your context now: a log, a long listing, a token a command prints. A capture is hidden unless you add `@show`; never capture what you must read right now.
-- Give a subagent names, not contents: it uses the values itself, and a hidden one stays hidden from it too.
-- Keep a secret hidden: do not try to print or decode it; masking misses transformed text.
+1. **Trigger.** A long path, a command with its arguments, a complex identifier (UUID, hash, database ID), a URL or a parameter you will need more than once: first write it as a read-only alias named by what it means: `{"op": "write", "name": "test_cmd", "value": "npm test -- --runInBand", "readonly": true}`. Check it first: no agent can change it; a wrong one gets a new name.
+2. **Use.** Pass the alias in every later call: Bash `※test_cmd` runs the command, `※repo_dir@sh` is one path argument.
+3. **One source.** Never repeat the full value once it has an alias; the mod reminds you after a Bash command that spells one out.
 
-## Constants
+In a file you write, a reference becomes the value: a script takes paths as arguments and its run command passes constants (`python3 ※scratchpad@sh/check.py ※project_root@sh`); a document keeps the real path. Never put a hidden value into documentation. Write a subagent's work folder as a constant and name it in the brief.
 
-Before you write the same path, URL or command a second time, make it a constant: `mcp__named-values__values` with `{"op": "write", "name": "repo_dir", "value": "/home/me/src/app", "readonly": true}`, then write `※repo_dir` in commands, scripts and documents. No agent can change a read-only value; a wrong one gets a new name. In a file you write, a reference becomes the value. Never put a hidden value into documentation.
+Capture what you need later but not now (a log, a token a command prints); a capture is hidden unless you add `@show`. Give a subagent names, not contents. Keep a secret hidden: masking misses transformed text.
 
 ## Documents
 
 Read them with `mcp__named-values__values`:
 
-- `{"op": "guide", "topic": "scenarios"}`: tasks step by step: naming a repeated value, a big result, a subagent, a secret, a fact for later sessions, constants, files with references, and what to do after a refusal.
-- `{"op": "guide", "topic": "reference"}`: every form and modifier, the spaces and built-in values, each op with its inputs, the rights and constants, references in files, the start list, masking and its limits, what the person sees, and every error code.
+- `{"op": "guide", "topic": "scenarios"}`: tasks step by step: a repeated value, a big result, a subagent, a secret, a fact for later, constants, scripts and documents, a refusal.
+- `{"op": "guide", "topic": "reference"}`: forms, spaces and built-ins, ops, rights and constants, files, the start list and the reminder, masking, what the person sees, error codes.

@@ -18,6 +18,7 @@ import {
   OPS,
   SKILL,
   spawnLine,
+  startHead,
   TOOL_DESCRIPTION,
   HIDDEN_MIN,
   LIST_MAX,
@@ -460,16 +461,34 @@ test('[SP_NVAL_02_08] values: an unreadable document is GUIDE_FAILED naming the 
   expect((await run(w, { op: 'list' })).ok).toBe(true)
 })
 
-test('[SP_NVAL_05_01] Тексти: вказівки на навичку, константи — the tool description, the subagent line and the schema', () => {
-  const names = [{ space: 'SESSION' as const, name: 'dir', hidden: false }]
-  expect([TOOL_DESCRIPTION.includes(SKILL), spawnLine(OWN, names, 0).includes(SKILL), spawnLine(OWN, [], 0).includes(SKILL)]).toEqual([true, true, true])
-  // [C_NVAL_DEC_18] both ask for a readonly value in place of a path or command that repeats; the description also
-  // keeps hidden values out of documentation
+test('[SP_NVAL_05_01] Тексти: вбудовані константи й файли — the tool description, the subagent line, the start list and the schema', () => {
+  const line = spawnLine(OWN, 'c', 'o')
+  expect([TOOL_DESCRIPTION.includes(SKILL), line.includes(SKILL), spawnLine(OWN, 'c', null).includes(SKILL)]).toEqual([true, true, true])
+  // [C_NVAL_DEC_20] the developer's mandatory alias protocol with the aims of an alias (TD_20261213_150346)
+  expect(
+    [
+      'an alias says what a value means, to you and to the person reading your calls',
+      'a command alias with its arguments is checked once',
+      'a long file path, a command with its arguments, a complex identifier (UUID, hash, database ID), a URL',
+      'named by what it means',
+      '3. One source',
+      'project_root, scratchpad',
+      'git_root',
+      'a file path too',
+      'Write file_path',
+      'in its run command',
+      'a hidden value never goes into documentation',
+      'write the folder as a constant and name it in the brief',
+    ].filter(s => !TOOL_DESCRIPTION.includes(s)),
+  ).toEqual([])
+  expect([...TOOL_DESCRIPTION].length).toBe(3230) // tool §02_08 Purpose names the length
   expect([
-    TOOL_DESCRIPTION.includes('write it as a value with readonly: true'),
-    TOOL_DESCRIPTION.includes('never put a hidden value into documentation'),
-    spawnLine(OWN, names, 0).includes('make a path or command you repeat a readonly value and write its name'),
-  ]).toEqual([true, true, true])
+    line.includes('write the reference instead of the path or command'),
+    line.includes('named by what it means'),
+    line.includes('Other values: o.'),
+    spawnLine(OWN, 'c', null).includes('Other values'),
+    startHead(OWN).includes("Write a constant's reference instead of its path or command in any tool field"),
+  ]).toEqual([true, true, true, false, true])
   expect(SKILL).toBe('named-values:using-values')
   expect([...VALUES_SCHEMA.properties.op.enum]).toEqual([...OPS])
   expect(OPS.includes('guide')).toBe(true)

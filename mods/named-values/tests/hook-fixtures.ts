@@ -24,6 +24,7 @@ export class World {
   src: FakeSources
   mm: MaskMemory = newMaskMemory()
   rewritten = new Set<string>()
+  hinted = new Map<string, number>() // [SP_NVAL_02_13] the constant hints given
   // the skill's documents the binding's port reads ([SP_NVAL_01_11]); a topic left out fails to read
   docs = new Map<string, string>([
     ['scenarios', '# Scenarios\n'],
@@ -44,11 +45,16 @@ export class World {
   }
 
   call(): CallDeps {
-    return { st: this.st, src: this.src, mm: this.mm, rewritten: this.rewritten, ownTool: OWN, ids: this.ids, callId: () => `nv-${++this.seq}`, guide: this.guide }
+    return { st: this.st, src: this.src, mm: this.mm, rewritten: this.rewritten, ownTool: OWN, ids: this.ids, callId: () => `nv-${++this.seq}`, guide: this.guide, hinted: this.hinted }
   }
 
   agents(): AgentDeps {
     return { st: this.st, src: this.src, mm: this.mm, ownTool: OWN, ids: this.ids }
+  }
+
+  // [SP_NVAL_01_06] The host's facts behind the built-ins scratchpad and git_root; null: the host gives none.
+  host(scratchpad: string | null, gitRoot: string | null): void {
+    this.st.host = { scratchpad: async () => scratchpad, workingCopy: async () => (gitRoot === null ? null : { vcs: 'git', root: gitRoot }) }
   }
 
   // A value of the session space as StoreCapture or `write` leaves it.

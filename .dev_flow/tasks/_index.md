@@ -30,6 +30,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261213_133158_verify-aliases](task_20261213_133158_verify-aliases.md) — `a66b7f48, c5a0168e` — `done` 2026-12-14 — Перевірка аліасів у Bash і скриптах: спайк named_values_aliases, фаза 11 PL_NVAL (вбудовані константи `scratchpad` і `git_root`, константи з вмістом, ConstantHint, протокол аліасів); рецензія: 3 раунди
 - [task_20261213_104117_values-card](task_20261213_104117_values-card.md) — `a66b7f48` — `done` 2026-12-13 — Картка виклику `values` для людини; константи й перелік значень на початку сесії, фази 9–10 PL_NVAL
 - [task_20261213_083812_named-values-skill](task_20261213_083812_named-values-skill.md) — `a66b7f48` — `done` 2026-12-13 — Навичка мода named-values: `named-values:using-values` (короткий опис, сценарії й довідник через операцію `guide`), поділ концепту C_NVAL, фаза 8 PL_NVAL
 - [task_20261212_085424_named-values](task_20261212_085424_named-values.md) — `a66b7f48` — `done` 2026-12-13 — Іменовані значення: спайки named_values і named_values_forms, концепт C_NVAL, специфікація SP_NVAL (парасолька й п'ять дочірніх), план PL_NVAL (7 фаз, `completed`) і мод `mods/named-values`; живий прогін на sonnet; мод не встановлено (слово розробника)

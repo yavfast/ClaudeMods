@@ -170,7 +170,7 @@ test('[SP_NVAL_01_03] TOML: what is outside the subset fails on its line', () =>
     ["[a]\nnote = 'x'\n", 2, TOML.oneDef],
     ["[a]\nvalue = 'x'\nenv = 'X'\n", 2, TOML.oneDef],
     ["[1a]\nvalue = 'x'\n", 2, TOML.badName('1a')],
-    ["[date]\nvalue = 'x'\n", 2, TOML.reservedName('date')],
+    ["[SESSION]\nvalue = 'x'\n", 2, TOML.reservedName('SESSION')],
     ["[a]\nvalue = 'x'\nnote = '''\ntwo\nlines'''\n", 4, TOML.note],
     ["[a]\nenv = 'GH-TOKEN'\n", 3, TOML.env],
     ["[a]\nvalue = 'x'\nowner = 'me'\n", 4, TOML.owner],
@@ -179,6 +179,9 @@ test('[SP_NVAL_01_03] TOML: what is outside the subset fails on its line', () =>
     ['[a]\nvalue = "a\\u0000b"\n', 3, TOML.valueNul],
   ]
   for (const [text, line, reason] of bad) expect(parseSpaceFile(head + text, 'GLOBAL')).toEqual({ kind: 'error', line, reason })
+  // [SP_NVAL_03_01] a built-in name in a file is no parse error: a value written before the name became built-in
+  // stays, RUNTIME shadows it ([SP_NVAL_01_06])
+  expect(parseSpaceFile(head + "[date]\nvalue = 'x'\n", 'GLOBAL').kind).toBe('ok')
   expect(parseSpaceFile("[a]\nvalue = 'x'\n", 'GLOBAL')).toEqual({ kind: 'error', line: 1, reason: TOML.noVersion })
   expect(parseSpaceFile("version = 2\n", 'GLOBAL')).toEqual({ kind: 'error', line: 1, reason: TOML.badVersion })
   expect(parseSpaceFile("version = 1\nroot = '/x'\n", 'GLOBAL')).toEqual({ kind: 'error', line: 2, reason: TOML.rootInGlobal })

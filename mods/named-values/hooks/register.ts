@@ -34,7 +34,7 @@ import { cardState, cardTree, outputText, valuesCard } from './card'
 import type { LockIO } from './lock'
 import { type CallResult, lastPairs, newMaskMemory } from './mask'
 import { runOutcome, type SourceIO, type SourceRun } from './resolve'
-import { errorText, type Ids, newMemory, type SpaceIO, type Store } from './space'
+import { errorText, type HostInfo, type Ids, newMemory, type SpaceIO, type Store } from './space'
 import { afterSubmit, startList, withStartList } from './start'
 import { sweepSessions } from './sweep'
 import { cardFailed, guideFile, MAIN_AGENT, MOD_FOLDER, OWN_TOOL, TOOL_DESCRIPTION, TOOL_NAME, VALUES_SCHEMA } from './texts'
@@ -44,6 +44,7 @@ const mem = newMemory(Date.now())
 const mm = newMaskMemory()
 const rewritten = new Set<string>()
 const listed = new Set<string>() // [SP_NVAL_DEC_13] the sessions whose start list this module instance gave
+const hinted = new Map<string, number>() // [SP_NVAL_DEC_14] the constant hints given, by session, agent and RefText
 let ownTool = OWN_TOOL // the name the registration of the session answered (STRUCT-08)
 let callSeq = 0
 let homeOnce: Promise<string> | undefined
@@ -136,7 +137,25 @@ async function storeOf($: EngineInterface): Promise<Store> {
     throw err
   })
   const root = `${home}/${MOD_FOLDER}`
-  return { io: spaceIO($, root), lock: lockIO($), root, mem }
+  return { io: spaceIO($, root), lock: lockIO($), root, mem, host: hostInfo($) }
+}
+
+// [SP_NVAL_01_06] The host's facts behind the built-ins scratchpad and git_root: the session's scratchpad folder and
+// the working copy of a folder the operation names (the project root; $.session.repo() follows a shell `cd`,
+// plugin-hooks 186). Absent → null; a rejection or a synchronous throw (an older host) is null too, with a debug
+// line (ERR-01). Which working copy counts as git_root is decided in space.ts (STRUCT-02).
+function hostInfo($: EngineInterface): HostInfo {
+  const absent = (what: string) => (err: unknown): null => {
+    debugOf($)(`named-values: host ${what}: ${errorText(err)}`)
+    return null
+  }
+  return {
+    scratchpad: () => Promise.resolve().then(() => $.session.info()).then(i => i.scratchpadDir ?? null, absent('scratchpad')),
+    workingCopy: path =>
+      Promise.resolve()
+        .then(() => $.vcs.detect({ path }))
+        .then(w => (w === null ? null : { vcs: w.vcs, root: w.root }), absent('repository')),
+  }
 }
 
 // [CONC-01] The session, the root and the clock: read once per event, the same for every step of it.
@@ -150,7 +169,7 @@ async function callDeps($: EngineInterface): Promise<CallDeps> {
   const [st, ids] = await Promise.all([storeOf($), idsOf($)])
   // [SP_NVAL_01_11] the skill's documents from the plugin's own folder: the host would ask the person before a
   // Read outside the project (C_NVAL_DEC_16)
-  return { st, src: sourceIO($), mm, rewritten, ownTool, ids, callId, guide: topic => $.fs.read(`${$.plugin.root}/${guideFile(topic)}`) }
+  return { st, src: sourceIO($), mm, rewritten, ownTool, ids, callId, hinted, guide: topic => $.fs.read(`${$.plugin.root}/${guideFile(topic)}`) }
 }
 
 // The deps of an agent event. When the session, the root or the home folder cannot be read, `ids` throws

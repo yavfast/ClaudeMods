@@ -55,23 +55,24 @@ What you see: `copied ※SESSION::repo_dir to ※PROJECT::repo_dir`. The person 
 
 ## 6. Define constants for a path and a command
 
-Goal: a path, or a command with its flags, that you will write again and again, fixed once.
+Goal: a path, or a command with its arguments, that you will write again and again, fixed once under a name that says what it is.
 
-1. A path: `mcp__named-values__values` with `{"op": "write", "name": "repo_dir", "value": "/home/me/src/app", "readonly": true, "note": "checkout of the app"}`. In a shell command write `※repo_dir@sh`, in other tools' fields `※repo_dir`.
-2. A command: `mcp__named-values__values` with `{"op": "write", "name": "test_cmd", "value": "npm test -- --runInBand --silent", "readonly": true}`. Bash `※test_cmd` runs it: without `@sh` the value becomes command text, words and flags as written.
-3. For later sessions of this project add `"space": "PROJECT"`, or `share` a session constant with `"to": "PROJECT"`. The next session finds it in the list beside its first prompt.
+1. The mod gives three already, when the session has them: `※project_root`, `※scratchpad` (the session's scratchpad folder), `※git_root` (the repository root). The first prompt lists them with the person's constants.
+2. A path: `mcp__named-values__values` with `{"op": "write", "name": "repo_dir", "value": "/home/me/src/app", "readonly": true, "note": "checkout of the app"}`. In a shell command write `※repo_dir@sh`, in other tools' fields `※repo_dir`.
+3. A command: `mcp__named-values__values` with `{"op": "write", "name": "test_cmd", "value": "npm test -- --runInBand --silent", "readonly": true}`. Bash `※test_cmd` runs it: without `@sh` the value becomes command text, flags and arguments as checked once. A safe form works the same way (`rm -i`, a dry run).
+4. A subagent's work folder: write it as a constant before the launch and name it in the brief: "Work in `※lint_work`."
+5. For later sessions of this project add `"space": "PROJECT"`, or `share` a session constant with `"to": "PROJECT"`.
 
-What you see: `written ※SESSION::repo_dir (visible, 16 chars)`. Check the content before you write it read-only. No agent can change or delete a read-only value, you included: if it is wrong, write the right one under a new name. The person fixes a PROJECT or GLOBAL value in their space file.
+What you see: `written ※SESSION::repo_dir (visible, 16 chars)`. Check the content before you write it read-only: no agent can change or delete it, you included; a wrong one gets a new name. The person fixes a PROJECT or GLOBAL value in their space file. If a later Bash command spells out a constant's content, its result carries a line naming the constant: use the reference next time.
 
-## 7. Write a script or a document with references
+## 7. Write a script or a document that uses your constants
 
-Goal: a script or a README that uses your constants.
+Goal: a script or a README that works outside the session too.
 
-1. Write with `content` holding references: `cd ※repo_dir@sh && ※test_cmd` in a script, `The app lives in ※repo_dir.` in a README. The file gets the values; your call keeps the references.
-2. To leave a reference as text in the file (a note about named values), write `※※repo_dir`: the file gets `※repo_dir`.
-3. A hidden value goes only into a file meant to hold a secret, such as `.env`; never into documentation, a README or a commit. The mod does not check where it goes.
-
-What you see: the file holds the expanded text, so a later Read shows the values, not the names.
+1. A script takes its paths as arguments, or relative to itself: Write with `file_path` `※scratchpad/check.py` and content that reads `sys.argv[1]`. The run command passes the constants: Bash `python3 ※scratchpad@sh/check.py ※project_root@sh`.
+2. A document keeps the real path, or one relative to the project (`src/app`): a reference in it would become the literal path anyway.
+3. A reference goes into a file's content only where the file must hold the value: a config, or `.env` with `API_URL=※api_url`. The file gets the value; your call keeps the reference. `※※api_url` leaves the reference as text.
+4. A hidden value goes only into a file meant to hold a secret, such as `.env`; never into documentation, a README or a commit. The mod does not check where it goes.
 
 ## 8. A refusal and what to do
 

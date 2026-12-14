@@ -80,6 +80,9 @@ const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/
 export const isIdent = (s: string): boolean => IDENT.test(s)
 export const isName = (s: string): boolean => s.length <= NAME_MAX && IDENT.test(s)
 export const isReserved = (s: string): boolean => SPACE_SET.has(s) || BUILTIN_SET.has(s)
+// [SP_NVAL_01_06] [SP_NVAL_03_01] A file (the person's TOML, a session's space.json) refuses only a space name: a
+// value named as a built-in, which may have become built-in after it was written, stays and RUNTIME shadows it.
+export const isSpaceName = (s: string): boolean => SPACE_SET.has(s)
 
 const isFirst = (c: string): boolean => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c === '_'
 const isNameChar = (c: string): boolean => isFirst(c) || (c >= '0' && c <= '9')
@@ -245,7 +248,7 @@ function parseRef(
 // What Resolve ([SP_NVAL_02_02]) answers for one (space, name) of one operation.
 export type Resolved =
   | { kind: 'found'; ref: string; content: string; capture: boolean } // capture: origin = capture (opaque)
-  | { kind: 'missing' } // NV_UNKNOWN_NAME: the fallback applies
+  | { kind: 'missing'; reason?: string } // NV_UNKNOWN_NAME: the fallback applies; reason names a built-in the session has not
   | { kind: 'error'; code: NvCode; ref: string | null; reason: string | null } // no fallback saves these
 
 export interface ResolvePort {
@@ -395,7 +398,7 @@ async function insert(run: Run, ref: RefItem, depth: number, stack: readonly str
   let content: string
   if (r.kind === 'missing') {
     if (ref.fallback === null) {
-      addError(run, error('NV_UNKNOWN_NAME', ref.raw, container))
+      addError(run, error('NV_UNKNOWN_NAME', ref.raw, container, r.reason ?? null))
       return ''
     }
     content = ref.fallback // literal: no references are looked for in it

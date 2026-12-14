@@ -3,7 +3,7 @@
 // (`space.json` and `values/<name>`), Reserve, Release, StoreCapture, NoteUsed and FlushUsed, and the
 // process memory those share. Pure behind the ports SpaceIO and LockIO; register.ts binds them to `$`.
 
-import { type Capture, isName, isReserved, refText } from './refs'
+import { type Capture, isName, isSpaceName, refText } from './refs'
 import {
   BAD_SUFFIX,
   FILE_MAX,
@@ -94,11 +94,23 @@ export const newMemory = (loadedAt: number): Memory => ({
 })
 
 // One binding of the spaces: the ports, the mod's folder and the process memory.
+// [SP_NVAL_01_06] [SP_NVAL_01_10] What the host gives: the session's scratchpad folder (null: the session has none)
+// and the working copy a folder is in ($.vcs.detect; null: none). The operation asks each at most once, when needed.
+export interface WorkingCopy {
+  readonly vcs: string // `git` for a git repository
+  readonly root: string
+}
+export interface HostInfo {
+  scratchpad(): Promise<string | null>
+  workingCopy(path: string): Promise<WorkingCopy | null>
+}
+
 export interface Store {
   io: SpaceIO
   lock: LockIO
   root: string // absolute: $HOME/.claude/named-values
   mem: Memory
+  host?: HostInfo // absent: no scratchpad and no repository
 }
 
 // ERR-01: a swallowed failure's debug line names its label and this, never a value's content
@@ -287,8 +299,8 @@ export function parseSessionDoc(text: string, sid: string): SessionDoc | null {
   if (!isObject(v) || v.version !== 1 || v.session !== sid || !isObject(v.values) || !isObject(v.reserved) || !Array.isArray(v.used)) return null
   const names = Object.keys(v.values)
   if (names.length > VALUES_MAX) return null
-  for (const n of names) if (!isName(n) || isReserved(n) || !isMeta(v.values[n])) return null
-  for (const n of Object.keys(v.reserved)) if (!isName(n) || isReserved(n) || !isReservation(v.reserved[n])) return null
+  for (const n of names) if (!isName(n) || isSpaceName(n) || !isMeta(v.values[n])) return null
+  for (const n of Object.keys(v.reserved)) if (!isName(n) || isSpaceName(n) || !isReservation(v.reserved[n])) return null
   if (!v.used.every(isUsedRef)) return null
   // P7: a `used` past its bound is not a broken file: the newest USED_MAX stay
   const used = (v.used as string[]).slice(-USED_MAX)
@@ -551,14 +563,26 @@ export interface SpacesView {
   content(name: string): Promise<string | undefined>
 }
 
-export interface Operation extends Ids, SpacesView {}
+export interface Operation extends Ids, SpacesView {
+  scratchpad(): Promise<string | null> // [SP_NVAL_01_06] once per operation
+  gitRoot(): Promise<string | null>
+}
 
 export function operation(st: Store, ids: Ids): Operation {
   const persons = new Map<SpaceKind, Promise<PersonSnap>>()
   let session: Promise<SessionSnap> | null = null
   const contents = new Map<string, Promise<string | undefined>>()
+  let scratch: Promise<string | null> | null = null
+  let git: Promise<string | null> | null = null
   return {
     ...ids,
+    scratchpad() {
+      return (scratch ??= st.host ? st.host.scratchpad() : Promise.resolve(null))
+    },
+    // git_root: the git working copy of the project root, not of the shell's folder (plugin-hooks 186)
+    gitRoot() {
+      return (git ??= st.host ? st.host.workingCopy(ids.root).then(w => (w !== null && w.vcs === 'git' ? w.root : null)) : Promise.resolve(null))
+    },
     person(kind) {
       let p = persons.get(kind)
       if (!p) persons.set(kind, (p = readPerson(st, kind, ids.root)))

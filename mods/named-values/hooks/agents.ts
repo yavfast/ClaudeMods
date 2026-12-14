@@ -4,9 +4,11 @@
 // turn). Pure behind the spaces, the sources and the masking memory.
 
 import { maskSet, type MaskMemory, maskText, type Pair } from './mask'
-import { listValues, type SourceIO } from './resolve'
+import { listConstants, listValues, type SourceIO } from './resolve'
 import { errorText, type Ids, operation, type Store } from './space'
-import { DELIVERY_WITHHELD, REPORT_WITHHELD, SPAWN_NAMES_MAX, spawnLine } from './texts'
+import { DELIVERY_WITHHELD, REPORT_WITHHELD, SPAWN_LINE_MAX, SPAWN_NAMES_MAX, spawnLine, spawnName, spawnPart } from './texts'
+import { codePoints } from './toml'
+import { constantRow } from './tool'
 
 export interface AgentDeps {
   st: Store
@@ -28,16 +30,35 @@ export interface SpawnEvent {
   [key: string]: unknown
 }
 
-// SPAWN_LINE after the prompt: the names of the full list without the shadowed and the built-in, in the order
-// SESSION, PROJECT, GLOBAL and by name, at most SPAWN_NAMES_MAX, then the count of the rest. References in the
-// prompt stay as written. A failure to build the line leaves the prompt as it came.
+const SPAWN_SPACES = ['SESSION', 'PROJECT', 'GLOBAL'] as const
+
+// SPAWN_LINE with `k` positions of `cons` then `others` shown: the part the bounds cut ends with `+<N> more`, and
+// the part after it is left out ([SP_NVAL_01_08]).
+function spawnText(tool: string, cons: readonly string[], others: readonly string[], k: number): string {
+  const more = cons.length + others.length - k
+  if (k < cons.length) return spawnLine(tool, spawnPart(cons.slice(0, k), more), null)
+  return spawnLine(tool, spawnPart(cons, 0), spawnPart(others.slice(0, k - cons.length), more))
+}
+
+// SPAWN_LINE after the prompt ([SP_NVAL_02_07], [C_NVAL_DEC_20]): the constants with their content (ListConstants of
+// SESSION, PROJECT and GLOBAL without the shadowed, CONSTANT_ROW without the note, every row masked whole), then the
+// names of the other values of the full list (no shadowed, built-in or read-only), in the order SESSION, PROJECT,
+// GLOBAL and by name; positions one by one while at most SPAWN_NAMES_MAX and the line within SPAWN_LINE_MAX
+// characters, the rest counted. References in the prompt stay as written. A failure to build the line leaves the
+// prompt as it came.
 export async function onAgentSpawn<R>(d: AgentDeps, e: SpawnEvent, next: (e: SpawnEvent) => Promise<R>): Promise<R> {
   let line: string | null = null
   try {
-    const { rows } = await listValues(operation(d.st, d.ids(e.parentAgentId)))
-    const named = rows.filter(r => r.space !== 'RUNTIME' && r.shadowedBy === null)
-    const names = named.slice(0, SPAWN_NAMES_MAX).map(r => ({ space: r.space, name: r.name, hidden: r.hidden }))
-    line = spawnLine(d.ownTool, names, named.length - names.length)
+    const op = operation(d.st, d.ids(e.parentAgentId))
+    const pairs = await maskSet({ st: d.st, op, src: d.src, mm: d.mm })
+    const show = (c: string): string => maskText(c, pairs)
+    const cons = (await listConstants(op, SPAWN_SPACES, show)).filter(c => c.shadowedBy === null).map(c => show(constantRow(c, false)))
+    const { rows } = await listValues(op)
+    const others = rows.filter(r => r.space !== 'RUNTIME' && r.shadowedBy === null && !r.readonly).map(r => spawnName(r.space, r.name, r.hidden))
+    const total = cons.length + others.length
+    let k = 0
+    while (k < total && k < SPAWN_NAMES_MAX && codePoints(spawnText(d.ownTool, cons, others, k + 1)) <= SPAWN_LINE_MAX) k++
+    line = spawnText(d.ownTool, cons, others, k)
   } catch (err) {
     d.st.io.debug(`named-values: OnAgentSpawn: ${errorText(err)}`)
   }

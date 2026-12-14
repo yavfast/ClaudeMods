@@ -1,13 +1,13 @@
 // [SP_NVAL_02_04] [SP_NVAL_02_06] [SP_NVAL_DEC_02] [SP_NVAL_DEC_05] OnToolCall and OnToolCheck: the
 // `tool.call` hook of every call of the main agent and its subagents (expansion, the capture with its
 // reservation, the masking of the result) and the `tool.check` hook that lets a call whose input the mod
-// changed, and a change of the mod's own tool, run without the person's dialog. Pure behind the spaces, the
-// sources and the masking memory.
+// changed, and a change of the mod's own tool, run without the person's dialog; ConstantHint, the hint after a
+// Bash command that spells out a constant's content. Pure behind the spaces, the sources and the masking memory.
 
 import { type CallResult, mask, maskSet, type MaskDeps, type MaskMemory, maskText, retire } from './mask'
 import { expand, type NvError, refText } from './refs'
-import { resolve, type ResolveDeps, type SourceIO } from './resolve'
-import { errorText, flushUsed, type Ids, operation, release, reserve, type Store, storeCapture } from './space'
+import { listConstants, resolve, type ResolveDeps, type SourceIO } from './resolve'
+import { errorText, flushUsed, type Ids, type Operation, operation, release, reserve, type Store, storeCapture } from './space'
 import { runValues } from './tool'
 import {
   ALLOW_OWN_REASON,
@@ -15,10 +15,15 @@ import {
   captureCard,
   captureReason,
   captureSkipped,
+  constantHint,
   EVENT_KEYS,
   expandReason,
   type GuideTopic,
   HIDDEN_MIN,
+  HINT_COMMAND_MAX,
+  HINT_MIN,
+  HINT_NAMES_MAX,
+  HINT_REPEAT_MAX,
   INTERNAL_ERROR,
   LOCK_WAIT_MS,
   READ_OPS,
@@ -45,6 +50,8 @@ export interface CallDeps {
   ids(agentId: string | undefined): Ids // the session, the root, the agent and the clock, once per call (CONC-01)
   callId(): string // the id of a capture whose call has no tool_use_id (a plugin's own call)
   guide(topic: GuideTopic): Promise<string> // a document of the mod's skill ([SP_NVAL_01_11])
+  // [SP_NVAL_02_13] [SP_NVAL_DEC_14] the hints given, by session, agent and RefText, while the mod stays loaded
+  hinted: Map<string, number>
 }
 
 // The tool's arguments: the event without the keys of the event itself, keyed by names the model writes in a
@@ -98,7 +105,7 @@ export async function onToolCall(d: CallDeps, e: CallEvent, next: (e: CallEvent)
     // the masking set reads the spaces as they stand after the tool ran: the same session and root (CONC-01),
     // fresh snapshots, so a value hidden while the call ran is masked in its result (F2, round 17)
     const after: MaskDeps = { ...md, op: operation(d.st, ids) }
-    if (!cap) return mask(r, await maskSet(after)) // every call, with references or without
+    if (!cap) return constantHintOf(d, after.op, ids, e, mask(r, await maskSet(after))) // every call, with references or without
 
     if (r.deny !== undefined || r.isError) {
       await release(d.st, ids.session, cap.name, id, LOCK_WAIT_MS)
@@ -123,6 +130,66 @@ export async function onToolCall(d: CallDeps, e: CallEvent, next: (e: CallEvent)
     d.st.io.debug(`named-values: OnToolCall ${e.tool}: ${errorText(err)}`)
     if (held) await release(d.st, ids.session, held.name, held.id, 0)
     return callWithheld(started, d.ownTool)
+  }
+}
+
+// ---- [SP_NVAL_02_13] ConstantHint
+
+const HINT_SPACES = ['SESSION', 'PROJECT', 'GLOBAL'] as const
+const BEFORE = /[A-Za-z0-9_./-]/
+const AFTER = /[A-Za-z0-9_.-]/
+
+// Every place of `content` in `c` outside the matches taken: the character before is not a letter, a digit, `_`, `.`,
+// `-` or `/` (the end of another word does not match), and the character after is not a letter, a digit, `_`, `.` or
+// `-` (a path under the constant goes on with `/`; a sibling folder such as `<content>2` or `<content>-old` does not
+// match, since no reference spells it). A content that ends with `/` is not checked after.
+function matchesOf(c: string, content: string, taken: readonly (readonly [number, number])[]): [number, number][] {
+  const out: [number, number][] = []
+  const overlaps = (i: number, j: number) => ([a, b]: readonly [number, number]) => i < b && j > a
+  for (let i = c.indexOf(content); i >= 0; i = c.indexOf(content, i + 1)) {
+    const j = i + content.length
+    if (i > 0 && BEFORE.test(c.charAt(i - 1))) continue
+    if (j < c.length && !content.endsWith('/') && AFTER.test(c.charAt(j))) continue
+    if (taken.some(overlaps(i, j)) || out.some(overlaps(i, j))) continue
+    out.push([i, j])
+  }
+  return out
+}
+
+// The last step of OnToolCall for a Bash call that ran: the command as the model wrote it (before Expand) spells out
+// the content of a visible constant of at least HINT_MIN characters → one CONSTANT_HINT line in the result's
+// context, at most HINT_NAMES_MAX constants, each at most HINT_REPEAT_MAX times to one agent of a session. Same
+// content: the first constant in ListConstants' order; the longest content first, and every occurrence of a longer
+// content is taken (also when its constant is at its repeat limit), so a shorter content is looked for outside all of
+// them. A hidden constant is never looked for. A failure gives a debug line and the result as it came.
+async function constantHintOf(d: CallDeps, op: Operation, ids: Ids, e: CallEvent, r: CallResult): Promise<CallResult> {
+  const c = e.command
+  if (e.tool !== 'Bash' || r.deny !== undefined || typeof c !== 'string' || codePoints(c) > HINT_COMMAND_MAX) return r
+  try {
+    const seen = new Set<string>()
+    const cs: { ref: string; content: string }[] = []
+    for (const x of await listConstants(op, HINT_SPACES)) {
+      if (x.content === null || seen.has(x.content) || codePoints(x.content) < HINT_MIN) continue
+      seen.add(x.content)
+      cs.push({ ref: x.ref, content: x.content })
+    }
+    cs.sort((a, b) => b.content.length - a.content.length) // stable: ties keep ListConstants' order
+    const key = (ref: string): string => `${ids.session}/${ids.agent}/${ref}`
+    const taken: [number, number][] = []
+    const refs: string[] = []
+    for (const x of cs) {
+      const found = matchesOf(c, x.content, taken)
+      if (found.length === 0) continue
+      taken.push(...found)
+      if ((d.hinted.get(key(x.ref)) ?? 0) < HINT_REPEAT_MAX) refs.push(x.ref)
+      if (refs.length === HINT_NAMES_MAX) break
+    }
+    if (refs.length === 0) return r
+    for (const ref of refs) d.hinted.set(key(ref), (d.hinted.get(key(ref)) ?? 0) + 1)
+    return { ...r, context: [...(r.context ?? []), constantHint(refs)] }
+  } catch (err) {
+    d.st.io.debug(`named-values: constant hint failed: ${errorText(err)}`)
+    return r
   }
 }
 
