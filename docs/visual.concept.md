@@ -3,14 +3,14 @@
 > **Code:** C_VIS
 > **Status:** active
 > **Created:** 2026-11-24
-> **Updated:** 2026-12-07
+> **Updated:** 2026-12-15
 > **Author:** `claude-session-a8d9cb89`
 > **Owner:** розробник ClaudeMods; мод `mods/visual`
 > **Complexity:** high — власна нотація з потоковим розбором, розкладка діаграм, два місця показу, форми з поверненням значень
 > **Criticality:** peripheral — збій мода забирає лише малюнки; розмова, її текст і інші моди від нього не залежать
 >
 > **Depends on:** none
-> **Used by:** [C_SESS](./session_view.concept.md) (сторінка — варіант D рішення DEC_11, компоненти, смужка)
+> **Used by:** [C_SESS](./session_view.concept.md) (сторінка — варіант D рішення DEC_11, компоненти, смужка), [C_APPS](./mcp_apps.concept.md) (сторінка, картка виклику під чужим інструментом, системне відкриття)
 > **Spike:** [render_surfaces.spike.md](./render_surfaces.spike.md), ширина малюнка — [visual_adaptive_width.spike.md](./visual_adaptive_width.spike.md); походження ідей нотації — [ext_adoption/openui.md](./ext_adoption/openui.md) (H1–H3, D1–D3)
 > **Specification:** [SP_VIS](./visual.sp.md)
 > **Plan:** [visual.plan.md](./visual.plan.md)

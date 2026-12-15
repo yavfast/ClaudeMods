@@ -251,6 +251,7 @@ freshness:
 | 184 | Запис звіту `.md` субагентом відмовлено; позначка «UNREVIEWED» на частині звітів субагентів | [plugin-hooks-messaging.md#p184](plugin-hooks-messaging.md#p184) |
 | 185 | Налаштування `language` людини переходить у дочірній `claude -p` | [plugin-hooks-dev.md#p185](plugin-hooks-dev.md#p185) |
 | 186 | `$.session.info().scratchpadDir` немає в `claude -p`; у VS Code є, у субагентів та сама тека; `$.session.repo()` іде за `cd` оболонки — корінь git кореня проєкту дає `$.vcs.detect` | [plugin-hooks-api.md#p186](plugin-hooks-api.md#p186) |
+| 187 | «Віджет» у CLI — вигляд MCP Apps (`ui://`, `read_widget_context`), малює хост-застосунок (Claude desktop, claude.ai), не CLI і не розширення VS Code (документація Claude: «doesn't render the UI»; наживо: UI в `initialize` не оголошено, `ui://` не читається, модель бачить лише `structuredContent`); віджети головного екрана Claude — без API, поза сесією; мод-хост: `$.mcp.call` і `ReadMcpResourceTool` є, `_meta` інструментів моду недоступне, у `ToolSpec` поля `_meta` немає; наживо: `ReadMcpResourceTool` дає моду весь ресурс, `$.mcp.call` не бачить app-only інструментів, `meta` результату лише в транскрипті | [plugin-hooks-ui.md#p187](plugin-hooks-ui.md#p187) |
 
 ## References
 

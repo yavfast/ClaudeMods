@@ -3,14 +3,14 @@
 > **Code:** C_SESS
 > **Status:** active
 > **Created:** 2026-11-25
-> **Updated:** 2026-12-11
+> **Updated:** 2026-12-15
 > **Author:** `claude-session-a8d9cb89`
 > **Owner:** розробник ClaudeMods; мод `mods/visual`, частина «представлення сесії» з власним перемикачем ([DEC_07](./session_view.core.concept.md#C_SESS_DEC_07))
 > **Complexity:** high — події кількох агентів, сторінка з живими оновленнями, макетом і скриптами секцій від агента з перевіркою мода, карта об'єктів з розкладкою графа й фокусом із викликів, рівні взаємодії, ведучий — головний агент з оповідачем мода ([DEC_02](./session_view.core.concept.md#C_SESS_DEC_02))
 > **Criticality:** peripheral — збій забирає лише сторінку й смужку; розмова й робота агентів від них не залежать. Зовнішні запити ([3.6](./session_view.interaction.concept.md#C_SESS_03_06)) — `supporting`
 >
 > **Depends on:** [C_VIS](./visual.concept.md) (основа: сторінка через локальний сервер мода — варіант D рішення [C_VIS_DEC_11](./visual.places.concept.md#C_VIS_DEC_11), словник компонентів і перетворювачі, смужка); [C_FOLD](./context_folds.concept.md#C_FOLD_03_05) (довіра за авторством)
-> **Used by:** —
+> **Used by:** [C_APPS](./mcp_apps.concept.md) (вкладки сторінки, зовнішні запити, рівні взаємодії)
 > **Spike:** [session_view.spike.md](./session_view.spike.md) (ведучий: заміри форм на одному завданні, аналоги; відповідь на діалог вибору зі сторінки); [render_surfaces.spike.md](./render_surfaces.spike.md) (Entry 1–2 — смужка над полем вводу, Entry 5 — сторінка через локальний сервер); [context_supervisor.spike.md](./context_supervisor.spike.md) (окремий агент — найдорожча форма; авторитетне формулювання ламає скепсис агента)
 > **Specification:** [SP_SESS](./session_view.sp.md)
 > **Plan:** [session_view.plan.md](./session_view.plan.md)

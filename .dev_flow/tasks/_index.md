@@ -30,6 +30,8 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261215_113900_mcp-apps-host](task_20261215_113900_mcp-apps-host.md) — `0da8cc5e` — `in-progress` 2026-12-15 — Концепт C_APPS: мод `visual` як хост виглядів MCP Apps для HTTP-серверів сесії — вкладка «Застосунки» сторінки, картка під викликом, власне з'єднання лише з HTTP-серверами
+- [task_20261215_090057_widgets-api](task_20261215_090057_widgets-api.md) — `0da8cc5e` — `in-progress` 2026-12-15 — Спайк: віджети Claude (стаття «Make widgets») — віджети головного екрана мобільного застосунку без API, недоступні з чату сесії; «widget» у CLI — вигляд MCP Apps, VS Code не малює
 - [task_20261214_143612_skill-constants](task_20261214_143612_skill-constants.md) — `a2a3a659` — `done` 2026-12-14 — Константи без кроку створення: константи GLOBAL тек навичок (1a), вбудовані константи мода `skill_<ім'я>`, `transcripts_dir`, `memory_dir` (1b, фаза 12 PL_NVAL); аналіз транскриптів: знак `※` — не перешкода
 - [task_20261214_130018_freehand-evidence](task_20261214_130018_freehand-evidence.md) — `dcc243e8` — `done` 2026-12-14 — Виміри FreeHand у навичку знань context-editing (M1): вимір агента-редактора, довжина задачі, рівень моделі, межі доказів
 - [task_20261214_120442_adopt-free-hand](task_20261214_120442_adopt-free-hand.md) — `dcc243e8` — `done` 2026-12-14 — Аналіз запозичень з microsoft/FreeHand (харнес, де модель сама керує своїм контекстом): FreeHand @ `a5e3ebe` + стаття arXiv 2612.02442: high 0; medium 5 — M1 виміри в навичку `context-editing` (take), M2–M5 defer; похідні D1–D2; рецензія: раунд 1 FAIL (4 should) → раунд 2 confirm PASS
