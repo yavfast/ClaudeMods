@@ -3,7 +3,7 @@
 > **Code:** SP_NVAL (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-14
+> **Updated:** 2026-12-17
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
 > Файли просторів людини (підмножина TOML, §01_03) і сесії (§01_04), вбудовані значення `RUNTIME` (§01_06), розв'язання імені Resolve (§02_02), пошук тек навичок FindSkills (§02_15), читання, запис і замок файлів просторів (§02_09), резервування, захоплення й прибирання сесій (§02_10), константи з вмістом ListConstants (§02_14) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте сховище, формат файлів, замки чи розв'язання (модулі `hooks/toml.ts`, `hooks/space.ts`, `hooks/lock.ts`, `hooks/resolve.ts`, `hooks/sweep.ts`).
@@ -42,6 +42,18 @@ hidden = true
 readonly = true
 note = 'токен GitHub'
 
+[deploy]                           # шаблон команди: вміст — тіло, параметри — ключ params
+value = '''
+rsync -a -- "$file" "$target":/srv/releases/
+'''
+note = 'Uploads a release file to a host'
+readonly = true
+params = [
+  { name = 'target', description = 'target host: staging or prod' },
+  { name = 'file', description = 'the release file' },
+  { name = 'note', description = 'note attached to the upload', default = 'none' },
+]
+
 [build_log]                        # записав агент
 value = '''
 два рядки \ $ "без екранування"
@@ -57,10 +69,11 @@ updated = '2026-12-12T13:40:00+02:00'
 |---------|-------|
 | Ключі кореня | до першої таблиці: `version = 1` (обов'язковий, ціле) і `root = '<корінь>'` (обов'язковий у файлі `PROJECT`, заборонений у `global.toml`) |
 | Таблиця | `[name]` чи `["name"]`, одна на значення; ім'я — граматика імені [§01_05](./named_values.refs.sp.md#SP_NVAL_01_05); крапкових імен і `[[масивів]]` немає; повтор таблиці — помилка |
-| Ключі таблиці | `value`, `env`, `command`, `note`, `hidden`, `readonly`, `owner`, `origin` (`'person'`, `'agent'` чи `'capture'`; без ключа — `person`), `updated`; інший ключ — помилка (друкарська помилка в `hidden` не лишає секрет видимим); повтор ключа — помилка; значення ключа — за обмеженнями [§01_02](./named_values.sp.md#SP_NVAL_01_02) (`note` — один рядок ≤ 500 символів, `env` — граматика змінної, `owner` — `person` чи `<id>/<агент>`, `updated` — рядок часу, який читає годинник, як `'2026-12-12T13:40:00+02:00'`), порушення — помилка розбору з рядком ключа |
+| Ключі таблиці | `value`, `env`, `command`, `note`, `hidden`, `readonly`, `params`, `owner`, `origin` (`'person'`, `'agent'` чи `'capture'`; без ключа — `person`), `updated`; інший ключ — помилка (друкарська помилка в `hidden` не лишає секрет видимим); повтор ключа — помилка; значення ключа — за обмеженнями [§01_02](./named_values.sp.md#SP_NVAL_01_02) (`note` — один рядок ≤ 500 символів, `env` — граматика змінної, `owner` — `person` чи `<id>/<агент>`, `updated` — рядок часу, який читає годинник, як `'2026-12-12T13:40:00+02:00'`), порушення — помилка розбору з рядком ключа |
 | Рядок | `'буквальний'`, `"базовий"` з екрануваннями `\b \t \n \f \r \" \\ \uXXXX \UXXXXXXXX`, `'''багаторядковий буквальний'''`, `"""багаторядковий базовий"""`; перший перенос одразу після відкривальних лапок багаторядкового рядка відкидається; керівні символи, крім табуляції й переносу в багаторядковому, — помилка |
-| Інші значення | `true` / `false`; десяткове ціле без провідних нулів (лише `version`); однорядковий масив з 1…COMMAND_ARGS_MAX рядків (лише `command`); дата й час — як рядок у лапках |
-| Без лапок | рядок без лапок, вбудована таблиця, дробове число — помилка з номером рядка |
+| Інші значення | `true` / `false`; десяткове ціле без провідних нулів (лише `version`); однорядковий масив з 1…COMMAND_ARGS_MAX рядків (лише `command`); масив вбудованих таблиць (лише `params`, рядок нижче); дата й час — як рядок у лапках |
+| Параметри шаблону | `params = [ … ]` в одному чи кількох рядках ([SP_NVAL_DEC_16](./named_values.sp.md#SP_NVAL_DEC_16)); елемент — вбудована таблиця в одному рядку з ключами `name`, `description` і необов'язковим `default`, кожен — однорядковий рядок `'…'` чи `"…"`; між елементами — кома, після останнього кома дозволена; коментар — на окремому рядку масиву чи після елемента; `params = []` — значення без параметрів; інший ключ елемента, повтор ключа, елемент не таблиця — помилка з рядком елемента; правила шаблону [templates §01_12](./named_values.templates.sp.md#SP_NVAL_01_12) (ім'я параметра, повтор, опис, типове, PARAMS_MAX, непорожня `note`, лише з `value`) — помилка з рядком ключа `params` |
+| Без лапок | рядок без лапок, вбудована таблиця поза `params`, багаторядковий масив поза `params`, дробове число — помилка з номером рядка |
 | Коментарі | `#` до кінця рядка — на окремому рядку або після значення |
 | Рядки | LF чи CRLF; файл без кінцевого переносу дозволено |
 | Розмір | ≤ FILE_MAX байтів; більший файл — нечитаний |
@@ -93,6 +106,7 @@ updated = '2026-12-12T13:40:00+02:00'
 | size | int | yes | — | 0…VALUE_MAX | символів вмісту |
 | lines | int | yes | — | ≥ 0 | рядків вмісту: кількість переносів `\n`, плюс один, коли вміст непорожній і не закінчується переносом |
 | truncated | bool | yes | `false` | `true` лише при `origin = capture` | вміст обрізано до VALUE_MAX |
+| params | Param[] | no | `[]` | правила шаблону [templates §01_12](./named_values.templates.sp.md#SP_NVAL_01_12); запис, що їх порушує, — нечитаний: посилання на нього відмовляються з `NV_SPACE_UNREADABLE` | параметри шаблону команди: `{name, description, default}`, `default` — рядок чи null |
 | updated | string | yes | — | час | коли мод записав значення |
 
 **Запис `reserved`:**
@@ -148,7 +162,7 @@ updated = '2026-12-12T13:40:00+02:00'
 | Code | Condition | Guidance |
 |------|-----------|----------|
 | NV_UNKNOWN_NAME | імені немає в жодному розглянутому просторі; вбудованої константи, якої хост чи диск не дав, і імені з SKILL_PREFIX без теки й без значення в просторах — з причиною BUILTIN_ABSENT | перелік `values op=list`; запасний вміст `«…»` |
-| NV_SPACE_UNREADABLE | файл простору не розбирається; у просторі сесії — запис без файлу вмісту `values/<name>` ([§01_04](#SP_NVAL_01_04)) | назва файлу й рядок — людині виправити файл |
+| NV_SPACE_UNREADABLE | файл простору не розбирається; у просторі сесії — запис без файлу вмісту `values/<name>` чи запис, `params` якого порушують правила шаблону (`<sessions/<id>/space.json>: <name>: <причина>`, [§01_04](#SP_NVAL_01_04)) | назва файлу й рядок — людині виправити файл |
 | NV_SOURCE_FAILED | змінної немає, команда впала, вийшла за SOURCE_TIMEOUT_MS, дала порожній вивід чи вивід понад VALUE_MAX символів | назва значення й причина, без виводу команди |
 | NV_HIDDEN_SHORT | приховане значення людини коротше HIDDEN_MIN | людині подовжити чи зняти `hidden` |
 
@@ -189,13 +203,15 @@ text = read file now (не з кешу); parsed = parse(text)
 IF parsed unreadable: NV_SPACE_UNREADABLE                         # у зіпсований файл не пишемо
 IF file is PROJECT AND parsed.root != root: NV_SPACE_UNREADABLE (the file belongs to another project root with the same key)   # файл іншого кореня — його, не переписуємо (§01_01)
 new = surgical edit of text:
-    змінений запис — заміна рядків його ключів (кінцеві коментарі ключів лишаються),
+    змінений запис — заміна рядків його ключів (кінцеві коментарі ключів лишаються; багаторядковий `params` — весь діапазон від `params =` до закривальної `]`),
     ключі, яких у новому записі немає (`env`, `command` після запису вмісту), — видалення їхніх рядків,
     нові ключі — після останнього ключа запису,
     новий запис — таблиця в кінці файлу,
     видалення — заголовок, ключі й один порожній рядок після них
     рядки поза записом — байт у байт; CRLF і відсутній кінцевий перенос зберігаються, крім видалення запису, яким файл закінчувався: тоді рядок перед ним лишається байт у байт разом зі своїм переносом (I4 переважує)
     рядок пишеться як '…', коли можна; інакше '''…''' для багаторядкового без '''; інакше екранований "…"
+    `params` пишеться багаторядковим масивом: `params = [`, рядок на параметр `  { name = '…', description = '…'[, default = '…'] },`, `]`;
+        рядки елементів — однорядкові, '…' коли можна, інакше екранований "…"; запис без параметрів — ключ `params` видаляється, крім явного `params = []` людини: воно лишається, як явні типові значення інших ключів
 IF bytes(new) > FILE_MAX: NV_TOO_BIG (space file over FILE_MAX bytes)   # файл, який мод зробив би нечитаним, не пишемо (I4)
 write new to a temporary file beside path (mode 600), rename over path
 ```
@@ -212,16 +228,16 @@ write new to a temporary file beside path (mode 600), rename over path
 
 ### 02_14. ListConstants  {#SP_NVAL_02_14}
 
-**Purpose:** константи, які мод показує з вмістом: перелік на початку сесії (StartList, [hooks §02_12](./named_values.hooks.sp.md#SP_NVAL_02_12)), рядок субагента (OnAgentSpawn, [hooks §02_07](./named_values.hooks.sp.md#SP_NVAL_02_07)) і нагадування (ConstantHint, [hooks §02_13](./named_values.hooks.sp.md#SP_NVAL_02_13)); [3.10 концепту](./named_values.mechanisms.concept.md#C_NVAL_03_10), [C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20).
+**Purpose:** константи й шаблони команд ([templates §01_12](./named_values.templates.sp.md#SP_NVAL_01_12)), які мод показує з вмістом: перелік на початку сесії (StartList, [hooks §02_12](./named_values.hooks.sp.md#SP_NVAL_02_12)), рядок субагента (OnAgentSpawn, [hooks §02_07](./named_values.hooks.sp.md#SP_NVAL_02_07)) і нагадування (ConstantHint, [hooks §02_13](./named_values.hooks.sp.md#SP_NVAL_02_13)); [3.10 концепту](./named_values.mechanisms.concept.md#C_NVAL_03_10), [C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20).
 
 **Input:**
 | Parameter | Type | Required | Constraints |
 |-----------|------|----------|-------------|
 | op | ResolveContext | yes | операція виклику чи переліку ([data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)) |
-| spaces | set of `SESSION` \| `PROJECT` \| `GLOBAL` | yes | простори, чиї значення з `readonly` стають константами |
+| spaces | set of `SESSION` \| `PROJECT` \| `GLOBAL` | yes | простори, чиї значення з `readonly` стають константами, а значення з `params` — шаблонами з будь-яким правом |
 | show | string → string | no | для видимого вмісту; StartList і OnAgentSpawn дають MaskText(·, `pairs`); без нього — вміст як є |
 
-**Output:** список Constant ([data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)): спершу вбудовані константи BUILTIN_CONSTANTS, які є, у їхньому порядку (п'ять імен, тоді теки навичок за абеткою, [SP_NVAL_DEC_15](./named_values.sp.md#SP_NVAL_DEC_15)), тоді значення з `readonly` просторів `spaces` у порядку `SESSION`, `PROJECT`, `GLOBAL`, за абеткою.
+**Output:** список Constant ([data §01_10](./named_values.data.sp.md#SP_NVAL_01_10)): спершу вбудовані константи BUILTIN_CONSTANTS, які є, у їхньому порядку (п'ять імен, тоді теки навичок за абеткою, [SP_NVAL_DEC_15](./named_values.sp.md#SP_NVAL_DEC_15)), тоді значення з `readonly` і шаблони команд просторів `spaces` у порядку `SESSION`, `PROJECT`, `GLOBAL`, за абеткою; Constant шаблону має `params`.
 
 **Processing logic:**
 ```
@@ -234,12 +250,12 @@ FOR n IN [project_root, scratchpad, git_root, transcripts_dir, memory_dir] + nam
 FOR s IN [SESSION, PROJECT, GLOBAL] WHERE s IN spaces:
     snap = op.snapshot(s)
     IF snap.unreadable: CONTINUE                         # рядок нечитаного простору дає list
-    FOR name IN sorted(snap.entries) WHERE snap.entries[name].readonly:
+    FOR name IN sorted(snap.entries) WHERE snap.entries[name].readonly OR snap.entries[name].params non-empty:   # шаблон — з будь-яким правом
         e = snap.entries[name]
         out.add({ ref: RefText(s, name), builtin: false,
                   content: (e.hidden OR e.env OR e.command) ? null : show(e.content),   # константа сесії — вміст із values/<name>, як для read
                   source: e.hidden ? null : e.env ? env : e.command ? command : null,   # прихована — `(hidden)` і з джерелом
-                  note: e.note, shadowedBy: ShadowedBy(s, name, op) })   # RUNTIME для імені з BUILTINS чи імені теки навички, інакше перший простір перед s, що має ім'я
+                  note: e.note, shadowedBy: ShadowedBy(s, name, op), params: e.params })   # RUNTIME для імені з BUILTINS чи імені теки навички, інакше перший простір перед s, що має ім'я
 RETURN out
 ```
 
@@ -310,3 +326,5 @@ SkillName(folderName):
 | 2026-12-14 | C_NVAL_DEC_21: §01_06 — `transcripts_dir`, `memory_dir`, `skill_<ім'я>` і правило імен тек навичок; §02_02 — порядок для імені теки навички й причина відмови; §02_14 — порядок вбудованих констант; новий контракт §02_15 FindSkills |
 | 2026-12-14 | §01_06 — видалення значення з зарезервованим іменем (SKILL_PREFIX чи BUILTINS) відмовляє `NV_RESERVED`; значення лишається до прибирання сесії чи правки файлу людини (пункт беклогу PL_NVAL з рецензії фази 11, раунд 1, P3; PL_NVAL фаза 12, крок A) |
 | 2026-12-14 | Рецензія фази 12, раунд 1: §02_02 — причина BUILTIN_ABSENT лише для форми без простору чи з `RUNTIME`, як у §01_06 (DOC-01); §02_15 — тека налаштувань без скісних рисок у кінці, `/` — не тека; збій хоста на одній теці всередині теки навичок пропускає лише її |
+| 2026-12-17 | Шаблони команд (задача task_20261217_162611_command-templates): §01_03 — ключ `params` (масив вбудованих таблиць, SP_NVAL_DEC_16, розробник) і приклад; §01_04 — поле `params`; §02_09 — запис `params` WriteEntry; §02_14 — шаблони з будь-яким правом серед констант |
+| 2026-12-17 | рецензія фази 13, раунд 1: §02_02 Errors — NV_SPACE_UNREADABLE для запису `space.json`, `params` якого порушують правила шаблону |

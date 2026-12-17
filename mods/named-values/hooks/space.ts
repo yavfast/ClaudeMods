@@ -27,19 +27,17 @@ import {
 } from './texts'
 import { type Locked, type LockIO, withLock } from './lock'
 import { findSkills, type SkillFolder } from './skills'
+import { type Param, paramsOf } from './templates'
+import { codePoints, cutCodePoints, lineCount, utf8Bytes } from './measure'
 import {
-  codePoints,
-  cutCodePoints,
   isAgentOwner,
   isNote,
-  lineCount,
   newSpaceFile,
   type ParsedFile,
   parseSpaceFile,
   type PersonEntry,
   type PersonRecord,
   type SpaceKind,
-  utf8Bytes,
   writeTable,
 } from './toml'
 
@@ -243,6 +241,7 @@ export interface SessionMeta {
   size: number
   lines: number
   truncated: boolean
+  params?: Param[] // [SP_NVAL_01_04] a template's; absent: none (a template's rules: SessionProblem in resolve.ts)
   updated: string
 }
 
@@ -287,6 +286,7 @@ function isMeta(v: unknown): v is SessionMeta {
     isInt(v.lines, 0, Number.MAX_SAFE_INTEGER) &&
     typeof v.truncated === 'boolean' &&
     (v.truncated === false || v.origin === 'capture') &&
+    (v.params === undefined || paramsOf(v.params) !== null) &&
     typeof v.updated === 'string'
   )
 }

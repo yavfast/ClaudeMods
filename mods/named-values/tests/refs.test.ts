@@ -1,12 +1,16 @@
 import { expect, test } from 'claude-code/testing'
 import { expand, parseItems, refText, shellQuote, type Resolved, type ResolvePort } from '../hooks/refs'
 import { EXPANSION_OVER_LIMIT, VALUE_MAX, type Space } from '../hooks/texts'
+import type { Param } from '../hooks/templates'
 
 // ---- fakes: a resolve port over fixed spaces ([SP_NVAL_02_02] shadowing SESSION, PROJECT, GLOBAL)
 
 interface Fake {
   content: string
   capture?: boolean
+  params?: Param[] // [SP_NVAL_01_12] a command template
+  note?: string
+  hidden?: boolean
 }
 
 const OWN = 'mcp__named-values__values'
@@ -20,7 +24,9 @@ function port(spaces: Partial<Record<Space, Record<string, Fake>>>): ResolvePort
       const order: Space[] = space === null ? ['SESSION', 'PROJECT', 'GLOBAL'] : [space]
       for (const s of order) {
         const v = spaces[s]?.[name]
-        if (v !== undefined) return { kind: 'found', ref: refText(s, name), content: v.content, capture: v.capture === true }
+        if (v !== undefined) {
+          return { kind: 'found', ref: refText(s, name), content: v.content, capture: v.capture === true, params: v.params ?? [], note: v.note ?? '', hidden: v.hidden === true }
+        }
       }
       return { kind: 'missing' }
     },
@@ -37,13 +43,13 @@ test('[SP_NVAL_05_01] ParseItems: усі форми', async () => {
   const { items, errors } = parseItems('※a ※PROJECT::b ※c@sh ※d«x y» ※※e ※→f@show ※1 ※ g', false)
   expect(errors).toEqual([])
   expect(items).toEqual([
-    { kind: 'ref', space: null, name: 'a', sh: false, fallback: null, raw: '※a' },
+    { kind: 'ref', space: null, name: 'a', sh: false, fallback: null, raw: '※a', args: null },
     { kind: 'text', text: ' ' },
-    { kind: 'ref', space: 'PROJECT', name: 'b', sh: false, fallback: null, raw: '※PROJECT::b' },
+    { kind: 'ref', space: 'PROJECT', name: 'b', sh: false, fallback: null, raw: '※PROJECT::b', args: null },
     { kind: 'text', text: ' ' },
-    { kind: 'ref', space: null, name: 'c', sh: true, fallback: null, raw: '※c@sh' },
+    { kind: 'ref', space: null, name: 'c', sh: true, fallback: null, raw: '※c@sh', args: null },
     { kind: 'text', text: ' ' },
-    { kind: 'ref', space: null, name: 'd', sh: false, fallback: 'x y', raw: '※d«x y»' },
+    { kind: 'ref', space: null, name: 'd', sh: false, fallback: 'x y', raw: '※d«x y»', args: null },
     { kind: 'text', text: ' ※e ' },
     { kind: 'capture', name: 'f', show: true, overwrite: false, raw: '※→f@show' },
     { kind: 'text', text: ' ※1 ※ g' },
@@ -52,14 +58,14 @@ test('[SP_NVAL_05_01] ParseItems: усі форми', async () => {
 
 test('[SP_NVAL_05_01] ParseItems: уточнення не зі словника — посилання й буквальний текст', async () => {
   expect(parseItems('※user@shop', false).items).toEqual([
-    { kind: 'ref', space: null, name: 'user', sh: false, fallback: null, raw: '※user' },
+    { kind: 'ref', space: null, name: 'user', sh: false, fallback: null, raw: '※user', args: null },
     { kind: 'text', text: '@shop' },
   ])
 })
 
 test('[SP_NVAL_05_01] ParseItems: незакритий запасний вміст — посилання й буквальний «', async () => {
   expect(parseItems('※d«x', false).items).toEqual([
-    { kind: 'ref', space: null, name: 'd', sh: false, fallback: null, raw: '※d' },
+    { kind: 'ref', space: null, name: 'd', sh: false, fallback: null, raw: '※d', args: null },
     { kind: 'text', text: '«x' },
   ])
 })
@@ -116,7 +122,7 @@ test('[SP_NVAL_05_04] Два захоплення в одному виклику
 
 test('[SP_NVAL_05_01] Expand: вкладені посилання', async () => {
   const r = await expand('Bash', { command: 'ls ※a' }, port({ PROJECT: { a: { content: '※b/x' }, b: { content: '/p' } } }), OWN)
-  expect(r).toEqual({ kind: 'ok', input: { command: 'ls /p/x' }, changed: true, capture: null })
+  expect(r).toEqual({ kind: 'ok', input: { command: 'ls /p/x' }, changed: true, capture: null, calls: [] })
 })
 
 test('[SP_NVAL_05_01] Expand: цикл і глибина', async () => {
@@ -186,7 +192,7 @@ test('[SP_NVAL_05_01] Expand: одна помилка на місце', async ()
 test('[SP_NVAL_02_03] Expand: позначку вирізано, поля вглиб, той самий об\'єкт без змін, усі помилки разом', async () => {
   const p = port({ SESSION: { a: { content: 'A' } } })
   const cap = await expand('Bash', { command: 'gh auth token ※→tok' }, p, OWN)
-  expect(cap).toEqual({ kind: 'ok', input: { command: 'gh auth token ' }, changed: true, capture: { name: 'tok', show: false, overwrite: false } })
+  expect(cap).toEqual({ kind: 'ok', input: { command: 'gh auth token ' }, changed: true, capture: { name: 'tok', show: false, overwrite: false }, calls: [] })
   const input = { file_path: '/x', edits: [{ old_string: 'keep', new_string: '※a' }, { old_string: 'k', new_string: 'v' }], n: 3 }
   const deep = await expand('MultiEdit', input, p, OWN)
   expect(deep.kind === 'ok' ? deep.input : null).toEqual({ ...input, edits: [{ old_string: 'keep', new_string: 'A' }, { old_string: 'k', new_string: 'v' }] })

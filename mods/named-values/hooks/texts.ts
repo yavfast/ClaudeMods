@@ -7,6 +7,9 @@
 export const MARK = '※' // U+203B REFERENCE MARK
 export const ARROW = '→' // U+2192: ※→name is a capture mark
 export const SPACE_SEP = '::'
+// [SP_NVAL_01_05] a name's first character: a Latin letter or _ (refs.ts and templates.ts read names by it)
+export const isNameStart = (c: string | undefined): boolean =>
+  c !== undefined && ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c === '_')
 export const MOD_SEP = '@'
 export const FALLBACK_OPEN = '«'
 export const FALLBACK_CLOSE = '»'
@@ -84,6 +87,14 @@ export const TOOL_NAME = 'values'
 export const OWN_TOOL = `mcp__named-values__${TOOL_NAME}`
 export const MAIN_AGENT = 'main' // [SP_NVAL_01_10] the agent of a call of the main conversation
 export const NOTE_MAX = 500 // [SP_NVAL_01_02] one line of a note
+// [SP_NVAL_01_09] [SP_NVAL_01_12] command templates: parameters of one template, characters of a parameter's description
+// and default (one line, like a note), of a value and the body lines in the template's log line ([SP_NVAL_02_19])
+export const PARAMS_MAX = 20
+export const PARAM_TEXT_MAX = 500
+export const LOG_VALUE_MAX = 200
+export const LOG_BODY_LINES_MAX = 20
+// [SP_NVAL_02_17] [C_NVAL_DEC_22] the shell that runs a template's body: the system sh the outer shell's PATH finds
+export const SHELL_PROGRAM = 'sh'
 
 // ---- [SP_NVAL_01_11] the mod's skill: its folder, its name in the host's list, the documents of `guide` and
 // the limits tests/skill-check.sh checks (the plugin tests read no files)
@@ -92,7 +103,7 @@ export const SKILL_NAME = 'using-values'
 export const SKILL = `named-values:${SKILL_NAME}` // as the host lists the skill
 export const SKILL_DESC_MAX = 250
 export const SKILL_MAX = 4000
-export const GUIDE_TOPICS = ['scenarios', 'reference'] as const
+export const GUIDE_TOPICS = ['scenarios', 'reference', 'templates'] as const // [SP_NVAL_DEC_20] templates: its own topic
 export type GuideTopic = (typeof GUIDE_TOPICS)[number]
 export const GUIDE_MAX = 9000
 // [SP_NVAL_01_09] The card under a `values` call ([SP_NVAL_02_11]): the visible content it shows (an expanded
@@ -105,8 +116,10 @@ export const guideFile = (topic: GuideTopic): string => `skills/${SKILL_NAME}/${
 // ---- [SP_NVAL_01_10] error codes ([SP_NVAL_02_01]–[SP_NVAL_02_08])
 
 export const ERROR_CODES = [
+  'NV_BAD_CALL',
   'NV_BAD_NAME',
   'NV_BAD_OP',
+  'NV_BAD_PARAMS',
   'NV_CAPTURE_BUSY',
   'NV_CAPTURE_TWICE',
   'NV_CYCLE',
@@ -145,13 +158,17 @@ export const EVENT_KEYS: ReadonlySet<string> = new Set(['tool', 'tool_use_id', '
 
 // ---- [SP_NVAL_01_08] texts the model and the host read
 
-export const TOOL_DESCRIPTION = "Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, scratchpad, git_root, transcripts_dir, memory_dir, skill_<name>, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL), guide (the skill's documents: topic scenarios or reference). Agents may make a value hidden or read-only, never the reverse. Required protocol for aliases (constants): an alias says what a value means, to you and to the person reading your calls, and a command alias with its arguments is checked once, so its flags, argument order and quoting stay right. 1. Trigger: when you see a long file path, a command with its arguments, a complex identifier (UUID, hash, database ID), a URL or a repeated parameter that you will need more than once, first create a short alias for it, named by what it means (repo_dir, test_cmd): a value with readonly: true (no agent can change or delete it). 2. Use: in every later tool call pass ※alias instead of the full value; every string field of every tool expands, a file path too: Bash ls ※project_root@sh/docs; Write file_path ※scratchpad/notes.md. 3. One source: never repeat a full long value in a tool call once it has an alias; the alias keeps every call the same. RUNTIME's project_root, scratchpad (the session's scratchpad folder), git_root (the repository root), transcripts_dir (the project's transcript folder), memory_dir (its memory folder) and skill_<name> (each installed skill's folder: skill_dev_flow for dev-flow) are aliases already, when the session has them. Pass a constant to a script in its run command (python3 ※scratchpad@sh/check.py ※project_root@sh): in a file you write a reference becomes the value, so a script takes its paths as arguments, a document keeps the real path, and a hidden value never goes into documentation. Before you start a subagent with its own work folder, write the folder as a constant and name it in the brief. An unknown name refuses the call before it runs. Before you first name, capture or hand over a value, open the skill named-values:using-values."
+export const TOOL_DESCRIPTION = "Named values: short names for paths, results and secrets, kept outside your context. Write ※name in any string field of any tool call (yours or a subagent's) and the named-values mod replaces it with the value before the tool runs; your own text keeps the reference. Forms: ※name (looks in SESSION, then PROJECT, then GLOBAL) · ※SPACE::name (SESSION, PROJECT, GLOBAL; RUNTIME holds project_root, scratchpad, git_root, transcripts_dir, memory_dir, skill_<name>, session_id, agent_id, date) · ※name@sh (one shell-quoted argument) · ※name«text» (text used when the name does not exist) · ※※ (a literal ※). Names: ASCII letters, digits, _ (not starting with a digit). Command templates: a value with parameters (list and read show its help: what it does and each parameter). Call one only in a Bash command, as ※name(param=value, …): parameters by name, in any order, separated by commas; a value is text (shell quotes work), a shell variable (\"$f\") or another value ※other, and it reaches the command as one argument, never as code where a command stands. A wrong call is refused before it runs, with the template's help. Capture: put ※→name anywhere in a call's input; the call runs as usual and its result becomes SESSION value name instead of reaching you (hidden by default; ※→name@show keeps it readable; add @overwrite to replace a value another agent or the person wrote); you get a card with its size. Hidden values are masked: results, errors, subagent reports and messages show ※SPACE::name in their place; a hidden value read from an environment variable or a command only once this session has used it. Masking misses transformed or derived text (base64, parts, a token a secret produced) and covers only values of at least 8 characters. Old content of a deleted or replaced hidden value stays masked only while the mod stays loaded, within a bounded memory. Ops: list (names, flags, previews; narrow a long list with prefix), read (a visible value: whole, lines or search), write, delete, share (copy or move to PROJECT or GLOBAL), guide (the skill's documents: topic scenarios, reference or templates). Agents may make a value hidden or read-only, never the reverse. Required protocol for aliases (constants): an alias says what a value means, to you and to the person reading your calls, and a command alias with its arguments is checked once, so its flags, argument order and quoting stay right. 1. Trigger: when you see a long file path, a command with its arguments, a complex identifier (UUID, hash, database ID), a URL or a repeated parameter that you will need more than once, first create a short alias for it, named by what it means (repo_dir, test_cmd): a value with readonly: true (no agent can change or delete it). 2. Use: in every later tool call pass ※alias instead of the full value; every string field of every tool expands, a file path too: Bash ls ※project_root@sh/docs; Write file_path ※scratchpad/notes.md. 3. One source: never repeat a full long value in a tool call once it has an alias; the alias keeps every call the same. RUNTIME's project_root, scratchpad (the session's scratchpad folder), git_root (the repository root), transcripts_dir (the project's transcript folder), memory_dir (its memory folder) and skill_<name> (each installed skill's folder: skill_dev_flow for dev-flow) are aliases already, when the session has them. Pass a constant to a script in its run command (python3 ※scratchpad@sh/check.py ※project_root@sh): in a file you write a reference becomes the value, so a script takes its paths as arguments, a document keeps the real path, and a hidden value never goes into documentation. Before you start a subagent with its own work folder, write the folder as a constant and name it in the brief. An unknown name refuses the call before it runs. Before you first name, capture or hand over a value, open the skill named-values:using-values."
 
 // `tool` in the texts below is the full host name of `values` (STRUCT-08): the agent reads them where no
 // call of the tool stands before them.
 
-export const refusal = (tool: string, reasons: readonly string[]): string =>
-  `named-values: refused before running: ${reasons.join('; ')}. List names with ${tool} op=list; write ${MARK}${MARK} for a literal ${MARK}.`
+// [SP_NVAL_01_08] `help`: the TemplateHelp lines of each template a refused call or bare reference named (`helps` of
+// Expand, [SP_NVAL_02_17]), after `Help:` on a line of its own
+export const refusal = (tool: string, reasons: readonly string[], help: readonly string[] = []): string =>
+  `named-values: refused before running: ${reasons.join('; ')}. List names with ${tool} op=list; write ${MARK}${MARK} for a literal ${MARK}.` +
+  (help.length === 0 ? '' : `\n${HELP_HEAD}\n${help.join('\n')}`)
+export const HELP_HEAD = 'Help:'
 
 // [SP_NVAL_01_08] one reason of REFUSAL: the reference and the code, never a value's content
 export const INTERNAL_ERROR = 'internal error'
@@ -202,8 +219,10 @@ export const SHARE_SPACES = ['PROJECT', 'GLOBAL'] as const
 
 // [SP_NVAL_01_08] VALUES_ERROR: an op the tool refused, its code, a detail and what to do; never a value's content
 export const GUIDANCE: Readonly<Record<NvCode, string>> = {
+  NV_BAD_CALL: "fix the call by the template's help",
   NV_BAD_NAME: 'choose another name',
   NV_BAD_OP: 'see the tool schema',
+  NV_BAD_PARAMS: 'fix params and note by the tool schema',
   NV_CAPTURE_BUSY: 'wait until the call that captures it ends',
   NV_CAPTURE_TWICE: 'one capture per call',
   NV_CYCLE: 'a value must not name itself',
@@ -227,6 +246,8 @@ export const valuesError = (op: string, code: NvCode, detail: string | null): st
   `named-values: ${op} refused: ${code}${detail !== null ? ` (${detail})` : ''}; ${GUIDANCE[code]}.`
 
 export const VALUES_FAILED = (op: string): string => `named-values: ${op} failed: ${INTERNAL_ERROR}; try again.`
+// [SP_NVAL_02_08] a list of choices in a reason: `a, b or c`
+export const orList = (items: readonly string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`)
 export const GUIDE_FAILED = (topic: string): string =>
   `named-values: guide failed: ${topic}.md of the skill is missing or unreadable; the other ops work.`
 export const SAME_SPACE = 'share into the same space' // the spec's literal
@@ -237,6 +258,8 @@ export const BAD_LINES = 'lines is <from>-<to>, from 1'
 export const PAST_END = (lines: number): string => `the value has ${lines} lines`
 
 export const written = (ref: string, hidden: boolean, size: number): string => `written ${ref} (${hidden ? 'hidden' : 'visible'}, ${size} chars)`
+// [SP_NVAL_02_08] STRUCT-07: the second line of a write's answer that kept a template's parameters
+export const keptParams = (signature: string): string => `kept the template's parameters: ${signature}`
 // [SP_NVAL_02_11] The card reads the visibility a write ended with from its answer, the form `written` gives
 const WRITTEN_FORM = /^written (\S+) \((visible|hidden), (\d+) chars\)$/
 export function parseWritten(text: string): { ref: string; hidden: boolean; size: number } | null {
@@ -247,6 +270,8 @@ export function parseWritten(text: string): { ref: string; hidden: boolean; size
 export const cardNote = (note: string): string => `note: ${note}`
 export const cardHidden = (size: number): string => `hidden, ${size} chars`
 export const cardMore = (rest: number): string => `… ${rest} more chars`
+// [SP_NVAL_02_11] CARD_PARAMS: the signature of the template a write gives, without the name and the note
+export const cardParams = (signature: string): string => `params: ${signature}`
 export const cardFailed = (error: string): string => `named-values: values card: ${error}`
 export const deleted = (ref: string): string => `deleted ${ref}`
 export const shared = (move: boolean, from: string, to: string): string => `${move ? 'moved' : 'copied'} ${from} to ${to}`
@@ -281,6 +306,22 @@ export const VALUES_SCHEMA = {
       description: `write: the content, at most ${VALUE_MAX} characters; a space holds at most ${VALUES_MAX} values. PROJECT and GLOBAL: no NUL character, and their file stays under ${FILE_MAX} bytes.`,
     },
     note: { type: 'string', description: `write, share: one line of at most ${NOTE_MAX} characters.` },
+    params: {
+      type: 'array',
+      maxItems: PARAMS_MAX,
+      description:
+        `write: the parameters of a command template, at most ${PARAMS_MAX}: with them value is the body (POSIX sh, reading each parameter in quotes as "$name") and note says what it does. ` +
+        '[] makes it a plain value; left out, a new value has none and an existing one keeps its own.',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: `lowercase letters, digits and _, starting with a letter, at most ${NAME_MAX} characters; unique in the template.` },
+          description: { type: 'string', description: `one line of 1 to ${PARAM_TEXT_MAX} characters: what the parameter means and which values it takes.` },
+          default: { type: 'string', description: `one line of at most ${PARAM_TEXT_MAX} characters; without it the parameter is required.` },
+        },
+        required: ['name', 'description'],
+      },
+    },
     hidden: {
       type: 'boolean',
       description: `write, share: never shown again, masked in results; at least ${HIDDEN_MIN} characters. An agent cannot set it back to false.`,
@@ -294,7 +335,7 @@ export const VALUES_SCHEMA = {
     topic: {
       type: 'string',
       enum: [...GUIDE_TOPICS],
-      description: `guide: a document of the skill ${SKILL}: scenarios (tasks step by step) or reference (forms, spaces, ops, rights, masking, errors).`,
+      description: `guide: a document of the skill ${SKILL}: scenarios (tasks step by step), reference (forms, spaces, ops, rights, masking, errors) or templates (command templates: call, checks, writing one).`,
     },
   },
   required: ['op'],
@@ -307,13 +348,21 @@ void FLAGS_IN_SCHEMA
 export const spawnPart = (items: readonly string[], more: number): string =>
   items.length === 0 && more === 0 ? 'none' : [...items, ...(more > 0 ? [`+${more} more`] : [])].join(', ')
 // `others` is null when the bounds cut the line in its constants part: the part after the cut is left out.
-export const spawnLine = (tool: string, constants: string, others: string | null): string =>
+// `templates` is null when the line has no part of command templates: none to show, or the bounds cut it before.
+export const spawnLine = (tool: string, constants: string, templates: string | null, others: string | null): string =>
   `Named values: ${MARK}name in any string field of any tool input (commands, file paths, file contents) is replaced with its value outside your context ` +
   `(${MARK}SPACE${SPACE_SEP}name; ${MARK}name${MOD_SEP}${MOD_SH} for one shell argument); list and read them with ${tool}. ` +
+  `Your final report is a tool input too: write ${MARK}${MARK} for each literal ${MARK} in it, or the report is refused. ` + // [SP_NVAL_01_08] TD_20261217_155500
   `Constants — write the reference instead of the path or command, and pass a constant to a script in its run command: ${constants}. ` +
   `When a long path, a command with its arguments, an identifier (UUID, hash, database ID), a URL or a parameter will be needed more than once, ` +
   `first write it as a readonly alias named by what it means and pass ${MARK}alias from then on. ` +
+  `${templates === null ? '' : `${SPAWN_TEMPLATES}\n${templates}\n`}` +
   `${others === null ? '' : `Other values: ${others}. `}The skill ${SKILL} tells how to use them.`
+// [SP_NVAL_01_08] [SP_NVAL_02_07] the head of the part of command templates in the subagent line; TemplateRow lines follow
+export const SPAWN_TEMPLATES = `Command templates — call one in a Bash command as ${MARK}name(param=value, …):`
+// the part itself: a template's rows (its lines joined) one under another; the part the bounds cut ends `, +<N> more`
+export const spawnTemplates = (rows: readonly string[], more: number): string =>
+  [...(rows.length > 0 ? [rows.join('\n')] : []), ...(more > 0 ? [`+${more} more`] : [])].join(', ')
 // [SP_NVAL_01_08] an item of the other values: RefText without the marker
 export const spawnName = (space: Space, name: string, hidden: boolean): string => `${space}${SPACE_SEP}${name}${hidden ? ' (hidden)' : ''}`
 
@@ -330,13 +379,72 @@ export const noteTail = (note: string): string => (note === '' ? '' : `  — ${n
 export const shadowedTail = (by: string | null): string => (by === null ? '' : `  (shadowed by ${by})`)
 // [SP_NVAL_01_08] CONSTANT_ROW: `<RefText> = <content as a JSON string>[ CARD_MORE]`, `(hidden)` or `(<source> source)`,
 // then the note and the shadowing in the start list
-export const constantValue = (json: string, rest: number): string => ` = ${json}${rest > 0 ? ` ${cardMore(rest)}` : ''}`
+export const constantValue = (shown: string): string => ` = ${shown}`
+// [SP_NVAL_01_08] a shown content: a JSON string cut to CONSTANT_SHOW_MAX, CARD_MORE after it counting the rest
+export const shownJson = (json: string, rest: number): string => `${json}${rest > 0 ? ` ${cardMore(rest)}` : ''}`
 export const CONSTANT_HIDDEN = ' (hidden)'
 export const constantSource = (source: string): string => ` (${source} source)`
 // [SP_NVAL_01_08] CONSTANT_HINT: after a Bash command that spells out a constant's content ([SP_NVAL_02_13])
 export const constantHint = (refs: readonly string[]): string =>
   `named-values: this command spells out the content of ${refs.join(', ')}; write the reference there next time ` +
   `(${MARK}name${MOD_SEP}${MOD_SH} for a path as one shell argument): the mod puts the content back before the command runs.`
+
+// ---- [SP_NVAL_01_12] [SP_NVAL_01_13] [SP_NVAL_02_16]–[SP_NVAL_02_19] command templates: the reasons of their
+// refusals and the texts of their help and log line (one home, STRUCT-01)
+
+// [SP_NVAL_01_12] TemplateRules: NV_BAD_PARAMS of `values write`, a parse error of the person's file, an unreadable
+// record of space.json
+export const TEMPLATE_RULE = {
+  tooMany: `more than ${PARAMS_MAX} parameters`,
+  name: (name: string) => `parameter ${name}: a name of lowercase letters, digits and _, starting with a letter`,
+  twice: (name: string) => `parameter ${name} given twice`,
+  description: (name: string) => `parameter ${name}: the description must be one line of 1–${PARAM_TEXT_MAX} characters`,
+  default: (name: string) => `parameter ${name}: the default must be one line of at most ${PARAM_TEXT_MAX} characters`,
+  note: 'a template needs a note: what it does',
+  source: 'a template body is its value, not a source',
+  capture: 'a template is not a captured value', // [SP_NVAL_03_02] I7: a captured content stays opaque
+  shape: 'params is an array of { name, description, default? } with string fields', // the tool's input ([SP_NVAL_02_08])
+} as const
+
+// [SP_NVAL_01_13] [SP_NVAL_02_16] [SP_NVAL_02_17] the reasons of NV_BAD_CALL
+export const CALL = {
+  unclosed: (sign: string, param: string) => `no closing ${sign} in ${param}`,
+  noParen: 'no closing )',
+  expected: (at: string) => `expected name=value at ${JSON.stringify(at)}`,
+  loneBackslash: 'a lone \\ at the end',
+  onlyBash: 'a command template is called only in a Bash command',
+  inside: (ref: string) => `called inside the content of ${ref}`,
+  notTemplate: 'not a command template: it takes no parameter list',
+  bare: (name: string) => `a command template is called as ${MARK}${name}(param=value, …), without @sh`,
+  unknown: (names: readonly string[]) => `unknown parameter ${names.join(', ')}`,
+  missing: (names: readonly string[]) => `missing ${names.join(', ')}`,
+  twice: (names: readonly string[]) => `given twice ${names.join(', ')}`,
+  templateValue: (raw: string, param: string) => `${raw} is a command template, not a value of ${param}`,
+  valueSh: (param: string) => `a value of ${param} takes no @sh: it is passed as data`,
+  // [SP_NVAL_DEC_22] a shell piece is a parameter alone: any other expansion's end the mod and the shell may see apart
+  shellVar: (param: string) => `a value of ${param} takes only a shell variable ($name or \${name}): set the variable before the call`,
+  // [SP_NVAL_DEC_23] in a backquote substitution the shell takes backslashes and the first backquote of a word first
+  backquote: 'a command template is not called after a backquote in the command: write $(…) instead, or call the template before what brings the backquote',
+} as const
+export const CALL_AT_MAX = 16 // characters of the input after the place of `expected name=value at`
+
+// [SP_NVAL_02_18] TemplateHelp and TemplateRow
+export const templateHead = (ref: string, signature: string, note: string): string => `${ref}(${signature}) — ${note}`
+export const templateParam = (name: string, description: string): string => `  ${name}: ${description}`
+export const TEMPLATE_RUNS = '  runs:' // [SP_NVAL_02_08] `read` of a template: the body's answer on the lines after it
+export const templateRuns = (body: string): string => `${TEMPLATE_RUNS} ${body}`
+export const TEMPLATE_HIDDEN = '(hidden)'
+
+// [SP_NVAL_01_08] [SP_NVAL_02_19] the template's log line for the person: TEMPLATE_LOG_HEAD, a line per value,
+// TEMPLATE_LOG_BIND, the body's lines
+export const templateLogHead = (raw: string): string => `${raw} runs:`
+export const templateLogValue = (param: string, shown: string, isDefault: boolean, shell: readonly string[]): string =>
+  `  ${param} = ${shown}${isDefault ? ' (default)' : ''}${shell.length === 0 ? '' : ` (the shell sets ${shell.join(', ')} when it runs)`}`
+export const TEMPLATE_LOG_BIND = '  (sh runs the body below; each value is one argument)'
+export const templateLogBody = (line: string): string => `  $ ${line}`
+export const templateLogMore = (lines: number): string => `  … ${lines} more lines`
+export const templateLogHidden = (ref: string): string => `  $ (hidden body of ${ref})`
+export const templateLogFailed = (error: string): string => `named-values: template log failed: ${error}`
 
 // ---- [SP_NVAL_01_02] [SP_NVAL_01_03] [SP_NVAL_02_02] [SP_NVAL_02_09] [SP_NVAL_02_10] storage: constants
 // beside §01_09 and the reasons a refusal names (a file and a line, never a value's content or a
@@ -389,6 +497,15 @@ export const TOML = {
   note: `note is one line of at most ${NOTE_MAX} characters`,
   owner: 'owner is person or <session>/<agent>',
   origin: 'origin is person, agent or capture',
+  // [SP_NVAL_01_03] [SP_NVAL_DEC_16] `params = [ … ]`: an element's error names the element's line
+  paramsType: 'params must be an array of inline tables',
+  paramsElement: "a params element is an inline table on one line: { name = '…', description = '…', default = '…' }",
+  paramsString: (key: string) => `${key} in a params element must be a one-line string`,
+  paramsKey: (key: string) => `unknown key ${key} in a params element`,
+  paramsDuplicate: (key: string) => `duplicate key ${key} in a params element`,
+  paramsNeeds: 'a params element needs name and description',
+  paramsSep: 'expected , or ] in params',
+  paramsUnclosed: 'params has no closing ]',
 } as const
 
 // [SP_NVAL_01_03] [SP_NVAL_02_09] reasons of NV_SPACE_UNREADABLE and NV_TOO_BIG about a whole file

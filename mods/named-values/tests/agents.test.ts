@@ -36,9 +36,9 @@ test('[SP_NVAL_02_07] OnAgentSpawn: SPAWN_LINE with the constants, then the name
   const e: SpawnEvent = { prompt: 'Use ※dir.', description: 'd', subagentType: 'general-purpose' }
   const s = capture<SpawnEvent>()
   await onAgentSpawn(w.agents(), e, s.next)
-  const root = refText('RUNTIME', 'project_root') + constantValue(JSON.stringify(APP), 0) // the built-in constant
+  const root = refText('RUNTIME', 'project_root') + constantValue(JSON.stringify(APP)) // the built-in constant
   const names = [spawnName('SESSION', 'dir', false), spawnName('SESSION', 'tok', true), spawnName('PROJECT', 'repo', false)]
-  expect(s.seen[0]).toEqual({ ...e, prompt: `Use ※dir.\n\n${spawnLine(OWN, spawnPart([root], 0), spawnPart(names, 0))}` }) // the reference stays as written
+  expect(s.seen[0]).toEqual({ ...e, prompt: `Use ※dir.\n\n${spawnLine(OWN, spawnPart([root], 0), null, spawnPart(names, 0))}` }) // the reference stays as written
   // past SPAWN_NAMES_MAX positions (the constant and 29 names) only the count of the rest; no other value — `none`
   const many = new World()
   many.person('GLOBAL', Array.from({ length: 35 }, (_, i) => `[v${String(i).padStart(2, '0')}]\nvalue = 'x'\n`).join(''))

@@ -451,7 +451,7 @@ test('[SP_NVAL_02_08] values: guide gives a document of the skill whole, read th
 test('[SP_NVAL_02_08] values: guide without a topic or with one outside GUIDE_TOPICS is NV_BAD_OP', async () => {
   const w = new World()
   expect(await run(w, { op: 'guide' })).toEqual(err('guide', 'NV_BAD_OP', NEED('topic')))
-  expect(await run(w, { op: 'guide', topic: 'faq' })).toEqual(err('guide', 'NV_BAD_OP', BAD_FIELD('topic', 'scenarios or reference')))
+  expect(await run(w, { op: 'guide', topic: 'faq' })).toEqual(err('guide', 'NV_BAD_OP', BAD_FIELD('topic', 'scenarios, reference or templates')))
   expect(await run(w, { op: 'guide', topic: 5 })).toEqual(err('guide', 'NV_BAD_OP', BAD_FIELD('topic', 'a string')))
 })
 
@@ -464,8 +464,8 @@ test('[SP_NVAL_02_08] values: an unreadable document is GUIDE_FAILED naming the 
 })
 
 test('[SP_NVAL_05_01] Тексти: вбудовані константи й файли; теки навичок і сесії — the tool description, the subagent line, the start list, the schema and the reasons', () => {
-  const line = spawnLine(OWN, 'c', 'o')
-  expect([TOOL_DESCRIPTION.includes(SKILL), line.includes(SKILL), spawnLine(OWN, 'c', null).includes(SKILL)]).toEqual([true, true, true])
+  const line = spawnLine(OWN, 'c', null, 'o')
+  expect([TOOL_DESCRIPTION.includes(SKILL), line.includes(SKILL), spawnLine(OWN, 'c', null, null).includes(SKILL)]).toEqual([true, true, true])
   // [C_NVAL_DEC_20] the developer's mandatory alias protocol with the aims of an alias (TD_20261213_150346)
   expect(
     [
@@ -492,12 +492,12 @@ test('[SP_NVAL_05_01] Тексти: вбудовані константи й ф�
     'this project has no memory folder',
     'no skill folder gives this name',
   ])
-  expect([...TOOL_DESCRIPTION].length).toBe(3431) // tool §02_08 Purpose names the length
+  expect([...TOOL_DESCRIPTION].length).toBe(3897) // tool §02_08 Purpose names the length
   expect([
     line.includes('write the reference instead of the path or command'),
     line.includes('named by what it means'),
     line.includes('Other values: o.'),
-    spawnLine(OWN, 'c', null).includes('Other values'),
+    spawnLine(OWN, 'c', null, null).includes('Other values'),
     startHead(OWN).includes("Write a constant's reference instead of its path or command in any tool field"),
   ]).toEqual([true, true, true, false, true])
   expect(SKILL).toBe('named-values:using-values')

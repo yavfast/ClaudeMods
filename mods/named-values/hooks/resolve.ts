@@ -22,8 +22,10 @@ import {
   type Space,
   VALUE_MAX,
 } from './texts'
-import { type Memory, noteUsed, type Operation, type SpacesView, type Unreadable, unreadableReason, valueFile, localDate } from './space'
-import { codePoints, cutCodePoints, type Origin, type PersonDef, type PersonEntry } from './toml'
+import { type Memory, noteUsed, type Operation, sessionFile, type SpacesView, type Unreadable, unreadableReason, valueFile, localDate } from './space'
+import { type Param, templateRule } from './templates'
+import { codePoints, cutCodePoints } from './measure'
+import { type Origin, type PersonDef, type PersonEntry } from './toml'
 import type { SessionMeta } from './space'
 
 // ---- the port of the sources
@@ -56,6 +58,7 @@ export interface Found {
   owner: string
   note: string
   origin: Origin
+  params: Param[] // [SP_NVAL_01_12] non-empty: a command template
 }
 
 export type Resolution = Found | { kind: 'missing'; reason?: string } | { kind: 'error'; code: NvCode; ref: string | null; reason: string | null }
@@ -70,6 +73,15 @@ export interface ResolveDeps {
 
 const PERSON_SPACES = ['PROJECT', 'GLOBAL'] as const
 const ORDER = ['SESSION', ...PERSON_SPACES] as const
+
+// [SP_NVAL_01_04] Why a record of space.json is unreadable: its content file is missing, or its parameters break the
+// rules of a template ([SP_NVAL_01_12]); null when it reads. A reference to it is refused with NV_SPACE_UNREADABLE.
+async function sessionProblem(view: SpacesView & { session: string }, name: string, meta: SessionMeta): Promise<{ reason: string } | { content: string }> {
+  const bad = templateRule(meta.params ?? [], meta.note, true, meta.origin === 'capture')
+  if (bad !== null) return { reason: `${sessionFile(view.session)}: ${name}: ${bad}` }
+  const content = await view.content(name)
+  return content === undefined ? { reason: `${valueFile(view.session, name)}: ${CONTENT_MISSING}` } : { content }
+}
 
 // [SP_NVAL_01_06] A built-in's content; null: the host or the disk did not give it (no scratchpad, no repository, no
 // transcript, no memory folder, no skill folder of a SKILL_PREFIX name); undefined: not a built-in name.
@@ -167,17 +179,26 @@ export async function resolve(d: ResolveDeps, name: string, space: Space | null)
     const v = await builtin(op, name)
     const reason = v === null ? await absentReason(op, name) : undefined
     if (v === undefined || v === null) return reason === undefined ? { kind: 'missing' } : { kind: 'missing', reason }
-    return found('RUNTIME', name, v, { capture: false, hidden: false, readonly: true, owner: 'person', note: '', origin: 'person' })
+    return found('RUNTIME', name, v, { capture: false, hidden: false, readonly: true, owner: 'person', note: '', origin: 'person', params: [] })
   }
   for (const s of space === null ? ORDER : [space]) {
     const ref = refText(s, name)
     if (s === 'SESSION') {
       const meta = (await op.sessionSnap()).doc.values[name]
       if (!meta) continue
-      const content = await op.content(name)
-      if (content === undefined) return { kind: 'error', code: 'NV_SPACE_UNREADABLE', ref, reason: `${valueFile(op.session, name)}: ${CONTENT_MISSING}` }
+      const got = await sessionProblem(op, name, meta)
+      if ('reason' in got) return { kind: 'error', code: 'NV_SPACE_UNREADABLE', ref, reason: got.reason }
+      const content = got.content
       if (meta.hidden && codePoints(content) < HIDDEN_MIN) return { kind: 'error', code: 'NV_HIDDEN_SHORT', ref, reason: null }
-      return found(s, name, content, { capture: meta.origin === 'capture', hidden: meta.hidden, readonly: meta.readonly, owner: meta.owner, note: meta.note, origin: meta.origin })
+      return found(s, name, content, {
+        capture: meta.origin === 'capture',
+        hidden: meta.hidden,
+        readonly: meta.readonly,
+        owner: meta.owner,
+        note: meta.note,
+        origin: meta.origin,
+        params: meta.params ?? [],
+      })
     }
     const snap = await op.person(s)
     if (snap.kind === 'unreadable') return { kind: 'error', code: 'NV_SPACE_UNREADABLE', ref: null, reason: unreadableReason(snap.at) }
@@ -187,7 +208,15 @@ export async function resolve(d: ResolveDeps, name: string, space: Space | null)
     if ('reason' in got) return { kind: 'error', code: 'NV_SOURCE_FAILED', ref, reason: got.reason }
     if (e.hidden && codePoints(got.content) < HIDDEN_MIN) return { kind: 'error', code: 'NV_HIDDEN_SHORT', ref, reason: null }
     if (e.hidden) noteUsed(d.mem, s, name) // a pending change of `used`; FlushUsed writes it ([SP_NVAL_02_10])
-    return found(s, name, got.content, { capture: e.origin === 'capture', hidden: e.hidden, readonly: e.readonly, owner: e.owner, note: e.note, origin: e.origin })
+    return found(s, name, got.content, {
+      capture: e.origin === 'capture',
+      hidden: e.hidden,
+      readonly: e.readonly,
+      owner: e.owner,
+      note: e.note,
+      origin: e.origin,
+      params: e.params,
+    })
   }
   // a SKILL_PREFIX name no skill folder gives and no space holds ([SP_NVAL_02_02])
   return space === null && isSkillName(name) ? { kind: 'missing', reason: SKILL_ABSENT } : { kind: 'missing' }
@@ -206,9 +235,9 @@ export async function lookup(view: SpacesView & { session: string }, name: strin
     if (s === 'SESSION') {
       const meta = (await view.sessionSnap()).doc.values[name]
       if (!meta) continue
-      const content = await view.content(name)
-      if (content === undefined) return { kind: 'error', code: 'NV_SPACE_UNREADABLE', reason: `${valueFile(view.session, name)}: ${CONTENT_MISSING}` }
-      return { kind: 'session', meta, content }
+      const got = await sessionProblem(view, name, meta)
+      if ('reason' in got) return { kind: 'error', code: 'NV_SPACE_UNREADABLE', reason: got.reason }
+      return { kind: 'session', meta, content: got.content }
     }
     const snap = await view.person(s)
     if (snap.kind === 'unreadable') return { kind: 'error', code: 'NV_SPACE_UNREADABLE', reason: unreadableReason(snap.at) }
@@ -231,6 +260,7 @@ export interface ListRow {
   origin: Origin
   note: string
   preview: string | null // a visible person value's first line or a built-in; a session value's — by the list op (phase 5)
+  params: Param[] // [SP_NVAL_02_18] a template's: its row names the signature
   shadowedBy: Space | null
 }
 
@@ -262,7 +292,19 @@ export async function listValues(op: Operation, show: (content: string) => strin
   const names = Object.keys(session).sort()
   for (const n of names) {
     const m = session[n]!
-    push({ space: 'SESSION', name: n, hidden: m.hidden, readonly: m.readonly, size: m.size, source: null, owner: m.owner, origin: m.origin, note: m.note, preview: null })
+    push({
+      space: 'SESSION',
+      name: n,
+      hidden: m.hidden,
+      readonly: m.readonly,
+      size: m.size,
+      source: null,
+      owner: m.owner,
+      origin: m.origin,
+      note: m.note,
+      preview: null,
+      params: m.params ?? [],
+    })
   }
   for (const n of names) seen.set(n, 'SESSION')
   for (const s of PERSON_SPACES) {
@@ -285,6 +327,7 @@ export async function listValues(op: Operation, show: (content: string) => strin
         origin: e.origin,
         note: e.note,
         preview: content !== null && !e.hidden ? firstLine(show(content)) : null,
+        params: e.params,
       })
     }
     for (const e of entries) if (!seen.has(e.name)) seen.set(e.name, s)
@@ -292,7 +335,20 @@ export async function listValues(op: Operation, show: (content: string) => strin
   for (const n of [...BUILTINS, ...skills].sort()) {
     const v = await builtin(op, n)
     if (v === undefined || v === null) continue // a built-in the host did not give is not listed
-    rows.push({ space: 'RUNTIME', name: n, hidden: false, readonly: true, size: codePoints(v), source: null, owner: 'person', origin: 'person', note: '', preview: firstLine(show(v)), shadowedBy: null })
+    rows.push({
+      space: 'RUNTIME',
+      name: n,
+      hidden: false,
+      readonly: true,
+      size: codePoints(v),
+      source: null,
+      owner: 'person',
+      origin: 'person',
+      note: '',
+      preview: firstLine(show(v)),
+      params: [],
+      shadowedBy: null,
+    })
   }
   return { rows, unreadable }
 }
@@ -306,13 +362,15 @@ export interface Constant {
   source: 'env' | 'command' | null
   note: string
   shadowedBy: Space | null
+  params: Param[] // [SP_NVAL_02_14] non-empty: a command template, of any rights
 }
 
 const trimSlash = (s: string): string => s.replace(/\/+$/, '')
 
 // The built-in constants the host gives (a git root equal to the project root is left out), then the skill folders by
-// name ([SP_NVAL_DEC_15] D), then the read-only values of `spaces` in the order SESSION, PROJECT, GLOBAL and by name. Runs no source and writes nothing; a
-// session constant whose content file is missing has no row. A read that throws is the caller's failure branch.
+// name ([SP_NVAL_DEC_15] D), then the read-only values and the command templates of any rights of `spaces` in the
+// order SESSION, PROJECT, GLOBAL and by name. Runs no source and writes nothing; an unreadable session record (its
+// content file missing, its parameters off the rules) has no row. A read that throws is the caller's failure branch.
 export async function listConstants(
   op: Operation,
   spaces: readonly ('SESSION' | 'PROJECT' | 'GLOBAL')[],
@@ -323,10 +381,10 @@ export async function listConstants(
     const v = await builtin(op, n)
     if (v === undefined || v === null) continue
     if (n === 'git_root' && trimSlash(v) === trimSlash(op.root)) continue
-    out.push({ ref: refText('RUNTIME', n), builtin: true, content: show(v), source: null, note: '', shadowedBy: null })
+    out.push({ ref: refText('RUNTIME', n), builtin: true, content: show(v), source: null, note: '', shadowedBy: null, params: [] })
   }
   const skills = await op.skills()
-  for (const s of skills) out.push({ ref: refText('RUNTIME', s.name), builtin: true, content: show(s.folder), source: null, note: '', shadowedBy: null })
+  for (const s of skills) out.push({ ref: refText('RUNTIME', s.name), builtin: true, content: show(s.folder), source: null, note: '', shadowedBy: null, params: [] })
   const skillNames = new Set(skills.map(s => s.name))
   const seen = new Map<string, Space>() // the names of the spaces before, for the shadowing
   const shadowOf = (name: string): Space | null => (BUILTIN_SET.has(name) || skillNames.has(name) ? 'RUNTIME' : (seen.get(name) ?? null))
@@ -335,14 +393,16 @@ export async function listConstants(
   if (spaces.includes('SESSION')) {
     for (const n of sessionNames) {
       const m = session[n]!
-      if (!m.readonly) continue
+      const params = m.params ?? []
+      if (!m.readonly && params.length === 0) continue // a template is listed with any rights
+      if (templateRule(params, m.note, true, m.origin === 'capture') !== null) continue // an unreadable record has no row
       let content: string | null = null
       if (!m.hidden) {
         const c = await op.content(n)
         if (c === undefined) continue
         content = show(c)
       }
-      out.push({ ref: refText('SESSION', n), builtin: false, content, source: null, note: m.note, shadowedBy: shadowOf(n) })
+      out.push({ ref: refText('SESSION', n), builtin: false, content, source: null, note: m.note, shadowedBy: shadowOf(n), params })
     }
   }
   for (const n of sessionNames) seen.set(n, 'SESSION')
@@ -352,11 +412,11 @@ export async function listConstants(
     const entries = [...snap.entries.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     if (spaces.includes(s)) {
       for (const e of entries) {
-        if (!e.readonly) continue
+        if (!e.readonly && e.params.length === 0) continue // a template is listed with any rights
         // a hidden constant shows `(hidden)` whatever its definition: one rule for CONSTANT_ROW
         const source = e.hidden ? null : 'env' in e.def ? 'env' : 'command' in e.def ? 'command' : null
         const content = !e.hidden && 'content' in e.def ? show(e.def.content) : null
-        out.push({ ref: refText(s, e.name), builtin: false, content, source, note: e.note, shadowedBy: shadowOf(e.name) })
+        out.push({ ref: refText(s, e.name), builtin: false, content, source, note: e.note, shadowedBy: shadowOf(e.name), params: e.params })
       }
     }
     for (const e of entries) if (!seen.has(e.name)) seen.set(e.name, s)

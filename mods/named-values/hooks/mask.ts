@@ -7,7 +7,8 @@
 import { isName, refText } from './refs'
 import { resolve, type ResolveDeps, sourceKey, type SourceIO } from './resolve'
 import { dropUsed, type FileEntry, type Operation, sessionFolder, type SessionMeta, type Store } from './space'
-import { codePoints, type PersonEntry } from './toml'
+import { codePoints } from './measure'
+import { type PersonEntry } from './toml'
 import {
   ERROR_NOTES_WITHHELD,
   FAILED_RETRY_MS,

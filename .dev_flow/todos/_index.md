@@ -39,11 +39,13 @@
 | TD_20261212_160934_named-values-spec-backlog | Беклог PL_NVAL: рекомендаційні знахідки рецензії SP_NVAL, раунд 7 (замок сесії в `share`, залишок `retired` після зняття `hidden`, межа виводу джерела, три уточнення §04_02/§05_04/changelog) | Standard | spec (беклог PL_NVAL) | пишеться план PL_NVAL | promoted |
 | TD_20261214_133851_journal-scan-seed | Засів інструмента `journal-scan` з картки навички dev-flow: замасковані кандидати тертя з журналів сесій для збору досвіду; до тригера збір досвіду його не засіває й не питає знову (рішення розробника 2026-12-14) | Standard | tool (засів), далі audit tools | наступний `/dev-flow audit tools`; раніше — запит розробника | candidate |
 | TD_20261217_135700_command-templates-concept | Шаблони команд named-values (аліаси з іменованими аргументами, форма з дужками, довідка): розділ концепту C_NVAL і рішення за спайком named_values_command_aliases; прототип `.dev_flow/proto/param-aliases/` | Architectural | concept | запит розробника; раніше — наступна задача мода named-values, що торкається констант-команд | promoted |
-| TD_20261217_135701_claude-md-tsc-route | CLAUDE.md: маршрут `tsc` для керованого плагіна вказує на `bundled-skills/…/plugin-authoring/types/claude-code.d.ts`, якого на хості 2.1.347 немає | Trivial | do | наступна перевірка типів мода або наступна правка CLAUDE.md | candidate |
+| TD_20261217_135701_claude-md-tsc-route | CLAUDE.md: маршрут `tsc` для керованого плагіна вказує на `bundled-skills/…/plugin-authoring/types/claude-code.d.ts`, якого на хості 2.1.347 немає | Trivial | do | наступна перевірка типів мода або наступна правка CLAUDE.md | promoted |
 | TD_20261217_135702_subagent-plan-new | visual, сесійний вигляд: продовжений субагент не може почати новий план — `plan` з `new: true` у субагента лишає статуси етапів попереднього запуску з тими самими id | Standard | fix | наступна задача сесійного вигляду (PL_SESS) або наступне продовження субагента з новою задачею | candidate |
-| TD_20261217_155500_handback-references | named-values: підсумковий звіт субагента (SubagentHandback) мод розгортає як будь-який вхід, тож виклик шаблону чи посилання, які звіт цитує, відмовляють увесь звіт (`NV_UNKNOWN_NAME`) | Standard | concept | наступна задача мода named-values (специфікація шаблонів команд) | candidate |
+| TD_20261217_182046_guide-subagent-cut | named-values: документи навички `using-values`, довші за поріг обрізання результату субагента (SUB_CUT_AT 8 000 мода context-editor), — `reference.md` 8 996 і `scenarios.md` 8 093 символи — субагент отримує через `values` op `guide` обрізаними | Standard | spec | наступна правка навички `using-values` або наступна задача мода named-values чи context-editor | candidate |
+| TD_20261217_221814_template-person-view | named-values: наживо перевірити, що бачить людина про виклик шаблону команди (рядок §05_03 «Що бачить людина»: рядок Bash у VS Code — вхід моделі, рядки команди шаблону посеред ходу — тригер L1 C_NVAL_DEC_23, діалог `ask` — повне розгортання, відхилений людиною виклик має рядок); серію 2 verify фази 13 не запускали за рішенням розробника | Standard | verify | перша сесія розробника у VS Code, де агент кличе шаблон команди, або наступна задача мода named-values | candidate |
+| TD_20261217_155500_handback-references | named-values: підсумковий звіт субагента (SubagentHandback) мод розгортає як будь-який вхід, тож виклик шаблону чи посилання, які звіт цитує, відмовляють увесь звіт (`NV_UNKNOWN_NAME`); речення в рядку субагента — зроблено 2026-12-17, лишився варіант «звіт — буквальне місце» | Standard | concept | друга відмова звіту через позначку після речення в рядку субагента, або наступна правка C_NVAL 3.1 «Де ні» | candidate |
 | TD_20261217_155501_reviewer-report-format | dev-flow: бриф рецензента називає блоки ролі `rules`, `pre_commit_review`, `convergence`, а формату звіту кроку 5 у них немає — рецензент шукає його в phases/review.md | Trivial | skill | наступна правка навички dev-flow або наступна рецензія, де рецензент шукатиме формат | candidate |
-| TD_20261217_160135_command-templates-spec | Шаблони команд named-values: специфікація, план і реалізація за C_NVAL 3.11, DEC_22, DEC_23; прототип `.dev_flow/proto/param-aliases/` | Architectural | spec | запит розробника або наступна задача мода named-values | candidate |
+| TD_20261217_160135_command-templates-spec | Шаблони команд named-values: специфікація, план і реалізація за C_NVAL 3.11, DEC_22, DEC_23; прототип `.dev_flow/proto/param-aliases/` | Architectural | spec | запит розробника або наступна задача мода named-values | promoted |
 
 ## Entries
 
@@ -407,7 +409,7 @@
 
 ### TD_20261217_135701_claude-md-tsc-route — CLAUDE.md: маршрут `tsc` для керованого плагіна
 
-> **Status:** candidate — **Created:** 2026-12-17
+> **Status:** promoted — **Created:** 2026-12-17 — **Promoted:** 2026-12-17 → [task_20261217_162611_command-templates](../tasks/task_20261217_162611_command-templates.md): типи — кадр zstd у виконуваному файлі `claude`; скрипт `.dev_flow/cache/live-test/host-types/extract_dts.py`, CLAUDE.md (Commands) і plugin-hooks (Key Concepts «Типи без глобального `tsc`»)
 
 - **Idea:** CLAUDE.md (розділ Commands) радить перевіряти типи тимчасовим tsconfig із `files` = `/tmp/claude-<uid>/bundled-skills/<version>/<hash>/plugin-authoring/types/claude-code.d.ts`. На хості 2.1.347 цієї теки немає, а `claude-code.d.ts` не знайдено ні в `/tmp/claude-1000`, ні в `~/.claude`, `~/.cache`, `~/.local/share/claude` (пошук 2026-12-17). Знайти, де хост тепер дає типи (можливо, лише після відкриття навички `plugin-authoring`), і виправити опис.
 - **Evidence:** обхід дослідника Q2 спайку named_values_command_aliases — перевірка прототипу через `claude plugin validate` і node замість `tsc`.
@@ -424,6 +426,16 @@
 - **Scope / suggested phase:** Standard — `fix` (контракт `plan` субагента: `new: true` починає новий план субагента або нова задача відкривається явно).
 - **Return trigger:** наступна задача сесійного вигляду (PL_SESS) або наступне продовження субагента з новою задачею.
 
+### TD_20261217_182046_guide-subagent-cut — named-values: документи навички довші за поріг обрізання субагента
+
+> **Status:** candidate — **Created:** 2026-12-17
+
+- **Idea:** межа документа навички `GUIDE_MAX` 9 000 символів більша за поріг, з якого мод context-editor ріже текстовий результат інструмента в субагента (SUB_CUT_AT 8 000: голова 2 500, рядок з архівом, хвіст 1 500; `mods/context-editor/hooks/subagents.ts`). `values` op `guide` — не власний інструмент context-editor, тож `reference.md` (8 996) і `scenarios.md` (8 093) субагент отримує обрізаними й мусить читати архів. Варіанти: `GUIDE_MAX` < SUB_CUT_AT і поділ документів на теми; або context-editor не ріже результатів `guide`; або рядок субагента каже читати архів.
+- **Evidence:** обчислено з меж (`texts.ts` GUIDE_MAX, `subagents.ts` SUB_CUT_AT) під час кроку H фази 13 PL_NVAL; наживо не перевірено.
+- **Relevant docs:** [SP_NVAL](../../docs/named_values.sp.md) DEC_20; data §01_11; [C_NVAL](../../docs/named_values.concept.md) DEC_15–DEC_16; CLAUDE.md «Working as a subagent»; SP_CTX_02_49.
+- **Scope / suggested phase:** Standard — `spec` (межа документа чи виняток у context-editor).
+- **Return trigger:** наступна правка навички `using-values` або наступна задача мода named-values чи context-editor.
+
 ### TD_20261217_155500_handback-references — named-values: посилання в підсумковому звіті субагента
 
 > **Status:** candidate — **Created:** 2026-12-17
@@ -432,7 +444,8 @@
 - **Evidence:** Friction рецензента раунду 1 задачі task_20261217_131039_param-aliases (2026-12-17): перший звіт відмовлено, бо він цитував виклики шаблону поодинокою позначкою; бриф попереджав, але «the warning is easy to miss for the final report text».
 - **Relevant docs:** [C_NVAL](../../docs/named_values.concept.md) 3.1 «Де ні», DEC_09, 3.11; `mods/named-values/hooks/calls.ts`, `agents.ts`.
 - **Scope / suggested phase:** Standard — `concept` (рішення про місце) і `spec`; або Trivial — текст рядка субагента.
-- **Return trigger:** наступна задача мода named-values (специфікація шаблонів команд).
+- **Return trigger:** наступна задача мода named-values (специфікація шаблонів команд). → спрацював 2026-12-17 у task_20261217_162611_command-templates: розробник обрав «Речення в рядку субагента (Recommended)» — SPAWN_LINE нагадує, що звіт теж розгортається (data §01_08). Лишається варіант «звіт — буквальне місце» (як C_NVAL_DEC_09).
+- **Return trigger (новий):** друга відмова підсумкового звіту субагента через позначку після речення в рядку субагента, або наступна правка C_NVAL 3.1 «Де ні».
 
 ### TD_20261217_155501_reviewer-report-format — dev-flow: формат звіту в брифі рецензента
 
@@ -445,7 +458,7 @@
 
 ### TD_20261217_160135_command-templates-spec — Шаблони команд named-values: специфікація, план, реалізація
 
-> **Status:** candidate — **Created:** 2026-12-17
+> **Status:** promoted — **Created:** 2026-12-17 — **Promoted:** 2026-12-17 → [task_20261217_162611_command-templates](../tasks/task_20261217_162611_command-templates.md)
 
 - **Idea:** провести шаблони команд (аліаси з параметрами) за концептом C_NVAL 3.11, DEC_22, DEC_23 через специфікацію SP_NVAL (граматика виклику `※ім'я(k=v, …)`, поле параметрів у файлах просторів і в записі `values`, коди відмов з довідкою, прив'язка `sh -c` з аргументами, рядок команди шаблону `$.ui.log`), план PL_NVAL і реалізацію з тестами.
 - **Evidence:** спайк [named_values_command_aliases](../../docs/named_values_command_aliases.spike.md) (concluded, Q1–Q5); концепт закомічено задачею task_20261217_131039_param-aliases.
@@ -454,3 +467,13 @@
 - **Open in the decisions:** як шаблон закривається сам у старішому моді — до першого встановлення поза машиною розробника (DEC_22); тіло в dash (DEC_22); рядок журналу посеред ходу й рядок виклику шаблону з параметрами у VS Code — verify (DEC_23, тригер L1); картка під Bash — verify (DEC_23 C1); звіт субагента як місце посилань — TD_20261217_155500_handback-references.
 - **Scope / suggested phase:** Architectural — `spec`, `plan`, `implement`, `verify`.
 - **Return trigger:** запит розробника або наступна задача мода named-values.
+
+### TD_20261217_221814_template-person-view — named-values: що бачить людина про виклик шаблону
+
+> **Status:** candidate — **Created:** 2026-12-17
+
+- **Idea:** рядок [SP_NVAL_05_03](../../docs/named_values.verify.sp.md#SP_NVAL_05_03) «Що бачить людина» лишився `unobserved`: розробник обрав «Лише серія 1» на стопі Review → Verify задачі task_20261217_162611_command-templates. Перевірити у VS Code (сесія після `/reload-plugins`, знімок вікна) і в терміналі під GNU screen з правилом `ask` людини на Bash: рядок виклику показує вхід моделі з іменем шаблону й параметрами; рядки команди шаблону видно посеред ходу (тригер L1 [C_NVAL_DEC_23](../../docs/named_values.concept.md#C_NVAL_DEC_23)); діалог показує повне розгортання; виклик, який людина відхилила, має свій рядок.
+- **Evidence:** у stream-json рядки команди шаблону приходять подіями `system/ui_log` у формі §02_19 (протокол `.dev_flow/cache/live-test/named-values-templates/protocol.md`, прогони A1, B1); рядок VS Code перевірено лише для константи без параметрів (plugin-hooks 188).
+- **Relevant docs:** [PL_NVAL_P13](../../docs/named_values.p13.plan.md#PL_NVAL_P13) Result; C_NVAL_DEC_23; драйвери `.dev_flow/cache/live-test/named-values-param-aliases/q45/`.
+- **Scope / suggested phase:** Standard — `verify` (живий прогін; за розбіжності — `fix`).
+- **Return trigger:** перша сесія розробника у VS Code, де агент кличе шаблон команди, або наступна задача мода named-values.

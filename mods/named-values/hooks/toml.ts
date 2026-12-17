@@ -4,7 +4,9 @@
 // Ported from the spike's prototype `q2-toml-subset.js` (.dev_flow/cache/live-test/named-values-forms/).
 // Pure: no host API.
 
+import { codePoints, utf8Bytes } from './measure'
 import { isIdent, isName, isSpaceName } from './refs'
+import { type Param, sameParams, templateRule } from './templates'
 import {
   COMMAND_ARGS_MAX,
   FILE_MAX,
@@ -15,49 +17,9 @@ import {
   WRITE_CHECK_FAILED,
 } from './texts'
 
-// ---- text measures: lengths are code points ([SP_NVAL_01]), file sizes UTF-8 bytes. The hook runtime
-// runs a loop over characters about fifty times slower than a native regex or replace, so these count
-// with single-class regexes (no adjacent quantifiers: PERF-01) over the native string methods.
-
-const PAIR = /[\ud800-\udbff][\udc00-\udfff]/g
-const TWO_BYTES = /[\u0080-\u07ff]/g
-const THREE_BYTES = /[\u0800-\ud7ff\ue000-\uffff]/g
-const SURROGATE = /[\ud800-\udfff]/g
-const NEWLINE = /\n/g
-
-// How many characters `re` (a global, one-class regex) matches in `s`.
-const count = (s: string, re: RegExp): number => s.length - s.replace(re, '').length
-
-export const codePoints = (s: string): number => s.length - count(s, PAIR) / 2
-
-// The first `max` code points of `s`; `s` itself when it is no longer.
-export function cutCodePoints(s: string, max: number): string {
-  if (s.length <= max) return s
-  let end = max
-  let n = codePoints(s.slice(0, end))
-  while (n < max && end < s.length) {
-    end = Math.min(s.length, end + (max - n))
-    n = codePoints(s.slice(0, end))
-  }
-  // never end on the first half of a pair: a split pair counts as one code point, so take its second half
-  const last = s.charCodeAt(end - 1)
-  const next = s.charCodeAt(end)
-  if (last >= 0xd800 && last < 0xdc00 && next >= 0xdc00 && next < 0xe000) end++
-  return s.slice(0, end)
-}
-
-export const utf8Bytes = (s: string): number => s.length + count(s, TWO_BYTES) + 2 * count(s, THREE_BYTES) + count(s, SURROGATE)
-
-// [SP_NVAL_01_04] lines of a content: its newlines, plus one for an unfinished last line.
-export function lineCount(s: string): number {
-  if (s === '') return 0
-  const n = count(s, NEWLINE)
-  return s.endsWith('\n') ? n : n + 1
-}
-
 // ---- the syntax of the subset
 
-export type TomlValue = string | boolean | number | string[]
+export type TomlValue = string | boolean | number | string[] | Param[]
 
 interface KeySpan {
   start: number // 0-based line of `key =`
@@ -74,7 +36,8 @@ interface Table {
   fields: Map<string, TomlValue>
 }
 
-type Value = { value: TomlValue; endLine: number; tail: string } | { error: string }
+// `line`: the 0-based line an error names, when it is not the key's (an element of `params`)
+type Value = { value: TomlValue; endLine: number; tail: string } | { error: string; line?: number }
 
 // a TOML bare key: letters, digits, `_` and `-` (the subset's own grammar, not the name grammar)
 const isBareKeyChar = (c: string): boolean => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c === '_' || c === '-'
@@ -152,14 +115,17 @@ function key(s: string, p: number): [string, number] | null {
   return q > p ? [s.slice(p, q), q] : null
 }
 
+// The end of a value at column q of line `endLine`: blanks and a comment may follow it, nothing else.
+function ending(lines: readonly string[], q: number, endLine: number, value: TomlValue): Value {
+  const t = body(lines[endLine]!)
+  const r = ws(t, q)
+  if (r < t.length && t[r] !== '#') return { error: TOML.afterValue }
+  return { value, endLine, tail: t.slice(q) }
+}
+
 function parseValue(lines: readonly string[], li: number, p: number): Value {
   const s = body(lines[li]!)
-  const rest = (q: number, endLine: number, value: TomlValue): Value => {
-    const t = body(lines[endLine]!)
-    const r = ws(t, q)
-    if (r < t.length && t[r] !== '#') return { error: TOML.afterValue }
-    return { value, endLine, tail: t.slice(q) }
-  }
+  const rest = (q: number, endLine: number, value: TomlValue): Value => ending(lines, q, endLine, value)
   const tri = s.startsWith("'''", p) ? "'''" : s.startsWith('"""', p) ? '"""' : null
   if (tri) {
     let l = li
@@ -252,6 +218,77 @@ function parseValue(lines: readonly string[], li: number, p: number): Value {
   return { error: TOML.unquoted }
 }
 
+const PARAM_KEYS: ReadonlySet<string> = new Set(['name', 'description', 'default'])
+
+// One element of `params` at s[q]: an inline table on one line with the one-line strings `name`, `description` and
+// an optional `default` → the parameter and the column after its `}`.
+function inlineParam(s: string, q: number): { param: Param; next: number } | { error: string } {
+  if (s[q] !== '{') return { error: TOML.paramsElement }
+  const f = new Map<string, string>()
+  let k = ws(s, q + 1)
+  if (s[k] !== '}') {
+    for (;;) {
+      const kk = key(s, k)
+      const eq = kk ? ws(s, kk[1]) : -1
+      if (!kk || s[eq] !== '=') return { error: TOML.paramsElement }
+      const name = kk[0]
+      if (!PARAM_KEYS.has(name)) return { error: TOML.paramsKey(name) }
+      if (f.has(name)) return { error: TOML.paramsDuplicate(name) }
+      const at = ws(s, eq + 1)
+      const multi = s.startsWith("'''", at) || s.startsWith('"""', at)
+      const v = !multi && (s[at] === "'" || s[at] === '"') ? oneLine(s, at) : null
+      if (!v) return { error: TOML.paramsString(name) }
+      f.set(name, v[0])
+      k = ws(s, v[1])
+      if (s[k] === '}') break
+      if (s[k] !== ',') return { error: TOML.paramsElement }
+      k = ws(s, k + 1)
+    }
+  }
+  const name = f.get('name')
+  const description = f.get('description')
+  if (name === undefined || description === undefined) return { error: TOML.paramsNeeds }
+  return { param: { name, description, default: f.get('default') ?? null }, next: k + 1 }
+}
+
+// [SP_NVAL_01_03] [SP_NVAL_DEC_16] `params = [ … ]` from s[p], over one line or many: inline tables of one line each,
+// a comma between them and after the last one allowed, a comment on a line of its own or after an element. An
+// element's error names its line; `[]` is a value without parameters.
+function parseParams(lines: readonly string[], li: number, p: number): Value {
+  let l = li
+  let s = body(lines[l]!)
+  if (s[p] !== '[') return { error: TOML.paramsType }
+  const out: Param[] = []
+  let q = p + 1
+  let open = true // an element may come: right after `[` or a comma
+  for (;;) {
+    q = ws(s, q)
+    if (q >= s.length || s[q] === '#') {
+      if (++l >= lines.length) return { error: TOML.paramsUnclosed }
+      s = body(lines[l]!)
+      q = 0
+      continue
+    }
+    if (s[q] === ']') return ending(lines, q + 1, l, out)
+    if (s[q] === ',' && !open) {
+      open = true
+      q++
+      continue
+    }
+    if (!open || s[q] === ',') return { error: TOML.paramsSep, line: l }
+    const e = inlineParam(s, q)
+    if ('error' in e) return { error: e.error, line: l }
+    out.push(e.param)
+    q = e.next
+    open = false
+  }
+}
+
+// a list of parameters among the values of a table (an empty list too); `command` holds strings
+const isParams = (v: TomlValue | undefined): v is Param[] => Array.isArray(v) && (v as readonly unknown[]).every(x => typeof x === 'object')
+const paramsIn = (v: TomlValue | undefined): Param[] => (isParams(v) ? v : [])
+const isStrings = (v: TomlValue | undefined): v is string[] => Array.isArray(v) && (v as readonly unknown[]).every(x => typeof x === 'string')
+
 // ---- the subset's schema: root keys and the tables of values
 
 export type Origin = 'person' | 'agent' | 'capture'
@@ -267,6 +304,7 @@ export interface PersonRecord {
   owner: string
   origin: Origin
   updated: string | null
+  params: Param[] // [SP_NVAL_01_12] empty: no template
 }
 
 export interface PersonEntry extends PersonRecord {
@@ -286,7 +324,7 @@ export type ParsedFile =
 
 type DocResult = { kind: 'ok'; doc: Doc } | { kind: 'error'; line: number; reason: string }
 
-const TABLE_KEYS: ReadonlySet<string> = new Set(['value', 'env', 'command', 'note', 'hidden', 'readonly', 'owner', 'origin', 'updated'])
+const TABLE_KEYS: ReadonlySet<string> = new Set(['value', 'env', 'command', 'note', 'hidden', 'readonly', 'params', 'owner', 'origin', 'updated'])
 const ORIGINS: ReadonlySet<string> = new Set(['person', 'agent', 'capture'])
 
 // [SP_NVAL_DEC_06] `<session_id>/<agent>`; a person's file may also say `person`
@@ -323,6 +361,8 @@ function checkKey(k: string, v: TomlValue): string | null {
     case 'updated':
       // [SP_NVAL_01_02] a time: a one-line string the clock reads (P6, round 15)
       return typeof v === 'string' && !v.includes('\n') && !Number.isNaN(Date.parse(v)) ? null : TOML.badType(k, 'a quoted time')
+    case 'params':
+      return isParams(v) ? null : TOML.paramsType // the template's rules are the table's: closeTable
     default:
       return TOML.unknownKey(k)
   }
@@ -335,11 +375,18 @@ function parseDoc(text: string, kind: SpaceKind): DocResult {
   const meta = new Map<string, TomlValue>()
   let cur: Table | null = null
   const fail = (li: number, reason: string): DocResult => ({ kind: 'error', line: li + 1, reason })
-  const closeTable = (t: Table | null): string | null => {
+  const closeTable = (t: Table | null): { line: number; reason: string } | null => {
     if (!t) return null
     let defs = 0
     for (const k of ['value', 'env', 'command']) if (t.fields.has(k)) defs++
-    return defs === 1 ? null : TOML.oneDef
+    if (defs !== 1) return { line: t.header, reason: TOML.oneDef }
+    // [SP_NVAL_01_12] the rules of a template name the line of its `params`
+    const span = t.keys.get('params')
+    const note = t.fields.get('note')
+    const bad = span
+      ? templateRule(paramsIn(t.fields.get('params')), typeof note === 'string' ? note : '', t.fields.has('value'), t.fields.get('origin') === 'capture')
+      : null
+    return span && bad ? { line: span.start, reason: bad } : null
   }
   const checkRoot = (li: number): DocResult | null => {
     if (meta.get('version') === undefined) return fail(li, TOML.noVersion)
@@ -366,7 +413,7 @@ function parseDoc(text: string, kind: SpaceKind): DocResult {
         if (r) return r
       } else {
         const bad = closeTable(cur)
-        if (bad) return fail(cur.header, bad)
+        if (bad) return fail(bad.line, bad.reason)
       }
       const name = k[0]
       if (!isName(name)) return fail(i, TOML.badName(name))
@@ -381,9 +428,10 @@ function parseDoc(text: string, kind: SpaceKind): DocResult {
     const k = key(s, p)
     const q = k ? ws(s, k[1]) : -1
     if (!k || s[q] !== '=') return fail(i, TOML.keyValue)
-    const v = parseValue(lines, i, ws(s, q + 1))
-    if ('error' in v) return fail(i, v.error)
     const name = k[0]
+    const at = ws(s, q + 1)
+    const v = cur !== null && name === 'params' ? parseParams(lines, i, at) : parseValue(lines, i, at)
+    if ('error' in v) return fail(v.line ?? i, v.error)
     if (cur === null) {
       if (meta.has(name)) return fail(i, TOML.duplicateKey(name))
       if (name === 'version') {
@@ -409,7 +457,7 @@ function parseDoc(text: string, kind: SpaceKind): DocResult {
     if (r) return r
   } else {
     const bad = closeTable(cur)
-    if (bad) return fail(cur.header, bad)
+    if (bad) return fail(bad.line, bad.reason)
   }
   const root = meta.get('root')
   return { kind: 'ok', doc: { lines, root: typeof root === 'string' ? root : null, tables } }
@@ -425,7 +473,7 @@ function recordOf(t: Table): PersonRecord {
   const env = f.get('env')
   const command = f.get('command')
   const def: PersonDef =
-    typeof value === 'string' ? { content: value } : typeof env === 'string' ? { env } : { command: Array.isArray(command) ? command : [] }
+    typeof value === 'string' ? { content: value } : typeof env === 'string' ? { env } : { command: isStrings(command) ? command : [] }
   const updated = f.get('updated')
   return {
     def,
@@ -435,6 +483,7 @@ function recordOf(t: Table): PersonRecord {
     owner: str('owner', 'person'),
     origin: str('origin', 'person') as Origin,
     updated: typeof updated === 'string' ? updated : null,
+    params: paramsIn(f.get('params')),
   }
 }
 
@@ -465,13 +514,21 @@ function multiLine(v: string, eol: string): string | null {
   return `'''${eol}${eol === '\n' ? v : v.split('\n').join(eol)}'''`
 }
 
+// [SP_NVAL_02_09] `params` as a multi-line array: an element a line, each string '…' when it can be, else "…"
+function paramsText(ps: readonly Param[], eol: string): string {
+  const s = (x: string): string => literal(x) ?? basic(x)
+  const items = ps.map(p => `  { name = ${s(p.name)}, description = ${s(p.description)}${p.default === null ? '' : `, default = ${s(p.default)}`} },${eol}`)
+  return `[${eol}${items.join('')}]`
+}
+
 function serialize(v: TomlValue, eol: string): string {
   if (typeof v === 'boolean' || typeof v === 'number') return String(v)
+  if (isParams(v)) return paramsText(v, eol)
   if (Array.isArray(v)) return `[${v.map(x => literal(x) ?? basic(x)).join(', ')}]`
   return literal(v) ?? multiLine(v, eol) ?? basic(v)
 }
 
-const KEY_ORDER = ['value', 'env', 'command', 'note', 'hidden', 'readonly', 'owner', 'origin', 'updated'] as const
+const KEY_ORDER = ['value', 'env', 'command', 'note', 'hidden', 'readonly', 'params', 'owner', 'origin', 'updated'] as const
 type FileKey = (typeof KEY_ORDER)[number]
 
 // The keys a record needs in the file: its definition and every field off its default.
@@ -483,6 +540,7 @@ function wanted(rec: PersonRecord): Map<FileKey, TomlValue> {
   if (rec.note !== '') m.set('note', rec.note)
   if (rec.hidden) m.set('hidden', true)
   if (rec.readonly) m.set('readonly', true)
+  if (rec.params.length > 0) m.set('params', rec.params)
   if (rec.owner !== 'person') m.set('owner', rec.owner)
   if (rec.origin !== 'person') m.set('origin', rec.origin)
   if (rec.updated !== null) m.set('updated', rec.updated)
@@ -497,6 +555,8 @@ function defaultOf(k: string): TomlValue | undefined {
     case 'hidden':
     case 'readonly':
       return false
+    case 'params':
+      return []
     case 'owner':
     case 'origin':
       return 'person'
@@ -506,6 +566,7 @@ function defaultOf(k: string): TomlValue | undefined {
 }
 
 function same(a: TomlValue | undefined, b: TomlValue | undefined): boolean {
+  if (isParams(a) && isParams(b)) return sameParams(a, b)
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => x === b[i])
   return a === b
 }

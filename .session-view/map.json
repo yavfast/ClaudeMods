@@ -252,9 +252,11 @@
    "id": "nval.refs",
    "name": "Тексти й ядро посилань",
    "kind": "module",
-   "about": "Тексти й константи мода, граматика ※, розбір і розгортання посилань з межею роботи",
+   "about": "Тексти й константи мода, міри тексту, граматика ※, розбір і розгортання посилань з межею роботи; шаблони команд: розбір виклику, прив'язка значень, довідка (фаза 13)",
    "bind": [
     "mods/named-values/hooks/texts.ts",
+    "mods/named-values/hooks/measure.ts",
+    "mods/named-values/hooks/templates.ts",
     "mods/named-values/hooks/refs.ts"
    ]
   },
@@ -298,7 +300,7 @@
    "id": "nval.skill",
    "name": "Навичка named-values",
    "kind": "document",
-   "about": "Навичка using-values: короткий опис для агента, сценарії й довідник, які віддає операція guide (PL_NVAL фаза 8)",
+   "about": "Навичка using-values: короткий опис для агента, сценарії, довідник і шаблони команд, які віддає операція guide (PL_NVAL фази 8, 13)",
    "bind": [
     "mods/named-values/skills/**"
    ]

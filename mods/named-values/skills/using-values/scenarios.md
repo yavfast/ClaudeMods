@@ -1,6 +1,6 @@
 # Named values: scenarios
 
-Each scenario gives the goal, the calls, and what you see. `values` below is the tool `mcp__named-values__values`; every call example names it in full.
+Each scenario gives the goal, the calls, and what you see. `values` below is the tool `mcp__named-values__values`; every call example names it in full. Command templates have their own scenarios: `{"op": "guide", "topic": "templates"}`.
 
 ## 1. Name a value that repeats
 

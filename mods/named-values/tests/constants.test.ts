@@ -26,14 +26,14 @@ import {
   spawnPart,
   valuesError,
 } from '../hooks/texts'
-import { codePoints } from '../hooks/toml'
+import { codePoints } from '../hooks/measure'
 import { APP, bash, bashCall, OWN, recorder, SECRET, World } from './hook-fixtures'
 
 const opOf = (w: World, agent?: string) => operation(w.st, w.ids(agent))
 const rdOf = (w: World): ResolveDeps => ({ op: opOf(w), mem: w.st.mem, src: w.src, retire: () => {} })
 const run = (w: World, a: Record<string, unknown>): Promise<CallResult> => valuesNext(w.call())({ tool: OWN, tool_use_id: 'tu-v', ...a })
 const row = (space: 'RUNTIME' | 'SESSION' | 'PROJECT' | 'GLOBAL', name: string, content: string): string =>
-  refText(space, name) + constantValue(JSON.stringify(content), 0)
+  refText(space, name) + constantValue(JSON.stringify(content))
 const spawned = async (w: World): Promise<string> => {
   const seen: SpawnEvent[] = []
   await onAgentSpawn(w.agents(), { prompt: 'go', description: 'd', subagentType: 'general-purpose' }, async e => seen.push(e))
@@ -64,17 +64,20 @@ test('[SP_NVAL_05_01] Resolve: вбудовані константи хоста 
   expect(await run(w, { op: 'write', name: 'git_root', space: 'PROJECT', value: '/x' })).toEqual({ deny: valuesError('write', 'NV_RESERVED', 'git_root') })
 })
 
-test('[SP_NVAL_05_01] ListConstants: порядок і вміст — built-ins first (git_root equal to the project root left out), then the read-only values by space and name', async () => {
+test('[SP_NVAL_05_01] ListConstants: порядок і вміст — built-ins first (git_root equal to the project root left out), then the read-only values and the templates by space and name', async () => {
   const w = new World()
   w.host('/tmp/sp', `${APP}/`)
   w.sessionValue('work', '/tmp/work', { readonly: true })
   w.sessionValue('plain', '/x')
+  const params = [{ name: 'a', description: 'b', default: null }]
+  w.sessionValue('up', 'echo "$a"', { note: 'Uploads', params }) // a template of any rights ([SP_NVAL_02_14])
   w.person('PROJECT', `[tok]\nvalue = '${SECRET}'\nhidden = true\nreadonly = true\n[home]\nenv = 'HOME'\nreadonly = true\n[shared]\nvalue = '/p'\nreadonly = true\nnote = 'n'\n`)
   w.person('GLOBAL', "[shared]\nvalue = '/g'\nreadonly = true\n[url]\nvalue = 'https://x.example'\nreadonly = true\n")
-  const c = (ref: string, content: string | null, over: object = {}) => ({ ref, builtin: false, content, source: null, note: '', shadowedBy: null, ...over })
+  const c = (ref: string, content: string | null, over: object = {}) => ({ ref, builtin: false, content, source: null, note: '', shadowedBy: null, params: [], ...over })
   expect(await listConstants(opOf(w), ['SESSION', 'PROJECT', 'GLOBAL'])).toEqual([
     c(refText('RUNTIME', 'project_root'), APP, { builtin: true }),
     c(refText('RUNTIME', 'scratchpad'), '/tmp/sp', { builtin: true }),
+    c(refText('SESSION', 'up'), 'echo "$a"', { note: 'Uploads', params }),
     c(refText('SESSION', 'work'), '/tmp/work'),
     c(refText('PROJECT', 'home'), null, { source: 'env' }),
     c(refText('PROJECT', 'shared'), '/p', { note: 'n' }),
@@ -127,7 +130,7 @@ test('[SP_NVAL_05_01] OnAgentSpawn: константи з вмістом — con
     `${refText('PROJECT', 'cfg')} = ${JSON.stringify(`token=${refText('SESSION', 'key')}`)}`,
   ]
   const others = Array.from({ length: 25 }, (_, i) => spawnName('SESSION', `n${String(i).padStart(2, '0')}`, false))
-  expect(prompt).toBe(`go\n\n${spawnLine(OWN, spawnPart(cons, 0), spawnPart(others, 16))}`) // 5 + 25 positions, 16 more
+  expect(prompt).toBe(`go\n\n${spawnLine(OWN, spawnPart(cons, 0), null, spawnPart(others, 16))}`) // 5 + 25 positions, 16 more
   expect(prompt.includes(SECRET)).toBe(false)
   // SPAWN_LINE_MAX cuts in the constants part: it ends with the count, and Other values is left out
   const big = new World()
@@ -167,6 +170,12 @@ test('[SP_NVAL_05_01] ConstantHint: межі збігу — the start of a longe
   // a longer constant at its repeat limit still takes its occurrences
   for (let i = 0; i < HINT_REPEAT_MAX - 2; i++) await call(`cat ${APP}/docs/z.md`, `t7${i}`)
   expect(await call(`cat ${APP}/docs/x.md`, 't8')).toEqual(bash('ok'))
+})
+
+test('[SP_NVAL_05_01] ConstantHint: вміст із `/` у кінці — a constant whose content ends with / matches a path under it; the project root inside it is taken', async () => {
+  const w = new World()
+  w.person('PROJECT', `[app_dir]\nvalue = '${APP}/'\nreadonly = true\n`)
+  expect(await onToolCall(w.call(), bashCall(`cat ${APP}/docs`), async () => bash('ok'))).toEqual(hinted([refText('PROJECT', 'app_dir')]))
 })
 
 test('[SP_NVAL_05_01] ConstantHint: частота — at most HINT_REPEAT_MAX hints about one constant to one agent; another agent gets its own', async () => {

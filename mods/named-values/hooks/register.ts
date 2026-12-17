@@ -180,7 +180,18 @@ async function callDeps($: EngineInterface): Promise<CallDeps> {
   const [st, ids] = await Promise.all([storeOf($), idsOf($)])
   // [SP_NVAL_01_11] the skill's documents from the plugin's own folder: the host would ask the person before a
   // Read outside the project (C_NVAL_DEC_16)
-  return { st, src: sourceIO($), mm, rewritten, ownTool, ids, callId, hinted, guide: topic => $.fs.read(`${$.plugin.root}/${guideFile(topic)}`) }
+  return {
+    st,
+    src: sourceIO($),
+    mm,
+    rewritten,
+    ownTool,
+    ids,
+    callId,
+    hinted,
+    guide: topic => $.fs.read(`${$.plugin.root}/${guideFile(topic)}`),
+    log: line => $.ui.log(line), // [SP_NVAL_02_19] the person's log: between the call and its result (plugin-hooks 190)
+  }
 }
 
 // The deps of an agent event. When the session, the root or the home folder cannot be read, `ids` throws

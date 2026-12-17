@@ -37,6 +37,7 @@ const rec = (content: string, over: Partial<PersonRecord> = {}): PersonRecord =>
   owner: ME,
   origin: 'agent',
   updated: null,
+  params: [],
   ...over,
 })
 const doc = (fs: FakeFs) => JSON.parse(fs.text(`${ROOT}/${sessionFile(SID)}`)!)

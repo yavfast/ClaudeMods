@@ -3,10 +3,10 @@
 > **Code:** SP_NVAL (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-14
+> **Updated:** 2026-12-17
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
-> Граматика посилань із маркером `※` (§01_05), розбір тексту на частини ParseItems (§02_01) і підстановка значень Expand (§02_03) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте форми посилань, їх розбір чи розгортання (модулі `hooks/refs.ts`, `hooks/texts.ts`).
+> Граматика посилань із маркером `※` (§01_05), розбір тексту на частини ParseItems (§02_01) і підстановка значень Expand (§02_03) специфікації [SP_NVAL](./named_values.sp.md); список параметрів виклику шаблону, його перевірку й прив'язку описує [templates](./named_values.templates.sp.md). Читати, коли змінюєте форми посилань, їх розбір чи розгортання (модулі `hooks/refs.ts`, `hooks/texts.ts`).
 
 ## Contents
 
@@ -23,10 +23,11 @@
 Маркер — `※` (U+203B, REFERENCE MARK). Розбір іде зліва направо по кожному рядковому полю входу, яке мод розгортає ([§02_03](#SP_NVAL_02_03)).
 
 ```ebnf
-item       = escape | capture | reference ;           (* усе інше — буквальний текст *)
+item       = escape | capture | call | reference ;    (* усе інше — буквальний текст *)
 escape     = "※" "※" ;                                (* дає один буквальний "※" *)
 reference  = "※" [ space "::" ] name { "@" modifier } [ "«" fallback "»" { "@" modifier } ] ;
 capture    = "※" "→" name { "@" capmod } ;
+call       = "※" [ space "::" ] name "(" … ")" ;      (* виклик шаблону команди: templates §01_13 *)
 space      = "SESSION" | "PROJECT" | "GLOBAL" | "RUNTIME" ;
 name       = first { first | digit } ;                (* ≤ NAME_MAX символів *)
 first      = "A".."Z" | "a".."z" | "_" ;
@@ -46,6 +47,7 @@ fallback   = { будь-який символ, крім "»" } ;
 | Порядок | уточнення стоять перед запасним вмістом чи після нього: `※branch@sh«main»` і `※branch«main»@sh` рівнозначні; уточнення після `»` — те саме `@` + слово з `modifier`, що й перед `«` ([SP_NVAL_DEC_04](./named_values.sp.md#SP_NVAL_DEC_04)) |
 | Захоплення | лише в просторі сесії: `※→PROJECT::x` — помилка `NV_BAD_NAME`; ім'я з BUILTINS (`※→session_id`) — `NV_RESERVED`, бо `※session_id` веде до `RUNTIME`; ім'я з префіксом SKILL_PREFIX (`※→skill_x`) — `NV_RESERVED`, хоч би навички з таким іменем не було ([storage §01_06](./named_values.storage.sp.md#SP_NVAL_01_06)); не більше одного на виклик, у всіх полях разом ([SP_NVAL_DEC_05](./named_values.sp.md#SP_NVAL_DEC_05)); вирізаються рівно символи позначки, сусідні пробіли лишаються |
 | Вміст значення | у вмісті, який мод розгортає вкладено ([§02_03](#SP_NVAL_02_03)), діють `escape` і `reference`; `※→` у вмісті — буквальний текст |
+| Виклик шаблону | `(` одразу після імені, за яким після пропусків іде `)` чи `ім'я=`, відкриває список параметрів ([templates §01_13](./named_values.templates.sp.md#SP_NVAL_01_13)); посилання зі списком не має уточнень і запасного вмісту; інакше `(` — буквальний текст після посилання. Список розбирається й у вмісті значення, щоб Expand відмовив викликові там ([templates §02_17](./named_values.templates.sp.md#SP_NVAL_02_17)) |
 
 ## 02. Contracts — розбір і підстановка
 
@@ -63,13 +65,15 @@ fallback   = { будь-який символ, крім "»" } ;
 | Field | Type | Description |
 |-------|------|-------------|
 | items | Item[] | шматки рядка за порядком ([§01_10](./named_values.data.sp.md#SP_NVAL_01_10)) |
-| errors | Error[] | `NV_RESERVED`, `NV_BAD_NAME` ([§01_10](./named_values.data.sp.md#SP_NVAL_01_10)) |
+| errors | Error[] | `NV_RESERVED`, `NV_BAD_NAME`, `NV_BAD_CALL` ([§01_10](./named_values.data.sp.md#SP_NVAL_01_10)) |
+| failed | `{space: Space \| null, name: string}[]` | виклики шаблону, які розбір відмовив: список не розібрався, або значення-посилання в ньому дало помилку розбору; Expand дає довідку, коли ім'я — шаблон ([templates §02_16](./named_values.templates.sp.md#SP_NVAL_02_16)); поле є лише непорожнім |
 
 **Errors:**
 | Code | Condition | Guidance |
 |------|-----------|----------|
 | NV_RESERVED | назва простору без `::`; захоплення у вбудоване ім'я (BUILTINS) чи в ім'я з префіксом SKILL_PREFIX | написати `※SPACE::name`, інше ім'я захоплення чи `※※` |
 | NV_BAD_NAME | ім'я довше NAME_MAX; простір без імені після `::`; захоплення з простором | виправити ім'я |
+| NV_BAD_CALL | список параметрів виклику не розбирається: незакрита лапка чи розгортання, немає `)`, елемент не `ім'я=значення`, `\` у кінці ([templates §02_16](./named_values.templates.sp.md#SP_NVAL_02_16)); `raw` — `※ім'я(…)` | виправити виклик за довідкою шаблону |
 
 **Processing logic:**
 ```
@@ -81,6 +85,10 @@ WHILE i < len(text):
     ELSE IF next == '→' AND NOT inValue: parse capture name and capmods from i+2 → item or error (space → NV_RESERVED / NV_BAD_NAME, BUILTINS or a SKILL_PREFIX name → NV_RESERVED)
     ELSE IF next in first: parse ident; IF ident in SPACES:
               IF text continues with '::' → parse name; ELSE error NV_RESERVED
+           IF text continues with '(': a = ParseCall(text, after '(')       # templates §02_16
+              a is args → append ref with args (no modifiers, no fallback); IF a value reference of it gave an error: add (space, name) to failed; CONTINUE after ')'
+              a is bad  → error NV_BAD_CALL(a.reason, raw = MARK + name + '(…)'); add (space, name) to failed; append literal up to a.end; CONTINUE
+              a is null → '(' stays literal text after the reference
            parse modifiers (known words only); parse fallback « … » if closed
            IF fallback parsed: parse modifiers again (known words only)   # ※n«x»@sh ≡ ※n@sh«x»
            append ref
@@ -105,7 +113,9 @@ merge adjacent literals
 | input | object | новий вхід; той самий об'єкт, якщо нічого не змінилося |
 | changed | bool | вхід змінено (підстановка, екранування чи позначка захоплення) |
 | capture | `{name, show, overwrite}` \| null | позначка захоплення |
+| calls | BoundCall[] | виклики шаблонів, розгорнуті в полі `command` команди Bash, за порядком ([templates §01_12](./named_values.templates.sp.md#SP_NVAL_01_12)): для рядка команди шаблону |
 | errors | Error[] | усі помилки всіх полів разом |
+| helps | string[] | рядки TemplateHelp шаблонів, виклик чи голе посилання яких дали помилку, і шаблонів викликів, що не розібралися, за порядком, кожен шаблон раз ([templates §02_17](./named_values.templates.sp.md#SP_NVAL_02_17)); шаблонів не більше, ніж посилань на них у вході (≤ EXPAND_REFS_MAX): REFUSAL закінчується цими рядками |
 
 **Поля, які мод не розгортає** (закритий перелік): увесь вхід власного інструмента `values`; `prompt` і `description` інструмента запуску субагента (`Agent`); `description` інструмента `Bash`. Решта — кожне рядкове значення входу на будь-якій глибині об'єктів і масивів (DEC_09 концепту, [§02_07](./named_values.hooks.sp.md#SP_NVAL_02_07)).
 
@@ -115,21 +125,25 @@ merge adjacent literals
 ```
 refs = 0; chars = 0; parsed = map RefText → items; resolved = map (space, name) → r   # на один виклик
 FOR each string field f of input that holds MARK (except the closed list):
-    Charge(chars, len(f)); items, errs = ParseItems(f, inValue=false)
+    Charge(chars, len(f)); items, errs, failed = ParseItems(f, inValue=false); backquote = false
+    FOR c IN failed: Charge(refs, 1); r = Resolve(c.name, c.space); r is a template → helps.add(r)   # I9; так само після розбору вмісту значення
     out = ''
     FOR item IN items:
-        text  → Charge(chars, len(item.text)); out += item.text
+        text  → Charge(chars, len(item.text)); out += item.text; IF '`' in item.text: backquote = true   # SP_NVAL_DEC_23
         capture → IF capture already set: errs += NV_CAPTURE_TWICE ELSE capture = item   # символи вирізано
-        ref   → s = Insert(item, depth=0, stack=[]); Charge(chars, len(s)); out += s
+        ref   → s = Insert(item, depth=0, stack=[], site={tool, path of f, backquote}); Charge(chars, len(s)); out += s
+                IF item.args == null AND '`' in s: backquote = true   # вставлений вміст — текст команди; @sh у подвійних лапках теж
     replace f by out
-RETURN errors non-empty ? {errors} : {input, changed, capture}
+RETURN errors non-empty ? {errors, helps} : {input, changed, capture, calls}
 
-Insert(ref, depth, stack):
+Insert(ref, depth, stack, site):
     Charge(refs, 1)                                                 # і посилання, що дасть запасний вміст
     IF depth > DEPTH_MAX: error NV_DEPTH                            # посилання у вході — глибина 0
     r = resolved[(ref.space, ref.name)] ?? Resolve(ref.name, ref.space)
         ON NV_UNKNOWN_NAME: IF ref.fallback != null → content = ref.fallback (буквально) ELSE error
-        (інші помилки запасний вміст не рятує)
+        (інші помилки запасний вміст не рятує; посилання зі списком параметрів запасного вмісту не має)
+    IF r found AND (ref.args != null OR r.value.params non-empty):
+        RETURN templates §02_17: ExpandCall for a call; NV_BAD_CALL for a bare reference to a template or a list after a value without params
     IF r found AND r.value.origin != capture:                       # захоплене — непрозоре в будь-якому просторі
         IF r.ref in stack: error NV_CYCLE
         items = parsed[r.ref] ?? (Charge(chars, len(r.content)); ParseItems(r.content, inValue=true))
@@ -139,8 +153,10 @@ Insert(ref, depth, stack):
 ShellQuote(s) = "'" + s with every "'" replaced by "'\''" + "'"        # порожній рядок → ''
 
 Charge(counter, n): counter += n
-    IF refs > EXPAND_REFS_MAX OR chars > EXPAND_CHARS_MAX: error NV_TOO_BIG (reason 'expansion over limit'); Expand stops, RETURN {errors}
+    IF refs > EXPAND_REFS_MAX OR chars > EXPAND_CHARS_MAX: error NV_TOO_BIG (reason 'expansion over limit'); Expand stops, RETURN {errors}   # raw — поточне посилання; виклик — `※ім'я(…)`, без значень
 ```
+
+**Шаблони.** Insert розв'язує посилання зі списком параметрів, як будь-яке, а далі веде гілка шаблону ([templates §02_17](./named_values.templates.sp.md#SP_NVAL_02_17)): вона перевіряє місце виклику (`site`: інструмент `Bash`, поле `command`, глибина 0), імена параметрів і значення, ставить команду оболонки й додає BoundCall у `calls`. Значення параметрів і тіло шаблону розгортаються тими самими Insert і межею роботи, що й вміст значень.
 
 Отже, ланцюг `a0 → a1 → a2 → a3 → a4` (посилання `※a0` у вході, `※a1` у вмісті `a0` і так далі) розгортається, а посилання `※a5` у вмісті `a4` має глибину 5 і дає `NV_DEPTH`. Вміст `a4` без посилань розгортається.
 
@@ -154,3 +170,8 @@ Charge(counter, n): counter += n
 | 2026-12-12 | Рецензія фази 2 PL_NVAL, раунд 13: захоплення у вбудоване ім'я — `NV_RESERVED` у ParseItems (§01_05, §02_01; F9, рішення агента: дім перевірки — розбір, як для назви простору); помилка Expand — одна на місце (§02_03; F2) |
 | 2026-12-12 | Беклог TD_20261212_204531_named-values-round14 (N1): ключ однакових помилок Expand — поля самої помилки (`code`, `raw`, `ref` за §01_10), а не контейнер (§02_03); поведінка коду без змін |
 | 2026-12-14 | C_NVAL_DEC_21: §01_05, §02_01 — захоплення в ім'я з префіксом SKILL_PREFIX — `NV_RESERVED` |
+| 2026-12-17 | Шаблони команд ([C_NVAL_DEC_22](./named_values.concept.md#C_NVAL_DEC_22); задача task_20261217_162611_command-templates): §01_05 — `call` і рядок «Виклик шаблону»; §02_01 — ParseCall, `NV_BAD_CALL`; §02_03 — `site`, `calls`, гілка шаблону ([templates](./named_values.templates.sp.md)) |
+| 2026-12-17 | рецензія фази 13, раунд 1: §02_01 — `Parsed.failed` (простір і ім'я виклику, список якого не розібрався), Expand дає довідку його шаблону; `helps` — рядки довідки (`string[]`) з межею; `raw` NV_TOO_BIG у виклику — `※ім'я(…)` |
+| 2026-12-17 | рецензія фази 13, раунд 2: §02_01 — поле `failed` і рядки логіки, що його наповнюють (і значення-посилання, що не розібралося); §02_03 — довідка для `failed` з лічбою в EXPAND_REFS_MAX |
+| 2026-12-17 | рецензія фази 13, раунд 4: §02_03 — ознака `backquote` поля для ExpandCall ([SP_NVAL_DEC_23](./named_values.sp.md#SP_NVAL_DEC_23)) |
+| 2026-12-17 | рецензія фази 13, раунд 5: §02_03 — ознаку `backquote` ставить і вміст посилання з `@sh` |

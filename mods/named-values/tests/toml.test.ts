@@ -3,8 +3,9 @@
 // [SP_NVAL_05_04].
 
 import { expect, test } from 'claude-code/testing'
-import { COMMAND_ARGS_MAX, FILE_MAX, TOML, VALUES_MAX } from '../hooks/texts'
-import { codePoints, cutCodePoints, lineCount, parseSpaceFile, type PersonRecord, utf8Bytes, writeTable } from '../hooks/toml'
+import { COMMAND_ARGS_MAX, FILE_MAX, TEMPLATE_RULE, TOML, VALUES_MAX } from '../hooks/texts'
+import { codePoints, cutCodePoints, lineCount, utf8Bytes } from '../hooks/measure'
+import { parseSpaceFile, type PersonRecord, writeTable } from '../hooks/toml'
 
 const SRC = `# Values of project /home/me/app  (hand-edited, keep this header)
 version = 1
@@ -46,6 +47,7 @@ const rec = (over: Partial<PersonRecord> & Pick<PersonRecord, 'def'>): PersonRec
   owner: 'person',
   origin: 'person',
   updated: null,
+  params: [],
   ...over,
 })
 
@@ -202,4 +204,85 @@ test('[SP_NVAL_01_04] code points, UTF-8 bytes and lines', () => {
   expect(cutCodePoints('a🙂б', 2)).toBe('a🙂')
   expect(utf8Bytes('a🙂б')).toBe(1 + 4 + 2)
   expect([lineCount(''), lineCount('a'), lineCount('a\n'), lineCount('a\nb'), lineCount('\n\n')]).toEqual([0, 1, 1, 2, 2])
+})
+
+// [SP_NVAL_DEC_16] a template of the person's file: an array of inline tables over many lines
+const TPL = `version = 1
+root = '/home/me/app'
+
+[deploy]   # a template
+value = '''
+rsync -a -- "$file" "$target":/srv/releases/
+'''
+note = 'Uploads a release file to a host'
+readonly = true
+params = [   # in the order of the call's help
+  { name = 'target', description = 'target host: staging or prod' },
+  # the file comes second
+  { name = 'file', description = "the release file" },   # a comment after an element
+  { name = 'note', description = 'note attached to the upload', default = 'none' },
+]   # the end
+updated = '2026-12-17T10:00:00Z'
+
+[short]
+value = 'echo "$a"'
+note = 'one line'
+params = [{ name = 'a', description = 'a word' }]
+
+[plain]
+value = 'x'
+params = []
+`
+
+test('[SP_NVAL_05_01] Файл людини: `params` у кількох рядках і в одному, коментарі, кома після останнього, помилки з рядком', () => {
+  const e = entries(TPL)
+  expect(e.get('deploy')!.params).toEqual([
+    { name: 'target', description: 'target host: staging or prod', default: null },
+    { name: 'file', description: 'the release file', default: null },
+    { name: 'note', description: 'note attached to the upload', default: 'none' },
+  ])
+  expect(e.get('deploy')!.updated).toBe('2026-12-17T10:00:00Z')
+  expect(e.get('short')!.params).toEqual([{ name: 'a', description: 'a word', default: null }])
+  expect(e.get('plain')!.params).toEqual([])
+  const head = "version = 1\n[t]\nvalue = 'x'\nnote = 'n'\n"
+  const fails = (text: string) => parseSpaceFile(text, 'GLOBAL')
+  // an element's error names its line; a template's rule names the line of `params`
+  expect(fails(`${head}params = [\n  { name = 'a', description = 'b' },\n  { name = 'c', descr = 'd' },\n]\n`)).toEqual({ kind: 'error', line: 7, reason: TOML.paramsKey('descr') })
+  expect(fails(`${head}params = [\n  { name = 'a', description = 'b', name = 'c' },\n]\n`)).toEqual({ kind: 'error', line: 6, reason: TOML.paramsDuplicate('name') })
+  expect(fails(`${head}params = [\n  'a',\n]\n`)).toEqual({ kind: 'error', line: 6, reason: TOML.paramsElement })
+  expect(fails(`${head}params = [\n  { name = 'a',\n    description = 'b' },\n]\n`)).toEqual({ kind: 'error', line: 6, reason: TOML.paramsElement })
+  expect(fails(`${head}params = [\n  { name = 'a', description = 'b' }\n  { name = 'c', description = 'd' },\n]\n`)).toEqual({ kind: 'error', line: 7, reason: TOML.paramsSep })
+  expect(fails(`${head}params = [\n  { name = 'a', description = 'b' },\n`)).toEqual({ kind: 'error', line: 5, reason: TOML.paramsUnclosed })
+  expect(fails(`${head}params = [{ name = 'a' }]\n`)).toEqual({ kind: 'error', line: 5, reason: TOML.paramsNeeds })
+  expect(fails(`${head}params = 'a'\n`)).toEqual({ kind: 'error', line: 5, reason: TOML.paramsType })
+  expect(fails("version = 1\n[t]\nvalue = { a = 'b' }\n")).toEqual({ kind: 'error', line: 3, reason: TOML.unquoted }) // an inline table outside params
+  expect(fails("version = 1\n[t]\nvalue = 'x'\nparams = [{ name = 'a', description = 'b' }]\n")).toEqual({ kind: 'error', line: 4, reason: TEMPLATE_RULE.note })
+  expect(fails("version = 1\n[t]\nenv = 'HOME'\nnote = 'n'\nparams = [{ name = 'a', description = 'b' }]\n")).toEqual({ kind: 'error', line: 5, reason: TEMPLATE_RULE.source })
+  expect(fails(`${head}params = [{ name = 'Target', description = 'b' }]\n`)).toEqual({ kind: 'error', line: 5, reason: TEMPLATE_RULE.name('Target') })
+  expect(fails(`${head}params = [{ name = 'a', description = 'b' }, { name = 'a', description = 'c' }]\n`)).toEqual({ kind: 'error', line: 5, reason: TEMPLATE_RULE.twice('a') })
+})
+
+test('[SP_NVAL_05_01] WriteEntry: `params` — діапазон ключа замінено цілком, ключ і запис видаляються, інші байти незмінні', () => {
+  const deploy = entries(TPL).get('deploy')!
+  const others = (text: string) => text.replace(tableText(text, 'deploy'), '')
+  // new parameters: the multi-line range from `params =` to its `]` goes whole, the comment after `]` stays
+  const two = written(TPL, 'deploy', { ...deploy, params: [{ name: 'host', description: "it's the host", default: null }, { name: 'file', description: 'the file', default: '' }] })
+  expect(tableText(two, 'deploy')).toContain(`params = [\n  { name = 'host', description = "it's the host" },\n  { name = 'file', description = 'the file', default = '' },\n]   # the end\nupdated = `)
+  expect(others(two)).toBe(others(TPL))
+  expect(entries(two).get('deploy')!.params[1]).toEqual({ name: 'file', description: 'the file', default: '' })
+  // no parameters: the key goes, and the value is a plain one
+  const plain = written(TPL, 'deploy', { ...deploy, params: [], note: '' })
+  expect(tableText(plain, 'deploy')).not.toContain('params')
+  expect(tableText(plain, 'deploy')).not.toContain("{ name = 'file'")
+  expect(entries(plain).get('deploy')!.params).toEqual([])
+  expect(others(plain)).toBe(others(TPL))
+  // a new template: the key after readonly, in the order of the keys
+  const added = written("version = 1\nroot = '/home/me/app'\n", 'up', rec({ def: { content: 'echo "$a"' }, note: 'n', readonly: true, params: [{ name: 'a', description: 'b', default: null }] }))
+  expect(added).toBe("version = 1\nroot = '/home/me/app'\n\n[up]\nvalue = 'echo \"$a\"'\nnote = 'n'\nreadonly = true\nparams = [\n  { name = 'a', description = 'b' },\n]\n")
+  // the record with `params` goes whole
+  const gone = written(TPL, 'deploy', null)
+  expect(gone).not.toContain('target host')
+  expect([...entries(gone).keys()]).toEqual(['short', 'plain'])
+  // an explicit `params = []` the person wrote stays, as other explicit defaults do
+  expect(tableText(written(TPL, 'plain', { ...entries(TPL).get('plain')!, def: { content: 'y' } }), 'plain')).toBe("[plain]\nvalue = 'y'\nparams = []\n")
 })

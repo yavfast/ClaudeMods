@@ -40,6 +40,7 @@ import {
   guideFile,
   type GuideTopic,
   HIDDEN_MIN,
+  keptParams,
   LIST_MAX,
   listTail,
   LOCK_WAIT_MS,
@@ -47,6 +48,7 @@ import {
   NO_MATCH,
   NO_VALUES,
   noteTail,
+  orList,
   type NvCode,
   type Op,
   OPS,
@@ -63,6 +65,10 @@ import {
   type Space,
   SPACE_SET,
   SPACES,
+  TEMPLATE_HIDDEN,
+  TEMPLATE_RULE,
+  TEMPLATE_RUNS,
+  templateRuns,
   TOML,
   VALUE_MAX,
   VALUES_FAILED,
@@ -71,7 +77,9 @@ import {
   written,
   WRITTEN_BY,
 } from './texts'
-import { codePoints, cutCodePoints, isNote, lineCount, type Origin, type PersonDef, type SpaceKind } from './toml'
+import { codePoints, cutCodePoints, lineCount } from './measure'
+import { type Param, paramsOf, shownContent, signature, templateHelp, templateRule } from './templates'
+import { isNote, type Origin, type PersonDef, type SpaceKind } from './toml'
 
 export interface ToolDeps {
   st: Store
@@ -160,6 +168,13 @@ function noteOf(a: Record<string, unknown>): string | undefined {
 
 const flagsOf = (a: Record<string, unknown>): Flags => ({ hidden: bool(a, 'hidden'), readonly: bool(a, 'readonly') })
 
+// [SP_NVAL_02_08] `params` of a write: absent — undefined (a new value has none, an existing one keeps its own);
+// a field of another form — NV_BAD_PARAMS
+function paramsArg(a: Record<string, unknown>): Param[] | undefined {
+  if (a.params === undefined) return undefined
+  return paramsOf(a.params) ?? refuse('NV_BAD_PARAMS', TEMPLATE_RULE.shape)
+}
+
 // ---- the rights of a write ([SP_NVAL_02_08] WriteRules), the same for both kinds of space
 
 interface Current {
@@ -167,23 +182,40 @@ interface Current {
   readonly: boolean
   note: string
   owner: string
+  params?: readonly Param[] // a session record without the field has none
 }
 
 interface Target {
   hidden: boolean
   readonly: boolean
   note: string
+  params: Param[]
 }
 
-function writeRules(cur: Current | undefined, count: number, flags: Flags, note: string | undefined, overwrite: boolean, caller: string): Target {
+function writeRules(
+  cur: Current | undefined,
+  count: number,
+  flags: Flags,
+  note: string | undefined,
+  overwrite: boolean,
+  caller: string,
+  params: Param[] | undefined,
+): Target {
   if (cur) {
     if (cur.readonly) refuse('NV_READONLY')
     if (cur.owner !== caller && !overwrite) refuse('NV_FOREIGN', WRITTEN_BY(cur.owner))
     if ((cur.hidden && flags.hidden === false) || (cur.readonly && flags.readonly === false)) refuse('NV_LOOSEN')
-    return { hidden: flags.hidden ?? cur.hidden, readonly: flags.readonly ?? cur.readonly, note: note ?? cur.note }
+    return { hidden: flags.hidden ?? cur.hidden, readonly: flags.readonly ?? cur.readonly, note: note ?? cur.note, params: params ?? [...(cur.params ?? [])] }
   }
   if (count >= VALUES_MAX) refuse('NV_SPACE_FULL')
-  return { hidden: flags.hidden ?? false, readonly: flags.readonly ?? false, note: note ?? '' }
+  return { hidden: flags.hidden ?? false, readonly: flags.readonly ?? false, note: note ?? '', params: params ?? [] }
+}
+
+// [SP_NVAL_01_12] The rules of a template, before the write: NV_BAD_PARAMS with the first rule broken.
+// `origin`: a write's is the agent's; a share keeps the value's, so a capture with parameters never reaches a file
+function checkTemplate(t: Target, def: PersonDef, origin: Origin): void {
+  const bad = templateRule(t.params, t.note, 'content' in def, origin === 'capture')
+  if (bad !== null) refuse('NV_BAD_PARAMS', bad)
 }
 
 function deleteRules(cur: Current, overwrite: boolean, caller: string): void {
@@ -210,6 +242,7 @@ function unlocked<T>(r: { kind: 'ok'; value: T } | { kind: 'locked' }): T {
 interface PersonWrite {
   hidden: boolean
   previous: string | null // the replaced hidden content, when known
+  params: readonly Param[] // the parameters the value has after the write
 }
 
 async function writePerson(
@@ -221,17 +254,19 @@ async function writePerson(
   flags: Flags,
   overwrite: boolean,
   origin: Origin,
+  params: Param[] | undefined,
 ): Promise<PersonWrite> {
   const snap = await readPerson(d.st, kind, d.ids.root)
   if (snap.kind === 'unreadable') refuse('NV_SPACE_UNREADABLE', unreadableReason(snap.at))
   const entries = snap.kind === 'ok' ? snap.entries : new Map()
   const cur = entries.get(name)
-  const t = writeRules(cur, entries.size, flags, note, overwrite, caller(d.ids))
+  const t = writeRules(cur, entries.size, flags, note, overwrite, caller(d.ids), params)
   checkContent(def, t.hidden, true)
-  const rec = { def, note: t.note, hidden: t.hidden, readonly: t.readonly, owner: caller(d.ids), origin, updated: isoTime(d.ids.now) }
+  checkTemplate(t, def, origin)
+  const rec = { def, note: t.note, hidden: t.hidden, readonly: t.readonly, owner: caller(d.ids), origin, updated: isoTime(d.ids.now), params: t.params }
   const w = await writePersonEntry(d.st, kind, d.ids.root, name, rec)
   if (w.kind === 'refused') refuse(w.code, w.reason)
-  return { hidden: t.hidden, previous: cur?.hidden ? personContent(d, kind, name, cur.def) : null }
+  return { hidden: t.hidden, previous: cur?.hidden ? personContent(d, kind, name, cur.def) : null, params: t.params }
 }
 
 // What the process knows of a person value's content without running its source.
@@ -255,7 +290,9 @@ function ownerShort(owner: string, session: string): string {
 const SESSION_SHOWN = 8
 
 async function listRow(op: Operation, r: ListRow, show: (c: string) => string): Promise<string> {
-  const parts = [`${refText(r.space, r.name)}  ${r.hidden ? 'hidden' : 'visible'} ${r.readonly ? 'RO' : 'RW'}`]
+  // [SP_NVAL_02_18] a template names its signature in place of its name
+  const head = r.params.length > 0 ? `${refText(r.space, r.name)}(${signature(r.params)})` : refText(r.space, r.name)
+  const parts = [`${head}  ${r.hidden ? 'hidden' : 'visible'} ${r.readonly ? 'RO' : 'RW'}`]
   parts.push(r.size !== null ? `${r.size} chars` : `${r.source} source`)
   parts.push(`${ownerShort(r.owner, op.session)}${r.origin === 'capture' ? ' (capture)' : ''}`)
   let preview = r.preview
@@ -272,24 +309,22 @@ async function listRow(op: Operation, r: ListRow, show: (c: string) => string): 
 // start list adds the note and the shadowing, the subagent line does not.
 export function constantRow(c: Constant, withNote: boolean): string {
   let body: string
-  if (c.content !== null) {
-    const size = codePoints(c.content)
-    body = constantValue(JSON.stringify(cutCodePoints(c.content, CONSTANT_SHOW_MAX)), size - Math.min(size, CONSTANT_SHOW_MAX))
-  } else body = c.source !== null ? constantSource(c.source) : CONSTANT_HIDDEN
+  if (c.content !== null) body = constantValue(shownContent(c.content))
+  else body = c.source !== null ? constantSource(c.source) : CONSTANT_HIDDEN
   return withNote ? c.ref + body + noteTail(c.note) + shadowedTail(c.shadowedBy) : c.ref + body
 }
 
 // The lines of `list` for `spaces`, in the order SESSION, PROJECT, GLOBAL, RUNTIME: a space's unreadable line,
 // then its rows whose names start with `prefix`; at most `max` lines are built, the rest only counted. StartList
-// takes the lines of PROJECT and GLOBAL in the same form, without the read-only values (`withReadonly` false:
-// they stand among its constants, [SP_NVAL_02_12]).
+// takes the lines of PROJECT and GLOBAL in the same form, without the read-only values and the templates
+// (`withConstants` false: they stand among its constants, [SP_NVAL_02_12]).
 export async function listLines(
   op: Operation,
   show: (c: string) => string,
   spaces: readonly Space[],
   prefix: string,
   max: number,
-  withReadonly = true,
+  withConstants = true,
 ): Promise<{ lines: string[]; more: number }> {
   const all = await listValues(op, show)
   const lines: string[] = []
@@ -302,7 +337,9 @@ export async function listLines(
     if (!spaces.includes(s)) continue
     const bad = all.unreadable.find(u => u.space === s)
     if (bad) await add(() => `${s} unreadable: ${unreadableReason(bad.at)}`)
-    for (const r of all.rows) if (r.space === s && r.name.startsWith(prefix) && (withReadonly || !r.readonly)) await add(() => listRow(op, r, show))
+    for (const r of all.rows) {
+      if (r.space === s && r.name.startsWith(prefix) && (withConstants || (!r.readonly && r.params.length === 0))) await add(() => listRow(op, r, show))
+    }
   }
   return { lines, more }
 }
@@ -326,26 +363,36 @@ function splitLines(content: string): string[] {
   return all
 }
 
-async function readContentOf(d: ToolDeps, op: Operation, name: string, space: Space | null): Promise<string> {
+// What `read` shows: the content, null for a hidden template's body, and the help of a template ([SP_NVAL_02_18]).
+interface ReadOf {
+  content: string | null
+  help: string[] | null
+}
+
+const helpOf = (ref: string, params: readonly Param[], note: string): string[] | null => (params.length > 0 ? templateHelp(ref, params, note) : null)
+
+async function readContentOf(d: ToolDeps, op: Operation, name: string, space: Space | null): Promise<ReadOf> {
   const rd: ResolveDeps = { op, mem: d.st.mem, src: d.src, retire: (c, r) => retire(d.mm, c, r) }
   if (space === 'RUNTIME' || (space === null && (await runtimeOwns(op, name)))) {
     const r = await resolve(rd, name, 'RUNTIME')
     if (r.kind !== 'found') return refuse('NV_NOT_FOUND', r.kind === 'missing' ? (r.reason ?? null) : null)
-    return r.content
+    return { content: r.content, help: null }
   }
   const l = await lookup(op, name, space)
   // a SKILL_PREFIX name no skill folder gives and no space holds: the reason names it ([SP_NVAL_02_08])
   if (l.kind === 'error') return refuse(l.code, l.code === 'NV_NOT_FOUND' && space === null && isSkillName(name) ? SKILL_ABSENT : l.reason)
   if (l.kind === 'session') {
-    if (l.meta.hidden) refuse('NV_HIDDEN_READ')
-    return l.content
+    const help = helpOf(refText('SESSION', name), l.meta.params ?? [], l.meta.note)
+    if (l.meta.hidden && help === null) refuse('NV_HIDDEN_READ')
+    return { content: l.meta.hidden ? null : l.content, help } // a hidden template: its help, not its body
   }
-  if (l.entry.hidden) refuse('NV_HIDDEN_READ')
-  if ('content' in l.entry.def) return l.entry.def.content
+  const help = helpOf(refText(l.space, name), l.entry.params, l.entry.note)
+  if (l.entry.hidden) return help === null ? refuse('NV_HIDDEN_READ') : { content: null, help }
+  if ('content' in l.entry.def) return { content: l.entry.def.content, help }
   const r = await resolve(rd, name, l.space) // a visible source: read through `sources`
   if (r.kind === 'error') return refuse(r.code, r.reason)
   if (r.kind !== 'found') return refuse('NV_NOT_FOUND')
-  return r.content
+  return { content: r.content, help: null }
 }
 
 async function read(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
@@ -362,8 +409,10 @@ async function read(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
     from = Number(m![1])
     to = Number(m![2])
   }
+  const got = await readContentOf(d, operation(d.st, d.ids), name, space)
+  if (got.content === null) return [...(got.help ?? []), templateRuns(TEMPLATE_HIDDEN)].join('\n') // a hidden template
   // masked as a whole first: lines, search and the cut see RefText, never a piece of hidden content (F1, round 19)
-  const content = maskText(await readContentOf(d, operation(d.st, d.ids), name, space), await d.pairs())
+  const content = maskText(got.content, await d.pairs())
   const size = codePoints(content)
   let text: string
   if (range === undefined && search === undefined) text = content
@@ -378,11 +427,12 @@ async function read(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
       if (search !== undefined && shown.length >= SEARCH_MAX) more++
       else shown.push(`${i + 1}\t${line}`)
     }
-    if (search !== undefined && shown.length === 0) return NO_MATCH
+    if (search !== undefined && shown.length === 0) return got.help === null ? NO_MATCH : [...got.help, TEMPLATE_RUNS, NO_MATCH].join('\n')
     text = shown.join('\n') + (more > 0 ? `\n${searchMore(more)}` : '')
   }
   if (text.length > READ_MAX && codePoints(text) > READ_MAX) text = `${cutCodePoints(text, READ_MAX)}\n${readCut(size, lineCount(content))}`
-  return text
+  // [SP_NVAL_02_18] a template: its help, then `runs:` and the answer on its body
+  return got.help === null ? text : [...got.help, TEMPLATE_RUNS, text].join('\n')
 }
 
 // ---- write
@@ -396,21 +446,25 @@ async function write(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
   if (value.length > VALUE_MAX && codePoints(value) > VALUE_MAX) refuse('NV_TOO_BIG')
   const note = noteOf(a)
   const flags = flagsOf(a)
+  const params = paramsArg(a)
   const overwrite = bool(a, 'overwrite') ?? false
   const ref = refText(space, name)
   if (space !== 'SESSION') {
     const kind = space as SpaceKind
-    const w = unlocked(await withPersonLock(d.st, kind, d.ids.root, LOCK_WAIT_MS, () => writePerson(d, kind, name, { content: value }, note, flags, overwrite, 'agent')))
+    const w = unlocked(
+      await withPersonLock(d.st, kind, d.ids.root, LOCK_WAIT_MS, () => writePerson(d, kind, name, { content: value }, note, flags, overwrite, 'agent', params)),
+    )
     retireIfChanged(d, w.previous, value, ref)
-    return written(ref, w.hidden, codePoints(value))
+    return writtenAnswer(ref, w.hidden, value, params, w.params)
   }
   const r = unlocked(
     await withSession(d.st, d.ids.session, LOCK_WAIT_MS, async (doc, commit) => {
       if (doc.reserved[name]) refuse('NV_CAPTURE_BUSY') // a live reservation: withSession removed the others
       const cur = doc.values[name]
       const count = new Set([...Object.keys(doc.values), ...Object.keys(doc.reserved)]).size
-      const t = writeRules(cur, count, flags, note, overwrite, caller(d.ids))
+      const t = writeRules(cur, count, flags, note, overwrite, caller(d.ids), params)
       checkContent({ content: value }, t.hidden, false)
+      checkTemplate(t, { content: value }, 'agent')
       const previous = cur?.hidden ? ((await readContent(d.st, d.ids.session, name)) ?? null) : null
       const meta: SessionMeta = {
         hidden: t.hidden,
@@ -421,14 +475,21 @@ async function write(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
         size: codePoints(value),
         lines: lineCount(value),
         truncated: false,
+        ...(t.params.length > 0 ? { params: t.params } : {}), // [SP_NVAL_01_04] a template's; none — no field
         updated: isoTime(d.ids.now),
       }
       await putSessionValue(d.st, d.ids.session, doc, commit, name, meta, value)
-      return { result: { hidden: t.hidden, previous }, write: true }
+      return { result: { hidden: t.hidden, previous, params: t.params }, write: true }
     }),
   )
   retireIfChanged(d, r.previous, value, ref)
-  return written(ref, r.hidden, codePoints(value))
+  return writtenAnswer(ref, r.hidden, value, params, r.params)
+}
+
+// [SP_NVAL_02_08] STRUCT-07: a write with no `params` that kept a template's parameters names them on a second line
+function writtenAnswer(ref: string, hidden: boolean, value: string, given: Param[] | undefined, kept: readonly Param[]): string {
+  const head = written(ref, hidden, codePoints(value))
+  return given === undefined && kept.length > 0 ? `${head}\n${keptParams(signature(kept))}` : head
 }
 
 // ---- delete
@@ -523,7 +584,7 @@ async function share(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
         const origin: Origin = meta.origin === 'capture' ? 'capture' : 'agent' // I7: opacity goes with the value
         const w = unlocked(
           await withPersonLock(d.st, to, d.ids.root, LOCK_WAIT_MS, () =>
-            writePerson(d, to, name, { content: content! }, note ?? meta.note, target, overwrite, origin),
+            writePerson(d, to, name, { content: content! }, note ?? meta.note, target, overwrite, origin, [...(meta.params ?? [])]),
           ),
         )
         retireIfChanged(d, w.previous, content!, toRef) // the hidden content `to` held before (S3, round 19)
@@ -549,7 +610,7 @@ async function share(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
           if (move) deleteRules(src, overwrite, me)
           const target: Flags = { hidden: src.hidden || flags.hidden === true, readonly: src.readonly || flags.readonly === true }
           const origin: Origin = src.origin === 'capture' ? 'capture' : 'agent'
-          const w = await writePerson(d, to, name, src.def, note ?? src.note, target, overwrite, origin)
+          const w = await writePerson(d, to, name, src.def, note ?? src.note, target, overwrite, origin, src.params) // a template goes with its parameters
           retireIfChanged(d, w.previous, 'content' in src.def ? src.def.content : null, toRef)
           if (move) {
             const w = await writePersonEntry(d.st, from, d.ids.root, name, null)
@@ -576,7 +637,7 @@ async function share(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
 async function guide(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
   const topic = str(a, 'topic')
   if (topic === undefined) return refuse('NV_BAD_OP', NEED('topic'))
-  if (!(GUIDE_TOPICS as readonly string[]).includes(topic)) refuse('NV_BAD_OP', BAD_FIELD('topic', GUIDE_TOPICS.join(' or ')))
+  if (!(GUIDE_TOPICS as readonly string[]).includes(topic)) refuse('NV_BAD_OP', BAD_FIELD('topic', orList(GUIDE_TOPICS)))
   const t = topic as GuideTopic
   try {
     return await d.guide(t)

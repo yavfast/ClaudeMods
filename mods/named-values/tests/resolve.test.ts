@@ -161,3 +161,20 @@ test('[SP_NVAL_02_02] A source port that rejects: NV_SOURCE_FAILED with SOURCE.s
 test('[SP_NVAL_02_02] A run the host rejected: a timeout once the time limit has passed, else a command that did not start (F4, round 21)', () => {
   expect([runOutcome(10_000, 10_000), runOutcome(12_000, 10_000), runOutcome(15, 10_000)]).toEqual([{ kind: 'timeout' }, { kind: 'timeout' }, { kind: 'failed' }])
 })
+
+test('[SP_NVAL_01_04] Шаблон сесії: параметри йдуть з Resolve і Lookup; запис, що порушує правила шаблону, — нечитаний', async () => {
+  const { fs, deps } = setup()
+  const params = [{ name: 'target', description: 'the host', default: null }]
+  sessionValue(fs, 'up', 'echo "$target"', { note: 'Uploads', params })
+  sessionValue(fs, 'bad', 'echo "$a"', { params }) // a template needs a note
+  const d = deps()
+  expect(await resolve(d, 'up', null)).toMatchObject({ kind: 'found', ref: '※SESSION::up', params })
+  expect(await lookup(d.op, 'up', null)).toMatchObject({ kind: 'session', meta: { params } })
+  const reason = `${sessionFile(SID)}: bad: a template needs a note: what it does`
+  expect(await resolve(d, 'bad', null)).toEqual({ kind: 'error', code: 'NV_SPACE_UNREADABLE', ref: '※SESSION::bad', reason })
+  expect(await lookup(d.op, 'bad', null)).toEqual({ kind: 'error', code: 'NV_SPACE_UNREADABLE', reason })
+  // a person's template carries its parameters too; a plain value has none
+  fs.put(GLOBAL, "version = 1\n[t]\nvalue = 'x'\nnote = 'n'\nparams = [{ name = 'a', description = 'b', default = 'c' }]\n[p]\nvalue = 'y'\n")
+  expect(await resolve(deps(), 't', null)).toMatchObject({ params: [{ name: 'a', description: 'b', default: 'c' }] })
+  expect(await resolve(deps(), 'p', null)).toMatchObject({ params: [] })
+})

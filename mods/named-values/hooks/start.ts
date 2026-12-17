@@ -7,7 +7,8 @@ import { maskSet, maskText } from './mask'
 import { listConstants } from './resolve'
 import { errorText, operation } from './space'
 import { START_LIST_MAX, startHead, startTail } from './texts'
-import { codePoints } from './toml'
+import { codePoints } from './measure'
+import { templateRow } from './templates'
 import { constantRow, listLines } from './tool'
 
 const START_SPACES = ['PROJECT', 'GLOBAL'] as const
@@ -16,7 +17,8 @@ const START_SPACES = ['PROJECT', 'GLOBAL'] as const
 // instance already listed, no line at all, or a failure (a debug line). The session goes into `listed` before the
 // text is built, so an empty list or a failure is not tried again ([SP_NVAL_DEC_13]). First the rows of the
 // constants (ListConstants: the built-in ones the host gives, then the read-only values of PROJECT and GLOBAL, with
-// note and shadowing), then the lines of `list` without the read-only values, previews masked before their cut;
+// note and shadowing; a command template of any rights as TemplateRow, its lines one entry), then the lines of
+// `list` without the read-only values and the templates, previews masked before their cut;
 // every whole line masked again (a note may hold hidden content), as OnToolCall masks the answer of `list`; whole
 // masked lines while the text stays within START_LIST_MAX, the rest counted.
 export async function startList(d: AgentDeps, e: SubmitEvent, listed: Set<string>): Promise<string | null> {
@@ -28,7 +30,7 @@ export async function startList(d: AgentDeps, e: SubmitEvent, listed: Set<string
     const op = operation(d.st, ids)
     const pairs = await maskSet({ st: d.st, op, src: d.src, mm: d.mm })
     const show = (c: string): string => maskText(c, pairs)
-    const constants = (await listConstants(op, START_SPACES, show)).map(c => constantRow(c, true))
+    const constants = (await listConstants(op, START_SPACES, show)).map(c => (c.params.length > 0 ? templateRow(c, true).join('\n') : constantRow(c, true)))
     const rest = (await listLines(op, show, START_SPACES, '', Infinity, false)).lines
     const lines = [...constants, ...rest].map(show)
     if (lines.length === 0) return null

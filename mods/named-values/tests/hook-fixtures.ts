@@ -7,7 +7,7 @@ import type { CallDeps, CallEvent } from '../hooks/calls'
 import { type CallResult, type MaskMemory, newMaskMemory } from '../hooks/mask'
 import type { SourceRun } from '../hooks/resolve'
 import { type Ids, isoTime, personFile, sessionFile, type SpaceIO, type Store, valueFile } from '../hooks/space'
-import { codePoints } from '../hooks/toml'
+import { codePoints } from '../hooks/measure'
 import { FakeFs, FakeSources, ROOT, store } from './fs-fixtures'
 
 export const SID = 'sess-1'
@@ -25,6 +25,8 @@ export class World {
   mm: MaskMemory = newMaskMemory()
   rewritten = new Set<string>()
   hinted = new Map<string, number>() // [SP_NVAL_02_13] the constant hints given
+  logged: string[] = [] // [SP_NVAL_02_19] the person's log lines (`$.ui.log`)
+  logFails = false // the log port throws
   // the skill's documents the binding's port reads ([SP_NVAL_01_11]); a topic left out fails to read
   docs = new Map<string, string>([
     ['scenarios', '# Scenarios\n'],
@@ -45,7 +47,21 @@ export class World {
   }
 
   call(): CallDeps {
-    return { st: this.st, src: this.src, mm: this.mm, rewritten: this.rewritten, ownTool: OWN, ids: this.ids, callId: () => `nv-${++this.seq}`, guide: this.guide, hinted: this.hinted }
+    return {
+      st: this.st,
+      src: this.src,
+      mm: this.mm,
+      rewritten: this.rewritten,
+      ownTool: OWN,
+      ids: this.ids,
+      callId: () => `nv-${++this.seq}`,
+      guide: this.guide,
+      hinted: this.hinted,
+      log: line => {
+        if (this.logFails) throw new Error('log failed')
+        this.logged.push(line)
+      },
+    }
   }
 
   agents(): AgentDeps {

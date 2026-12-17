@@ -30,6 +30,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261217_162611_command-templates](task_20261217_162611_command-templates.md) — `fc63a7c2` — `done` 2026-12-17 — Шаблони команд named-values: специфікація SP_NVAL, план PL_NVAL, реалізація за C_NVAL 3.11, DEC_22, DEC_23
 - [task_20261217_131039_param-aliases](task_20261217_131039_param-aliases.md) — `fc63a7c2` — `done` 2026-12-17 — Спайк і концепт: аліаси named-values з іменованими аргументами — шаблони команд (C_NVAL 3.11, DEC_22, DEC_23); специфікація — TD_20261217_160135_command-templates-spec
 - [task_20261215_113900_mcp-apps-host](task_20261215_113900_mcp-apps-host.md) — `0da8cc5e` — `in-progress` 2026-12-15 — Концепт C_APPS: мод `visual` як хост виглядів MCP Apps для HTTP-серверів сесії — вкладка «Застосунки» сторінки, картка під викликом, власне з'єднання лише з HTTP-серверами
 - [task_20261215_090057_widgets-api](task_20261215_090057_widgets-api.md) — `0da8cc5e` — `in-progress` 2026-12-15 — Спайк: віджети Claude (стаття «Make widgets») — віджети головного екрана мобільного застосунку без API, недоступні з чату сесії; «widget» у CLI — вигляд MCP Apps, VS Code не малює

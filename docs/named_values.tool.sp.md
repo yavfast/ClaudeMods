@@ -3,7 +3,7 @@
 > **Code:** SP_NVAL (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-14
+> **Updated:** 2026-12-17
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
 > Інструмент `values` (§02_08) специфікації [SP_NVAL](./named_values.sp.md): операції `list`, `read`, `write`, `delete`, `share`, `guide`, їх входи, відповіді й помилки; картка виклику `values` для людини (§02_11). Читати, коли змінюєте інструмент агента (модуль `hooks/tool.ts`) чи його картку (`hooks/card.ts`).
@@ -19,7 +19,7 @@
 
 ### 02_08. Інструмент values  {#SP_NVAL_02_08}
 
-**Purpose:** перелік, читання, запис, видалення й спільний вжиток значень і посібник навички для агента й субагентів (3.4, 3.9 концепту). Опис — TOOL_DESCRIPTION, статичний. Мод реєструє інструмент із `isDeferred: false`: він завжди стоїть у переліку інструментів моделі (TOOL_DESCRIPTION — 3 431 символ після фази 12, з реченнями про константи й вбудовані константи, теки навичок і сесії серед них, [C_NVAL_DEC_18](./named_values.concept.md#C_NVAL_DEC_18), [C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20), [C_NVAL_DEC_21](./named_values.concept.md#C_NVAL_DEC_21); живий прогін фази 7, коли опис мав 1 634 символи, виміряв близько 1 280 кешованих токенів визначення інструмента в кожному запиті, `.dev_flow/cache/live-test/named-values-live/protocol.md`). Без цього хост ставить інструмент плагіна за пошуком інструментів, і форми посилань модель бачить лише після того, як сама його завантажить (жива проба фази 1, plugin-hooks 162; розробник: «Завжди в переліку (Рекомендовано)»). Хук прив'язки відповідає на `list`, `read` і `guide` у `tool.call` мода, до перевірки дозволу (`valuesNext`, [§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)): вони нічого не змінюють. `write`, `delete` і `share` ідуть через перевірку дозволу хоста, як будь-який виклик: OnToolCheck замінює `ask` ядра на `allow` з ALLOW_OWN_REASON ([§02_06](./named_values.hooks.sp.md#SP_NVAL_02_06)), а відповідає на дозволений виклик хук `tool.run` мода тим самим інструментом. Тож діалогу за замовчуванням немає, `deny` лишається, правило `ask` людини на інструмент показує діалог, а в режимі плану зміна не виконується без людини: термінал показує діалог, stream-json одразу відмовляє (`Cannot call mcp__named-values__values while in plan mode.`; межі хоста, plugin-hooks 159, 164, живий прогін фази 7); правило `ask` людини на інструмент у stream-json, де діалогу немає, дає відмову; правило заборони людини на інструмент знімає його з переліку (типи хоста 2.1.339, `$.tool.register`). Хуки `tool.call` плагінів під модом у ланцюгу не бачать `list`, `read` і `guide`, на які мод відповів без `next` (димовий запуск фази 6, plugin-hooks 170).
+**Purpose:** перелік, читання, запис, видалення й спільний вжиток значень і посібник навички для агента й субагентів (3.4, 3.9 концепту). Опис — TOOL_DESCRIPTION, статичний. Мод реєструє інструмент із `isDeferred: false`: він завжди стоїть у переліку інструментів моделі (TOOL_DESCRIPTION — 3 897 символи після фази 13, з реченнями про константи й вбудовані константи, теки навичок і сесії серед них, і про шаблони команд, [C_NVAL_DEC_18](./named_values.concept.md#C_NVAL_DEC_18), [C_NVAL_DEC_20](./named_values.concept.md#C_NVAL_DEC_20), [C_NVAL_DEC_21](./named_values.concept.md#C_NVAL_DEC_21); живий прогін фази 7, коли опис мав 1 634 символи, виміряв близько 1 280 кешованих токенів визначення інструмента в кожному запиті, `.dev_flow/cache/live-test/named-values-live/protocol.md`). Без цього хост ставить інструмент плагіна за пошуком інструментів, і форми посилань модель бачить лише після того, як сама його завантажить (жива проба фази 1, plugin-hooks 162; розробник: «Завжди в переліку (Рекомендовано)»). Хук прив'язки відповідає на `list`, `read` і `guide` у `tool.call` мода, до перевірки дозволу (`valuesNext`, [§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)): вони нічого не змінюють. `write`, `delete` і `share` ідуть через перевірку дозволу хоста, як будь-який виклик: OnToolCheck замінює `ask` ядра на `allow` з ALLOW_OWN_REASON ([§02_06](./named_values.hooks.sp.md#SP_NVAL_02_06)), а відповідає на дозволений виклик хук `tool.run` мода тим самим інструментом. Тож діалогу за замовчуванням немає, `deny` лишається, правило `ask` людини на інструмент показує діалог, а в режимі плану зміна не виконується без людини: термінал показує діалог, stream-json одразу відмовляє (`Cannot call mcp__named-values__values while in plan mode.`; межі хоста, plugin-hooks 159, 164, живий прогін фази 7); правило `ask` людини на інструмент у stream-json, де діалогу немає, дає відмову; правило заборони людини на інструмент знімає його з переліку (типи хоста 2.1.339, `$.tool.register`). Хуки `tool.call` плагінів під модом у ланцюгу не бачать `list`, `read` і `guide`, на які мод відповів без `next` (димовий запуск фази 6, plugin-hooks 170).
 
 **Input:**
 | Parameter | Type | Required | Default | Constraints |
@@ -29,6 +29,7 @@
 | space | `SESSION` \| `PROJECT` \| `GLOBAL` \| `RUNTIME` | no | `write`: `SESSION`; `read`, `delete`, `share`: простір, куди веде затінення; `list`: усі простори | `share`: простір джерела; `list`: фільтр |
 | prefix | string | no | `""` | `list`: фільтр імен за початком |
 | value | string | для `write` | — | ≤ VALUE_MAX |
+| params | `{name, description, default?}[]` | no | новий запис — `[]`; наявний — без змін | `write`: параметри шаблону команди за правилами [templates §01_12](./named_values.templates.sp.md#SP_NVAL_01_12); непорожні — `value` стає тілом, `note` обов'язкова; `[]` — значення без параметрів |
 | note | string | no | новий запис — `""`; наявний — без змін; `share` — примітка джерела | один рядок, ≤ 500 символів |
 | hidden | bool | no | новий запис — `false`; наявний — без змін; `share` — прапорець джерела | `write`, `share`: `false` для наявного прихованого — `NV_LOOSEN` |
 | readonly | bool | no | так само, як `hidden` | так само, як `hidden` |
@@ -37,14 +38,14 @@
 | search | string | no | — | `read`: підрядок, з урахуванням регістру |
 | to | `PROJECT` \| `GLOBAL` | для `share` | — | простір призначення |
 | move | bool | no | `false` | `share`: видалити джерело після копії |
-| topic | `scenarios` \| `reference` | для `guide` | — | GUIDE_TOPICS |
+| topic | `scenarios` \| `reference` \| `templates` | для `guide` | — | GUIDE_TOPICS ([SP_NVAL_DEC_20](./named_values.sp.md#SP_NVAL_DEC_20)) |
 
 **Output** (текст):
 | Op | Результат |
 |----|-----------|
-| list | рядок на значення: `※<SPACE>::<name>  <visible\|hidden> <RW\|RO>  <size> chars  <owner коротко>  ["<перегляд>"]  [— <note>]  [(shadowed by <SPACE>)]`; значення людини з джерелом, яке перелік не запускає, замість розміру має `env source` чи `command source`; власник коротко — `person`, агент цієї сесії (`main` чи id субагента) або для іншої сесії перші 8 символів її id, `…` і `/<агент>`, а для захопленого значення ще ` (capture)` (походження, 3.4 концепту); перегляд — лише видимого, перший рядок до PREVIEW_MAX символів, у лапках як рядок JSON; MaskText множини маскування виклику діє на весь вміст до того, як мод бере перший рядок, обрізає його й бере в лапки, тож обрізання чи екранування лапок не розриває прихованого вмісту; вбудовані — з вмістом, теки навичок теж ([storage §02_15](./named_values.storage.sp.md#SP_NVAL_02_15)); нечитаний простір — рядок `<SPACE> unreadable: <файл>:<рядок>: <причина>`; порядок — `SESSION`, `PROJECT`, `GLOBAL`, `RUNTIME`, за абеткою; не більше LIST_MAX рядків, далі — LIST_TAIL; жодного рядка — NO_VALUES |
-| read | вміст видимого значення до READ_MAX символів; MaskText множини маскування виклику діє на весь вміст до `lines`, `search`, обрізання й лічби READ_CUT, тож рядки, пошук і обрізання бачать RefText, а не частини прихованого вмісту, і пошук підрядка прихованого значення дає NO_MATCH; `lines` — рядки з номерами, кожен `<номер>\t<рядок>`; `search` — до SEARCH_MAX таких рядків, що містять текст, а з `lines` — лише в цих рядках; понад SEARCH_MAX — SEARCH_MORE, жодного — NO_MATCH; понад READ_MAX — обрізано з READ_CUT; вкладені посилання — як записано, нерозгорнутими; вбудовані імена читаються; видиме значення людини з джерелом — через Resolve ([§02_02](./named_values.storage.sp.md#SP_NVAL_02_02)); відповідь проходить Mask ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)), тож прихований вміст у видимому значенні показано як RefText |
-| write | `written ※<SPACE>::<name> (<visible\|hidden>, <size> chars)` |
+| list | рядок на значення: `※<SPACE>::<name>  <visible\|hidden> <RW\|RO>  <size> chars  <owner коротко>  ["<перегляд>"]  [— <note>]  [(shadowed by <SPACE>)]`; значення людини з джерелом, яке перелік не запускає, замість розміру має `env source` чи `command source`; власник коротко — `person`, агент цієї сесії (`main` чи id субагента) або для іншої сесії перші 8 символів її id, `…` і `/<агент>`, а для захопленого значення ще ` (capture)` (походження, 3.4 концепту); перегляд — лише видимого, перший рядок до PREVIEW_MAX символів, у лапках як рядок JSON; MaskText множини маскування виклику діє на весь вміст до того, як мод бере перший рядок, обрізає його й бере в лапки, тож обрізання чи екранування лапок не розриває прихованого вмісту; вбудовані — з вмістом, теки навичок теж ([storage §02_15](./named_values.storage.sp.md#SP_NVAL_02_15)); шаблон команди — з підписом замість імені, `※<SPACE>::<name>(<підпис>)` ([templates §02_18](./named_values.templates.sp.md#SP_NVAL_02_18)); нечитаний простір — рядок `<SPACE> unreadable: <файл>:<рядок>: <причина>`; порядок — `SESSION`, `PROJECT`, `GLOBAL`, `RUNTIME`, за абеткою; не більше LIST_MAX рядків, далі — LIST_TAIL; жодного рядка — NO_VALUES |
+| read | вміст видимого значення до READ_MAX символів; MaskText множини маскування виклику діє на весь вміст до `lines`, `search`, обрізання й лічби READ_CUT, тож рядки, пошук і обрізання бачать RefText, а не частини прихованого вмісту, і пошук підрядка прихованого значення дає NO_MATCH; `lines` — рядки з номерами, кожен `<номер>\t<рядок>`; `search` — до SEARCH_MAX таких рядків, що містять текст, а з `lines` — лише в цих рядках; понад SEARCH_MAX — SEARCH_MORE, жодного — NO_MATCH; понад READ_MAX — обрізано з READ_CUT; вкладені посилання — як записано, нерозгорнутими; вбудовані імена читаються; видиме значення людини з джерелом — через Resolve ([§02_02](./named_values.storage.sp.md#SP_NVAL_02_02)); відповідь проходить Mask ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)), тож прихований вміст у видимому значенні показано як RefText; шаблон команди — спершу рядки TemplateHelp ([templates §02_18](./named_values.templates.sp.md#SP_NVAL_02_18)), тоді рядок `runs:` і відповідь на тіло за правилами вище; прихований шаблон — рядки TemplateHelp і `runs: (hidden)`, без `NV_HIDDEN_READ` |
+| write | `written ※<SPACE>::<name> (<visible\|hidden>, <size> chars)`; запис без `params`, що лишив параметри шаблону, — другий рядок KEPT_PARAMS `kept the template's parameters: <підпис>` (правило STRUCT-07: агент, що писав звичайне значення, бачить, що воно лишилося шаблоном) |
 | delete | `deleted ※<SPACE>::<name>` |
 | share | `copied\|moved ※<FROM>::<name> to ※<TO>::<name>` |
 | guide | текст документа `<topic>.md` теки навички SKILL_NAME цілком ([§01_11](./named_values.data.sp.md#SP_NVAL_01_11)); мод читає файл із теки плагіна під час кожного виклику, тож правка документа діє без перезапуску; межу GUIDE_MAX перевіряє скрипт навички; відповідь проходить маскування OnToolCall, як кожна відповідь інструмента ([SP_NVAL_DEC_11](./named_values.sp.md#SP_NVAL_DEC_11)) |
@@ -55,7 +56,8 @@
 | NV_BAD_OP | невідома операція, бракує обов'язкового поля чи поле іншого типу; примітка не в один рядок до 500 символів; `lines` не у формі `<від>-<до>` чи за кінцем значення; NUL у вмісті для `PROJECT` чи `GLOBAL` (підмножина TOML NUL не тримає, [storage §01_03](./named_values.storage.sp.md#SP_NVAL_01_03)); `share` у той самий простір (`share into the same space`): простір джерела — `to`; `guide` без `topic` чи з темою поза GUIDE_TOPICS | схема інструмента; для `share` — інший `to` |
 | NV_BAD_NAME, NV_RESERVED | ім'я поза граматикою; зарезервоване ім'я (SPACES, BUILTINS, ім'я з префіксом SKILL_PREFIX, [storage §01_06](./named_values.storage.sp.md#SP_NVAL_01_06)) | інше ім'я |
 | NV_NOT_FOUND | `read`, `delete`, `share` — імені немає (`read` вбудованої константи, якої хост чи диск не дав, і імені з префіксом SKILL_PREFIX без теки й без значення — з причиною BUILTIN_ABSENT); `share` зі `space: RUNTIME` | `list` |
-| NV_HIDDEN_READ | `read` прихованого значення | вміст не показується; вживати `※name` |
+| NV_HIDDEN_READ | `read` прихованого значення, крім шаблону команди | вміст не показується; вживати `※name` |
+| NV_BAD_PARAMS | `write` з `params`, що порушують правила шаблону ([templates §01_12](./named_values.templates.sp.md#SP_NVAL_01_12)): причина з таблиці правил; `write` без примітки чи з порожньою приміткою для шаблону; `params` не масив об'єктів з рядковими `name` і `description` та рядковим чи null `default`, коли він є (null — параметр без типового): `params is an array of { name, description, default? } with string fields` | причина; поле `params` і `note` за довідкою |
 | NV_READONLY | зміна, видалення чи перенесення значення з `readonly`; будь-яка зміна `RUNTIME` | лише людина знімає `readonly` у файлі |
 | NV_FOREIGN | значення записав інший власник, а `overwrite` немає | відмова називає власника; `overwrite: true` |
 | NV_LOOSEN | агент знімає `hidden` чи `readonly` наявного значення | лише людина послаблює права |
@@ -75,19 +77,20 @@ guide(topic):
 write(name, space, value, note?, flags, overwrite):
     CheckName(name); IF space == RUNTIME: NV_READONLY
     WITH lock(space file):                           # §02_09: замок на тіло операції, без вкладення
-        WriteRules(name, space, {content: value}, note, flags, overwrite, origin = agent)
-WriteRules(name, space, def, note, flags, overwrite, origin):   # усередині тіла з замком файлу space; власного замка не бере
+        WriteRules(name, space, {content: value}, note, flags, overwrite, origin = agent, params)
+WriteRules(name, space, def, note, flags, overwrite, origin, params):   # усередині тіла з замком файлу space; власного замка не бере
     IF space == SESSION AND live reserved[name]: NV_CAPTURE_BUSY   # ім'я захоплює виклик (DEC_13 концепту; живе — §02_10)
     cur = read entry
     IF cur:
         IF cur.readonly: NV_READONLY
         IF cur.owner != caller AND NOT overwrite: NV_FOREIGN(cur.owner)
         IF (cur.hidden AND flags.hidden == false) OR (cur.readonly AND flags.readonly == false): NV_LOOSEN
-        absent flags ← cur; note absent → cur.note
+        absent flags ← cur; note absent → cur.note; params absent → cur.params
     ELSE IF count(names(values) ∪ names(live reserved)) >= VALUES_MAX: NV_SPACE_FULL   # reserved — лише в SESSION
     IF flags.hidden AND def.content AND len(def.content) < HIDDEN_MIN: NV_HIDDEN_SHORT
+    IF params non-empty: reason = TemplateRules(params, note, def)   # templates §01_12; NV_BAD_PARAMS(reason) — до запису
         # визначення env чи command перевіряє Resolve, як джерело людини (§02_02)
-    WriteEntry(space file, {def, note ?? "", hidden, readonly, owner: caller, origin, updated: now})
+    WriteEntry(space file, {def, note ?? "", hidden, readonly, params ?? [], owner: caller, origin, updated: now})
         # з ключів value, env, command лишається один — з def; інші ключі запису видаляються
 delete(name, space, overwrite):
     CheckName(name); IF space == RUNTIME: NV_READONLY   # до замків; ім'я з SKILL_PREFIX чи BUILTINS — NV_RESERVED і для значення, записаного раніше (storage §01_06)
@@ -102,7 +105,7 @@ share(name, space?, to, move, note?, flags, overwrite):
         IF move: умови DeleteRules (RO, власник) для src   # до запису в `to`: відмовлене перенесення нічого не копіює
         target flags = src flags OR requested flags  # лише посилення
         origin = src.origin == capture ? capture : agent   # непрозорість захопленого переходить разом із ним (I7)
-        WriteRules(name, to, src.def, note ?? src.note, target flags, overwrite, origin)   # усередині тіла з замком `to`
+        WriteRules(name, to, src.def, note ?? src.note, target flags, overwrite, origin, src.params)   # усередині тіла з замком `to`; шаблон переходить з параметрами
         IF src.space == SESSION AND target flags.hidden: NoteUsed(to, name)   # усередині тіла з замком сесії: копія маскується й після перезавантаження модуля
         IF move: DeleteRules(name, src.space, overwrite)                  # усередині тіла з замком src
     IF move AND src.space IN [PROJECT, GLOBAL] AND target flags.hidden AND RefText(src.space, name) ∈ used:
@@ -139,9 +142,9 @@ share(name, space?, to, move, note?, flags, overwrite):
 | `share` | `share <ціль> → <to>[  <прапорці>]` |
 | `guide` | `guide[ <topic>]` |
 
-`<ціль>` — RefText(`space`, `name`), коли вхід дає `space`, інакше `※<name>`; `<ref>` запису — RefText(`space` ?? `SESSION`, `name`). Без `name` рядкового типу в `read`, `write`, `delete`, `share` картка порожня. Прапорці — слова полів зі значенням `true` у порядку `hidden`, `readonly`, `overwrite`, `move`, через `, `, після двох пропусків. `note` рядкового типу в `write` і `share` дає другий рядок CARD_NOTE. `read` і `list` вмісту в картці не показують: він і так у відповіді.
+`<ціль>` — RefText(`space`, `name`), коли вхід дає `space`, інакше `※<name>`; `<ref>` запису — RefText(`space` ?? `SESSION`, `name`). Без `name` рядкового типу в `read`, `write`, `delete`, `share` картка порожня. Прапорці — слова полів зі значенням `true` у порядку `hidden`, `readonly`, `overwrite`, `move`, через `, `, після двох пропусків. `note` рядкового типу в `write` і `share` дає другий рядок CARD_NOTE. `params` у `write` — масив, кожен елемент якого має рядкове `name`, — дає наступний рядок CARD_PARAMS: імена параметрів через `, `, параметр із рядковим `default` — `ім'я=<default рядком JSON до PREVIEW_MAX>` ([templates §02_18](./named_values.templates.sp.md#SP_NVAL_02_18)); елемент іншої форми картка пропускає. `read` і `list` вмісту в картці не показують: він і так у відповіді.
 
-**Вміст запису** — лише за `state = done`, коли `text` має форму відповіді `written` ([§02_08](#SP_NVAL_02_08) Output, `written <ref> (<visible|hidden>, <n> chars)`):
+**Вміст запису** — лише за `state = done`, коли перший рядок `text` має форму відповіді `written` ([§02_08](#SP_NVAL_02_08) Output, `written <ref> (<visible|hidden>, <n> chars)`):
 - `visible` — рядкове `input.value`: MaskText з `pairs`, потім щонайбільше CARD_LINES_MAX рядків і CARD_VALUE_MAX символів (`expanded`: READ_MAX символів, рядки без межі); кінцевий символ нового рядка завершує останній рядок — порожнього рядка не дає й до решти не рахується; обрізаний — рядок CARD_MORE з кількістю символів, що лишилися;
 - `hidden` — рядок CARD_HIDDEN з `<n>` відповіді, без жодного символу вмісту.
 
@@ -180,3 +183,8 @@ share(name, space?, to, move, note?, flags, overwrite):
 | 2026-12-13 | рецензія фази 11, раунд 1: NV_NOT_FOUND — причина BUILTIN_ABSENT для `read` (S5) |
 | 2026-12-14 | C_NVAL_DEC_21: §02_08 — `NV_RESERVED` для імен з SKILL_PREFIX, `NV_NOT_FOUND` з причиною для імені теки без теки, теки навичок у `list`; Purpose — довжина TOOL_DESCRIPTION 3 431 символ (теки навичок і сесії серед імен RUNTIME і готових аліасів) |
 | 2026-12-14 | §02_08 — `delete` імені з SKILL_PREFIX чи BUILTINS відмовляє `NV_RESERVED` і для значення, записаного раніше (PL_NVAL фаза 12, крок A) |
+| 2026-12-17 | Шаблони команд (задача task_20261217_162611_command-templates): §02_08 — поле `params` запису, шаблон у `list` і `read`, `NV_BAD_PARAMS`, WriteRules і `share` з параметрами; §02_11 — рядок CARD_PARAMS |
+| 2026-12-17 | Реалізація фази 13: §02_08 — тема `templates` у `topic` ([SP_NVAL_DEC_20](./named_values.sp.md#SP_NVAL_DEC_20)), причина `NV_BAD_PARAMS` для `params` іншої форми, TOOL_DESCRIPTION — 3 874 символи |
+| 2026-12-17 | рецензія фази 13, раунд 1: §02_08 Output `write` — другий рядок KEPT_PARAMS, коли запис лишив параметри шаблону (STRUCT-07); `default` елемента `params` — рядок чи null |
+| 2026-12-17 | рецензія фази 13, раунд 2: §02_11 — картка читає форму `written` з першого рядка відповіді (другий — KEPT_PARAMS) |
+| 2026-12-17 | рецензія фази 13, раунд 7 (поради): §02_08 — довжина TOOL_DESCRIPTION 3 897 (обсяг I8 у реченні про шаблони) |

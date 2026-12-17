@@ -7,11 +7,11 @@ import { refText } from '../hooks/refs'
 import { constantValue } from '../hooks/texts'
 import { afterSubmit, startList, withStartList } from '../hooks/start'
 import { START_LIST_MAX, startHead, startTail } from '../hooks/texts'
-import { codePoints } from '../hooks/toml'
+import { codePoints } from '../hooks/measure'
 import { APP, failing, OWN, SECRET, SID, withIo, World } from './hook-fixtures'
 
 const first: SubmitEvent = { text: 'hello' }
-const ROOT_ROW = refText('RUNTIME', 'project_root') + constantValue(JSON.stringify(APP), 0) // [C_NVAL_DEC_20]
+const ROOT_ROW = refText('RUNTIME', 'project_root') + constantValue(JSON.stringify(APP)) // [C_NVAL_DEC_20]
 
 test('[SP_NVAL_05_01] StartList: перший промпт сесії — START_LIST and the rows of PROJECT and GLOBAL only, nothing of a hidden value', async () => {
   const w = new World()
@@ -24,7 +24,7 @@ test('[SP_NVAL_05_01] StartList: перший промпт сесії — START_
     [
       startHead(OWN),
       ROOT_ROW,
-      `${refText('PROJECT', 'repo_dir')}${constantValue(JSON.stringify('/home/me/src/app'), 0)}  — the repo`,
+      `${refText('PROJECT', 'repo_dir')}${constantValue(JSON.stringify('/home/me/src/app'))}  — the repo`,
       `${refText('PROJECT', 'build')}  visible RW  13 chars  person  "make -j8 test"`,
       `${refText('GLOBAL', 'tok')}  hidden RW  19 chars  person`,
     ].join('\n'),

@@ -6,8 +6,9 @@
 import { maskSet, type MaskMemory, maskText, type Pair } from './mask'
 import { listConstants, listValues, type SourceIO } from './resolve'
 import { errorText, type Ids, operation, type Store } from './space'
-import { DELIVERY_WITHHELD, REPORT_WITHHELD, SPAWN_LINE_MAX, SPAWN_NAMES_MAX, spawnLine, spawnName, spawnPart } from './texts'
-import { codePoints } from './toml'
+import { templateRow } from './templates'
+import { DELIVERY_WITHHELD, REPORT_WITHHELD, SPAWN_LINE_MAX, SPAWN_NAMES_MAX, spawnLine, spawnName, spawnPart, spawnTemplates } from './texts'
+import { codePoints } from './measure'
 import { constantRow } from './tool'
 
 export interface AgentDeps {
@@ -32,33 +33,39 @@ export interface SpawnEvent {
 
 const SPAWN_SPACES = ['SESSION', 'PROJECT', 'GLOBAL'] as const
 
-// SPAWN_LINE with `k` positions of `cons` then `others` shown: the part the bounds cut ends with `+<N> more`, and
-// the part after it is left out ([SP_NVAL_01_08]).
-function spawnText(tool: string, cons: readonly string[], others: readonly string[], k: number): string {
-  const more = cons.length + others.length - k
-  if (k < cons.length) return spawnLine(tool, spawnPart(cons.slice(0, k), more), null)
-  return spawnLine(tool, spawnPart(cons, 0), spawnPart(others.slice(0, k - cons.length), more))
+// SPAWN_LINE with `k` positions of `cons`, then `temps` (a template a position), then `others` shown: the part the
+// bounds cut ends with `+<N> more`, and the parts after it are left out ([SP_NVAL_01_08]).
+function spawnText(tool: string, cons: readonly string[], temps: readonly string[], others: readonly string[], k: number): string {
+  const more = cons.length + temps.length + others.length - k
+  if (k < cons.length) return spawnLine(tool, spawnPart(cons.slice(0, k), more), null, null)
+  const t = k - cons.length
+  if (t < temps.length) return spawnLine(tool, spawnPart(cons, 0), spawnTemplates(temps.slice(0, t), more), null)
+  return spawnLine(tool, spawnPart(cons, 0), temps.length > 0 ? spawnTemplates(temps, 0) : null, spawnPart(others.slice(0, t - temps.length), more))
 }
 
 // SPAWN_LINE after the prompt ([SP_NVAL_02_07], [C_NVAL_DEC_20]): the constants with their content (ListConstants of
 // SESSION, PROJECT and GLOBAL without the shadowed, CONSTANT_ROW without the note, every row masked whole), then the
-// names of the other values of the full list (no shadowed, built-in or read-only), in the order SESSION, PROJECT,
-// GLOBAL and by name; positions one by one while at most SPAWN_NAMES_MAX and the line within SPAWN_LINE_MAX
-// characters, the rest counted. References in the prompt stay as written. A failure to build the line leaves the
-// prompt as it came.
+// command templates of any rights (TemplateRow without the shadowing, masked whole), then the names of the other
+// values of the full list (no shadowed, built-in, read-only or template), in the order SESSION, PROJECT, GLOBAL and
+// by name; positions one by one while at most SPAWN_NAMES_MAX and the line within SPAWN_LINE_MAX characters, the rest
+// counted. References in the prompt stay as written. A failure to build the line leaves the prompt as it came.
 export async function onAgentSpawn<R>(d: AgentDeps, e: SpawnEvent, next: (e: SpawnEvent) => Promise<R>): Promise<R> {
   let line: string | null = null
   try {
     const op = operation(d.st, d.ids(e.parentAgentId))
     const pairs = await maskSet({ st: d.st, op, src: d.src, mm: d.mm })
     const show = (c: string): string => maskText(c, pairs)
-    const cons = (await listConstants(op, SPAWN_SPACES, show)).filter(c => c.shadowedBy === null).map(c => show(constantRow(c, false)))
+    const listed = (await listConstants(op, SPAWN_SPACES, show)).filter(c => c.shadowedBy === null)
+    const cons = listed.filter(c => c.params.length === 0).map(c => show(constantRow(c, false)))
+    const temps = listed.filter(c => c.params.length > 0).map(c => show(templateRow(c, false).join('\n')))
     const { rows } = await listValues(op)
-    const others = rows.filter(r => r.space !== 'RUNTIME' && r.shadowedBy === null && !r.readonly).map(r => spawnName(r.space, r.name, r.hidden))
-    const total = cons.length + others.length
+    const others = rows
+      .filter(r => r.space !== 'RUNTIME' && r.shadowedBy === null && !r.readonly && r.params.length === 0)
+      .map(r => spawnName(r.space, r.name, r.hidden))
+    const total = cons.length + temps.length + others.length
     let k = 0
-    while (k < total && k < SPAWN_NAMES_MAX && codePoints(spawnText(d.ownTool, cons, others, k + 1)) <= SPAWN_LINE_MAX) k++
-    line = spawnText(d.ownTool, cons, others, k)
+    while (k < total && k < SPAWN_NAMES_MAX && codePoints(spawnText(d.ownTool, cons, temps, others, k + 1)) <= SPAWN_LINE_MAX) k++
+    line = spawnText(d.ownTool, cons, temps, others, k)
   } catch (err) {
     d.st.io.debug(`named-values: OnAgentSpawn: ${errorText(err)}`)
   }

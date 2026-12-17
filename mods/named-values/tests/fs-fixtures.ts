@@ -4,7 +4,7 @@
 import type { LockIO } from '../hooks/lock'
 import type { SourceIO, SourceRun } from '../hooks/resolve'
 import { type FileEntry, newMemory, type SpaceIO, type Store } from '../hooks/space'
-import { utf8Bytes } from '../hooks/toml'
+import { utf8Bytes } from '../hooks/measure'
 
 export const HOME = '/home/me'
 export const ROOT = `${HOME}/.claude/named-values`

@@ -8,7 +8,8 @@
 # reference is in MODIFIERS, and right after a capture mark in CAPTURE_MODIFIERS; every name before :: in a reference is in
 # SPACES; reference.md names every op of OPS; SKILL.md and reference.md name every BUILTIN_CONSTANTS name and
 # skill_<name> ([C_NVAL_DEC_21]); SKILL.md shows a guide call ("topic": "<topic>") for every topic of
-# GUIDE_TOPICS. Prints the counts; exits non-zero on any violation.
+# GUIDE_TOPICS; templates.md describes the call of a command template: its two codes and the refusal's `Help:`
+# ([SP_NVAL_DEC_20]). Prints the counts; exits non-zero on any violation.
 #   sh mods/named-values/tests/skill-check.sh
 export LC_ALL=C.UTF-8
 here="$(dirname "$0")"
@@ -78,6 +79,10 @@ done
 r="$dir/reference.md"
 [ ! -f "$r" ] || for o in $ops; do
   grep -q "\`$o\`" "$r" || fail "reference.md does not name the op $o"
+done
+tp="$dir/templates.md"
+[ ! -f "$tp" ] || for w in NV_BAD_CALL NV_BAD_PARAMS 'Help:' '"params"'; do
+  grep -qF "$w" "$tp" || fail "templates.md does not name $w"
 done
 for g in "$f" "$r"; do
   [ -f "$g" ] || continue

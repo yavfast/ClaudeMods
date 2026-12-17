@@ -27,6 +27,8 @@ test('[SP_NVAL_05_01] ValuesCard: обрізання', async () => {
   expect(lines[CARD_LINES_MAX]).toBe(cardMore(short.length - lines.slice(0, CARD_LINES_MAX).join('\n').length))
   const long = 'x'.repeat(5000)
   expect(card(long, false)).toEqual(['x'.repeat(CARD_VALUE_MAX), cardMore(5000 - CARD_VALUE_MAX)])
+  // a final newline past the masked window is not counted either (review round 1 of PL_NVAL_P13)
+  expect(card(`${'a'.repeat(CARD_VALUE_MAX + 1)}\n`, false)).toEqual(['a'.repeat(CARD_VALUE_MAX), cardMore(1)])
   // an expanded card: READ_MAX characters, lines without a limit
   expect(card(short, true)).toEqual(short.split('\n'))
   expect(card('y'.repeat(10_000), true)).toEqual(['y'.repeat(READ_MAX), cardMore(10_000 - READ_MAX)])
