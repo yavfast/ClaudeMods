@@ -7,7 +7,7 @@ skills:
     skill: ClaudeCodePluginHooks      # вхід: межі, поняття, покажчик пунктів 1–136 → тематичні файли нижче (поділ 2026-10-17 і 2026-11-25, номери й якорі #p<N> збережено)
     topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
     source: implementation
-    updated: 2026-12-13
+    updated: 2026-12-17
     written_against: Claude Code 2.1.296
     state: stale        # пункти 93–103 — наживо на 2.1.330/2.1.331 (2026-11-24/25, спайки render_surfaces і session_view); пункти 84–90 — наживо на 2.1.325 (2026-11-16, спайки context_supervisor і context_helper); аудит 2026-10-17: встановлений хост 2.1.299, хост VS Code 2.1.301; пункти 1–70 на них не перезвірено
     promotion: established   # аудит skills 2026-12-01: застосовано в PL_CTX, PL_FOLD, PL_HELP, PL_VIS, PL_SESS
@@ -27,10 +27,10 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-commands.md
-    skill: ClaudeCodePluginHooksCommands      # пункти 3, 8, 16, 18, 22, 23, 25, 27, 38, 51, 57, 60, 62, 71, 77, 78, 79, 85, 89, 91, 92, 127, 128 (з plugin-hooks-messaging.md, аудит skills 2026-12-01)
+    skill: ClaudeCodePluginHooksCommands      # пункти 3, 8, 16, 18, 22, 23, 25, 27, 38, 51, 57, 60, 62, 71, 77, 78, 79, 85, 89, 91, 92, 127, 128 (з plugin-hooks-messaging.md, аудит skills 2026-12-01), 190 (спайк named_values_command_aliases, 2026-12-17)
     topics: [command.run, clear, resume, headless, stream-json, vscode, turn.complete, turn.step, session.append, prompt.submit, ui.log, ui.notify, rename, clock, idle, interrupt, session.start, plugin-prompt-merge]
     source: implementation
-    updated: 2026-12-01
+    updated: 2026-12-17
     written_against: Claude Code 2.1.296
     state: stale        # пункти 85, 89, 91, 92 — наживо на 2.1.325 (2026-11-16, спайки context_supervisor і context_helper, зонд DEC_10 керованого мода); як у plugin-hooks.md: на 2.1.299/2.1.301 не перезвірено
     promotion: candidate
@@ -63,10 +63,10 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-ui.md
-    skill: ClaudeCodePluginHooksUi      # пункти 93, 94, 95, 97, 99 (поділ plugin-hooks-api.md 2026-11-25), 104–107, 116–124, 131 (живі прогони PL_SESS), 148, 149 (спайк visual_adaptive_width, 2026-12-07), 187 (спайк claude_widgets, 2026-12-15); 132, 133, 135 — у plugin-hooks-dev.md (аудит skills 2026-12-01)
+    skill: ClaudeCodePluginHooksUi      # пункти 93, 94, 95, 97, 99 (поділ plugin-hooks-api.md 2026-11-25), 104–107, 116–124, 131 (живі прогони PL_SESS), 148, 149 (спайк visual_adaptive_width, 2026-12-07), 187 (спайк claude_widgets, 2026-12-15), 188, 189 (спайк named_values_command_aliases, 2026-12-17); 132, 133, 135 — у plugin-hooks-dev.md (аудит skills 2026-12-01)
     topics: [ui.render, surfaces, vscode, terminal, svg, pane, markdown, mermaid, ui.press, simple-browser, local-server, prompt.submit, prompt.fill]
     source: implementation
-    updated: 2026-12-01
+    updated: 2026-12-17
     written_against: Claude Code 2.1.332
     state: stale        # хост 2.1.333 новіший за written_against (аудит skills 2026-12-01); наживо на 2.1.330 (термінал) і 2.1.331 (VS Code, Code - OSS 1.138.0), 2026-11-24/25, спайк render_surfaces; пункти 105–107 — 2.1.332, фаза 1 PL_VIS і проба розкладки 2026-11-26; 116–119 — 2.1.331/2.1.332, фаза 7 PL_VIS 2026-11-27; 120–124 — 2.1.332, фази 8–12 PL_VIS 2026-11-27/29
     promotion: candidate
