@@ -412,6 +412,16 @@
    ]
   },
   {
+   "id": "docs.next",
+   "name": "Документи кроків плану",
+   "kind": "document",
+   "about": "C_NEXT, SP_NEXT і спайки guarded_steps, next_steps: мод next-steps виконує скрипт плану агента (підмножина мови Code Mode); кожен виклик — крок ходу без запиту до моделі",
+   "bind": [
+    "docs/next_steps*",
+    "docs/guarded_steps*"
+   ]
+  },
+  {
    "id": "devflow",
    "name": "Стан dev-flow",
    "kind": "other",
@@ -561,6 +571,11 @@
   },
   {
    "from": "docs.nval",
+   "to": "docs",
+   "kind": "partOf"
+  },
+  {
+   "from": "docs.next",
    "to": "docs",
    "kind": "partOf"
   },

@@ -3,10 +3,10 @@
 > **Code:** SP_NVAL
 > **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-17
+> **Updated:** 2026-12-18
 > **Concept:** [C_NVAL](./named_values.concept.md)
 > **Depends on:** —
-> **Used by:** —
+> **Used by:** [SP_NEXT](./next_steps.sp.md) — мод `next-steps` (active): посилання в скрипті плану розгортаються у виклику кроку; власний вердикт хоста над дозволом плагіна (SP_NVAL_02_06)
 > **Plan:** [PL_NVAL](./named_values.plan.md)
 > **Children:** сім дочірніх файлів — дані (тексти, константи, структури, навичка), п'ять за модулями (шаблони команд серед них) і критерії перевірки; таблиця «Дочірні файли набору» в [§02](#SP_NVAL_02); старіші рядки Changelog — у [named_values.sp.log.md](./named_values.sp.log.md)
 

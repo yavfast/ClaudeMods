@@ -12,6 +12,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Status | Contributors | Updated |
 |------|-------|--------|--------------|---------|
+| [task_20261218_103808_guarded-steps-mod](tasks/task_20261218_103808_guarded-steps-mod.md) — Концепт мода `next-steps` (C_NEXT): кроки плану агента без запиту до моделі (M4 HarnessMM) | spec: SP_NEXT active (парасолька + `next_steps.lang.sp.md`, `next_steps.verify.sp.md`; DEC_01–16, зонди P1–P11); рецензія: раунд 1 — FAIL, виправлено; раунд 2 — 0 `must`, 12 знахідок застосовано; далі — коміт за «так» | in-progress | 9aeb611f | 2026-12-18 |
 | [task_20261205_090810_session-view-additions](tasks/task_20261205_090810_session-view-additions.md) — Сторінка «Сесія»: плани субагентів, нотатки викликів, крапки дії, лічильники токенів, заголовок | done | done | 311bda71 | 2026-12-05 |
 | [task_20261215_113900_mcp-apps-host](tasks/task_20261215_113900_mcp-apps-host.md) — Хост застосунків MCP у моді показу (C_APPS) | concept | in-progress | 0da8cc5e | 2026-12-15 |
 | [task_20261215_090057_widgets-api](tasks/task_20261215_090057_widgets-api.md) — Спайк: віджети Claude — API і доступність у чаті сесії | research (concluded) | in-progress | 0da8cc5e | 2026-12-15 |

@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksDev
 domain: claude-code
 topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide, transcripts, privacy, python-isolated, performance, regex]
 source: implementation
-updated: 2026-12-13
+updated: 2026-12-18
 kind: procedural
 promotion: candidate
 freshness:
@@ -85,6 +85,12 @@ freshness:
 
 <a id="p185"></a>
 185. **Налаштування `language` людини переходить у дочірній `claude -p`** (claude CLI 2.1.346, stream-json, спайк `docs/named_values_aliases.spike.md`, 2026-12-13). Процес, запущений з Bash агента, відповідав, писав файли й ретроспективи мовою людини (українською), хоча промпт був англійською. Бриф живого прогону, що розбирає відповіді чи порівнює тексти, має це знати; щоб задати мову, передати власний `--settings` з `language`.
+
+<a id="p193"></a>
+193. **Модуль хуків не генерує код із рядків: `new Function`, непрямий `eval`, конструктори `AsyncFunction`/`GeneratorFunction` і `import()`, викликаний через `Function` (окремо `import()` не перевірено), кидають `EvalError: Code generation from strings disallowed for this context`, а `claude plugin validate` такий модуль пропускає мовчки** (спайк `docs/next_steps.spike.md`, Entries 3–4, прогони n1–n3, n8; CLI 2.1.347, 2026-12-18)
+   - Глобали модуля (81): немає `process`, `require`, `fetch`, `WebAssembly`, `Worker`; є `Proxy`, `Temporal`, `crypto`, таймери. Код, що надходить як дані (скрипт агента), модуль виконає лише власним інтерпретатором або в дочірньому процесі через `$.process.*` — тоді цей код досягає всього, що має процес, поза дозволами хоста.
+   - Незавершене асинхронне виконання, яке почав хук, живе в пам'яті екземпляра модуля між подіями (`tool.run` → `turn.step` → `tool.call` → `turn.step`) і продовжується, коли інший хук розв'язує його Promise; що перезавантаження модуля його втрачає, не перевірено (пам'ять екземпляра модуля перезавантаження не переживає).
+   - `$.process.spawn` бере stdin одним рядком і закриває його: двобічної розмови з дочірнім процесом через stdin немає. Виконуваний файл `claude` не стає рушієм JS для дочірніх процесів: `BUN_BE_BUN=1 claude -e …` → «unknown option '-e'».
 
 ## Structural events
 

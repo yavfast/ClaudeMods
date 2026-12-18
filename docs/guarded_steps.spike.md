@@ -8,7 +8,7 @@
 > **Scope:** codebase (типи хоста, навичка `claude-code`, наявні зонди) + prototype (зонд-плагін рівня user через `--plugin-dir`, живі прогони в stream-json)
 > **Mode:** single
 >
-> **Target concept:** to be created (мод «план дій з умовами», пункт M4 [документа запозичень HarnessMM](./ext_adoption/harness-mm.md#середня-релевантність))
+> **Target concept:** [C_NEXT](./next_steps.concept.md) — мод `next-steps`, створено 2026-12-18 з пункту M4 [документа запозичень HarnessMM](./ext_adoption/harness-mm.md#середня-релевантність)
 > **Serves:** M4 (defer) — його перший крок «зонд `turn.step`»; відкритого `DEC_NN` немає
 > **Question(s):**
 > 1. Чи може хук `turn.step` плагіна відповісти на крок без `next` власним викликом інструмента так, що рушій виконає інструмент через звичайні `tool.check` і `tool.call`, а запиту до API не буде? Чи бачить хук на цьому кроці попередній результат інструмента (квитанцію) і текст плану з попередньої відповіді? Як цей крок записано в розмові й транскрипті (роль, модель, `usage`, `handle`)?
@@ -139,7 +139,7 @@
 
 **Artifacts to keep:**
 - `.dev_flow/cache/live-test/guarded-steps-probe/` (кеш ресурсів, git-ignored; запис `guarded-steps-probe` у `.dev_flow/cache/_index.yaml`) — зонд `gs-probe` (`probe/`), `drive.py`, `rows.py`, прогони r1–r9 (`out/`).
-- Довговічні факти хоста — пункт 191 навички `claude-code` ([plugin-hooks-context.md#p191](../.dev_flow/skills/claude-code/plugin-hooks-context.md#p191)).
+- Довговічні факти хоста — пункт 191 навички `claude-code` ([plugin-hooks-steps.md#p191](../.dev_flow/skills/claude-code/plugin-hooks-steps.md#p191)).
 
 **Artifacts to discard:**
 - `/tmp/claudemods/scratch/guarded-steps-probe/w/PROBE-SUBSTITUTED.txt` (файл r7).

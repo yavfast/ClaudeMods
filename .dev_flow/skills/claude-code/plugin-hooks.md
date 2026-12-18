@@ -255,7 +255,12 @@ freshness:
 | 188 | VS Code: рядок Bash з переписаним входом показує вхід моделі з позначкою «Claude's request, before it was changed» | [plugin-hooks-ui.md#p188](plugin-hooks-ui.md#p188) |
 | 189 | Термінал: Bash — «Ran 1 shell command», команда лише в ctrl+o; `ToolUse` для вбудованого Bash — лише в докладному вигляді, вхід моделі | [plugin-hooks-ui.md#p189](plugin-hooks-ui.md#p189) |
 | 190 | `$.ui.log` посеред ходу — між `tool_use` і `tool_result`; `\n` у тексті — U+FFFD | [plugin-hooks-commands.md#p190](plugin-hooks-commands.md#p190) |
-| 191 | `turn.step` без `next` власним викликом: інструмент без запиту до API через `tool.check`/`tool.call`; рядок `msg_hook_…` з нульовим `usage`; наступний запит з мисленням приймається; у режимі auto — fail closed, поки плагін не дасть `allow` | [plugin-hooks-context.md#p191](plugin-hooks-context.md#p191) |
+| 191 | `turn.step` без `next` власним викликом: інструмент без запиту до API через `tool.check`/`tool.call`; рядок `msg_hook_…` з нульовим `usage`; наступний запит з мисленням приймається; у режимі auto — fail closed, поки плагін не дасть `allow` | [plugin-hooks-steps.md#p191](plugin-hooks-steps.md#p191) |
+| 192 | Code Mode: скрипт `REPL` робить кілька викликів за крок; лише інтерактивний `claude` у терміналі (не панель VS Code); `tool.call` на кожен виклик скрипта, класифікатор auto судить скрипт цілком (`tool.judge`); вмикає `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` людини | [plugin-hooks-steps.md#p192](plugin-hooks-steps.md#p192) |
+| 193 | Модуль хуків: `new Function`/`eval`/`AsyncFunction` — `EvalError` (validate мовчить); 81 глобал без `process`/`fetch`; незавершений async живе між подіями; stdin `$.process.spawn` одноразовий | [plugin-hooks-dev.md#p193](plugin-hooks-dev.md#p193) |
+| 194 | Режим дозволу — `$.state.get({ plugin: 'engine', key: 'mode' })`; у `ToolCheckInput` поля режиму немає | [plugin-hooks-steps.md#p194](plugin-hooks-steps.md#p194) |
+| 195 | Режим auto: виклик інструмента плагіна судить класифікатор (вердикт різниться між прогонами); крок плагіна з `turn.step` — лише `allow` у `tool.check` (`allow` у `tool.judge` — fail closed); на `$.agent.call` `allow` у `tool.judge` стоїть; правила `ask`/`deny` людини — над `allow` плагіна | [plugin-hooks-steps.md#p195](plugin-hooks-steps.md#p195) |
+| 196 | Рівень user: sec-default оминає `classic.PermissionRequest` і `classic.UserPromptSubmit`; `PermissionRequest` у режимі auto не спрацьовує | [plugin-hooks-steps.md#p196](plugin-hooks-steps.md#p196) |
 
 ## References
 

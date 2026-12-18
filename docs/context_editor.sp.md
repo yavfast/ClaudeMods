@@ -3,11 +3,11 @@
 > **Code:** SP_CTX
 > **Status:** active
 > **Created:** 2026-10-08
-> **Updated:** 2026-12-11
+> **Updated:** 2026-12-18
 >
 > **Concept:** [C_CTX](./context_editor.concept.md)
 > **Depends on:** none
-> **Used by:** [SP_FOLD](./context_folds.sp.md) — згортки й пам'ять завдань (active; змінені розділи — у його §03_03); [SP_HELP](./context_helper.sp.md) — помічник мода (active; змінені розділи — у його §03_03); [SP_ENV](./context_environment.sp.md) — середовище агента (draft; змінені розділи — у його §03_03)
+> **Used by:** [SP_NEXT](./next_steps.sp.md) — мод `next-steps` (active): тексти рамок доставок (SP_CTX_01_12) повторено в його STOP_FRAMES; [SP_FOLD](./context_folds.sp.md) — згортки й пам'ять завдань (active; змінені розділи — у його §03_03); [SP_HELP](./context_helper.sp.md) — помічник мода (active; змінені розділи — у його §03_03); [SP_ENV](./context_environment.sp.md) — середовище агента (draft; змінені розділи — у його §03_03)
 > **Plan:** [PL_CTX](./context_editor.plan.md)
 > **Children:** 33 дочірні файли за модулями (з них п'ять файлів рядків §05_01 — у [expectations](./context_editor.expectations.sp.md#SP_CTX_05_01), чотири файли курування — у [curation](./context_editor.curation.sp.md)) — таблиця «Дочірні файли набору» в [§02](#SP_CTX_02); покажчик рішень — у [§07](#SP_CTX_DEC); ID-префікс → файл — у [docs/_index.md](./_index.md)
 >

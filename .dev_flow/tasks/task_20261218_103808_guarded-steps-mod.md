@@ -1,0 +1,164 @@
+# Task: Концепт нового мода: кроки плану агента без запиту до моделі (M4 HarnessMM)
+
+> **Task ID:** `task_20261218_103808_guarded-steps-mod`
+> **Created:** 2026-12-18 10:38
+> **Last updated:** 2026-12-18 14:54
+> **Status:** `in-progress`
+> **Contributors:** `claude-session-9aeb611f`
+> **Autonomy:** `checkpoints`
+
+## Current Work Item
+
+| Field | Value |
+|-------|-------|
+| **Document** | `spec` — `docs/next_steps.sp.md` (SP_NEXT, active): структури, контракти, перевірка мода `next-steps` за концептом C_NEXT (active) і спайками guarded_steps, next_steps |
+| **Pipeline phase** | `spec` |
+| **Role style** | `deliberate` — default for `spec` — see `references/role-styles.md` (dev-flow skill) |
+| **Stage** | `working` — моди встановлені й працюють у кожній сесії цієї машини (CLAUDE.md, «Live testing») |
+| **Traceable ID** | `C_NEXT` — мод `next-steps` (розробник, інтерв'ю раунд 2) |
+
+## Intent
+
+- **Goal (why):** кожен крок агента — запит до моделі (≈ 2 с і ≈ $0,012 з вагами кешу при 57k, спайк guarded_steps Q3). Розробник: «Якщо виграш 2 сек на крок, то це вже і є суттєвий виграш на довгих завданнях.» Розробник обрав місце механізму M4: «Новий мод (Recommended)» (AskUserQuestion «Де M4», 2026-12-18).
+- **Target state:** агент може дати моду план наступних дій з умовами на результат попередньої; мод виконує кроки, чиї умови справдилися, без запиту до моделі, кожен позначений як виклик мода з назвою автора, і повертає хід моделі за будь-якої невизначеності. Розробник: «Всі додадкові виклики повинні позначатися як додаткові виклики від інструменту з назвою автора. Агент може сам спланувати такі виклики або усвідомлювати їх наявність.»; «Навичка ClaudeMods надає можливість та приклади, а агент вже приймає самостійно рішення, як цим користуватися.»
+- **Expected result:** концепт нового мода в `docs/` з рішеннями розробника за розвилками; далі специфікація, план і код у `mods/` (inferred).
+
+## Description
+
+Новий мод ClaudeMods за механізмом M4 документа запозичень [harness-mm.md](../../docs/ext_adoption/harness-mm.md) і концептом джерела [harness-mm.concept.md](../../docs/ext_adoption/harness-mm.concept.md) §2.3–§2.9. Факти хоста — спайк [guarded_steps.spike.md](../../docs/guarded_steps.spike.md) (concluded, CLI 2.1.347, sonnet 5.5): хук `turn.step` без `next` дає крок без запиту до API звичайним шляхом дозволу; plugin-hooks 191. Зонд `.dev_flow/cache/live-test/guarded-steps-probe/` — основа прототипу. — claude-session-9aeb611f
+
+## Subtasks
+
+### Subtask: Концепт нового мода
+> Author: `claude-session-9aeb611f` — Created: 10:38 — Last updated: 12:20 — Status: `done`
+
+**Goal:** концепт мода кроків без запиту до моделі з рішеннями розробника про форму плану, позначку автора, режим auto, охоплення, назву й вимірювання.
+
+**Phase start:** `▶ concept · chat українська / docs українська · style deliberate · rules DOC-01, DOC-02 (docs/**), PROC-01 (.dev_flow/tasks/**) · skills claude-code/plugin-hooks-context (п. 191, stale за індексом; 191 — 2.1.347, 2026-12-18), context-editing/history-editing-evidence (auto-mode, thinking-signatures) · tools — · stage working`
+
+**Progress:**
+- [x] Старт: чеклист `concept` перегенеровано (новіший `phase-start.md`, індекс навичок claude-code); upstream: 0 incoming · 0 unpushed; праймери — версії 4 і 2, як у шаблонах; profile — environment.md (git-ignored); docs — _index, _glossary, _framework є
+- [x] Reuse Check:
+  - C_HELP §3.3 доручення — умова → дія без моделі, але умови на стан розмови (ходи, розмір, кеш, закриття області), дії — над контекстом; квитанції інструмента й викликів інструментів немає;
+  - C_NVAL 3.11 шаблони команд — агент кличе кожен крок сам, запит до моделі на крок лишається; крок мода пройде розгортання `※` у `tool.call`, як будь-який виклик;
+  - C_SESS (`session_view`) — план етапів для людини, не виконуваний;
+  - код: `turn.step` є в context-editor (годинник кешу SP_HELP_02_09: кожен крок — запит на префікс; крок мода приходить з `usage: null`) і в `visual` (потоки `show`, токени запиту SP_SESS_02_03 за `usage`);
+  - `ext_adoption/harness-mm.md` M4 — походження; рідні засоби (паралельні виклики, `&&`) — базова лінія, прогалина — ланцюжки між різними інструментами й умови на результат.
+
+  Новий концепт, а не розширення: окрема відповідальність — виконання дій агента замість моделі на кроці ходу; C_HELP і C_NVAL лише точки інтеграції.
+- [x] Pre-Concept Checklist: що змінюється — новий мод виконує заплановані агентом кроки з умовами на квитанцію без запиту; навіщо — ≈ 2 с і запит на крок (Q3 спайку, слова розробника); що є — Reuse Check; відкат — вимкнути плагін, кроки знову робить модель (шлях за замовчуванням); хто супроводжує — розробник ClaudeMods, `mods/<мод>`; доступ — жодних облікових даних, дозволи лишаються за хостом. Неперевірене критичне припущення: чистий виграш затримки, коли модель після чужого кроку міркує довше (спайк Entry 3, 6: n = 1, змішано з питанням про авторство) → питання інтерв'ю
+- [x] Інтерв'ю, раунд 1 (AskUserQuestion, 2026-12-18): режим auto — «Класифікатор судить план» (не перевірено — зонд); охоплення — «Будь-який інструмент, і субагенти (Recommended)»; виграш — «Відкрите рішення з тригером (Recommended)»; форма плану — «Досліди режим CodeMode від CloudeCode»; далі розробник: «По CodeMode бажано спочатку прочитати офіційну документацію та навичку». Позначку автора вирішено словами розробника (Intent)
+- [x] Code Mode за документацією й навичкою: сторінка `code.claude.com/docs/en/code-mode` (експериментальний; `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` лише в налаштуваннях людини чи оболонці; інструмент `REPL` — скрипт JavaScript з кількома викликами за крок; auto — класифікатор судить код цілком; лише інтерактивний `claude` у терміналі, не панель VS Code, не Desktop, не хмара; субагенти — `REPL` у `tools`; відновлення лише з ним); навичка `plugin-authoring` 2.1.351 (`tool.call` — на кожен виклик скрипта під іменем інструмента; `tool.judge` — «If auto mode allowed the script and that covers the call, `next(e)` answers `allow`»; `$.tool.call` може запустити скрипт `REPL`, де він є)
+- [x] Інтерв'ю, раунд 2: Code Mode — «Мод там, де Code Mode немає (Recommended)» (інструмент плану + крок ходу з позначкою автора; у сесії з Code Mode мод мовчить, навичка вказує на `REPL`); назва — «next-steps / C_NEXT»
+- [x] Концепт `docs/next_steps.concept.md` (draft, DEC_01–DEC_11; DEC_04 — здійсненність відкрита: зонд перед специфікацією; DEC_05 — тригер зонда субагента; DEC_06 — open: серія verify) і зв'язки: рядки в `docs/_index.md` (концепт, ID, спайк → C_NEXT); 5 термінів і неоднозначність «План» у `docs/_glossary.md`; Target concept спайку guarded_steps; M4 у `ext_adoption/harness-mm.md` (рішення розробника, рядок історії); об'єкт `docs.next` у `.session-view/map.json` (перевірено op `map`: 43 об'єкти, ok)
+- [x] Ворота Concept → Specification (самоперевірка): суперечностей з активними концептами немає; точки інтеграції в §4.1 (хост, C_HELP годинник кешу, C_SESS облік, C_NVAL); межі «що це НЕ є» в §1.2; Pre-Concept — неперевірене прийнято розробником як DEC_04/DEC_06 з тригерами; Reuse Check у §1.2; заборонених фраз немає; мінімальність; розвилки вирішено
+- [x] Контрольна точка переходу: факти Code Mode → пункт 192 навички `claude-code` (`plugin-hooks-steps.md#p192`, рядок у `plugin-hooks.md`, `_index.yaml`); побажання розробника щодо порядку дослідження → пам'ять агента (`research-docs-first`); урок про форматування `map.json` — drop (разовий, виправлено відновленням з git)
+- [x] Робочий список фази `concept`: check 0 · report 0 · open 0
+- [x] Слово розробника (2026-12-18): «DEC_04 --> B, класифікатор оцінює лише загальний план»; «DEC10 --> B. Мод стає інтерпретатором, так само як і CodeMode»; інтерв'ю, раунд 3: мова плану — «Скрипт, як у Code Mode (Recommended)» → DEC_12
+- [x] Концепт переписано (draft, DEC_01–DEC_12): план — скрипт, як у Code Mode; кожен виклик скрипта — крок мода; повернене — до останньої квитанції; принцип 4 «скрипт діє лише викликами інструментів»; DEC_04 B, DEC_10 B, DEC_09 superseded, DEC_12 — спосіб виконання відкритий (зонд); кореневий виклик і словник умов прибрано; глосарій (без «Кореневий виклик»), рядки `docs/_index.md`, `map.json` (op `map`: ok), рядок M4 оновлено
+- [x] Ворота Concept → Specification (самоперевірка, раунд 2): точки інтеграції доповнено переписуванням результату; неперевірене — DEC_04 (вердикт на план), DEC_12 (виконання скрипта), DEC_05 (субагенти) прийнято розробником з тригерами-зондами, DEC_06 — open; заборонених фраз немає
+- [x] Слово розробника про переписаний концепт (2026-12-18): «Ok. Продовжуй» → концепт `active`; рядок `docs/_index.md` → active
+- [x] Work list `concept` walked — end items 18 (— 0) · check 0 · report 0 · open 0
+
+**Activity:**
+- 12:20 — фаза concept завершена: концепт C_NEXT `active`; далі — спайк `next_steps` (окремий блок)
+- 12:04 — розвилка: розробник змінив DEC_04 (C → B) і DEC_10 (A → B, рекомендацію агента); мова плану стала новою розвилкою (DEC_12, раунд 3)
+- 10:38 — задачу створено з документа передачі сесії 9aeb611f (рішення «Новий мод», 2026-12-18)
+- 11:26 — розвилка: форму плану розробник не обрав у раунді 1, а попросив дослідити Code Mode (документація й навичка); раунд 2 вирішив форму через співвідношення з Code Mode
+- 11:26 — інцидент: перезапис `.session-view/map.json` без збереження відступу (789 рядків → 1); відновлено з git, вставку повторено з відступом 1
+
+### Subtask: Спайк next-steps — вердикт на план і виконання скрипта
+> Author: `claude-session-9aeb611f` — Created: 12:20 — Last updated: 12:56 — Status: `done`
+
+**Goal:** закрити тригери C_NEXT_DEC_04 (чи дасть класифікатор вердикт на виклик плану без діалогу людини в інших режимах; чи пропустить `allow` мода в `tool.judge` кроки) і C_NEXT_DEC_12 (чи виконає модуль хуків скрипт агента з паузою на виклику) перед специфікацією SP_NEXT.
+
+**Phase start:** `▶ research · chat українська / docs українська · style exploratory · rules DOC-01, DOC-02 (docs/**), PROC-01 (.dev_flow/tasks/**) · skills claude-code/plugin-hooks* (prototype: зонд-плагін; п. 191–192 — 2.1.347/2.1.351, current), context-editing (helper, auto-mode — current), session-view (not touched) · tools — · stage working`
+
+**Progress:**
+- [x] Старт: дослідження, а не інший шлях — відповіді немає в навичках і типах (типи 2.1.351 дають `tool.judge`, але поведінки для кроку мода й обчислення коду в модулі не описують); рамка: 3 питання, codebase + external (документація Code Mode у кеші) + prototype, 1 сесія, ≤ 10 прогонів на sonnet, ≤ $3, single; ціль — C_NEXT, тригери DEC_04 і DEC_12; розробник погодив зонди словами «Ok. Продовжуй» на питання «…щоб я перейшов до цих двох зондів?»
+- [x] Крок 1: спайк `docs/next_steps.spike.md` (in-progress; ідеї I1–I6 окремо від джерел) і його рядок у `docs/_index.md`; поле `Spike:` концепту
+- [x] Крок 2: дослідник (свіжий, `watched`, run `next-steps-probe_20261218_122112`, 25 хв): 9 живих прогонів n1–n9 на sonnet, ≈ $0,96; вибіркова перевірка за сирими записами — `EvalError` (n1), режим `auto`/`acceptEdits` (n7–n9), `tool.judge` `allow` на кроці `turn.step` — fail closed і `deny` людини (n3 k1, k3), чотири кроки скрипта в пам'яті модуля (n8) — підтверджено
+- [x] Крок 3: спайк `concluded` — Q1 здійсненно (план: `tool.check` за режимом зі стану рушія → класифікатор на скрипт; кроки — `allow` у `tool.check`; альтернатива — кроки через `$.agent.call`); Q2 — генерація коду з рядків у модулі заборонена, пауза на виклику працює; виконавці — власний інтерпретатор (B5) або повтор у дочірньому `node` (B3); Q3 — JavaScript у VM, `tools.<name>(input)`
+- [x] Крок 4: знання — навичка `claude-code`: нова тема `plugin-hooks-steps.md` (191, 192 перенесено з `plugin-hooks-context.md`, бо той мав 4284 слова > 4000; 192 доповнено мовою `REPL`; нові 194–196), 193 у `plugin-hooks-dev.md`, рядки Pitfalls і `_index.yaml`, посилання в концепті, спайку guarded_steps і задачі; кеш `live-test/next-steps-probe/` і файли `REPL` у `live-test/host-types/` (`cache/_index.yaml`); профіль — запис `grep` розширено (обмежений повтор класу падає й на ASCII)
+- [x] Крок 5: інтерв'ю (AskUserQuestion, 2026-12-18) — DEC_04: «turn.step + allow у tool.check (Recommended)» (A1 + A4); DEC_12: «Власний інтерпретатор (Recommended)» (B5); записи DEC_04, DEC_12 (resolved, тригери закрито), §1.2, §3.3, §3.4, §4.1 і Changelog концепту; рядки `docs/_index.md` (спайк concluded); рішення в Conclusion спайку
+- [x] Work list `research` walked — end items 7 (— 0) · check 0 · report 4 · open 0
+- [x] Слово розробника (2026-12-18): «Напиши спочатку специфікацію» — рецензія й коміт концепту зі спайками після специфікації
+
+**Activity:**
+- 12:51 — friction дослідника: `claude plugin validate` пропускає `eval`/`new Function`, а рушій модуля відкидає (дефект інструмента хоста → розробнику, пункт 193); режим зі стану рушія знайдено четвертим пошуком (факт був невідомий); мову `REPL` дала не документація, а кадр zstd у виконуваному файлі; ugrep відкинув обмежений повтор у `reference.md` (профіль розширено)
+- 12:56 — фаза research завершена: спайк concluded, DEC_04 і DEC_12 закрито рішеннями розробника
+- 12:20 — фаза research розпочата: спайк next_steps для тригерів DEC_04 і DEC_12
+
+### Subtask: Специфікація SP_NEXT
+> Author: `claude-session-9aeb611f` — Created: 13:02 — Last updated: 14:54 — Status: `in-progress`
+
+**Goal:** специфікація мода `next-steps` (`docs/next_steps.sp.md`): інструмент плану, мова плану, крок ходу без запиту, квитанція й повернене, дозвіл за режимом, зупинки, співіснування з Code Mode, навичка, зміна годинника кешу context-editor; перевірка й рішення агента з тригерами.
+
+**Phase start:** `▶ spec · chat українська / docs українська · style deliberate · rules DOC-01, DOC-02 (docs/**), PROC-01 (.dev_flow/tasks/**) · skills claude-code/plugin-hooks-steps (191–196, current), plugin-hooks-dev (193), context-editing (helper evidence: SP_HELP_02_09 змінюється) · tools — · stage working`
+
+**Progress:**
+- [x] Старт: фаза `spec` (`phases/specification.md`, шаблон, чекліст `spec`); джерела контрактів — зонд спайку (`next-steps-probe/probe/hooks/register.ts`), глобальні імена `REPL` 2.1.347 (`host-types/repl-frame-1-305229814.d.ts`), типи хоста 2.1.347/2.1.351 (`TurnStepInput`, `ToolCallResult`, `ToolSpec`, `$.session.surfaces()`), SP_HELP_02_09, `hooks/deliveries.ts` (двері `delivery`, `queued_command`)
+- [x] Розвилка (AskUserQuestion «Підмножина», 2026-12-18): «Ядро + $ і file (Recommended)» — значення, умови, цикли, стрілкові функції, try/catch, методи рядків і масивів, JSON, регулярні вирази; `tools.<name>(input)`, обгортки $`…` (→ Bash) і `file(path)` (→ Read); відкинуто ядро без обгорток і мінімальне ядро
+- [x] Чернетка SP_NEXT (draft): інструмент `plan`, мова плану (§01_02), значення викликів, PlanRun і StepCall, тексти й константи; контракти RegisterPlan, PlanCall, PermissionCheck, ModStep, StepReceipt, Advance, ReturnText, Stops, CodeModeGate, зміна годинника кешу context-editor (§02_10, змінює SP_HELP_02_09 — текст і код змінює фаза плану, DOC-01), навичка `next-steps:writing-plans`; переходи станів; перевірка 05_01–05_04; зонди P1–P9 першої фази плану (§05_05); DEC_01 (розробник) і DEC_02–DEC_15 (агент, з тригерами де потрібно)
+- [x] Знахідка під час чернетки: дозвіл мода на кроки лише в режимі auto (DEC_06) — в інших режимах кроки йдуть з вердиктом ядра, щоб людина бачила діалог (принцип 5 C_NEXT); невідомий режим — жодного дозволу мода; хост сам тримає вердикт для `ask` людини, режиму плану й інструментів, що потребують людини (`named-values` calls.ts)
+- [x] Поділ за `soft_split` (9 558 слів > 8 000): парасолька `docs/next_steps.sp.md` (7 858 слів) і дочірній `docs/next_steps.lang.sp.md` (§01_02–01_03, §02_06, §02_11, §03_01–03_02); 50 якорів до й після поділу однакові; таблиця дочірніх файлів у §02 парасольки
+- [x] Зв'язки: рядки `docs/_index.md` (документ SP_NEXT, ID парасольки й дочірнього файла); глосарій — «Повернене», «Перевірка наперед», «Зупинка плану»; Used by у SP_HELP; поле Specification концепту C_NEXT; `map.json` docs.next (about ≤ 200 символів — перша спроба 220 відхилена op map; op map: 43 об'єкти ok)
+- [x] Ворота Spec → Plan (самоперевірка): типи всіх полів; коди відмов і помилок; інваріанти; переходи станів з умовами й наслідками; негативний огляд входів (§03_03) і межі довіри; критерії перевірки, живі сценарії S1–S8, крайні випадки; відкат (§06); розвилки вирішено (DEC_01 — розробник, решта — агент, тригери в DEC_04, 07–10, 13, 14); рядків > 1 500 символів немає; заборонених фраз немає; посилання між файлами цілі
+- [x] Слово розробника про SP_NEXT (2026-12-18): «Ок. Продовжуй» → SP_NEXT `active` (обидва файли, рядок `docs/_index.md`, поле концепту, Used by SP_HELP)
+- [x] Знайдено до рецензії: час створення блоку записано оцінкою «≈13:00» (PROC-01) → 13:02 за транскриптом сесії (повідомлення розробника 11:02:55 UTC, машина +0200)
+- [x] Раунд 1: знімок — дерево `898b05de`; обсяг — уся різниця задачі відносно HEAD (`8d61ddb`), невідстежені файли в дереві; режим `full`; рівень `standard` — коду немає, але нові сутності, контракти, структури й механізм нового мода і контракт context-editor (SP_HELP_02_09 через SP_NEXT_02_10). Stage `working` не змінюється; критичність — peripheral (C_NEXT)
+- [x] Раунд 1 — FAIL: 3 `must` (B1 черга без межі; B2 StopReason прозою, `logsDropped` без поля, межа зрізу до першого виклику без тексту; B3 поле `description` переписало б вміст `TaskCreate` і інструментів MCP), 13 `should`, 15 `prefer`, попередження про критичність. Знахідки перевірено за джерелами (пункт 192 — `{ tool: "REPL" }` і очікування Code Mode; пункт 191 у HEAD, 192 — новий у зміні; прогони r3/r5/r9 проти r2; рамки `DELIVERY_FRAMES` у SP_CTX_01_12)
+- [x] Рішення розробника (AskUserQuestion, 2026-12-18): Code Mode — «plan завжди, опис → REPL (Recommended)» (S5) → SP_NEXT DEC_08 переписано, C_NEXT DEC_03 уточнено; критичність — «peripheral (Recommended)» (попередження) → обґрунтування в шапці концепту
+- [x] Виправлення: B1 — межа черги при створенні виклику, інваріант `calls + len(queue) ≤ MAX_CALLS`; B2 — таблиця StopReason (`kind`, `place`, `no`, `tool`, `reason`), STOPPED_BARE, `logsDropped`; B3 — DESC_TOOLS і DEC_16; S1 — квитанція з рядків розмови (§02_04, зонд P11); S2 — `judged`, `judgedPlans`, режим субагента з `agent.spawn` (DEC_06, зонд P6); S3/S4 — хук `tool.call` з матчером `{ tool: "REPL" }`, наслідок у DEC_08, зонд P10; S5 — рішення розробника; S6 — концепт вирівняно (§2.2, §3.1, §3.3, §3.5, §3.6, §3.8, §4.1, §4.2); S7 — NO_TOOL; S8 — зонд P3 і тригер DEC_07; S9 — DROPPED; S10 — заборона плану класифікатором (§02_02, §03_03, S2, навичка); S11 — позначене виключення в SP_HELP_02_09; S12 — порядок хуків у крайньому випадку маскування; S13 — статуси й рядок Relevant Context; P1–P15 застосовано (P9: гілку перевірки наперед і поле `verdict` прибрано); головний файл знову перевищив `soft_split` (9 462) → §05 у `docs/next_steps.verify.sp.md` (якорі без змін)
+- [x] Раунд 2: знімок — дерево `3506bbc2`; обсяг — дельта від `898b05de` і перенесені B1–B3; режим `full`; рівень `standard` (рівень раунду 1; дельта знову змінює контракти й механізм)
+- [x] Раунд 2 — 0 `must`: B1–B3 закрито; 7 `should` і 5 `prefer` — нові ідентичності від виправлень раунду 1 (S1, S2, S5) і неповне вирівнювання (DOC-01, docs in sync); за критичності peripheral — deferrable, але застосовано всі 12: рядки розмови субагента з `agentId`; `place` null для зупинки на кроці ходу; `judged` лише за вердиктом `ask`; позначка Code Mode — агентові (`codeModeAgents`); концепт §2.2, §3.4, §3.8; рядок C_NEXT у `docs/_index.md`; REFUSED_CHECK; інваріанти §05_02; поле опису DESC_TOOLS у черзі й StepCall; Used by у SP_NVAL і SP_CTX; `active_context.md`; дати Updated SP_NVAL, SP_CTX, SP_HELP
+- [x] Раунд 3 — `confirm`, PASS: дельта від `3506bbc2` містить усі 12 приписаних виправлень (перевірено пошуком); «мовчить» без уточнення не лишилося; посилання цілі (одне бите `#changelog` у `named_values.sp.md` — з HEAD); найбільший файл набору — 7 837 слів; тест-набору немає (лише документи)
+- [ ] **Next:** коміт за явним «так» розробника, потім план PL_NEXT (перша фаза — зонди P1–P11 і крок субагента)
+
+**Activity:**
+- 14:54 — friction рецензента раунду 2: типи 2.1.347 не кажуть, чи `$.tool.list()` містить відкладені інструменти (виведено з `hooks/envcollect.ts`; питання — у зонді P3); різниця `next_steps.sp.md` 79 КБ — читав файли цілком
+- 14:35 — friction рецензента: два `grep` з обмеженим повтором — «exceeds complexity limits» (обійдено `python3 -I`); три виводи Bash обрізано модом (6 622, 17 668, 7 115 символів; перечитано Read чи з архіву); слова розробника знайшов лише в транскрипті 79f7c881 другим пошуком; типи 2.1.347 довелося витягти самому; неоднозначність `$.tool.check` щодо власного кадру мода → зонд P3
+- 14:35 — friction агента: у брифі рецензента подвоєна позначка `※※` дійшла одинарною — `named-values` розгортає й бриф субагента; щоб показати подвоєну, треба писати її вчетверо
+- 14:35 — розвилка: Code Mode — розробник обрав «plan завжди, опис → REPL» замість воріт за змінною й терміналом (хибні збіги, знахідка S5); критичність лишено peripheral
+- 14:35 — поділ: головний файл SP_NEXT після виправлень раунду 1 — 9 462 слова > `soft_split` → §05 у `next_steps.verify.sp.md`
+- 13:35 — розвилка (агент): дозвіл мода на кроки лише в режимі auto — спайк казав «кроки — allow у tool.check», принцип 5 концепту вимагає діалогу людини в інших режимах → SP_NEXT_DEC_06
+- 13:20 — фаза spec розпочата за словом розробника «Напиши спочатку специфікацію»
+
+## Coordination Notes
+
+- 10:38 [claude-session-9aeb611f] — upstream: 0 incoming · 0 unpushed
+
+## Blocking Issues
+
+{No blockers yet.}
+
+## Review Rounds
+
+| Round | Scope | Mode | Level | Baseline | Verdict | Carry-over |
+|-------|-------|------|-------|----------|---------|------------|
+| 1 | full (уся різниця задачі відносно `8d61ddb`) | full | standard — нові сутності, контракти й механізм; контракт context-editor | `898b05de` | FAIL — 3 `must`, 13 `should`, 15 `prefer` | B1 черга без межі (must, 1) — межа при створенні виклику й інваріант; B2 StopReason прозою, `logsDropped`, межа зрізу без місця (must, 1) — таблиця StopReason, STOPPED_BARE, поле; B3 поле `description` будь-якого інструмента (must, 1) — закритий перелік DESC_TOOLS |
+| 2 | delta ∪ carry-over (від `898b05de`) | full | standard — рівень раунду 1 | `3506bbc2` | B1–B3 закрито; 0 `must`, 7 `should`, 5 `prefer` (deferrable; застосовано) | — |
+| 3 | delta (від `3506bbc2`) | confirm | — | — | PASS | — |
+
+## Relevant Context
+
+| Type | Name / Path | Note (added by) |
+|------|-------------|-----------------|
+| Adoption | `docs/ext_adoption/harness-mm.md` | M4 — джерело механізму — `claude-session-9aeb611f` |
+| Adoption | `docs/ext_adoption/harness-mm.concept.md` | §2.3–§2.9: GDR, CCS, контракт банку, сертифікат заміни — `claude-session-9aeb611f` |
+| Spike | `docs/guarded_steps.spike.md` | Q1–Q3 факти хоста, альтернативи 1–5 — `claude-session-9aeb611f` |
+| Skill | `.dev_flow/skills/claude-code/plugin-hooks-steps.md` | пп. 191–192, 194–196 (191 перенесено з `plugin-hooks-context.md`) — `claude-session-9aeb611f` |
+| Cache | `.dev_flow/cache/live-test/guarded-steps-probe/` | зонд, прогони r1–r9 — `claude-session-9aeb611f` |
+
+## Shared Activity Log
+
+- 12:56 [claude-session-9aeb611f] — subtask "Спайк next-steps" → done
+- 12:56 [claude-session-9aeb611f] {s:pin} — фаза research: спайк `docs/next_steps.spike.md` concluded (9 прогонів, ≈ $0,96): план — `tool.check` мода за режимом зі стану рушія (auto → класифікатор на скрипт), кроки — `allow` у `tool.check`; модуль не виконує код з рядка, пауза на виклику працює → DEC_04 A1+A4, DEC_12 власний інтерпретатор (розробник); знання — `plugin-hooks-steps.md` (191, 192, 194–196), п. 193, кеш `next-steps-probe/`
+- 12:20 [claude-session-9aeb611f] — subtask "Концепт нового мода" → done
+- 12:20 [claude-session-9aeb611f] {s:pin} — фаза concept завершена: C_NEXT `active` (DEC_01–DEC_12; DEC_04 B і DEC_10 B — правки розробника, DEC_12 — скрипт, як у Code Mode); відкриті тригери DEC_04, DEC_12 → спайк `docs/next_steps.spike.md`, DEC_05 → перший зонд прототипу, DEC_06 → серія verify
+- 11:26 [claude-session-9aeb611f] {s:pin} — фаза concept: концепт C_NEXT (`docs/next_steps.concept.md`, draft) — мод `next-steps` дає інструмент плану й крок ходу без запиту до моделі там, де немає Code Mode; рішення розробника DEC_01–DEC_07; відкриті DEC_04 (зонд класифікатора перед специфікацією) і DEC_06 (серія verify); чекає слова розробника
+- 10:38 [claude-session-9aeb611f] — created task
+
+---
+
+*This is a shared file. Each contributor owns their own subtask block and their own tagged entries in shared sections (Description paragraphs, Coordination Notes, Blocking Issues, Proportionality records, Relevant Context rows, Activity Log entries). Do not refactor others' content. Coordinate via Coordination Notes. See `phases/status.md` (dev-flow skill) for the full protocol.*

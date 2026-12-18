@@ -54,12 +54,21 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-context.md
-    skill: ClaudeCodePluginHooksContext      # пункти 33, 37, 41, 53–55, 67, 69, 70, 74, 86; 152–155, 158 (спайки named_values і named_values_forms, 2026-12-12); 159–162, 164–166 (проба PL_NVAL фази 1, крок B, 2026-12-12); 174, 177 (живий прогін PL_NVAL фази 7, 2026-12-13); 170 (димовий запуск PL_NVAL фази 6, 2026-12-13); 191 (спайк guarded_steps, 2026-12-18)
+    skill: ClaudeCodePluginHooksContext      # пункти 33, 37, 41, 53–55, 67, 69, 70, 74, 86; 152–155, 158 (спайки named_values і named_values_forms, 2026-12-12); 159–162, 164–166 (проба PL_NVAL фази 1, крок B, 2026-12-12); 174, 177 (живий прогін PL_NVAL фази 7, 2026-12-13); 170 (димовий запуск PL_NVAL фази 6, 2026-12-13); 191, 192 — у plugin-hooks-steps.md (2026-12-18)
     topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, turn.step, auto-mode, tool-result-clearing, session.append, safe-point, tool.call, tool.check, input-rewrite, result-masking, permissions, agent.spawn, ask-rule, sec-default, isDeferred, tool.describe, ToolSearch, plan-mode]
     source: implementation
     updated: 2026-12-18
     written_against: Claude Code 2.1.296
     state: stale        # пункт 86 — наживо на 2.1.325 (2026-11-16, спайк context_supervisor); як у plugin-hooks.md: на 2.1.299/2.1.301 не перезвірено
+    promotion: candidate
+    applies_to: { paths: ["mods/**"] }
+  - file: plugin-hooks-steps.md
+    skill: ClaudeCodePluginHooksSteps      # пункти 191 (спайк guarded_steps), 192 (Code Mode за документацією й типами 2.1.351; мова REPL — спайк next_steps), 194–196 (спайк next_steps: режим зі стану рушія, класифікатор і tool.judge для викликів плагіна, sec-default і класичні події дозволу), 2026-12-18; 191, 192 перенесено з plugin-hooks-context.md
+    topics: [turn.step, steps, answeredWithoutRequest, auto-mode, classifier, tool.judge, tool.check, permissions, engine-state, permission-mode, agent.call, ask-rule, sec-default, code-mode, REPL]
+    source: implementation
+    updated: 2026-12-18
+    written_against: Claude Code 2.1.347
+    state: current
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-ui.md
@@ -81,12 +90,12 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-dev.md
-    skill: ClaudeCodePluginHooksDev      # пункти 31, 42, 56, 90, 96, 134 (з plugin-hooks-api.md), 132, 133, 135 (з plugin-hooks-ui.md); поділ — аудит skills 2026-12-01; 157 (спайк named_values), 173, 176, 179 (живий прогін PL_NVAL фази 7, 2026-12-13); 180 (сесія фази 8 PL_NVAL: `/reload-plugins`, 2026-12-13); 168 (проба PL_NVAL фази 1, 2026-12-12), 169 (код PL_NVAL фази 3: швидкість циклів у модулях хуків, 2026-12-12)
+    skill: ClaudeCodePluginHooksDev      # пункти 31, 42, 56, 90, 96, 134 (з plugin-hooks-api.md), 132, 133, 135 (з plugin-hooks-ui.md); поділ — аудит skills 2026-12-01; 157 (спайк named_values), 173, 176, 179 (живий прогін PL_NVAL фази 7, 2026-12-13); 180 (сесія фази 8 PL_NVAL: `/reload-plugins`, 2026-12-13); 168 (проба PL_NVAL фази 1, 2026-12-12), 169 (код PL_NVAL фази 3: швидкість циклів у модулях хуків, 2026-12-12); 193 (спайк next_steps: генерація коду з рядків заборонена, глобали модуля, 2026-12-18)
     topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide, transcripts, privacy, python-isolated, performance, regex]
     source: implementation
-    updated: 2026-12-13
-    written_against: 'Claude Code 2.1.295–2.1.346 (кожен пункт — зі своєю версією)'
-    state: stale        # пункти 168, 169 — на 2.1.346; решта — на старших хостах
+    updated: 2026-12-18
+    written_against: 'Claude Code 2.1.295–2.1.347 (кожен пункт — зі своєю версією)'
+    state: stale        # пункт 193 — на 2.1.347; 168, 169 — на 2.1.346; решта — на старших хостах
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-lists.md
