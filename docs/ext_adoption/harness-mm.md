@@ -5,7 +5,7 @@
 > **Аналіз джерела:** [harness-mm.concept.md](./harness-mm.concept.md) (§ посилаються на нього)
 > **Дата:** 2026-12-18
 > **Ціль:** [ClaudeMods](../../), найближча область — мод `context-editor` ([../../mods/context-editor/](../../mods/context-editor/)): C_CTX, C_FOLD, C_HELP; також облік сторінки «Сесія» мода `visual` (C_SESS)
-> **Цитовані документи цілі:** [C_CTX](../context_editor.concept.md), [C_CTX core](../context_editor.core.concept.md), [C_CTX methods](../context_editor.methods.concept.md), [PL_CTX backlog](../context_editor.plan.md#PL_CTX_BACKLOG), [SP_CTX constants](../context_editor.constants.sp.md#SP_CTX_01_12), [SP_CTX subagents](../context_editor.subagents.sp.md#SP_CTX_02_49), [SP_CTX hostattach](../context_editor.hostattach.sp.md#SP_CTX_02_39), [SP_FOLD](../context_folds.sp.md), [C_HELP](../context_helper.concept.md), [SP_HELP](../context_helper.sp.md#SP_HELP_02_13), спайк [context_editor_efficiency](../context_editor_efficiency.spike.md), [C_SESS](../session_view.core.concept.md#C_SESS_DEC_30), [C_ENV](../context_environment.concept.md), [C_NVAL](../named_values.concept.md#C_NVAL_DEC_02), документ запозичень [free-hand](./free-hand.md), [active_context](../../.dev_flow/active_context.md) (рядок Resume задачі stage-cleanup), задачі [stage-cleanup](../../.dev_flow/tasks/task_20261010_083402_stage-cleanup.md) (практика P13, P18–P21), [stage-ids](../../.dev_flow/tasks/task_20261211_095253_stage-ids.md) і [alt-views](../../.dev_flow/tasks/task_20261201_092633_alt-views.md), навичка [claude-code](../../.dev_flow/skills/claude-code/plugin-hooks.md) (пункти 67, 69), [CLAUDE.md](../../CLAUDE.md) («named-values», «Working as a subagent»)
+> **Цитовані документи цілі:** [C_CTX](../context_editor.concept.md), [C_CTX core](../context_editor.core.concept.md), [C_CTX methods](../context_editor.methods.concept.md), [PL_CTX backlog](../context_editor.plan.md#PL_CTX_BACKLOG), [SP_CTX constants](../context_editor.constants.sp.md#SP_CTX_01_12), [SP_CTX subagents](../context_editor.subagents.sp.md#SP_CTX_02_49), [SP_CTX hostattach](../context_editor.hostattach.sp.md#SP_CTX_02_39), [SP_FOLD](../context_folds.sp.md), [C_HELP](../context_helper.concept.md), [SP_HELP](../context_helper.sp.md#SP_HELP_02_13), спайк [context_editor_efficiency](../context_editor_efficiency.spike.md), [C_SESS](../session_view.core.concept.md#C_SESS_DEC_30), [C_ENV](../context_environment.concept.md), [C_NVAL](../named_values.concept.md#C_NVAL_DEC_02), документ запозичень [free-hand](./free-hand.md), спайк [guarded_steps](../guarded_steps.spike.md), [active_context](../../.dev_flow/active_context.md) (рядок Resume задачі stage-cleanup), задачі [stage-cleanup](../../.dev_flow/tasks/task_20261010_083402_stage-cleanup.md) (практика P13, P18–P21), [stage-ids](../../.dev_flow/tasks/task_20261211_095253_stage-ids.md) і [alt-views](../../.dev_flow/tasks/task_20261201_092633_alt-views.md), навичка [claude-code](../../.dev_flow/skills/claude-code/plugin-hooks.md) (пункти 67, 69), [CLAUDE.md](../../CLAUDE.md) («named-values», «Working as a subagent»)
 
 ## Contents
 
@@ -32,7 +32,7 @@ HarnessMM і ціль шукають ощадливості в різних мі
 
 - правила, за якими HarnessMM сам архівує великі результати інструментів (§2.10–§2.11);
 - дисципліна, за якою він міряє ефект (§2.14–§2.15);
-- точка хоста, де можна було б повторити його головний механізм. Хук `turn.step` може відповісти на крок без `next`, і тоді запит до моделі не йде (типи хоста — CLI 2.1.347, наживо не перевірено).
+- точка хоста, де можна було б повторити його головний механізм. Хук `turn.step` може відповісти на крок без `next`, і тоді запит до моделі не йде (типи хоста — CLI 2.1.347; наживо перевірено спайком [guarded_steps](../guarded_steps.spike.md)).
 
 Документ відбирає, що з цього стає дизайном наступного вимірювального прогону, а що чекає свого тригера.
 
@@ -63,7 +63,7 @@ HarnessMM і ціль шукають ощадливості в різних мі
 
 **Порожньо.** Жоден концепт джерела не розв'язує записаної проблеми цілі так, щоб його варто було брати зараз:
 
-- головний механізм (план дій без запиту до моделі, §2.3–§2.4) не має в цілі запису проблеми — запитів забагато чи хід надто довгий. Точку хоста для нього ще не перевірено наживо (M4);
+- головний механізм (план дій без запиту до моделі, §2.3–§2.4) не має в цілі запису проблеми — запитів забагато чи хід надто довгий. Точку хоста для нього спайк [guarded_steps](../guarded_steps.spike.md) перевірив наживо (M4);
 - авто-архів результатів головного агента (§2.10) суперечить [C_CTX_DEC_15](../context_editor.methods.concept.md#C_CTX_DEC_15) (M2);
 - записане тертя субагентів через обрізаний `git diff` джерело не розв'язує: це не помилки, а показ лише після оплати хост для субагента не дає (див. M2).
 
@@ -123,11 +123,18 @@ HarnessMM і ціль шукають ощадливості в різних мі
   - сертифікат заміни (§2.4);
   - повторну звірку виклику заміни з авторською дією (§2.8) і канонічну квитанцію для умов (§2.9).
 - Ризики, які треба зняти до концепту:
-  - **thinking.** Крок, якого модель не писала, не має підписаного блоку мислення. DeepSeek прийняв непідписаний блок (§2.8), а Claude підпису підробити не дасть (пункт 69, PL_CTX backlog). Чи приймає рушій хоста такий крок у режимі мислення — невідомо;
+  - **thinking.** Крок, якого модель не писала, не має підписаного блоку мислення. DeepSeek прийняв непідписаний блок (§2.8), а Claude підпису підробити не дасть (пункт 69, PL_CTX backlog). Для sonnet 5.5 ризик знято спайком (нижче);
   - **ціна з кешем.** Джерело рахує токени без ваг кешу (§2.14), а запит після результату інструмента в Claude коштує здебільшого читання кешу й вихід. Тож відсотки джерела для цілі завищені;
   - **хост уже має свої ланцюги.** Це `&&` в одному виклику Bash (джерело само зберігає `&&` в обох рукавах) і паралельні виклики в одній відповіді. Лишається прогалина лише для ланцюжків між різними інструментами (Edit → Bash).
-- Ефект і ціна: верхня межа невідома без запису. Ціна — зонд, концепт і новий мод.
+- Ефект і ціна: верхня межа невідома без запису. Ціна — концепт і новий мод (зонд зроблено).
 - Тригер: перший спостережений випадок — запис, де час чи ціну задачі визначають короткі кроки моделі між передбачуваними викликами. Перший крок — зонд-плагін: один крок `turn.step` без `next` з викликом інструмента; спостерігати рядок у розмові, виконання інструмента й наступний запит із thinking.
+- Результат зонда — спайк [guarded_steps](../guarded_steps.spike.md) (2026-12-18, CLI 2.1.347, sonnet 5.5, 9 прогонів):
+  - точка хоста працює: крок без запиту до API, виклик іде звичайними `tool.check` і `tool.call`; наступний запит з мисленням, наступний хід і `--resume` API приймає;
+  - у режимі auto такий виклик ядро відмовляє (класифікатору нема запиту), поки плагін сам не дасть `allow` — і тоді класифікатор його не судить; це питання безпеки для концепту;
+  - модель чужий виклик своїм не визнає й може повторити крок сама;
+  - прибраний крок коштує ≈ 0,012 $ з вагами кешу проти ≈ 0,118 $ без них; чистий виграш ≈ 0,008 $ і ≈ 2 с при 57 тис. контексту. Цінність M4 — затримка й кількість запитів, а не токени.
+
+  Вердикт і тригер не змінюються.
 
 ## Менш релевантне / не брати
 
@@ -153,19 +160,20 @@ HarnessMM і ціль шукають ощадливості в різних мі
 1. **M1** (з колонкою ціни **D1**) — коли розробник призначить практичний прогін stage-cleanup (п. 2 порядку [free-hand.md](./free-hand.md#рекомендований-порядок)); не раніше, бо поза прогоном правилам нема чого служити.
 2. **M3** — за першим спостереженим випадком; один предикат.
 3. **M2** — після перегляду C_CTX_DEC_15 розробником; міряти рукавом у прогоні M1.
-4. **M4** — за першим спостереженим випадком; першим кроком — зонд `turn.step`.
+4. **M4** — за першим спостереженим випадком; зонд `turn.step` уже зроблено ([guarded_steps](../guarded_steps.spike.md)), далі — серія вимірів без питання про авторство й концепт.
 
-Залежності: D1 дає M1 колонку ціни. M1 дає міру для M2. Зонд блокує M4. M3 ні від чого не залежить.
+Залежності: D1 дає M1 колонку ціни. M1 дає міру для M2. M4 чекає лише свого тригера (зонд зроблено). M3 ні від чого не залежить.
 
 ## Джерела
 
 - Аналіз джерела: [harness-mm.concept.md](./harness-mm.concept.md).
 - Клон: [../../ext_repos/harness-mm/](../../ext_repos/harness-mm/), коміт `e6d4f524c9ee7798d450cdf931c82b313cdee522`; upstream `https://github.com/YuhuaJiang2002/HarnessMM` (дзеркало `microsoft/HarnessMinusMinus`).
 - Стаття arXiv 2610.32813 — не читано; числа документа — заяви [README.md](../../ext_repos/harness-mm/README.md) і [docs/](../../ext_repos/harness-mm/docs/) джерела.
-- Типи хоста Claude Code (CLI 2.1.347) (`turn.step`: «An answer without `next` sends no request») — витяг із виконуваного файлу хоста; наживо не перевірено.
+- Типи хоста Claude Code (CLI 2.1.347) (`turn.step`: «An answer without `next` sends no request») — витяг із виконуваного файлу хоста; наживо перевірено спайком [guarded_steps](../guarded_steps.spike.md).
 
 ## Changelog
 
 | Дата | Коміт джерела | Зміна |
 |------|---------------|-------|
 | 2026-12-18 | `e6d4f52` | Перший прогін (CREATE): high — 0; medium — 4 (M1 take; M2–M4 defer); low — 10 концептів у 9 рядках; похідна D1 |
+| 2026-12-18 | `e6d4f52` | M4: результат спайку [guarded_steps](../guarded_steps.spike.md) (зонд `turn.step` без `next`); вердикт і тригер не змінено |

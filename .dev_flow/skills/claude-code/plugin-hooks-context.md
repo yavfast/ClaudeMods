@@ -1,9 +1,9 @@
 ---
 skill: ClaudeCodePluginHooksContext
 domain: claude-code
-topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, auto-mode, tool-result-clearing, session.append, safe-point, tool.call, tool.check, input-rewrite, result-masking, permissions, agent.spawn, ask-rule, sec-default, isDeferred, tool.describe, ToolSearch, plan-mode]
+topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, turn.step, auto-mode, tool-result-clearing, session.append, safe-point, tool.call, tool.check, input-rewrite, result-masking, permissions, agent.spawn, ask-rule, sec-default, isDeferred, tool.describe, ToolSearch, plan-mode]
 source: implementation
-updated: 2026-12-13
+updated: 2026-12-18
 kind: procedural
 promotion: candidate
 freshness:
@@ -103,6 +103,14 @@ freshness:
 
 <a id="p183"></a>
 183. **`context` відповіді `tool.call` — вкладення `hook_additional_context` подачі `PostToolUse`, і модель його читає; `$VAR` за правила дозволу `Bash` — `allow`** (claude CLI 2.1.346, stream-json, sonnet, спайк `docs/named_values_aliases.spike.md`, 2026-12-13). Рядок, який хук `tool.call` повертає в `context` після `next()`, транскрипт пише вкладенням `hook_additional_context` з `hookName: tool.call` і `hookEvent: PostToolUse`; ретроспективи моделі посилаються на нього як на «хук». `context` першого промпту (`prompt.submit` без `turnId`) — вкладення того самого виду; блоки кількох плагінів ідуть у порядку ланцюга (context-editor, зонд, named-values). `$.env.set('NV_…', value)` на `session.start` відповів `{}`, і змінна дійшла до Bash. З правилом дозволу `Bash` у режимі `default` вердикт ядра в `tool.check` на команду з `$NV_…` — `{"decision":"allow","rule":"Bash"}` 9 разів з 9; `ask` пункту 156 стосується виклику без такого правила.
+
+<a id="p191"></a>
+191. **Хук `turn.step`, що відповідає без `next` власним викликом інструмента, дає крок без запиту до API; інструмент іде звичайним шляхом дозволу, а наступний запит з мисленням API приймає** (CLI 2.1.347, `claude -p` stream-json, sonnet 5.5 з `alwaysThinkingEnabled` і `--effort max`; зонд рівня user `gs-probe` через `--plugin-dir`, 9 прогонів, 2026-12-18; спайк `docs/guarded_steps.spike.md`, `.dev_flow/cache/live-test/guarded-steps-probe/`). Хук-генератор віддає шматки `tool`, `input` і `stop` і повертає `TurnStepResult` з `toolUses`; журнал: «<plugin> (user) answered turn.step without next() …; nothing beneath it ran for this dispatch», «turn.step: a hook answered without the request; the loop read what it streamed»; запитів `[API REQUEST]` на один менше, крок — ≈ 11–31 мс. Хуки `turn.step` нижче в ланцюгу не виконуються, вищі отримують потік хука через свій `next`. На цьому кроці `$.session.messages({ last })` і `{ as: 'api' }` показують попередню квитанцію й текст перед нею.
+   - Виклик проходить `tool.check` з походженням `{plugin:'engine', tier:'core'}`, як виклик моделі, і весь ланцюг `tool.call`. У режимі auto виклик, що потребує класифікатора, ядро відмовляє (fail closed: «Auto mode classifier unavailable, denying with retry guidance»): вердикт класифікатора їде із запитом моделі. `allow` плагіна в `tool.check` пропускає виклик повз класифікатор.
+   - Рядок — асистента: `message.id` `msg_hook_<uuid>`, модель кроку, нульовий `usage`, без `requestId`, позначки `answeredWithoutRequest: true`, `isUnmetered: true`, `madeBy: "model"`; `session.append` — двері `response`, origin `model`; `handle` є. Шматок `thinking` хука не записується; шматок `text` — окремий рядок з тим самим `message.id` (`apiBlockIndex` 0), у формі API — одне повідомлення `[text, tool_use]`.
+   - Наступний справжній запит (підписаний thinking у кожному справжньому кроці), наступний хід і `--resume` (крок лише з `tool_use`) API приймає без помилки, хоч у підміненого кроку thinking немає. sec-default двері `turn.step` зонда не оминав (8 прогонів).
+   - Модель такий виклик своїм не визнає (чужий `description`, немає свого міркування) і може повторити крок сама; текст хука «Harness: …» перед викликом вона читає як автора.
+   - Прибраний крок при контексті ~57k коштує 0,0121 $ (без ваг кешу — 0,1184 $); запис кешу переходить на наступний запит, тож чистий виграш ≈ 0,008 $ і ≈ 2 с. Не перевірено: opus, термінал, цикли субагентів, правило `ask` людини, режим плану.
 
 ## Structural events
 

@@ -7,7 +7,7 @@ skills:
     skill: ClaudeCodePluginHooks      # вхід: межі, поняття, покажчик пунктів 1–136 → тематичні файли нижче (поділ 2026-10-17 і 2026-11-25, номери й якорі #p<N> збережено)
     topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
     source: implementation
-    updated: 2026-12-17
+    updated: 2026-12-18
     written_against: Claude Code 2.1.296
     state: stale        # пункти 93–103 — наживо на 2.1.330/2.1.331 (2026-11-24/25, спайки render_surfaces і session_view); пункти 84–90 — наживо на 2.1.325 (2026-11-16, спайки context_supervisor і context_helper); аудит 2026-10-17: встановлений хост 2.1.299, хост VS Code 2.1.301; пункти 1–70 на них не перезвірено
     promotion: established   # аудит skills 2026-12-01: застосовано в PL_CTX, PL_FOLD, PL_HELP, PL_VIS, PL_SESS
@@ -54,10 +54,10 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-context.md
-    skill: ClaudeCodePluginHooksContext      # пункти 33, 37, 41, 53–55, 67, 69, 70, 74, 86; 152–155, 158 (спайки named_values і named_values_forms, 2026-12-12); 159–162, 164–166 (проба PL_NVAL фази 1, крок B, 2026-12-12); 174, 177 (живий прогін PL_NVAL фази 7, 2026-12-13); 170 (димовий запуск PL_NVAL фази 6, 2026-12-13)
-    topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, auto-mode, tool-result-clearing, session.append, safe-point, tool.call, tool.check, input-rewrite, result-masking, permissions, agent.spawn, ask-rule, sec-default, isDeferred, tool.describe, ToolSearch, plan-mode]
+    skill: ClaudeCodePluginHooksContext      # пункти 33, 37, 41, 53–55, 67, 69, 70, 74, 86; 152–155, 158 (спайки named_values і named_values_forms, 2026-12-12); 159–162, 164–166 (проба PL_NVAL фази 1, крок B, 2026-12-12); 174, 177 (живий прогін PL_NVAL фази 7, 2026-12-13); 170 (димовий запуск PL_NVAL фази 6, 2026-12-13); 191 (спайк guarded_steps, 2026-12-18)
+    topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, turn.step, auto-mode, tool-result-clearing, session.append, safe-point, tool.call, tool.check, input-rewrite, result-masking, permissions, agent.spawn, ask-rule, sec-default, isDeferred, tool.describe, ToolSearch, plan-mode]
     source: implementation
-    updated: 2026-12-13
+    updated: 2026-12-18
     written_against: Claude Code 2.1.296
     state: stale        # пункт 86 — наживо на 2.1.325 (2026-11-16, спайк context_supervisor); як у plugin-hooks.md: на 2.1.299/2.1.301 не перезвірено
     promotion: candidate

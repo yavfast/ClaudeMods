@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-12-17
+updated: 2026-12-18
 kind: procedural
 promotion: established
 freshness:
@@ -255,6 +255,7 @@ freshness:
 | 188 | VS Code: рядок Bash з переписаним входом показує вхід моделі з позначкою «Claude's request, before it was changed» | [plugin-hooks-ui.md#p188](plugin-hooks-ui.md#p188) |
 | 189 | Термінал: Bash — «Ran 1 shell command», команда лише в ctrl+o; `ToolUse` для вбудованого Bash — лише в докладному вигляді, вхід моделі | [plugin-hooks-ui.md#p189](plugin-hooks-ui.md#p189) |
 | 190 | `$.ui.log` посеред ходу — між `tool_use` і `tool_result`; `\n` у тексті — U+FFFD | [plugin-hooks-commands.md#p190](plugin-hooks-commands.md#p190) |
+| 191 | `turn.step` без `next` власним викликом: інструмент без запиту до API через `tool.check`/`tool.call`; рядок `msg_hook_…` з нульовим `usage`; наступний запит з мисленням приймається; у режимі auto — fail closed, поки плагін не дасть `allow` | [plugin-hooks-context.md#p191](plugin-hooks-context.md#p191) |
 
 ## References
 

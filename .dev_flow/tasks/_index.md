@@ -30,6 +30,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261218_083432_guarded-steps](task_20261218_083432_guarded-steps.md) — `9aeb611f` — `done` 2026-12-18 — Спайк M4 HarnessMM (`docs/guarded_steps.spike.md`, concluded): хук `turn.step` без `next` — крок без запиту до API звичайним шляхом дозволу; наступний запит з мисленням приймається; прибраний крок ≈ $0,012 з вагами кешу; plugin-hooks 191; рецензія: раунд 1 FAIL (4 should) → раунд 2 confirm PASS
 - [task_20261218_075408_adopt-harness-mm](task_20261218_075408_adopt-harness-mm.md) — `9aeb611f` — `done` 2026-12-18 — Аналіз запозичень з YuhuaJiang2002/HarnessMM (харнес, що прибирає запити до моделі планом дій з умовами): HarnessMM @ `e6d4f52`: high 0; medium 4 — M1 дисципліна прогону A/B (take), M2–M4 defer; похідна D1; рецензія: раунд 1 FAIL (5 should) → раунд 2 confirm PASS
 - [task_20261217_162611_command-templates](task_20261217_162611_command-templates.md) — `fc63a7c2` — `done` 2026-12-17 — Шаблони команд named-values: специфікація SP_NVAL, план PL_NVAL, реалізація за C_NVAL 3.11, DEC_22, DEC_23
 - [task_20261217_131039_param-aliases](task_20261217_131039_param-aliases.md) — `fc63a7c2` — `done` 2026-12-17 — Спайк і концепт: аліаси named-values з іменованими аргументами — шаблони команд (C_NVAL 3.11, DEC_22, DEC_23); специфікація — TD_20261217_160135_command-templates-spec
