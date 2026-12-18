@@ -25,7 +25,7 @@
 | Contract | Scenario | Input | Expected outcome | Test |
 |----------|----------|-------|------------------|------|
 | RegisterPlan | будь-яка сесія | `session.start` | інструмент зареєстровано, схема з `maxLength` = MAX_SCRIPT_CHARS, без `isReadOnly` і `isConcurrencySafe` | unit |
-| PlanCall | відмови | порожній, задовгий, синтаксична помилка, `class`, другий план | PLAN_EMPTY, PLAN_TOO_LONG, PLAN_SYNTAX з рядком і стовпцем, PLAN_UNSUPPORTED, PLAN_BUSY | unit, keep |
+| PlanCall | відмови | порожній, задовгий, синтаксична помилка, `class`, другий план; `class` перед пізнішою синтаксичною помилкою; синтаксична помилка перед `class` | PLAN_EMPTY, PLAN_TOO_LONG, PLAN_SYNTAX з рядком і стовпцем, PLAN_UNSUPPORTED, PLAN_BUSY; PLAN_UNSUPPORTED; PLAN_SYNTAX | unit, keep |
 | PlanCall | скрипт без викликів | `return 1 + 1` | результат ENDED з `Returned:` і `2`, PlanRun немає | unit |
 | PlanCall | перший виклик заборонено | перевірка наперед `deny` | STOPPED `before call 1`, PlanRun немає | unit |
 | PlanCall | звичайний план | два виклики | ACCEPTED; PlanRun `waiting`, у черзі виклик 1 | unit |
@@ -45,8 +45,12 @@
 | StepReceipt | ShellOutput | ненульовий вихід; `nothrow()`; вихід 1 від `grep` | ShellError; підсумок з `exitCode`; підсумок без помилки | unit, keep |
 | StepReceipt | FileValue | вміст; помилка Read; частина файла | текст без номерів; `Error`; `RangeError` | unit |
 | Advance | черга й `Promise.all` | три виклики без `await`, потім `Promise.all` | кроки 1, 2, 3 по порядку; масив підсумків | unit, keep |
-| Advance | виклик без `await` | `tools.Write(…)` і кінець | крок іде; кінець чекає; помилка — у UNAWAITED | unit, keep |
-| Advance | межі | нескінченний цикл до першого виклику; 60 викликів без `await` у циклі; виклик `plan` | STOPPED_BARE з `limit-slice`; `limit-calls before call 51`, черга не довша за 50; `nested` | unit, keep |
+| Advance | виклик без `await` | `tools.Write(…)` і кінець | крок іде; кінець чекає його квитанції (помилка інструмента лишається в Receipt, §01_03) | unit, keep |
+| Advance | async-функції | `await Promise.all(['a', 'b'].map(async f => (await tools.Read({ file_path: f })).text.length))`; async-функція без `await`, що кидає; `await` у функції без `async` | кроки 1, 2 по порядку, масив довжин; кінець чекає задачу, рядок UNAWAITED_TASK; PLAN_SYNTAX | unit, keep |
+| Advance | повернене незавершене значення й `Promise.all` як значення | `await Promise.all(xs.map(async f => tools.Read({ file_path: f })))`; `const all = Promise.all([tools.A({}), tools.B({})])`, далі інший код і `await all`; три `$`-виклики в `Promise.all`, другий з ненульовим виходом | масив Receipt; масив підсумків; відхилення ShellError виклику 2 одразу після його квитанції | unit, keep |
+| Advance | верхній рівень переймає; неочікувані значення | `return tools.X({})`; останній вираз `tools.X({})`; `` $`false` `` без `await` не останньою інструкцією (далі `return 1`); `` Promise.all([$`false`]) `` без `await` у рядку 3, далі `return 1`; `` await Promise.all(files.map(async f => $`…`)) `` з ненульовим виходом; `` return Promise.all([$`false`, $`echo`]) ``; останній вираз `` $`false` `` | RETURNED з Receipt; RETURNED з Receipt; рядок UNAWAITED; рядок UNAWAITED_TASK з `line 3`; THREW (чи помилка в `catch`) без рядка UNAWAITED; THREW з рядком `return` і DROPPED з викликом 2; THREW з рядком цього виразу | unit, keep |
+| Advance | порядок задач і взаємне очікування | `const p = (async () => { await 0; tools.Bash({ command: 'echo A' }) })(); tools.Bash({ command: 'echo B' }); await p`; дві задачі, що чекають одна одну, з `try` навколо `await` верхнього рівня | кроки B, потім A; `catch` отримав `Error: the plan's functions wait on each other` | unit, keep |
+| Advance | межі | нескінченний цикл до першого виклику, зокрема в `try { … } finally { … }`; 60 викликів без `await` у циклі; виклик `plan` | STOPPED_BARE з `limit-slice`, `finally` не виконано; `limit-calls before call 51`, черга не довша за 50; `nested` | unit, keep |
 | Advance | помилка при непорожній черзі | `tools.A({}); tools.B({}); throw new Error('x')` | THREW і DROPPED з викликами 1 і 2; кроків немає | unit, keep |
 | Advance | інструмента немає | `await tools.Nope({})` | STOPPED `before call 1` з NO_TOOL | unit |
 | Advance | зупинка повз `catch` | `try { await tools.X() } catch {}` з відмовою | `catch` і `finally` не виконано | unit, keep |
@@ -127,3 +131,7 @@
 |------|--------|
 | 2026-12-18 | Поділ набору SP_NEXT за `soft_split` (рецензія, раунд 1: парасолька виросла до 9 462 слів): §05_01–05_05 перенесено з [парасольки](./next_steps.sp.md) дослівно, якорі без змін |
 | 2026-12-18 | Рецензія, раунд 2: інваріанти черги й `judged` (§05_02); дозвіл правилом у режимі auto й позначка Code Mode агента (§05_01); P3 — відкладений інструмент; P11 — у ході субагента |
+| 2026-12-18 | Async-функції ([DEC_17](./next_steps.sp.md#SP_NEXT_DEC_17)): рядок тесту Advance (§05_01) |
+| 2026-12-18 | Рецензія плану PL_NEXT, раунд 1: рядки Advance — повернене незавершене значення й `Promise.all` як значення, порядок задач і взаємне очікування (§05_01) |
+| 2026-12-18 | Рецензія плану PL_NEXT, раунд 2: порядок правил 3 і 4 у відмовах; межа зрізу в `try`/`finally`; переймання верхнім рівнем і неочікувані значення (§05_01) |
+| 2026-12-18 | Рецензія плану PL_NEXT, раунд 3: неочікувані значення не останньою інструкцією; помилка перейнятого верхнім рівнем значення — THREW (§05_01) |

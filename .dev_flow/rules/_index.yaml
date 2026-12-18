@@ -98,3 +98,12 @@ categories:
       - name: DOC-02
         severity: should
         summary: Before a live-check phase is DONE, compare its Verify with the protocol per host; the Result states verdicts per host and series
+  - category: spec-sweep
+    file: spec-sweep.md
+    summary: Questions the negative sweep of a specification asks in this project beyond the shipped six, grown from gaps that reached a spec through an escalation.
+    applies_to:
+      phases: [spec]
+    rules:
+      - name: SPEC-01
+        severity: should
+        summary: Say what each construct of an input's language evaluates to, values of unfinished work included, and in what order they settle

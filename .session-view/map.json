@@ -415,7 +415,7 @@
    "id": "docs.next",
    "name": "Документи кроків плану",
    "kind": "document",
-   "about": "C_NEXT, SP_NEXT і спайки guarded_steps, next_steps: мод next-steps виконує скрипт плану агента (підмножина мови Code Mode); кожен виклик — крок ходу без запиту до моделі",
+   "about": "C_NEXT, SP_NEXT, PL_NEXT і спайки guarded_steps, next_steps: мод next-steps виконує скрипт плану агента (підмножина мови Code Mode); кожен виклик — крок ходу без запиту до моделі",
    "bind": [
     "docs/next_steps*",
     "docs/guarded_steps*"

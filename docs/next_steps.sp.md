@@ -8,7 +8,7 @@
 > **Concept:** [C_NEXT](./next_steps.concept.md)
 > **Depends on:** [SP_HELP](./context_helper.sp.md) — годинник кешу context-editor ([SP_HELP_02_09](./context_helper.batches.sp.md#SP_HELP_02_09)), правило оновлення якого змінює §02_10; [SP_NVAL](./named_values.sp.md) — розгортання посилань у виклику кроку й власний вердикт хоста над дозволом плагіна ([SP_NVAL_02_06](./named_values.hooks.sp.md#SP_NVAL_02_06)), на які спираються §02_03 і DEC_09; [SP_CTX](./context_editor.sp.md) — рамки доставок посеред ходу ([SP_CTX_01_12](./context_editor.constants.sp.md#SP_CTX_01_12), `DELIVERY_FRAMES`), тексти яких повторює §01_07, бо модуль плагіна не імпортує модуля іншого плагіна
 > **Used by:** —
-> **Plan:** —
+> **Plan:** [PL_NEXT](./next_steps.plan.md) (draft)
 > **Spike:** [guarded_steps.spike.md](./guarded_steps.spike.md), [next_steps.spike.md](./next_steps.spike.md)
 > **Children:** [lang](./next_steps.lang.sp.md) — мова плану, інтерпретатор і навичка; [verify](./next_steps.verify.sp.md) — критерії перевірки й зонди; таблиця «Дочірні файли набору» в [§02](#SP_NEXT_02)
 >
@@ -22,7 +22,7 @@
 - [04. State Transitions](#SP_NEXT_04) — життя виконання плану від прийняття до кінця
 - [05. Verification](#SP_NEXT_05) — покажчик: критерії перевірки й зонди першої фази плану — у [verify](./next_steps.verify.sp.md)
 - [06. Reversibility](#SP_NEXT_06) — вимкнення мода, план, перерваний посередині, і відкат зміни context-editor
-- [07. Design Decisions](#SP_NEXT_DEC) — DEC_01–DEC_16: мова, повернене, зупинки, один виклик на крок, виклики без `await`, дозвіл за режимом, перевірка наперед, Code Mode, приховані значення, повідомлення людини, межі, годинник, сторінка «Сесія», підсумок виклику, стан у пам'яті, поле опису
+- [07. Design Decisions](#SP_NEXT_DEC) — DEC_01–DEC_17: мова, повернене, зупинки, один виклик на крок, виклики без `await`, дозвіл за режимом, перевірка наперед, Code Mode, приховані значення, повідомлення людини, межі, годинник, сторінка «Сесія», підсумок виклику, стан у пам'яті, поле опису, async-функції
 
 ## 01. Data Structures  {#SP_NEXT_01}
 
@@ -56,7 +56,7 @@
 | `stop` | StopReason \| null | yes | null | лише `kind` = `person` з `place` = null | Причина зупинки, помічена між точками (повідомлення людини, §02_08); квитанція прив'язує її до виклику (`after`, §02_05), крок ходу — ні |
 | `logs` | list<string> | yes | [] | не більше MAX_LOG_LINES | Перші рядки `log` |
 | `logsDropped` | int | yes | 0 | — | Скільки рядків `log` понад MAX_LOG_LINES не збережено |
-| `unawaited` | list<string> | yes | [] | — | Тексти UNAWAITED для помилок викликів, яких скрипт не чекав |
+| `unawaited` | list<string> | yes | [] | — | Тексти UNAWAITED і UNAWAITED_TASK, які Finish складає для помилок значень, яких скрипт не чекав ([§02_06](./next_steps.lang.sp.md#SP_NEXT_02_06)) |
 | `interp` | InterpreterState ([§02_06](./next_steps.lang.sp.md#SP_NEXT_02_06)) | yes | — | лише пам'ять модуля | Призупинене виконання скрипта |
 
 **StopReason** — причина зупинки плану:
@@ -82,7 +82,7 @@
 | `shell` | {`nothrow`: bool, `as`: enum(`output`, `text`, `lines`, `json`)} \| null | yes | null | не null лише для `kind = shell` | Вибори `$`-обіцянки |
 | `file` | enum(`text`, `lines`, `json`) \| null | yes | null | не null лише для `kind = file` | Метод FileValue |
 | `id` | string \| null | yes | null | `toolu_01` і 22 символи `[A-Za-z0-9]` з криптографічного джерела | Ідентифікатор `tool_use`, коли виклик віддано кроком |
-| `awaited` | bool | yes | false | — | Скрипт чекав цей виклик (`await` чи `Promise.all`) |
+| `awaited` | bool | yes | false | — | Скрипт чекав цей виклик: `await`, список `Promise.all` чи повернене функцією значення ([§02_06](./next_steps.lang.sp.md#SP_NEXT_02_06)) |
 
 ### 01_06. Тексти мода  {#SP_NEXT_01_06}
 
@@ -103,6 +103,8 @@
 | LOGGED | `Logged:`, далі рядки журналу; понад MAX_LOG_LINES — рядок `({m} more lines not shown)` |
 | RETURNED | `Returned:`, далі подання значення; для `undefined` — `Returned nothing.` |
 | UNAWAITED | `Call {n} ({tool}), which the plan did not await, failed: {text}` — `text` обрізано до PREVIEW_CHARS символів |
+| UNAWAITED_TASK | `An async call or Promise.all on line {line}, which the plan did not await, failed: {text}` — `line` — рядок виразу, що створив TaskValue (для функції, яку викликав вбудований метод, — рядок виклику методу); `text` = `{name}: {message}` для помилки, інакше `preview(value)`, обрізано до PREVIEW_CHARS символів |
+| WAIT_CYCLE | `the plan's functions wait on each other` — текст `Error`, яке кидає `await` задачі верхнього рівня, коли задачі чекають одна одну ([§02_06](./next_steps.lang.sp.md#SP_NEXT_02_06)) |
 | CUT | `[… {m} more characters cut]` |
 | NO_TOOL | `no tool named {tool} in this session` |
 | REFUSED_CHECK | `the permission check refuses it: {reason}` — `reason` перевірки, а без нього — `no reason given` |
@@ -298,7 +300,7 @@ ExitStatus — рядок, яким хост позначає ненульови
 
 Purpose: дати моделі те, що вона читає про кінець плану.
 
-Текст складається з рядків через `\n`: заголовок (ENDED, THREW, THREW_VALUE, STOPPED або STOPPED_BARE), рядок DROPPED, коли помилка скрипта лишила невіддані виклики, рядки UNAWAITED, блок LOGGED, коли журнал не порожній (з рядком про `logsDropped`, коли він більший за 0), і блок RETURNED, лише для ENDED. Подання значення: рядок — як є; `undefined` — `Returned nothing.`; інші значення — JSON з відступом 2, де функція — `[function]`, `Map` — масив пар, `Set` — масив елементів, помилка — `name: message`, а CallValue — `[call N]`. Текст, довший за MAX_RETURN_CHARS, обрізається з кінця значення, а потім журналу, з рядком CUT; заголовок і рядки DROPPED та UNAWAITED лишаються.
+Текст складається з рядків через `\n`: заголовок (ENDED, THREW, THREW_VALUE, STOPPED або STOPPED_BARE), рядок DROPPED, коли помилка скрипта лишила невіддані виклики, рядки UNAWAITED і UNAWAITED_TASK, блок LOGGED, коли журнал не порожній (з рядком про `logsDropped`, коли він більший за 0), і блок RETURNED, лише для ENDED. Подання значення: рядок — як є; `undefined` — `Returned nothing.`; інші значення — JSON з відступом 2, де функція — `[function]`, `Map` — масив пар, `Set` — масив елементів, помилка — `name: message`, CallValue — `[call N]`, а TaskValue — `[async value]`. Рядок журналу — аргументи `log` чи `console.log` через пробіл: рядок — як є, `undefined` — `undefined`, інше значення — те саме подання в один рядок (JSON без відступу). Текст, довший за MAX_RETURN_CHARS, обрізається з кінця значення, а потім журналу, з рядком CUT; заголовок і рядки DROPPED, UNAWAITED та UNAWAITED_TASK лишаються.
 
 Куди текст іде ([DEC_02](#SP_NEXT_DEC_02)):
 
@@ -717,6 +719,24 @@ Purpose: щоб крок без запиту не позначав кеш сві
 **Rejected because:** B — псує дані; C — забирає автора в людини.
 **Resolution trigger:** зонд P9 покаже інші імена чи поля інструментів DESC_TOOLS — перелік змінюється в плані.
 
+### DEC_17 — Значення виклику async-функції  {#SP_NEXT_DEC_17}
+
+> **Status:** resolved
+> **Date:** 2026-12-18
+
+**Question:** Що дає виклик `async function` чи async-стрілки мови плану? Мова їх має (§01_02), а §01_03 визначала лише значення викликів інструментів, тож `Promise.all(files.map(async f => …))` клав би результати функцій у масив «як є» (прогалину знайшла фаза плану PL_NEXT).
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — Семантика JavaScript: виклик виконує функцію до першого очікування й дає TaskValue; повернене незавершене значення переймається; `await` і `Promise.all` (теж TaskValue) її приймають; кінець скрипта чекає початі функції; помилка функції, якої скрипт не чекав, — рядок UNAWAITED_TASK | Скрипти `REPL` з async-стрілками переносяться без змін (одна мова, C_NEXT_DEC_12); інтерпретатору потрібні задачі й черга готових задач (§02_06) |
+| B — `async` поза мовою, `await` лише на верхньому рівні | Простіший інтерпретатор з одною задачею; скрипти `REPL` з async-стрілками дають PLAN_UNSUPPORTED, ланцюжок на кожен файл пишеться циклом |
+| C — Виклик async-функції чекає її кінця й дає повернене | Простіше за A, але `Promise.all(xs.map(async …))` іде послідовно й мовчки відрізняється від `REPL` порядком кроків |
+
+**Decision:** A. Розробник обрав «Семантика JS (Recommended)» (AskUserQuestion «async», 2026-12-18).
+**Rationale:** Мова плану — підмножина мови Code Mode (C_NEXT_DEC_12, DEC_01): той самий скрипт має однаково працювати в `plan` і в `REPL`. Черга кроків не змінюється: виклики віддаються по одному в порядку створення (DEC_04), задачі лише визначають, коли скрипт їх створює. Порядок задач — власне детерміноване правило мода ([lang §02_06](./next_steps.lang.sp.md#SP_NEXT_02_06)): мод не витрачає додаткових кроків задач на `Promise.all` і переймання, тож порядок викликів різних задач між двома квитанціями може відрізнятися від JavaScript, а потрібний порядок скрипт задає через `await`; точне відтворення кроків задач JavaScript коштувало б інтерпретатору більше, ніж дає (рецензія плану PL_NEXT, раунди 2–3).
+**Rejected because:** B — ламає перенесення скриптів між `plan` і `REPL`; C — тиха розбіжність з `REPL`.
+
 ## Changelog
 
 | Date | Change |
@@ -727,3 +747,7 @@ Purpose: щоб крок без запиту не позначав кеш сві
 | 2026-12-18 | Рецензія, раунд 1 (FAIL: 3 `must`, 13 `should`, 15 `prefer`): межа черги (§01_04, §02_06); StopReason — структура з місцем, STOPPED_BARE, `logsDropped`; поле опису — лише DESC_TOOLS (DEC_16); квитанція з рядків розмови (§02_04); `judged` і режим субагента (§02_03, DEC_06); Code Mode — `plan` у кожній сесії, хук `REPL` з матчером (DEC_08 — розробник); NO_TOOL, DROPPED, THREW_VALUE; заборона плану класифікатором; Depends on SP_NVAL і SP_CTX, STOP_FRAMES; зонди P3, P6, P9 змінено, P10–P11 нові; розробник лишив критичність peripheral |
 | 2026-12-18 | Поділ за `soft_split` (рецензія, раунд 1: 9 462 слова): §05_01–05_05 — у [verify](./next_steps.verify.sp.md), якорі без змін |
 | 2026-12-18 | Рецензія, раунд 2 (0 `must`, 7 `should`, 5 `prefer`; застосовано): рядки розмови субагента з `agentId` (§02_04); `place` null для зупинки на кроці ходу; `judged` лише за вердиктом `ask` у режимі auto (дозвіл правилом — без класифікатора); позначка Code Mode — для агента, що кликав `REPL` (`codeModeAgents`); REFUSED_CHECK окремо від NO_TOOL; поле опису в StepCall — для DESC_TOOLS |
+| 2026-12-18 | Прогалина, знайдена фазою плану PL_NEXT: значення виклику async-функції — TaskValue, задачі інтерпретатора, UNAWAITED_TASK (§01_04, §01_06, §02_07; [lang](./next_steps.lang.sp.md) §01_03, §02_06, §03_01), рядок журналу (§02_07); DEC_17 — розробник |
+| 2026-12-18 | Рецензія плану PL_NEXT, раунд 1: DEC_17 — повернене незавершене значення й `Promise.all` як TaskValue (деталі — у [lang](./next_steps.lang.sp.md)); `undefined` у рядку журналу (§02_07) |
+| 2026-12-18 | Рецензія плану PL_NEXT, раунд 2: `awaited` і `unawaited` за очікуваним значенням (§01_04, §01_05); UNAWAITED_TASK з рядком виразу, WAIT_CYCLE (§01_06); `[async value]` (§02_07); правило порядку задач у DEC_17 |
+| 2026-12-18 | Рецензія плану PL_NEXT, раунд 3: рядок UNAWAITED_TASK для функції, яку викликав вбудований метод (§01_06); правило порядку в DEC_17 без твердження про збіг з JavaScript |

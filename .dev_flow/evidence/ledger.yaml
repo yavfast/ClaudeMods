@@ -20,3 +20,13 @@ outcomes:
     trigger: 2026-12-18
     state: open
     verdicts: []
+entries:
+  - id: LED_20261218_01
+    lesson: "специфікація, що допускає мову як вхід, визначає значення кожної конструкції, зокрема незавершеної роботи, і порядок її завершення (SP_NEXT DEC_17: async-функції без значення виклику)"
+    artifact: .dev_flow/rules/spec-sweep.md#SPEC-01
+    owner_kind: rule
+    problem_class: "spec-sweep:language input"
+    trigger: "наступна задача, що виконує фазу specification"
+    state: open
+    verdicts: []
+    observations: []

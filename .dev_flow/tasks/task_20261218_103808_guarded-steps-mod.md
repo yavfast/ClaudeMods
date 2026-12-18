@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261218_103808_guarded-steps-mod`
 > **Created:** 2026-12-18 10:38
-> **Last updated:** 2026-12-18 14:54
+> **Last updated:** 2026-12-18 16:07
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-9aeb611f`
 > **Autonomy:** `checkpoints`
@@ -11,9 +11,9 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `spec` — `docs/next_steps.sp.md` (SP_NEXT, active): структури, контракти, перевірка мода `next-steps` за концептом C_NEXT (active) і спайками guarded_steps, next_steps |
-| **Pipeline phase** | `spec` |
-| **Role style** | `deliberate` — default for `spec` — see `references/role-styles.md` (dev-flow skill) |
+| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT): фази реалізації мода `next-steps` за SP_NEXT (active) |
+| **Pipeline phase** | `plan` |
+| **Role style** | `deliberate` — default for `plan` — see `references/role-styles.md` (dev-flow skill) |
 | **Stage** | `working` — моди встановлені й працюють у кожній сесії цієї машини (CLAUDE.md, «Live testing») |
 | **Traceable ID** | `C_NEXT` — мод `next-steps` (розробник, інтерв'ю раунд 2) |
 
@@ -90,7 +90,7 @@
 - 12:20 — фаза research розпочата: спайк next_steps для тригерів DEC_04 і DEC_12
 
 ### Subtask: Специфікація SP_NEXT
-> Author: `claude-session-9aeb611f` — Created: 13:02 — Last updated: 14:54 — Status: `in-progress`
+> Author: `claude-session-9aeb611f` — Created: 13:02 — Last updated: 15:02 — Status: `done`
 
 **Goal:** специфікація мода `next-steps` (`docs/next_steps.sp.md`): інструмент плану, мова плану, крок ходу без запиту, квитанція й повернене, дозвіл за режимом, зупинки, співіснування з Code Mode, навичка, зміна годинника кешу context-editor; перевірка й рішення агента з тригерами.
 
@@ -113,7 +113,8 @@
 - [x] Раунд 2: знімок — дерево `3506bbc2`; обсяг — дельта від `898b05de` і перенесені B1–B3; режим `full`; рівень `standard` (рівень раунду 1; дельта знову змінює контракти й механізм)
 - [x] Раунд 2 — 0 `must`: B1–B3 закрито; 7 `should` і 5 `prefer` — нові ідентичності від виправлень раунду 1 (S1, S2, S5) і неповне вирівнювання (DOC-01, docs in sync); за критичності peripheral — deferrable, але застосовано всі 12: рядки розмови субагента з `agentId`; `place` null для зупинки на кроці ходу; `judged` лише за вердиктом `ask`; позначка Code Mode — агентові (`codeModeAgents`); концепт §2.2, §3.4, §3.8; рядок C_NEXT у `docs/_index.md`; REFUSED_CHECK; інваріанти §05_02; поле опису DESC_TOOLS у черзі й StepCall; Used by у SP_NVAL і SP_CTX; `active_context.md`; дати Updated SP_NVAL, SP_CTX, SP_HELP
 - [x] Раунд 3 — `confirm`, PASS: дельта від `3506bbc2` містить усі 12 приписаних виправлень (перевірено пошуком); «мовчить» без уточнення не лишилося; посилання цілі (одне бите `#changelog` у `named_values.sp.md` — з HEAD); найбільший файл набору — 7 837 слів; тест-набору немає (лише документи)
-- [ ] **Next:** коміт за явним «так» розробника, потім план PL_NEXT (перша фаза — зонди P1–P11 і крок субагента)
+- [x] Коміт `c60335c` за словом розробника «Ок» (2026-12-18 15:02); не запушено — розробник про push не казав
+- [x] Далі — план PL_NEXT: перенесено в блок «План PL_NEXT»
 
 **Activity:**
 - 14:54 — friction рецензента раунду 2: типи 2.1.347 не кажуть, чи `$.tool.list()` містить відкладені інструменти (виведено з `hooks/envcollect.ts`; питання — у зонді P3); різниця `next_steps.sp.md` 79 КБ — читав файли цілком
@@ -123,6 +124,40 @@
 - 14:35 — поділ: головний файл SP_NEXT після виправлень раунду 1 — 9 462 слова > `soft_split` → §05 у `next_steps.verify.sp.md`
 - 13:35 — розвилка (агент): дозвіл мода на кроки лише в режимі auto — спайк казав «кроки — allow у tool.check», принцип 5 концепту вимагає діалогу людини в інших режимах → SP_NEXT_DEC_06
 - 13:20 — фаза spec розпочата за словом розробника «Напиши спочатку специфікацію»
+
+### Subtask: План PL_NEXT
+> Author: `claude-session-9aeb611f` — Created: 15:07 — Last updated: 16:07 — Status: `done`
+
+**Goal:** план реалізації мода `next-steps` (`docs/next_steps.plan.md`, PL_NEXT) за SP_NEXT: фази з технологічними рішеннями й файлами; перша фаза — зонди P1–P11 (SP_NEXT_05_05) і крок субагента (C_NEXT_DEC_05); design sign-off — після плану, до коду.
+
+**Phase start:** `▶ plan · chat українська / docs українська · style deliberate · rules DOC-01, DOC-02 (docs/**), PROC-01 (.dev_flow/tasks/**) · skills claude-code/plugin-hooks-steps (191–196, current), build/run-map (stale) · tools — · stage working`
+
+**Progress:**
+- [x] Старт: чеклист `plan` перегенеровано (новіші `phase-start.md`, `SKILL.md`, індекси навичок `build`, `claude-code`); ворота Spec → Plan — passed (SP_NEXT без змін від `c60335c`: самоперевірка фази spec і рецензія r3 PASS); upstream: 0 incoming · 1 unpushed (`c60335c`); profile — environment.md (git-ignored); docs — _index, _glossary, _framework є
+- [x] Прогалина SP_NEXT (escalation, gap): мова має `async function`, а значення її виклику не визначено (`Promise.all(files.map(async …))` клав би результати «як є») → розробник (AskUserQuestion «async», 2026-12-18): «Семантика JS (Recommended)» → SP_NEXT_DEC_17: TaskValue (lang §01_03), задачі інтерпретатора (§02_06), `await` поза async — PLAN_SYNTAX (§03_01), UNAWAITED_TASK (§01_06), рядок журналу (§02_07), рядок тесту §05_01; парасолька — 8 170 слів, поділ заплановано першим кроком фази 1 (PL_NEXT_DEC_05)
+- [x] Розвилка (AskUserQuestion «Розбір», 2026-12-18): «Власний розбір (Recommended)» → PL_NEXT_DEC_02; відкинуто копію acorn
+- [x] Чернетка `docs/next_steps.plan.md` (PL_NEXT, draft, 4 800 слів): 9 фаз — зонди P1–P11 з поділом парасольки, розбір, інтерпретатор, виклики й повернене, хуки, годинник context-editor, навичка й пакування, живі S1–S7, серія S8 з установленням; DEC_01–05; зв'язки — рядки `docs/_index.md`, поле Plan у C_NEXT і SP_NEXT, `map.json` docs.next (op map: 43 ok)
+- [x] Ворота Plan → Code (самоперевірка): план покриває всі розділи SP_NEXT (§06_01 — фаза 9); технологічні рішення з обґрунтуванням; розвилки — DEC_02 розробник, DEC_01, 03–05 агент; залежності фаз названо; кожна фаза має `Verify:` з SP_NEXT_05_* і власними перевірками
+- [x] Рецензія плану, раунд 1: знімок — дерево `90becd02`; обсяг — уся різниця відносно HEAD (`c60335c`), новий файл плану включно; режим `full`; рівень `standard` — коду немає, але новий план і зміна контрактів активної SP_NEXT (TaskValue, задачі); Stage `working`; критичність peripheral (C_NEXT)
+- [x] Раунд 1 — FAIL: 1 `must` (повернене незавершене значення async-функції й `Promise.all` як значення не визначено — `files.map(async f => tools.Read(…))` давав би `[call N]`), 9 `should` (взаємне очікування задач; порядок кроків між задачами й відхилення `Promise.all` не як у JS; рядок UNAWAITED_TASK; порядок PLAN_SYNTAX і PLAN_UNSUPPORTED; MAX_DEPTH ловиться; Verify фаз 3 і 5; залежність фази 6; посилання при поділі; рядок індексу DEC_16), 5 `prefer` (`undefined` у журналі; `agentId` з `next(e)` `agent.spawn`; тест `idle.test.ts`; два ідентифікатори `msg_hook_`; варіант D у DEC_03). Перевірено за джерелами: `AgentSpawnResult.agentId` і `permissionMode` — типи 2.1.347; `idle.test.ts` імпортує годинник
+- [x] Виправлення раунду 1: усі 15 — SP_NEXT lang §01_03 (переймання, `Promise.all` — TaskValue, перша за часом помилка), §02_06 (`await` — крок черги готових задач, порядок задач, взаємне очікування WAIT_CYCLE, рядок UNAWAITED_TASK), §03_01 (правила 3 і 4 одним проходом), §03_02 (WAIT_CYCLE), §02_11 (відмінності від `REPL`); парасолька §02_07 (`undefined`), DEC_17 A; verify §05_01 (два рядки Advance); `docs/_index.md` DEC_17; план — фази 1, 2, 3, 5, 6, DEC_03 (варіант D), DEC_05
+- [x] Рецензія плану, раунд 2: знімок `8105c3aa`; обсяг — дельта від `90becd02` і M1; режим `full` (раунд 1 мав `must`); рівень `standard` (рівень раунду 1)
+- [x] Раунд 2 — FAIL: M1 закрито; 1 новий `must` (§01_03 виконував async-виклик «до першого `await` незавершеного значення», а §02_06 і рядок тесту — кожен `await` віддає керування), 4 `should` (керування Advance після WAIT_CYCLE і порядок перевірок; очікування для переймання й `Promise.all` як значення; твердження «порядок як у JS» хибне; ескіз фази 3 без залежних), 7 `prefer` (WAIT_CYCLE у §01_06; подання TaskValue; `Promise.all([])`; переймання верхнім рівнем; межа зрізу й `finally`; тести порядку правил 3 і 4; `agentId` необов'язковий)
+- [x] Виправлення раунду 2: усі 12 одним узгодженим правилом — lang §01_03 (CallValue, TaskValue з `Promise.all` і перейманням верхнім рівнем, `await` завжди віддає керування), §02_06 (Advance — цикл, залежні незавершених значень, власне детерміноване правило порядку, очікуване значення, рядок UNAWAITED_TASK — рядок виразу), §02_11, §03_02; парасолька §01_04–01_06 (WAIT_CYCLE, UNAWAITED_TASK), §02_07, DEC_17; verify §05_01 (відмови, межі, переймання й неочікувані значення; рядок «виклик без `await`» з помилкою, що суперечила Receipt); план — ескіз і інтерфейс фази 3, `agent.spawn`, DEC_05
+- [x] Рецензія плану, раунд 3: знімок `99318747`; обсяг — дельта від `8105c3aa` і M2, S2–S5; режим `full` (раунд 2 мав `must`); рівень `standard`
+- [x] Раунд 3 — без `must`: M2, S2, S3, S5 закрито; S4 відкрита (`should`, повтор 2: звужене твердження «порядок як у JavaScript, поки…» хибне — прогін Node 26 рецензента) — за критичності peripheral deferrable, тож блокувальних немає; нові N1–N5 — попередження за обмеженням раунду 3 (N1 помилка значення, яке переймає верхній рівень; N2 входи рядка §05_01; N3 повторний підсумок `Promise.all`; N4 рядок UNAWAITED_TASK для функції з вбудованого методу; N5 порядок обходу залежних)
+- [x] Застосовано S4 за приписом і N1–N5: lang §01_03, §02_06 (без твердження про збіг з JavaScript; помилка перейнятого значення — помилка скрипта; `undefined` для незавершеного перейнятого; обхід углиб без повторного підсумку; рядки THREW і UNAWAITED_TASK), §02_11; парасолька §01_06, DEC_17; verify §05_01; план — ескіз фази 3, примітка фази 2; абзац «Задачі й залежні» поділено (1 557 → 1 312 символів)
+- [x] Раунд 4 — `confirm` у головному контексті, PASS: дельта містить приписані правки S4 і N1–N5; пошук не знаходить «збігається з JavaScript», «поки задачі/функції не чекають»; посилання цілі; найдовший абзац набору — 1 312 символів; тестів документів немає
+- [x] Кінцевий обхід фази (E1–E4): рядок плану в `docs/_index.md`; робочий список — check 0 · report 5 · open 0; Transition Checkpoint — урок прогалини (escalation, `no sweep question`) → нове правило SPEC-01 (категорія `spec-sweep`, `.dev_flow/rules/spec-sweep.md`, запис `LED_20261218_01` у `ledger.yaml`); PROC-01 covered (двічі час оцінкою — виправлено з годинника й транскрипту); тертя рецензентів covered (бриф раунду 3 вже радив писати великі різниці в scratchpad); journal-scan не засіяно (питання 2026-12-14 без відповіді) — пропущено; ворота Plan → Code — самоперевірка вище
+- [x] Design sign-off — async-функції SP_NEXT DEC_17: «Семантика JS (Recommended)»; розбір скрипта PL_NEXT_DEC_02: «Власний розбір (Recommended)»; затверджено план PL_NEXT (9 фаз, DEC_01–05) і правку SP_NEXT DEC_17 з виправленнями рецензії — розробник «Ок, продовжуй» (2026-12-18 16:07), разом зі словом на коміт
+- [x] Work list `plan` walked — end items 12 (— 0) · check 0 · report 5 · open 0
+- [ ] **Next:** коміт фази plan; далі фаза 1 PL_NEXT (`phases/implement.md`, чекліст `implement`): крок A — поділ парасольки SP_NEXT, крок B — зонди P1–P11 (`docs/next_steps.plan.md` § Phase 1)
+
+**Activity:**
+- 16:07 — фаза plan завершена: design sign-off і слово на коміт — «Ок, продовжуй»
+- 15:35 — friction рецензента раунду 1: власний `ls A B | head` обрізав перелік, і тека зонда здалася порожньою (перевірено `find`); дефекту інструментів немає
+- 15:13 — escalation (gap) → SP_NEXT: значення виклику async-функції не визначено; рішення розробника «Семантика JS» → DEC_17 (TaskValue, задачі, UNAWAITED_TASK); питання негативного огляду — no sweep question (семантика мови, не вхід з-поза мода)
+- 15:07 — фаза plan розпочата за словом розробника «Так, продовжуй»
 
 ## Coordination Notes
 
@@ -139,6 +174,10 @@
 | 1 | full (уся різниця задачі відносно `8d61ddb`) | full | standard — нові сутності, контракти й механізм; контракт context-editor | `898b05de` | FAIL — 3 `must`, 13 `should`, 15 `prefer` | B1 черга без межі (must, 1) — межа при створенні виклику й інваріант; B2 StopReason прозою, `logsDropped`, межа зрізу без місця (must, 1) — таблиця StopReason, STOPPED_BARE, поле; B3 поле `description` будь-якого інструмента (must, 1) — закритий перелік DESC_TOOLS |
 | 2 | delta ∪ carry-over (від `898b05de`) | full | standard — рівень раунду 1 | `3506bbc2` | B1–B3 закрито; 0 `must`, 7 `should`, 5 `prefer` (deferrable; застосовано) | — |
 | 3 | delta (від `3506bbc2`) | confirm | — | — | PASS | — |
+| 1 (план) | full (уся різниця відносно `c60335c`) | full | standard — новий план і зміна контрактів SP_NEXT | `90becd02` | FAIL — 1 `must`, 9 `should`, 5 `prefer` | M1 повернене незавершене значення й `Promise.all` як значення (must, 1) — переймання й `Promise.all` як TaskValue у lang §01_03, рядок тесту §05_01 |
+| 2 (план) | delta ∪ carry-over (від `90becd02`) | full | standard — рівень раунду 1 | `8105c3aa` | FAIL — M1 закрито; 1 `must`, 4 `should`, 7 `prefer` | M2 `await` у §01_03 проти §02_06 (must, 1) — §01_03: «до першого `await` чи до кінця (будь-який `await` віддає керування, §02_06)»; S2 Advance — цикл, помилка перед взаємним очікуванням (should, 1); S3 очікування для переймання й `Promise.all`, рядок UNAWAITED_TASK (should, 1); S4 правило порядку мода замість «як у JS» (should, 1); S5 ескіз фази 3 із залежними (should, 1) |
+| 3 (план) | delta ∪ carry-over (від `8105c3aa`) | full | standard — рівень раундів 1–2 | `99318747` | WARNINGS — M2, S2, S3, S5 закрито; S4 (should, повтор 2) deferrable за peripheral; N1–N5 — попередження (обмеження раунду 3); усе застосовано | — |
+| 4 (план) | delta (від `99318747`) | confirm | — | — | PASS | — |
 
 ## Relevant Context
 
@@ -152,6 +191,10 @@
 
 ## Shared Activity Log
 
+- 16:07 [claude-session-9aeb611f] — subtask "План PL_NEXT" → done
+- 16:04 [claude-session-9aeb611f] {s:pin} — фаза plan: план `docs/next_steps.plan.md` (PL_NEXT, draft, 9 фаз, DEC_01–05; DEC_02 власний розбір — розробник); escalation до SP_NEXT — DEC_17 async-функції (TaskValue, залежні, власне правило порядку), рецензія плану 3 раунди + confirm; урок → правило SPEC-01; чекає design sign-off
+- 15:02 [claude-session-9aeb611f] — subtask "Специфікація SP_NEXT" → done
+- 15:02 [claude-session-9aeb611f] {s:pin} — фаза spec завершена: SP_NEXT active (парасолька + `lang` + `verify`, DEC_01–16, зонди P1–P11), рецензія 3 раунди; коміт `c60335c` (концепт, спайк, специфікація); далі — план PL_NEXT
 - 12:56 [claude-session-9aeb611f] — subtask "Спайк next-steps" → done
 - 12:56 [claude-session-9aeb611f] {s:pin} — фаза research: спайк `docs/next_steps.spike.md` concluded (9 прогонів, ≈ $0,96): план — `tool.check` мода за режимом зі стану рушія (auto → класифікатор на скрипт), кроки — `allow` у `tool.check`; модуль не виконує код з рядка, пауза на виклику працює → DEC_04 A1+A4, DEC_12 власний інтерпретатор (розробник); знання — `plugin-hooks-steps.md` (191, 192, 194–196), п. 193, кеш `next-steps-probe/`
 - 12:20 [claude-session-9aeb611f] — subtask "Концепт нового мода" → done
