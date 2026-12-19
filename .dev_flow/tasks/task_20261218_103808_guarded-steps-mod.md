@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261218_103808_guarded-steps-mod`
 > **Created:** 2026-12-18 10:38
-> **Last updated:** 2026-12-19 07:49
+> **Last updated:** 2026-12-19 08:40
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-9aeb611f`, `claude-session-79f7c881`
 > **Autonomy:** `checkpoints`
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT), фаза 1 — done (коміт); далі фаза 2: скелет, тексти, лексер і розбір |
+| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT), фаза 2 — скелет мода, тексти, лексер і розбір (in progress) |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` — default for `implement` — see `references/role-styles.md` (dev-flow skill) |
 | **Stage** | `working` — моди встановлені й працюють у кожній сесії цієї машини (CLAUDE.md, «Live testing») |
@@ -180,7 +180,7 @@
 - [x] Рецензія, раунд 3 (confirm, головний контекст): PASS
 - [x] Commit sign-off: «Так, комітити (Recommended)» (AskUserQuestion «Коміт фази 1», 2026-12-19 07:49); Phase 1 PL_NEXT → [DONE]
 - [x] Work list `implement` walked — end items 10 (— 5) · check 0 · report 7 · open 0
-- [ ] **Next:** фаза 2 PL_NEXT (`phases/implement.md`, новий блок Subtask): скелет мода `mods/next-steps`, тексти, лексер і розбір — [PL_NEXT_P2](../../docs/next_steps.plan.md#PL_NEXT_P2)
+- [x] Далі — фаза 2 PL_NEXT: блок «Фаза 2 PL_NEXT» нижче
 
 **Activity:**
 - 07:49 (2026-12-19) — subtask Фаза 1 PL_NEXT → done; commit sign-off «так»
@@ -189,6 +189,37 @@
 - 16:38 — escalation (wrong value) → SP_NEXT за зондом P7: відмова приходить у `tool.call` як результат з помилкою; деталь контракту, виправлено у фазі (Receipt за вердиктом Check); питання негативного огляду — no sweep question (поведінка хоста, яку встановлює зонд)
 - 16:38 — P10 unobserved за рішенням розробника (Code Mode вимкнено в налаштуваннях людини)
 - 16:10 — фаза 1 PL_NEXT розпочата (implement, крок A)
+
+### Subtask: Фаза 2 PL_NEXT — скелет мода, тексти, лексер і розбір
+> Author: `claude-session-79f7c881` — Created: 07:52 — Last updated: 09:04 — Status: `done`
+
+**Goal:** [PL_NEXT_P2](../../docs/next_steps.plan.md#PL_NEXT_P2): мод `mods/next-steps` — маніфест, `hooks.json`, заготовка `register.ts`, тексти й константи (`texts.ts`, SP_NEXT §01_01, §01_06, §01_07), лексер і розбір підмножини (`lexer.ts`, `parser.ts`, lang §01_02, §03_01) з тестами `keep`; `tsconfig.json`; об'єкт мапи `next`.
+
+**Phase start:** `▶ implement · chat українська / docs українська · style formal · rules STRUCT-01, STRUCT-02, STRUCT-06, STRUCT-08, STRUCT-09, PERF-01, PERF-03, ERR-01 (mods/*/hooks/**), DOC-01, DOC-02 (docs/**), PROC-01 (.dev_flow/tasks/**) · skills claude-code/plugin-hooks-dev (193, current), plugin-hooks-api (tool.register; 2.1.296, re-ground на 2.1.347 за типами), build/run-map (stale) · tools — · stage working`
+
+**Progress:**
+- [x] Старт: чеклист `implement` перегенеровано (новіші індекси правил і навичок `claude-code`; змінилися лише теми `plugin-hooks-steps`, SPEC-01/02 — фаза spec); ворота Plan → Code — passed (design sign-off у блоці «План PL_NEXT», 16:07; фаза 1 — DONE); upstream: 0 incoming · 3 unpushed (`c60335c`, `365467f`, `581a0d5`); profile — environment.md (git-ignored); docs — _index, _glossary, _framework є; Reach — новий мод, наявних викликачів немає (зачіпаються лише `.session-view/map.json` і документи набору); Recovery — нові файли задачі, `map.json` і документи — у git
+- [x] Скелет `mods/next-steps`: `.claude-plugin/plugin.json` (0.1.0), `hooks/hooks.json`, заготовка `register.ts` (порожній `session.start`), `tsconfig.json`; `hooks/texts.ts` — константи §01_07, тексти §01_06 (функції з підстановкою меж), коди відмов, повідомлення PLAN_SYNTAX і назви конструкцій PLAN_UNSUPPORTED, `PLAN_SCHEMA` з `maxLength` і описом поля (STRUCT-06), чернетка TOOL_DESCRIPTION з навичкою (STRUCT-08)
+- [x] `hooks/lexer.ts` — скан за індексом (PERF-01), позиції в кодових точках, шаблони через стек дужок, `/` за попереднім токеном, токен помилки замість винятку (перша невдача за текстом); `tests/lexer.test.ts` — 12 тестів keep
+- [x] `hooks/parser.ts` — рекурсивний спуск із піднесенням пріоритетів, дерево з рядком, стовпцем і `awaits`, CheckScript (правила 1–2, далі 3–4 одним проходом), ASI, межа MAX_NESTING; `tests/parser.test.ts` — 11 тестів keep; 23/23 зелені (`claude plugin test mods/next-steps`, 0,5 с)
+- [x] Escalation (gap) → SP_NEXT: межі вкладеності розбору не було → MAX_NESTING 200 (§01_07, DEC_11; рішення агента, як інші числа DEC_11), правило 3 lang §03_01 — ранні помилки JavaScript і MAX_NESTING, правило 4 і §01_02 — повний перелік конструкцій поза таблицею; verify §05_01 — рядок «вкладеність»; Changelog трьох файлів і плану
+- [x] Перевірки: `tsc` (тимчасовий tsconfig над типами хоста 2.1.347) — 0 помилок; `claude plugin validate mods/next-steps` — passed (ICON_MISSING, як в інших модів); мапа — об'єкти `next`, `next.tests`, зв'язки до `host` і `docs.next` (op `map`: 45 об'єктів, ok)
+- [x] Рецензія, раунд 1: знімок — дерево `57e44510`; обсяг — уся різниця фази відносно HEAD (`581a0d5`), невідстежені файли включно; режим `full`; рівень `standard` — перший код нового мода (нові модулі за контрактами активної SP_NEXT) і зміна SP_NEXT (MAX_NESTING); Stage `working`; критичність peripheral (C_NEXT)
+- [x] Раунд 1 — FAIL: 2 `must` — B1 Declarator з `await` у цілі деструктурування має `awaits: false` (`before` після розбору цілі); B2 лексер відкидає екранування, які JavaScript дозволяє в тегованому шаблоні (`` $`sed 's/(a)/\1/'` ``); W1–W7 (`should`, `prefer`; deferrable за peripheral): порядок перевірки `??`, `/` після `)` голови `if` і після імені властивості, `}` літерала об'єкта, `\u{…}` з нулями; MAX_NESTING не тримав ланцюжків зліва (обхід інтерпретатора); повторні оголошення без правила; `async *` у літералі, `break` + зарезервоване слово, `import.meta`; подвійна крапка в повідомленні; рядок MAX_NESTING, підказка PLAN_SYNTAX, тести `/a/v`, `&=`, `^=`, `>>=`, `>>>=`, тексти поза `texts.ts`; питання Q1 (сирий чи оброблений текст `$` — фаза 4), Q2 (деструктурування в присвоєнні), Q3 (закритість переліку ранніх помилок)
+- [x] Виправлення раунду 1 (усі, deferrable теж): B1 — `before` декларатора до цілі (`varDecl`, `declaratorsFrom`, голова `for`); B2 — неправильне екранування шаблону стає позначкою `bad` токена (cooked `undefined`, raw лишається), розбір відмовляє лише шаблону без тегу, у `` $`…` `` шматок `quasis` — null; W1 — суміш `??` перевіряється до правого операнда (`afterNullish`); W2 — `/` після `)` голови `if`/`while`/`for`, після імені властивості, після `}` блоку чи літерала, `\u{…}` за значенням; W3 — висота вузла в `mk` (глибина дерева ≤ MAX_NESTING, ланки ланцюжків теж); W4 — області видимості в розборі, повторне оголошення — PLAN_SYNTAX; W5 — `async *`, `break else`, `import.meta`; W6 — крапка повідомлення регулярного виразу; W7 — тести `/a/v`, `&=`, `^=`, `>>=`, `>>>=`, слова токенів у `texts.ts`; документи — SP_NEXT §01_07, §02_02, DEC_11, lang §01_02, §03_01 (перелік ранніх помилок закрито), verify «вкладеність», «області й теговані шаблони», план (Notes фаз 2–4, Q1 — фаза 4); 25/25 тестів, `tsc` 0
+- [x] Рецензія, раунд 2: знімок `027b4e3b`; обсяг — delta ∪ carry-over (B1, B2) від `57e44510`; режим `full` (carry-over `must`); рівень `standard` (рівень раунду 1; дельта знову змінює контракти)
+- [x] Вердикт раунду 2: WARNINGS — B1, B2 закрито; F1 (should, регрес лексера: `o.if(a) / 2`, блок після ASI перед `/`) — `propertyName`, `endsExpression`, `{` з розривом рядка після значення чи `return` — блок, тести `keep`; F2 (should, місце відмови за глибиною на межі) — deferrable за peripheral → Backlog PL_NEXT, Q4 — правило 3 lang §03_01 описує поточну поведінку й виняток; F3 (should) — перелік правила 3 доповнено (вісімкові екранування й числа, `await` у параметрах async-функції, `?.` перед шаблоном; перевірено зондом), рядок Changelog; F4 — Verify фази 2; P1–P3 — коментар MAX_NESTING, рядок §01_07, заголовок тесту
+- [x] Рецензія, раунд 3 (`confirm`, головний контекст): різниця відповідає приписаним виправленням F1, F3, F4, P1–P3; F2 — у Backlog; тести 25/25, `tsc` 0, `validate` ✔ — PASS
+- [x] Phase 2 → [DONE] у плані (Progress, Result); кінцевий обхід: E1 — швидкого варіанта не було (`tsc` і `validate` — повні), Docs sync: SP_NEXT (парасолька §01_07, lang §03_01, verify §05_01), PL_NEXT, мапа, run-map; CLAUDE.md і `docs/_framework.md` — фаза 7 за планом; E3 — пін 09:03, уроків — —; E4 — критерії Verify перевірено тестами `keep` (25, причина `spec`), запущено лише тести мода; слово розробника на коміт — «Так, комітити» (09:04)
+- [x] Work list `implement` absent — end items 7 (— 1) · check 0 · report 0 · open 0: секції фаза не відкривала; F2 → Backlog PL_NEXT
+- [ ] **Next:** фаза 3 PL_NEXT (`phases/implement.md`, новий блок Subtask): інтерпретатор — `values.ts`, `builtins.ts`, `interp.ts` (PL_NEXT_P3)
+
+**Activity:**
+- 09:04 — фаза 2 PL_NEXT завершена: рецензія PASS (раунд 3, confirm), коміт за словом розробника
+- 09:03 — friction рецензента раунду 2: бриф казав «робоче дерево = знімок», а `git write-tree` хешує індекс (різниця — лише записи раунду 2 у файлі задачі); `tsc | tail` показав код виходу `tail` — перезапуск з виводом у файл; урок для брифу: знімок брати після останнього запису файла задачі або назвати його винятком, команду перевірки давати з виводом у файл
+- 08:34 — friction рецензента раунду 1: ugrep відкинув обмежений повтор (`.\{0,120\}`, попереджений брифом; обійдено `python3 -I`); зонд розбору — через тимчасову теку з копією `hooks/` (runner бере лише теку); дефекту інструментів немає
+- 08:14 — escalation (gap) → SP_NEXT: межа вкладеності розбору — MAX_NESTING (рішення агента за DEC_11); питання негативного огляду — no sweep question (межа ресурсу реалізації, не вхід з-поза мода)
+- 07:52 — фаза 2 PL_NEXT розпочата (implement) за словом розробника «Продовжуй наступні фази згідно плану»
 
 ## Coordination Notes
 
@@ -213,6 +244,9 @@
 | 1 (фаза 1) | full (уся різниця фази 1 відносно `365467f`) | full | standard — зміна контракту активної SP_NEXT (відмова в квитанції, поле `verdict`) | `65b9d33a` | FAIL — 2 `must`, 7 `should`, 2 `prefer` | A відмова після власного `allow` мода (must, 1) — prescribed fix: ескалувати як зміну форми контракту (PL_NEXT_P1 Notes); розробник вирішує в DEC SP_NEXT, як Receipt впізнає відмову кроку, чий вердикт мод підняв до `allow`, коли власний вердикт хоста стоїть вище; записати рішення в §01_05, §02_03, §02_05 і §04 та додати рядок §05_01 «auto, план з `judged`, правило `ask` людини → відмова → зупинка»; B правило «помилка під не-`allow` — зупинка» не узгоджено (must, 1) — prescribed fix: тією самою правкою, що закриває A, узгодити lang `nothrow()`, ShellError, FileValue, §02_11 (відмінність від `REPL`, пункт про зупинку), DEC_14 варіант A, концепт §3.3 і текст причини `denied` (`the call was denied`), а зупинці після схваленого провалу дати власний текст причини |
 | 2 (фаза 1) | delta ∪ carry-over (від `65b9d33a`) | full | standard — рівень раунду 1 | `90a04f24` | WARNINGS — A і B закрито; 0 `must`, 7 `should`, 3 `prefer` (deferrable за peripheral; застосовано в тій самій правці) | — |
 | 3 (фаза 1) | delta (від `90a04f24`) | confirm | — | — | PASS — правки W1–W7, P1–P3 на місці (перевірка за шаблонами), битих посилань у наборі next-steps 0, ще два зведення звужено до голого `ask` | — |
+| 1 (фаза 2) | full (уся різниця фази 2 відносно `581a0d5`) | full | standard — перший код нового мода й зміна SP_NEXT (MAX_NESTING) | `57e44510` | FAIL — 2 `must`, 6 `should`, кілька `prefer` | B1 `awaits` Declarator з `await` у цілі деструктурування (must, 1) — prescribed fix: брати `before` до цілі (передати з `varDecl`, `declaratorsFrom` і `dBefore` голови `for` у `declarator`), тест `keep` `const { a = await f() } = o` → `decls[0].awaits` true; B2 екранування тегованого шаблону (must, 1) — prescribed fix: у `template()` лексера не ставити токен помилки за неправильне екранування, а записати його на токен шаблону (cooked `undefined`, рядок і стовпець, raw лишається); розбір відмовляє PLAN_SYNTAX на тому місці лише для шаблону без тегу, TaggedTemplate приймає (cooked шматка null); випадок у тестах `keep` |
+| 2 (фаза 2) | delta ∪ carry-over (B1, B2) від `57e44510` | full | standard — дельта знову змінює контракти (`awaits`, шматки шаблонів, області, глибина) | `027b4e3b` | WARNINGS — 0 `must`, 4 `should`, 3 `prefer` | F1 регрес вибору regex/ділення (should, 1) — prescribed fix: `closesHead` false після `.`/`?.` (спільний помічник), `closesBlock` true для `{` з розривом рядка після токена, що завершує вираз, тести `keep`; F2 місце відмови за глибиною на контейнері (should, 1) — deferrable → Backlog PL_NEXT; F3 речення «інших ранніх помилок не перевіряє» (should, 1) — доповнити перелік правила 3; F4 Verify фази 2 (should, 1); P1–P3 (prefer) |
+| 3 (фаза 2) | confirm F1, F3, F4, P1–P3 | confirm | — | `027b4e3b` + виправлення | PASS | — |
 
 ## Relevant Context
 
@@ -226,6 +260,8 @@
 
 ## Shared Activity Log
 
+- 09:04 [claude-session-79f7c881] — subtask "Фаза 2 PL_NEXT — скелет мода, тексти, лексер і розбір" → done
+- 09:03 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 2 PL_NEXT: мод `mods/next-steps` — маніфест, `hooks.json`, заготовка `register.ts`, `texts.ts`, лексер і розбір підмножини з 25 тестами `keep`; escalation (gap) до SP_NEXT — MAX_NESTING (§01_07, DEC_11), правило 3 lang §03_01 (ранні помилки, області, екранування тегованого шаблону, місце відмови за глибиною); рецензія 3 раунди (FAIL → WARNINGS → confirm PASS), F2 — Backlog PL_NEXT; уроки — —: F1 упіймала перевірка no_regressions рецензента, прогалини правил немає
 - 16:07 [claude-session-9aeb611f] — subtask "План PL_NEXT" → done
 - 17:53 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 1 PL_NEXT: поділ парасольки SP_NEXT (`next_steps.hooks.sp.md`), зонди P1–P12 на sonnet (P10 unobserved), факти в SP_NEXT, навичку й Result плану; рецензія 3 раунди: A (відмова після власного `allow` мода) → SP_NEXT DEC_18 розробника, B і W1–W7 узгоджено в усіх твердженнях; правило SPEC-02; далі — коміт за словом розробника, потім фаза 2 PL_NEXT (скелет, тексти, лексер, розбір)
 - 16:04 [claude-session-9aeb611f] {s:pin} — фаза plan: план `docs/next_steps.plan.md` (PL_NEXT, draft, 9 фаз, DEC_01–05; DEC_02 власний розбір — розробник); escalation до SP_NEXT — DEC_17 async-функції (TaskValue, залежні, власне правило порядку), рецензія плану 3 раунди + confirm; урок → правило SPEC-01; чекає design sign-off

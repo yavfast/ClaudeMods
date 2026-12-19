@@ -1,0 +1,8 @@
+{
+  "name": "next-steps",
+  "version": "0.1.0",
+  "description": "Gives the agent and its subagents the tool plan: a short script of tool calls that the mod runs itself, each call a step of the turn marked with the mod's name, with no model request between them.",
+  "author": {
+    "name": "Alexandr Yavorsky"
+  }
+}

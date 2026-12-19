@@ -422,6 +422,26 @@
    ]
   },
   {
+   "id": "next",
+   "name": "Мод next-steps",
+   "kind": "component",
+   "about": "Кроки плану агента без запиту до моделі: інструмент plan, скрипт підмножини мови Code Mode; тексти, лексер і розбір (фаза 2 PL_NEXT), далі інтерпретатор і хуки",
+   "bind": [
+    "mods/next-steps/hooks/**",
+    "mods/next-steps/tsconfig.json",
+    "mods/next-steps/.claude-plugin/**"
+   ]
+  },
+  {
+   "id": "next.tests",
+   "name": "Тести next-steps",
+   "kind": "module",
+   "about": "Тести чистих модулів мода next-steps: лексер, розбір і CheckScript (keep)",
+   "bind": [
+    "mods/next-steps/tests/**"
+   ]
+  },
+  {
    "id": "devflow",
    "name": "Стан dev-flow",
    "kind": "other",
@@ -798,6 +818,21 @@
    "from": "nval.hooks",
    "to": "nval.tool",
    "kind": "uses"
+  },
+  {
+   "from": "next",
+   "to": "host",
+   "kind": "uses"
+  },
+  {
+   "from": "next",
+   "to": "docs.next",
+   "kind": "refines"
+  },
+  {
+   "from": "next.tests",
+   "to": "next",
+   "kind": "partOf"
   }
  ]
 }

@@ -3,7 +3,7 @@
 > **Code:** SP_NEXT (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-18
-> **Updated:** 2026-12-18
+> **Updated:** 2026-12-19
 > **Umbrella:** [SP_NEXT](./next_steps.sp.md)
 >
 > §05_01–05_05 специфікації [SP_NEXT](./next_steps.sp.md): модульні тести контрактів, перевірка інваріантів, живі сценарії на sonnet, крайні випадки й зонди хоста P1–P12, якими починається план. Читати тому, хто пише план PL_NEXT, тести мода `next-steps` чи веде живі прогони.
@@ -26,6 +26,8 @@
 |----------|----------|-------|------------------|------|
 | RegisterPlan | будь-яка сесія | `session.start` | інструмент зареєстровано, схема з `maxLength` = MAX_SCRIPT_CHARS, без `isReadOnly` і `isConcurrencySafe` | unit |
 | PlanCall | відмови | порожній, задовгий, синтаксична помилка, `class`, другий план; `class` перед пізнішою синтаксичною помилкою; синтаксична помилка перед `class` | PLAN_EMPTY, PLAN_TOO_LONG, PLAN_SYNTAX з рядком і стовпцем, PLAN_UNSUPPORTED, PLAN_BUSY; PLAN_UNSUPPORTED; PLAN_SYNTAX | unit, keep |
+| PlanCall | вкладеність | 250 вкладених дужок; 19 000 `!` перед іменем; 3 000 `2 **`; ланцюжок `1 + 1 + …` на 5 000 доданків, `x.y.y…` на 5 000 ланок; ланцюжок на 150 ланок | PLAN_SYNTAX `the script nests deeper than 200 levels` без переповнення стека; ланцюжок на 150 ланок розбирається | unit, keep |
+| PlanCall | області й теговані шаблони | `let a; let a`; `(a, a) => a`; `function f(a) { let a }`; `{ let a } let a`; `function g() {} function g() {}`; `` $`sed 's/(a)/\1/'` ``; `` `\1` `` | PLAN_SYNTAX `a is already declared in this scope` (тричі); розбирається (двічі); розбирається, cooked шматка null, raw — текст; PLAN_SYNTAX `invalid escape sequence` | unit, keep |
 | PlanCall | скрипт без викликів | `return 1 + 1` | результат ENDED з `Returned:` і `2`, PlanRun немає | unit |
 | PlanCall | перший виклик заборонено | перевірка наперед `deny` | STOPPED `before call 1`, PlanRun немає | unit |
 | PlanCall | звичайний план | два виклики | ACCEPTED; PlanRun `waiting`, у черзі виклик 1 | unit |
@@ -147,3 +149,5 @@
 | 2026-12-18 | Фаза 1 PL_NEXT: рядки StepReceipt — відмова як результат з помилкою при вердикті не `allow`, помилка інструмента при `allow` (§05_01); відповіді зондів — покажчик на Result фази 1 (§05_05) |
 | 2026-12-18 | Рецензія фази 1 PL_NEXT, раунд 1 ([DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18)): рядки PermissionCheck (голий `ask`, `ask` з `rule`/`setting`/`hook`/`plugin`/`ceiling`, PERSON_TOOLS, `.catch`, вердикт кроку), StepReceipt (`denied`, `asked`, `unjudged`; правило `ask` людини в режимі auto; `exitCode` з `returnCodeInterpretation`; FileValue при `ask`) і інваріанти (§05_01–05_02); S2, S3 (§05_03); `AskUserQuestion` (§05_04); зонд P12 і застереження P11 та режимів (§05_05) |
 | 2026-12-18 | Рецензія фази 1 PL_NEXT, раунд 2: ShellOutput — ключ `returnCodeInterpretation` без значення, результат без помилки поза винятком (§05_01); крок з розгорнутим `named-values` входом і порядок хуків (§05_04); P1–P12 у вступі |
+| 2026-12-19 | Фаза 2 PL_NEXT: рядок PlanCall «вкладеність» (MAX_NESTING) |
+| 2026-12-19 | Рецензія фази 2 PL_NEXT, раунд 1: рядок «вкладеність» — ланцюжки зліва відмовляють; рядок «області й теговані шаблони» |

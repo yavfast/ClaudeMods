@@ -3,7 +3,7 @@
 > **Code:** PL_NEXT
 > **Status:** in-progress
 > **Created:** 2026-12-18
-> **Updated:** 2026-12-18
+> **Updated:** 2026-12-19
 >
 > **Concept:** [C_NEXT](./next_steps.concept.md)
 > **Specification:** [SP_NEXT](./next_steps.sp.md)
@@ -77,7 +77,7 @@
 ## Progress
 
 - [x] [Phase 1 — Поділ парасольки SP_NEXT і зонди хоста](#PL_NEXT_P1)
-- [ ] [Phase 2 — Скелет мода, тексти, лексер і розбір](#PL_NEXT_P2)
+- [x] [Phase 2 — Скелет мода, тексти, лексер і розбір](#PL_NEXT_P2)
 - [ ] [Phase 3 — Інтерпретатор](#PL_NEXT_P3)
 - [ ] [Phase 4 — Виклики, підсумки й повернений текст](#PL_NEXT_P4)
 - [ ] [Phase 5 — Хуки мода й зв'язування](#PL_NEXT_P5)
@@ -146,11 +146,11 @@ Notes:
 
 Verify проти протоколу (DOC-02): кожен зонд має стан доказу за хостом і прогоном; факти лягли в SP_NEXT разом з усіма твердженнями (концепт §3.5 і DEC_05, парасолька §01_05, §04, DEC_07, DEC_08, DEC_10, DEC_16, hooks, lang, verify); тригери DEC_07, DEC_10, DEC_16 і C_NEXT_DEC_05 не спрацювали; парасолька — 6 869 слів (нижче `soft_split`), якорі ті самі, пошук `next_steps.sp.md#` перенесених якорів — 0. Розходження з контрактом: зонди дали деталь (відмову хоста квитанція впізнає за вердиктом Check, а не за `deny`), а рецензія фази 1, раунд 1, знайшла в ній зміну форми — відмову після власного `allow` мода; її вирішив розробник ([DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18), зонд P12), і рішення лягло в усі твердження (парасолька §01_04–01_07, §03_03, §04, DEC_03, DEC_06, DEC_07, DEC_14; hooks; lang; verify; концепт §3.3–3.4; глосарій).
 
-### Phase 2 — Скелет мода, тексти, лексер і розбір (`mods/next-steps/hooks/parser.ts`) [TODO]  {#PL_NEXT_P2}
+### Phase 2 — Скелет мода, тексти, лексер і розбір (`mods/next-steps/hooks/parser.ts`) [DONE]  {#PL_NEXT_P2}
 
 **Depends on:** Phase 1 (DESC_TOOLS і тексти, які зонди можуть змінити)
 **Implements:** [SP_NEXT_01_01](./next_steps.sp.md#SP_NEXT_01_01), [SP_NEXT_01_06](./next_steps.sp.md#SP_NEXT_01_06), [SP_NEXT_01_07](./next_steps.sp.md#SP_NEXT_01_07), [SP_NEXT_03_01](./next_steps.lang.sp.md#SP_NEXT_03_01), синтаксис [SP_NEXT_01_02](./next_steps.lang.sp.md#SP_NEXT_01_02)
-**Verify:** [SP_NEXT_05_01](./next_steps.verify.sp.md#SP_NEXT_05_01) PlanCall «відмови» (PLAN_EMPTY, PLAN_TOO_LONG, PLAN_SYNTAX з рядком і стовпцем, PLAN_UNSUPPORTED) і рядок «async-функції» (`await` у функції без `async` — PLAN_SYNTAX), тести `keep`; плюс: кожна конструкція таблиці §01_02 розбирається, кожна заборонена з §03_01 дає PLAN_UNSUPPORTED на своєму рядку й стовпці; `claude plugin validate mods/next-steps`; `tsc`
+**Verify:** [SP_NEXT_05_01](./next_steps.verify.sp.md#SP_NEXT_05_01) PlanCall «відмови» (PLAN_EMPTY, PLAN_TOO_LONG, PLAN_SYNTAX з рядком і стовпцем, PLAN_UNSUPPORTED), «вкладеність» (MAX_NESTING), «області й теговані шаблони» (повторне оголошення — PLAN_SYNTAX; екранування, яке JavaScript дозволяє лише в тегованому шаблоні, у `` $`…` `` — null в обробленому шматку) і рядок «async-функції» (`await` у функції без `async` — PLAN_SYNTAX), тести `keep`; плюс: кожна конструкція таблиці §01_02 розбирається, кожна заборонена з §03_01 дає PLAN_UNSUPPORTED на своєму рядку й стовпці; `claude plugin validate mods/next-steps`; `tsc`
 
 What to create:
 
@@ -171,6 +171,10 @@ Notes:
 - Правила 3 і 4 §03_01 — один прохід розбору: відмову дає перша за текстом невдача, синтаксична помилка (PLAN_SYNTAX) чи конструкція поза мовою (PLAN_UNSUPPORTED); розбір читає граматику JavaScript настільки, щоб назвати конструкцію (`class`, `function*`, `var`, мітка, бітовий оператор…).
 - Розбір позначає піддерева без `await`: їх обчислює синхронний обхід ([DEC_03](#PL_NEXT_DEC_03)).
 - Вузол дерева несе рядок свого початку: THREW і THREW_VALUE називають рядок інструкції, UNAWAITED_TASK — рядок виразу, що створив TaskValue (lang §02_06).
+- Знахідка фази (2026-12-19): рекурсивний розбір скрипта до MAX_SCRIPT_CHARS символів з глибокою вкладеністю (`((…))`, `!!…x`, `a = b = …`) вичерпав би стек хоста, а SP_NEXT межі не мав → MAX_NESTING (SP_NEXT §01_07, DEC_11) і відмова PLAN_SYNTAX за нею (lang §03_01, правило 3). Рецензія, раунд 1: межа тримає й глибину дерева (висота вузла в `mk`, ланки ланцюжків зліва теж), тож обхід дерева інтерпретатором фази 3 рекурсивний не глибше за MAX_NESTING рівнів. Явний перелік конструкцій поза мовою доповнено тим, чого немає в таблиці §01_02 (`switch`, метод у літералі об'єкта, `for await` та інше; lang §01_02, правило 4); правило 3 — повторні оголошення в області (розбір веде області) й екранування тегованого шаблону.
+- Дерево для фази 3: шматок `quasis` шаблону `` $`…` `` може бути null (екранування, яке JavaScript дозволяє лише в тегованому шаблоні); `raws` — завжди текст.
+
+Result (2026-12-19): Verify виконано — 25 тестів `keep` (`tests/lexer.test.ts` 12, `tests/parser.test.ts` 13) зелені, `tsc` над типами хоста 2.1.347 — 0 помилок, `claude plugin validate mods/next-steps` — passed. Розходження з контрактом: межі вкладеності SP_NEXT не мав → MAX_NESTING (§01_07, DEC_11), правило 3 lang §03_01 доповнено ранніми помилками JavaScript, які перевіряє розбір, і місцем відмови за глибиною; точне місце на межі — Backlog. Рецензія — три раунди (FAIL → WARNINGS → `confirm` PASS).
 
 ### Phase 3 — Інтерпретатор (`mods/next-steps/hooks/interp.ts`) [TODO]  {#PL_NEXT_P3}
 
@@ -222,6 +226,7 @@ Notes:
 
 - Зупинка (відмова кроку, межа, людина) — рішення фази 5: PlanRun відкидає InterpreterState, тож `catch` і `finally` скрипта не виконуються ([SP_NEXT_DEC_03](./next_steps.sp.md#SP_NEXT_DEC_03)). Межа зрізу — виняток хоста власного класу, якого `catch` скрипта не бачить і за якого `finally` скрипта не виконується; MAX_DEPTH, MAX_STRING_CHARS і MAX_ITEMS — `RangeError`, який скрипт ловить ([lang §02_06](./next_steps.lang.sp.md#SP_NEXT_02_06)).
 - Помилка значення, якого скрипт не чекав, — рядок UNAWAITED (виклик) чи UNAWAITED_TASK (TaskValue), складений при Finish; помилка верхньої задачі — THREW чи THREW_VALUE.
+- Глибина дерева не більша за MAX_NESTING (розбір фази 2), тож рекурсивний обхід дерева не переповнює стек хоста.
 
 ### Phase 4 — Виклики, підсумки й повернений текст (`mods/next-steps/hooks/settle.ts`) [TODO]  {#PL_NEXT_P4}
 
@@ -237,6 +242,10 @@ What to create:
 | підсумки | `hooks/settle.ts` | SettledValue за `kind`: Receipt, ShellOutput і ShellError (ExitStatus, виняток виходу 1, `nothrow`, `as`), вміст Read і ознака неповного файла |
 | повернений текст | `hooks/returntext.ts` | заголовок, DROPPED, UNAWAITED, UNAWAITED_TASK, LOGGED з рядком про `logsDropped`, RETURNED; рядок журналу; обрізання до MAX_RETURN_CHARS з рядком CUT |
 | тести | `tests/calls.test.ts`, `tests/settle.test.ts`, `tests/returntext.test.ts` | ShellOutput — `keep` |
+
+Notes:
+
+- Відкрите питання рецензії фази 2 (Q1): з якого тексту шматків `` $`…` `` складається команда — сирого (`raws`: `\d` лишається `\d`, як очікує `grep -E`) чи обробленого (`quasis`: `\d` → `d`, шматок з екрануванням лише тегованого шаблону — null). Відповідь — з документації Code Mode чи зонда `REPL` до коду `calls.ts`; рішення — у lang §01_03 тією самою правкою.
 
 ### Phase 5 — Хуки мода й зв'язування (`mods/next-steps/hooks/register.ts`) [TODO]  {#PL_NEXT_P5}
 
@@ -342,6 +351,7 @@ Items deferred from the current implementation cycle (each names the trigger tha
 - Receipt за формою підсумку Code Mode ([SP_NEXT_DEC_14](./next_steps.sp.md#SP_NEXT_DEC_14)) — return when: форма підсумку `REPL` стане відомою з документації чи зонда.
 - Живі прогони на opus — return when: розробник попросить (пам'ять проєкту: живі прогони на sonnet).
 - Робота на Windows (`PowerShell` як `$`) — return when: мод запускають на Windows.
+- Точне місце відмови за глибиною на межі MAX_NESTING (рецензія фази 2, раунд 2, F2): розбір бачить висоту вузла-контейнера (скрипт, блок, масив, виклик) лише після його останньої частини, тож за глибини рівно на межі відмова називає початок контейнера, а помилка правила 3 чи 4 в його пізнішій частині йде першою (виняток записано в lang [§03_01](./next_steps.lang.sp.md#SP_NEXT_03_01) правило 3); шляхи — у `mk` порівнювати висоту з кількістю відкритих вузлів, які напевно стануть предками, або перевіряти глибину останньою, після розбору, і називати перший за текстом надто глибокий вузол; тим самим кроком — точніший текст для `await` у параметрах async-функції — return when: відмову за глибиною зустріне живий прогін чи серія S8, або розробник попросить.
 
 ## Design Decisions  {#PL_NEXT_DEC}
 
@@ -445,3 +455,6 @@ Items deferred from the current implementation cycle (each names the trigger tha
 | 2026-12-18 | Фаза 1: поділ парасольки SP_NEXT (крок A), зонди P1–P11 у `next-steps-p1/` (крок B), Result за хостом і прогоном; Status → in-progress; модуль `receipt.ts` — відмова за вердиктом кроку (P7) |
 | 2026-12-18 | Рецензія фази 1, раунд 1: зонд P12 (режим auto, h1) і рядок Result; P3 і P7 — режим і «ні» unobserved; рішення розробника [DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18) у Result фази 1 і модулях `permission.ts`, `receipt.ts`; драйвери фази 1 і пункти навички 197–200 у Relevant Context |
 | 2026-12-18 | Рецензія фази 1, раунд 2: рядок P12 у таблиці зондів; Verify фаз 4–5 — рядки StepReceipt, яких вимагає DEC_18; рядок P12 Result без «тримає»; Backlog — інструмент лише для класифікатора й плагін вище в `tool.check` |
+| 2026-12-19 | Фаза 2: Verify — рядок «вкладеність»; примітка про MAX_NESTING і доповнений перелік конструкцій поза мовою |
+| 2026-12-19 | Рецензія фази 2, раунд 1: примітка фази 2 — глибина дерева, області, null у шматку тегованого шаблону; фаза 3 — обхід не глибше за MAX_NESTING; фаза 4 — відкрите питання Q1 (сирий чи оброблений текст `$`) |
+| 2026-12-19 | Рецензія фази 2, раунд 2: Verify фази 2 — рядок «області й теговані шаблони»; Backlog — точне місце відмови за глибиною на межі MAX_NESTING (F2) |
