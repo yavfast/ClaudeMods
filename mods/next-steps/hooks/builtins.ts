@@ -415,6 +415,7 @@ function tableOf(o: Value): Table | null {
   if (o instanceof MapValue) return MAP
   if (o instanceof SetValue) return SET
   if (o instanceof RegExpValue) return REGEXP
+  if (o instanceof ScriptObject) return o.methods
   return null
 }
 
@@ -428,7 +429,10 @@ function propertyOf(o: Value, key: string | number): Value | typeof MISSING {
     return numericName(key) ? undefined : MISSING
   }
   if (o === null || typeof o !== 'object') return MISSING
-  if (o instanceof ScriptObject) return o.props.get(String(key))
+  if (o instanceof ScriptObject) {
+    const k = String(key)
+    return o.methods !== null && !o.props.has(k) && o.methods.has(k) ? MISSING : o.props.get(k)
+  }
   if (Array.isArray(o)) {
     if (typeof key === 'number') return o[key]
     if (key === 'length') return o.length
@@ -480,7 +484,7 @@ export function getMember(o: Value, key: string | number, cx: Cx): Value {
  *  the name (a function held in a property, a member of a built-in). */
 export function getMethod(o: Value, key: string | number, cx: Cx): NativeImpl | Value {
   if (o === null || o === undefined) throw nullish(o, key, cx, 'read')
-  if (typeof key === 'string') {
+  if (typeof key === 'string' && !(o instanceof ScriptObject && o.props.has(key))) {
     const m = tableOf(o)?.get(key)
     if (m !== undefined) return m
   }

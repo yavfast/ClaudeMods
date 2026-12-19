@@ -76,3 +76,27 @@ SyntaxError of JSON.parse … — the script catches them
 ```
 
 **Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 3 PL_NEXT: Review Rounds 1–2 (фаза 3), escalation 10:19); section that lacked the answer — SP_NEXT lang §02_06 «Помилки під час виконання» before phase 3; section that now gives it — the same paragraph after review round 2.
+
+## SPEC-04 — Say what bounds the work of each output the spec builds from a value the input sizes, and what the output says at the bound (should)  {#SPEC-04}
+
+**Applies to:** the specification phase, for an output — a text, a serialized form, a count — that an implementation builds from a value whose size or shape the input controls (a script's value, a log argument, a tool input).
+
+When the spec asks for such an output, also say what bounds the work of building it — the size built, the nodes walked — and what the output says when the bound is hit; an exact count or a whole serialization of a value with shared parts can grow exponentially with the input that made it.
+
+### Why
+SP_NEXT §02_07 asked for the exact number of characters cut from a returned text whose value and log lines a script builds; `x = [x, x]` forty times makes a text of 2^40 leaves, so neither the log line nor the count could be built in bounded time (review of PL_NEXT phase 3, P6; decided in phase 4). The JSON walk of a `tools.<name>` input had the same gap and was flagged under PERF-02 (review of PL_NEXT phase 4, round 1, finding 1).
+
+### Examples
+
+**Correct:**
+```
+§02_07: a log line and a value that is not a string are built to MAX_RETURN_CHARS + 1 characters; when a cut part
+was built only to its bound, CUT reads `[… at least {m} more characters cut]`
+```
+
+**Incorrect:**
+```
+§02_07: a text longer than MAX_RETURN_CHARS is cut from the end of the value, with the line `[… {m} more characters cut]`
+```
+
+**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 4 PL_NEXT: Notes P6 of the plan, Review Rounds 1–2 (фаза 4)); section that lacked the answer — SP_NEXT hooks §02_07 and lang §03_02 before phase 4; section that now gives it — hooks §02_07 (the bound of the build, CUT `at least`) and the `tools.<name>` row of lang §03_02.

@@ -7,6 +7,7 @@
 // rest synchronously (PL_NEXT_DEC_03). The parse recurses along the script's nesting, bounded by MAX_NESTING.
 
 import { describe, lex, type Token } from './lexer'
+import { codePoints } from './values'
 import {
   CONSTRUCT,
   MAX_NESTING,
@@ -1536,20 +1537,6 @@ class Parser {
 export type ScriptCheck =
   | { readonly ok: true; readonly program: Program }
   | { readonly ok: false; readonly code: RefusalCode; readonly text: string; readonly line?: number; readonly col?: number }
-
-/** The number of code points of a string: a surrogate pair counts once. */
-export function codePoints(s: string): number {
-  let n = 0
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i)
-    if (c >= 0xd800 && c <= 0xdbff) {
-      const d = s.charCodeAt(i + 1)
-      if (d >= 0xdc00 && d <= 0xdfff) i++
-    }
-    n++
-  }
-  return n
-}
 
 /** The tree of a script, or the failed rule 3 or 4 with its line and column. */
 export function parse(script: string): ScriptCheck {

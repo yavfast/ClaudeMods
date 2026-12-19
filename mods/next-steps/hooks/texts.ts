@@ -51,6 +51,10 @@ export const BASH_MAX_TIMEOUT_MS = 600_000
 export const PERSON_TOOLS: ReadonlySet<string> = new Set(['AskUserQuestion', 'ExitPlanMode'])
 /** Tools whose `description` field is the call's caption, not its content (SP_NEXT_02_04, SP_NEXT_DEC_16). */
 export const DESC_TOOLS: ReadonlySet<string> = new Set(['Bash', 'PowerShell', 'Agent'])
+/** Commands whose exit 1 is their outcome, not a failure, as the first word of the last simple command; `git` with
+ *  the second word of EXIT_ONE_GIT (SP_NEXT_01_03, as in Code Mode). */
+export const EXIT_ONE_COMMANDS: ReadonlySet<string> = new Set(['grep', 'egrep', 'fgrep', 'rg', 'find', 'diff', 'test', '['])
+export const EXIT_ONE_GIT: ReadonlySet<string> = new Set(['diff', 'grep'])
 /** The first non-empty line of a delivery after its `<system-reminder…>` tag that stops a plan (SP_NEXT_02_08); the
  *  texts of context-editor's DELIVERY_FRAMES (SP_CTX_01_12), repeated: a plugin's module imports no other plugin's. */
 export const STOP_FRAMES: readonly string[] = [
@@ -107,7 +111,20 @@ export const STRING_TOO_LONG = `a string of the plan cannot be longer than ${MAX
 export const TOO_MANY_ITEMS = `an array, Map or Set of the plan cannot hold more than ${MAX_ITEMS} items`
 export const PREVIEW_COUNT = 'preview takes a whole number of characters from 0'
 export const PROMISE_ALL_ARRAY = 'Promise.all takes an array'
+
+// Errors of the calls a script makes, and of their outcomes (SP_NEXT_01_03, SP_NEXT_03_02)
+export const toolsInput = (name: string): string => `tools.${name} takes a plain object of JSON values`
+export const SHELL_ARG = '$ takes a template or a command string'
+export const TIMEOUT_RANGE = `a timeout is a whole number of milliseconds from 1 to ${BASH_MAX_TIMEOUT_MS}`
+export const FILE_PATH = 'file takes a path: a non-empty string'
+/** A `$` promise's option after its call went to its step. */
+export const shellLate = (method: string): string => `${method}() of a $ call must come before its step: call it right after the $`
+/** ShellError's message; `code` null when the result had no exit status line. */
+export const shellFailed = (code: number | null): string => (code === null ? 'command failed' : `command failed with exit code ${code}`)
+export const FILE_PART = 'file(path).text() got part of the file; use tools.Read with offset and limit'
 export const cut = (m: number): string => `[… ${m} more characters cut]`
+/** CUT when a cut log line or the value was built only to its bound (SP_NEXT_02_07): `m` is a lower bound. */
+export const cutAtLeast = (m: number): string => `[… at least ${m} more characters cut]`
 export const noTool = (tool: string): string => `no tool named ${tool} in this session`
 export const refusedCheck = (reason: string | null | undefined): string =>
   `the permission check refuses it: ${reason === null || reason === undefined || reason === '' ? 'no reason given' : reason}`
@@ -245,7 +262,8 @@ export const REGEX_FLAGS: ReadonlySet<string> = new Set(['g', 'i', 'm', 's', 'u'
 export const TOOL_DESCRIPTION =
   'Run a short script of tool calls with no model request between them. The script is a subset of the Code Mode ' +
   'language (JavaScript, await allowed at the top level): it calls this session\'s tools as tools.<name>(input), ' +
-  '$`command` (Bash) or file(path).text() (Read). Each call runs as its own step marked "next-steps: call N of your ' +
+  '$`command` (Bash; write ${x} bare: inside quotes of your own the quotes $ adds no longer protect the value) or ' +
+  'file(path).text() (Read). Each call runs as its own step marked "next-steps: call N of your ' +
   'plan"; what the script returns or logs comes back with the result of its last call. Worth it for chains across ' +
   'tools, the same change in many files, filtering long output, or a check after an action; not worth it when the ' +
   'next call needs your judgement of a result. Each step passes the person\'s permission rules under its own ' +

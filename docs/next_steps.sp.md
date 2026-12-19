@@ -106,7 +106,7 @@
 | UNAWAITED | `Call {n} ({tool}), which the plan did not await, failed: {text}` — `text` обрізано до PREVIEW_CHARS символів |
 | UNAWAITED_TASK | `An async call or Promise.all on line {line}, which the plan did not await, failed: {text}` — `line` — рядок виразу, що створив TaskValue (для функції, яку викликав вбудований метод, — рядок виклику методу); `text` = `{name}: {message}` для помилки, інакше `preview(value)`, обрізано до PREVIEW_CHARS символів |
 | WAIT_CYCLE | `the plan's functions wait on each other` — текст `Error`, яке кидає `await` задачі верхнього рівня, коли задачі чекають одна одну ([§02_06](./next_steps.lang.sp.md#SP_NEXT_02_06)) |
-| CUT | `[… {m} more characters cut]` |
+| CUT | `[… {m} more characters cut]`; нижня межа — `[… at least {m} more characters cut]` |
 | NO_TOOL | `no tool named {tool} in this session` |
 | REFUSED_CHECK | `the permission check refuses it: {reason}` — `reason` перевірки, а без нього — `no reason given` |
 
@@ -637,3 +637,4 @@ FUNCTION PlanCall(input, agent):
 | 2026-12-19 | Рецензія фази 2 PL_NEXT, раунд 1: MAX_NESTING — глибина синтаксичного дерева, ланки ланцюжків зліва теж (§01_07, DEC_11); підказка PLAN_SYNTAX про глибину (§02_02) |
 | 2026-12-19 | Фаза 3 PL_NEXT: `awaited` — значення, повернене async-функцією чи верхнім рівнем (§01_05) |
 | 2026-12-19 | Рецензія фази 3 PL_NEXT, раунд 1: значення скрипта без `return` (§01_01); MAX_STRING_CHARS — у кодових точках (§01_07) |
+| 2026-12-19 | Фаза 4 PL_NEXT: друга форма CUT (§01_06) |

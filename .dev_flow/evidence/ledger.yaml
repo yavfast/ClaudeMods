@@ -21,6 +21,15 @@ outcomes:
     state: open
     verdicts: []
 entries:
+  - id: LED_20261219_02
+    lesson: "специфікація, що будує вихід (текст, серіалізацію, лічбу) зі значення, розмір якого задає вхід, каже, що обмежує роботу побудови і що вихід каже на межі: точна лічба чи повна серіалізація значення зі спільними частинами росте експоненційно (SP_NEXT hooks §02_07 CUT, вхід `tools.<name>`; рецензії фаз 3–4 PL_NEXT, P6, знахідка 1)"
+    artifact: .dev_flow/rules/spec-sweep.md#SPEC-04
+    owner_kind: rule
+    problem_class: "spec-sweep:unbounded derived output"
+    trigger: "наступна задача, що виконує фазу specification"
+    state: open
+    verdicts: []
+    observations: []
   - id: LED_20261219_01
     lesson: "специфікація, що допускає мову як вхід і перелічує помилки, які ловить її код, каже й про збої хоста під час обчислення: перетворення, вичерпаний стек чи розмір, виняток об'єкта хоста, дефект інтерпретатора — що з них бачить код входу, що зупиняє, що йде повз (SP_NEXT lang §02_06, рецензія фази 3 PL_NEXT, W3, N1, N2)"
     artifact: .dev_flow/rules/spec-sweep.md#SPEC-03

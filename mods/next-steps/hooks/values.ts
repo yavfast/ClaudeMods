@@ -6,7 +6,7 @@
 // classes give `toString` as JavaScript does, so the host's own operators (`+`, `==`, `<`, `join`, `String`) treat
 // them as JavaScript treats its objects.
 
-import { MAX_ITEMS, MAX_NESTING, MAX_STRING_CHARS, STRING_TOO_LONG, TOO_MANY_ITEMS } from './texts'
+import { MAX_ITEMS, MAX_NESTING, MAX_RETURN_CHARS, MAX_STRING_CHARS, STRING_TOO_LONG, TOO_MANY_ITEMS } from './texts'
 import type { FunctionNode } from './parser'
 
 export type Value =
@@ -27,10 +27,16 @@ export type Value =
   | TaskValue
   | HostObject
 
-/** A plain object of the script: its own properties in insertion order, integer keys first when read (JavaScript). */
+/** A plain object of the script: its own properties in insertion order, integer keys first when read (JavaScript).
+ *  `methods` are the host methods an object of the mod has beside its properties (a ShellOutput's `text`, `lines`,
+ *  `json`, SP_NEXT_01_03), as JavaScript keeps methods on a prototype: called with the object, never copied, never
+ *  shown, and an own property of the same name hides one. */
 export class ScriptObject {
   readonly props: Map<string, Value>
-  constructor(props?: Map<string, Value>) {
+  constructor(
+    props?: Map<string, Value>,
+    readonly methods: ReadonlyMap<string, NativeImpl> | null = null,
+  ) {
     this.props = props ?? new Map()
   }
   toString(): string {
@@ -323,7 +329,7 @@ const FULL = new Full()
  *  that holds itself shows `"[circular]"`, a level deeper than MAX_NESTING `"[…]"`. With `limit`, the text stops once
  *  it is longer than `limit` UTF-16 units (the caller cuts it). */
 export function represent(v: Value, indent: 0 | 2, limit = Infinity): string {
-  if (typeof v === 'string') return v
+  if (typeof v === 'string') return v.length > limit ? v.slice(0, Math.max(0, limit) + 1) : v
   if (v === undefined) return 'undefined'
   const special = specialForm(v)
   if (special !== null) return special
@@ -382,19 +388,55 @@ export function represent(v: Value, indent: 0 | 2, limit = Infinity): string {
   return parts.join('')
 }
 
+/** The code points a log line or the returned value is built to: past MAX_RETURN_CHARS nothing more can be shown, and
+ *  the bound keeps the work of the build bounded (SP_NEXT_02_07, PERF-02). */
+export const BUILD_BOUND = MAX_RETURN_CHARS + 1
+
+/** The first `n` code points of `s` (a pair of surrogates is one). */
+export function headOf(s: string, n: number): string {
+  if (s.length <= n) return s
+  let i = 0
+  let count = 0
+  while (i < s.length && count < n) {
+    const c = s.charCodeAt(i)
+    i += c >= 0xd800 && c <= 0xdbff && i + 1 < s.length ? 2 : 1
+    count++
+  }
+  return s.slice(0, i)
+}
+
+/** The code points of `s`. */
+export function codePoints(s: string): number {
+  let n = s.length
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const d = s.charCodeAt(i + 1)
+      if (d >= 0xdc00 && d <= 0xdfff) {
+        n--
+        i++
+      }
+    }
+  }
+  return n
+}
+
 /** A log line: the arguments joined by a space, each a string as is, `undefined` as `undefined`, any other value in
- *  one line (SP_NEXT_02_07). */
-export const logLine = (args: readonly Value[]): string => args.map(a => represent(a, 0)).join(' ')
+ *  one line (SP_NEXT_02_07), built to BUILD_BOUND code points: a longer line keeps its first BUILD_BOUND. */
+export function logLine(args: readonly Value[]): string {
+  const units = 2 * BUILD_BOUND + 2
+  let line = ''
+  for (let i = 0; i < args.length; i++) {
+    if (i > 0) line += ' '
+    line += represent(args[i] as Value, 0, units - line.length)
+    if (line.length > units) break
+  }
+  return headOf(line, BUILD_BOUND)
+}
 
 /** The first `n` code points of the one-line representation, with `…` when it was cut (SP_NEXT_01_02 `preview`). */
 export function preview(v: Value, n: number): string {
   const text = represent(v, 0, n * 2 + 2)
-  let i = 0
-  let count = 0
-  while (i < text.length && count < n) {
-    const c = text.charCodeAt(i)
-    i += c >= 0xd800 && c <= 0xdbff && i + 1 < text.length ? 2 : 1
-    count++
-  }
-  return i < text.length ? text.slice(0, i) + '…' : text
+  const head = headOf(text, n)
+  return head.length < text.length ? head + '…' : text
 }

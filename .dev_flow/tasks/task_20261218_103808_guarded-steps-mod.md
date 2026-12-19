@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261218_103808_guarded-steps-mod`
 > **Created:** 2026-12-18 10:38
-> **Last updated:** 2026-12-19 10:24
+> **Last updated:** 2026-12-19 11:17
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-9aeb611f`, `claude-session-79f7c881`
 > **Autonomy:** `checkpoints`
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT), фаза 3 — інтерпретатор (done); далі фаза 4 |
+| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT), фаза 4 — виклики, підсумки й повернений текст (done); далі фаза 5 |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` — default for `implement` — see `references/role-styles.md` (dev-flow skill) |
 | **Stage** | `working` — моди встановлені й працюють у кожній сесії цієї машини (CLAUDE.md, «Live testing») |
@@ -245,6 +245,7 @@
 - [x] Phase 3 → [DONE] у плані (Progress, Result); кінцевий обхід: E1 — швидкого варіанта не було (`tsc` і `validate` — повні, після останньої правки), Docs sync: SP_NEXT (lang §01_02, §01_03, §02_06, §03_02; hooks §02_07; парасолька §01_01, §01_05, §01_07), PL_NEXT (Result, Notes фази 4, Changelog), мапа, run-map; CLAUDE.md і `docs/_framework.md` — фаза 7 за планом; E2 — секція Work list порожня (рішення агента й автозаписи названо в звіті); E3 — пін 10:20, SPEC-03 + LED_20261219_01, `recurred` у LED_20261218_01 (SPEC-01); E4 — критерії Verify перевірено тестами `keep` (31 новий, причини в трейлерах `Keep-Test`), запущено лише тести мода
 - [x] Слово розробника на коміт — «Так, комітити» (10:24)
 - [x] Work list `implement` walked — end items 10 (— 0) · check 0 · report 9 · open 0
+- [x] Коміт `f216e24` (20 файлів, 31 трейлер `Keep-Test`; не запушено: `c60335c`, `365467f`, `581a0d5`, `53fba3a`, `f216e24`)
 - [ ] **Next:** фаза 4 PL_NEXT (`phases/implement.md`, новий блок Subtask): виклики, підсумки й повернений текст — `calls.ts`, `settle.ts`, `returntext.ts` (PL_NEXT_P4); спершу Q1 (сирий чи оброблений текст `$`) і P6 з Notes фази 4
 
 **Activity:**
@@ -252,6 +253,35 @@
 - 10:20 — friction рецензента раунду 2: `git diff <tree>` показує невідстежені нові файли фази як видалені — порівнювати файли `git show <tree>:<path> | cmp`; урок для брифу: давати цю команду разом зі знімком; власне: `cp` з псевдонімом `cp -i` зупинив пробу (урок відомий — `command cp -f`)
 - 09:38 — escalation (ambiguity) → SP_NEXT: таблиця §01_02 давала `Set` методи `Map` без `add`; подання значення не називало регулярний вираз, об'єкт хоста, число поза JSON, цикл і глибину; «повернула функція» в очікуваному значенні читалося двояко — рішення агента, питання негативного огляду — no sweep question (неповнота переліку, не вхід з-поза мода)
 - 09:08 — фаза 3 PL_NEXT розпочата (implement) за словом розробника «Продовжуй наступні фази згідно плану»
+
+### Subtask: Фаза 4 PL_NEXT — виклики, підсумки й повернений текст
+> Author: `claude-session-79f7c881` — Created: 10:34 — Last updated: 11:17 — Status: `done`
+
+**Goal:** [PL_NEXT_P4](../../docs/next_steps.plan.md#PL_NEXT_P4): виклики скрипта (`calls.ts`: StepCall з `tools.<name>`, `` $`…` `` і методів FileValue, перевірка аргументів §03_02, лапки оболонки, поле опису DESC_TOOLS), підсумки кроків (`settle.ts`: Receipt, ShellOutput, ShellError, вміст файла) і повернений текст (`returntext.ts`: заголовок, DROPPED, UNAWAITED, LOGGED, RETURNED, обрізання з рядком CUT); тести за Verify фази.
+
+**Phase start:** `▶ implement · chat українська / docs українська · style formal · rules STRUCT-01, STRUCT-02, STRUCT-09, PERF-01, PERF-02, PERF-03, ERR-01 (mods/*/hooks/**), DOC-01 (docs/**), PROC-01 (.dev_flow/tasks/**) · skills claude-code/plugin-hooks-steps (198 — форми результатів Bash і Read, 2.1.347, current), build/run-map (stale) · tools — · stage working`
+
+**Progress:**
+- [x] Старт: чеклист `implement` перегенеровано (новіший `.dev_flow/rules/_index.yaml`: SPEC-03 з `phases: [spec]` — пункти ті самі); ворота Plan → Code — passed (design sign-off у блоці «План PL_NEXT», 16:07; фази 1–3 — DONE); upstream: 5 unpushed (`c60335c`, `365467f`, `581a0d5`, `53fba3a`, `f216e24`), 0 incoming за локальними посиланнями; profile — environment.md (фактів фаза не бере); docs — _index, _glossary, _framework є; Reach — нові модулі `calls.ts`, `settle.ts`, `returntext.ts`; зміни `values.ts` (`ScriptObject` з таблицею методів, `logLine` з межею) і `builtins.ts` (`tableOf`, `getMethod`) — їхні викликачі в моді й тести; Recovery — нові файли задачі, решта в git
+- [x] Q1 (Notes фази 4) → рішення агента за оголошеннями `REPL` (`.dev_flow/cache/live-test/host-types/repl-frame-1-305229814.d.ts`): команда `` $`…` `` — сирий текст шаблону, у якому лише `` \` `` і `\${` втрачають зворотну скісну; P6 → `returntext.ts`: рядок журналу й значення будуються до межі MAX_RETURN_CHARS + 1 символів
+- [x] `hooks/calls.ts` — StepCall (клас з `awaited` за значенням виклику), `tools` (вхід — JSON-значення, `undefined` пропускається, ключі власні через повторний розбір JSON), `` $`…` `` і `$(command, timeoutMs)` (сирі шматки, слова в лапках, масив, `{ raw }`; методи `$`-обіцянки до кроку), `file(path)` (FileValue — об'єкт хоста, шлях від кореня), `enqueueStep` (номер, межа MAX_CALLS, поле опису DESC_TOOLS); `hooks/settle.ts` — SettledValue: Receipt, ShellOutput (методи як у прототипа: `ScriptObject.methods`, `tableOf`/`getMethod`/`propertyOf` у `builtins.ts`), ShellError з ExitStatus і винятком виходу 1 за останнім простим викликом (сканування за індексом), вміст файла (структурований, нумерований текст, частина, помилка), значення хоста понад межі мови — відхилення `RangeError`; `hooks/returntext.ts` — заголовки, DROPPED, UNAWAITED, LOGGED, RETURNED, обрізання (значення → журнал → решта) з CUT і `at least`; `values.ts` — `logLine` до BUILD_BOUND, `headOf`, `codePoints`, рядок у `represent` з межею; тексти в `texts.ts`
+- [x] Тести: `tests/calls.test.ts`, `tests/settle.test.ts`, `tests/returntext.test.ts` (keep), драйвер `tests/steps.ts`; 74/74 (≈ 4,5 с); тимчасова перевірка (тека в scratchpad, видалена з дерева задачі): поле опису лише для DESC_TOOLS (свій опис, типовий, `$`, `Agent`, порожній опис `PowerShell`), вхід `TaskCreate` без змін, `run_in_background` — текст задачі в Receipt — pass; `tsc` 0; `validate` ✔
+- [x] Escalation (ambiguity/gap) → SP_NEXT (рішення агента): lang §01_03 (сирі шматки — Q1; методи `$`-обіцянки до кроку; методи ShellOutput; `stderr`; останній простий виклик; шлях `file`), §03_02 (вхід `tools`: `undefined`, цикл, вкладеність, задовгий JSON; тексти порушень), §02_11 (відмінності від `REPL`: `~`, методи `$`); hooks §02_05 (`stdout` з `text`, префікси Read, межі мови, спільні об'єкти хоста), §02_07 (межа побудови, порядок обрізання, CUT `at least`); парасолька §01_06 (друга форма CUT; 8 006 слів > `soft_split` → Backlog плану: поділ DEC); verify §05_04 (три випадки)
+- [x] Docs sync: SP_NEXT (lang, hooks, парасолька, verify), PL_NEXT (Notes фази 4: Q1, P6 вирішено; Backlog), мапа (`next`, `next.tests`; op `map`: 45 об'єктів, ok), run-map; CLAUDE.md і `docs/_framework.md` — фаза 7 за планом
+- [x] Рецензія, раунд 1: знімок — дерево `f0ca8cfb`; обсяг — уся різниця фази відносно HEAD (`f216e24`), невідстежені файли включно; режим `full`; рівень `standard` — перший код викликів, підсумків і поверненого тексту за активною SP_NEXT, зміни значень і вбудованих імен, правки SP_NEXT; Stage `working`; критичність peripheral (C_NEXT)
+- [x] Вердикт раунду 1: WARNINGS — 0 `must`; 1 вхід `tools.<name>` обходиться без межі (PERF-02: спільні частини — експоненційний обхід); 2 рядок, обрізаний рівно до порожнього, лишається з переносом; 3 масиви `lines` обходять MAX_ITEMS; 4 підстановка процесу `<(…)` ділить останній простий виклик; 5 `}` групи стає останнім викликом; 6 два `codePoints` (`values.ts`, `parser.ts`); 7 списки винятку виходу 1 поза `texts.ts` (STRUCT-01); 8 безпека, ризик hypothetical: значення у власних лапках скрипта не захищене — застереження Code Mode в опис і §02_11; 9 (prefer) «об'єкт хоста» для об'єкта результату; 10 (prefer) `trimEnd` знімає лише переноси
+- [x] Виправлення раунду 1 (deferrable за peripheral, застосовано в тій самій правці): 1 — кожен вузол обходу додає кодові точки, які напевно дасть у текст JSON, межа MAX_STRING_CHARS (нижня оцінка в кодових точках, а не в одиницях UTF-16, — не відмовляє входу, що вміщається; приклад зі спільними частинами зупиняється за ≈ 0,9 с); 2 — `l.size <= need` прибирає рядок; 3 — `outcomeLines` і `checkItems` у методі; 4 — `<(…)`, `>(…)` у своєму слові; 5 — команда, що починається з `}`, окремою командою не є (перше слово, а не єдине: група з перенаправленням `} 2>/dev/null` теж); 6 — один `codePoints` у `values.ts`, `parser.ts` його імпортує; 7 — EXIT_ONE_COMMANDS, EXIT_ONE_GIT у `texts.ts`; 8 — речення в чернетці TOOL_DESCRIPTION і в переліку відмінностей lang §02_11; 9 — «об'єкт у `result`»; 10 — `withoutFinalNewlines`; lang §01_03 (підстановка процесу, `}`); тести на кожне виправлення; 74/74, `tsc` 0, `validate` ✔
+- [x] Рецензія, раунд 2 (`confirm`, головний контекст): знімок `faa97b5b`; дельта від `f0ca8cfb` — кожне виправлення 1–10 на приписаному місці (5 і 1 — ширше за приписане, названо вище), тести зелені — PASS
+- [x] Phase 4 → [DONE] у плані (Progress, Result, Changelog); кінцевий обхід: E1 — швидкого варіанта не було (`tsc` і `validate` — повні, після останньої правки), Docs sync: SP_NEXT (lang §01_03, §02_11, §03_02; hooks §02_05, §02_07; парасолька §01_06; verify §05_04), PL_NEXT (Notes, Result, Backlog, Changelog), мапа, run-map; CLAUDE.md і `docs/_framework.md` — фаза 7 за планом; E2 — work list: absent (рішення агента й автозаписи названо в звіті); E3 — пін 11:07, SPEC-04 + LED_20261219_02; `recurred` для PERF-02 і STRUCT-01 не дописано: записів у реєстрі немає; E4 — критерії Verify перевірено тестами (18 нових: `spec` — ShellOutput, решта `complex`; тимчасова перевірка поля опису — pass), запущено лише тести мода
+- [x] Слово розробника на коміт — «Так, комітити» (11:17)
+- [x] Work list `implement` absent — end items 7 (— 1) · check 0 · report 0 · open 0
+- [ ] **Next:** фаза 5 PL_NEXT (`phases/implement.md`, новий блок Subtask): хуки мода й зв'язування — `run.ts`, `permission.ts`, `step.ts`, `receipt.ts`, `stops.ts`, `register.ts` (PL_NEXT_P5)
+
+**Activity:**
+- 11:07 — escalation (review) → SP_NEXT: межа обходу входу `tools.<name>` і межа побудови рядка журналу — одна прогалина (вихід зі значення, розмір якого задає вхід) → правило SPEC-04 (spec-sweep) + LED_20261219_02; підстановка процесу й `}` у правилі виходу 1 — неоднозначність переліку, питання огляду немає (owner menu: drop — уточнено в lang §01_03)
+- 11:07 — friction рецензента раунду 1: обмежене повторення ugrep (`.{0,80}`) — «exceeds complexity limits», обійдено `python3 -I` (відомо: профіль, `grep`)
+- 10:45 — escalation (ambiguity) → SP_NEXT (рішення агента): вхід `tools.<name>` з `undefined` (пропускається, як у JSON), методи `$`-обіцянки після кроку (`TypeError`), точне число CUT, яке не обчислити за обмежений час (друга форма `at least`), тексти порушень §03_02
+- 10:34 — фаза 4 PL_NEXT розпочата (implement) за словом розробника «Продовжуй наступні фази згідно плану»
 
 ## Coordination Notes
 
@@ -282,6 +312,8 @@
 | 1 (фаза 3) | full (уся різниця фази 3 відносно `53fba3a`, невідстежені файли включно) | full | standard — перший код значень, вбудованих імен і інтерпретатора за активною SP_NEXT і правки SP_NEXT | `2d16dcb5` | WARNINGS — 0 `must`, 8 `should` (W1–W8), 6 `prefer` (P1–P6); deferrable за peripheral, застосовано в тій самій правці, P6 — у Notes фази 4 | — |
 | 2 (фаза 3) | delta ∪ carry-over (від `2d16dcb5`; carry-over — немає) | full | standard — рівень раунду 1; дельта міняє обробку винятків і обхід залежних | `372a0b59` | WARNINGS — W1–W8, P1–P6 закрито; 0 `must`, 4 `should` (N1–N4), 1 `prefer` (N5); deferrable за peripheral, застосовано в тій самій правці | — |
 | 3 (фаза 3) | confirm N1–N5 | confirm | — | `372a0b59` + виправлення | PASS | — |
+| 1 (фаза 4) | full (уся різниця фази 4 відносно `f216e24`, невідстежені файли включно) | full | standard — перший код викликів, підсумків і поверненого тексту за активною SP_NEXT, зміни значень і вбудованих імен, правки SP_NEXT | `f0ca8cfb` | WARNINGS — 0 `must`, 8 `should` (1–8; 8 — безпека, ризик hypothetical), 2 `prefer` (9–10); deferrable за peripheral, застосовано в тій самій правці | — |
+| 2 (фаза 4) | confirm 1–10 | confirm | — | `faa97b5b` | PASS | — |
 
 ## Relevant Context
 
@@ -295,6 +327,8 @@
 
 ## Shared Activity Log
 
+- 11:17 [claude-session-79f7c881] — subtask "Фаза 4 PL_NEXT — виклики, підсумки й повернений текст" → done
+- 11:07 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 4 PL_NEXT: `calls.ts` (виклики `tools`, `$`, `file`, черга з полем опису DESC_TOOLS), `settle.ts` (Receipt, ShellOutput, ShellError, вміст файла), `returntext.ts` (повернений текст з обрізанням і CUT `at least`); 18 нових тестів (74 у моді); Q1 — сирі шматки `$`, як у Code Mode; P6 — межа побудови рядка журналу; уточнення SP_NEXT (lang, hooks, парасолька, verify), парасолька 8 006 слів → Backlog плану (поділ DEC); рецензія: WARNINGS (8 `should`, 2 `prefer`) → confirm PASS; правило SPEC-04; деталі — блок «Фаза 4 PL_NEXT — виклики, підсумки й повернений текст»
 - 10:24 [claude-session-79f7c881] — subtask "Фаза 3 PL_NEXT — інтерпретатор" → done
 - 10:20 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 3 PL_NEXT: `values.ts`, `builtins.ts`, `interp.ts` (задачі-генератори для шляху до `await`, синхронний обхід решти, ітеративний обхід залежних, помилки хоста — помилки скрипта з рядком, де виникли), 31 новий тест `keep` (56 у моді); зріз 1 000 001 вузол за ≈ 340 мс; уточнення SP_NEXT (методи `Set`, подання значення, очікуване значення, значення верхнього рівня, помилки хоста, MAX_STRING_CHARS у кодових точках); рецензія: WARNINGS (W1–W8, P1–P6) → WARNINGS (N1–N5) → confirm PASS; правило SPEC-03; деталі — блок «Фаза 3 PL_NEXT — інтерпретатор»
 - 09:04 [claude-session-79f7c881] — subtask "Фаза 2 PL_NEXT — скелет мода, тексти, лексер і розбір" → done

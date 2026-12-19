@@ -79,7 +79,7 @@
 - [x] [Phase 1 — Поділ парасольки SP_NEXT і зонди хоста](#PL_NEXT_P1)
 - [x] [Phase 2 — Скелет мода, тексти, лексер і розбір](#PL_NEXT_P2)
 - [x] [Phase 3 — Інтерпретатор](#PL_NEXT_P3)
-- [ ] [Phase 4 — Виклики, підсумки й повернений текст](#PL_NEXT_P4)
+- [x] [Phase 4 — Виклики, підсумки й повернений текст](#PL_NEXT_P4)
 - [ ] [Phase 5 — Хуки мода й зв'язування](#PL_NEXT_P5)
 - [ ] [Phase 6 — Годинник кешу context-editor](#PL_NEXT_P6)
 - [ ] [Phase 7 — Навичка й пакування](#PL_NEXT_P7)
@@ -230,7 +230,7 @@ Notes:
 
 **Result** (2026-12-19): `values.ts`, `builtins.ts`, `interp.ts` за DEC_03 A — задачі-генератори для шляху до `await`, синхронний обхід решти; залежні проходяться ітеративно (ланцюжок на 20 000 ланок не переповнює стек хоста); помилка хоста, поки виконується код скрипта, — помилка скрипта з рядком, де виникла. 31 новий тест `keep` (усього в моді 56, ≈ 4 с): рядки Advance §05_01 і §05_04, кожне глобальне ім'я й метод §01_02, межі MAX_DEPTH, MAX_STRING_CHARS, MAX_ITEMS, подання значення. Зріз: 1 000 001 вузол за ≈ 340 мс у середовищі `claude plugin test` — SLICE_OPS настає раніше за SLICE_MS; рекурсія глибиною 199 з важким тілом і 1000 async-рівнів — без переповнення. Уточнення SP_NEXT (рішення агента): методи `Set`, подання значення, очікуване значення, значення верхнього рівня без `return`, помилки хоста, MAX_STRING_CHARS у кодових точках. Рецензія — 3 раунди (WARNINGS, WARNINGS, confirm PASS). Середовище хоста (генератори, глибина стека, швидкість у живому модулі) не міряне — фази 5 і 8.
 
-### Phase 4 — Виклики, підсумки й повернений текст (`mods/next-steps/hooks/settle.ts`) [TODO]  {#PL_NEXT_P4}
+### Phase 4 — Виклики, підсумки й повернений текст (`mods/next-steps/hooks/settle.ts`) [DONE]  {#PL_NEXT_P4}
 
 **Depends on:** Phase 3; Phase 1 (ExitStatus, результат Read, DESC_TOOLS)
 **Implements:** [SP_NEXT_01_05](./next_steps.sp.md#SP_NEXT_01_05), Receipt, ShellOutput, ShellError і FileValue [SP_NEXT_01_03](./next_steps.lang.sp.md#SP_NEXT_01_03), SettledValue [SP_NEXT_02_05](./next_steps.hooks.sp.md#SP_NEXT_02_05), поле опису [SP_NEXT_02_04](./next_steps.hooks.sp.md#SP_NEXT_02_04), [SP_NEXT_02_07](./next_steps.hooks.sp.md#SP_NEXT_02_07), аргументи викликів [SP_NEXT_03_02](./next_steps.lang.sp.md#SP_NEXT_03_02)
@@ -247,8 +247,10 @@ What to create:
 
 Notes:
 
-- Відкрите питання рецензії фази 2 (Q1): з якого тексту шматків `` $`…` `` складається команда — сирого (`raws`: `\d` лишається `\d`, як очікує `grep -E`) чи обробленого (`quasis`: `\d` → `d`, шматок з екрануванням лише тегованого шаблону — null). Відповідь — з документації Code Mode чи зонда `REPL` до коду `calls.ts`; рішення — у lang §01_03 тією самою правкою. Інтерпретатор фази 3 віддає тегові обидва: перший аргумент — масив оброблених шматків (null-шматок — `undefined`) з полем `raw`, як у JavaScript.
-- Рецензія фази 3 (P6): `logLine` будує рядок журналу цілим, хоча текст понад MAX_RETURN_CHARS обрізається; межу побудови (`represent` з `limit`) вирішує `returntext.ts` разом з точним лічильником рядка CUT.
+- Q1 (рецензія фази 2) — вирішено за оголошеннями `REPL` (`.dev_flow/cache/live-test/host-types/repl-frame-1-305229814.d.ts`): команда — сирий текст шматків, де лише `` \` `` і `\${` втрачають зворотну скісну, як у `$` Code Mode (lang [§01_03](./next_steps.lang.sp.md#SP_NEXT_01_03)).
+- P6 (рецензія фази 3) — вирішено: `logLine` і значення, що не є рядком, будуються до MAX_RETURN_CHARS + 1 символів (`BUILD_BOUND`); точне число CUT — коли жодну обрізану частину не будовано до межі, інакше форма `at least` (hooks [§02_07](./next_steps.hooks.sp.md#SP_NEXT_02_07)).
+
+**Result:** `calls.ts` (StepCall, `tools`, `` $`…` `` і `$(command, timeoutMs)`, `file(path)`, `enqueueStep` з полем опису DESC_TOOLS), `settle.ts` (Receipt, ShellOutput з методами прототипу, ShellError з ExitStatus і винятком виходу 1, вміст файла), `returntext.ts` (заголовки, DROPPED, UNAWAITED, LOGGED, RETURNED, обрізання з CUT і `at least`); `values.ts` — межа побудови рядка журналу, `ScriptObject.methods`; 18 нових тестів (`spec` — ShellOutput, решта `complex`), 74 у моді; тимчасова перевірка поля опису DESC_TOOLS, входу `TaskCreate` і `run_in_background` — pass; рецензія: WARNINGS (8 `should`, 2 `prefer`) → confirm PASS; уточнення SP_NEXT (lang §01_03, §02_11, §03_02; hooks §02_05, §02_07; парасолька §01_06; verify §05_04); правило SPEC-04.
 
 ### Phase 5 — Хуки мода й зв'язування (`mods/next-steps/hooks/register.ts`) [TODO]  {#PL_NEXT_P5}
 
@@ -354,6 +356,7 @@ Items deferred from the current implementation cycle (each names the trigger tha
 - Receipt за формою підсумку Code Mode ([SP_NEXT_DEC_14](./next_steps.sp.md#SP_NEXT_DEC_14)) — return when: форма підсумку `REPL` стане відомою з документації чи зонда.
 - Живі прогони на opus — return when: розробник попросить (пам'ять проєкту: живі прогони на sonnet).
 - Робота на Windows (`PowerShell` як `$`) — return when: мод запускають на Windows.
+- Поділ парасольки SP_NEXT за `soft_split` (фаза 4: 8 006 слів, вердикт split-planned): розділ DEC_01–DEC_18 — в окремий файл з переписом посилань, як у кроці A фази 1 — return when: наступна правка парасольки, що додає понад кілька рядків, або аудит документів.
 - Точне місце відмови за глибиною на межі MAX_NESTING (рецензія фази 2, раунд 2, F2): розбір бачить висоту вузла-контейнера (скрипт, блок, масив, виклик) лише після його останньої частини, тож за глибини рівно на межі відмова називає початок контейнера, а помилка правила 3 чи 4 в його пізнішій частині йде першою (виняток записано в lang [§03_01](./next_steps.lang.sp.md#SP_NEXT_03_01) правило 3); шляхи — у `mk` порівнювати висоту з кількістю відкритих вузлів, які напевно стануть предками, або перевіряти глибину останньою, після розбору, і називати перший за текстом надто глибокий вузол; тим самим кроком — точніший текст для `await` у параметрах async-функції — return when: відмову за глибиною зустріне живий прогін чи серія S8, або розробник попросить.
 
 ## Design Decisions  {#PL_NEXT_DEC}
@@ -462,3 +465,4 @@ Items deferred from the current implementation cycle (each names the trigger tha
 | 2026-12-19 | Рецензія фази 2, раунд 1: примітка фази 2 — глибина дерева, області, null у шматку тегованого шаблону; фаза 3 — обхід не глибше за MAX_NESTING; фаза 4 — відкрите питання Q1 (сирий чи оброблений текст `$`) |
 | 2026-12-19 | Рецензія фази 2, раунд 2: Verify фази 2 — рядок «області й теговані шаблони»; Backlog — точне місце відмови за глибиною на межі MAX_NESTING (F2) |
 | 2026-12-19 | Фаза 3: Q1 фази 4 — інтерпретатор віддає тегові `cooked` і `raw`; рецензія фази 3, раунд 1 — FileValue як об'єкт хоста фази 4 (W5), межа побудови рядка журналу — у Notes фази 4 (P6) |
+| 2026-12-19 | Фаза 4 → DONE: Notes Q1 і P6 вирішено, Result; Backlog — поділ парасольки SP_NEXT за `soft_split` |
