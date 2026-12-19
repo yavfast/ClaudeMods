@@ -2,18 +2,18 @@
 
 > **Task ID:** `task_20261218_103808_guarded-steps-mod`
 > **Created:** 2026-12-18 10:38
-> **Last updated:** 2026-12-18 16:07
+> **Last updated:** 2026-12-19 07:49
 > **Status:** `in-progress`
-> **Contributors:** `claude-session-9aeb611f`
+> **Contributors:** `claude-session-9aeb611f`, `claude-session-79f7c881`
 > **Autonomy:** `checkpoints`
 
 ## Current Work Item
 
 | Field | Value |
 |-------|-------|
-| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT): фази реалізації мода `next-steps` за SP_NEXT (active) |
-| **Pipeline phase** | `plan` |
-| **Role style** | `deliberate` — default for `plan` — see `references/role-styles.md` (dev-flow skill) |
+| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT), фаза 1 — done (коміт); далі фаза 2: скелет, тексти, лексер і розбір |
+| **Pipeline phase** | `implement` |
+| **Role style** | `formal` — default for `implement` — see `references/role-styles.md` (dev-flow skill) |
 | **Stage** | `working` — моди встановлені й працюють у кожній сесії цієї машини (CLAUDE.md, «Live testing») |
 | **Traceable ID** | `C_NEXT` — мод `next-steps` (розробник, інтерв'ю раунд 2) |
 
@@ -151,7 +151,8 @@
 - [x] Кінцевий обхід фази (E1–E4): рядок плану в `docs/_index.md`; робочий список — check 0 · report 5 · open 0; Transition Checkpoint — урок прогалини (escalation, `no sweep question`) → нове правило SPEC-01 (категорія `spec-sweep`, `.dev_flow/rules/spec-sweep.md`, запис `LED_20261218_01` у `ledger.yaml`); PROC-01 covered (двічі час оцінкою — виправлено з годинника й транскрипту); тертя рецензентів covered (бриф раунду 3 вже радив писати великі різниці в scratchpad); journal-scan не засіяно (питання 2026-12-14 без відповіді) — пропущено; ворота Plan → Code — самоперевірка вище
 - [x] Design sign-off — async-функції SP_NEXT DEC_17: «Семантика JS (Recommended)»; розбір скрипта PL_NEXT_DEC_02: «Власний розбір (Recommended)»; затверджено план PL_NEXT (9 фаз, DEC_01–05) і правку SP_NEXT DEC_17 з виправленнями рецензії — розробник «Ок, продовжуй» (2026-12-18 16:07), разом зі словом на коміт
 - [x] Work list `plan` walked — end items 12 (— 0) · check 0 · report 5 · open 0
-- [ ] **Next:** коміт фази plan; далі фаза 1 PL_NEXT (`phases/implement.md`, чекліст `implement`): крок A — поділ парасольки SP_NEXT, крок B — зонди P1–P11 (`docs/next_steps.plan.md` § Phase 1)
+- [x] Коміт `365467f` за словом розробника «Ок, продовжуй» (2026-12-18 16:07); не запушено (main на 2 коміти попереду origin)
+- [x] Далі — фаза 1 PL_NEXT: блок «Фаза 1 PL_NEXT» нижче
 
 **Activity:**
 - 16:07 — фаза plan завершена: design sign-off і слово на коміт — «Ок, продовжуй»
@@ -159,9 +160,40 @@
 - 15:13 — escalation (gap) → SP_NEXT: значення виклику async-функції не визначено; рішення розробника «Семантика JS» → DEC_17 (TaskValue, задачі, UNAWAITED_TASK); питання негативного огляду — no sweep question (семантика мови, не вхід з-поза мода)
 - 15:07 — фаза plan розпочата за словом розробника «Так, продовжуй»
 
+### Subtask: Фаза 1 PL_NEXT — поділ парасольки SP_NEXT і зонди хоста
+> Author: `claude-session-79f7c881` — Created: 16:10 — Last updated: 07:49 — Status: `done`
+
+**Goal:** [PL_NEXT_P1](../../docs/next_steps.plan.md#PL_NEXT_P1): крок A — §02_03–02_05 і §02_07–02_10 парасольки SP_NEXT дослівно в `docs/next_steps.hooks.sp.md` з переписом посилань (PL_NEXT_DEC_05); крок B — зонди P1–P11 і перевірка `RegExp` (SP_NEXT_05_05); крок C — факти в SP_NEXT, пункти `plugin-hooks-steps.md`, рядок кешу.
+
+**Phase start:** `▶ implement · chat українська / docs українська · style formal · rules DOC-01, DOC-02 (docs/**), PROC-01 (.dev_flow/tasks/**) · skills claude-code/plugin-hooks-steps (191–196, current), build/run-map (stale) · tools — · stage working`
+
+**Progress:**
+- [x] Старт: чеклист `implement` перегенеровано (новіші `phase-start.md`, `SKILL.md`, індекси правил і навичок `build`, `claude-code`; додано `plugin-hooks-steps.md`); ворота Plan → Code — passed (design sign-off у блоці «План PL_NEXT», 16:07); upstream: 0 incoming · 2 unpushed (`c60335c`, `365467f`); profile — environment.md (git-ignored); docs — _index, _glossary, _framework є
+- [x] Крок A — поділ парасольки SP_NEXT (PL_NEXT_DEC_05): §02_03–02_05 і §02_07–02_10 дослівно в `docs/next_steps.hooks.sp.md` (1 928 слів; різниця з HEAD — лише 8 посилань на якорі парасольки → `./next_steps.sp.md#…`); парасолька 8 375 → 6 661 слово (нижче `soft_split`); таблиця дочірніх файлів §02, Children, Contents, Changelog; 19 посилань на перенесені якорі в `context_helper.batches.sp.md`, `context_helper.sp.md`, `_glossary.md`, концепті, `lang`, плані → `next_steps.hooks.sp.md#…`; `docs/_index.md` — рядок набору й рядок ID; статус PL_NEXT → in-progress (план, `_index`, поля Plan концепту й SP_NEXT). Перевірка: пошук `next_steps.sp.md#SP_NEXT_02_0[3-5789]|02_10` у репозиторії — 0; усі посилання набору на якорі `*_NEXT*` — 0 битих
+- [x] Крок B — зонд `.dev_flow/cache/live-test/next-steps-p1/` (плагін `nsp`, `drive.py` stream-json, `term.py` термінал під screen); прогони a1 (інструмент плану без дозволу — у зонд додано `allow` плану поза auto, як Check SP_NEXT), a2, e1, b1, f1, c1 (≈ $2,31), t4, t7, t10; P1–P9, P11 і `RegExp` — observed; P10 — unobserved: у `~/.claude/settings.json` людини `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE="0"` → розробник (AskUserQuestion «P10», 2026-12-18): «Лишити unobserved (Recommended)»
+- [x] Розходження P7 з контрактом (деталь, не форма — фаза не зупиняється, PL_NEXT_P1 Notes): відмову хоста `tool.call` отримує як результат з помилкою (`isError`, `Error: <причина>`), не `{ deny }` → SP_NEXT: StepCall `verdict` (§01_05), Check тримає вердикт (§02_03), Receipt — відмова за вердиктом не `allow`, RefusalText (§02_05), переходи §04, рядки §05_01; `deny` після `next` хост приймає (подовжений текст доходить)
+- [x] Крок C — факти в SP_NEXT тією самою правкою з усіма твердженнями (DOC-01): hooks §02_03–02_05, §02_08–02_09; lang §01_03 (Receipt, ShellOutput, ShellError, FileValue), §02_06 (перевірка наперед); парасолька §01_05, §04, тригери DEC_07, DEC_10, DEC_16, наслідок DEC_08; концепт §3.5 і тригер C_NEXT_DEC_05; verify §05_01, покажчик §05_05; Changelog кожного файла (у `hooks` — власний); план — Result фази 1 за хостом і прогоном (DOC-02), шлях зонда, `receipt.ts`; навичка `plugin-hooks-steps.md` — пункти 197–200, уточнено 191; рядки Pitfalls 197–200 у `plugin-hooks.md`; теми в `_index.yaml`; група `next-steps-p1` у `.dev_flow/cache/_index.yaml`. Перевірка: битих посилань набору — 0 (8 давніх у `named_values.*.log.md` — поза задачею)
+- [x] Рецензія, раунд 1 (full, standard, знімок `65b9d33a`): FAIL — A відмова після власного `allow` мода в режимі auto (must), B правило «помилка під не-`allow` — зупинка» не узгоджено в усіх твердженнях (must); C, D, E1–E3, I, F (should), G, H (prefer) — deferrable за peripheral, виправлено в тій самій правці
+- [x] A — ескалація зміни форми контракту (PL_NEXT_P1 Notes): розробник обрав «Чесний вердикт + стоп» → SP_NEXT DEC_18; зонд P12 (`h1`, режим auto, $0,34): вердикт ядра на правило `ask` людини несе `rule`, голий `ask` — лише `decision` і `reason`; піднятий голий `ask` виконується, його вихід 1 — звичайна помилка
+- [x] B–I — правка: парасолька (StopReason `asked`, `unjudged`, PERSON_TOOLS, §03_03, §04, DEC_03/06/07/14, DEC_18), hooks (Bare, Receipt за вердиктом, «ні» unobserved, ім'я поза сесією, `exitCode` з `returnCodeInterpretation`), lang (Receipt, `nothrow()`, ShellError, FileValue, навичка), verify (рядки PermissionCheck, StepReceipt, інваріанти, S2, S3, P12), концепт §3.3–3.4, глосарій, план (Result P12, P3/P7, модулі, драйвери, пункти навички), навичка `plugin-hooks-steps` (195, 197, 199), учасник сесії в задачі й індексах
+- [x] Рецензія, раунд 2 (delta ∪ carry-over від `65b9d33a`, standard, знімок `90a04f24`): WARNINGS — A, B закрито; W1–W7 (should), P1–P3 (prefer) застосовано: записаний вердикт — якщо плагін вище в `tool.check` його не змінить, §03_03 у обидва боки, текст `asked`; `exitCode` за непорожнім `returnCodeInterpretation`, результат без помилки не дає ShellError; концепт §2.2, §3.4, §3.8; Verify фаз 4–5; Backlog; індекс кешу; діапазони P1–P12 і DEC_01–18; зведення «голий `ask`»; повний текст carry-over раунду 1
+- [x] Рецензія, раунд 3 (confirm, головний контекст): PASS
+- [x] Commit sign-off: «Так, комітити (Recommended)» (AskUserQuestion «Коміт фази 1», 2026-12-19 07:49); Phase 1 PL_NEXT → [DONE]
+- [x] Work list `implement` walked — end items 10 (— 5) · check 0 · report 7 · open 0
+- [ ] **Next:** фаза 2 PL_NEXT (`phases/implement.md`, новий блок Subtask): скелет мода `mods/next-steps`, тексти, лексер і розбір — [PL_NEXT_P2](../../docs/next_steps.plan.md#PL_NEXT_P2)
+
+**Activity:**
+- 07:49 (2026-12-19) — subtask Фаза 1 PL_NEXT → done; commit sign-off «так»
+- 17:51 — рецензія, раунд 2: WARNINGS (0 must); should і prefer застосовано в тій самій правці
+- 17:34 — рецензія, раунд 1: FAIL (2 must); A — зміна форми контракту → ескалація; розробник: «Чесний вердикт + стоп (Recommended)» (AskUserQuestion «Відмова») → SP_NEXT DEC_18, зонд P12; питання негативного огляду — no sweep question → SPEC-02 (Transition Checkpoint)
+- 16:38 — escalation (wrong value) → SP_NEXT за зондом P7: відмова приходить у `tool.call` як результат з помилкою; деталь контракту, виправлено у фазі (Receipt за вердиктом Check); питання негативного огляду — no sweep question (поведінка хоста, яку встановлює зонд)
+- 16:38 — P10 unobserved за рішенням розробника (Code Mode вимкнено в налаштуваннях людини)
+- 16:10 — фаза 1 PL_NEXT розпочата (implement, крок A)
+
 ## Coordination Notes
 
 - 10:38 [claude-session-9aeb611f] — upstream: 0 incoming · 0 unpushed
+- 17:34 [claude-session-79f7c881] — joined: та сама робота триває в сесії 79f7c881 після передачі контексту з 9aeb611f
 
 ## Blocking Issues
 
@@ -178,6 +210,9 @@
 | 2 (план) | delta ∪ carry-over (від `90becd02`) | full | standard — рівень раунду 1 | `8105c3aa` | FAIL — M1 закрито; 1 `must`, 4 `should`, 7 `prefer` | M2 `await` у §01_03 проти §02_06 (must, 1) — §01_03: «до першого `await` чи до кінця (будь-який `await` віддає керування, §02_06)»; S2 Advance — цикл, помилка перед взаємним очікуванням (should, 1); S3 очікування для переймання й `Promise.all`, рядок UNAWAITED_TASK (should, 1); S4 правило порядку мода замість «як у JS» (should, 1); S5 ескіз фази 3 із залежними (should, 1) |
 | 3 (план) | delta ∪ carry-over (від `8105c3aa`) | full | standard — рівень раундів 1–2 | `99318747` | WARNINGS — M2, S2, S3, S5 закрито; S4 (should, повтор 2) deferrable за peripheral; N1–N5 — попередження (обмеження раунду 3); усе застосовано | — |
 | 4 (план) | delta (від `99318747`) | confirm | — | — | PASS | — |
+| 1 (фаза 1) | full (уся різниця фази 1 відносно `365467f`) | full | standard — зміна контракту активної SP_NEXT (відмова в квитанції, поле `verdict`) | `65b9d33a` | FAIL — 2 `must`, 7 `should`, 2 `prefer` | A відмова після власного `allow` мода (must, 1) — prescribed fix: ескалувати як зміну форми контракту (PL_NEXT_P1 Notes); розробник вирішує в DEC SP_NEXT, як Receipt впізнає відмову кроку, чий вердикт мод підняв до `allow`, коли власний вердикт хоста стоїть вище; записати рішення в §01_05, §02_03, §02_05 і §04 та додати рядок §05_01 «auto, план з `judged`, правило `ask` людини → відмова → зупинка»; B правило «помилка під не-`allow` — зупинка» не узгоджено (must, 1) — prescribed fix: тією самою правкою, що закриває A, узгодити lang `nothrow()`, ShellError, FileValue, §02_11 (відмінність від `REPL`, пункт про зупинку), DEC_14 варіант A, концепт §3.3 і текст причини `denied` (`the call was denied`), а зупинці після схваленого провалу дати власний текст причини |
+| 2 (фаза 1) | delta ∪ carry-over (від `65b9d33a`) | full | standard — рівень раунду 1 | `90a04f24` | WARNINGS — A і B закрито; 0 `must`, 7 `should`, 3 `prefer` (deferrable за peripheral; застосовано в тій самій правці) | — |
+| 3 (фаза 1) | delta (від `90a04f24`) | confirm | — | — | PASS — правки W1–W7, P1–P3 на місці (перевірка за шаблонами), битих посилань у наборі next-steps 0, ще два зведення звужено до голого `ask` | — |
 
 ## Relevant Context
 
@@ -192,6 +227,7 @@
 ## Shared Activity Log
 
 - 16:07 [claude-session-9aeb611f] — subtask "План PL_NEXT" → done
+- 17:53 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 1 PL_NEXT: поділ парасольки SP_NEXT (`next_steps.hooks.sp.md`), зонди P1–P12 на sonnet (P10 unobserved), факти в SP_NEXT, навичку й Result плану; рецензія 3 раунди: A (відмова після власного `allow` мода) → SP_NEXT DEC_18 розробника, B і W1–W7 узгоджено в усіх твердженнях; правило SPEC-02; далі — коміт за словом розробника, потім фаза 2 PL_NEXT (скелет, тексти, лексер, розбір)
 - 16:04 [claude-session-9aeb611f] {s:pin} — фаза plan: план `docs/next_steps.plan.md` (PL_NEXT, draft, 9 фаз, DEC_01–05; DEC_02 власний розбір — розробник); escalation до SP_NEXT — DEC_17 async-функції (TaskValue, залежні, власне правило порядку), рецензія плану 3 раунди + confirm; урок → правило SPEC-01; чекає design sign-off
 - 15:02 [claude-session-9aeb611f] — subtask "Специфікація SP_NEXT" → done
 - 15:02 [claude-session-9aeb611f] {s:pin} — фаза spec завершена: SP_NEXT active (парасолька + `lang` + `verify`, DEC_01–16, зонди P1–P11), рецензія 3 раунди; коміт `c60335c` (концепт, спайк, специфікація); далі — план PL_NEXT

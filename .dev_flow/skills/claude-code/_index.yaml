@@ -63,8 +63,8 @@ skills:
     promotion: candidate
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-steps.md
-    skill: ClaudeCodePluginHooksSteps      # пункти 191 (спайк guarded_steps), 192 (Code Mode за документацією й типами 2.1.351; мова REPL — спайк next_steps), 194–196 (спайк next_steps: режим зі стану рушія, класифікатор і tool.judge для викликів плагіна, sec-default і класичні події дозволу), 2026-12-18; 191, 192 перенесено з plugin-hooks-context.md
-    topics: [turn.step, steps, answeredWithoutRequest, auto-mode, classifier, tool.judge, tool.check, permissions, engine-state, permission-mode, agent.call, ask-rule, sec-default, code-mode, REPL]
+    skill: ClaudeCodePluginHooksSteps      # пункти 191 (спайк guarded_steps), 192 (Code Mode за документацією й типами 2.1.351; мова REPL — спайк next_steps), 194–196 (спайк next_steps: режим зі стану рушія, класифікатор і tool.judge для викликів плагіна, sec-default і класичні події дозволу), 197–200 (зонди фази 1 PL_NEXT: відмова як помилка в tool.call, результати Bash і Read, $.tool.check і tool.list, доставки, субагенти, рядки квитанції), 2026-12-18; 191, 192 перенесено з plugin-hooks-context.md
+    topics: [turn.step, steps, answeredWithoutRequest, auto-mode, classifier, tool.judge, tool.check, permissions, engine-state, permission-mode, agent.call, ask-rule, sec-default, code-mode, REPL, tool.call, deny, tool-results, queued_command, agent.spawn, subagents, tool.list]
     source: implementation
     updated: 2026-12-18
     written_against: Claude Code 2.1.347

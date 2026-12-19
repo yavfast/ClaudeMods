@@ -1,7 +1,7 @@
 ---
 skill: ClaudeCodePluginHooksSteps
 domain: claude-code
-topics: [turn.step, steps, answeredWithoutRequest, auto-mode, classifier, tool.judge, tool.check, permissions, engine-state, permission-mode, agent.call, ask-rule, sec-default, code-mode, REPL]
+topics: [turn.step, steps, answeredWithoutRequest, auto-mode, classifier, tool.judge, tool.check, permissions, engine-state, permission-mode, agent.call, ask-rule, sec-default, code-mode, REPL, tool.call, deny, tool-results, queued_command, agent.spawn, subagents, tool.list]
 source: implementation
 updated: 2026-12-18
 kind: procedural
@@ -21,7 +21,7 @@ freshness:
    - Рядок — асистента: `message.id` `msg_hook_<uuid>`, модель кроку, нульовий `usage`, без `requestId`, позначки `answeredWithoutRequest: true`, `isUnmetered: true`, `madeBy: "model"`; `session.append` — двері `response`, origin `model`; `handle` є. Шматок `thinking` хука не записується; шматок `text` — окремий рядок з тим самим `message.id` (`apiBlockIndex` 0), у формі API — одне повідомлення `[text, tool_use]`.
    - Наступний справжній запит (підписаний thinking у кожному справжньому кроці), наступний хід і `--resume` (крок лише з `tool_use`) API приймає без помилки, хоч у підміненого кроку thinking немає. sec-default двері `turn.step` зонда не оминав (8 прогонів).
    - Модель такий виклик своїм не визнає (чужий `description`, немає свого міркування) і може повторити крок сама; текст хука «Harness: …» перед викликом вона читає як автора.
-   - Прибраний крок при контексті ~57k коштує 0,0121 $ (без ваг кешу — 0,1184 $); запис кешу переходить на наступний запит, тож чистий виграш ≈ 0,008 $ і ≈ 2 с. Не перевірено: opus, термінал, цикли субагентів, правило `ask` людини, режим плану.
+   - Прибраний крок при контексті ~57k коштує 0,0121 $ (без ваг кешу — 0,1184 $); запис кешу переходить на наступний запит, тож чистий виграш ≈ 0,008 $ і ≈ 2 с. Не перевірено: opus, правило `ask` людини в терміналі, режим плану; термінал і цикли субагентів — п. 197, 200 (фаза 1 PL_NEXT).
 
 <a id="p192"></a>
 192. **Code Mode — нативна форма кількох викликів за один крок, але лише в інтерактивному `claude` у терміналі; виклики скрипта проходять `tool.call` і `tool.judge` під іменами своїх інструментів** (офіційна документація `https://code.claude.com/docs/en/code-mode`, прочитано 2026-12-18; типи хоста 2.1.347 і 2.1.351 з навички `plugin-authoring`; наживо не перевірено; концепт `docs/next_steps.concept.md`)
@@ -42,11 +42,39 @@ freshness:
    - Крок плагіна через `turn.step` (походження engine/core), що пише: `tool.judge` → `next(e)` = `ask` «Classifier unavailable - blocking for safety» (2 мс); `allow` плагіна в `tool.judge` → відмова «The server-side auto mode classifier gave no verdict for Bash: the request that produced this action did not ask for one» (fail closed; n3). Повз класифікатор крок пускає лише `allow` у `tool.check` (guarded_steps r7, n9). Read-only крок режим auto пускає сам (n2).
    - Власний `$.agent.call` плагіна (типи 2.1.351: «`allow` runs it in the classifier's place on a call this plugin made with `$.agent.call`»): `allow` у `tool.judge` стоїть; `next(e)` дає справжній вердикт на окремий виклик (2,6 с; n4); результат у розмову не потрапляє.
    - Правило людини `deny` відмовляє, `ask` у `-p` — теж відмова; обидва стоять над `allow` плагіна в `tool.check` і `tool.judge`, у всіх шляхах і режимах (n3, n4, n6, n8). Діалог правила `ask` у терміналі не перевірено.
+   - Що хост лишить собі, плагін бачить у вердикті ядра (зонд P12 фази 1 PL_NEXT, прогін h1, режим auto, 2026-12-18): на правило `ask` людини `next(e)` у `tool.check` дає `{ decision: "ask", reason, rule: "Bash(echo NSP-ASK*)" }`, на голий `ask` режиму — лише `decision` і `reason`. `allow` плагіна на голий `ask` кроку без запиту виконує крок, а його ненульовий вихід приходить звичайною помилкою (`Exit code 1`); на правило `ask` хост відмовляє: `Claude requested permissions to use Bash, but you haven't granted it yet.` За типами хоста `ToolCheckResult` над `allow` плагіна стоять ще інструмент, що потребує людини, режим плану, межа організації (`ceiling`) та інструмент, який дозволяє лише класифікатор (приклад типів: звіт субагента).
 
 <a id="p196"></a>
 196. **На рівні user `cc-plugin-sec-default` оминає `classic.PermissionRequest` і `classic.UserPromptSubmit` плагіна; `classic.PermissionRequest` у режимі auto не спрацьовує** (спайк `docs/next_steps.spike.md`, прогони n1, n5; CLI 2.1.347, 2026-12-18)
    - Діалог людини плагін рівня user відповіддю в `classic.PermissionRequest` не замінить, а режим з `permission_mode` класичної події не прочитає — для режиму є стан рушія (п. 194). Мод рівня managed не перевірено.
 
+<a id="p197"></a>
+197. **Відмову виклику хост віддає хукові `tool.call` не як `{ deny }`, а як результат з помилкою; `deny`, повернений плагіном після `next`, заміняє цей результат, а `context` на результаті з помилкою модель теж читає** (фаза 1 PL_NEXT, зонд рівня user `nsp` через `--plugin-dir`; CLI 2.1.347, `claude-sonnet-5-5`, `claude -p` stream-json і термінал під GNU screen, 2026-12-18; `.dev_flow/cache/live-test/next-steps-p1/`, Result фази 1 `docs/next_steps.plan.md`)
+   - Заборона правилом, `ask` у хості без людини і Esc у діалозі дозволу дають `next(e)` = `{ ref, result: "Error: <причина>", text: "<причина>", isError: true }` (`This command requires approval`; у режимі auto на правило `ask` — `Claude requested permissions to use Bash, but you haven't granted it yet.`, зонд P12; `The user doesn't want to proceed with this tool use. …`). Відповідь «ні» в діалозі не перевірено: зонд натискав лише Esc. Відмову від власної помилки інструмента відрізняє лише вердикт, який бачив `tool.check` плагіна на цей `tool_use_id`.
+   - `{ deny: <причина + речення плагіна> }` після `next` модель читає як `<tool_use_error>…</tool_use_error>` з усім текстом; `{ ...r, context: [...] }` на результаті з помилкою теж доходить до моделі.
+   - У терміналі крок з вердиктом `ask` показує звичайний діалог дозволу з `description` кроку підписом; «так» виконує крок, Esc відхиляє й закінчує хід («Interrupted · What should Claude do instead?»), а `$.tool.check` у хуку після цього кидає `HooksError`.
+
+<a id="p198"></a>
+198. **Структуровані результати вбудованих інструментів у `tool.call`: Bash без помилки — `result.stdout` з уже злитим потоком помилок; Bash з ненульовим виходом — лише текст `Exit code <n>\n<вивід>`; Read — `result.file` з вмістом без номерів рядків** (фаза 1 PL_NEXT, зонд рівня user `nsp` через `--plugin-dir`; CLI 2.1.347, `claude-sonnet-5-5`, `claude -p` stream-json і термінал під GNU screen, 2026-12-18; `.dev_flow/cache/live-test/next-steps-p1/`, Result фази 1 `docs/next_steps.plan.md`)
+   - Bash без помилки: `result` = `{ stdout, stderr: "", interrupted, isImage, noOutputExpected, returnCodeInterpretation?, … }` (`echo a; echo b >&2` → `stdout` `a\nb`); вихід 1 команди `grep` — без помилки, `returnCodeInterpretation: "No matches found"`. Ненульовий вихід: `isError`, `result` — рядок `Error: Exit code 4\no1\ne1`, `text` — `Exit code 4\no1\ne1`. Складену команду з `exit N` перевірка дозволу ділить і питає окремо про `exit N`.
+   - Read: `result` = `{ type: "text", file: { filePath, content, numLines, startLine, totalLines } }`; `numLines` рахує порожній рядок після кінцевого переносу; файл з 2 500 рядків повернуто цілим; з `offset`/`limit` — `startLine` і `numLines` частини. Edit: `result` з `filePath`, `oldString`, `newString`, `originalFile`, `structuredPatch`, `contentNotInModelContext`.
+   - Інструмент плагіна (`named-values`) може віддати `{ result: "<рядок>" }` без `text`. Хук, що відповідає за Bash сам, мусить дати `result` форми Bash (об'єкт); рядок дає помилку `tool.call step resolved Bash with a result that does not match its output shape`.
+
+<a id="p199"></a>
+199. **Запит `$.tool.check({ tool, input })` з хуків плагіна дає той самий вердикт, що й виклик на той самий вхід; ім'я поза сесією він не судить, а кидає виняток; `$.tool.list()` віддає відкладені інструменти без позначки** (фаза 1 PL_NEXT, зонд рівня user `nsp` через `--plugin-dir`; CLI 2.1.347, `claude-sonnet-5-5`, `claude -p` stream-json і термінал під GNU screen, 2026-12-18; `.dev_flow/cache/live-test/next-steps-p1/`, Result фази 1 `docs/next_steps.plan.md`)
+   - З `tool.run` і `tool.call` — 1–12 мс; `allow`, `ask`, `deny` збіглися з вердиктом ядра на крок у режимі acceptEdits, у головному ході й у субагенті (запит іде без `agentId`); у режимі auto — голий `ask`, `ask` правила й `allow` у головному ході (зонд P12). Режим `default` не перевірено. Невідоме ім'я: `HooksError: <plugin>: $.tool.check: no tool named "X" in this session`.
+   - `ToolInfo` = `{ name, description, mcp, registeredBy? }`: схеми входу й позначки відкладеного немає. Відкладений, не завантажений `CronList` є в переліку, і крок з ним виконується. На CLI 2.1.347 інструмент субагента — `Agent` (`Task` немає), `PowerShell` на Linux немає.
+   - Крок з іменем, якого немає в сесії, дає `<tool_use_error>Error: No such tool available: X</tool_use_error>` без жодного хука `tool.call`: квитанцію видно лише в рядках розмови. Інструмент поза обмеженим набором субагента не перевірено.
+
+<a id="p200"></a>
+200. **Кроки без запиту поруч з доставками, субагентами й іншими хуками: повідомлення людини приходить між квитанцією кроку й наступним `turn.step`; `turn.step` субагента без `next` теж дає крок; `agent.spawn` несе режим батька; квитанцію, на яку відповів хук вище, видно в `$.session.messages`** (фаза 1 PL_NEXT, зонд рівня user `nsp` через `--plugin-dir`; CLI 2.1.347, `claude-sonnet-5-5`, `claude -p` stream-json і термінал під GNU screen, 2026-12-18; `.dev_flow/cache/live-test/next-steps-p1/`, Result фази 1 `docs/next_steps.plan.md`)
+   - Повідомлення, набране посеред кроків: `session.append` двері `delivery`, `attachment` `queued_command`, рамка `The user sent a new message while you were working:`; origin `composer` у терміналі, `unclassified` у stream-json. Приходить після того, як хук `tool.call` кроку повернув результат, і до наступного `turn.step`. Сповіщення фонової задачі має рамку `[SYSTEM NOTIFICATION - NOT USER INPUT]`.
+   - `turn.step` з `agentId`, на який плагін відповів без `next`, дає кроки в ході субагента: рядки `msg_hook_…` з `answeredWithoutRequest` у транскрипті субагента; stream-json пересилає з них лише `tool_use`, без шматка `text`.
+   - `agent.spawn`: `e.permissionMode` — режим батька (`acceptEdits`), `next(e).agentId` — той самий рядок, що `agentId` у `tool.run`, `tool.check`, `tool.call` і `turn.step` субагента; вердикти його кроків ідуть за цим режимом.
+   - Хук `tool.call` вище, що відповів без `next`, ховає квитанцію від хуків нижче; наступний `turn.step` бачить її в `$.session.messages({ last: 2 })` (з `agentId` у субагенті): рядок `role: "user"`, `toolResults: [{ tool_use_id, text, isError, result }]`.
+   - Модуль хуків будує `new RegExp(source, flags)` з рядка (прапорці `g i u y s`, іменовані групи); хибне джерело — `SyntaxError` (на відміну від `new Function`, п. 193).
+
 ## Structural events
 
 - 2026-12-18 — створено: пункт 191 перенесено дослівно з [plugin-hooks-context.md](plugin-hooks-context.md) (файл виріс до 4284 слів > `full_read_limit` 4000); пункт 192 — новий у цій самій зміні (того дня написаний у `plugin-hooks-context.md` і перенесений сюди до першого коміту); пункти 194–196 і доповнення до 192 — зі спайку next_steps (`claude-session-9aeb611f`).
+- 2026-12-18 — пункти 197–200 — з зондів фази 1 PL_NEXT (`claude-session-79f7c881`).

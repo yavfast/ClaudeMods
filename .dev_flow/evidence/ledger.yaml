@@ -21,6 +21,15 @@ outcomes:
     state: open
     verdicts: []
 entries:
+  - id: LED_20261218_02
+    lesson: "специфікація, що записує вердикт і читає його пізніше, називає кожного, хто може змінити вердикт після запису (хост над дозволом плагіна, плагін вище в ланцюгу, межа організації), і що тоді робить пізніший крок (SP_NEXT DEC_18: відмова після власного allow мода)"
+    artifact: .dev_flow/rules/spec-sweep.md#SPEC-02
+    owner_kind: rule
+    problem_class: "spec-sweep:recorded verdict overridden later"
+    trigger: "наступна задача, що виконує фазу specification"
+    state: open
+    verdicts: []
+    observations: []
   - id: LED_20261218_01
     lesson: "специфікація, що допускає мову як вхід, визначає значення кожної конструкції, зокрема незавершеної роботи, і порядок її завершення (SP_NEXT DEC_17: async-функції без значення виклику)"
     artifact: .dev_flow/rules/spec-sweep.md#SPEC-01

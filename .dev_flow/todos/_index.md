@@ -46,6 +46,7 @@
 | TD_20261217_155500_handback-references | named-values: підсумковий звіт субагента (SubagentHandback) мод розгортає як будь-який вхід, тож виклик шаблону чи посилання, які звіт цитує, відмовляють увесь звіт (`NV_UNKNOWN_NAME`); речення в рядку субагента — зроблено 2026-12-17, лишився варіант «звіт — буквальне місце» | Standard | concept | друга відмова звіту через позначку після речення в рядку субагента, або наступна правка C_NVAL 3.1 «Де ні» | candidate |
 | TD_20261217_155501_reviewer-report-format | dev-flow: бриф рецензента називає блоки ролі `rules`, `pre_commit_review`, `convergence`, а формату звіту кроку 5 у них немає — рецензент шукає його в phases/review.md | Trivial | skill | наступна правка навички dev-flow або наступна рецензія, де рецензент шукатиме формат | candidate |
 | TD_20261217_160135_command-templates-spec | Шаблони команд named-values: специфікація, план і реалізація за C_NVAL 3.11, DEC_22, DEC_23; прототип `.dev_flow/proto/param-aliases/` | Architectural | spec | запит розробника або наступна задача мода named-values | promoted |
+| TD_20261218_175250_named-values-log-anchors | 8 битих локальних посилань на якорі рішень: `docs/named_values.concept.log.md` (`#C_NVAL_DEC_18`–`20`) і `docs/named_values.plan.log.md` (`#PL_NVAL_DEC_05`–`08`) посилаються на якорі, яких у тих самих файлах немає (знайдено перевіркою посилань фази 1 PL_NEXT, задача `task_20261218_103808_guarded-steps-mod`) | Trivial | fix | наступна правка документів набору `named_values` або `/dev-flow audit docs` | candidate |
 
 ## Entries
 

@@ -107,3 +107,6 @@ categories:
       - name: SPEC-01
         severity: should
         summary: Say what each construct of an input's language evaluates to, values of unfinished work included, and in what order they settle
+      - name: SPEC-02
+        severity: should
+        summary: Say what happens when another decider overrides a verdict the spec records and later relies on
