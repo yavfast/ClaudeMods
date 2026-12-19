@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261218_103808_guarded-steps-mod`
 > **Created:** 2026-12-18 10:38
-> **Last updated:** 2026-12-19 11:37
+> **Last updated:** 2026-12-19 13:05
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-9aeb611f`, `claude-session-79f7c881`
 > **Autonomy:** `checkpoints`
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT), фаза 5 — хуки мода й зв'язування (in-progress) |
+| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT), фаза 7 — навичка `next-steps:writing-plans` і пакування (done); далі фаза 8 — живі сценарії |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` — default for `implement` — see `references/role-styles.md` (dev-flow skill) |
 | **Stage** | `working` — моди встановлені й працюють у кожній сесії цієї машини (CLAUDE.md, «Live testing») |
@@ -326,7 +326,8 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 5 · o
 - [x] Docs sync: SP_HELP_02_09 «Оновлення» — правило замість позначеного виключення, «Підтвердження» — крок із запитом без `usage`; SP_HELP §03_03 (рядок SP_CTX §02); SP_CTX §02 (преамбула) і §02_12; SP_NEXT §02_10 — реалізовано; CLAUDE.md (рядок `hooks/cacheclock.ts`); Changelog і Updated кожного; концепт C_HELP_03_04 і глосарій («час останнього запиту») — без змін; run-map і мапа — без змін
 - [x] Рецензія: раунд 1 (full, standard, `58311f25`) — WARNINGS: F1 `should` DOC-01 (діаграма станів SP_HELP §04_04 і поле `lastRequestAt` §01_07 казали старе правило), F2, F3 `prefer` (коментарі `register.ts` і `cacheclock.ts`); виправлено за приписами; раунд 2 confirm (`c58faa89`) — PASS; тести 35/35 і `tsc` 0 після правок
 - [x] Кінець фази: E1 — `tsc` 0, `validate` ✔, 35/35; Docs sync: SP_HELP (§01_07, §02_09, §03_03, §04_04, Changelog), SP_CTX (§02 преамбула, §02_12), SP_NEXT hooks §02_10, CLAUDE.md, план (Phase 6 DONE, Result); run-map і мапа — без змін; E2 — список порожній; E3 — DOC-01 доповнено (твердження правила в діаграмі станів, описі поля, рядку підсумку), LED_20261219_04 з двома `recurred` (фази 1 і 6) — Remedy not holding; journal scan не засіяно; E4 — основні критерії фази перевірено тестом, рядок «`tick` і перевірка» — частково (перевірка в зв'язуванні — S7 фази 8); новий тест названо `keep` (`spec`); лише тести задачі
-- [ ] **Next:** слово розробника на коміт фази 6 (AskUserQuestion «Коміт фази 6») — `phases/implement.md` § Implementation Workflow, крок 15
+- [x] Коміт `8d3ced0` (12:33) за словом розробника «Так, комітити» (AskUserQuestion «Коміт фази 6»); без push — main на 8 комітів попереду origin/main
+- [ ] **Next:** фаза 7 PL_NEXT (`phases/implement.md`, новий блок Subtask): навичка `next-steps:writing-plans` і пакування — `skills/writing-plans/SKILL.md`, `tests/skill-check.sh`, рядок маркетплейсу, CLAUDE.md, `_framework.md`, мапа (PL_NEXT_P7)
 
 Work list `implement` walked — end items 7 (— 0) · check 0 · report 0 · open 0 · named: звіт фази 6 у чаті
 
@@ -334,6 +335,30 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 0 · o
 - 12:18 — фаза 6 PL_NEXT розпочата (implement) за словом розробника «Продовжуй наступні фази згідно плану»
 - 12:22 — рецензія, раунд 1: full, рівень standard (виконуваний код, змінений контракт SP_HELP_02_09, критичність core — C_HELP_03_04), знімок `58311f25`
 - 12:29 — рецензія, раунд 1: WARNINGS (F1 `should` DOC-01, F2–F3 `prefer`), виправлено за приписами; раунд 2 confirm — PASS; фаза 6 → done, коміт — за словом розробника
+
+### Subtask: Фаза 7 PL_NEXT — навичка й пакування
+> Author: `claude-session-79f7c881` — Created: 12:38 — Last updated: 13:05 — Status: `done`
+
+**Goal:** [PL_NEXT_P7](../../docs/next_steps.plan.md#PL_NEXT_P7): навичка `next-steps:writing-plans` (`mods/next-steps/skills/writing-plans/SKILL.md`, зміст [SP_NEXT_02_11](../../docs/next_steps.lang.sp.md#SP_NEXT_02_11)), остаточний TOOL_DESCRIPTION ([SP_NEXT_02_01](../../docs/next_steps.sp.md#SP_NEXT_02_01)), `tests/skill-check.sh`, рядок маркетплейсу `claudemods`, CLAUDE.md, `docs/_framework.md`, мапа проєкту.
+
+**Phase start:** `▶ implement · chat українська / docs українська · style formal · rules STRUCT-06, STRUCT-08 (mods/*/hooks/** — texts.ts), DOC-01, DOC-02 (docs/**), PROC-01 (.dev_flow/tasks/**) · skills claude-code/plugin-hooks-api (39 — навички плагіна, 2.1.295), plugin-hooks-dev (56 — маркетплейс), build/run-map · tools — · stage working`
+
+**Progress:**
+- [x] Старт: чеклист `implement` свіжий (найновіше джерело — індекс правил, старше за файл); ворота Plan → Code — passed (design sign-off у блоці «План PL_NEXT», 16:07; фази 1–6 — DONE); upstream: 8 unpushed, 0 incoming за локальними посиланнями; profile — environment.md (фактів фаза не бере); docs — _index, _glossary, _framework є; Reach — TOOL_DESCRIPTION (`hooks/texts.ts`, єдиний вжиток — реєстрація в `hooks/run.ts`, тести його тексту не перевіряють), SKILL_NAME (тексти мода), нові файли навички й перевірки, `.claude-plugin/marketplace.json`, CLAUDE.md, `docs/_framework.md`, `.session-view/map.json`, run-map; recovery points — усі змінювані файли в git, робоче дерево чисте, крім цього файла задачі; нові файли створює задача
+- [x] Навичка: `mods/next-steps/skills/writing-plans/SKILL.md` (опис 220 з 250, файл 7 404 з 9 000 символів; зміст §02_11, чотири приклади до 8 рядків); тимчасова перевірка — чотири приклади пройшли через інтерпретатор (`tests/steps.ts`) з очікуваними значеннями; остаточний TOOL_DESCRIPTION (`hooks/texts.ts`: «Before your first plan, open the skill …»), тест `tests/texts.test.ts` (keep `spec`: рядок RegisterPlan «опис інструмента» §05_01)
+- [x] Перевірка навички: `tests/skill-check.sh` — назва й тека за SKILL_NAME, межі, повне ім'я `mcp__next-steps__plan` в описі й тексті (STRUCT-08), межі плану за константами, словник прикладів за таблицями `builtins.ts`, `calls.ts`, `settle.ts` (вбудований `python3 -I`); на зіпсованій копії відмовляє за кожним видом порушення
+- [x] Пакування: рядок `next-steps` у `.claude-plugin/marketplace.json` (`claude plugin validate .` — ✔); CLAUDE.md (What this repo is, Commands, розділ «The next-steps mod», Traceability IDs); `docs/_framework.md` (розділ «Мод next-steps»: порт, навичка, 7 шарів, стан); README (рядок таблиці, розділ next-steps, запуск, встановлення, вимоги, перевірки); мапа — `next.skill`, about `next` і `next.tests` (op `map`: 46 об'єктів, ok); run-map (107 тестів, 15 файлів, ≈ 5,8 с; skill-check ≈ 0,1 с; `lib es2023`)
+- [x] Тести: `Test set:` увесь мод (усі тести мода — тести задачі, run-map) — 107/107, 5,8 с; `tsc` (тимчасовий tsconfig над типами 2.1.347, `lib es2023`) — exit 0; `claude plugin validate mods/next-steps` — ✔ з попередженнями; `sh mods/next-steps/tests/skill-check.sh` — 0
+- [x] Рецензія: раунд 1 (full, standard, `b34c5828`) — WARNINGS: F1–F4 `should` (F1 — хибні проходи словника прикладів: неназвані вільні імена, статичні члени як методи, регулярний вираз ховав решту прикладу, параметри не оголошені; F2 — межа SLICE_MS не перевірялася; F3 — поле опису без власного опису; F4 — рядок `_framework.md` у `docs/_index.md`), F5–F9 `prefer`; виправлено за приписами (F1 — кроки 1–4: вільне ім'я перевіряється завжди, регулярні вирази й числа в розборі, оголошення параметрів, `catch` і деструктурування); раунд 2 confirm (`0bc24200`) — PASS: різниця відповідає приписам, `skill-check.sh` — 0, зіпсовані копії рецензента (`process`, `globalThis`, `.parse()`, `Date` за регулярним виразом, «about ten seconds») відмовлено, `(fn) => fn()` — проходить; тести мода — reuse (хуки й тести після прогону 12:47 не змінювалися)
+- [x] Кінець фази: E1 — `tsc` 0 (після останньої правки коду, `texts.ts`), `validate` ✔, 107/107, `skill-check.sh` 0; Docs sync: SP_NEXT lang §02_11, verify §05_01 (рядки «Навичка», RegisterPlan «опис інструмента»), план (Phase 7 DONE, Result, Changelog), CLAUDE.md, README, `docs/_framework.md`, `docs/_index.md`, мапа, run-map; E2 — check 0 · report 1 · open 0; E3 — пункт 201 навички claude-code (`plugin-hooks-lists.md`, рядок у `plugin-hooks.md`, індекс), правило SPEC-05 (`.dev_flow/rules/spec-sweep.md`, індекс правил) з LED_20261219_05, третє `recurred` DOC-01 у LED_20261219_04 (F4) — Remedy not holding; journal scan не засіяно; E4 — основні критерії фази перевірено (`skill-check.sh`, `texts.test.ts`, тимчасовий прогін прикладів); новий тест названо `keep` (`spec`); лише тести задачі; живий перелік навички — unobserved до фази 8
+- [ ] **Next:** коміт фази 7 — за словом розробника (AskUserQuestion «Коміт фази 7»); потім фаза 8 PL_NEXT (`phases/implement.md`, новий блок Subtask): живі сценарії S1–S7 (`.dev_flow/cache/live-test/next-steps-live/`), перегенерувати чеклист `implement` (індекс правил новіший — SPEC-05)
+
+Work list `implement` walked — end items 7 (— 0) · check 0 · report 1 · open 0 · named: пункт 201 навички claude-code (E3) і звіт фази 7 у чаті
+
+**Activity:**
+- 12:38 — фаза 7 PL_NEXT розпочата (implement) за словом розробника «Продовжуй наступні фази згідно плану»
+- 12:47 — Upstream Escalation (ескалація до специфікації): приклад §02_11 «`tools.Grep` → `tools.Read` → `tools.Edit`» не працює в головній сесії хоста 2.1.352 цього проєкту — інструментів `Grep` і `Glob` немає (перелік середовища context-editor); рішення агента — пошук через `$`, навичка каже про NO_TOOL; lang §02_11 і verify §05_01 виправлено в цій фазі; питання огляду специфікацій — `no sweep question` (факт хоста, якого специфікація не мала)
+- 13:05 — рецензія, раунд 1: full, рівень standard (нова виконувана перевірка й синхронізація документів), знімок `b34c5828` — WARNINGS (F1–F4 `should`, F5–F9 `prefer`), виправлено за приписами; раунд 2 confirm (`0bc24200`) — PASS; фаза 7 → done, коміт — за словом розробника
 
 ## Coordination Notes
 
@@ -371,6 +396,8 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 0 · o
 | 3 (фаза 5) | confirm N1–N5 | confirm | — | `a92ca5a1` | PASS (основний контекст) | — |
 | 1 (фаза 6) | full (уся різниця фази 6 відносно `27da7da`) | full | standard — виконуваний код годинника кешу, змінений контракт SP_HELP_02_09, критичність core (C_HELP_03_04) | `58311f25` | WARNINGS — 0 `must`, 1 `should` (F1: DOC-01 — діаграма станів §04_04 і поле `lastRequestAt` §01_07 SP_HELP), 2 `prefer` (F2, F3: коментарі); застосовано за приписами | — |
 | 2 (фаза 6) | confirm F1–F3 | confirm | — | `c58faa89` | PASS (основний контекст) | — |
+| 1 (фаза 7) | full (уся різниця фази 7 відносно `8d3ced0`) | full | standard — нова виконувана перевірка (`skill-check.sh`) і синхронізація документів; критичність peripheral (C_NEXT) | `b34c5828` | WARNINGS — 0 `must`, 4 `should` (F1 словник прикладів — хибні проходи; F2 SLICE_MS; F3 поле опису; F4 `docs/_index.md`), 5 `prefer` (F5–F9); застосовано за приписами | — |
+| 2 (фаза 7) | confirm F1–F9 | confirm | — | `0bc24200` | PASS (основний контекст) | — |
 
 ## Relevant Context
 
@@ -384,6 +411,8 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 0 · o
 
 ## Shared Activity Log
 
+- 13:05 [claude-session-79f7c881] — subtask "Фаза 7 PL_NEXT — навичка й пакування" → done
+- 13:05 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 7 PL_NEXT: навичка `next-steps:writing-plans` (чотири приклади, приклад правки без `Grep` — plugin-hooks 201), остаточний опис інструмента `plan`, `tests/skill-check.sh`, рядок маркетплейсу, CLAUDE.md, README, `_framework.md`, мапа; правило SPEC-05
 - 12:29 [claude-session-79f7c881] — subtask "Фаза 6 PL_NEXT — годинник кешу context-editor" → done
 - 12:29 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 6 PL_NEXT: крок без запиту (`stopReason` без `usage`) не оновлює годинник кешу context-editor — `answeredWithoutRequest`, `stepEnded` у `cacheclock.ts`, `stepDone`; тест `keep`; SP_HELP_02_09 — правило замість виключення, узгоджено SP_HELP §01_07, §03_03, §04_04, SP_CTX §02, §02_12, CLAUDE.md; рецензія 2 раунди (F1 DOC-01 → текст правила доповнено, LED_20261219_04); далі — коміт за словом розробника, потім фаза 7 (навичка й пакування)
 - 12:14 [claude-session-79f7c881] — subtask "Фаза 5 PL_NEXT — хуки мода й зв'язування" → done

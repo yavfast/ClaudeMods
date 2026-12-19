@@ -1,9 +1,9 @@
 ---
 skill: ClaudeCodePluginHooksLists
 domain: claude-code
-topics: [skill.prompt, tool.list, command.list, command.register, tool.describe, isDeferred, engine-state, servers, plugins, session.version, sec-default, skills]
+topics: [skill.prompt, tool.list, command.list, command.register, tool.describe, isDeferred, engine-state, servers, plugins, session.version, sec-default, skills, Grep, Glob]
 source: implementation
-updated: 2026-12-06
+updated: 2026-12-19
 kind: procedural
 promotion: candidate
 freshness:
@@ -37,6 +37,9 @@ freshness:
 
 <a id="p147"></a>
 147. **Переліки сесії залежать від поверхні: термінал і stream-json одного хоста дають різні інструменти, команди, сервери й плагіни** (CLI 2.1.337, той самий проєкт і машина; `env-live/out/s*` і `t*`). Stream-json (`-p`): 101 інструмент, 95 навичок і команд (52 вбудовані), 5 MCP-серверів (не `disabled`), 11 плагінів. Термінал: 149 інструментів, 154 навички й команди (108 вбудованих), 8 MCP-серверів — додатково `ide`, `claude-artifacts` і `plugin:figma:figma` (`needs-auth`), 17 плагінів — додатково вбудовані плагіни термінала `cc-plugin-tips`, `cc-plugin-diff`, `cc-plugin-promos`, `cc-plugin-title-mark`, `cc-plugin-terminal-progress`, `cc-plugin-example-prompts`. Розширення VS Code має власний вбудований хост, версія якого буває іншою за версію CLI (на цій машині — 2.1.336 і 2.1.337 поруч у `~/.vscode-oss/extensions/`), тож мод, що зберігає переліки на проєкт, не може вважати їх спільними для всіх сесій проєкту.
+
+<a id="p201"></a>
+201. **Головні сесії хостів 2.1.337–2.1.352 на цій машині не мають інструментів `Grep` і `Glob`: пошук іде через Bash** (переліки інструментів середовища context-editor, `~/.claude/context-editor/.environment/projects/*.json`: головна сесія цього проєкту на 2.1.352, живі сесії `live7` на 2.1.346; субагент-рецензент фази 7 PL_NEXT, 2026-12-19, теж без них). Зондові сесії з обмеженим набором інструментів (2.1.340, 2.1.346: `Bash`, `Edit`, `Glob`, `Grep`, `Read`, `ToolSearch`, `Write`) їх мали. Наслідок для мода: текст для агента, приклад навички чи скрипт, що кличе `Grep` або `Glob` на ім'я, у звичайній сесії не знаходить інструмента (`next-steps`: зупинка NO_TOOL) — шукайте через Bash (`grep`, `rg`) або перевіряйте ім'я за `$.tool.list()`.
 
 ## Structural events
 

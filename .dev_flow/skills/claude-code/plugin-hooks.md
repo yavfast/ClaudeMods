@@ -265,6 +265,7 @@ freshness:
 | 198 | Результати в `tool.call`: Bash — `result.stdout` (stderr злито), ненульовий вихід — лише текст `Exit code <n>`; `grep` з виходом 1 — без помилки; Read — `result.file` без номерів; відповідь за Bash мусить мати форму Bash | [plugin-hooks-steps.md#p198](plugin-hooks-steps.md#p198) |
 | 199 | `$.tool.check` з хука = вердикт виклику; ім'я поза сесією — виняток; `ToolInfo` без схеми й позначки відкладеного; крок невідомого інструмента — без хуків `tool.call` | [plugin-hooks-steps.md#p199](plugin-hooks-steps.md#p199) |
 | 200 | Повідомлення людини між квитанцією кроку й наступним `turn.step`; `turn.step` субагента без `next` — крок; `agent.spawn` — режим батька й `agentId`; квитанція, на яку відповів хук вище, — у `$.session.messages`; `RegExp` з рядка в модулі працює | [plugin-hooks-steps.md#p200](plugin-hooks-steps.md#p200) |
+| 201 | Головні сесії 2.1.337–2.1.352 без `Grep` і `Glob` (пошук через Bash); зондові сесії з обмеженим набором їх мають; ім'я інструмента в тексті для агента — за `$.tool.list()` | [plugin-hooks-lists.md#p201](plugin-hooks-lists.md#p201) |
 
 ## References
 

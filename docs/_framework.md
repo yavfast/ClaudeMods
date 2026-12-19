@@ -1,9 +1,9 @@
-# Архітектурна карта: context-editor, visual і named-values
+# Архітектурна карта: context-editor, visual, named-values і next-steps
 
 > **Status:** active
-> **Updated:** 2026-12-14 (фаза 12 PL_NVAL: модуль `skills` — теки навичок, вбудовані `transcripts_dir`, `memory_dir` і `skill_<ім'я>` у `resolve`, факти хоста в `HostInfo` — розділ [Мод named-values](#мод-named-values))
+> **Updated:** 2026-12-19 (фаза 7 PL_NEXT: розділ [Мод next-steps](#мод-next-steps) — шари, порт хоста, навичка, стан у пам'яті модуля)
 >
-> Жива карта шарів модів `mods/context-editor`, `mods/visual` (розділ [Мод visual](#мод-visual)) і `mods/named-values` (розділ [Мод named-values](#мод-named-values)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її лише `onboard` і `audit code`, не фічі.
+> Жива карта шарів модів `mods/context-editor`, `mods/visual` (розділ [Мод visual](#мод-visual)), `mods/named-values` (розділ [Мод named-values](#мод-named-values)) і `mods/next-steps` (розділ [Мод next-steps](#мод-next-steps)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її `onboard`, `audit code` і синхронізація документів наприкінці задачі, що змінила шари мода.
 
 ## Джерела
 
@@ -118,3 +118,25 @@
 | Зв'язування | `register` | `agents`, `calls`, `card`, `mask`, `resolve`, `space`, `start`, `sweep`, основа |
 
 **Де живе стан.** Диск, `$HOME/.claude/named-values/` (700, файли 600): `global.toml` і `projects/<ключ кореня>.toml` — файли людини (підмножина TOML; мод пише в них хірургічно, під замком `<файл>.lock`); `sessions/<session_id>/space.json` (записи значень сесії, резервування захоплень, `used`) і `values/<name>` (вміст); `.sweep` (час прибирання). Пам'ять модуля (`register.ts`): `Memory` (час завантаження, кеш знімків, `sources`, `used` із відкладеними змінами, покинуті резервування), `MaskMemory` (`retired`, попередня побудова, кеш файлів вмісту, черга побудов, `failed`), множина переписаних викликів, множина `listed` (сесії, яким модуль дав перелік на початку сесії, [SP_NVAL_DEC_13](./named_values.sp.md#SP_NVAL_DEC_13)), лічильники `hinted` (нагадування про константи за сесією, агентом і посиланням, [SP_NVAL_DEC_14](./named_values.sp.md#SP_NVAL_DEC_14)); перезавантаження модуля скидає їх ([§01_10 SP_NVAL](./named_values.data.sp.md#SP_NVAL_01_10)).
+
+## Мод next-steps
+
+Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The next-steps mod»), концепт [next_steps.concept.md](./next_steps.concept.md), специфікація [next_steps.sp.md](./next_steps.sp.md) з дочірніми `next_steps.lang.sp.md` (мова, значення, Advance, навичка), `next_steps.hooks.sp.md` (хуки), `next_steps.verify.sp.md`, план [next_steps.plan.md](./next_steps.plan.md), спайки [guarded_steps.spike.md](./guarded_steps.spike.md) і [next_steps.spike.md](./next_steps.spike.md), пастки хоста — пункти 191–200 тематичного файла [plugin-hooks-steps.md](../.dev_flow/skills/claude-code/plugin-hooks-steps.md).
+
+**Порт.** `HostPort` (`hooks/run.ts`: годинник для меж плану, монотонний годинник зрізу інтерпретатора, випадкові ідентифікатори кроків, перелік інструментів сесії, перевірка дозволу наперед `$.tool.check`, режим рушія, рядки розмови агента, корінь проєкту, журнал налагодження); інтерпретатор бере свої `InterpPorts` (`hooks/interp.ts`: час, черга викликів, журнал плану, глобальні імена викликів). `register.ts` прив'язує `HostPort` до `$` і нічого не вирішує.
+
+**Навичка.** `skills/writing-plans/SKILL.md` — коли план окупається, мова й відмінності від `REPL`, кроки мода, зупинки, дозвіл, іменовані значення, Code Mode, чотири приклади; межі, повне ім'я інструмента, межі в тексті й словник прикладів перевіряє `tests/skill-check.sh` (за таблицями `builtins.ts`, `calls.ts`, `settle.ts`), бо тести плагіна файлів не читають.
+
+**Шари (граф імпорту значень, фаза 7 PL_NEXT: 15 модулів, 7 136 рядків).** Нижчий шар не імпортує значень вищого; імпорти типів не враховано.
+
+| Шар | Модулі | Імпортують |
+|-----|--------|-----------|
+| Основа | `texts` (тексти, коди відмов, константи, схема й опис інструмента `plan`) | — |
+| Значення | `values` (значення мови, незавершені значення з залежними, подання значення) | основа |
+| Мова | `lexer` (один прохід індексом), `parser` (рекурсивний спуск, перевірки скрипта), `builtins` (глобальні імена й методи мови), `interp` (інтерпретатор: задачі, зріз, Advance мови) | значення, основа; усередині: `lexer` → `parser`, `builtins` → `interp` |
+| Виклики | `calls` (`tools`, `$`, `file`, StepCall, черга), `settle` (підсумок виклику з результату кроку), `returntext` (повернений текст) | значення, основа |
+| План | `run` (PlanRun і його реєстр у пам'яті модуля, PlanCall, Advance хоста, Finish) | мова, виклики, основа |
+| Хуки | `permission` (Check), `step` (ModStep — крок без запиту), `receipt` (StepReceipt), `stops` (зупинки від подій, CodeModeGate) | план, виклики, основа |
+| Зв'язування | `register` | хуки, план |
+
+**Де живе стан.** Лише пам'ять модуля (`Memory` у `run.ts`): плани за агентом (`runs`), плани, які класифікатор судив цілком (`judgedPlans`), агенти, що кликали `REPL` (`codeModeAgents`), режими субагентів з `agent.spawn` (`agentModes`), останній крок кожного агента (`lastYield`); диска мод не пише, перезавантаження модуля скидає все ([§01_04 SP_NEXT](./next_steps.sp.md#SP_NEXT_01_04)).

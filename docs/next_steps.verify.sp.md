@@ -25,6 +25,7 @@
 | Contract | Scenario | Input | Expected outcome | Test |
 |----------|----------|-------|------------------|------|
 | RegisterPlan | будь-яка сесія | `session.start` | інструмент зареєстровано, схема з `maxLength` = MAX_SCRIPT_CHARS, без `isReadOnly` і `isConcurrencySafe` | unit |
+| RegisterPlan | опис інструмента | TOOL_DESCRIPTION | до 1 500 символів; межі MAX_SCRIPT_CHARS, MAX_CALLS, PLAN_TOTAL_MS — за константами; називає `REPL` і навичку SKILL_NAME | unit |
 | PlanCall | відмови | порожній, задовгий, синтаксична помилка, `class`, другий план; `class` перед пізнішою синтаксичною помилкою; синтаксична помилка перед `class` | PLAN_EMPTY, PLAN_TOO_LONG, PLAN_SYNTAX з рядком і стовпцем, PLAN_UNSUPPORTED, PLAN_BUSY; PLAN_UNSUPPORTED; PLAN_SYNTAX | unit, keep |
 | PlanCall | вкладеність | 250 вкладених дужок; 19 000 `!` перед іменем; 3 000 `2 **`; ланцюжок `1 + 1 + …` на 5 000 доданків, `x.y.y…` на 5 000 ланок; ланцюжок на 150 ланок | PLAN_SYNTAX `the script nests deeper than 200 levels` без переповнення стека; ланцюжок на 150 ланок розбирається | unit, keep |
 | PlanCall | області й теговані шаблони | `let a; let a`; `(a, a) => a`; `function f(a) { let a }`; `{ let a } let a`; `function g() {} function g() {}`; `` $`sed 's/(a)/\1/'` ``; `` `\1` `` | PLAN_SYNTAX `a is already declared in this scope` (тричі); розбирається (двічі); розбирається, cooked шматка null, raw — текст; PLAN_SYNTAX `invalid escape sequence` | unit, keep |
@@ -74,7 +75,7 @@
 | CodeModeGate | живий сигнал | `tool.call` з матчером `{ tool: "REPL" }` від головного агента | головному — PLAN_CODE_MODE, його PlanRun, що йде, не зупинено; субагентові без `REPL` — ACCEPTED | unit |
 | Годинник context-editor | крок без запиту | `{ stopReason: "tool_use", usage: null }` | AnsweredWithoutRequest = true; `tick` не викликано | unit (context-editor) |
 | Годинник context-editor | запит упав, звичайний запит | `{ stopReason: null }`; `usage` не null | `tick`; `tick` і перевірка | unit (context-editor) |
-| Навичка | межі й словник | `SKILL.md` | опис ≤ 250, файл ≤ 9 000; імена з прикладів — у §01_02 | `tests/skill-check.sh` |
+| Навичка | межі й словник | `SKILL.md` | опис ≤ 250, файл ≤ 9 000; повне ім'я інструмента в описі й тексті; межі в тексті — як константи; імена й методи з прикладів — у §01_02 | `tests/skill-check.sh` |
 
 ### 05_02. Invariant Verification  {#SP_NEXT_05_02}
 
@@ -162,3 +163,4 @@
 | 2026-12-19 | Рецензія фази 2 PL_NEXT, раунд 1: рядок «вкладеність» — ланцюжки зліва відмовляють; рядок «області й теговані шаблони» |
 | 2026-12-19 | Фаза 4 PL_NEXT: випадки — метод `$`-обіцянки після кроку, `log` структури зі спільними частинами, заголовок понад MAX_RETURN_CHARS (§05_04) |
 | 2026-12-19 | Фаза 5 PL_NEXT і її рецензія, раунд 1: рядки збою `tool.run`, непрочитаного переліку інструментів, PlanRun, видаленого поки хук чекав хоста, кінця ходу субагента, застарілого плану в `stepping`, збою хуків (§05_01) |
+| 2026-12-19 | Фаза 7 PL_NEXT: рядок «Навичка» — повне ім'я інструмента, межі за константами, методи прикладів; рядок RegisterPlan «опис інструмента» (§05_01) |

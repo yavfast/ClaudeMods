@@ -116,3 +116,6 @@ categories:
       - name: SPEC-04
         severity: should
         summary: Say what bounds the work of each output the spec builds from a value the input sizes, and what the output says at the bound
+      - name: SPEC-05
+        severity: should
+        summary: Name a host tool in a spec's contract or example only after checking that the sessions it targets list it

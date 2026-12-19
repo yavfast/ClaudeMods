@@ -269,21 +269,21 @@ export const NEW_NAMES: ReadonlySet<string> = new Set(['Error', 'TypeError', 'Ra
 export const REGEX_FLAGS: ReadonlySet<string> = new Set(['g', 'i', 'm', 's', 'u', 'y'])
 
 // ---------------------------------------------------------------------------------------------------------------
-// The tool (SP_NEXT_02_01, SP_NEXT_01_01); TOOL_DESCRIPTION is a draft until phase 7 (PL_NEXT_P7)
+// The tool (SP_NEXT_02_01, SP_NEXT_01_01): TOOL_DESCRIPTION is at most 1 500 characters and names the skill (PL_NEXT_P7)
 // ---------------------------------------------------------------------------------------------------------------
 
 export const TOOL_DESCRIPTION =
   'Run a short script of tool calls with no model request between them. The script is a subset of the Code Mode ' +
-  'language (JavaScript, await allowed at the top level): it calls this session\'s tools as tools.<name>(input), ' +
-  '$`command` (Bash; write ${x} bare: inside quotes of your own the quotes $ adds no longer protect the value) or ' +
+  'language (JavaScript, await at the top level): it calls this session\'s tools as tools.<name>(input), ' +
+  '$`command` (Bash; write ${x} bare: inside quotes of your own the quoting $ adds no longer protects the value) or ' +
   'file(path).text() (Read). Each call runs as its own step marked "next-steps: call N of your ' +
   'plan"; what the script returns or logs comes back with the result of its last call. Worth it for chains across ' +
   'tools, the same change in many files, filtering long output, or a check after an action; not worth it when the ' +
   'next call needs your judgement of a result. Each step passes the person\'s permission rules under its own ' +
   'tool\'s name; a refused step, a limit or a message from the person stops the plan, and the turn comes back to ' +
   `you. Limits: ${MAX_SCRIPT_CHARS} characters, ${MAX_CALLS} calls, ${PLAN_TOTAL_MS / 60_000} minutes per plan. If ` +
-  'you have the REPL tool (Code Mode), write the same script for REPL instead. The skill ' +
-  `${SKILL_NAME} gives the language, the examples and what differs from REPL.`
+  'you have the REPL tool (Code Mode), write the same script for REPL instead. Before your first plan, open the ' +
+  `skill ${SKILL_NAME}: the language, examples and what differs from REPL.`
 
 /** The input schema of PlanInput (SP_NEXT_01_01); the limit is named in the schema and the field (STRUCT-06). */
 export const PLAN_SCHEMA = {

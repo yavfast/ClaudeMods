@@ -7,6 +7,7 @@
 | [`context-editor`](mods/context-editor) | Агент редагує власний контекст: замінює опрацьовані виводи, медіа й хибні кроки стислими нотатками, а після ходу мод сам застосовує правки вбудованою командою `/compact` | [C_CTX](docs/context_editor.concept.md), [SP_CTX](docs/context_editor.sp.md), [PL_CTX](docs/context_editor.plan.md); [C_FOLD](docs/context_folds.concept.md), [SP_FOLD](docs/context_folds.sp.md), [PL_FOLD](docs/context_folds.plan.md); [C_HELP](docs/context_helper.concept.md), [SP_HELP](docs/context_helper.sp.md), [PL_HELP](docs/context_helper.plan.md) |
 | [`visual`](mods/visual) | Агент показує схеми, графіки, таблиці й форми: пише короткий опис у нотації, а мод розкладає його й малює SVG у картці під викликом, на панелі й на локальній сторінці. Сторінка «Сесія» показує план, прогрес, агентів і метрики завдання | [C_VIS](docs/visual.concept.md), [SP_VIS](docs/visual.sp.md), [PL_VIS](docs/visual.plan.md); [C_SESS](docs/session_view.concept.md), [SP_SESS](docs/session_view.sp.md), [PL_SESS](docs/session_view.plan.md) |
 | [`named-values`](mods/named-values) | Агент і субагенти вживають у викликах інструментів іменовані значення — шляхи, проміжні результати, секрети — короткими посиланнями `※name`: мод підставляє значення поза контекстом моделі й маскує приховане в тому, що повертається | [C_NVAL](docs/named_values.concept.md), [SP_NVAL](docs/named_values.sp.md), [PL_NVAL](docs/named_values.plan.md) |
+| [`next-steps`](mods/next-steps) | Агент дає моду короткий скрипт викликів інструментів — підмножину мови скриптів Code Mode, — а мод виконує кожен виклик окремим кроком ходу без запиту до моделі, позначеним своєю назвою, і повертає агентові лише те, що скрипт повернув чи записав у журнал. У розробці | [C_NEXT](docs/next_steps.concept.md), [SP_NEXT](docs/next_steps.sp.md), [PL_NEXT](docs/next_steps.plan.md) |
 | [`ui-probe`](mods/ui-probe) | Тестовий мод, не для роботи: показує пронумероване повідомлення через кожен канал сповіщень плагіна (`$.ui.log`, toast, status, notify, notice), щоб побачити, які з них малює поверхня (розширення VS Code малює лише `$.ui.notify`) | [backlog PL_CTX](docs/context_editor.plan.md#PL_CTX_BACKLOG) |
 
 Куди веде кожен префікс ідентифікаторів документів — у [`docs/_index.md`](docs/_index.md).
@@ -114,12 +115,21 @@
   - секрет, який людина сама вставила в промпт, лишається в транскрипті.
 - **Де працює:** плагін рівня user, Claude Code ≥ 2.1.346. Дані — `~/.claude/named-values/` (тека 700, файли 600); приховані значення лежать там відкритим текстом. Простори сесій без змін 30 днів мод прибирає сам. Вимкнений мод посилань не розгортає: вони доходять до інструментів буквально.
 
+## next-steps
+
+- **Що отримує агент:** інструмент `plan` (`mcp__next-steps__plan`) у кожній сесії, зокрема в субагентів, і навичку `next-steps:writing-plans`.
+- **План.** Агент пише короткий скрипт — підмножину мови скриптів Code Mode (JavaScript): `tools.<name>(input)` кличе інструмент сесії, `` $`…` `` — Bash, `file(path).text()` — Read. Мод виконує скрипт власним інтерпретатором, а кожен виклик — окремим кроком ходу без запиту до моделі. Крок має текст `next-steps: call N of your plan.`, а опис виклику Bash — `next-steps call N: …`, а без опису (кожен виклик `` $`…` ``) — `next-steps call N of the plan`. Те, що скрипт повернув чи записав у журнал (`log`), приходить агентові разом з результатом останнього кроку.
+- **Навіщо.** Ланцюжок між інструментами, та сама правка в багатьох файлах, фільтр виводу пошуку, перевірка після дії — без запиту до моделі (≈ 2 с) на кожен крок ([спайк guarded_steps](docs/guarded_steps.spike.md)). Коли писати план, вирішує агент; навичка дає мову, відмінності від `REPL` і приклади.
+- **Дозвіл.** Кожен крок проходить правила людини під іменем свого інструмента. У режимі auto класифікатор судить план цілком, а крок такого плану мод пропускає лише там, де режим просто спитав би; правило `ask` людини, налаштування, хук чи інший плагін лишають своє слово. Відмова кроку, помилка кроку, що питав людину, межа (50 викликів, 20 000 символів скрипта, 10 хвилин) чи повідомлення людини зупиняють план, і хід повертається агентові: з причиною від мода, а після повідомлення людини — з самим повідомленням.
+- **Code Mode.** Агент, що має `REPL`, пише той самий скрипт для `REPL`; після виклику `REPL` інструмент `plan` відмовляє.
+- **Де працює:** плагін рівня user, Claude Code ≥ 2.1.347 (перевірено на ньому). Стан — лише в пам'яті модуля, на диск мод не пише. Живі сценарії й вимірювання виграшу — фази 8–9 [PL_NEXT](docs/next_steps.plan.md) — ще попереду.
+
 ## Запуск
 
 Кожен мод підключають окремим `--plugin-dir`:
 
 ```sh
-claude --plugin-dir ~/Projects/ClaudeMods/mods/context-editor --plugin-dir ~/Projects/ClaudeMods/mods/visual --plugin-dir ~/Projects/ClaudeMods/mods/named-values
+claude --plugin-dir ~/Projects/ClaudeMods/mods/context-editor --plugin-dir ~/Projects/ClaudeMods/mods/visual --plugin-dir ~/Projects/ClaudeMods/mods/named-values --plugin-dir ~/Projects/ClaudeMods/mods/next-steps
 ```
 
 Там, де мод увімкнено як керований плагін (розділ нижче), кожна нова сесія вже завантажує його з клону, а копію з `--plugin-dir` хост відхиляє («plugin is locked by managed settings»).
@@ -154,12 +164,13 @@ cd ~/Projects/ClaudeMods
 ```sh
 claude plugin install visual@claudemods --scope user
 claude plugin install named-values@claudemods --scope user
+claude plugin install next-steps@claudemods --scope user
 ```
 
-`named-values` теж плагін рівня user. У запущену сесію новий плагін завантажує `/reload-plugins`.
+`named-values` і `next-steps` теж плагіни рівня user. У запущену сесію новий плагін завантажує `/reload-plugins`.
 
 Вимоги:
-- Claude Code ≥ 2.1.295 для `context-editor`, ≥ 2.1.331 для `visual` і ≥ 2.1.346 для `named-values`. Розширення VS Code має власний вбудований хост, і його версія теж має бути не нижчою.
+- Claude Code ≥ 2.1.295 для `context-editor`, ≥ 2.1.331 для `visual`, ≥ 2.1.346 для `named-values` і ≥ 2.1.347 для `next-steps`. Розширення VS Code має власний вбудований хост, і його версія теж має бути не нижчою.
 - `jq`.
 - `zip`/`unzip` або `bsdtar` — для пакування старих сесій.
 - `python3` — для сторінки `visual`.
@@ -216,6 +227,11 @@ npx -p typescript@5.6.3 tsc -p mods/visual/tsconfig.json --noEmit
 claude plugin validate mods/named-values
 claude plugin test mods/named-values
 sh mods/named-values/tests/skill-check.sh          # навичка using-values: межі, повна назва інструмента, коди, уточнення, простори, операції й теми — з констант мода
+
+# next-steps
+claude plugin validate mods/next-steps
+claude plugin test mods/next-steps
+sh mods/next-steps/tests/skill-check.sh            # навичка writing-plans: межі, повна назва інструмента, межі плану з констант, імена й методи прикладів — з таблиць мови (потрібен python3)
 ```
 
 `claude plugin test` приймає лише теку й не має фільтра. Щоб запустити один файл тестів, вкажіть тимчасову теку, де лежать лише він і потрібні йому `hooks/`.

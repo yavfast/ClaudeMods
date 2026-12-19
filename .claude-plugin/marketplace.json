@@ -19,6 +19,11 @@
       "name": "named-values",
       "source": "./mods/named-values",
       "description": "Lets the agent and its subagents use named values — paths, results and secrets — by short references (※name) that the mod expands in tool calls outside the model's context, masking hidden values in what comes back."
+    },
+    {
+      "name": "next-steps",
+      "source": "./mods/next-steps",
+      "description": "Gives the agent and its subagents the tool plan: a short script of tool calls that the mod runs itself, each call a step of the turn marked with the mod's name, with no model request between them."
     }
   ]
 }

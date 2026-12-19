@@ -100,3 +100,27 @@ was built only to its bound, CUT reads `[… at least {m} more characters cut]`
 ```
 
 **Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 4 PL_NEXT: Notes P6 of the plan, Review Rounds 1–2 (фаза 4)); section that lacked the answer — SP_NEXT hooks §02_07 and lang §03_02 before phase 4; section that now gives it — hooks §02_07 (the bound of the build, CUT `at least`) and the `tools.<name>` row of lang §03_02.
+
+## SPEC-05 — Name a host tool in a spec's contract or example only after checking that the sessions it targets list it (should)  {#SPEC-05}
+
+**Applies to:** the specification phase, for a contract, an example or a text for the agent that calls a host tool by its name (`Grep`, `Glob`, `Read`, a deferred tool) in a session the spec targets — the main conversation, a subagent, the terminal, stream-json.
+
+When the spec names such a tool, check that the sessions it targets list it (`$.tool.list()`, the environment's inventory of the session's tools) and say what happens where it is absent; the set of built-in tools differs by host version, surface and session kind.
+
+### Why
+SP_NEXT lang §02_11 asked for a skill example `tools.Grep` → `tools.Read` → `tools.Edit`; the main sessions of hosts 2.1.337–2.1.352 on this machine have no `Grep` or `Glob` (plugin-hooks 201), so the example would have stopped every plan with NO_TOOL. The gap surfaced only while the skill was written (PL_NEXT phase 7).
+
+### Examples
+
+**Correct:**
+```
+§02_11: the same edit in several files (search through `$` → `tools.Read` → `tools.Edit`: the main session of host
+2.1.352 has no `Grep` or `Glob`); the skill says a tool the session does not list stops the plan (NO_TOOL)
+```
+
+**Incorrect:**
+```
+§02_11: the same edit in several files (`tools.Grep` → `tools.Read` → `tools.Edit`)
+```
+
+**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 7 PL_NEXT: Activity — Upstream Escalation 12:47); section that lacked the answer — SP_NEXT lang §02_11 before phase 7; section that now gives it — the same section after phase 7.

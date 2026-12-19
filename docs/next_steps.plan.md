@@ -82,7 +82,7 @@
 - [x] [Phase 4 — Виклики, підсумки й повернений текст](#PL_NEXT_P4)
 - [x] [Phase 5 — Хуки мода й зв'язування](#PL_NEXT_P5)
 - [x] [Phase 6 — Годинник кешу context-editor](#PL_NEXT_P6)
-- [ ] [Phase 7 — Навичка й пакування](#PL_NEXT_P7)
+- [x] [Phase 7 — Навичка й пакування](#PL_NEXT_P7)
 - [ ] [Phase 8 — Живі сценарії](#PL_NEXT_P8)
 - [ ] [Phase 9 — Серія verify й установлення](#PL_NEXT_P9)
 
@@ -312,7 +312,7 @@ Notes:
 
 **Result** (2026-12-19): `StepEnd`, `answeredWithoutRequest` і `stepEnded` у `mods/context-editor/hooks/cacheclock.ts`; `stepDone` у `register.ts` бере результат кроку й після кроку без запиту не ставить часу й не запускає перевірки; тест «CacheClock — крок без запиту» (`keep`, `spec`); `cacheclock.test.ts` і `idle.test.ts` — 35/35, `tsc` context-editor — 0, `validate` ✔. Документи: SP_HELP_02_09 «Оновлення» — правило замість позначеного виключення; узгоджено §01_07, §03_03 і діаграму §04_04 SP_HELP, преамбулу SP_CTX §02, §02_12 і рядок CLAUDE.md; SP_NEXT §02_10 — реалізовано. Рядок verify «`usage` не null — `tick` і перевірка»: тест перевіряє `tick`; виклик перевірки в зв'язуванні не змінився — наживо його перевіряє S7 фази 8. Обмеження [SP_NEXT_DEC_12](./next_steps.sp.md#SP_NEXT_DEC_12): відповідь API без `usage` зі `stopReason` годинник прочитав би як крок без запиту — не перевірено для сторонніх провайдерів.
 
-### Phase 7 — Навичка й пакування (`mods/next-steps/skills/writing-plans/SKILL.md`) [TODO]  {#PL_NEXT_P7}
+### Phase 7 — Навичка й пакування (`mods/next-steps/skills/writing-plans/SKILL.md`) [DONE]  {#PL_NEXT_P7}
 
 **Depends on:** Phase 5 (тексти остаточні); Phase 1 (P8 для прикладу з правкою)
 **Implements:** [SP_NEXT_02_11](./next_steps.lang.sp.md#SP_NEXT_02_11), остаточний TOOL_DESCRIPTION [SP_NEXT_02_01](./next_steps.sp.md#SP_NEXT_02_01)
@@ -327,6 +327,8 @@ What to create:
 | маркетплейс | `.claude-plugin/marketplace.json` | рядок `next-steps` з `./mods/next-steps` |
 | документи репозиторію | `CLAUDE.md`, `docs/_framework.md` | мод у «What this repo is», команди, абзац архітектури; шари мода, якщо таблиця шарів їх називає |
 | мапа | `.session-view/map.json` | `next.skill`, `next.tests`; op `map` |
+
+**Result** (2026-12-19): навичка `skills/writing-plans/SKILL.md` (опис 220 з 250, файл 7 537 з 9 000 символів; чотири приклади до 8 рядків, кожен пройшов через інтерпретатор з очікуваним значенням); остаточний TOOL_DESCRIPTION (1 107 символів, називає навичку) з тестом `tests/texts.test.ts` (`keep`, `spec`); `tests/skill-check.sh` — назва й тека, межі, повне ім'я інструмента, межі плану за константами (з SLICE_MS), кожне вільне ім'я, член глобального об'єкта, метод і ім'я після `new` прикладів — за таблицями `builtins.ts`, `calls.ts`, `settle.ts` (вбудований `python3 -I`; на зіпсованих копіях відмовляє за кожним видом порушення); рядок `next-steps` маркетплейсу `claudemods` (мод не встановлено — фаза 9); CLAUDE.md, README, `docs/_framework.md` (розділ «Мод next-steps»), `docs/_index.md`, мапа (`next.skill`), run-map; увесь мод 107/107, `tsc` 0 (`lib es2023`), `validate` ✔. Ескалація до SP_NEXT §02_11 (рішення агента): головні сесії хостів 2.1.337–2.1.352 не мають `Grep` і `Glob` (plugin-hooks 201) — приклад правки шукає через `$`, навичка каже про NO_TOOL; правило SPEC-05. Рецензія — 2 раунди (WARNINGS: 4 `should`, 5 `prefer` — виправлено за приписами; confirm PASS). Навичка в живій сесії (перелік хоста, агент її відкриває) — фаза 8.
 
 ### Phase 8 — Живі сценарії (`.dev_flow/cache/live-test/next-steps-live/`) [TODO]  {#PL_NEXT_P8}
 
@@ -473,3 +475,4 @@ Items deferred from the current implementation cycle (each names the trigger tha
 | 2026-12-19 | Фаза 4 → DONE: Notes Q1 і P6 вирішено, Result; Backlog — поділ парасольки SP_NEXT за `soft_split` |
 | 2026-12-19 | Фаза 5 → DONE: Result; ескіз зв'язування — TurnEnd агента події; Notes фази 8 — unobserved рецензії фази 5 |
 | 2026-12-19 | Фаза 6 → DONE: Result (годинник кешу context-editor, рецензія 2 раунди) |
+| 2026-12-19 | Фаза 7 → DONE: Result (навичка, перевірка, пакування; приклад правки без `Grep`, рецензія 2 раунди) |
