@@ -80,7 +80,7 @@
 - [x] [Phase 2 — Скелет мода, тексти, лексер і розбір](#PL_NEXT_P2)
 - [x] [Phase 3 — Інтерпретатор](#PL_NEXT_P3)
 - [x] [Phase 4 — Виклики, підсумки й повернений текст](#PL_NEXT_P4)
-- [ ] [Phase 5 — Хуки мода й зв'язування](#PL_NEXT_P5)
+- [x] [Phase 5 — Хуки мода й зв'язування](#PL_NEXT_P5)
 - [ ] [Phase 6 — Годинник кешу context-editor](#PL_NEXT_P6)
 - [ ] [Phase 7 — Навичка й пакування](#PL_NEXT_P7)
 - [ ] [Phase 8 — Живі сценарії](#PL_NEXT_P8)
@@ -252,7 +252,7 @@ Notes:
 
 **Result:** `calls.ts` (StepCall, `tools`, `` $`…` `` і `$(command, timeoutMs)`, `file(path)`, `enqueueStep` з полем опису DESC_TOOLS), `settle.ts` (Receipt, ShellOutput з методами прототипу, ShellError з ExitStatus і винятком виходу 1, вміст файла), `returntext.ts` (заголовки, DROPPED, UNAWAITED, LOGGED, RETURNED, обрізання з CUT і `at least`); `values.ts` — межа побудови рядка журналу, `ScriptObject.methods`; 18 нових тестів (`spec` — ShellOutput, решта `complex`), 74 у моді; тимчасова перевірка поля опису DESC_TOOLS, входу `TaskCreate` і `run_in_background` — pass; рецензія: WARNINGS (8 `should`, 2 `prefer`) → confirm PASS; уточнення SP_NEXT (lang §01_03, §02_11, §03_02; hooks §02_05, §02_07; парасолька §01_06; verify §05_04); правило SPEC-04.
 
-### Phase 5 — Хуки мода й зв'язування (`mods/next-steps/hooks/register.ts`) [TODO]  {#PL_NEXT_P5}
+### Phase 5 — Хуки мода й зв'язування (`mods/next-steps/hooks/register.ts`) [DONE]  {#PL_NEXT_P5}
 
 **Depends on:** Phases 2–4; Phase 1 (P3, P4, P6, P7, P11)
 **Implements:** [SP_NEXT_01_04](./next_steps.sp.md#SP_NEXT_01_04), [SP_NEXT_02_01](./next_steps.sp.md#SP_NEXT_02_01), [SP_NEXT_02_02](./next_steps.sp.md#SP_NEXT_02_02), [SP_NEXT_02_03](./next_steps.hooks.sp.md#SP_NEXT_02_03), [SP_NEXT_02_04](./next_steps.hooks.sp.md#SP_NEXT_02_04), хук квитанції [SP_NEXT_02_05](./next_steps.hooks.sp.md#SP_NEXT_02_05), обгортка Advance [SP_NEXT_02_06](./next_steps.lang.sp.md#SP_NEXT_02_06) (PLAN_TOTAL_MS, `nested`, NO_TOOL, Preflight), [SP_NEXT_02_08](./next_steps.hooks.sp.md#SP_NEXT_02_08), [SP_NEXT_02_09](./next_steps.hooks.sp.md#SP_NEXT_02_09), [SP_NEXT_03_03](./next_steps.sp.md#SP_NEXT_03_03), [SP_NEXT_04](./next_steps.sp.md#SP_NEXT_04)
@@ -282,12 +282,14 @@ Pseudocode sketch (зв'язування):
     tool.call {tool: "REPL"}: codeModeAgents.add(agentOf(e)); RETURN next(e)
     session.append door delivery: NoteDelivery(memory, row)
     agent.spawn:     r = await next(e); IF r.agentId: agentModes.set(r.agentId, e.permissionMode); RETURN r     // absent on deny and for a remote agent
-    turn.complete:   TurnEnd(memory)        agent.report: AgentEnd(memory, agentOf(e))
+    turn.complete:   TurnEnd(memory, agentOf(e))        agent.report: AgentEnd(memory, agentOf(e))
 
 Notes:
 
 - `agentId` субагента — з результату `next(e)` хука `agent.spawn` (типи хоста 2.1.347, `AgentSpawnResult`); `permissionMode` — режим батька, який субагент успадковує; зонд P6 підтверджує обидва наживо. Субагент без запису в `agentModes` читає режим сесії.
 - Мод рівня user стоїть під керованим context-editor і поруч з `named-values` рівня user; порядок хуків двох плагінів рівня user записує фаза 8 (маскування поверненого, [SP_NEXT_DEC_09](./next_steps.sp.md#SP_NEXT_DEC_09)).
+
+**Result** (2026-12-19; CLI 2.1.347, `claude-sonnet-5-5`, stream-json; `.dev_flow/cache/live-test/next-steps-p5/`): `run.ts` (HostPort з `now` і монотонним `perf`, пам'ять модуля, PlanRun, PlanCall, обгортка Advance з виходом `gone`, Finish, `hookFailed`, `errorLine`, STALE_RUN_MS лише для `waiting`), `permission.ts`, `step.ts`, `receipt.ts`, `stops.ts` (кінець ходу будь-якого агента), `register.ts` (`.catch` на кожному хуку, `turn.complete` теж; `session.append` з дверима `delivery`); 30 нових тестів `keep`, увесь мод 106/106, `tsc` 0, `validate` ✔ (попередження типів матчера `REPL`). Димовий прогін — pass: s1 до рецензії ($0,34) і s2 після (одна відповідь моделі з `plan` на два виклики, два кроки `msg_hook_` з нульовим обліком, ≈ 0,1 с кожен, повернене в `context` останнього кроку, модель відповіла за ним; рядків збою мода в журналі немає; $0,22). Рецензія — три раунди (WARNINGS, WARNINGS, confirm PASS); прогалини STALE_RUN_MS у `stepping` і кінця ходу субагента вирішено рішенням агента в SP_NEXT §02_08; unobserved — у Notes фази 8.
 
 ### Phase 6 — Годинник кешу context-editor (`mods/context-editor/hooks/cacheclock.ts`) [TODO]  {#PL_NEXT_P6}
 
@@ -335,6 +337,7 @@ Notes:
 - Драйвери: `ns_drive.py` (stream-json), `term.py`, `order.py`, `usage.py`; процес `claude --plugin-dir mods/next-steps` зі знятими змінними `CLAUDE*`.
 - S5 — `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` в оболонці, термінал; S7 — зміна фази 6 у робочому дереві context-editor.
 - Знахідки хоста — нові пункти `plugin-hooks-steps.md`; розбіжність з контрактом — escalation до SP_NEXT.
+- Unobserved з рецензії фази 5 (зонд у цій фазі): `.catch` хука `turn.step` після шматків мода повертає `undefined` — чи хост закінчує крок як є, а не кличе `next(e)` замість хука (hooks §02_04); `.catch` на кроці моделі, чий потік зламався посередині, кличе `next(e)` знову — чи повтор не дублює шматки (інваріант «подія без PlanRun — без змін», §05_02); чи кличе `plan` тіммейт і агент `workflow()` і чи чує мод кінець їхнього ходу (§02_08).
 
 ### Phase 9 — Серія verify й установлення (`.dev_flow/cache/live-test/next-steps-live/`) [TODO]  {#PL_NEXT_P9}
 
@@ -466,3 +469,4 @@ Items deferred from the current implementation cycle (each names the trigger tha
 | 2026-12-19 | Рецензія фази 2, раунд 2: Verify фази 2 — рядок «області й теговані шаблони»; Backlog — точне місце відмови за глибиною на межі MAX_NESTING (F2) |
 | 2026-12-19 | Фаза 3: Q1 фази 4 — інтерпретатор віддає тегові `cooked` і `raw`; рецензія фази 3, раунд 1 — FileValue як об'єкт хоста фази 4 (W5), межа побудови рядка журналу — у Notes фази 4 (P6) |
 | 2026-12-19 | Фаза 4 → DONE: Notes Q1 і P6 вирішено, Result; Backlog — поділ парасольки SP_NEXT за `soft_split` |
+| 2026-12-19 | Фаза 5 → DONE: Result; ескіз зв'язування — TurnEnd агента події; Notes фази 8 — unobserved рецензії фази 5 |

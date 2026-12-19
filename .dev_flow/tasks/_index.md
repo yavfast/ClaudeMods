@@ -23,7 +23,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Active Tasks
 
-- [task_20261218_103808_guarded-steps-mod](task_20261218_103808_guarded-steps-mod.md) — `9aeb611f`, `79f7c881` — `implement` — Мод `next-steps` (C_NEXT, active; SP_NEXT, active; PL_NEXT, in-progress, фази 1–4 done → фаза 5): скрипт плану агента, як у Code Mode, мод виконує кроками без запиту до моделі там, де немає Code Mode; дозвіл за режимом (auto — класифікатор на план, кроки — дозвіл мода на голий `ask`; інші режими — вердикт ядра на кожен крок)
+- [task_20261218_103808_guarded-steps-mod](task_20261218_103808_guarded-steps-mod.md) — `9aeb611f`, `79f7c881` — `implement` — Мод `next-steps` (C_NEXT, active; SP_NEXT, active; PL_NEXT, in-progress, фази 1–5 done → фаза 6): скрипт плану агента, як у Code Mode, мод виконує кроками без запиту до моделі там, де немає Code Mode; дозвіл за режимом (auto — класифікатор на план, кроки — дозвіл мода на голий `ask`; інші режими — вердикт ядра на кожен крок)
 - [task_20261205_090810_session-view-additions](task_20261205_090810_session-view-additions.md) — `311bda71` — `done` — Сторінка «Сесія»: плани субагентів, нотатки викликів, крапки дії, лічильники токенів, заголовок завдання
 - [task_20261126_113903_agent-messaging](task_20261126_113903_agent-messaging.md) — `a8d9cb89` — `concept` — Обмін повідомленнями між агентами різних проєктів (спайк agent_messaging concluded; концепт мода «пошта агентів», C_MAIL)
 - [task_C_CTX](task_C_CTX.md) — `bd80217a, 8e44a3be, a3902d56, decd4bc6, d5614704, 4118db51, 4cdf50ec, 355660b2, af2d71e6, a477d71d` — `plan` — Редактор контексту агента: фази PL_CTX 1–48 закомічені, відкрите — backlog PL_CTX

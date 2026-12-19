@@ -122,6 +122,7 @@
 | PLAN_UNSUPPORTED | `next-steps: line {line}: {construct} is not in the plan language (see the skill next-steps:writing-plans).` |
 | PLAN_BUSY | `next-steps: a plan of yours is already running; its result comes with its last call.` |
 | PLAN_CODE_MODE | `next-steps: you have Code Mode (you called the REPL tool); run the script with the REPL tool instead.` |
+| PLAN_FAILED | `next-steps: the mod failed while it ran your plan; the rest of it did not run.` — збій хука `tool.run` (§02_08) |
 
 ### 01_07. Константи  {#SP_NEXT_01_07}
 
@@ -133,7 +134,7 @@
 | SLICE_OPS | 1 000 000 | операції інтерпретатора між двома викликами, до першого й після останнього; одна операція — один обчислений вузол синтаксичного дерева скрипта |
 | SLICE_MS | 1 000 | мс роботи коду між двома викликами |
 | PLAN_TOTAL_MS | 600 000 | мс від прийняття плану до останньої квитанції; число — як очікування коду в Code Mode, але мод рахує й час діалогів дозволу, а Code Mode — ні |
-| STALE_RUN_MS | 660 000 | PlanRun без руху довше за цей час видаляється (§02_08) |
+| STALE_RUN_MS | 660 000 | PlanRun у стані `waiting` без руху довше за цей час видаляється (§02_08) |
 | MAX_DEPTH | 200 | глибину вкладених викликів функцій скрипта |
 | MAX_NESTING | 200 | глибину синтаксичного дерева скрипта (рівень — кожен вузол дерева: сам скрипт, інструкція, оголошувач, вираз, властивість, шаблон деструктурування та його елемент; кожна ланка ланцюжка `a.b.c`, `f()()` і `x + y + z` — рівень) і вкладеність, яку проходить розбір (зокрема дужки, що вузла не дають); розбір та обхід дерева інтерпретатором рекурсивні, а стек хоста скінченний (§03_01, правило 3) |
 | MAX_STRING_CHARS | 8 388 608 | довжину рядка, який створює скрипт, у кодових точках |
@@ -245,7 +246,7 @@ FUNCTION PlanCall(input, agent):
 | stepping | (немає) | квитанція, коли `stop` = `person` | `context` зі STOPPED `after call N` |
 | stepping | waiting, stepping або (немає) | `turn.step` без квитанції в хуку; рядок результату є й без помилки | підсумок, Advance; наступний крок одразу або кінець без тексту |
 | stepping | (немає) | `turn.step` без квитанції в хуку; рядка результату немає або він з помилкою | `lost`; крок іде до моделі |
-| будь-який | (немає) | `turn.complete` головного ходу, `agent.report` субагента, STALE_RUN_MS, збій хука | PlanRun видаляється |
+| будь-який | (немає) | `turn.complete` ходу агента, `agent.report` субагента, STALE_RUN_MS (`waiting`), збій хука | PlanRun видаляється |
 
 ## 05. Verification  {#SP_NEXT_05}
 
@@ -638,3 +639,4 @@ FUNCTION PlanCall(input, agent):
 | 2026-12-19 | Фаза 3 PL_NEXT: `awaited` — значення, повернене async-функцією чи верхнім рівнем (§01_05) |
 | 2026-12-19 | Рецензія фази 3 PL_NEXT, раунд 1: значення скрипта без `return` (§01_01); MAX_STRING_CHARS — у кодових точках (§01_07) |
 | 2026-12-19 | Фаза 4 PL_NEXT: друга форма CUT (§01_06) |
+| 2026-12-19 | Фаза 5 PL_NEXT: відповідь PLAN_FAILED на збій хука `tool.run` (§01_06); кінець ходу субагента і STALE_RUN_MS лише для `waiting` (§01_07, §04) |

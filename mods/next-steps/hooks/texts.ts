@@ -25,7 +25,7 @@ export const SLICE_OPS = 1_000_000
 export const SLICE_MS = 1_000
 /** Milliseconds from the plan's acceptance to its last receipt. */
 export const PLAN_TOTAL_MS = 600_000
-/** A PlanRun that has not moved for longer is dropped (SP_NEXT_02_08). */
+/** A waiting PlanRun that has not moved for longer is dropped; a stepping one waits for its receipt (SP_NEXT_02_08). */
 export const STALE_RUN_MS = 660_000
 /** The depth of nested calls of the script's functions. */
 export const MAX_DEPTH = 200
@@ -176,6 +176,19 @@ export const planUnsupported = (line: number, construct: string): string =>
   `next-steps: line ${line}: ${construct} is not in the plan language (see the skill ${SKILL_NAME}).`
 export const PLAN_BUSY = 'next-steps: a plan of yours is already running; its result comes with its last call.'
 export const PLAN_CODE_MODE = 'next-steps: you have Code Mode (you called the REPL tool); run the script with the REPL tool instead.'
+/** The answer of the tool `plan` when its own hook fails (SP_NEXT_02_08: the place of the text is the tool's result). */
+export const PLAN_FAILED = 'next-steps: the mod failed while it ran your plan; the rest of it did not run.'
+
+// ---------------------------------------------------------------------------------------------------------------
+// The verdicts of the mod's check (SP_NEXT_02_03)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The reason of the allow on a plan outside the auto mode. */
+export const PLAN_ALLOW = 'next-steps: each step of the plan is checked on its own'
+/** The reason of the allow on a bare ask of a step of a judged plan in the auto mode. */
+export const STEP_ALLOW = 'next-steps: a step of a plan the auto mode classifier allowed'
+/** The reason of the deny the check's `.catch` answers on a plan or a step. */
+export const CHECK_FAILED = 'next-steps: the permission check of the plan failed'
 
 /** The messages of PLAN_SYNTAX (SP_NEXT_03_01 rule 3), each without a final period. */
 export const SYNTAX = {

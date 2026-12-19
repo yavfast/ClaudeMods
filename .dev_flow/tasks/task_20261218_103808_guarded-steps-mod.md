@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261218_103808_guarded-steps-mod`
 > **Created:** 2026-12-18 10:38
-> **Last updated:** 2026-12-19 11:17
+> **Last updated:** 2026-12-19 11:37
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-9aeb611f`, `claude-session-79f7c881`
 > **Autonomy:** `checkpoints`
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT), фаза 4 — виклики, підсумки й повернений текст (done); далі фаза 5 |
+| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT), фаза 5 — хуки мода й зв'язування (in-progress) |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` — default for `implement` — see `references/role-styles.md` (dev-flow skill) |
 | **Stage** | `working` — моди встановлені й працюють у кожній сесії цієї машини (CLAUDE.md, «Live testing») |
@@ -275,6 +275,7 @@
 - [x] Phase 4 → [DONE] у плані (Progress, Result, Changelog); кінцевий обхід: E1 — швидкого варіанта не було (`tsc` і `validate` — повні, після останньої правки), Docs sync: SP_NEXT (lang §01_03, §02_11, §03_02; hooks §02_05, §02_07; парасолька §01_06; verify §05_04), PL_NEXT (Notes, Result, Backlog, Changelog), мапа, run-map; CLAUDE.md і `docs/_framework.md` — фаза 7 за планом; E2 — work list: absent (рішення агента й автозаписи названо в звіті); E3 — пін 11:07, SPEC-04 + LED_20261219_02; `recurred` для PERF-02 і STRUCT-01 не дописано: записів у реєстрі немає; E4 — критерії Verify перевірено тестами (18 нових: `spec` — ShellOutput, решта `complex`; тимчасова перевірка поля опису — pass), запущено лише тести мода
 - [x] Слово розробника на коміт — «Так, комітити» (11:17)
 - [x] Work list `implement` absent — end items 7 (— 1) · check 0 · report 0 · open 0
+- [x] Коміт `022df84` (24 файли, 18 трейлерів `Keep-Test`; не запушено: `c60335c`, `365467f`, `581a0d5`, `53fba3a`, `f216e24`, `022df84`)
 - [ ] **Next:** фаза 5 PL_NEXT (`phases/implement.md`, новий блок Subtask): хуки мода й зв'язування — `run.ts`, `permission.ts`, `step.ts`, `receipt.ts`, `stops.ts`, `register.ts` (PL_NEXT_P5)
 
 **Activity:**
@@ -282,6 +283,33 @@
 - 11:07 — friction рецензента раунду 1: обмежене повторення ugrep (`.{0,80}`) — «exceeds complexity limits», обійдено `python3 -I` (відомо: профіль, `grep`)
 - 10:45 — escalation (ambiguity) → SP_NEXT (рішення агента): вхід `tools.<name>` з `undefined` (пропускається, як у JSON), методи `$`-обіцянки після кроку (`TypeError`), точне число CUT, яке не обчислити за обмежений час (друга форма `at least`), тексти порушень §03_02
 - 10:34 — фаза 4 PL_NEXT розпочата (implement) за словом розробника «Продовжуй наступні фази згідно плану»
+
+### Subtask: Фаза 5 PL_NEXT — хуки мода й зв'язування
+> Author: `claude-session-79f7c881` — Created: 11:26 — Last updated: 12:14 — Status: `done`
+
+**Goal:** [PL_NEXT_P5](../../docs/next_steps.plan.md#PL_NEXT_P5): виконання плану (`run.ts`: PlanRun, PlanCall, обгортка Advance з PLAN_TOTAL_MS, `nested`, NO_TOOL і Preflight, Finish), дозвіл (`permission.ts`: Check за режимом агента, Bare, `judgedPlans`), крок (`step.ts`: ModStep, квитанція з рядків розмови, `lost`), квитанція (`receipt.ts`: відмова `denied`/`asked`/`unjudged`, `person`, SettleAndAdvance), зупинки (`stops.ts`), зв'язування (`register.ts`); тести за Verify фази, `validate`, `tsc`, димовий прогін у stream-json на sonnet.
+
+**Phase start:** `▶ implement · chat українська / docs українська · style formal · rules CONC-02, CONC-03, STRUCT-01, STRUCT-02, STRUCT-03, STRUCT-06, STRUCT-08, STRUCT-09, PERF-01, PERF-02, ERR-01 (mods/*/hooks/**), DOC-01, DOC-02 (docs/**), PROC-01 (.dev_flow/tasks/**) · skills claude-code/plugin-hooks-steps (191, 195, 197–200 — 2.1.347, current), plugin-hooks-api (tool.register, `.catch` з `next.called` — за типами 2.1.347), build/run-map · tools — · stage working`
+
+**Progress:**
+- [x] Старт: чеклист `implement` перегенеровано (новіший `.dev_flow/rules/_index.yaml`: SPEC-04 з `phases: [spec]` — пункти ті самі); ворота Plan → Code — passed (design sign-off у блоці «План PL_NEXT», 16:07; фази 1–4 — DONE); upstream: 6 unpushed (`c60335c`, `365467f`, `581a0d5`, `53fba3a`, `f216e24`, `022df84`), 0 incoming за локальними посиланнями; profile — environment.md (фактів фаза не бере); docs — _index, _glossary, _framework є; Reach — нові модулі `run.ts`, `permission.ts`, `step.ts`, `receipt.ts`, `stops.ts`, переписаний `register.ts`, тексти в `texts.ts`; `interp.ts`, `calls.ts`, `settle.ts`, `returntext.ts` — споживачі без зміни API; Recovery — нові файли задачі, решта в git
+- [x] `hooks/run.ts` — HostPort, пам'ять модуля, PlanRun, PlanCall (місце агента береться без `await` між перевіркою й записом, CONC-03), обгортка Advance (межа зрізу з місцем `after` останнього виклику з підсумком, межа викликів `before` відхиленого виклику, DROPPED, PLAN_TOTAL_MS, `nested`, NO_TOOL, Preflight: збій чи невідома форма — як `ask`), SettleAndAdvance, Finish (видаляє лише свій PlanRun), STALE_RUN_MS; `hooks/permission.ts` — Check, Bare, режим агента, `.catch`; `hooks/step.ts` — ModStep (рішення до першого шматка, квитанція з рядків, `lost`, збій → `failure`), ідентифікатор `toolu_01…`; `hooks/receipt.ts` — Receipt (відмова `denied`/`asked`/`unjudged` з `deny`, `person` після виклику, повернене в `context`); `hooks/stops.ts` — доставка з рамкою STOP_FRAMES (сканування за індексом, PERF-01), кінець ходу, звіт субагента, режим з `agent.spawn`, позначка REPL; `hooks/register.ts` — хуки й порт до `$`, `.catch` на кожному хуку, що може відповісти (`next(e)` обробника повторює вже отриманий результат); тексти PLAN_FAILED, PLAN_ALLOW, STEP_ALLOW, CHECK_FAILED у `texts.ts`
+- [x] Тести `keep` (`complex` — стан плану між подіями; `spec` — таблиця дозволу DEC_18 і відмова квитанції): `tests/run.test.ts`, `permission.test.ts`, `step.test.ts`, `receipt.test.ts`, `stops.test.ts`, `invariants.test.ts` над підробним хостом `tests/host.ts`; 28/28 з першого запуску, увесь мод 102/102 (≈ 5 с); `tsc` 0; `validate` ✔ з попередженням типів (матчер `{ tool: "REPL" }` поза переліком інструментів сесії без Code Mode — лишено за документацією хоста)
+- [x] Димовий прогін (stream-json, `--plugin-dir mods/next-steps`, `claude-sonnet-5-5`, CLI 2.1.347; `.dev_flow/cache/live-test/next-steps-p5/`, прогін s1, $0,34): план з двох викликів — ACCEPTED, два ідентифікатори `msg_hook_`, у кожного рядки `text` (STEP_MARK) і `tool_use` з нульовим обліком; поле опису DESC_DEFAULT і DESC_OWN; повернене (`ended after 2 call(s)`, `Logged`, `Returned`) — у `context` останнього кроку (`hook_additional_context`); модель відповіла за ним — pass
+- [x] Escalation (gap) → SP_NEXT (рішення агента): відповідь PLAN_FAILED на збій хука `tool.run` (парасолька §01_06, hooks §02_08); причина `deny` обробника `.catch` перевірки (hooks §02_03); `.catch` хука `tool.call` не виконує крок удруге, звіт субагента забуває його режим (hooks §02_08); збій читання переліку інструментів — ім'я не перевіряється (lang §02_06); парасолька 8 031 слово (Backlog плану — поділ DEC)
+- [x] Docs sync: SP_NEXT (парасолька, hooks, lang — тексти й Changelog), мапа (`next`, `next.tests`; op `map`: 45 об'єктів, ok), run-map (102 тести, 14 файлів, `tests/host.ts`); CLAUDE.md і `docs/_framework.md` — фаза 7 за планом; Result фази 5 — після рецензії
+- [x] Рецензія, раунд 1 (`55962704`): WARNINGS — 0 `must`, 8 `should`, 7 `prefer`, deferrable за peripheral; усі застосовано: `.catch` хуків доставки, спавну (агент події — `parentAgentId`), звіту, кінця ходу (новий `.catch`) і `REPL` — `failure` з рядком налагодження (`hookFailed` у `run.ts`); рядок налагодження для `lost` (рядка немає, рядок з помилкою, застарілий план); після кожного `await` хук перевіряє, що PlanRun той самий (`alive`; Advance дає `gone`); зріз — `performance.now()` через `HostPort.perf`; прогалини 5 і 6 — рішення агента (STALE_RUN_MS лише для `waiting`; кінець ходу субагента видаляє його PlanRun); PLAN_FAILED у таблиці §02_07; матчер `{ door: 'delivery' }`; STALE_RUN_MS у специфікації — події `plan`, перевірки, кроку й квитанції; `lastYield` — за агентом; `stopped` спільний; дата hooks; формулювання run-map; рядки verify й тести (106/106, `tsc` 0, `validate` ✔); unobserved рецензента — у Notes фази 8 плану
+- [x] Рецензія, раунд 2 (`77ad5308`, delta ∪ carry-over): WARNINGS — 0 `must`, N1 `should` (рядок налагодження `.catch` друкував `HookFailure` хоста як `object`; ERR-01, recurrence 2), N2–N5 `prefer`; застосовано: `errorLine` у `run.ts` з тестом (Error, `HookFailure`, інше), формулювання STALE_RUN_MS і кінця ходу (`texts.ts`, `stops.ts`, hooks §02_03), вихід `gone` у псевдокоді Advance (lang §02_06), `alive` після `decide`, спільний `reason` у `tests/host.ts`; раунд 3 — confirm у основному контексті (`a92ca5a1`), PASS
+- [x] Димовий прогін s2 після рецензії (зріз на `performance.now()`, матчер `{ door: 'delivery' }`, обробники `.catch`): два кроки `msg_hook_`, повернене в `context`, модель відповіла за ним; рядків збою мода в журналі немає; $0,22 — pass
+- [x] Кінець фази: E1 — `tsc` 0, `validate` ✔, 106/106; Docs sync: SP_NEXT (парасолька §01_07, §04; hooks §02_03, §02_07, §02_08; lang §02_06; verify §05_01 і Changelog), план (Phase 5 DONE, Result, Notes фази 8, ескіз), run-map (106 тестів, формулювання тестів зрізу), мапа без змін (op `map`: ok); E3 — ERR-01 доповнено (`HookFailure` у `.catch`), LED_20261219_03; E4 — основні критерії фази перевірено тестами й прогоном, unobserved — у Notes фази 8; нові тести названо `keep` (`complex`, `spec`); лише тести мода
+- [ ] **Next:** коміт фази 5 за словом розробника; далі фаза 6 PL_NEXT (`phases/implement.md`, новий блок Subtask): годинник кешу context-editor — `AnsweredWithoutRequest` у `cacheclock.ts`, `stepDone` у `register.ts`, текст SP_HELP_02_09 (PL_NEXT_P6)
+
+Work list `implement` walked — end items 7 (— 0) · check 0 · report 5 · open 0 · named: звіт фази 5 у чаті (12:14)
+
+**Activity:**
+- 11:26 — фаза 5 PL_NEXT розпочата (implement) за словом розробника «Продовжуй наступні фази згідно плану»
+- 12:00 — рецензія, раунд 1: WARNINGS (0 `must`); знахідки 1–15 застосовано, прогалини 5–6 вирішено рішенням агента в SP_NEXT §02_08
+- 12:14 — рецензія, раунд 2: WARNINGS (N1 `should`, N2–N5 `prefer`), застосовано; раунд 3 confirm — PASS; прогін s2 — pass; фаза 5 → done, коміт — за словом розробника
 
 ## Coordination Notes
 
@@ -314,6 +342,9 @@
 | 3 (фаза 3) | confirm N1–N5 | confirm | — | `372a0b59` + виправлення | PASS | — |
 | 1 (фаза 4) | full (уся різниця фази 4 відносно `f216e24`, невідстежені файли включно) | full | standard — перший код викликів, підсумків і поверненого тексту за активною SP_NEXT, зміни значень і вбудованих імен, правки SP_NEXT | `f0ca8cfb` | WARNINGS — 0 `must`, 8 `should` (1–8; 8 — безпека, ризик hypothetical), 2 `prefer` (9–10); deferrable за peripheral, застосовано в тій самій правці | — |
 | 2 (фаза 4) | confirm 1–10 | confirm | — | `faa97b5b` | PASS | — |
+| 1 (фаза 5) | full (уся різниця фази 5 відносно `022df84`, невідстежені файли включно) | full | standard — перший код хуків мода й зв'язування з хостом за активною SP_NEXT, правки SP_NEXT | `55962704` | WARNINGS — 0 `must`, 8 `should` (1–8: `.catch` чотирьох хуків без `failure`; ERR-01 — рядки налагодження; CONC-03 — PlanRun після `await`; зріз за `Date.now()`; прогалини 5–6 — STALE_RUN_MS у `stepping`, кінець ходу субагента; DOC-01 §02_07; рядки verify), 7 `prefer` (9–15); deferrable за peripheral, застосовано в тій самій правці | — |
+| 2 (фаза 5) | delta ∪ carry-over (`55962704` → `77ad5308`; carry-over — немає) | delta | standard | `77ad5308` | WARNINGS — 0 `must`, 1 `should` (N1: `HookFailure` як `object`, ERR-01, recurrence 2), 4 `prefer` (N2–N5); застосовано | — |
+| 3 (фаза 5) | confirm N1–N5 | confirm | — | `a92ca5a1` | PASS (основний контекст) | — |
 
 ## Relevant Context
 
@@ -327,6 +358,8 @@
 
 ## Shared Activity Log
 
+- 12:14 [claude-session-79f7c881] — subtask "Фаза 5 PL_NEXT — хуки мода й зв'язування" → done
+- 12:14 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 5 PL_NEXT: `run.ts` (PlanRun, PlanCall, обгортка Advance з `gone`, Finish, `hookFailed`, `errorLine`, STALE_RUN_MS лише для `waiting`), `permission.ts` (Check за DEC_18), `step.ts` (ModStep, квитанція з рядків, `lost`), `receipt.ts` (відмова `denied`/`asked`/`unjudged`, `person`), `stops.ts` (кінець ходу будь-якого агента, звіт, доставка, REPL), `register.ts` (`.catch` на кожному хуку, монотонний зріз); 30 тестів, 106/106; прогони s1, s2 (`.dev_flow/cache/live-test/next-steps-p5/`) — pass; рецензія 3 раунди; рішення агента в SP_NEXT §02_08; ERR-01 доповнено, LED_20261219_03; далі — коміт за словом розробника, фаза 6
 - 11:17 [claude-session-79f7c881] — subtask "Фаза 4 PL_NEXT — виклики, підсумки й повернений текст" → done
 - 11:07 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 4 PL_NEXT: `calls.ts` (виклики `tools`, `$`, `file`, черга з полем опису DESC_TOOLS), `settle.ts` (Receipt, ShellOutput, ShellError, вміст файла), `returntext.ts` (повернений текст з обрізанням і CUT `at least`); 18 нових тестів (74 у моді); Q1 — сирі шматки `$`, як у Code Mode; P6 — межа побудови рядка журналу; уточнення SP_NEXT (lang, hooks, парасолька, verify), парасолька 8 006 слів → Backlog плану (поділ DEC); рецензія: WARNINGS (8 `should`, 2 `prefer`) → confirm PASS; правило SPEC-04; деталі — блок «Фаза 4 PL_NEXT — виклики, підсумки й повернений текст»
 - 10:24 [claude-session-79f7c881] — subtask "Фаза 3 PL_NEXT — інтерпретатор" → done

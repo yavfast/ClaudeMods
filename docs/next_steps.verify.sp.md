@@ -31,6 +31,7 @@
 | PlanCall | скрипт без викликів | `return 1 + 1` | результат ENDED з `Returned:` і `2`, PlanRun немає | unit |
 | PlanCall | перший виклик заборонено | перевірка наперед `deny` | STOPPED `before call 1`, PlanRun немає | unit |
 | PlanCall | звичайний план | два виклики | ACCEPTED; PlanRun `waiting`, у черзі виклик 1 | unit |
+| PlanCall | збій хука `tool.run` | `.catch` свого виклику й чужого | PLAN_FAILED; видалено лише PlanRun свого виклику | unit |
 | PermissionCheck | план у режимі auto, режим невідомий | вердикт ядра `ask` | `ask` без змін; у режимі auto ідентифікатор плану — у `judgedPlans` | unit |
 | PermissionCheck | план у `acceptEdits` | `ask` | `allow`; `deny` лишається `deny` | unit |
 | PermissionCheck | крок плану з `judged` у режимі auto, голий `ask` | вердикт ядра `ask` лише з `reason`; `deny` | `allow`, `current.verdict` = `allow`; `deny`, `current.verdict` = `deny` | unit |
@@ -59,12 +60,17 @@
 | Advance | межі | нескінченний цикл до першого виклику, зокрема в `try { … } finally { … }`; 60 викликів без `await` у циклі; виклик `plan` | STOPPED_BARE з `limit-slice`, `finally` не виконано; `limit-calls before call 51`, черга не довша за 50; `nested` | unit, keep |
 | Advance | помилка при непорожній черзі | `tools.A({}); tools.B({}); throw new Error('x')` | THREW і DROPPED з викликами 1 і 2; кроків немає | unit, keep |
 | Advance | інструмента немає | `await tools.Nope({})` | STOPPED `before call 1` з NO_TOOL | unit |
+| Advance | перелік інструментів не прочитано | `$.tool.list()` кидає | ім'я не перевірено, PlanRun `waiting`; рядок налагодження | unit |
+| Advance | PlanRun видалено, поки Advance чекав хоста | кінець ходу під час перевірки наперед | `plan` — ACCEPTED; PlanRun немає; крок іде до моделі | unit |
 | Advance | зупинка повз `catch` | `try { await tools.X() } catch {}` з відмовою | `catch` і `finally` не виконано | unit, keep |
 | Advance | помилки ловляться | `JSON.parse('x')` у `try` | `catch` отримав `SyntaxError` | unit, keep |
 | ReturnText | обрізання й журнал | значення 30 000 символів, 300 рядків журналу; `throw 'x'`; UNAWAITED з текстом 1 000 символів | рядок CUT, `(100 more lines not shown)`, заголовок цілий; THREW_VALUE; текст UNAWAITED — PREVIEW_CHARS | unit |
 | Stops | доставка людини чи іншої сесії | `queued_command` з рамкою STOP_FRAMES | `stop = person`; наступна точка зупиняє | unit |
 | Stops | сповіщення задачі | `queued_command` з рамкою задачі | нічого | unit |
-| Stops | кінець ходу, застарілий план | `turn.complete`; `movedAt` старший за STALE_RUN_MS | PlanRun немає | unit |
+| Stops | кінець ходу | `turn.complete` головного агента; субагента; `agent.report` | PlanRun цього агента немає, `judgedPlans` очищено лише на кінці головного ходу; звіт забуває режим субагента | unit |
+| Stops | застарілий план | `movedAt` старший за STALE_RUN_MS у `waiting`; у `stepping` (крок `Agent`) | PlanRun немає, рядок налагодження; PlanRun лишається, квитанція дає STOPPED з `limit-total` | unit |
+| Stops | збій хука | `.catch` хука доставки, спавну, звіту, кінця ходу, `REPL` | рядок налагодження; PlanRun агента події немає, інших агентів — є | unit |
+| StepReceipt | PlanRun видалено, поки крок ішов | кінець ходу під час `next` | результат без змін, без `context` | unit |
 | CodeModeGate | живий сигнал | `tool.call` з матчером `{ tool: "REPL" }` від головного агента | головному — PLAN_CODE_MODE, його PlanRun, що йде, не зупинено; субагентові без `REPL` — ACCEPTED | unit |
 | Годинник context-editor | крок без запиту | `{ stopReason: "tool_use", usage: null }` | AnsweredWithoutRequest = true; `tick` не викликано | unit (context-editor) |
 | Годинник context-editor | запит упав, звичайний запит | `{ stopReason: null }`; `usage` не null | `tick`; `tick` і перевірка | unit (context-editor) |
@@ -155,3 +161,4 @@
 | 2026-12-19 | Фаза 2 PL_NEXT: рядок PlanCall «вкладеність» (MAX_NESTING) |
 | 2026-12-19 | Рецензія фази 2 PL_NEXT, раунд 1: рядок «вкладеність» — ланцюжки зліва відмовляють; рядок «області й теговані шаблони» |
 | 2026-12-19 | Фаза 4 PL_NEXT: випадки — метод `$`-обіцянки після кроку, `log` структури зі спільними частинами, заголовок понад MAX_RETURN_CHARS (§05_04) |
+| 2026-12-19 | Фаза 5 PL_NEXT і її рецензія, раунд 1: рядки збою `tool.run`, непрочитаного переліку інструментів, PlanRun, видаленого поки хук чекав хоста, кінця ходу субагента, застарілого плану в `stepping`, збою хуків (§05_01) |
