@@ -2,10 +2,10 @@
 // (a `turn.step` hook that never calls `next`, plugin-hooks 191): a text block STEP_MARK, the tool block and its
 // input, a stop with no usage. A step whose receipt never reached the mod's `tool.call` takes its result from the
 // agent's rows; a missing or failed row stops the plan (`lost`). A failure inside the hook stops the plan
-// (`failure`) and lets the step go to the model when the hook gave nothing yet.
+// (`failure`): the step goes to the model when the hook gave nothing yet, else it ends as the mod gave it.
 
 import type { TurnStepChunk, TurnStepResult } from 'claude-code'
-import { agentOf, alive, type HostPort, hookFailed, type Memory, type PlanRun, settleAndAdvance, stopBare, stopped, sweepStale } from './run'
+import { agentOf, alive, type GivenStep, type HostPort, hookFailed, type Memory, type PlanRun, settleAndAdvance, stopBare, stopped, sweepStale } from './run'
 import { PLAN_TOTAL_MS, stepMark } from './texts'
 
 /** The fields of the `turn.step` event the mod reads. */
@@ -98,12 +98,24 @@ export async function* modStep(memory: Memory, e: StepEvent, next: Next, host: H
   run.state = 'stepping'
   run.movedAt = host.now()
   const mark = stepMark(c.no)
-  memory.lastYield.set(run.agent, stepKey(e))
-  yield { kind: 'text', index: 0, text: mark }
-  yield { kind: 'tool', index: 1, id: c.id, name: c.tool }
-  yield { kind: 'input', index: 1, json: JSON.stringify(c.input) }
-  yield { kind: 'stop', stopReason: 'tool_use', usage: null }
-  return { turnId: e.turnId, index: e.index, answer: mark, toolUses: [{ name: c.tool, input: c.input }], stopReason: 'tool_use', usage: null }
+  const given: GivenStep = {
+    key: stepKey(e),
+    chunks: [
+      { kind: 'text', index: 0, text: mark },
+      { kind: 'tool', index: 1, id: c.id, name: c.tool },
+      { kind: 'input', index: 1, json: JSON.stringify(c.input) },
+      { kind: 'stop', stopReason: 'tool_use', usage: null },
+    ],
+    taken: 0,
+    result: { turnId: e.turnId, index: e.index, answer: mark, toolUses: [{ name: c.tool, input: c.input }], stopReason: 'tool_use', usage: null },
+  }
+  memory.lastYield.set(run.agent, given)
+  for (const chunk of given.chunks) {
+    // counted before the yield: a yielded chunk is the host's, even when the host throws at this yield
+    given.taken += 1
+    yield chunk
+  }
+  return given.result
 }
 
 /** A failure inside ModStep: the agent's run goes (`failure`) with a debug line. */
@@ -111,9 +123,21 @@ export function stepFailed(memory: Memory, e: StepEvent, host: HostPort, err: un
   hookFailed(memory, e.agentId, host, 'step', err)
 }
 
-/** The `.catch` of `turn.step` (the hook threw past ModStep's own guard, misreturned or overran): the run goes, and
- *  the step goes to the model only when the mod gave no chunk of it. */
-export function stepCaught(memory: Memory, e: StepEvent, host: HostPort, err: unknown): boolean {
+/** The `.catch` of `turn.step` (the hook threw past ModStep's own guard, misreturned or overran): the run goes. Gives
+ *  the step the mod gave a chunk of, or null when it gave none. */
+export function stepCaught(memory: Memory, e: StepEvent, host: HostPort, err: unknown): GivenStep | null {
   stepFailed(memory, e, host, err)
-  return memory.lastYield.get(agentOf(e.agentId)) !== stepKey(e)
+  const given = memory.lastYield.get(agentOf(e.agentId))
+  return given !== undefined && given.key === stepKey(e) ? given : null
+}
+
+/** CaughtStep, the body of the `.catch` of `turn.step` (SP_NEXT_02_04): a step the mod gave no chunk of goes to the
+ *  model; a step it gave a chunk of ends as the mod gave it: the chunks it did not yield yet, then the step's result.
+ *  A `.catch` that returns no result makes the host ask the model in the same step, after the mod's tool block (live
+ *  probe px-a); with the result the host ends the step, after all four chunks (px-c) or after two (px-e). */
+export async function* caughtStep(memory: Memory, e: StepEvent, next: Next, host: HostPort, err: unknown): AsyncGenerator<TurnStepChunk, TurnStepResult, unknown> {
+  const given = stepCaught(memory, e, host, err)
+  if (given === null) return yield* next()
+  yield* given.chunks.slice(given.taken)
+  return given.result
 }

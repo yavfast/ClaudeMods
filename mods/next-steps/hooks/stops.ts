@@ -60,11 +60,14 @@ export function noteDelivery(memory: Memory, e: AppendEvent): void {
 }
 
 /** A turn's end (`turn.complete`, heard for every agent): the agent's run goes (`turn-end`, no text), a teammate's
- *  or a workflow agent's too, which raise no `agent.report`; at the main turn's end the judged plans are forgotten. */
+ *  or a workflow agent's too, which raise no `agent.report`, and its last given step is forgotten; at the main turn's
+ *  end the judged plans are forgotten. */
 export function turnEnd(memory: Memory, agentId: string | undefined): void {
   const run = memory.runs.get(agentOf(agentId))
   if (run !== undefined) stopped(memory, run, stopBare('turn-end'))
   if (agentId === undefined) memory.judgedPlans.clear()
+  // the `.catch` of a step fires before its turn ends: the last step given is no longer needed
+  memory.lastYield.delete(agentOf(agentId))
 }
 
 /** A subagent's report: its run, if its turn's end left one, goes (`turn-end`), and its mode and last step are

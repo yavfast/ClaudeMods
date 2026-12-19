@@ -18,7 +18,6 @@ import {
   PLAN_FAILED,
   PLAN_TOTAL_MS,
   planTooLong,
-  refusedCheck,
   stopped,
   stoppedBare,
   TOOL_FULL_NAME,
@@ -62,10 +61,15 @@ test('PlanCall: a script without calls ends in the result; a denied first call s
   expect(resultOf(await planCall(m, { tool_use_id: 'a', script: 'return 1 + 1' }, h))).toBe(`${ended(0)}\nReturned:\n2`)
   expect(m.runs.size).toBe(0)
 
-  h.preflight = () => ({ decision: 'deny', reason: 'Bash(rm:*) is denied' })
+  h.preflight = () => ({ decision: 'deny', reason: 'Permission to use Bash with command rm x has been denied.' })
   expect(resultOf(await planCall(m, { tool_use_id: 'b', script: 'await tools.Bash({ command: "rm x" })' }, h))).toBe(
-    stopped(where('before', 1, 'Bash'), refusedCheck('Bash(rm:*) is denied')),
+    'next-steps: your plan stopped before call 1 (Bash): the permission check refuses it: Permission to use Bash with command rm x has been denied. The rest of it did not run.',
   )
+  // no reason, or a reason of full stops only: `no reason given`
+  for (const r of [undefined, '', '...']) {
+    h.preflight = () => ({ decision: 'deny', reason: r })
+    expect(resultOf(await planCall(m, { tool_use_id: 'b', script: 'await tools.Bash({ command: "rm x" })' }, h))).toContain('the permission check refuses it: no reason given. The rest')
+  }
   expect(m.runs.size).toBe(0)
 
   h.preflight = () => ({ decision: 'ask' })

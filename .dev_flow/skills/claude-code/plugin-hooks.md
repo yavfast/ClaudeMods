@@ -266,6 +266,9 @@ freshness:
 | 199 | `$.tool.check` з хука = вердикт виклику; ім'я поза сесією — виняток; `ToolInfo` без схеми й позначки відкладеного; крок невідомого інструмента — без хуків `tool.call` | [plugin-hooks-steps.md#p199](plugin-hooks-steps.md#p199) |
 | 200 | Повідомлення людини між квитанцією кроку й наступним `turn.step`; `turn.step` субагента без `next` — крок; `agent.spawn` — режим батька й `agentId`; квитанція, на яку відповів хук вище, — у `$.session.messages`; `RegExp` з рядка в модулі працює | [plugin-hooks-steps.md#p200](plugin-hooks-steps.md#p200) |
 | 201 | Головні сесії 2.1.337–2.1.352 без `Grep` і `Glob` (пошук через Bash); зондові сесії з обмеженим набором їх мають; ім'я інструмента в тексті для агента — за `$.tool.list()` | [plugin-hooks-lists.md#p201](plugin-hooks-lists.md#p201) |
+| 202 | `.catch` хука `turn.step` після власних шматків має повернути TurnStepResult — без нього хост питає модель у тому самому кроці (пара `tool_use`/`tool_result` ламається); `next(e)` у `.catch` на кроці моделі продовжує потік без повтору | [plugin-hooks-steps.md#p202](plugin-hooks-steps.md#p202) |
+| 203 | Перевірка входу Bash відмовляє до `tool.check` (окрема `sleep 75`, обгортка `<tool_use_error>`); «ні» в діалозі = форма Esc: текст хоста в рядку замість `deny` плагіна, хід перервано; «No» — варіант 4 у побачених діалогах | [plugin-hooks-steps.md#p203](plugin-hooks-steps.md#p203) |
+| 204 | Плагін з `--plugin-dir` — вище за встановлений плагін рівня user у `tool.check` і `tool.call`; класифікатор судить виклик інструмента плагіна 2,6–3,3 с; агент `workflow()` має інструмент плагіна й кроки без запиту | [plugin-hooks-steps.md#p204](plugin-hooks-steps.md#p204) |
 
 ## References
 

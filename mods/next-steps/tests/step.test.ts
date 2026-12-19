@@ -3,12 +3,13 @@
 // without an error, with one, none) and the invariants «each step carries STEP_MARK and its id is in `stepIds`»,
 // «the mod never gives thinking» ([SP_NEXT_05_02]); a failure inside the hook.
 
+import type { TurnStepChunk, TurnStepResult } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import { newMemory, planCall } from '../hooks/run'
 import { turnEnd } from '../hooks/stops'
-import { stepCaught } from '../hooks/step'
+import { caughtStep, modStep } from '../hooks/step'
 import { descDefault, descOwn, stepMark } from '../hooks/texts'
-import { callOf, drive, FakeHost, step } from './host'
+import { callOf, drive, FakeHost, MODEL_RESULT, step } from './host'
 
 test('ModStep: a waiting run gives text, tool, input and stop with no usage; the id has the host form; no thinking', async () => {
   const m = newMemory()
@@ -79,7 +80,7 @@ test('ModStep: a receipt that never reached the mod is read from the rows; an er
   expect([gone.model, gone.chunks.length, m3.runs.size, h3.debugs]).toEqual([true, 0, 0, []])
 })
 
-test('ModStep: a failure inside the hook stops the plan and lets the step go to the model; the .catch knows a given step per agent', async () => {
+test('ModStep: a failure inside the hook stops the plan and lets the step go to the model; CaughtStep ends a given step per agent with the chunks not given and its result', async () => {
   const m = newMemory()
   const h = new FakeHost()
   await planCall(m, { tool_use_id: 'p', script: 'await tools.Bash({ command: "a" })\nawait tools.Bash({ command: "b" })' }, h)
@@ -95,6 +96,36 @@ test('ModStep: a failure inside the hook stops the plan and lets the step go to 
   // a subagent that steps meanwhile does not take the main agent's mark
   await planCall(m, { tool_use_id: 's', script: 'await tools.Bash({ command: "a" })', agentId: 'sub1' }, h)
   await step(m, h, { turnId: 'u', index: 0, agentId: 'sub1' })
-  expect(stepCaught(m, { turnId: 't', index: 2 }, h, new Error('overrun'))).toBe(false)
-  expect(stepCaught(m, { turnId: 't', index: 3 }, h, new Error('overrun'))).toBe(true)
+  // CaughtStep: a step the mod gave ends as given — no chunk left, its result, no model request, no PlanRun
+  const drain = async (g: AsyncGenerator<TurnStepChunk, TurnStepResult, unknown>) => {
+    const out: TurnStepChunk[] = []
+    let r = await g.next()
+    while (r.done !== true) {
+      out.push(r.value)
+      r = await g.next()
+    }
+    return { out, result: r.value }
+  }
+  let model = false
+  const toModel = async function* (): AsyncGenerator<TurnStepChunk, TurnStepResult, unknown> {
+    model = true
+    return MODEL_RESULT
+  }
+  const full = await drain(caughtStep(m, { turnId: 't', index: 2 }, toModel, h, new Error('overrun')))
+  expect([full.out, full.result.stopReason, full.result.toolUses, model, m.runs.has('main')]).toEqual([
+    [], 'tool_use', [{ name: 'Bash', input: { command: 'a', description: descDefault(1) } }], false, false,
+  ])
+  // a step the mod gave no chunk of goes to the model
+  const none = await drain(caughtStep(m, { turnId: 't', index: 3 }, toModel, h, new Error('overrun')))
+  expect([none.result, model]).toEqual([MODEL_RESULT, true])
+  // the hook threw after two chunks: the .catch gives the other two and the result
+  model = false
+  await planCall(m, { tool_use_id: 'r', script: 'await tools.Bash({ command: "c" })' }, h)
+  const g = modStep(m, { turnId: 'v', index: 0 }, toModel, h)
+  await g.next()
+  await g.next()
+  const half = await drain(caughtStep(m, { turnId: 'v', index: 0 }, toModel, h, new Error('overrun')))
+  expect([half.out.map(c => c.kind), half.result.toolUses, model, m.runs.has('main')]).toEqual([
+    ['input', 'stop'], [{ name: 'Bash', input: { command: 'c', description: descDefault(1) } }], false, false,
+  ])
 })

@@ -41,17 +41,18 @@ test('Stops: a message of the person or of another session stops the main plan a
   }
 })
 
-test('Stops: an agent\'s turn end removes its own run; a subagent\'s report removes what is left and forgets its mode', async () => {
+test('Stops: an agent\'s turn end removes its own run and its last given step; a subagent\'s report removes what is left and forgets its mode', async () => {
   const h = new FakeHost()
   const m = newMemory()
   await planCall(m, { tool_use_id: 'p', script: 'await tools.Bash({ command: "a" })' }, h)
   await planCall(m, { tool_use_id: 'q', script: 'await tools.Bash({ command: "a" })', agentId: 'sub1' }, h)
   await planCall(m, { tool_use_id: 'r', script: 'await tools.Bash({ command: "a" })', agentId: 'sub2' }, h)
   m.judgedPlans.add('p')
+  for (const a of ['main', 'sub1', 'sub2']) m.lastYield.set(a, { key: a, chunks: [], taken: 0, result: {} as never })
   turnEnd(m, 'sub1')
-  expect([[...m.runs.keys()], m.judgedPlans.size]).toEqual([['main', 'sub2'], 1])
+  expect([[...m.runs.keys()], m.judgedPlans.size, [...m.lastYield.keys()]]).toEqual([['main', 'sub2'], 1, ['main', 'sub2']])
   turnEnd(m, undefined)
-  expect([[...m.runs.keys()], m.judgedPlans.size]).toEqual([['sub2'], 0])
+  expect([[...m.runs.keys()], m.judgedPlans.size, [...m.lastYield.keys()]]).toEqual([['sub2'], 0, ['sub2']])
   m.agentModes.set('sub2', 'default')
   agentEnd(m, 'sub2')
   expect([m.runs.size, m.agentModes.size]).toEqual([0, 0])

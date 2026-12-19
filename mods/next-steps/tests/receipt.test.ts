@@ -50,6 +50,12 @@ test('StepReceipt: a refusal — deny, an error under deny, under ask, with no v
   const { id } = callOf((await step(m, h, { turnId: 't', index: 0 })).chunks)
   const out = await receipt(m, { tool_use_id: id }, async () => refused('no such value'), h)
   expect([out.deny, m.runs.size]).toEqual([`no such value\n\n${stopped(where('at', 1, 'Bash'), reason('unjudged'))}`, 0])
+  // the tool's input check refused before the permission check (no verdict): the host's wrapper goes, the host adds it again
+  const m2 = newMemory()
+  await planCall(m2, { tool_use_id: 'q', script }, h)
+  const c2 = callOf((await step(m2, h, { turnId: 't', index: 1 })).chunks)
+  const blocked = await receipt(m2, { tool_use_id: c2.id }, async () => refused('<tool_use_error>Blocked: standalone sleep 75.</tool_use_error>'), h)
+  expect(blocked.deny).toBe(`Blocked: standalone sleep 75.\n\n${stopped(where('at', 1, 'Bash'), reason('unjudged'))}`)
 })
 
 test('StepReceipt: auto mode, a judged plan, a person\'s ask rule — the check keeps ask, the refusal stops with asked past catch', async () => {

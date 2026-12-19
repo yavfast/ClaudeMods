@@ -23,11 +23,16 @@ export interface CallResult {
   readonly context?: readonly string[]
 }
 
-/** RefusalText: the deny, else the text, else the result as a string. */
+const ERROR_OPEN = '<tool_use_error>'
+const ERROR_CLOSE = '</tool_use_error>'
+
+/** RefusalText: the deny, else the text, else the result as a string; without the host's one outer `<tool_use_error>`
+ *  wrapper, since the host wraps the mod's `deny` again (live run s7a, PL_NEXT phase 8). */
 export function refusalText(r: CallResult): string {
-  if (typeof r.deny === 'string') return r.deny
-  if (typeof r.text === 'string') return r.text
-  return typeof r.result === 'string' ? r.result : String(r.result)
+  const s = typeof r.deny === 'string' ? r.deny : typeof r.text === 'string' ? r.text : typeof r.result === 'string' ? r.result : String(r.result)
+  return s.startsWith(ERROR_OPEN) && s.endsWith(ERROR_CLOSE) && s.length >= ERROR_OPEN.length + ERROR_CLOSE.length
+    ? s.slice(ERROR_OPEN.length, s.length - ERROR_CLOSE.length)
+    : s
 }
 
 const withContext = (r: CallResult, text: string): CallResult => ({ ...r, context: [...(r.context ?? []), text] })

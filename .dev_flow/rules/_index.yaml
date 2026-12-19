@@ -119,3 +119,6 @@ categories:
       - name: SPEC-05
         severity: should
         summary: Name a host tool in a spec's contract or example only after checking that the sessions it targets list it
+      - name: SPEC-06
+        severity: should
+        summary: Name the probe or run behind each host behaviour a contract relies on, or mark it as an assumption with the probe that settles it

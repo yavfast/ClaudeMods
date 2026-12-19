@@ -124,3 +124,27 @@ SP_NEXT lang §02_11 asked for a skill example `tools.Grep` → `tools.Read` →
 ```
 
 **Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 7 PL_NEXT: Activity — Upstream Escalation 12:47); section that lacked the answer — SP_NEXT lang §02_11 before phase 7; section that now gives it — the same section after phase 7.
+
+## SPEC-06 — Name the probe or run behind each host behaviour a contract relies on, or mark it as an assumption with the probe that settles it (should)  {#SPEC-06}
+
+**Applies to:** the specification phase, for a sentence that tells what the host does — how it ends a step, what reaches a hook, what the person's answer gives, what order plugins take — and that a contract of the spec relies on.
+
+Write next to such a sentence the probe or live run that showed it, on which host version and surface. When nothing showed it yet, write it as an assumption, name the probe that will settle it and the plan phase that runs it, and keep the code on the side that fails safe until then. State the behaviour no wider than the runs: the cases, hosts and surfaces they covered.
+
+### Why
+SP_NEXT hooks §02_04 said that when a `turn.step` hook had given its chunks and then failed, «хост закінчує крок як є»; no run had shown it, and the review of phase 5 only listed it as Unobserved. The live probe px-a of PL_NEXT phase 8 showed the opposite: without a step result from the `.catch` the host asks the model in the same step and breaks the `tool_use`/`tool_result` pair. The review of phase 8 then found three more host sentences wider than their runs (the rest of the chunks after two, Esc against a plugin's `deny`, the number of the «No» option).
+
+### Examples
+
+**Correct:**
+```
+§02_04: if the hook gave chunks, the .catch gives the rest and returns the step's result; the host ends the step as
+given (live probes px-c — after all four chunks, px-e — after two; CLI 2.1.347, stream-json)
+```
+
+**Incorrect:**
+```
+§02_04: if the hook gave chunks, the host ends the step as is
+```
+
+**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 8 PL_NEXT: Activity — Upstream Escalation 13:23; Review Rounds «1 (фаза 8)», F4, F5, F8); section that lacked the answer — SP_NEXT hooks §02_04 before phase 8; section that now gives it — the same section after phase 8.

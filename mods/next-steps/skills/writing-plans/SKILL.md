@@ -45,7 +45,7 @@ If you know Code Mode's `REPL`, these differ:
 
 ## Stops
 
-A refused step, a failed step whose verdict was not `allow` (see above), or a limit stops the plan past any `catch`; the returned text says where and why, and the rest of the plan does not run. Limits: 20000 characters of script, 50 calls, 10 minutes per plan, 1000 ms of the script's own work between two calls; the returned text is cut at 20000 characters, the log at 200 lines. Some stops leave no text: a message from the person, the end of the turn, or a plugin above the mod that answered a call itself. Then the conversation holds the steps that ran: look at them before you go on.
+A refused step, a failed step whose verdict was not `allow` (see above), or a limit stops the plan past any `catch`; the returned text says where and why, and the rest of the plan does not run. Limits: 20000 characters of script, 50 calls, 10 minutes per plan, 1000 ms of the script's own work between two calls; the returned text is cut at 20000 characters, the log at 200 lines. Some stops leave no text: a message from the person, the person's "No" in a step's permission dialog (the turn ends too), the end of the turn, or a plugin above the mod that answered a call itself. Then the conversation holds the steps that ran: look at them before you go on.
 
 ## Permission
 

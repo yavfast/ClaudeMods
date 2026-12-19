@@ -126,8 +126,12 @@ export const cut = (m: number): string => `[… ${m} more characters cut]`
 /** CUT when a cut log line or the value was built only to its bound (SP_NEXT_02_07): `m` is a lower bound. */
 export const cutAtLeast = (m: number): string => `[… at least ${m} more characters cut]`
 export const noTool = (tool: string): string => `no tool named ${tool} in this session`
-export const refusedCheck = (reason: string | null | undefined): string =>
-  `the permission check refuses it: ${reason === null || reason === undefined || reason === '' ? 'no reason given' : reason}`
+/** The check's reason loses its final full stops: STOPPED puts its own after the reason. */
+export const refusedCheck = (reason: string | null | undefined): string => {
+  let end = reason?.length ?? 0
+  while (end > 0 && reason?.[end - 1] === '.') end--
+  return `the permission check refuses it: ${reason === null || reason === undefined || end === 0 ? 'no reason given' : reason.slice(0, end)}`
+}
 
 /** Where a stop stands against a call (StopReason `place`). */
 export type StopPlace = 'at' | 'before' | 'after'
@@ -281,7 +285,8 @@ export const TOOL_DESCRIPTION =
   'tools, the same change in many files, filtering long output, or a check after an action; not worth it when the ' +
   'next call needs your judgement of a result. Each step passes the person\'s permission rules under its own ' +
   'tool\'s name; a refused step, a limit or a message from the person stops the plan, and the turn comes back to ' +
-  `you. Limits: ${MAX_SCRIPT_CHARS} characters, ${MAX_CALLS} calls, ${PLAN_TOTAL_MS / 60_000} minutes per plan. If ` +
+  'you (after the person\'s No in a permission dialog it waits for the person). ' +
+  `Limits: ${MAX_SCRIPT_CHARS} characters, ${MAX_CALLS} calls, ${PLAN_TOTAL_MS / 60_000} minutes per plan. If ` +
   'you have the REPL tool (Code Mode), write the same script for REPL instead. Before your first plan, open the ' +
   `skill ${SKILL_NAME}: the language, examples and what differs from REPL.`
 

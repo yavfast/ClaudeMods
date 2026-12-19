@@ -5,6 +5,7 @@
 // Pure behind HostPort: register.ts binds the port to `$` (STRUCT-02). Nothing here writes to disk (SP_NEXT_DEC_15):
 // the port has no write.
 
+import type { TurnStepChunk, TurnStepResult } from 'claude-code'
 import { callGlobals, enqueueStep, type JsonObject, StepCall } from './calls'
 import { advance, type InterpreterState, settle, start, unawaited } from './interp'
 import { checkScript } from './parser'
@@ -66,9 +67,18 @@ export interface Memory {
   readonly codeModeAgents: Set<string>
   /** A subagent's permission mode from its `agent.spawn` (SP_NEXT_02_03). */
   readonly agentModes: Map<string, string>
-  /** Per agent, the step that last gave a chunk, `<agent>:<turnId>:<index>`: the `.catch` of `turn.step` reads it
-   *  (SP_NEXT_02_04); agents that step at the same time do not share it. */
-  readonly lastYield: Map<string, string>
+  /** Per agent, the step that last gave a chunk: its key `<agent>:<turnId>:<index>`, its chunks, how many of them
+   *  the mod yielded and its result. The `.catch` of `turn.step` reads it (SP_NEXT_02_04); agents that step at the same
+   *  time do not share it. */
+  readonly lastYield: Map<string, GivenStep>
+}
+
+/** A step the mod gave (SP_NEXT_02_04). */
+export interface GivenStep {
+  readonly key: string
+  readonly chunks: readonly TurnStepChunk[]
+  taken: number
+  readonly result: TurnStepResult
 }
 
 export const MAIN = 'main'

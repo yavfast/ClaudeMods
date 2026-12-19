@@ -6,7 +6,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import { check, checkFailed } from './permission'
 import { type CallResult, receipt, receiptFailed } from './receipt'
 import { errorLine, type HostPort, hookFailed, newMemory, PLAN_SPEC, planCall, type PlanEvent, planFailed } from './run'
-import { modStep, stepCaught } from './step'
+import { caughtStep, modStep } from './step'
 import { agentEnd, noteDelivery, noteRepl, noteSpawn, turnEnd } from './stops'
 
 /** The module's memory (SP_NEXT_DEC_15): runs, judged plans, Code Mode marks, subagents' modes. */
@@ -65,8 +65,7 @@ export const register: Register = on => {
   on('turn.step', async function* ($, e, next) {
     return yield* modStep(memory, e, () => next(e), hostOf($))
   }).catch(async function* ($, e, next) {
-    if (stepCaught(memory, e, hostOf($), next.error)) return yield* next(e)
-    return undefined as never
+    return yield* caughtStep(memory, e, () => next(e), hostOf($), next.error)
   })
 
   // [SP_NEXT_02_05] StepReceipt; the `.catch` passes the event on: `next(e)` is replay-safe
