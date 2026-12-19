@@ -2,8 +2,8 @@
 
 > **Task ID:** `task_20261218_103808_guarded-steps-mod`
 > **Created:** 2026-12-18 10:38
-> **Last updated:** 2026-12-19 14:05
-> **Status:** `in-progress`
+> **Last updated:** 2026-12-19 15:17
+> **Status:** `done`
 > **Contributors:** `claude-session-9aeb611f`, `claude-session-79f7c881`
 > **Autonomy:** `checkpoints`
 
@@ -11,7 +11,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT), фаза 8 — живі сценарії S1–S7 (done); далі фаза 9 — серія verify S8 і встановлення |
+| **Document** | `plan` — `docs/next_steps.plan.md` (PL_NEXT), фаза 9 — серія verify S8 і встановлення (done); PL_NEXT completed |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` — default for `implement` — see `references/role-styles.md` (dev-flow skill) |
 | **Stage** | `working` — моди встановлені й працюють у кожній сесії цієї машини (CLAUDE.md, «Live testing») |
@@ -246,7 +246,7 @@
 - [x] Слово розробника на коміт — «Так, комітити» (10:24)
 - [x] Work list `implement` walked — end items 10 (— 0) · check 0 · report 9 · open 0
 - [x] Коміт `f216e24` (20 файлів, 31 трейлер `Keep-Test`; не запушено: `c60335c`, `365467f`, `581a0d5`, `53fba3a`, `f216e24`)
-- [ ] **Next:** фаза 4 PL_NEXT (`phases/implement.md`, новий блок Subtask): виклики, підсумки й повернений текст — `calls.ts`, `settle.ts`, `returntext.ts` (PL_NEXT_P4); спершу Q1 (сирий чи оброблений текст `$`) і P6 з Notes фази 4
+- [x] **Next:** фаза 4 PL_NEXT (`phases/implement.md`, новий блок Subtask): виклики, підсумки й повернений текст — `calls.ts`, `settle.ts`, `returntext.ts` (PL_NEXT_P4); спершу Q1 (сирий чи оброблений текст `$`) і P6 з Notes фази 4
 
 **Activity:**
 - 10:20 — escalation (review) → SP_NEXT: значення верхнього рівня без `return` після не-виразу (W1) і «очікуване значення — повернене функцією» — конструкції без значення: питання SPEC-01 → `recurred` у LED_20261218_01; помилка хоста, поки виконується код скрипта (W3, N1, N2) — no sweep question → правило SPEC-03 (spec-sweep) + LED_20261219_01; методи `Set`, подання значення, одиниця MAX_STRING_CHARS — неоднозначності, питання огляду немає (owner menu: drop — уточнено в специфікації)
@@ -276,7 +276,7 @@
 - [x] Слово розробника на коміт — «Так, комітити» (11:17)
 - [x] Work list `implement` absent — end items 7 (— 1) · check 0 · report 0 · open 0
 - [x] Коміт `022df84` (24 файли, 18 трейлерів `Keep-Test`; не запушено: `c60335c`, `365467f`, `581a0d5`, `53fba3a`, `f216e24`, `022df84`)
-- [ ] **Next:** фаза 5 PL_NEXT (`phases/implement.md`, новий блок Subtask): хуки мода й зв'язування — `run.ts`, `permission.ts`, `step.ts`, `receipt.ts`, `stops.ts`, `register.ts` (PL_NEXT_P5)
+- [x] **Next:** фаза 5 PL_NEXT (`phases/implement.md`, новий блок Subtask): хуки мода й зв'язування — `run.ts`, `permission.ts`, `step.ts`, `receipt.ts`, `stops.ts`, `register.ts` (PL_NEXT_P5)
 
 **Activity:**
 - 11:07 — escalation (review) → SP_NEXT: межа обходу входу `tools.<name>` і межа побудови рядка журналу — одна прогалина (вихід зі значення, розмір якого задає вхід) → правило SPEC-04 (spec-sweep) + LED_20261219_02; підстановка процесу й `}` у правилі виходу 1 — неоднозначність переліку, питання огляду немає (owner menu: drop — уточнено в lang §01_03)
@@ -303,7 +303,7 @@
 - [x] Димовий прогін s2 після рецензії (зріз на `performance.now()`, матчер `{ door: 'delivery' }`, обробники `.catch`): два кроки `msg_hook_`, повернене в `context`, модель відповіла за ним; рядків збою мода в журналі немає; $0,22 — pass
 - [x] Кінець фази: E1 — `tsc` 0, `validate` ✔, 106/106; Docs sync: SP_NEXT (парасолька §01_07, §04; hooks §02_03, §02_07, §02_08; lang §02_06; verify §05_01 і Changelog), план (Phase 5 DONE, Result, Notes фази 8, ескіз), run-map (106 тестів, формулювання тестів зрізу), мапа без змін (op `map`: ok); E3 — ERR-01 доповнено (`HookFailure` у `.catch`), LED_20261219_03; E4 — основні критерії фази перевірено тестами й прогоном, unobserved — у Notes фази 8; нові тести названо `keep` (`complex`, `spec`); лише тести мода
 - [x] Коміт `27da7da` (12:15) за словом розробника «Так, комітити» (AskUserQuestion «Коміт фази 5»); без push — main на 7 комітів попереду origin/main
-- [ ] **Next:** фаза 6 PL_NEXT (`phases/implement.md`, новий блок Subtask): годинник кешу context-editor — `AnsweredWithoutRequest` у `cacheclock.ts`, `stepDone` у `register.ts`, текст SP_HELP_02_09 (PL_NEXT_P6)
+- [x] **Next:** фаза 6 PL_NEXT (`phases/implement.md`, новий блок Subtask): годинник кешу context-editor — `AnsweredWithoutRequest` у `cacheclock.ts`, `stepDone` у `register.ts`, текст SP_HELP_02_09 (PL_NEXT_P6)
 
 Work list `implement` walked — end items 7 (— 0) · check 0 · report 5 · open 0 · named: звіт фази 5 у чаті (12:14)
 
@@ -327,7 +327,7 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 5 · o
 - [x] Рецензія: раунд 1 (full, standard, `58311f25`) — WARNINGS: F1 `should` DOC-01 (діаграма станів SP_HELP §04_04 і поле `lastRequestAt` §01_07 казали старе правило), F2, F3 `prefer` (коментарі `register.ts` і `cacheclock.ts`); виправлено за приписами; раунд 2 confirm (`c58faa89`) — PASS; тести 35/35 і `tsc` 0 після правок
 - [x] Кінець фази: E1 — `tsc` 0, `validate` ✔, 35/35; Docs sync: SP_HELP (§01_07, §02_09, §03_03, §04_04, Changelog), SP_CTX (§02 преамбула, §02_12), SP_NEXT hooks §02_10, CLAUDE.md, план (Phase 6 DONE, Result); run-map і мапа — без змін; E2 — список порожній; E3 — DOC-01 доповнено (твердження правила в діаграмі станів, описі поля, рядку підсумку), LED_20261219_04 з двома `recurred` (фази 1 і 6) — Remedy not holding; journal scan не засіяно; E4 — основні критерії фази перевірено тестом, рядок «`tick` і перевірка» — частково (перевірка в зв'язуванні — S7 фази 8); новий тест названо `keep` (`spec`); лише тести задачі
 - [x] Коміт `8d3ced0` (12:33) за словом розробника «Так, комітити» (AskUserQuestion «Коміт фази 6»); без push — main на 8 комітів попереду origin/main
-- [ ] **Next:** фаза 7 PL_NEXT (`phases/implement.md`, новий блок Subtask): навичка `next-steps:writing-plans` і пакування — `skills/writing-plans/SKILL.md`, `tests/skill-check.sh`, рядок маркетплейсу, CLAUDE.md, `_framework.md`, мапа (PL_NEXT_P7)
+- [x] **Next:** фаза 7 PL_NEXT (`phases/implement.md`, новий блок Subtask): навичка `next-steps:writing-plans` і пакування — `skills/writing-plans/SKILL.md`, `tests/skill-check.sh`, рядок маркетплейсу, CLAUDE.md, `_framework.md`, мапа (PL_NEXT_P7)
 
 Work list `implement` walked — end items 7 (— 0) · check 0 · report 0 · open 0 · named: звіт фази 6 у чаті
 
@@ -352,7 +352,7 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 0 · o
 - [x] Рецензія: раунд 1 (full, standard, `b34c5828`) — WARNINGS: F1–F4 `should` (F1 — хибні проходи словника прикладів: неназвані вільні імена, статичні члени як методи, регулярний вираз ховав решту прикладу, параметри не оголошені; F2 — межа SLICE_MS не перевірялася; F3 — поле опису без власного опису; F4 — рядок `_framework.md` у `docs/_index.md`), F5–F9 `prefer`; виправлено за приписами (F1 — кроки 1–4: вільне ім'я перевіряється завжди, регулярні вирази й числа в розборі, оголошення параметрів, `catch` і деструктурування); раунд 2 confirm (`0bc24200`) — PASS: різниця відповідає приписам, `skill-check.sh` — 0, зіпсовані копії рецензента (`process`, `globalThis`, `.parse()`, `Date` за регулярним виразом, «about ten seconds») відмовлено, `(fn) => fn()` — проходить; тести мода — reuse (хуки й тести після прогону 12:47 не змінювалися)
 - [x] Кінець фази: E1 — `tsc` 0 (після останньої правки коду, `texts.ts`), `validate` ✔, 107/107, `skill-check.sh` 0; Docs sync: SP_NEXT lang §02_11, verify §05_01 (рядки «Навичка», RegisterPlan «опис інструмента»), план (Phase 7 DONE, Result, Changelog), CLAUDE.md, README, `docs/_framework.md`, `docs/_index.md`, мапа, run-map; E2 — check 0 · report 1 · open 0; E3 — пункт 201 навички claude-code (`plugin-hooks-lists.md`, рядок у `plugin-hooks.md`, індекс), правило SPEC-05 (`.dev_flow/rules/spec-sweep.md`, індекс правил) з LED_20261219_05, третє `recurred` DOC-01 у LED_20261219_04 (F4) — Remedy not holding; journal scan не засіяно; E4 — основні критерії фази перевірено (`skill-check.sh`, `texts.test.ts`, тимчасовий прогін прикладів); новий тест названо `keep` (`spec`); лише тести задачі; живий перелік навички — unobserved до фази 8
 - [x] Коміт `b096297` (13:09) за словом розробника «Так, комітити» (AskUserQuestion «Коміт фази 7»); без push — main на 9 комітів попереду origin/main
-- [ ] **Next:** фаза 8 PL_NEXT (`phases/implement.md`, новий блок Subtask): живі сценарії S1–S7 (`.dev_flow/cache/live-test/next-steps-live/`), перегенерувати чеклист `implement` (індекс правил новіший — SPEC-05)
+- [x] **Next:** фаза 8 PL_NEXT (`phases/implement.md`, новий блок Subtask): живі сценарії S1–S7 (`.dev_flow/cache/live-test/next-steps-live/`), перегенерувати чеклист `implement` (індекс правил новіший — SPEC-05)
 
 Work list `implement` walked — end items 7 (— 0) · check 0 · report 1 · open 0 · named: пункт 201 навички claude-code (E3) і звіт фази 7 у чаті
 
@@ -378,7 +378,8 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 1 · o
 - [x] Документи: план — Phase 8 DONE з Result за хостами й серіями (DOC-02: Verify проти протоколу — S1, S2, S4, S7 у stream-json, S3, S6 у терміналі, S5 unobserved за рішенням розробника, відмова класифікатора — unobserved з причиною), Backlog — примітка про зупинку без тексту, Changelog; SP_NEXT — DEC_09 і DEC_10 (перевірки тригера), §01_06, §03_03; hooks §02_04, §02_05; lang §02_11; verify §05_01, §05_04; концепт DEC_05 (перевірка тригера); навичка мода (зупинки без тексту, «ні» в діалозі; `skill-check.sh` 0); `docs/_framework.md`, CLAUDE.md, README; навичка claude-code — пункти 202–204 (`plugin-hooks-steps.md`), уточнення п. 197, рядки Pitfalls, індекс; `.dev_flow/cache/_index.yaml` (група next-steps-live), run-map (живі сценарії), профіль (типовий режим дозволу терміналу — auto); E1: `tsc` 0, `validate` ✔, 107/107 — після останньої правки коду
 - [x] Рецензія: раунд 1 (full, standard, `d9125eeb`) — WARNINGS: 0 `must`, 7 `should` (F1 STRUCT-02 — тіло `.catch` у зв'язуванні; F2, F3 DOC-01 — правило збою після шматків і «ні» людини в концепті, глосарії, README, описі інструмента й рядку S3; F4 — решта шматків з `.catch` без зонда; F5 — Esc; F6 DOC-02 — шлях квитанції з рядків, маскування, S7; F7 — порядок після встановлення без задачі фази 9), 5 `prefer` (F8–F12); застосовано за приписами: `caughtStep` у `step.ts` з тестом, `turnEnd` забуває крок агента, зонд px-e (частковий випадок — крок закінчено), документи вирівняно; раунд 2 confirm (основний контекст) — PASS: кожну правку на місці перевірено за шаблонами, застарілих формулювань немає; 107/107, `tsc` 0, `validate` ✔, `skill-check.sh` 0
 - [x] Кінець фази: E1 — `tsc` 0, `validate` ✔, 107/107, `skill-check.sh` 0 (після останньої правки коду); Docs sync: SP_NEXT (парасолька §01_06, §03_03, DEC_09, DEC_10, огляд; hooks §02_04, §02_05; lang §02_11; verify §05_01, §05_03, §05_04), концепт (принцип 3, §3.8, DEC_05), план (Phase 8 DONE, Result, Notes, Backlog, Verify фази 9, таблиця інструментів), глосарій, `docs/_framework.md`, CLAUDE.md, README, навичка мода, навичка claude-code, кеш живих тестів, run-map, профіль; E2 — check 0 · report 1 · open 1 (маршрут — Backlog PL_NEXT); E3 — правило SPEC-06 (`.dev_flow/rules/spec-sweep.md`, індекс правил) з LED_20261219_06; LED_20261219_07 (DOC-02, F6/F12), LED_20261219_08 (STRUCT-02, F1); четверте `recurred` DOC-01 у LED_20261219_04 (F2, F3) — Remedy not holding; пункти 202–204 навички claude-code; journal scan не засіяно; E4 — основні критерії фази перевірено живими прогонами й тестами; змінені тести — `keep` (`complex`); лише тести задачі; чеклист `implement` застарів (індекси правил і навичок claude-code змінено у фазі) — перегенерувати на старті фази 9
-- [ ] **Next:** фаза 9 PL_NEXT (`phases/implement.md`, новий блок Subtask): серія verify S8 (6–10 прогонів з модом і без), порядок `next-steps`/`named-values` після встановлення, встановлення в user scope — лише за словом розробника; перегенерувати чеклист `implement`
+- [x] Коміт `cc5f737` (14:09) за словом розробника «Так, комітити» (AskUserQuestion «Коміт фази 8»); примітка про зупинку без тексту — «Лишити в Backlog» (AskUserQuestion «Зупинка»); без push — main на 10 комітів попереду origin/main
+- [x] **Next:** фаза 9 PL_NEXT (`phases/implement.md`, новий блок Subtask): серія verify S8 (6–10 прогонів з модом і без), порядок `next-steps`/`named-values` після встановлення, встановлення в user scope — лише за словом розробника; перегенерувати чеклист `implement`
 
 Work list `implement` walked — end items 7 (— 0) · check 0 · report 1 · open 1 · named: рядок старту в Progress (чеклист), звіт фази 8 у чаті (Backlog — примітка про зупинку без тексту)
 
@@ -386,6 +387,35 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 1 · o
 - 13:13 — фаза 8 PL_NEXT розпочата (implement) за словом розробника «Продовжуй наступні фази згідно плану»
 - 13:23 — Upstream Escalation (ескалація до специфікації): hooks §02_04 казав «якщо хук віддав шматки, хост закінчує крок як є» — живий зонд px-a спростував (без підсумку з `.catch` хост питає модель у тому самому кроці); рішення агента — `.catch` повертає підсумок кроку (зонд px-c підтвердив), §02_04 виправлено; питання огляду специфікацій — `no sweep question` (неперевірене припущення про хост, яке рецензія фази 5 уже винесла в Unobserved, а план — у зонд цієї фази)
 - 14:05 — рецензія, раунд 1: full, рівень standard, знімок `d9125eeb` — WARNINGS (F1–F7 `should`, F8–F12 `prefer`), виправлено за приписами (F4 — зонд px-e); раунд 2 confirm — PASS; фаза 8 → done, коміт — за словом розробника
+
+### Subtask: Фаза 9 PL_NEXT — серія verify S8 і встановлення
+> Author: `claude-session-79f7c881` — Created: 14:13 — Last updated: 15:17 — Status: `done`
+
+**Goal:** [PL_NEXT_P9](../../docs/next_steps.plan.md#PL_NEXT_P9): серія S8 ([SP_NEXT_05_03](../../docs/next_steps.verify.sp.md#SP_NEXT_05_03)) — однакові задачі з модом і без нього на `claude-sonnet-5-5` (stream-json): затримка ходу, кількість запитів, довжина виходу кроку моделі після кроків мода, частота повторених моделлю кроків; числа й рішення розробника в [C_NEXT_DEC_06](../../docs/next_steps.concept.md#C_NEXT_DEC_06); встановлення в user scope лише за словом розробника, порядок `next-steps`/`named-values` після встановлення, `/reload-plugins`, відкат ([SP_NEXT_06_01](../../docs/next_steps.sp.md#SP_NEXT_06_01)).
+
+**Phase start:** `▶ implement · chat українська / docs українська · style formal · rules DOC-01, DOC-02 (docs/** — вердикти за хостами й серіями), PROC-01 (.dev_flow/tasks/**); правила mods/*/hooks/** — лише за знахідкою, що змінює код · skills claude-code/plugin-hooks-steps, plugin-hooks-dev (install, reload-plugins, marketplace, live-test), build/run-map · tools — · stage working`
+
+**Progress:**
+- [x] Старт: чеклист `implement` перегенеровано (новіше джерело — `.dev_flow/rules/_index.yaml` і `.dev_flow/skills/claude-code/_index.yaml`: теми `plugin-hooks-steps.md` + catch, dialog, plugin-order, workflow; SPEC-06 — лише для фази spec); ворота Plan → Code — passed (design sign-off у блоці «План PL_NEXT», 16:07; фази 1–8 — DONE); upstream: 10 unpushed, 0 incoming за локальними посиланнями; profile — environment.md (типовий режим дозволу терміналу — auto); docs — _index, _glossary, _framework є; Reach — код не змінюється, доки знахідка не вимагає; документи — концепт DEC_06, verify §05_03, план (Phase 9 Result), README і CLAUDE.md (встановлення); recovery points — змінювані файли в git, драйвер і прогони — нові файли задачі в `.dev_flow/cache/` (git ігнорує)
+- [x] Драйвер серії `s8.py` і таблиця `s8_table.py` (`.dev_flow/cache/live-test/next-steps-live/`): задачі ta (перейменування Read/Edit + перевірка), tb (конвеєр Bash з умовами), td (ланцюг пошуку: найновіший журнал → рядок ERROR → функція); умови mod (`--plugin-dir mods/next-steps`, промпт просить один план) і base (без мода; агент обирає сам); acceptEdits і auto; виміри з транскрипту — тривалість, запити (і без запиту навички), кроки мода, вихід запиту після останнього кроку, затримка, кеш на запит, злами кешу, повтори; ціна з usage за цінами хоста (збігається з `total_cost_usd`)
+- [x] Пілот a1m/a1b (ta): з модом 12,9 с, 4 запити (навичка; перший план упав на вигаданому імені `process_cwd_placeholder` до будь-яких правок; другий — 9 кроків), без мода 16,2 с, 5 запитів; знахідка: після 9 кроків мода наступний запит читає з кешу лише tools+system (29 828) і пише 34 178 токенів розмови заново — кроки без запиту не ставлять міток кешу, а пошук API сягає ~20 позицій (plugin-hooks 55: крок мода — текст, `tool_use`, `tool_result` і рядок бюджету від `--max-budget-usd` драйвера = 4 позиції; рецензія F1); у прогонах фази 8 (≤ 3 кроки) кеш влучав
+- [x] Серія S8 — 16 прогонів ($3,43; sonnet, stream-json; по 2 на задачу × умову × режим): acceptEdits — ta 11,3 проти 15,2 с, tb 7,6 проти 10,9 с, td 9,3 проти 11,2 с; запити 3–3,5 (2–2,5 без запиту навички) проти 5–6; auto (tb) — 11,2 проти 7,0 с; вихід запиту після кроків 45–166 проти 46–99 токенів (довшого міркування немає); повторених кроків 0; перевірки задач — 16 з 16; злам кешу (з рядком бюджету `--max-budget-usd`) — після кожного плану з 5+ кроків (6 з 6: переписано ≈ 31–34k токенів, +0,12 $ на прогін), плани до 4 кроків — без зламу; таблиця показана розробнику (vis:014qgzeY)
+- [x] Рішення розробника: «Закрити DEC_06 зараз» (AskUserQuestion «DEC_06»); встановлення — «Так, встановити» (AskUserQuestion «Встановити»): `claude plugin install next-steps@claudemods --scope user` (14:28)
+- [x] Порядок після встановлення — як ключі `enabledPlugins` (`named-values` вище): nv2i — провал під `nothrow()` → `asked`; nv1i — квитанція `read` з рядків, план іде далі; nv3i — повернене з прихованим значенням `named-values` приховує цілком (HooksError у його `tool.call`, витоку немає); рішення розробника — «next-steps вище named-values» (AskUserQuestion «Порядок»): ключ переставлено в `~/.claude/settings.json` (копія до зміни — у scratchpad сесії), nv2j/nv3j — як у фазі 8; дефект маскування — «Todo для named-values» → TD_20261219_143834_named-values-context-mask
+- [x] Рецензія, раунд 1 (full, standard, знімок `9827c53e`) — WARNINGS: 0 `must`, 6 `should` (F1 — поріг «5+ кроків» виміряно з рядком бюджету `--max-budget-usd` драйвера; F2 — числа; F3 — висновок DEC_06 ширший за серію; F4 DOC-01 — старі твердження; F5 — причина відмови хоста як правило; F6 — рецепт серії після встановлення), 6 `prefer` (F7–F12); F1 — дозаміри без прапорця на встановленому моді (n5m, n6m, n8m, n9m; 0,87 $): 5 і 6 кроків — без зламу, 8 і 10 — злам; решту застосовано за приписами
+- [x] Рецензія, раунд 2 (delta ∪ carry-over, знімок `2706f774`) — WARNINGS: 0 `must`, N1 `should` («від 8 кроків» у коротких формах — межа між 6 і 8 не виміряна на 7), N2–N5 `prefer` (1,8–3,9 с; рядок 205 Pitfalls; рядки Review Rounds; рецепт серії після встановлення), F11 частково; застосовано за приписами; раунд 3 confirm (основний контекст) — PASS: кожну правку знайдено, старих формулювань немає; `skill-check.sh` 0, `validate` ✔
+- [x] `/reload-plugins` (rl1, термінал під screen: сесія з вимкненим модом, `claude plugin enable`, reload, план повернув `reloaded`); відкат (rb1: `claude plugin disable` → нова сесія без `plan`; мод знову увімкнено); план, перерваний вимкненням посередині, — unobserved
+- [x] Документи: концепт DEC_06 → resolved (Trigger check з числами), принцип 6 і §3 «ціна», рядок «Модель повторює крок»; SP_NEXT §03_03 (порядок після встановлення), lang §02_11 (ціна довгого плану), verify §05_03 S8, §05_04 рядки порядку й поверненого з прихованим значенням; план — Phase 9 DONE з Result (DOC-02), Backlog «злам кешу», розмір плану в пункті поділу, Status completed; `docs/_index.md` (PL_NEXT completed); README, CLAUDE.md; навичка мода (ціна довгого плану; `skill-check.sh` 0, 7 983/9 000); навичка claude-code — пункти 205–206, рядки Pitfalls, індекс; кеш живих тестів (s8.py, s8_table.py, t4, nv3, NS_INSTALLED, прогони); run-map (серія S8); `validate` ✔
+- [x] Кінець фази: E1 — коду у фазі немає (лише навичка мода: `skill-check.sh` 0, `validate` ✔); Docs sync: концепт (DEC_06, §1.1, принцип 6, §3 «ціна»), SP_NEXT (§03_03, заголовок Plan), lang §02_11, verify §05_03–05_04, план (Phase 9 DONE, Result, Backlog, Status completed), `docs/_index.md`, README, CLAUDE.md, навичка мода, навичка claude-code (205–206), run-map, кеш живих тестів; `docs/_framework.md` — без змін (коду немає); E2 — check 0 · report 5 · open 0; E3 — DOC-02 доповнено, `recurred` у LED_20261219_04 (DOC-01, п'яте) і LED_20261219_07 (DOC-02, друге) — Remedy not holding для обох (названо у звіті); пункти 205–206; journal scan не засіяно; E4 — коду й тестів у фазі немає; основні критерії — живими прогонами; план, перерваний вимкненням посередині, — unobserved
+- [x] Коміт за словом розробника «Так, комітити» (AskUserQuestion «Коміт фази 9»); push — «Без push»; задача закрита в тому самому коміті
+
+Work list `implement` walked — end items 7 (— 0) · check 0 · report 5 · open 0 · named: звіт фази 9 у чаті (чеклист `implement`, `~/.claude/settings.json`, todo, DOC-02 і ledger, навичка хоста й run-map)
+
+**Activity:**
+- 14:13 — фаза 9 PL_NEXT розпочата (implement) за словом розробника «Продовжуй наступні фази згідно плану»
+- 14:43 — знахідка серії S8: кроки мода не ставлять міток кешу; після 5+ кроків наступний запит пише розмову заново (plugin-hooks 55 → новий пункт 205); винесено розробнику з числами — DEC_06 закрито, шляхи зменшити злам — Backlog PL_NEXT
+- 14:43 — встановлення й порядок: після `claude plugin install` `named-values` опинився вище за `next-steps` (порядок ключів `enabledPlugins`); виявлено дефект маскування `named-values` (spotted-defect — інший мод проєкту, названо розробнику, todo); за рішенням розробника порядок змінено правкою `~/.claude/settings.json` (поза репозиторієм; точка відновлення — копія файла до зміни)
+- 15:17 — рецензія 3 раунди (раунд 3 confirm — PASS); фаза 9 → done; задача → done за словом розробника «Так, комітити» (без push)
 
 ## Coordination Notes
 
@@ -427,6 +457,9 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 1 · o
 | 2 (фаза 7) | confirm F1–F9 | confirm | — | `0bc24200` | PASS (основний контекст) | — |
 | 1 (фаза 8) | full (уся різниця фази 8 відносно `b096297`) | full | standard — зміна шляху збою хука `turn.step`, тексти відмови, виправлене твердження специфікації про хост, живі вердикти, на які спиратиметься фаза 9 | `d9125eeb` | WARNINGS — 0 `must`, 7 `should` (F1–F7), 5 `prefer` (F8–F12); застосовано за приписами (F4 — другий варіант припису: зонд px-e) | — |
 | 2 (фаза 8) | confirm F1–F12 | confirm | — | — | PASS (основний контекст) | — |
+| 1 (фаза 9) | full (уся різниця фази 9 відносно `cc5f737`) | full | standard — закривна фаза peripheral: документи, навичка мода, знання, жива серія | `9827c53e` | WARNINGS — 0 `must`, 6 `should` (F1–F6), 6 `prefer` (F7–F12); F1 — дозаміри n5m n6m n8m n9m; решту застосовано за приписами | — |
+| 2 (фаза 9) | delta (`9827c53e` → `2706f774`) ∪ carry-over F1–F12 | full | standard | `2706f774` | WARNINGS — 0 `must`, 1 `should` (N1 — «від 8 кроків» у коротких формах), 4 `prefer` (N2–N5); F1 — виправлено інакше, прийнятно; F11 — частково (джерело групи кешу); застосовано за приписами | F11 (джерело групи `next-steps-live`) |
+| 3 (фаза 9) | confirm N1–N5, F11 | confirm | — | — | PASS (основний контекст) | — |
 
 ## Relevant Context
 
@@ -440,6 +473,9 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 1 · o
 
 ## Shared Activity Log
 
+- 15:17 [claude-session-79f7c881] — task → done (PL_NEXT completed, фази 1–9)
+- 15:17 [claude-session-79f7c881] — subtask "Фаза 9 PL_NEXT — серія verify S8 і встановлення" → done
+- 15:13 [claude-session-79f7c881] {s:pin} — фаза 9 PL_NEXT: серія S8 — 16 прогонів ($3,43) і 4 дозаміри без `--max-budget-usd` ($0,87): у acceptEdits хід з планом коротший на 1,8–3,9 с, довшого міркування й повторів немає; злам кешу після довгого плану (звичайна сесія: 6 кроків — влучав, 8 — ні) → DEC_06 закрито розробником, шляхи — Backlog; встановлено в user scope, порядок хуків — ключі `enabledPlugins`, `next-steps` переставлено вище `named-values` (рішення розробника); дефект маскування `named-values` → TD_20261219_143834; `/reload-plugins` і відкат перевірено; знання — пункти 205–206 навички хоста, DOC-02 доповнено (умови серії), `recurred` DOC-01 і DOC-02; рецензія 3 раунди; драйвери `s8.py`, `s8_table.py` у `.dev_flow/cache/live-test/next-steps-live/`
 - 14:05 [claude-session-79f7c881] — subtask "Фаза 8 PL_NEXT — живі сценарії" → done
 - 14:05 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 8 PL_NEXT: живі сценарії справжнього мода (stream-json і термінал, sonnet; ≈ $5, `.dev_flow/cache/live-test/next-steps-live/`): S1, S2, S3, S4, S6, S7 pass, S5 і відмова класифікатора — unobserved; зонди `.catch` хука `turn.step` (px-a/b/c/e) → виправлення CaughtStep; тексти відмови; «ні» в діалозі перериває хід; зупинка `person` без тексту — Backlog; правило SPEC-06
 - 13:05 [claude-session-79f7c881] — subtask "Фаза 7 PL_NEXT — навичка й пакування" → done

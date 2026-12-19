@@ -14,6 +14,8 @@ description: Open before your first mcp__next-steps__plan call: when a script of
 - Search output to filter or count before you read it.
 - A check after an action.
 
+A long plan costs more: between the mod's steps no request is made, so no prompt-cache mark is written, and after a long plan the next request writes the whole conversation to the cache again (on sonnet 5.5 about $4 per million tokens of it, some 40 times a cache read). In our runs plans of six calls or fewer kept the cache and plans of eight or more did not; the count depends on what the host and plugins add after each result. Weigh the seconds a long plan saves against that price.
+
 Not worth it when the next call needs your judgement of a result's content (read it, then decide), or when one shell command with `&&` already makes the chain.
 
 ## The language

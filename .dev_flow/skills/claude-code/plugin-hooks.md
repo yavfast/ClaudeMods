@@ -269,6 +269,8 @@ freshness:
 | 202 | `.catch` хука `turn.step` після власних шматків має повернути TurnStepResult — без нього хост питає модель у тому самому кроці (пара `tool_use`/`tool_result` ламається); `next(e)` у `.catch` на кроці моделі продовжує потік без повтору | [plugin-hooks-steps.md#p202](plugin-hooks-steps.md#p202) |
 | 203 | Перевірка входу Bash відмовляє до `tool.check` (окрема `sleep 75`, обгортка `<tool_use_error>`); «ні» в діалозі = форма Esc: текст хоста в рядку замість `deny` плагіна, хід перервано; «No» — варіант 4 у побачених діалогах | [plugin-hooks-steps.md#p203](plugin-hooks-steps.md#p203) |
 | 204 | Плагін з `--plugin-dir` — вище за встановлений плагін рівня user у `tool.check` і `tool.call`; класифікатор судить виклик інструмента плагіна 2,6–3,3 с; агент `workflow()` має інструмент плагіна й кроки без запиту | [plugin-hooks-steps.md#p204](plugin-hooks-steps.md#p204) |
+| 205 | Кроки хука без запиту не ставлять міток кешу: після довгої серії (звичайна сесія: 6 кроків — кеш влучав, 8 — ні; з `--max-budget-usd` — 4 — влучав, 5 — ні) наступний запит читає лише `tools` + `system` і пише розмову заново (≈ 3,9 $ за мільйон переписаних токенів) | [plugin-hooks-steps.md#p205](plugin-hooks-steps.md#p205) |
+| 206 | Порядок хуків плагінів рівня user — порядок ключів `enabledPlugins`; відповідь `named-values` `{ result, context }` після `next()` хост відхилив (HooksError; причина — відсутній `ref`? — не перевірена); `/reload-plugins` дає інструмент плагіна, увімкненого після старту сесії | [plugin-hooks-steps.md#p206](plugin-hooks-steps.md#p206) |
 
 ## References
 
