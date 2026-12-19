@@ -166,7 +166,7 @@ import { failureReason } from './helper'
 import type { CompleteRequest, CompleteResult } from './helper'
 import { closeWindow, emptyHostRows, keepHostRows, newHostMemory, observeHostRow, openWindow, parseHostRows, recordHostRow, type HostRowRecord, type HostRows } from './hostrows'
 import { EMPTY_JOURNAL, journalApply, journalAsk, journalCache, journalChanged, journalReread, journalSummary, parseJournal, type Journal, type JournalIO, type JournalSummary } from './journal'
-import { clockAfter, coldVerdict, lastRequest, memoryAt, newClockMemory, startCheck, tick, type CacheClock, type ConfirmIO, type StepUsage } from './cacheclock'
+import { clockAfter, coldVerdict, lastRequest, memoryAt, newClockMemory, startCheck, stepEnded, tick, type CacheClock, type ConfirmIO, type StepEnd } from './cacheclock'
 import {
   appendRow,
   autoTag,
@@ -328,9 +328,11 @@ function clockBefore($: EngineInterface, session: string): number | null | undef
 // [SP_HELP_02_09] A step of the main conversation is over (an interrupted one
 // too): the memory at once, so the turn's end writes it; then, with the
 // step's usage, the check of a cold verdict, claimed at once (StartCheck).
-function stepDone($: EngineInterface, session: string, prev: number | null | undefined, started: number, usage: StepUsage | null): void {
+// [SP_NEXT_02_10] A step answered without a request leaves the clock alone.
+function stepDone($: EngineInterface, session: string, prev: number | null | undefined, started: number, end: StepEnd): void {
   const ended = Date.now()
-  tick(clockMem, session, ended)
+  if (!stepEnded(clockMem, session, ended, end)) return
+  const usage = end?.usage
   if (usage) void startCheck(clockMem, confirmIO($), { prev, started, ended, usage })?.catch(quietFailure($, 'cache clock check'))
 }
 
@@ -2027,21 +2029,22 @@ export const register: Register = on => {
     return remindAfter($, String(e.tool), e.agentId, 'deny' in out ? deny(out.deny) : { result: out.result })
   }).catch(($, e, next) => (next.called ? next(e) : deny(`helper failed: ${next.error.kind}`)))
 
-  // [SP_HELP_02_09] The cache clock: every step of the main conversation is a
-  // request on its prefix. The hook only passes the stream; its work starts
+  // [SP_HELP_02_09] The cache clock: a step of the main conversation is a
+  // request on its prefix, unless a plugin beneath answered it
+  // ([SP_NEXT_02_10]). The hook only passes the stream; its work starts
   // once the step is over, an interrupted one too (`finally`).
   on('turn.step', async function* ($, e, next) {
     if (e.agentId) return yield* next(e)
     const session = await $.session.id().catch(() => undefined)
     const prev = session ? clockBefore($, session) : undefined
     const started = Date.now()
-    let usage: StepUsage | null = null
+    let end: StepEnd = undefined
     try {
       const r = yield* next(e)
-      usage = r.usage
+      end = r
       return r
     } finally {
-      if (session) stepDone($, session, prev, started, usage)
+      if (session) stepDone($, session, prev, started, end)
     }
   })
 

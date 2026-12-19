@@ -55,6 +55,25 @@ export function tick(mem: ClockMemory, session: string, at: number): void {
   mem.at = at
 }
 
+// [SP_NEXT_02_10] What the end of a step says, as the turn.step result gives
+// it: undefined when the step gave no result (it threw).
+export type StepEnd = { stopReason: string | null; usage: StepUsage | null } | undefined
+
+// [SP_NEXT_02_10] AnsweredWithoutRequest: a plugin beneath answered the step
+// itself (a stop reason and no usage), so no request reached the API.
+export function answeredWithoutRequest(end: StepEnd): boolean {
+  return end !== undefined && end.stopReason !== null && end.usage === null
+}
+
+// [SP_HELP_02_09] A step of `session` ended at `at`: the memory takes it, an
+// interrupted or failed step too, unless no request was made (SP_NEXT_02_10).
+// Whether the memory took it.
+export function stepEnded(mem: ClockMemory, session: string, at: number, end: StepEnd): boolean {
+  if (answeredWithoutRequest(end)) return false
+  tick(mem, session, at)
+  return true
+}
+
 // The memory's time for `session`, if any.
 export function memoryAt(mem: ClockMemory, session: string | undefined): number | undefined {
   return session !== undefined && mem.session === session ? mem.at : undefined
@@ -105,8 +124,9 @@ export type StepUsage = { input_tokens: number; output_tokens: number; cache_rea
 // `messages` — the conversation's rows without the fixed part (the breakdown's
 // Messages row), null without a breakdown. Mismatch: the cache served more
 // than the fixed part and half the conversation's rows; null when the step
-// came within CACHE_TTL_MS of the last request (a step without usage came
-// between the verdict and this one: nothing left to check) or none is known.
+// came within CACHE_TTL_MS of the last request (a step with a request but no
+// usage came between the verdict and this one: nothing left to check) or none
+// is known.
 export function checkEntry(prev: number | null, started: number, usage: StepUsage, messages: number | null, at: number): CacheEntry {
   const read = usage.cache_read_input_tokens
   const written = usage.cache_creation_input_tokens

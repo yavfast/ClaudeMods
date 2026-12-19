@@ -302,7 +302,8 @@
 - [x] Рецензія, раунд 2 (`77ad5308`, delta ∪ carry-over): WARNINGS — 0 `must`, N1 `should` (рядок налагодження `.catch` друкував `HookFailure` хоста як `object`; ERR-01, recurrence 2), N2–N5 `prefer`; застосовано: `errorLine` у `run.ts` з тестом (Error, `HookFailure`, інше), формулювання STALE_RUN_MS і кінця ходу (`texts.ts`, `stops.ts`, hooks §02_03), вихід `gone` у псевдокоді Advance (lang §02_06), `alive` після `decide`, спільний `reason` у `tests/host.ts`; раунд 3 — confirm у основному контексті (`a92ca5a1`), PASS
 - [x] Димовий прогін s2 після рецензії (зріз на `performance.now()`, матчер `{ door: 'delivery' }`, обробники `.catch`): два кроки `msg_hook_`, повернене в `context`, модель відповіла за ним; рядків збою мода в журналі немає; $0,22 — pass
 - [x] Кінець фази: E1 — `tsc` 0, `validate` ✔, 106/106; Docs sync: SP_NEXT (парасолька §01_07, §04; hooks §02_03, §02_07, §02_08; lang §02_06; verify §05_01 і Changelog), план (Phase 5 DONE, Result, Notes фази 8, ескіз), run-map (106 тестів, формулювання тестів зрізу), мапа без змін (op `map`: ok); E3 — ERR-01 доповнено (`HookFailure` у `.catch`), LED_20261219_03; E4 — основні критерії фази перевірено тестами й прогоном, unobserved — у Notes фази 8; нові тести названо `keep` (`complex`, `spec`); лише тести мода
-- [ ] **Next:** коміт фази 5 за словом розробника; далі фаза 6 PL_NEXT (`phases/implement.md`, новий блок Subtask): годинник кешу context-editor — `AnsweredWithoutRequest` у `cacheclock.ts`, `stepDone` у `register.ts`, текст SP_HELP_02_09 (PL_NEXT_P6)
+- [x] Коміт `27da7da` (12:15) за словом розробника «Так, комітити» (AskUserQuestion «Коміт фази 5»); без push — main на 7 комітів попереду origin/main
+- [ ] **Next:** фаза 6 PL_NEXT (`phases/implement.md`, новий блок Subtask): годинник кешу context-editor — `AnsweredWithoutRequest` у `cacheclock.ts`, `stepDone` у `register.ts`, текст SP_HELP_02_09 (PL_NEXT_P6)
 
 Work list `implement` walked — end items 7 (— 0) · check 0 · report 5 · open 0 · named: звіт фази 5 у чаті (12:14)
 
@@ -310,6 +311,29 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 5 · o
 - 11:26 — фаза 5 PL_NEXT розпочата (implement) за словом розробника «Продовжуй наступні фази згідно плану»
 - 12:00 — рецензія, раунд 1: WARNINGS (0 `must`); знахідки 1–15 застосовано, прогалини 5–6 вирішено рішенням агента в SP_NEXT §02_08
 - 12:14 — рецензія, раунд 2: WARNINGS (N1 `should`, N2–N5 `prefer`), застосовано; раунд 3 confirm — PASS; прогін s2 — pass; фаза 5 → done, коміт — за словом розробника
+
+### Subtask: Фаза 6 PL_NEXT — годинник кешу context-editor
+> Author: `claude-session-79f7c881` — Created: 12:18 — Last updated: 12:29 — Status: `done`
+
+**Goal:** [PL_NEXT_P6](../../docs/next_steps.plan.md#PL_NEXT_P6): крок без запиту (`stopReason` не null, `usage` null) не позначає кеш свіжим — предикат AnsweredWithoutRequest у `mods/context-editor/hooks/cacheclock.ts` з тестом, `stepDone` у `mods/context-editor/hooks/register.ts`, остаточний текст SP_HELP_02_09 «Оновлення» і §02_10 SP_NEXT (DOC-01).
+
+**Phase start:** `▶ implement · chat українська / docs українська · style formal · rules CONC-01, CONC-02, CONC-03, STRUCT-01, STRUCT-02, STRUCT-09, ERR-01, PERF-02 (mods/*/hooks/**), DOC-01, DOC-02 (docs/**), PROC-01 (.dev_flow/tasks/**) · skills claude-code/plugin-hooks-steps (191 — 2.1.347, current), plugin-hooks-context (prompt-cache, turn.step), context-editing/history-editing-evidence (шлях mods/context-editor/**), build/run-map · tools — · stage working`
+
+**Progress:**
+- [x] Старт: чеклист `implement` свіжий (його джерела старші за файл; `.dev_flow/rules/errors.md` джерелом не є — індекс правил 11:07); ворота Plan → Code — passed (design sign-off у блоці «План PL_NEXT», 16:07; фази 1–5 — DONE); upstream: 7 unpushed, 0 incoming за локальними посиланнями; profile — environment.md (фактів фаза не бере); docs — _index, _glossary, _framework є; Reach — `stepDone` (`register.ts`, єдиний виклик — хук `turn.step`), `tick` (`register.ts` ще в гілці форка, без змін), новий предикат і крок годинника в `cacheclock.ts`, тести `cacheclock.test.ts` та `idle.test.ts` (обидва імпортують модуль), документи SP_HELP_02_09, SP_NEXT §02_10, рядок CLAUDE.md про ClockMemory; recovery points — усі файли в git, робоче дерево чисте, крім цього файла задачі
+- [x] Код: `StepEnd`, `answeredWithoutRequest`, `stepEnded` у `mods/context-editor/hooks/cacheclock.ts`; `stepDone` у `register.ts` бере результат кроку й після кроку без запиту не ставить часу й не запускає перевірки; тест «CacheClock — крок без запиту» у `cacheclock.test.ts` (keep `spec`: рядки «Годинник context-editor» SP_NEXT §05_01)
+- [x] Тести: `Test set:` `cacheclock.test.ts`, `idle.test.ts` (тимчасова тека з `hooks/`) — 35/35, 0,4 с; `tsc` context-editor (тимчасовий tsconfig над типами 2.1.351) — exit 0; `claude plugin validate mods/context-editor` — ✔
+- [x] Docs sync: SP_HELP_02_09 «Оновлення» — правило замість позначеного виключення, «Підтвердження» — крок із запитом без `usage`; SP_HELP §03_03 (рядок SP_CTX §02); SP_CTX §02 (преамбула) і §02_12; SP_NEXT §02_10 — реалізовано; CLAUDE.md (рядок `hooks/cacheclock.ts`); Changelog і Updated кожного; концепт C_HELP_03_04 і глосарій («час останнього запиту») — без змін; run-map і мапа — без змін
+- [x] Рецензія: раунд 1 (full, standard, `58311f25`) — WARNINGS: F1 `should` DOC-01 (діаграма станів SP_HELP §04_04 і поле `lastRequestAt` §01_07 казали старе правило), F2, F3 `prefer` (коментарі `register.ts` і `cacheclock.ts`); виправлено за приписами; раунд 2 confirm (`c58faa89`) — PASS; тести 35/35 і `tsc` 0 після правок
+- [x] Кінець фази: E1 — `tsc` 0, `validate` ✔, 35/35; Docs sync: SP_HELP (§01_07, §02_09, §03_03, §04_04, Changelog), SP_CTX (§02 преамбула, §02_12), SP_NEXT hooks §02_10, CLAUDE.md, план (Phase 6 DONE, Result); run-map і мапа — без змін; E2 — список порожній; E3 — DOC-01 доповнено (твердження правила в діаграмі станів, описі поля, рядку підсумку), LED_20261219_04 з двома `recurred` (фази 1 і 6) — Remedy not holding; journal scan не засіяно; E4 — основні критерії фази перевірено тестом, рядок «`tick` і перевірка» — частково (перевірка в зв'язуванні — S7 фази 8); новий тест названо `keep` (`spec`); лише тести задачі
+- [ ] **Next:** слово розробника на коміт фази 6 (AskUserQuestion «Коміт фази 6») — `phases/implement.md` § Implementation Workflow, крок 15
+
+Work list `implement` walked — end items 7 (— 0) · check 0 · report 0 · open 0 · named: звіт фази 6 у чаті
+
+**Activity:**
+- 12:18 — фаза 6 PL_NEXT розпочата (implement) за словом розробника «Продовжуй наступні фази згідно плану»
+- 12:22 — рецензія, раунд 1: full, рівень standard (виконуваний код, змінений контракт SP_HELP_02_09, критичність core — C_HELP_03_04), знімок `58311f25`
+- 12:29 — рецензія, раунд 1: WARNINGS (F1 `should` DOC-01, F2–F3 `prefer`), виправлено за приписами; раунд 2 confirm — PASS; фаза 6 → done, коміт — за словом розробника
 
 ## Coordination Notes
 
@@ -345,6 +369,8 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 5 · o
 | 1 (фаза 5) | full (уся різниця фази 5 відносно `022df84`, невідстежені файли включно) | full | standard — перший код хуків мода й зв'язування з хостом за активною SP_NEXT, правки SP_NEXT | `55962704` | WARNINGS — 0 `must`, 8 `should` (1–8: `.catch` чотирьох хуків без `failure`; ERR-01 — рядки налагодження; CONC-03 — PlanRun після `await`; зріз за `Date.now()`; прогалини 5–6 — STALE_RUN_MS у `stepping`, кінець ходу субагента; DOC-01 §02_07; рядки verify), 7 `prefer` (9–15); deferrable за peripheral, застосовано в тій самій правці | — |
 | 2 (фаза 5) | delta ∪ carry-over (`55962704` → `77ad5308`; carry-over — немає) | delta | standard | `77ad5308` | WARNINGS — 0 `must`, 1 `should` (N1: `HookFailure` як `object`, ERR-01, recurrence 2), 4 `prefer` (N2–N5); застосовано | — |
 | 3 (фаза 5) | confirm N1–N5 | confirm | — | `a92ca5a1` | PASS (основний контекст) | — |
+| 1 (фаза 6) | full (уся різниця фази 6 відносно `27da7da`) | full | standard — виконуваний код годинника кешу, змінений контракт SP_HELP_02_09, критичність core (C_HELP_03_04) | `58311f25` | WARNINGS — 0 `must`, 1 `should` (F1: DOC-01 — діаграма станів §04_04 і поле `lastRequestAt` §01_07 SP_HELP), 2 `prefer` (F2, F3: коментарі); застосовано за приписами | — |
+| 2 (фаза 6) | confirm F1–F3 | confirm | — | `c58faa89` | PASS (основний контекст) | — |
 
 ## Relevant Context
 
@@ -358,6 +384,8 @@ Work list `implement` walked — end items 7 (— 0) · check 0 · report 5 · o
 
 ## Shared Activity Log
 
+- 12:29 [claude-session-79f7c881] — subtask "Фаза 6 PL_NEXT — годинник кешу context-editor" → done
+- 12:29 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 6 PL_NEXT: крок без запиту (`stopReason` без `usage`) не оновлює годинник кешу context-editor — `answeredWithoutRequest`, `stepEnded` у `cacheclock.ts`, `stepDone`; тест `keep`; SP_HELP_02_09 — правило замість виключення, узгоджено SP_HELP §01_07, §03_03, §04_04, SP_CTX §02, §02_12, CLAUDE.md; рецензія 2 раунди (F1 DOC-01 → текст правила доповнено, LED_20261219_04); далі — коміт за словом розробника, потім фаза 7 (навичка й пакування)
 - 12:14 [claude-session-79f7c881] — subtask "Фаза 5 PL_NEXT — хуки мода й зв'язування" → done
 - 12:14 [claude-session-79f7c881] {s:pin} — фаза implement, фаза 5 PL_NEXT: `run.ts` (PlanRun, PlanCall, обгортка Advance з `gone`, Finish, `hookFailed`, `errorLine`, STALE_RUN_MS лише для `waiting`), `permission.ts` (Check за DEC_18), `step.ts` (ModStep, квитанція з рядків, `lost`), `receipt.ts` (відмова `denied`/`asked`/`unjudged`, `person`), `stops.ts` (кінець ходу будь-якого агента, звіт, доставка, REPL), `register.ts` (`.catch` на кожному хуку, монотонний зріз); 30 тестів, 106/106; прогони s1, s2 (`.dev_flow/cache/live-test/next-steps-p5/`) — pass; рецензія 3 раунди; рішення агента в SP_NEXT §02_08; ERR-01 доповнено, LED_20261219_03; далі — коміт за словом розробника, фаза 6
 - 11:17 [claude-session-79f7c881] — subtask "Фаза 4 PL_NEXT — виклики, підсумки й повернений текст" → done

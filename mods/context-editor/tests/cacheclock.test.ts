@@ -8,6 +8,7 @@ import {
   coldVerdict,
   confirmCheck,
   confirmed,
+  answeredWithoutRequest,
   EMPTY_CLOCK,
   isCacheClock,
   lastRequest,
@@ -15,6 +16,7 @@ import {
   newClockMemory,
   temperature,
   startCheck,
+  stepEnded,
   tick,
   type CacheClock,
   type ConfirmIO,
@@ -48,6 +50,30 @@ test('ClockMemory — per session; a later step only raises it; LastRequest take
   expect(lastRequest({ ...EMPTY_CLOCK, lastRequestAt: T0 + 9 }, T0 + 1)).toBe(T0 + 9)
   expect(lastRequest({ ...EMPTY_CLOCK, lastRequestAt: T0 }, T0 + 1)).toBe(T0 + 1)
   expect(lastRequest(undefined, T0 + 2)).toBe(T0 + 2)
+})
+
+// [SP_NEXT_05_01] Годинник context-editor: a step answered without a request
+// leaves the memory; a failed, interrupted or ordinary request updates it
+test('CacheClock — крок без запиту: a stop reason without usage leaves the memory; no result, a null stop reason or a usage tick it', () => {
+  const usage = { input_tokens: 3, output_tokens: 5, cache_read_input_tokens: 1000, cache_creation_input_tokens: 20 }
+  const mem = newClockMemory()
+  tick(mem, 's', T0)
+  // a plugin beneath answered the step itself: no request reached the API
+  expect(answeredWithoutRequest({ stopReason: 'tool_use', usage: null })).toBe(true)
+  expect(stepEnded(mem, 's', T0 + MIN, { stopReason: 'tool_use', usage: null })).toBe(false)
+  expect(memoryAt(mem, 's')).toBe(T0)
+  // the request failed or was interrupted before a message
+  expect(answeredWithoutRequest({ stopReason: null, usage: null })).toBe(false)
+  expect(stepEnded(mem, 's', T0 + 2 * MIN, { stopReason: null, usage: null })).toBe(true)
+  expect(memoryAt(mem, 's')).toBe(T0 + 2 * MIN)
+  // the step threw: no result
+  expect(answeredWithoutRequest(undefined)).toBe(false)
+  expect(stepEnded(mem, 's', T0 + 3 * MIN, undefined)).toBe(true)
+  expect(memoryAt(mem, 's')).toBe(T0 + 3 * MIN)
+  // an ordinary request
+  expect(answeredWithoutRequest({ stopReason: 'tool_use', usage })).toBe(false)
+  expect(stepEnded(mem, 's', T0 + 4 * MIN, { stopReason: 'end_turn', usage })).toBe(true)
+  expect(memoryAt(mem, 's')).toBe(T0 + 4 * MIN)
 })
 
 // [SP_HELP_05_01] CacheClock: the turn's step and the registry at the turn's end

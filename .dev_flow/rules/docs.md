@@ -6,7 +6,7 @@ How a change of a rule stays consistent across the concept, the specification an
 
 **Applies to:** `docs/**` — concepts, specifications, the glossary; phases concept, spec, review fixes, propagate.
 
-When an edit widens, narrows or adds an exception to a rule of a concept or a specification, search both documents and the glossary for every statement of that rule and of its opposite (its key terms, its ID, the invariant it serves) and align them in the same edit; a fix that changes one statement and leaves the others is not done.
+When an edit widens, narrows or adds an exception to a rule of a concept or a specification, search both documents and the glossary for every statement of that rule and of its opposite (its key terms, its ID, the invariant it serves) and align them in the same edit; a fix that changes one statement and leaves the others is not done. A rule is also stated without its words: in a state diagram's edges, in a field's description, in a row of another document that sums it up — look there too.
 
 ### Why
 In the review of SP_NVAL the same defect class came back twice: round 2 found the old permission rule still stated in two sentences after round 1 had fixed it elsewhere (F1, recurrence 2); round 6 found that a new rule for the masking memory contradicted the concept's «Видимі значення мод не маскує» (V1). Each cost one more review round.

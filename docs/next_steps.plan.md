@@ -81,7 +81,7 @@
 - [x] [Phase 3 — Інтерпретатор](#PL_NEXT_P3)
 - [x] [Phase 4 — Виклики, підсумки й повернений текст](#PL_NEXT_P4)
 - [x] [Phase 5 — Хуки мода й зв'язування](#PL_NEXT_P5)
-- [ ] [Phase 6 — Годинник кешу context-editor](#PL_NEXT_P6)
+- [x] [Phase 6 — Годинник кешу context-editor](#PL_NEXT_P6)
 - [ ] [Phase 7 — Навичка й пакування](#PL_NEXT_P7)
 - [ ] [Phase 8 — Живі сценарії](#PL_NEXT_P8)
 - [ ] [Phase 9 — Серія verify й установлення](#PL_NEXT_P9)
@@ -291,7 +291,7 @@ Notes:
 
 **Result** (2026-12-19; CLI 2.1.347, `claude-sonnet-5-5`, stream-json; `.dev_flow/cache/live-test/next-steps-p5/`): `run.ts` (HostPort з `now` і монотонним `perf`, пам'ять модуля, PlanRun, PlanCall, обгортка Advance з виходом `gone`, Finish, `hookFailed`, `errorLine`, STALE_RUN_MS лише для `waiting`), `permission.ts`, `step.ts`, `receipt.ts`, `stops.ts` (кінець ходу будь-якого агента), `register.ts` (`.catch` на кожному хуку, `turn.complete` теж; `session.append` з дверима `delivery`); 30 нових тестів `keep`, увесь мод 106/106, `tsc` 0, `validate` ✔ (попередження типів матчера `REPL`). Димовий прогін — pass: s1 до рецензії ($0,34) і s2 після (одна відповідь моделі з `plan` на два виклики, два кроки `msg_hook_` з нульовим обліком, ≈ 0,1 с кожен, повернене в `context` останнього кроку, модель відповіла за ним; рядків збою мода в журналі немає; $0,22). Рецензія — три раунди (WARNINGS, WARNINGS, confirm PASS); прогалини STALE_RUN_MS у `stepping` і кінця ходу субагента вирішено рішенням агента в SP_NEXT §02_08; unobserved — у Notes фази 8.
 
-### Phase 6 — Годинник кешу context-editor (`mods/context-editor/hooks/cacheclock.ts`) [TODO]  {#PL_NEXT_P6}
+### Phase 6 — Годинник кешу context-editor (`mods/context-editor/hooks/cacheclock.ts`) [DONE]  {#PL_NEXT_P6}
 
 **Depends on:** Phase 1 (крок A: §02_10 — у `next_steps.hooks.sp.md`); до фази 8
 **Implements:** [SP_NEXT_02_10](./next_steps.hooks.sp.md#SP_NEXT_02_10); змінює [SP_HELP_02_09](./context_helper.batches.sp.md#SP_HELP_02_09) «Оновлення»
@@ -309,6 +309,8 @@ What to change:
 Notes:
 
 - context-editor — керований плагін: кожна нова сесія машини читає робоче дерево, тож зміна діє одразу після правки; S7 фази 8 перевіряє її наживо.
+
+**Result** (2026-12-19): `StepEnd`, `answeredWithoutRequest` і `stepEnded` у `mods/context-editor/hooks/cacheclock.ts`; `stepDone` у `register.ts` бере результат кроку й після кроку без запиту не ставить часу й не запускає перевірки; тест «CacheClock — крок без запиту» (`keep`, `spec`); `cacheclock.test.ts` і `idle.test.ts` — 35/35, `tsc` context-editor — 0, `validate` ✔. Документи: SP_HELP_02_09 «Оновлення» — правило замість позначеного виключення; узгоджено §01_07, §03_03 і діаграму §04_04 SP_HELP, преамбулу SP_CTX §02, §02_12 і рядок CLAUDE.md; SP_NEXT §02_10 — реалізовано. Рядок verify «`usage` не null — `tick` і перевірка»: тест перевіряє `tick`; виклик перевірки в зв'язуванні не змінився — наживо його перевіряє S7 фази 8. Обмеження [SP_NEXT_DEC_12](./next_steps.sp.md#SP_NEXT_DEC_12): відповідь API без `usage` зі `stopReason` годинник прочитав би як крок без запиту — не перевірено для сторонніх провайдерів.
 
 ### Phase 7 — Навичка й пакування (`mods/next-steps/skills/writing-plans/SKILL.md`) [TODO]  {#PL_NEXT_P7}
 
@@ -470,3 +472,4 @@ Items deferred from the current implementation cycle (each names the trigger tha
 | 2026-12-19 | Фаза 3: Q1 фази 4 — інтерпретатор віддає тегові `cooked` і `raw`; рецензія фази 3, раунд 1 — FileValue як об'єкт хоста фази 4 (W5), межа побудови рядка журналу — у Notes фази 4 (P6) |
 | 2026-12-19 | Фаза 4 → DONE: Notes Q1 і P6 вирішено, Result; Backlog — поділ парасольки SP_NEXT за `soft_split` |
 | 2026-12-19 | Фаза 5 → DONE: Result; ескіз зв'язування — TurnEnd агента події; Notes фази 8 — unobserved рецензії фази 5 |
+| 2026-12-19 | Фаза 6 → DONE: Result (годинник кешу context-editor, рецензія 2 раунди) |

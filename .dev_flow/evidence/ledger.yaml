@@ -21,6 +21,23 @@ outcomes:
     state: open
     verdicts: []
 entries:
+  - id: LED_20261219_04
+    lesson: "зміна правила в специфікації лишає його старі твердження там, де правило сказано іншими словами: ребро діаграми станів, опис поля, рядок підсумку в іншому документі (SP_HELP §04_04 і §01_07 після зміни годинника кешу, рецензія фази 6 PL_NEXT, F1)"
+    artifact: .dev_flow/rules/docs.md#DOC-01
+    owner_kind: rule
+    problem_class: "docs:rule statements out of sync"
+    trigger: "наступна правка правила концепту чи специфікації (фази concept, spec, виправлення рецензії, propagate)"
+    state: open
+    verdicts: []
+    observations:
+      - kind: recurred
+        date: 2026-12-18
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "фаза 1 PL_NEXT: рецензія, раунди 1 і 2 — старе формулювання правила дозволу кроку лишилося в дочірніх файлах SP_NEXT, плані й глосарії"
+      - kind: recurred
+        date: 2026-12-19
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "фаза 6 PL_NEXT: рецензія, раунд 1, F1 — діаграма станів SP_HELP §04_04 і опис поля `lastRequestAt` §01_07 казали, що кожен крок повертає годинник у warm; текст DOC-01 доповнено реченням про такі місця"
   - id: LED_20261219_03
     lesson: "рядок налагодження обробника `.catch` хука читає `next.error` як `HookFailure` хоста (прості дані `{ kind, message?, budget }`), а не як `Error`: форматер, що знає лише `Error`, пише `object` (next-steps, рецензія фази 5 PL_NEXT: знахідка 2 раунду 1 повторилася як N1 раунду 2)"
     artifact: .dev_flow/rules/errors.md#ERR-01
