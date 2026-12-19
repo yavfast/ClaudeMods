@@ -21,6 +21,15 @@ outcomes:
     state: open
     verdicts: []
 entries:
+  - id: LED_20261219_01
+    lesson: "специфікація, що допускає мову як вхід і перелічує помилки, які ловить її код, каже й про збої хоста під час обчислення: перетворення, вичерпаний стек чи розмір, виняток об'єкта хоста, дефект інтерпретатора — що з них бачить код входу, що зупиняє, що йде повз (SP_NEXT lang §02_06, рецензія фази 3 PL_NEXT, W3, N1, N2)"
+    artifact: .dev_flow/rules/spec-sweep.md#SPEC-03
+    owner_kind: rule
+    problem_class: "spec-sweep:host failure while evaluating input"
+    trigger: "наступна задача, що виконує фазу specification"
+    state: open
+    verdicts: []
+    observations: []
   - id: LED_20261218_02
     lesson: "специфікація, що записує вердикт і читає його пізніше, називає кожного, хто може змінити вердикт після запису (хост над дозволом плагіна, плагін вище в ланцюгу, межа організації), і що тоді робить пізніший крок (SP_NEXT DEC_18: відмова після власного allow мода)"
     artifact: .dev_flow/rules/spec-sweep.md#SPEC-02
@@ -38,4 +47,8 @@ entries:
     trigger: "наступна задача, що виконує фазу specification"
     state: open
     verdicts: []
-    observations: []
+    observations:
+      - kind: recurred
+        date: 2026-12-19
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "фаза 3 PL_NEXT: значення верхнього рівня без return після не-виразу (рецензія, раунд 1, W1) і «очікуване значення — повернене функцією» (звичайна чи async) — конструкції мови без визначеного значення, ескалація 10:19"

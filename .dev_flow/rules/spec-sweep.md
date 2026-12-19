@@ -50,3 +50,29 @@ the recorded verdict is the one the host applies, unless a plugin above changes 
 ```
 
 **Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 1 PL_NEXT: Review Rounds 1–2 (фаза 1), escalation 17:34); section that lacked the answer — SP_NEXT hooks §02_03 and §02_05 before DEC_18; section that now gives it — hooks §02_03 (Bare), §02_05 («Відмова»), umbrella §03_03 and DEC_18.
+
+## SPEC-03 — Say which failures of the host that runs an input's code the input sees as its own errors, and which stop it (should)  {#SPEC-03}
+
+**Applies to:** the specification phase, for an input written in a language the spec admits that an implementation evaluates on a host (a script, a template, an expression).
+
+When the spec lists the errors an input's code can catch, also say what happens when evaluating the input makes the host fail — a conversion the host runs, a stack or a size the host runs out of, an exception of a host object the language reaches, a defect of the evaluator itself: which of them the input's own error handling gets (as which error, at which position), which end the run with a verdict of their own, and which pass by the input.
+
+### Why
+SP_NEXT lang §02_06 listed the runtime errors a script catches (the TypeError and RangeError of its limits, the SyntaxError of `JSON.parse`) but not a host error raised by the interpreter's own conversions or a host stack run out: `'' + <a deeply nested array>` escaped `advance()` past the script's `catch` (review of PL_NEXT phase 3, round 1, W3); the fix took a second round for the line the error names and for defects of the interpreter or of a port object (round 2, N1, N2).
+
+### Examples
+
+**Correct:**
+```
+§02_06: any host error raised while the interpreter runs the script's code — a conversion, a host stack run out,
+a defect of the interpreter or of a port object — is a script error of its kind with the line where it arose;
+only the interpreter's explicit invariant checks and the stops pass by
+```
+
+**Incorrect:**
+```
+§02_06: runtime errors — TypeError, ReferenceError, RangeError (MAX_STRING_CHARS, MAX_ITEMS, MAX_DEPTH),
+SyntaxError of JSON.parse … — the script catches them
+```
+
+**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 3 PL_NEXT: Review Rounds 1–2 (фаза 3), escalation 10:19); section that lacked the answer — SP_NEXT lang §02_06 «Помилки під час виконання» before phase 3; section that now gives it — the same paragraph after review round 2.

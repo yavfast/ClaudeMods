@@ -110,3 +110,6 @@ categories:
       - name: SPEC-02
         severity: should
         summary: Say what happens when another decider overrides a verdict the spec records and later relies on
+      - name: SPEC-03
+        severity: should
+        summary: Say which failures of the host that runs an input's code the input sees as its own errors, and which stop it

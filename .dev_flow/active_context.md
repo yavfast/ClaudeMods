@@ -12,7 +12,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Status | Contributors | Updated |
 |------|-------|--------|--------------|---------|
-| [task_20261218_103808_guarded-steps-mod](tasks/task_20261218_103808_guarded-steps-mod.md) — Концепт мода `next-steps` (C_NEXT): кроки плану агента без запиту до моделі (M4 HarnessMM) | implement: фази 1–2 PL_NEXT done (фаза 2 — мод `mods/next-steps`: тексти, лексер і розбір, 25 тестів; MAX_NESTING; рецензія 3 раунди, коміт); далі фаза 3 — інтерпретатор | in-progress | 9aeb611f, 79f7c881 | 2026-12-19 |
+| [task_20261218_103808_guarded-steps-mod](tasks/task_20261218_103808_guarded-steps-mod.md) — Концепт мода `next-steps` (C_NEXT): кроки плану агента без запиту до моделі (M4 HarnessMM) | implement: фази 1–3 PL_NEXT done (фаза 3 — значення, вбудовані імена й інтерпретатор мови плану, 31 новий тест, 56 у моді; правило SPEC-03; рецензія 3 раунди, коміт); далі фаза 4 — виклики, підсумки й повернений текст | in-progress | 9aeb611f, 79f7c881 | 2026-12-19 |
 | [task_20261205_090810_session-view-additions](tasks/task_20261205_090810_session-view-additions.md) — Сторінка «Сесія»: плани субагентів, нотатки викликів, крапки дії, лічильники токенів, заголовок | done | done | 311bda71 | 2026-12-05 |
 | [task_20261215_113900_mcp-apps-host](tasks/task_20261215_113900_mcp-apps-host.md) — Хост застосунків MCP у моді показу (C_APPS) | concept | in-progress | 0da8cc5e | 2026-12-15 |
 | [task_20261215_090057_widgets-api](tasks/task_20261215_090057_widgets-api.md) — Спайк: віджети Claude — API і доступність у чаті сесії | research (concluded) | in-progress | 0da8cc5e | 2026-12-15 |

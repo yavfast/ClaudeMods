@@ -99,6 +99,14 @@ export const unawaitedTask = (line: number, text: string): string =>
   `An async call or Promise.all on line ${line}, which the plan did not await, failed: ${text}`
 /** The message of the Error the top-level task's await throws when tasks wait on each other (SP_NEXT_02_06). */
 export const WAIT_CYCLE = "the plan's functions wait on each other"
+
+// Errors of a running script (SP_NEXT_03_02)
+export const notInLanguage = (name: string): string => `${name} is not in the plan language`
+export const NEST_DEEPER = `the plan's calls nest deeper than ${MAX_DEPTH}`
+export const STRING_TOO_LONG = `a string of the plan cannot be longer than ${MAX_STRING_CHARS} characters`
+export const TOO_MANY_ITEMS = `an array, Map or Set of the plan cannot hold more than ${MAX_ITEMS} items`
+export const PREVIEW_COUNT = 'preview takes a whole number of characters from 0'
+export const PROMISE_ALL_ARRAY = 'Promise.all takes an array'
 export const cut = (m: number): string => `[… ${m} more characters cut]`
 export const noTool = (tool: string): string => `no tool named ${tool} in this session`
 export const refusedCheck = (reason: string | null | undefined): string =>
@@ -256,7 +264,8 @@ export const PLAN_SCHEMA = {
       maxLength: MAX_SCRIPT_CHARS,
       description:
         `The script, at most ${MAX_SCRIPT_CHARS} characters: the body of an async function. A top-level return ends ` +
-        'it with its value; without one it returns the value of its last top-level expression statement.',
+        'it with its value; without one it returns the value of its last top-level statement when that is an ' +
+        'expression statement (declarations after it keep it), else undefined.',
     },
   },
   required: ['script'],
