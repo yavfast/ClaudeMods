@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksSteps
 domain: claude-code
 topics: [turn.step, steps, answeredWithoutRequest, auto-mode, classifier, tool.judge, tool.check, permissions, engine-state, permission-mode, agent.call, ask-rule, sec-default, code-mode, REPL, tool.call, deny, tool-results, queued_command, agent.spawn, subagents, tool.list, catch, dialog, plugin-order, workflow, prompt-cache, lookback, enabledPlugins, reload-plugins]
 source: implementation
-updated: 2026-12-19
+updated: 2026-12-20
 kind: procedural
 promotion: candidate
 freshness:
@@ -101,7 +101,7 @@ freshness:
 <a id="p206"></a>
 206. **Порядок хуків плагінів рівня user після встановлення з маркетплейсу — порядок ключів `enabledPlugins` у `~/.claude/settings.json` (порядок установлення); перестановка ключів міняє ланцюг у новій сесії** (фаза 9 PL_NEXT, `next-steps@claudemods` і `named-values@claudemods` у user scope; CLI 2.1.347, `claude-sonnet-5-5`, `claude -p` stream-json і термінал, 2026-12-19; прогони nv1i, nv2i, nv3i, nv2j, nv3j, rl1, rb1 у `.dev_flow/cache/live-test/next-steps-live/out/`)
    - Модулі завантажуються в порядку ключів: `visual`, `named-values`, `next-steps` (environment 3, 4, 5); перший вище в `tool.check` і `tool.call`. Після перестановки ключа `next-steps` перед `named-values` — `next-steps` environment 4, `named-values` 5, і поведінка як у пункті 204 (плагін з `--plugin-dir` теж стоїть вище за встановлені).
-   - Коли `named-values` вище, а плагін нижче додав до результату `context` з прихованим значенням: `named-values` повертає `{ result, context }` без `ref`, хост пише `named-values: tool.call hook refused after its next() was answered: what ran beneath it is not undone` і `hook failed closed: … errorKind=HooksError`, `.catch` `named-values` приховує результат цілком (`masking failed`). Відповідь лише з `{ result }` (змінений результат без `context`) хост приймає. Чи саме відсутній `ref` при новому `context` причина відмови — не перевірено окремим зондом (TD_20261219_143834_named-values-context-mask).
+   - Коли `named-values` вище, а плагін нижче додав до результату `context` з прихованим значенням: `named-values` повертає `{ result, context }` без `ref`, хост пише `named-values: tool.call hook refused after its next() was answered: what ran beneath it is not undone` і `hook failed closed: … errorKind=HooksError`, `.catch` `named-values` приховує результат цілком (`masking failed`). Відповідь лише з `{ result }` (змінений результат без `context`) хост приймає лише тоді, коли `next` не дав `context`; над `next` з `context` — відмова (пункт [207](plugin-hooks-context.md#p207), варіант v4). Причина — не `ref`: хост не бере відповіді, що змінює чи пропускає запис `context`, який дав `next` (пункт [207](plugin-hooks-context.md#p207), зонд 2026-12-20); `named-values` відтоді віддає в такому разі `{ deny }` із замаскованим результатом і нотатками (TD_20261219_143834, SP_NVAL_DEC_24).
    - `/reload-plugins` у сесії терміналу, відкритій з вимкненим плагіном, після `claude plugin enable` пише `Reloaded: 9 plugins · …` і дає його інструмент (зареєстрований у `session.start`) — модель викликала його в тій самій сесії (rl1); `claude plugin disable` — нова сесія без інструмента (rb1).
 
 ## Structural events

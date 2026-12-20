@@ -5,7 +5,7 @@ import { expect, test } from 'claude-code/testing'
 import { mask, maskSet, type MaskDeps, maskText, newMaskMemory, type Pair, retire } from '../hooks/mask'
 import { type ResolveDeps, resolve, type SourceRun } from '../hooks/resolve'
 import { flushUsed, operation, valueFile } from '../hooks/space'
-import { ERROR_NOTES_WITHHELD, FAILED_RETRY_MS, LOCK_WAIT_MS, RETIRED_CHARS_MAX, RETIRED_MAX, VALUE_MAX } from '../hooks/texts'
+import { ERROR_NO_TEXT, FAILED_RETRY_MS, LOCK_WAIT_MS, NOTES_HEAD, RESULT_AS_TEXT, RETIRED_CHARS_MAX, RETIRED_MAX, VALUE_MAX } from '../hooks/texts'
 import { done, ROOT } from './fs-fixtures'
 import { GLOBAL, SECRET, SID, SPACE_JSON, until, withIo, World } from './hook-fixtures'
 
@@ -13,18 +13,40 @@ const md = (w: World): MaskDeps => ({ st: w.st, op: operation(w.st, w.ids()), sr
 const rd = (w: World): ResolveDeps => ({ op: operation(w.st, w.ids()), mem: w.st.mem, src: w.src, retire: (c, r) => retire(w.mm, c, r) })
 const set = async (w: World): Promise<Record<string, string>> => Object.fromEntries(await maskSet(md(w)))
 
-test('[SP_NVAL_05_01] Mask: маскування результату, нічого маскувати, приховане лише в `context` помилки, помилка без тексту', () => {
+test('[SP_NVAL_05_01] Mask: маскування результату, нічого маскувати, нотатки хуків нижче, помилка з нотатками й без тексту', () => {
   const pairs: Pair[] = [[SECRET, '※GLOBAL::s']]
-  // a result without error keeps its shape, every occurrence masked; `text` and `ref` go: core maps the result
-  const r = { result: { stdout: `a ${SECRET} b ${SECRET}`, nested: [{ s: SECRET }], n: 1 }, text: 'x', ref: 3, context: [`note ${SECRET}`] }
-  expect(mask(r, pairs)).toEqual({ result: { stdout: 'a ※GLOBAL::s b ※GLOBAL::s', nested: [{ s: '※GLOBAL::s' }], n: 1 }, context: ['note ※GLOBAL::s'] })
+  // a result without error keeps its shape, every occurrence masked; `text` and `ref` go: core maps the result;
+  // notes that hold nothing come back as the same array, since the host takes no change of them
+  const notes = ['fine note']
+  const r = { result: { stdout: `a ${SECRET} b ${SECRET}`, nested: [{ s: SECRET }], n: 1 }, text: 'x', ref: 3, context: notes }
+  const m = mask(r, pairs)
+  expect(m).toEqual({ result: { stdout: 'a ※GLOBAL::s b ※GLOBAL::s', nested: [{ s: '※GLOBAL::s' }], n: 1 }, context: ['fine note'] })
+  expect(m.context).toBe(notes)
   const clean = { result: { stdout: 'clean' }, text: 'clean', ref: 4 }
   expect(mask(clean, pairs)).toBe(clean)
   expect(mask(r, [])).toBe(r)
-  // an error comes back as `{ deny }`: its masked text; without text and with hidden notes only — ERROR_NOTES_WITHHELD
+  // [SP_NVAL_DEC_24] a note a hook below attached holds hidden content: `{ deny }` with RESULT_AS_TEXT, the masked
+  // text and every note, masked (TD_20261219_143834: the answer `{ result, context: masked }` failed the hook)
+  const noted = { result: { stdout: `out ${SECRET}` }, text: `out ${SECRET}`, ref: 5, context: ['first', `plan returned ${SECRET}`] }
+  expect(mask(noted, pairs)).toEqual({ deny: [RESULT_AS_TEXT, 'out ※GLOBAL::s', NOTES_HEAD, 'first', 'plan returned ※GLOBAL::s'].join('\n') })
+  // without core's text (a hook below answered with its own result): the JSON of the masked result
+  expect(mask({ result: { stdout: 'clean' }, context: [`n ${SECRET}`] }, pairs)).toEqual({
+    deny: [RESULT_AS_TEXT, '{"stdout":"clean"}', NOTES_HEAD, 'n ※GLOBAL::s'].join('\n'),
+  })
+  // an object that is not plain, which MaskDeep leaves as it is: its JSON is masked as text
+  const boxed = Object.assign(Object.create({ boxed: true }), { s: SECRET })
+  expect(mask({ result: boxed, context: [`n ${SECRET}`] }, pairs)).toEqual({
+    deny: [RESULT_AS_TEXT, '{"s":"※GLOBAL::s"}', NOTES_HEAD, 'n ※GLOBAL::s'].join('\n'),
+  })
+  // an error comes back as `{ deny }`: its masked text, then every note, masked; without text — ERROR_NO_TEXT
   expect(mask({ isError: true, result: undefined, text: `failed: ${SECRET}` }, pairs)).toEqual({ deny: 'failed: ※GLOBAL::s' })
-  expect(mask({ isError: true, result: undefined, text: 'failed', context: [`hint ${SECRET}`] }, pairs)).toEqual({ deny: 'failed' })
-  expect(mask({ isError: true, result: undefined, context: [`hint ${SECRET}`] }, pairs)).toEqual({ deny: ERROR_NOTES_WITHHELD })
+  expect(mask({ isError: true, result: undefined, text: `failed: ${SECRET}`, context: ['fine'] }, pairs)).toEqual({
+    deny: ['failed: ※GLOBAL::s', NOTES_HEAD, 'fine'].join('\n'),
+  })
+  expect(mask({ isError: true, result: undefined, text: 'failed', context: [`hint ${SECRET}`] }, pairs)).toEqual({
+    deny: ['failed', NOTES_HEAD, 'hint ※GLOBAL::s'].join('\n'),
+  })
+  expect(mask({ isError: true, result: undefined, context: [`hint ${SECRET}`] }, pairs)).toEqual({ deny: [ERROR_NO_TEXT, NOTES_HEAD, 'hint ※GLOBAL::s'].join('\n') })
   const err = { isError: true as const, result: undefined, text: 'failed', context: ['fine'] }
   expect(mask(err, pairs)).toBe(err)
   expect(mask({ deny: `no ${SECRET}` }, pairs)).toEqual({ deny: 'no ※GLOBAL::s' })

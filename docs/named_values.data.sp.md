@@ -3,7 +3,7 @@
 > **Code:** SP_NVAL (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-13
-> **Updated:** 2026-12-17
+> **Updated:** 2026-12-20
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
 > Тексти, константи, структури розбору й розв'язання та навичка мода (§01_08–§01_11) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте тексти моделі й людини чи межі (`hooks/texts.ts`), структури розбору й розв'язання (`refs.ts`, `resolve.ts`, `space.ts`, `mask.ts`) чи навичку (`skills/using-values/`).
@@ -34,7 +34,9 @@
 | RESULT_WITHHELD | `named-values: the call ran, but its result is withheld: masking failed` — збій маскування після виконання ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) |
 | REPORT_WITHHELD | `named-values: the subagent's report is withheld: masking failed` — збій маскування звіту субагента ([§02_07](./named_values.hooks.sp.md#SP_NVAL_02_07)) |
 | DELIVERY_WITHHELD | `named-values: a delivery's text is withheld: masking failed` — збій маскування доставки ([§02_07](./named_values.hooks.sp.md#SP_NVAL_02_07)) |
-| ERROR_NOTES_WITHHELD | `named-values: the call failed; notes other hooks added to its error were withheld because they held hidden values` — помилка без тексту, у `context` якої мод щось замаскував ([§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05)) |
+| RESULT_AS_TEXT | `named-values: the call succeeded, but notes other hooks attached to its result held hidden values, and no hook may change those notes, so its result and the notes come here as text, masked. The result:` — перший рядок `{ deny }` результату без помилки, у записі `context` якого мод щось замаскував ([§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05)) |
+| NOTES_HEAD | `named-values: notes other hooks attached, masked:` — рядок перед нотатками хуків нижче в тексті `{ deny }`, який будує Mask ([§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05)) |
+| ERROR_NO_TEXT | `named-values: the call failed with no error text` — голова `{ deny }` помилки без тексту, у `context` якої мод щось замаскував ([§02_05](./named_values.hooks.sp.md#SP_NVAL_02_05)) |
 | LIST_TAIL | `+<N> more: narrow the list with prefix` — останній рядок переліку понад LIST_MAX ([§02_08](./named_values.tool.sp.md#SP_NVAL_02_08)) |
 | NO_VALUES | `no values` — перелік без жодного рядка ([§02_08](./named_values.tool.sp.md#SP_NVAL_02_08)) |
 | READ_CUT | `[cut at <READ_MAX> chars: <size> chars, <lines> lines in all; read parts with lines or search]` — після обрізаної відповіді `read` |
@@ -220,3 +222,4 @@
 | 2026-12-17 | Фаза 13 PL_NVAL (розробник, TD_20261217_155500): §01_08 SPAWN_LINE — речення «Your final report is a tool input too: write ※※ for each literal ※ in it, or the report is refused.»: звіт субагента, що цитує виклик шаблону чи посилання поодинокою позначкою, мод відмовляє цілком |
 | 2026-12-17 | рецензія фази 13, раунд 1: §01_08 — TEMPLATE_LOG_BIND — позначка перевірки (термін L1), GUIDE_TOPICS з `templates`; §01_09 — CALL_AT_MAX |
 | 2026-12-17 | рецензія фази 13, раунд 7 (поради): TOOL_DESCRIPTION — «never as code where a command stands» (обсяг I8) |
+| 2026-12-20 | Виправлення TD_20261219_143834, задача task_20261220_085852_named-values-context-mask ([DEC_24](./named_values.sp.md#SP_NVAL_DEC_24)): §01_08 — RESULT_AS_TEXT, NOTES_HEAD; ERROR_NO_TEXT замість ERROR_NOTES_WITHHELD |

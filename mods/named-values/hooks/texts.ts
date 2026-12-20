@@ -204,8 +204,12 @@ export const ALLOW_OWN_REASON = "named-values: its own tool values changes only 
 export const RESULT_WITHHELD = 'named-values: the call ran, but its result is withheld: masking failed'
 export const REPORT_WITHHELD = "named-values: the subagent's report is withheld: masking failed"
 export const DELIVERY_WITHHELD = "named-values: a delivery's text is withheld: masking failed"
-export const ERROR_NOTES_WITHHELD =
-  'named-values: the call failed; notes other hooks added to its error were withheld because they held hidden values'
+// [SP_NVAL_02_05] [SP_NVAL_DEC_24] the lines of a `{ deny }` Mask builds: the host takes no answer that changes
+// or leaves out an entry of `context` a hook below attached, so the notes go into the deny's text, masked
+export const RESULT_AS_TEXT =
+  'named-values: the call succeeded, but notes other hooks attached to its result held hidden values, and no hook may change those notes, so its result and the notes come here as text, masked. The result:'
+export const NOTES_HEAD = 'named-values: notes other hooks attached, masked:'
+export const ERROR_NO_TEXT = 'named-values: the call failed with no error text'
 
 export const listTail = (more: number): string => `+${more} more: narrow the list with prefix`
 

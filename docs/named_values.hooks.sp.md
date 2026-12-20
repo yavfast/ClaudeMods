@@ -3,7 +3,7 @@
 > **Code:** SP_NVAL (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-17
+> **Updated:** 2026-12-20
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
 > Хук виклику OnToolCall (§02_04), маскування Mask (§02_05), рішення про дозвіл OnToolCheck (§02_06), рядок субагента, маскування звітів, доставок і повідомлень субагента головній розмові (§02_07), перелік значень на початку сесії (§02_12), нагадування про буквальний вміст константи (§02_13) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте поведінку мода в подіях хоста (модулі `hooks/mask.ts`, `hooks/calls.ts`, `hooks/agents.ts`, `hooks/start.ts`).
@@ -27,7 +27,7 @@
 
 **Input:** подія `tool.call` (`tool`, аргументи, `tool_use_id`, `agentId?`), `next`.
 
-**Output:** результат ядра (той самий об'єкт, якщо нічого не змінилося — тоді ядро бере свої повідомлення як є), `{ result, context? }` з замаскованим результатом без помилки, або `{ deny: text }`: відмова, довідка захоплення чи замаскована помилка інструмента ([§02_05](#SP_NVAL_02_05)).
+**Output:** результат ядра (той самий об'єкт, якщо нічого не змінилося — тоді ядро бере свої повідомлення як є), `{ result, context? }` з замаскованим результатом без помилки й нотатками хуків нижче як вони прийшли, або `{ deny: text }`: відмова, довідка захоплення, замаскована помилка інструмента чи результат, нотатки якого мод замаскував, — текстом ([§02_05](#SP_NVAL_02_05)).
 
 **Errors:**
 | Code | Condition | Guidance |
@@ -74,7 +74,13 @@ RETURN ConstantHint(e, m)                                        # команд�
 
 **Input:** результат виклику `r` (поля `result`, `text`, `deny`, `context`, `isError`); MaskText — те саме для одного тексту (звіт субагента, доставка, текст захоплення).
 
-**Output:** той самий об'єкт, якщо входжень немає. Інакше: для результату без помилки — `{ result: masked(r.result), context: masked(r.context) }`: рядки замінено на місці, форма запису та сама, тож перевірка схеми виходу інструмента проходить; для помилки інструмента (`r.isError`), коли входження є в тексті чи в `context`, — `{ deny: masked(r.text) }`, а коли тексту немає й замасковано лише `context` — `{ deny: ERROR_NOTES_WITHHELD }`, бо власний `{ result }` хука ядро показує як відповідь, а `isError` ставить лише ядро (типи хоста 2.1.339, `ToolCallResult`), тоді як `{ deny }` модель читає як помилку; для відмови — `{ deny: masked(r.deny) }`. Варіант `{ deny }` не має поля `context` (типи хоста 2.1.339, `ToolCallResult`), тож нагадування хуків, що стоять нижче в ланцюгу, для помилки, у тексті чи `context` якої мод щось замаскував, губляться.
+**Output:** той самий об'єкт, якщо входжень немає. Інакше:
+- для результату без помилки, коли входження є лише в `r.result`, — `{ result: masked(r.result), context: r.context }`: рядки замінено на місці, форма запису та сама, тож перевірка схеми виходу інструмента проходить, а нотатки хуків нижче (`context`) ідуть ті самі;
+- для результату без помилки, коли входження є в записі `context`, — `{ deny: DenyText(RESULT_AS_TEXT + '\n' + текст результату, masked(r.context)) }`: хост не бере відповіді хука `tool.call`, що змінює чи пропускає запис `context`, який дав `next`, — «returned a context without an entry a hook below attached (a hook adds to the context its next gave it; it may not leave an entry out)»; той самий масив (v3, без `ref`), рівна копія (v7, без `ref`) і дописаний у кінець запис (v5 з `ref`, v6 без) приймаються (типи хоста: `context` «Kept whole from `next`»; зонд `ctx-keep-probe` c1, CLI 2.1.347, [DEC_24](./named_values.sp.md#SP_NVAL_DEC_24)), тож без витоку мод відповідає лише `{ deny }`; текст результату — замаскований `r.text` ядра, а без нього (власний `{ result }` хука нижче) — JSON замаскованого `r.result`, замаскований ще й як текст (MaskDeep обходить лише прості об'єкти); блоки, що не є текстом (зображення), до відмови не йдуть;
+- для помилки інструмента (`r.isError`), коли входження є в тексті чи в `context`, — `{ deny: DenyText(masked(r.text) або ERROR_NO_TEXT, коли тексту немає, masked(r.context)) }`, бо власний `{ result }` хука ядро показує як відповідь, а `isError` ставить лише ядро (типи хоста 2.1.339, `ToolCallResult`), тоді як `{ deny }` модель читає як помилку;
+- для відмови — `{ deny: masked(r.deny) }`.
+
+DenyText(head, notes) — `head`, а коли `notes` не порожній, далі рядок NOTES_HEAD і кожен запис з нового рядка. Варіант `{ deny }` не має поля `context` (типи хоста 2.1.339, `ToolCallResult`), тож нотатки хуків нижче, усі, а не лише ті, де мод щось замаскував, ідуть у текст відмови замаскованими й не губляться ([DEC_24](./named_values.sp.md#SP_NVAL_DEC_24)). Хост показує таку відмову після виконаного інструмента як `<tool> ran, and a plugin withheld its result: <text>`.
 
 **Множина маскування** сесії — пари (вміст, RefText) для:
 - прихованих значень простору сесії (вміст із `values/<name>`);
@@ -88,9 +94,19 @@ RETURN ConstantHint(e, m)                                        # команд�
 ```
 pairs = MaskSet(session) sorted by len(content) descending      # довший — першим
 IF pairs empty: RETURN r
-IF r.isError: t = MaskText(r.text ?? ''); c = masked(r.context); RETURN (t == (r.text ?? '') AND c == r.context) ? r : { deny: t != '' ? t : ERROR_NOTES_WITHHELD }
-walk every string in r.result (deep), r.deny and r.context; replace each content occurrence by its RefText
-RETURN unchanged ? r : rebuilt
+IF r.deny: t = MaskText(r.deny); RETURN t == r.deny ? r : { deny: t }
+c = masked(r.context)                                      # every entry; the same array when untouched
+IF r.isError:
+    t = MaskText(r.text ?? '')
+    IF t == (r.text ?? '') AND c == r.context: RETURN r
+    RETURN { deny: DenyText(t != '' ? t : ERROR_NO_TEXT, c) }
+res = masked(r.result)                                     # every string, deep; the same object when untouched
+IF res == r.result AND c == r.context: RETURN r
+IF c == r.context: RETURN c absent ? { result: res } : { result: res, context: c }   # the notes as next gave them
+text = r.text != absent ? MaskText(r.text) : MaskText(TextOf(res))    # TextOf: a string as it is, else its JSON; MaskText again: MaskDeep skips an object that is not plain
+RETURN { deny: DenyText(RESULT_AS_TEXT + '\n' + text, c) }
+
+DenyText(head, c) = c empty or absent ? head : head + '\n' + NOTES_HEAD + '\n' + join(c, '\n')
 ```
 
 Множину маскування результату виклику мод будує після виконання інструмента зі знімків, узятих тоді ж (ті самі сесія й корінь, CONC-01), тож значення, яке стало прихованим під час виклику, маскується вже в його результаті. Побудови множини одного процесу йдуть по черзі: кожна порівнюється з останньою завершеною, тож паралельні виклики не гублять вмісту, який треба відправити в `retired`. Очікування в цій черзі хост рахує у власний бюджет хука (10 с, plugin-hooks 100: годинник стоїть, лише поки в польоті `next` чи виклик `$` цього хука, типи 2.1.339), тож у черзі джерело не запускається: приховані значення людини з `used` — єдиний крок побудови, який може запустити джерело, — мод розв'язує до входу в чергу, у власному очікуванні виклику `$`. Джерело, яке в побудові не відповіло, наступні побудови не запускають, доки файл людини тримає той самий запис і не минуло FAILED_RETRY_MS (`failed`, [§01_10](./named_values.data.sp.md#SP_NVAL_01_10)); розв'язання виклику (Expand) запускає його, як завжди, і вдалий вивід побудова бере з `sources`. Тож хук доставки чи звіту не чекає в черзі чужого джерела й не перебирає бюджету (N1, раунд 18). Побудова також вилучає з `sources` запис значення, якому читаний знімок уже не дає джерела ([§01_10](./named_values.data.sp.md#SP_NVAL_01_10)); нечитаний простір свої записи лишає.
@@ -225,3 +241,5 @@ ConstantHint(e, r):
 | 2026-12-13 | рецензія фази 11, раунд 1: §02_13 «Збіг» — кожне входження довшого вмісту займає місце (і за вичерпаного HINT_REPEAT_MAX), сусідня тека не збіг (S1, P1); §02_12 AfterSubmit — `drop` лише рядком (S8) |
 | 2026-12-14 | C_NVAL_DEC_21: §02_12 «Межі» — теки навичок перед константами просторів (SP_NVAL_DEC_15) |
 | 2026-12-17 | Шаблони команд (задача task_20261217_162611_command-templates): §02_04 — `NV_BAD_CALL`, крок TemplateLog до `next`, дозвіл виклику шаблону; §02_07 — шаблони в рядку субагента; §02_12 — шаблони в переліку на початку сесії; §02_13 — нагадування без шаблонів |
+| 2026-12-20 | Виправлення TD_20261219_143834, задача task_20261220_085852_named-values-context-mask ([DEC_24](./named_values.sp.md#SP_NVAL_DEC_24), розробник): §02_04 Output, §02_05 — нотатки хуків нижче, де мод щось замаскував, ідуть у `{ deny }` текстом разом із замаскованим результатом (DenyText, RESULT_AS_TEXT, NOTES_HEAD); помилка без тексту — ERROR_NO_TEXT замість ERROR_NOTES_WITHHELD, і нотатки помилки теж ідуть у текст; хост не бере відповіді, що змінює чи пропускає запис `context` від `next` (зонд `ctx-keep-probe` c1) |
+| 2026-12-20 | Рецензія задачі task_20261220_085852, раунд 1: §02_05 — форми, які хост бере, з номерами варіантів зонда c1 і `ref`; текст результату без `r.text` — ще й MaskText поверх JSON |

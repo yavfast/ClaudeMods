@@ -10,10 +10,12 @@ import { dropUsed, type FileEntry, type Operation, sessionFolder, type SessionMe
 import { codePoints } from './measure'
 import { type PersonEntry } from './toml'
 import {
-  ERROR_NOTES_WITHHELD,
+  ERROR_NO_TEXT,
   FAILED_RETRY_MS,
   HIDDEN_MIN,
   MARK,
+  NOTES_HEAD,
+  RESULT_AS_TEXT,
   RETIRED_CHARS_MAX,
   RETIRED_MAX,
   type Space,
@@ -306,10 +308,19 @@ export interface CallResult {
   isReadOnly?: true
 }
 
-// [SP_NVAL_02_05] Mask: the same object when nothing is masked; a result without error keeps its shape, so
-// the tool's output schema still holds; an error the mod masked comes back as `{ deny }`, which the model reads
-// as an error (a hook's own `{ result }` reads as an answer): its text, or ERROR_NOTES_WITHHELD when it had
-// none and only the notes of other hooks held hidden values; `{ deny }` has no `context`.
+// A result as text: a string as it is, else its JSON ('' for none).
+export const textOf = (v: unknown): string => (typeof v === 'string' ? v : v === undefined ? '' : (JSON.stringify(v) ?? ''))
+
+// [SP_NVAL_02_05] DenyText: the head, then the notes of the hooks below, each on its own line after NOTES_HEAD.
+const denyText = (head: string, notes: readonly string[] | undefined): string =>
+  notes === undefined || notes.length === 0 ? head : [head, NOTES_HEAD, ...notes].join('\n')
+
+// [SP_NVAL_02_05] [SP_NVAL_DEC_24] Mask: the same object when nothing is masked. A result without error whose
+// notes (`context`, attached by the hooks below) hold nothing keeps its shape, so the tool's output schema still
+// holds, and its notes as they came. The host takes no answer that changes or leaves out an entry of `context` its
+// next gave (live probe ctx-keep-probe c1), so a masked note, and an error the mod masked (a hook's own `{ result }`
+// reads as an answer), come back as `{ deny }`: the masked text, then every note, masked; `{ deny }` has no
+// `context`, so the notes ride in its text.
 export function mask(r: CallResult, pairs: readonly Pair[]): CallResult {
   if (pairs.length === 0) return r
   if (r.deny !== undefined) {
@@ -321,9 +332,12 @@ export function mask(r: CallResult, pairs: readonly Pair[]): CallResult {
     const text = r.text ?? ''
     const t = maskText(text, pairs)
     if (t === text && context === r.context) return r
-    return { deny: t !== '' ? t : ERROR_NOTES_WITHHELD }
+    return { deny: denyText(t !== '' ? t : ERROR_NO_TEXT, context) }
   }
   const result = maskDeep(r.result, pairs)
   if (result === r.result && context === r.context) return r
-  return context === undefined ? { result } : { result, context }
+  if (context === r.context) return context === undefined ? { result } : { result, context }
+  // the JSON is masked as text too: MaskDeep leaves an object that is not plain as it is
+  const text = maskText(r.text !== undefined ? r.text : textOf(result), pairs)
+  return { deny: denyText(`${RESULT_AS_TEXT}\n${text}`, context) }
 }

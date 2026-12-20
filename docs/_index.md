@@ -147,7 +147,7 @@
 | `C_NVAL`, `C_NVAL_01`–`C_NVAL_04`, `C_NVAL_DEC_01`–`23` | [named_values.concept.md](named_values.concept.md) |
 | `C_NVAL_01_01`–`C_NVAL_02_02` | [named_values.core.concept.md](named_values.core.concept.md) |
 | `C_NVAL_03_01`–`C_NVAL_03_11` | [named_values.mechanisms.concept.md](named_values.mechanisms.concept.md) |
-| `SP_NVAL`, `SP_NVAL_01`–`SP_NVAL_06`, `SP_NVAL_01_01`, `01_02`, `01_07`, `SP_NVAL_03_*`, `SP_NVAL_04_*`, `SP_NVAL_06_*`, `SP_NVAL_DEC_01`–`23` (парасолька) | [named_values.sp.md](named_values.sp.md) |
+| `SP_NVAL`, `SP_NVAL_01`–`SP_NVAL_06`, `SP_NVAL_01_01`, `01_02`, `01_07`, `SP_NVAL_03_*`, `SP_NVAL_04_*`, `SP_NVAL_06_*`, `SP_NVAL_DEC_01`–`24` (парасолька) | [named_values.sp.md](named_values.sp.md) |
 | `SP_NVAL_01_08`–`01_11` (тексти, константи, структури розбору й розв'язання, навичка) | [named_values.data.sp.md](named_values.data.sp.md) |
 | `SP_NVAL_01_05`, `02_01`, `02_03` (граматика, розбір, підстановка) | [named_values.refs.sp.md](named_values.refs.sp.md) |
 | `SP_NVAL_01_03`, `01_04`, `01_06`, `02_02`, `02_09`, `02_10`, `02_14`, `02_15` (файли просторів, вбудовані значення, розв'язання, простір сесії, константи з вмістом, теки навичок) | [named_values.storage.sp.md](named_values.storage.sp.md) |

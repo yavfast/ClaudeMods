@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksContext
 domain: claude-code
 topics: [usage, breakdown, prompt-cache, cache_control, lookback, thinking, subagents, turn.step, auto-mode, tool-result-clearing, session.append, safe-point, tool.call, tool.check, input-rewrite, result-masking, permissions, agent.spawn, ask-rule, sec-default, isDeferred, tool.describe, ToolSearch, plan-mode]
 source: implementation
-updated: 2026-12-18
+updated: 2026-12-20
 kind: procedural
 promotion: candidate
 freshness:
@@ -104,7 +104,11 @@ freshness:
 <a id="p183"></a>
 183. **`context` відповіді `tool.call` — вкладення `hook_additional_context` подачі `PostToolUse`, і модель його читає; `$VAR` за правила дозволу `Bash` — `allow`** (claude CLI 2.1.346, stream-json, sonnet, спайк `docs/named_values_aliases.spike.md`, 2026-12-13). Рядок, який хук `tool.call` повертає в `context` після `next()`, транскрипт пише вкладенням `hook_additional_context` з `hookName: tool.call` і `hookEvent: PostToolUse`; ретроспективи моделі посилаються на нього як на «хук». `context` першого промпту (`prompt.submit` без `turnId`) — вкладення того самого виду; блоки кількох плагінів ідуть у порядку ланцюга (context-editor, зонд, named-values). `$.env.set('NV_…', value)` на `session.start` відповів `{}`, і змінна дійшла до Bash. З правилом дозволу `Bash` у режимі `default` вердикт ядра в `tool.check` на команду з `$NV_…` — `{"decision":"allow","rule":"Bash"}` 9 разів з 9; `ask` пункту 156 стосується виклику без такого правила.
 
+<a id="p207"></a>
+207. **Записи `context`, які дав `next()` хука `tool.call`, лише доповнюються: відповідь, що змінює чи пропускає запис, хост відхиляє як збій хука; `ref` ні до чого** (CLI 2.1.347, `claude -p` stream-json, `claude-sonnet-5-5`, 2026-12-20; зонд `.dev_flow/cache/live-test/ctx-keep-probe/` прогін c1: плагін `ctxb` нижче додає запис `context` до результату Bash, `ctxa` вище відповідає дев'ятьма формами; задача TD_20261219_143834). Типи хоста кажуть про `ToolCallResult.context` «Kept whole from `next`», і зонд це підтвердив: `{ result, context: змінений запис }` — відмова і з `ref`, і без; `{ result }` чи `{ ...r, context: undefined }` над `next` з `context` — відмова; той самий масив (v3, без `ref`), рівна копія (порівняння за значенням; v7, без `ref`), запис, дописаний у кінець (v5 з `ref`, v6 без), — хост бере. Відмова — виняток хука: `next.error.message` у `.catch` — «returned a context without an entry a hook below attached (a hook adds to the context its next gave it; it may not leave an entry out)» (134 символи), у журналі — `[WARN] hook failed closed: <plugin>: errorKind=HooksError errorChars=134 (tool.call; its .catch answered)`, а `deny` з `.catch` дає ще `tool.call hook refused after its next() was answered`. `{ deny }` після `next` хост бере й тоді, коли `next` мав `context`: нотатки хуків нижче тоді губляться, модель читає `<tool> ran, and a plugin withheld its result: <text>`. Наслідок для маскування результатів: плагін вище не може замаскувати нотатку плагіна нижче на місці — лише `{ deny }`, у тексті якого він може передати і замаскований результат, і замасковані нотатки (`named-values`, SP_NVAL_DEC_24; живий прогін v1 того самого зонда: хост узяв такий `deny`, агент прочитав вивід і нотатку з RefText). Те саме правило «лише доповнювати» типи називають для `context` у `command.run` і в згадці файлу в промпті.
+
 ## Structural events
 
 - 2026-10-17 — створено поділом `plugin-hooks.md` (7760 слів > `full_read_limit` 4000): пункти перенесено дослівно, номери збережено (audit 2026-10-17, `claude-session-c265a77e`).
 - 2026-12-18 — пункт 191 (кроки без запиту) перенесено дослівно в [plugin-hooks-steps.md](plugin-hooks-steps.md), туди ж — пункт 192 (Code Mode), написаний тут того самого дня й ще не закомічений: файл виріс до 4284 слів > `full_read_limit` 4000 (спайк next_steps, `claude-session-9aeb611f`).
+- 2026-12-20 — пункт 207 (записи `context` від `next()` хука `tool.call` лише доповнюються), зонд ctx-keep-probe, задача TD_20261219_143834 (`claude-session-c15f6098`).

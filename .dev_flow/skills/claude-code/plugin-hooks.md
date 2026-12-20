@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-12-18
+updated: 2026-12-20
 kind: procedural
 promotion: established
 freshness:
@@ -270,7 +270,8 @@ freshness:
 | 203 | Перевірка входу Bash відмовляє до `tool.check` (окрема `sleep 75`, обгортка `<tool_use_error>`); «ні» в діалозі = форма Esc: текст хоста в рядку замість `deny` плагіна, хід перервано; «No» — варіант 4 у побачених діалогах | [plugin-hooks-steps.md#p203](plugin-hooks-steps.md#p203) |
 | 204 | Плагін з `--plugin-dir` — вище за встановлений плагін рівня user у `tool.check` і `tool.call`; класифікатор судить виклик інструмента плагіна 2,6–3,3 с; агент `workflow()` має інструмент плагіна й кроки без запиту | [plugin-hooks-steps.md#p204](plugin-hooks-steps.md#p204) |
 | 205 | Кроки хука без запиту не ставлять міток кешу: після довгої серії (звичайна сесія: 6 кроків — кеш влучав, 8 — ні; з `--max-budget-usd` — 4 — влучав, 5 — ні) наступний запит читає лише `tools` + `system` і пише розмову заново (≈ 3,9 $ за мільйон переписаних токенів) | [plugin-hooks-steps.md#p205](plugin-hooks-steps.md#p205) |
-| 206 | Порядок хуків плагінів рівня user — порядок ключів `enabledPlugins`; відповідь `named-values` `{ result, context }` після `next()` хост відхилив (HooksError; причина — відсутній `ref`? — не перевірена); `/reload-plugins` дає інструмент плагіна, увімкненого після старту сесії | [plugin-hooks-steps.md#p206](plugin-hooks-steps.md#p206) |
+| 206 | Порядок хуків плагінів рівня user — порядок ключів `enabledPlugins`; відповідь `named-values` `{ result, context }` після `next()` хост відхилив (HooksError; причина — змінений запис `context`, пункт 207); `/reload-plugins` дає інструмент плагіна, увімкненого після старту сесії | [plugin-hooks-steps.md#p206](plugin-hooks-steps.md#p206) |
+| 207 | Записи `context` від `next()` хука `tool.call` лише доповнюються: змінений чи пропущений запис — збій хука (HooksError, «returned a context without an entry a hook below attached…»), з `ref` чи без; рівна копія й дописаний запис — беруться; `{ deny }` — береться | [plugin-hooks-context.md#p207](plugin-hooks-context.md#p207) |
 
 ## References
 

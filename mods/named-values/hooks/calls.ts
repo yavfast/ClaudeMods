@@ -5,7 +5,7 @@
 // Bash command that spells out a constant's content; TemplateLog, the person's log line of a template's call
 // ([SP_NVAL_02_19]). Pure behind the spaces, the sources, the masking memory and the log port.
 
-import { type CallResult, mask, maskSet, type MaskDeps, type MaskMemory, maskText, retire } from './mask'
+import { type CallResult, mask, maskSet, type MaskDeps, type MaskMemory, maskText, retire, textOf } from './mask'
 import { expand, type NvError, refText } from './refs'
 import { listConstants, resolve, type ResolveDeps, type SourceIO } from './resolve'
 import { errorText, flushUsed, type Ids, type Operation, operation, release, reserve, type Store, storeCapture } from './space'
@@ -68,8 +68,6 @@ function argsOf(e: CallEvent): Record<string, unknown> {
 }
 
 const reasonOf = (e: NvError): string => expandReason(e.raw, e.code, e.ref, e.reason)
-
-const textOf = (v: unknown): string => (typeof v === 'string' ? v : v === undefined ? '' : (JSON.stringify(v) ?? ''))
 
 // [SP_NVAL_02_04] OnToolCall. A failure before `next` refuses the call; after `next` (a rejected `next`
 // included) it withholds the result, since an unmasked one could show a hidden value; the reservation of a
