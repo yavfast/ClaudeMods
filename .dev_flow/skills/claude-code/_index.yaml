@@ -39,9 +39,9 @@ skills:
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-compaction.md
     skill: ClaudeCodePluginHooksCompaction
-    topics: [session.compact, handle, message.id, resume, repair, seed, transcript, thinking, tool_result, ToolSearch]
+    topics: [session.compact, session.append, origin, isMeta, handle, message.id, resume, repair, seed, transcript, thinking, tool_result, ToolSearch]
     source: implementation
-    updated: 2026-12-01
+    updated: 2026-12-22
     written_against: Claude Code 2.1.296
     state: stale
     promotion: candidate

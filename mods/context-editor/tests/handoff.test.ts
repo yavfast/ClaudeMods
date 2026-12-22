@@ -2153,6 +2153,8 @@ test('RunHandoff — етапи в новій сесії: marks moved by Relocat
   // the result of b got CarryNote: the mark goes to the call row of b before it
   const callB = seeded.findIndex(r => r.toolUses.some(u => u.tool_use_id === 'b'))
   expect(reg.stage!.after).toEqual({ anchor: fingerprint(seeded[callB]!), hint: callB })
+  // [SP_CTX_01_05] the seed's report names the region the new session holds open
+  expect(s.submitted[0]).toContain('Still open: the stage "B"; do not open it again.')
 })
 
 test('BuildSeed — carried names the results CarryNote extended; produced the made rows in the seeded list', async () => {

@@ -480,10 +480,18 @@ entries:
     artifact: .dev_flow/rules/spec-sweep.md#SPEC-06
     owner_kind: rule
     problem_class: "spec-sweep:host behaviour stated without a probe"
-    trigger: "наступна задача, що виконує фазу specification"
+    trigger: "наступна задача, що виконує фазу specification, або fix чи review зі зміною специфікації"
     state: open
     verdicts: []
-    observations: []
+    observations:
+      - kind: recurred
+        date: 2026-12-22
+        ref: .dev_flow/tasks/task_20261222_120853_lost-person-words.md
+        note: "рецензія, раунд 1, F1 і F2 — «копія рядка хоста завжди `plugin`» зі зонда лише з навичкою (копія звіту субагента має `peer`); «повідомлення висить за спільним рядком результатів» — з рядка, складеного руками, проти пункту 40 навички plugin-hooks; обидва записано у фазі fix, де правило не завантажувалось"
+      - kind: answered
+        date: 2026-12-22
+        ref: .dev_flow/tasks/task_20261222_120853_lost-person-words.md
+        note: "селектор правила поширено на fix і review, до тексту додано форму рядків хоста й приклад; після раунду 2 — речення про прогін, що мусить розрізняти: у виправленні раунду 1 прогін s5 названо доказом пропуску дверей `queue`, якого він не перевіряє (N2), а запис `h7` — прикладом того, чому він суперечить (N1)"
   - id: LED_20261219_05
     lesson: "специфікація, що називає інструмент хоста в контракті чи прикладі, спершу перевіряє, що сесії, на які вона розрахована, його мають, і каже, що буде без нього: головні сесії хостів 2.1.337–2.1.352 не мають `Grep` і `Glob` (SP_NEXT lang §02_11, приклад навички; фаза 7 PL_NEXT, ескалація 12:47)"
     artifact: .dev_flow/rules/spec-sweep.md#SPEC-05
@@ -566,6 +574,10 @@ entries:
         date: 2026-12-22
         ref: .dev_flow/tasks/task_20261222_115931_audit-decisions.md
         note: "рецензія запису рішень, раунд 1, W4–W6 — новий тригер записано в таблиці todos, а в шести записах, двох планах і `Next` задачі лишився старий; раунд 2, N1 — і в концепті та трьох файлах ext_adoption"
+      - kind: recurred
+        date: 2026-12-22
+        ref: .dev_flow/tasks/task_20261222_120853_lost-person-words.md
+        note: "рецензія, раунд 2, N1 і A5 — нове правило вікна копій у VS Code суперечило прикладу `h7` у тому самому розділі, кроку (4) перевірок і концепту; умова INDEXES_STALE лишилась вужчою за NO_LISTING"
   - id: LED_20261219_03
     lesson: "рядок налагодження обробника `.catch` хука читає `next.error` як `HookFailure` хоста (прості дані `{ kind, message?, budget }`), а не як `Error`: форматер, що знає лише `Error`, пише `object` (next-steps, рецензія фази 5 PL_NEXT: знахідка 2 раунду 1 повторилася як N1 раунду 2)"
     artifact: .dev_flow/rules/errors.md#ERR-01

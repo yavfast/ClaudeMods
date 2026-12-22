@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-11-17
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §02 Contracts 02_06, 02_08 специфікації [SP_CTX](./context_editor.sp.md): Flush (`/compact` мода після ходу, продовження) і DeliverReport. Читати, коли змінюєте кінець ходу чи доставку звіту.
@@ -91,7 +91,7 @@ Processing logic (pseudocode):
         Say(text) = toast text                                                # SP_CTX_02_42: /compact людини — те, що людина мусить побачити в будь-якому хості
         TRY:
             report = (q.report present AND q.reportId != lastSubmittedReportId) ? q.report : none
-            advice = CompactTurnText(notes)                                   # notes = len(reg.notes), 0 для unreadable; SP_CTX_02_42; хід стискання охоплює всю розмову, тож WaitingAdvice не додається
+            advice = CompactTurnText(notes, OpenWords(reg))                                   # notes = len(reg.notes), 0 для unreadable; SP_CTX_02_42; хід стискання охоплює всю розмову, тож WaitingAdvice не додається
         CATCH err:                                                            # OPTIMIZE_BUILD_FAILED
             IF compacted AND q.reportResume: on the queue chain: optimize = false, compact = false; Say("context-editor: compression turn not started: <err>"); RETURN Resume(q, turns0)   # пакет просив продовження
             Say("context-editor: compression turn not started: <err>; the advice goes with your next prompt"); RETURN   # optimize лишається true для DeliverReport
@@ -205,6 +205,7 @@ Errors:
 
 | Date | Change |
 |------|--------|
+| 2026-12-22 | 02_06 — Optimize передає CompactTurnText відкриті області ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 3) |
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_02_07](./context_helper.errands.sp.md#SP_HELP_02_07), [SP_HELP_02_08](./context_helper.errands.sp.md#SP_HELP_02_08)): 02_06 — крок `errands` AfterTurn (CheckErrands на TurnEnd після годинника, до ремонту й Flush, лише завершений хід; Size лише за відкритого доручення `size`); обидва промпти Flush — через SubmitWithBlock: блок доставки в кінці тексту, відмова повертає його; 02_08 — новий вердикт «холодний» запускає CheckErrands; блок доставки останнім у прихованому контексті промпту, що проходить хук; відкинутий промпт чи виняток входу повертає блок (BLOCK_PUT_BACK) |
 | 2026-11-17 | PL_HELP фаза 8 ([SP_HELP_02_08](./context_helper.errands.sp.md#SP_HELP_02_08)): 02_06 — крок `wake` AfterTurn (WakeCheck останнім, лише завершений хід), порядок кінця ходу з WakeCheck, WakeCheck наприкінці Flush, що не надіслав промпту (з `turns0` Flush, після `scheduled = false`); 02_08 — звіт застосування, що чекає, їде в промпті пробудження (NoteOnce, потім WAKE_TEXT, WaitingAdvice і блок) |
 | 2026-11-17 | PL_HELP фаза 5 ([SP_HELP_02_11](./context_helper.batches.sp.md#SP_HELP_02_11)): 02_06 — крок `idle` AfterTurn після Flush взводить таймер простою (завершений хід; новий скасовує попередній); AppliedSince — спільне читання черги після команди Flush і IdleRun (новий `reportId` — застосування, LogApply), IdleRun бере й калібрування з межею; 02_08 — застосування в простої не надсилає ні продовження, ні промпту ходу оптимізації за будь-якого вибору, звіт чекає наступного промпту, що проходить хуки мода |

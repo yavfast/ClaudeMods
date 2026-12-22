@@ -78,7 +78,8 @@ export function parseHostRows(text: string): Read<HostRows> {
 
 // The module's memory: the last visible row of the main conversation, and
 // the copy window ([SP_CTX_02_60]): from the start of a compaction branch to
-// the next turn or the person's prompt, no row becomes the one before.
+// the next turn of the main conversation or the person's prompt, no row
+// becomes the one before.
 export type HostMemory = { last?: { handle: string; kind: AfterKind; head: string }; window: boolean }
 
 export function newHostMemory(): HostMemory {
@@ -91,7 +92,7 @@ export function openWindow(mem: HostMemory): void {
   mem.last = undefined
 }
 
-// [SP_CTX_02_60] turn.start.
+// [SP_CTX_02_60] turn.start of the main conversation.
 export function closeWindow(mem: HostMemory): void {
   mem.window = false
 }
@@ -149,11 +150,19 @@ function quoted(head: string, value: string): string {
 // [SP_CTX_02_60] The record a host row gives, without its id, or undefined.
 // A visible row (a user or assistant row without `isMeta`) becomes the row
 // before, unless the copy window is open and it is no prompt of the person;
-// the person's prompt closes the window. Pure but for `mem`.
-export type HostDraft = Omit<HostRowRecord, 'id'>
+// the person's prompt closes the window. In VS Code the copy of the person's
+// prompt keeps the person's origin, unless the prompt once came back without
+// its handle, and closes it before the copies after it (plugin-hooks 208), so
+// the copy of a host row an apply returned comes here too. `copy`: the row may be one and have its record already: a skill's copy
+// has the origin `plugin` (a new one `engine`), a report's copy keeps `peer`,
+// as a new report has. Pure but for `mem`.
+export type HostDraft = Omit<HostRowRecord, 'id'> & { copy?: true }
 
 export function observeHostRow(mem: HostMemory, e: HostEvent): HostDraft | undefined {
-  if (e.agentId) return undefined
+  // door `queue`: the text of a message-queue record, raised as a user row the
+  // conversation never keeps (plugin-hooks 209); one comes right before the
+  // report of a subagent that ended between turns
+  if (e.agentId || e.door === 'queue') return undefined
   const m = e.message
   const blocks = m.content ?? []
   const text = textOf(blocks)
@@ -176,16 +185,23 @@ export function observeHostRow(mem: HostMemory, e: HostEvent): HostDraft | undef
     afterHead: mem.last.head,
     text: text.length > MAX_HOST_TEXT ? text.slice(0, MAX_HOST_TEXT) : text,
     chars: text.length,
+    ...(kind === 'peer' || e.origin?.kind === 'plugin' ? { copy: true as const } : {}),
   }
 }
 
 // [SP_CTX_02_60] The file with one record more, ids from `next`; the oldest
 // go while there are more than MAX_HOST_ROWS or the file exceeds `maxBytes`.
+// A copy gives no second record: the oldest one of the same row that an apply
+// left at a position (AT below) takes the handle of the copy's row before. So
+// a new report with the very text of one at a position shares its record.
 export function withHostRow(h: HostRows, draft: HostDraft, maxBytes: number): HostRows {
-  const rows = trimOldest([...h.rows, { id: `h${h.next}`, ...draft }], MAX_HOST_ROWS, maxBytes, r => ({ rows: r, next: h.next + 1 }))
-  return { rows, next: h.next + 1 }
+  const { copy, ...record } = draft
+  const own = copy ? h.rows.findIndex(r => AT.test(r.after) && r.kind === record.kind && r.chars === record.chars && r.text === record.text) : -1
+  const { after, afterKind, afterHead } = record
+  const all = own < 0 ? [...h.rows, { id: `h${h.next}`, ...record }] : h.rows.map((r, k) => (k === own ? { ...r, after, afterKind, afterHead } : r))
+  const next = own < 0 ? h.next + 1 : h.next
+  return { rows: trimOldest(all, MAX_HOST_ROWS, maxBytes, r => ({ rows: r, next })), next }
 }
-
 
 // [SP_CTX_02_60] Writes one record through the Renew port of the host rows'
 // Store ([SP_CTX_01_07]): an unreadable file is moved aside and a new one

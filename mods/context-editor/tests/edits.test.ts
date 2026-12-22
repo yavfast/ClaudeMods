@@ -1033,6 +1033,19 @@ test('FormatReport — власні виклики (P13): applied with 2 removed
   expect(formatReport({ ...base, notesDropped: ['n2'] }, '', 'compaction')).toContain(`Notes dropped (their rows were removed): n2. ${sentence}`)
 })
 
+test('FormatReport — відкриті області: right after the own calls and before the deliveries; none open or a compaction that changed nothing: no sentence; a seed names them always', async () => {
+  const base = { applied: ['drop c'], failed: [], charsBefore: 100, charsAfter: 60, originals: [], produced: [], notesDropped: [], ownCallsRemoved: 2, mediaFiles: [], deliveries: { inserted: 1, removed: 0 } }
+  const open = ['the task "T"', 'the stage "S"']
+  expect(formatReport({ ...base, open }, '', 'compaction')).toContain(
+    'see mcp__context-editor__context_list. Still open: the task "T", the stage "S"; do not open them again. Messages delivered during your tool calls: 1 now stand as rows.',
+  )
+  expect(formatReport({ ...base, open: ['the stage "S"'] }, '', 'compaction')).toContain('Still open: the stage "S"; do not open it again.')
+  expect(formatReport({ ...base, open: [] }, '', 'compaction')).not.toContain('Still open')
+  expect(formatReport({ ...base, applied: [], failed: ['x'], open }, '', 'compaction')).not.toContain('Still open')
+  const { deliveries: _, ...seed } = base
+  expect(formatReport({ ...seed, applied: [], ownCallsRemoved: 0, open }, '', 'seed')).toBe('context-editor: Still open: the task "T", the stage "S"; do not open them again.')
+})
+
 // ---- [SP_CTX_02_43] ApplyLine: the person's line after an apply (phase 28)
 
 test('ApplyLine — рядок людини: applied count, freed tokens and sizes by the calibrated ratio or PLAIN_RATIO; failures counted; "" without an applied edit', async () => {

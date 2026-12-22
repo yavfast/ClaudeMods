@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-11
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (етапи, телеметрія, нотатки, доставки, нагадування, кеш). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -154,6 +154,7 @@
 | PersonCompact | /compact після кінця ходу стискання | хід стискання поставив правку і скінчився; `/compact`, яку хост тримав, — до планування Flush кінця ходу і після нього (і через FLUSH_STALE при запланованому) | `compactEndedAt` = час кінця; COMPACT_BUSY обидва рази; Flush: `compact MARKER`, `compactEndedAt` знято, другого промпту стискання немає; наступна `/compact` — COMPACT_REPLY |
 | PersonCompact | кінець ходу стискання без Flush | хід стискання нічого не поставив; `/compact` одразу / через FLUSH_STALE + 1 мс; перерваний хід | COMPACT_BUSY / COMPACT_REPLY і `compactEndedAt` знято; перерваний — без `compactEndedAt` |
 | DetectOptimize | кінець ходу стискання | хід стискання з правкою в черзі / перерваний | без спливного повідомлення; `compact = false` |
+| CompactTurnText | відкриті області | реєстр без області (зокрема блок, закритий міткою, чекає) / з `stage` «S» усередині завдання «T» / `unreadable` | про `close` ні слова / `Still open: the task "T", the stage "S"; close what is done with mcp__context-editor__context_tag …` / як без області [тест: «CompactTurnText — текст»; «Flush — the compression prompt carries the note count of the registry»] |
 | CompactTurnText | текст | 0 / 3 нотатки | починається з `context-editor: the person ran /compact.`, містить STAGE_ADVICE, `"resume": true`, `context_list`; NotesHint лише з нотатками |
 | ApplyLine | рядок людини | `applied` 3, 600 000 → 436 000 символів, ratio 4 / без ratio / ratio 3 і одна невдала / `describe`, після більше, ніж до (ratio 4 / без ratio) / 7 → 1 символ, ratio 4 / нічого не застосовано; Kilo 0, 950, 4210, 9960, 41 000, 150 400 | `applied 3 edit(s): conversation ~150k → ~109k tokens (freed ~41k)` / `… (approx.; freed ~41k)` / `applied 3 edit(s), 1 not applied: conversation ~200k → ~145k tokens (freed ~55k)` / `applied 1 edit(s): conversation ~150k → ~150k tokens` і `… tokens (approx.)` / `conversation ~2 → ~0 tokens (freed ~2)` — звільнене, як Estimate(6, 4) = `~2 tokens` / `""`; `0`, `950`, `4.2k`, `10k`, `41k`, `150k` |
 | ApplyLine | з обробника | HandleCompaction із застосованим `summarize` / з правкою, чия ціль зникла | `reported(1000, "applied 1 edit(s): conversation ~… → ~… tokens ((approx.; )freed ~…)")`, звіт черги рядка не містить / `reported(1000)` без рядка |
@@ -170,6 +171,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-22 | Рядок CompactTurnText «відкриті області» ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 3) |
 | 2026-12-11 | [SP_CTX_DEC_48](./context_editor.decisions-21.sp.md#SP_CTX_DEC_48): рядки «Propose — ціни моделі» і обидва рядки CostRatios прибрано (моделі мод не читає); Propose і BreakEven — з вагами CostRatios 40 / 100 (задача task_20261211_133153_cost-ratios-average) |
 | 2026-12-11 | Виправлення голих назв інструментів: рядки SessionIntro — INTRO_TEXT 993 символи з прикладом виклику повною назвою, GUIDE_FRAME і TOOL_NAMES ([SP_CTX_02_27](./context_editor.stages.sp.md#SP_CTX_02_27)) |
 | 2026-10-15 | Рядки §05_01 перенесено дослівно з [context_editor.expectations.sp.md](./context_editor.expectations.sp.md): поділ таблиці за модулями (structural-event) |

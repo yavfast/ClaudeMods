@@ -15,7 +15,6 @@ import {
   locate,
   NO_REFS,
   OWN_TOOLS,
-  STALE_INDEXES,
   mergedCallRow,
   touchedBy,
   type PageNote,
@@ -195,7 +194,8 @@ export function applyNoteRequests(
   rows: readonly SessionMessage[],
   raws: readonly unknown[],
   resolve: RefResolver = NO_REFS,
-  staleIndexes = false,
+  // [SP_CTX_02_18] IndexRefusal: why a target given by an index is refused
+  indexError?: string,
 ): NoteOutcome {
   let notes = [...reg.notes]
   let nextNote = reg.nextNote
@@ -241,7 +241,7 @@ export function applyNoteRequests(
       target = { tool_use_id: id }
       if (!noteRows(rows, target, ix)) return reject('TARGET_NOT_FOUND', `no completed tool call with id ${id}; refresh context_list`)
     } else {
-      if (staleIndexes) return reject('INDEXES_STALE', STALE_INDEXES)
+      if (indexError) return reject('INDEXES_STALE', indexError)
       const index = r.index as number
       if (!rows[index]) return reject('TARGET_NOT_FOUND', `index out of range (0..${rows.length - 1}); refresh context_list`)
       // a row with no text and no tool ids (thinking only) has a fingerprint
@@ -278,7 +278,7 @@ export async function contextNote(
   args: NoteArgs,
   storageDown?: string,
   resolve: RefResolver = NO_REFS,
-  staleIndexes = false,
+  indexError?: string,
 ): Promise<{ result: string } | { deny: string; code: TagDeny }> {
   if (args.agentId) return { code: 'DENIED_SUBAGENT', deny: "a subagent's context cannot be noted; only the main conversation's." }
   if (!Array.isArray(args.notes) || args.notes.length === 0 || args.notes.length > MAX_NOTES)
@@ -290,7 +290,7 @@ export async function contextNote(
     const read = await io.readTags()
     if (read.state === 'unreadable')
       return { code: 'DENIED_REGISTRY_READ' as const, deny: `the tag registry cannot be read (${read.reason}); it is left as it is.` }
-    const out = applyNoteRequests(read.value, await io.rows(), raws, resolve, staleIndexes)
+    const out = applyNoteRequests(read.value, await io.rows(), raws, resolve, indexError)
     if (out.added.length || out.removed.length) {
       try {
         await io.writeTags(out.registry)

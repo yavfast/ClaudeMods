@@ -336,7 +336,7 @@ Processing logic (pseudocode):
         record = carrier pair IF folded holds a foreign tool call ELSE one assistant text row
         result = kept rows before the first folded row + [record] + the other kept rows, in original order
 
-Порядок перевірок у підготовці правки: форма (зокрема форма `keep`) → свіжість індексів (`STALE_INDEXES`) → `keep` (BAD_KEEP) → ціль → обхід (NOTHING_TO_FOLD, KEEP_SPLITS_PAIR, HEAD_ROW — у цьому порядку) → PersonDelivered.
+Порядок перевірок у підготовці правки: форма (зокрема форма `keep`) → свіжість індексів (`STALE_INDEXES` чи `NO_LISTING`) → `keep` (BAD_KEEP) → ціль → обхід (NOTHING_TO_FOLD, KEEP_SPLITS_PAIR, HEAD_ROW — у цьому порядку) → PersonDelivered.
 
 Примітки реалізації (фаза 3):
 - **(a) Пара по обидва боки запису.** KEEP_SPLITS_PAIR дається й тоді, коли обидва рядки пари обійдено, але рядок виклику стоїть перед першим згорнутим рядком, а рядок результату — після нього: запис став би між викликом і його результатом.

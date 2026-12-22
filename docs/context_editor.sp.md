@@ -39,7 +39,7 @@
 
 Лічильник ходів — пам'ять модуля, спільна для [SP_CTX_02_06](./context_editor.flush.sp.md#SP_CTX_02_06), [SP_CTX_02_12](./context_editor.tags.sp.md#SP_CTX_02_12) і [SP_CTX_02_21](./context_editor.handoff.sp.md#SP_CTX_02_21); перезавантаження модуля скидає всі три поля до початкових значень: `turns: int` (0) — скільки ходів основної розмови почалося в цьому екземплярі модуля; `inTurn: bool` (false) — хід іде; `lastTurnAborted: bool` (false) — останній завершений хід основної розмови перервано.
 
-    ON turn start (main loop): turns += 1; inTurn = true
+    ON turn start (main loop): turns += 1; inTurn = true                    # подія ходу субагента (`agentId`) не рахується: її кінець inTurn не скинув би
     ON turn complete (main loop): inTurn = false; lastTurnAborted = isAborted   # до кроків 02_06, 02_12, 02_21 і до next
     MovedSince(t) = inTurn OR turns ≠ t                                   # хід іде або почався від знімка t
 
@@ -216,3 +216,4 @@
 | 2026-12-11 | [SP_CTX_DEC_48](./context_editor.decisions-21.sp.md#SP_CTX_DEC_48): CostRatios — одне значення 40 / 100 для будь-якої моделі, мод не читає моделі (01_12, 02_37, 02_38; H1 аналізу TokenEconomizer) |
 | 2026-12-19 | Преамбула §02: хук `turn.step` не ставить кінець кроку без запиту ([SP_NEXT_02_10](./next_steps.hooks.sp.md#SP_NEXT_02_10), фаза 6 PL_NEXT) |
 | 2026-12-22 | Аудит docs: `Used by` — SP_ENV `active`; §02 — у переліку ланцюжків і рангів є `folds` (PL_FOLD, `CHAIN_RANK` у `hooks/store.ts`); шапка — примітка про протоколи до 2026-11-14; §02 — `title` active |
+| 2026-12-22 | Преамбула §02: `turn.start` субагента (`agentId`) лічильника ходів не змінює — код виправлено до «main loop» ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md)) |

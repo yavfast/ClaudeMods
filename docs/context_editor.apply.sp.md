@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-11-17
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 > **Used by:** [курування історії](./context_editor.curation.sp.md) — спирається на [SP_CTX_02_04](#SP_CTX_02_04), [SP_CTX_02_07](#SP_CTX_02_07)
 >
@@ -273,7 +273,7 @@ Processing logic (pseudocode):
             (reg', dropped) = RebindTags(reg, rows, report)               # SP_CTX_02_14: теги, межі етапів, слот стану, нотатки; lastApply — нижче; пакет, який він читає, — вибір SelectEdits (PL_HELP, фаза 3)
             aliases' = PruneAliases(aliases, rows)
             IF the dispatch was abandoned: RETURN skip "compaction abandoned; the batch stays queued"   # нічого не записано
-            IF reg readable: write reg' (failure → registry as it was, report names no dropped notes); IF written: report.notesDropped = dropped
+            IF reg readable: write reg' (failure → registry as it was, report names no dropped notes and no open regions); IF written: report.notesDropped = dropped; report.open = OpenWords(reg')   # SP_CTX_02_42
             IF aliases readable AND aliases' ≠ aliases AND NOT abandoned: write aliases' (failure → as it was)
             IF disk AND NOT abandoned: attached = CommitAttachments(disk, frozen) on the hostattach chain (failure → decisions as they were)   # SP_CTX_02_40
             IF the dispatch was abandoned: put back the registries written (reg, aliases as read; the attachments' decisions as read); RETURN skip "compaction abandoned; the batch stays queued"
@@ -401,6 +401,7 @@ Processing logic (pseudocode):
 
 | Date | Change |
 |------|--------|
+| 2026-12-22 | 02_07 — після запису реєстру звіт отримує відкриті області (`report.open`, [SP_CTX_01_05](./context_editor.structures.sp.md#SP_CTX_01_05)) ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md)) |
 | 2026-11-17 | PL_HELP фаза 6 ([SP_HELP_02_12](./context_helper.batches.sp.md#SP_HELP_02_12), код `hooks/compaction.ts`): 02_07 — SKIP_IDLE_OVERTAKEN і для команди StartRun (пам'ять модуля `starting`), текст `start apply overtaken by a turn` |
 | 2026-11-17 | PL_HELP фаза 5 ([SP_HELP_02_11](./context_helper.batches.sp.md#SP_HELP_02_11), код `hooks/compaction.ts`): 02_07 — команда IdleRun, чию позначку хід уже минув, — `skip "idle apply overtaken by a turn"` зі зняттям позначки (SKIP_IDLE_OVERTAKEN); поле `idle` запису `apply` — лише поки позначка діє |
 | 2026-11-16 | PL_HELP фаза 3 ([SP_HELP_02_10](./context_helper.batches.sp.md#SP_HELP_02_10), код `hooks/batches.ts`): 02_04 — ApplyEdits отримує вибір SelectEdits, заморожений префікс — над вибором, речення звіту `Deferred: …`; 02_07 — API-подання й записи рядків хоста читаються до перевірок, SelectEdits з LastRequest і `selectedBatches`, порожній вибір — `skip "no applicable edits"` зі зняттям застарілого `applyDeferred` (SKIP_NO_APPLICABLE), BindUnselected і поле `deferred` звіту й журналу у фіксації, черга точки фіксації з невибраними правками й `deferredSince`, `reportResume = false` для вибору лише з відкладених, гілка збою й відмова архіву прибирають лише пакети вибору; живі прогони S1 і T1 |

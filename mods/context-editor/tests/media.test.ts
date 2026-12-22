@@ -170,7 +170,7 @@ test('context_edit — describe: queueEdits checks the row\'s media through hasM
   const rows = [prompt('see this'), reply('red')]
   const q: Queue = { ...EMPTY_QUEUE }
   const args = { edits: [{ op: 'describe', index: 0, description: 'a red square' }] }
-  const out = queueEdits(q, rows, args, undefined, undefined, false, o => 'row' in o && o.row === 0)
+  const out = queueEdits(q, rows, args, undefined, undefined, undefined, o => 'row' in o && o.row === 0)
   expect('queue' in out && out.queue.edits.length).toBe(1)
   expect('warnings' in out && out.warnings).toEqual([DESCRIBE_DROPS])
   const no = queueEdits(q, rows, args)

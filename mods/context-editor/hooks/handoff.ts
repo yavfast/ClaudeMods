@@ -38,7 +38,7 @@ import { appendReport, MAX_QUEUE_BYTES, DEFAULT_RESUME, HANDOFF_RESUME_FRAME, ke
 import { rebindNotes } from './notes'
 import { insertDeliveries, type Deliveries } from './deliveries'
 import { REMINDER_PREFIX } from './media'
-import { relocateStageMarks } from './stages'
+import { openWords, relocateStageMarks } from './stages'
 import { dropLastApply, EMPTY_REGISTRY, MAX_TAGS, rebindTags, stateInput, stateRow, withTitle, type Tag, type TagRegistry } from './tags'
 import { carriedErrands } from './errands'
 import { carryTitle } from './title'
@@ -888,12 +888,15 @@ export async function carryRegistries(
   let error: Error | undefined
   const carries = [
     async () => {
-      // [SP_CTX_02_21] the notes move like at an application; the seed's report names the dropped ones
+      // [SP_CTX_02_21] the notes move like at an application; the seed's report
+      // names the dropped ones and the regions still open ([SP_CTX_01_05])
       let dropped: string[] = []
+      let open: string[] = []
       const carried = await io.carryTags(oldDir, newDir, reg => {
         const marks = relocateStageMarks(rebindTags(reg, s.visible, s.rows, done, s.edits, s.report.produced), s.visible, s.rows, done, s.report.produced, s.carried)
         const out = rebindNotes(marks, s.visible, s.rows, done, s.report.produced)
         dropped = out.dropped
+        open = openWords(out.registry)
         // [SP_CTX_01_10] the old session's apply is nothing to measure in the new one;
         // [SP_HELP_02_14] the new session's cache clock starts unknown
         const { reintroduce: _, cache: _c, ...copy } = dropLastApply(out.registry)
@@ -903,7 +906,10 @@ export async function carryRegistries(
         // [SP_CTX_02_74] CarryTitle: the title to show and whether the person chose it
         return withTitle({ ...copy, introduced: false, ...(s.items ? { items: s.items.items, nextItem: s.items.nextItem } : {}) }, carryTitle(copy.title))
       })
-      if (carried === 'carried') s.report.notesDropped = dropped
+      if (carried === 'carried') {
+        s.report.notesDropped = dropped
+        s.report.open = open
+      }
       return carried
     },
     () => io.carryAliases(oldDir, newDir, reg => pruneAliases(reg, s.visible, s.rows, done)),

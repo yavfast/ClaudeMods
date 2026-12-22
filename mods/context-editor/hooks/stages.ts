@@ -159,6 +159,12 @@ export function regionWord(s: { kind?: RegionKind }, capital = false): string {
   return capital ? w[0]!.toUpperCase() + w.slice(1) : w
 }
 
+// [SP_CTX_02_42] [SP_CTX_01_05] OpenWords: the open regions, outer to inner,
+// as the compression turn and the apply report name them; none open: empty.
+export function openWords(reg: Pick<StageFields, 'stage' | 'outer'>): string[] {
+  return chainOf(reg).map(s => `the ${regionWord(s)} "${s.name}"`)
+}
+
 // MarkBefore(rows, i): the last distinctive row before `i`, or null.
 export function markBefore(rows: readonly SessionMessage[], i: number): RowMark | null {
   for (let k = Math.min(i, rows.length) - 1; k >= 0; k--) if (distinctive(rows[k]!)) return { anchor: fingerprint(rows[k]!), hint: k }
@@ -1201,13 +1207,17 @@ export function waitingAdvice(block: ClosedBlock, notes = 0): string {
 // person's plain /compact starts: the whole conversation is the block, the
 // advice is STAGE_ADVICE, and the batch stops the session as a compression
 // turn's does ([SP_CTX_DEC_16]). The mod's own text: the host's frame of a
-// plugin's prompt says it starts the turn "in the user's place".
-export function compactTurnText(notes = 0): string {
+// plugin's prompt says it starts the turn "in the user's place". `open`
+// (OpenWords): only an open region is worth a `close`; the block of a mark is
+// closed already, and a `close` then gives NO_STAGE (live run of phase 37).
+export function compactTurnText(notes = 0, open: readonly string[] = []): string {
   return (
     modText(
       "the person ran /compact. With this mod on, the host's summary does not run: you compress the conversation yourself in this turn, and the mod applies your batch when the turn ends.",
     ) +
-    ' Call context_list ("count":0 gives the telemetry and the candidates by reason; then list the rows from the start). Close an open stage whose work is done with context_tag {"tags":[{"op":"close"}]}; then treat the conversation up to the current work as the block: collapse finished stages into stage records and summarize big outputs you have used.' +
+    ' Call context_list ("count":0 gives the telemetry and the candidates by reason; then list the rows from the start).' +
+    (open.length ? ` Still open: ${open.join(', ')}; close what is done with ${OWN_TOOLS}context_tag {"tags":[{"op":"close"}]} (the deepest closes first).` : '') +
+    ' Then treat the conversation up to the current work as the block: collapse finished stages into stage records and summarize big outputs you have used.' +
     notesHint(notes) +
     '\n' +
     STAGE_ADVICE +

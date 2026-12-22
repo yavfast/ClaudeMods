@@ -8,7 +8,7 @@ import { MARKER } from './compaction'
 import { DEFAULT_RESUME, hasBatchChoices, keepOtherSteps, noteOnce, resumeText, type Queue } from './queue'
 import { errorText, modText } from './rows'
 import type { Read, Update } from './store'
-import { adviceFor, compactTurnText } from './stages'
+import { adviceFor, compactTurnText, openWords } from './stages'
 import type { TagRegistry } from './tags'
 import type { Renamed } from './title'
 import { movedSince, type Turns } from './turns'
@@ -536,8 +536,8 @@ function personFirst(state: FlushState, q: Queue): void {
 
 // [SP_CTX_02_06] Optimize: one prompt of the compression turn of the
 // person's /compact in place of the resume prompt of this end of turn. It
-// reads only the number of notes from the registry, no rows of the
-// conversation ([SP_CTX_DEC_15]); what the person must see goes as a toast.
+// reads only the number of notes and the open regions from the registry, no
+// rows of the conversation ([SP_CTX_DEC_15]); what the person must see goes as a toast.
 async function optimize(
   io: FlushIO,
   state: FlushState,
@@ -553,7 +553,7 @@ async function optimize(
   try {
     report = q.report && q.reportId !== state.lastSubmittedReportId ? q.report : undefined
     // the compression turn covers the whole conversation: no WaitingAdvice
-    advice = compactTurnText(reg.state === 'unreadable' ? 0 : reg.value.notes.length)
+    advice = reg.state === 'unreadable' ? compactTurnText() : compactTurnText(reg.value.notes.length, openWords(reg.value))
   } catch (err) {
     // OPTIMIZE_BUILD_FAILED
     if (compacted && q.reportResume) {

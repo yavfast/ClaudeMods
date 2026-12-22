@@ -42,6 +42,7 @@ import { dropPulled, type Pulled } from './repair'
 import { apiChars, errorText, modText, resultsOf, totalChars } from './rows'
 import type { ChangeFn, Held, Read, Update } from './store'
 import { rebindAfter } from './notes'
+import { openWords } from './stages'
 import { ITEMS_UNSAVED } from './state'
 import { dropLastApply, pinnedTargets, pruneDeadTags, stateInput, withTitle, type TagRegistry } from './tags'
 import { keepRuns } from './title'
@@ -461,7 +462,10 @@ export async function handleCompaction(io: CompactionIO, input: readonly Session
           (err: unknown) => ((tagsError = String(err)), false),
         )
       : false
-    if (tags && tagsWritten) applied.report.notesDropped = tags.dropped
+    if (tags && tagsWritten) {
+      applied.report.notesDropped = tags.dropped
+      applied.report.open = openWords(tags.registry)
+    }
     const aliasesWritten = aliases && !io.isAborted() ? await io.writeAliases(aliases.next).then(() => true, () => false) : false
     // [SP_CTX_02_40] the attachments' decisions; a failure leaves the ones in force
     const attached = attach && disk && !io.isAborted() ? await attach.commit(disk, frozenAttach, ratio, held).catch(() => undefined) : undefined

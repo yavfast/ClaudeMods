@@ -2,7 +2,7 @@ import type { SessionMessage } from 'claude-code'
 import { PASSED_ADVICE } from '../hooks/capabilities'
 import { expect, test } from 'claude-code/testing'
 import { SKILL_FRAME, SUMMARIZED_OF } from '../hooks/rows'
-import { applyEdits, describeEdit, dropOwnCalls, fingerprint, indexRows, listRows, MAX_BLOCK_INDEXES, prepare, producedRows, readView, ROW_WINDOW, snapshotOf, type QueuedEdit, type ViewIO } from '../hooks/edits'
+import { applyEdits, describeEdit, dropOwnCalls, fingerprint, indexRefusal, indexRows, listRows, MAX_BLOCK_INDEXES, prepare, producedRows, readView, ROW_WINDOW, snapshotOf, STALE_INDEXES, type QueuedEdit, type ViewIO } from '../hooks/edits'
 import { EMPTY_QUEUE, type HandoffRequest, type Queue } from '../hooks/queue'
 import type { Read } from '../hooks/store'
 import type { AliasRegistry } from '../hooks/aliases'
@@ -142,8 +142,8 @@ function harness(start: TagRegistry, list: SessionMessage[] = rows(), over: Part
 }
 
 
-async function tagCall(io: TagIO, tags: unknown[], stale = false, callId = 'tc') {
-  const out = await contextTag(io, { tags }, undefined, undefined, stale, callId)
+async function tagCall(io: TagIO, tags: unknown[], indexError?: string, callId = 'tc') {
+  const out = await contextTag(io, { tags }, undefined, undefined, indexError, callId)
   if ('deny' in out) throw new Error(out.deny)
   return out.result
 }
@@ -186,7 +186,7 @@ test('parseRegistry reads stage, lastClosed and introduced and refuses a bad one
 test('context_tag — відкриття без index: the call at #8, a result at #7: stage.after = #7; "its block starts at #8"', async () => {
   const list = [prompt('p'), use('a'), result('a'), reply('s'), use('b'), result('b'), use('c'), result('c'), use('op', TAG_TOOL), reply('x')]
   const { io, log } = harness(reg({ turn: 3 }), list)
-  const text = await tagCall(io, [{ op: 'open', stage: 'A' }], false, 'op')
+  const text = await tagCall(io, [{ op: 'open', stage: 'A' }], undefined, 'op')
   expect(log.tags.stage).toEqual({ name: 'A', after: mark(list, 7), openedTurn: 3 })
   expect(text).toContain('Stage "A" opened; its block starts at #8.')
 })
@@ -194,10 +194,10 @@ test('context_tag — відкриття без index: the call at #8, a result 
 test('context_tag — рядок виклику ще не записано / межа не на thinking', async () => {
   const list = [prompt('p'), use('a'), result('a'), reply('s'), use('b'), result('b'), result('b2'), think(), use('c'), reply('end')]
   const missing = harness(reg(), list)
-  await tagCall(missing.io, [{ op: 'open', stage: 'A' }], false, 'not-yet')
+  await tagCall(missing.io, [{ op: 'open', stage: 'A' }], undefined, 'not-yet')
   expect(missing.log.tags.stage!.after).toEqual(mark(list, 9))
   const thinking = harness(reg(), list)
-  await tagCall(thinking.io, [{ op: 'open', stage: 'A' }], false, 'c')
+  await tagCall(thinking.io, [{ op: 'open', stage: 'A' }], undefined, 'c')
   expect(thinking.log.tags.stage!.after).toEqual(mark(list, 6))
 })
 
@@ -251,7 +251,7 @@ test('context_tag — закриття читає розмову один раз
     work => (log.queued++, work()),
     () => ({ readTags: async () => okRead(log.tags), usage: async () => USAGE, setListed: key => void (log.listed = key) }),
   )
-  const stale = 's|' !== (await snap.key())
+  const stale = indexRefusal('s|', await snap.key())
   const text = await tagCall(io, [{ op: 'close' }], stale)
   expect(log.queued).toBe(1)
   expect(text).toContain('Stage "A" closed: rows #4..#11')
@@ -337,14 +337,14 @@ test('context_tag — заміни не поставлено: io.replace rejects
 })
 
 test('context_tag — stage errors: STAGE_FIELDS, STAGE_NAME_REQUIRED, TARGET_NOT_FOUND, INDEXES_STALE, BAD_OP', async () => {
-  const cases: [unknown, string, boolean?][] = [
+  const cases: [unknown, string, string?][] = [
     [{ op: 'open', stage: 'A', kind: 'pin' }, 'STAGE_FIELDS'],
     [{ op: 'close', stage: 'A' }, 'STAGE_FIELDS'],
     [{ op: 'open' }, 'STAGE_NAME_REQUIRED'],
     [{ op: 'open', stage: '   ' }, 'STAGE_NAME_REQUIRED'],
     [{ op: 'open', stage: 'x'.repeat(81) }, 'STAGE_NAME_REQUIRED'],
     [{ op: 'open', stage: 'A', index: 99 }, 'TARGET_NOT_FOUND'],
-    [{ op: 'open', stage: 'A', index: 4 }, 'INDEXES_STALE', true],
+    [{ op: 'open', stage: 'A', index: 4 }, 'INDEXES_STALE', STALE_INDEXES],
     [{ op: 'start', stage: 'A' }, 'BAD_OP'],
   ]
   for (const [request, code, stale] of cases) {
@@ -362,7 +362,7 @@ test('context_tag — DENIED_REGISTRY_WRITE: no stage opened or closed, no repla
       throw new Error('disk full')
     },
   })
-  const out = await contextTag(io, { tags: [{ op: 'close' }] }, undefined, undefined, false, 'tc')
+  const out = await contextTag(io, { tags: [{ op: 'close' }] }, undefined, undefined, undefined, 'tc')
   expect('code' in out && out.code).toBe('DENIED_REGISTRY_WRITE')
   expect(log.replaces).toBe(0)
 })
@@ -473,7 +473,7 @@ test('Межі завдання від запиту: open task takes the prompt 
   expect(await tagCall(h.io, [{ op: 'open', task: 'X', index: 1 }, { op: 'close' }])).toContain('Task "X" closed: rows #1..#3')
   // the call's row not written yet (carrier = len(rows)): the same bounds
   h = harness(reg(task(r)), r)
-  expect(await tagCall(h.io, [{ op: 'open', task: 'U' }], false, 'unwritten')).toContain('Task "U" opened; its block starts at #4.')
+  expect(await tagCall(h.io, [{ op: 'open', task: 'U' }], undefined, 'unwritten')).toContain('Task "U" opened; its block starts at #4.')
 })
 
 test('Межі завдання від запиту — закриті блоки й запит людини: no bound goes behind a closed block; the mod\'s prompts and the host\'s rows are no request; fallbacks', async () => {
@@ -750,7 +750,7 @@ test('context_tag — очікування не зняте: a rejected close (NO
       throw new Error('disk full')
     },
   })
-  const out = await contextTag(failing.io, { tags: [{ op: 'open', stage: 'B' }] }, undefined, undefined, false, 'tc')
+  const out = await contextTag(failing.io, { tags: [{ op: 'open', stage: 'B' }] }, undefined, undefined, undefined, 'tc')
   expect('code' in out && out.code).toBe('DENIED_REGISTRY_WRITE')
   expect(failing.log.tags.waiting).toBe('marked')
   expect(failing.log.replaces).toBe(0)

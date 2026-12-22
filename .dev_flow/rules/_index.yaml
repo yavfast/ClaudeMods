@@ -1,4 +1,4 @@
-# Derived router — regenerated from the rule headings (audit 2026-12-22; TEST-01 added the same day); where a rule comes from is in its Provenance line.
+# Derived router — regenerated from the rule headings (audit 2026-12-22; TEST-01 added and SPEC-06 widened to fix and review the same day); where a rule comes from is in its Provenance line.
 categories:
   - category: concurrency
     file: concurrency.md
@@ -102,22 +102,27 @@ categories:
     file: spec-sweep.md
     summary: Questions the negative sweep of a specification asks in this project beyond the shipped six, grown from gaps that reached a spec through an escalation.
     applies_to:
-      phases: [spec]
+      phases: [spec, fix, review]
     rules:
       - name: SPEC-01
         severity: should
+        applies_to: { phases: [spec] }
         summary: Say what each construct of an input's language evaluates to, values of unfinished work included, and in what order they settle
       - name: SPEC-02
         severity: should
+        applies_to: { phases: [spec] }
         summary: Say what happens when another decider overrides a verdict the spec records and later relies on
       - name: SPEC-03
         severity: should
+        applies_to: { phases: [spec] }
         summary: Say which failures of the host that runs an input's code the input sees as its own errors, and which stop it
       - name: SPEC-04
         severity: should
+        applies_to: { phases: [spec] }
         summary: Say what bounds the work of each output the spec builds from a value the input sizes, and what the output says at the bound
       - name: SPEC-05
         severity: should
+        applies_to: { phases: [spec] }
         summary: Name a host tool in a spec's contract or example only after checking that the sessions it targets list it
       - name: SPEC-06
         severity: should

@@ -1,7 +1,7 @@
 import type { SessionMessage } from 'claude-code'
 import { afterDelivery, claimDelivery, deliveryPending } from '../hooks/errands'
 import { expect, test } from 'claude-code/testing'
-import { applyEdits, describeEdit, dropOwnCalls, fingerprint, formatReport, listRows, mergeCallRows, NO_REFS, prepare, producedRows, type QueuedEdit, type RefResolver } from '../hooks/edits'
+import { applyEdits, describeEdit, dropOwnCalls, fingerprint, formatReport, listRows, mergeCallRows, NO_REFS, prepare, producedRows, STALE_INDEXES, type QueuedEdit, type RefResolver } from '../hooks/edits'
 import { EMPTY_QUEUE, type Queue } from '../hooks/queue'
 import {
   applyNoteRequests,
@@ -58,8 +58,8 @@ function harness(start: TagRegistry, list: SessionMessage[] = rows(), over: Part
   return { io, log }
 }
 
-async function call(io: TagIO, notes: unknown[], resolve: RefResolver = ref => (ref === 'last' ? { id: 'a', line: '"last" = Read id=a' } : { error: `unknown ref ${ref}` }), stale = false) {
-  const out = await contextNote(io, { notes }, undefined, resolve, stale)
+async function call(io: TagIO, notes: unknown[], resolve: RefResolver = ref => (ref === 'last' ? { id: 'a', line: '"last" = Read id=a' } : { error: `unknown ref ${ref}` }), indexError?: string) {
+  const out = await contextNote(io, { notes }, undefined, resolve, indexError)
   if ('deny' in out) throw new Error(out.deny)
   return out.result
 }
@@ -103,7 +103,7 @@ test('context_note — нотатка і тег незалежні: a pin on a, 
 test('context_note — помилки: each code of the Errors table; the rest of the batch goes on', async () => {
   const r = rows()
   const full = reg({ notes: Array.from({ length: MAX_NOTES }, (_, i) => note(`n${i + 1}`, { tool_use_id: 'a' })), nextNote: MAX_NOTES + 1 })
-  const cases: [unknown, string, TagRegistry?, boolean?][] = [
+  const cases: [unknown, string, TagRegistry?, string?][] = [
     [{ op: 'edit', id: 'n1' }, 'BAD_OP'],
     [{ op: 'add', index: 1 }, 'NOTE_TEXT_REQUIRED'],
     [{ op: 'add', index: 1, text: '  ' }, 'NOTE_TEXT_REQUIRED'],
@@ -113,7 +113,7 @@ test('context_note — помилки: each code of the Errors table; the rest o
     [{ op: 'add', text: 't', ref: 'c9' }, 'UNKNOWN_REF'],
     [{ op: 'add', text: 't', tool_use_id: 'zz' }, 'TARGET_NOT_FOUND'],
     [{ op: 'add', text: 't', index: 99 }, 'TARGET_NOT_FOUND'],
-    [{ op: 'add', text: 't', index: 3 }, 'INDEXES_STALE', undefined, true],
+    [{ op: 'add', text: 't', index: 3 }, 'INDEXES_STALE', undefined, STALE_INDEXES],
     [{ op: 'add', text: 't', tool_use_id: 'a', to: 4 }, 'BAD_RANGE'],
     [{ op: 'add', text: 't', index: 4, to: 4 }, 'BAD_RANGE'],
     [{ op: 'add', text: 't', index: 4, to: 99 }, 'BAD_RANGE'],

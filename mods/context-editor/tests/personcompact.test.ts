@@ -4,7 +4,7 @@ import { flush, FLUSH_DELAY_MS, FLUSH_STALE_MS, flushAfterTurn, isPlanned, newFl
 import { COMPACT_BUSY, COMPACT_HANDOFF, COMPACT_REFUSED, COMPACT_REPLY, compactFailure, compactRoute, personCompact, requestCompact, type PersonCompactIO } from '../hooks/personcompact'
 import { COMMAND_NOTE, COMPACT_ADVICE, deliverReport, EMPTY_QUEUE, MARKER, noteOnce, parseQueue, settledQueue, withCommandNote, withoutReport, type HandoffRequest, type Queue } from '../hooks/queue'
 import { modText, PREFIX } from '../hooks/rows'
-import { COMPACT_NOTHING, compactTurnText, detectOptimize, OPTIMIZE_MARK, STAGE_ADVICE, type DetectIO } from '../hooks/stages'
+import { COMPACT_NOTHING, compactTurnText, detectOptimize, openWords, OPTIMIZE_MARK, STAGE_ADVICE, type DetectIO } from '../hooks/stages'
 import type { Read } from '../hooks/store'
 import { EMPTY_REGISTRY, type TagRegistry } from '../hooks/tags'
 import { newTurns, turnCompleted, turnStarted } from '../hooks/turns'
@@ -443,6 +443,12 @@ test('CompactTurnText — текст: the mod\'s own text; the whole conversatio
   expect(text).toContain('context_list')
   expect(text).not.toContain('note(s)')
   expect(compactTurnText(3)).toContain('You have 3 note(s)')
+  // [SP_CTX_02_42] the block of a mark is closed already: a close is advised only for a region still open
+  expect(text).not.toContain('Still open')
+  expect(text).not.toContain('"op":"close"')
+  const words = openWords({ outer: [{ name: 'T', kind: 'task', after: null, openedTurn: 0 }], stage: { name: 'S', after: null, openedTurn: 0 } })
+  expect(compactTurnText(0, words)).toContain('Still open: the task "T", the stage "S"; close what is done with mcp__context-editor__context_tag {"tags":[{"op":"close"}]} (the deepest closes first).')
+  expect(openWords({})).toEqual([])
 })
 
 // ---- [SP_CTX_02_55] the route brief when the host passes over the mod's compaction hook

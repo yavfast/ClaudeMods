@@ -96,7 +96,35 @@ test('RecordHostRows — рядок виводу локальної команд
   expect(observeHostRow(mem, ev('note', 'p', 'user', PEER, { meta: true, origin: { kind: 'peer' } }))).toBe(undefined)
 })
 
-test('RecordHostRows — інші рядки: a reminder without a frame, a subagent\'s row, an attachment, a row with a result or media, and a host row before any visible row give nothing', () => {
+// VS Code sends the person's prompt with the person's origin, and the host
+// keeps that origin on the copy (plugin-hooks 208): every apply there recorded the
+// same skill or report once more
+test('RecordHostRows — копії з походженням людини (VS Code): the copy of a skill or of a report updates its record, of equal records the oldest first; a copy without a record, a new row of the same skill and a report whose record has a handle give a record of their own', () => {
+  const mem = newHostMemory()
+  openWindow(mem)
+  // the copy of the person's command closes the window before the copy of its skill
+  observeHostRow(mem, ev('command', 'cmd-copy', 'user', command('hello', ''), { origin: { kind: 'composer' } }))
+  const copy = observeHostRow(mem, ev('prompt', 'skill-copy', 'user', SKILL, { meta: true, origin: { kind: 'plugin' } }))!
+  const row = { ...record('h1', 'cmd-copy'), afterHead: 'the command "/hello"' }
+  // an apply left the record at a position
+  const kept: HostRows = { rows: [{ ...row, after: '#0' }], next: 2 }
+  expect(withHostRow(kept, copy, 1 << 20)).toEqual({ rows: [row], next: 2 })
+  const two: HostRows = { rows: [record('h1', '#0'), record('h2', '#4')], next: 3 }
+  const both = withHostRow(withHostRow(two, copy, 1 << 20), { ...copy, after: 'cmd-copy-2' }, 1 << 20)
+  expect(both.rows.map(r => [r.id, r.after])).toEqual([['h1', 'cmd-copy'], ['h2', 'cmd-copy-2']])
+  // no record at a position (a repair or the cap took it): the row stands in the conversation
+  expect(withHostRow(emptyHostRows(), copy, 1 << 20)).toEqual({ rows: [row], next: 2 })
+  // the same skill opened again is a row of its own
+  const again = observeHostRow(mem, ev('note', 'skill-2', 'user', SKILL, { meta: true, origin: { kind: 'engine' } }))!
+  expect(withHostRow(kept, again, 1 << 20).rows.map(r => r.id)).toEqual(['h1', 'h2'])
+  // the copy of a subagent's report keeps the origin a new report has: only the position tells it
+  const report = observeHostRow(mem, ev('prompt', 'peer-copy', 'user', PEER, { meta: true, origin: { kind: 'peer' } }))!
+  const reported = (after: string) => withHostRow({ rows: [record('h1', after, 'peer')], next: 2 }, report, 1 << 20).rows.map(r => [r.id, r.after])
+  expect(reported('#3')).toEqual([['h1', 'cmd-copy']])
+  expect(reported('u5')).toEqual([['h1', 'u5'], ['h2', 'cmd-copy']])
+})
+
+test('RecordHostRows — інші рядки: a reminder without a frame, a subagent\'s row, an attachment, a row with a result or media, and a host row before any visible row give nothing; a subagent\'s row and a message-queue record are no row before', () => {
   const mem = newHostMemory()
   expect(observeHostRow(mem, ev('note', 's0', 'user', SKILL, { meta: true }))).toBe(undefined)
   observeHostRow(mem, ev('prompt', 'u1', 'user', 'task'))
@@ -108,6 +136,9 @@ test('RecordHostRows — інші рядки: a reminder without a frame, a suba
   // a subagent's row never moves the row before
   observeHostRow(mem, ev('response', 'sub-r', 'assistant', 'x', { agentId: 'sub' }))
   expect(mem.last?.handle).toBe('u1')
+  // nor does a message-queue record: the host raises one before the report of a subagent that ended between turns
+  observeHostRow(mem, ev('queue', 'q1', 'user', '<task-notification>\n<task-id>a1</task-id>\n</task-notification>', { origin: { kind: 'engine' } }))
+  expect(observeHostRow(mem, ev('prompt', 'p1', 'user', PEER, { meta: true, origin: { kind: 'peer' } }))?.after).toBe('u1')
 })
 
 test('RecordHostRows — Head: a prompt, a command, a response with text, a call row, a result; cut to MAX_HEAD', () => {
@@ -225,16 +256,16 @@ test('HostList — постановка: host excludes tool_use_id and ref, an u
   expect(checkShape({ op: 'drop', host: 'x' })).toContain('host is the id of a host row')
   expect(checkShape({ op: 'drop', host: 'h1' })).toEqual({ op: 'drop', host: 'h1' })
   const rows = conversation()
-  const out = queueEdits({ ...EMPTY_QUEUE, edits: [] }, rows, { edits: [{ op: 'drop', host: 'h1' }, { op: 'drop', host: 'h9' }, { op: 'drop', host: 'h1' }, { op: 'drop', host: 'h1', ref: 'c3' }] }, undefined, undefined, false, undefined, [], RECORDS)
+  const out = queueEdits({ ...EMPTY_QUEUE, edits: [] }, rows, { edits: [{ op: 'drop', host: 'h1' }, { op: 'drop', host: 'h9' }, { op: 'drop', host: 'h1' }, { op: 'drop', host: 'h1', ref: 'c3' }] }, undefined, undefined, undefined, undefined, [], RECORDS)
   if ('deny' in out) throw new Error(out.deny)
   expect(out.queue.edits).toEqual([{ op: 'drop', host: 'h1' }])
   expect(out.errors).toEqual(['drop h9: no host row h9; context_list names them', 'edit 3: host row h1 is already in this batch', 'edit 4: host excludes tool_use_id and ref'])
   expect(out.warnings).toEqual([`drop h1: ${detachNote({ afterKind: 'prompt' })}.`])
   // one already queued
-  const again = prepare(rows, [{ op: 'drop', host: 'h1' }], undefined, undefined, false, [{ op: 'drop', host: 'h1' }], RECORDS)
+  const again = prepare(rows, [{ op: 'drop', host: 'h1' }], undefined, undefined, undefined, [{ op: 'drop', host: 'h1' }], RECORDS)
   expect(again.errors).toEqual(['edit 1: host row h1 is already in this batch'])
   // a result row before it: no note
-  const r = queueEdits({ ...EMPTY_QUEUE, edits: [] }, rows, { edits: [{ op: 'drop', host: 'h3' }] }, undefined, undefined, false, undefined, [], RECORDS)
+  const r = queueEdits({ ...EMPTY_QUEUE, edits: [] }, rows, { edits: [{ op: 'drop', host: 'h3' }] }, undefined, undefined, undefined, undefined, [], RECORDS)
   if ('deny' in r) throw new Error(r.deny)
   expect(r.warnings).toEqual([])
 })

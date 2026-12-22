@@ -14,7 +14,6 @@ import {
   oneLine,
   OWN_TOOLS,
   prepare,
-  STALE_INDEXES,
   touchedBy,
   thinkingOnly,
   touchesPin,
@@ -481,7 +480,8 @@ export function applyTagRequests(
   rows: readonly SessionMessage[],
   raws: readonly unknown[],
   resolve: RefResolver = NO_REFS,
-  staleIndexes = false,
+  // [SP_CTX_02_18] IndexRefusal: why a target given by an index is refused
+  indexError?: string,
   carrier = rows.length,
   delivered: readonly QueuedDelivery[] = [],
 ): TagOutcome {
@@ -571,7 +571,7 @@ export function applyTagRequests(
       // the row before which the regions this open closes end
       let end = carrier
       if (r.index !== undefined) {
-        if (staleIndexes) return reject('INDEXES_STALE', STALE_INDEXES)
+        if (indexError) return reject('INDEXES_STALE', indexError)
         if (!Number.isInteger(r.index) || !rows[r.index as number]) return reject('TARGET_NOT_FOUND', `index out of range (0..${rows.length - 1}); refresh context_list`)
         after = markBefore(rows, r.index as number)
       } else if (task && prompt >= 0 && (idle || !chain.length)) {
@@ -645,7 +645,7 @@ export function applyTagRequests(
       target = { tool_use_id: id }
       if (!resolveTarget(rows, target, ix)) return reject('TARGET_NOT_FOUND', `no completed tool call with id ${id}; refresh context_list`)
     } else {
-      if (staleIndexes) return reject('INDEXES_STALE', STALE_INDEXES)
+      if (indexError) return reject('INDEXES_STALE', indexError)
       const index = r.index as number
       row = rows[index]
       if (!row) return reject('TARGET_NOT_FOUND', `index out of range (0..${rows.length - 1}); refresh context_list`)
@@ -736,7 +736,7 @@ export async function contextTag(
   args: TagArgs,
   storageDown?: string,
   resolve: RefResolver = NO_REFS,
-  staleIndexes = false,
+  indexError?: string,
   callId?: string,
 ): Promise<{ result: string } | { deny: string; code: TagDeny }> {
   if (args.agentId) return { code: 'DENIED_SUBAGENT', deny: "a subagent's context cannot be tagged; only the main conversation's." }
@@ -751,7 +751,7 @@ export async function contextTag(
       return { code: 'DENIED_REGISTRY_READ', deny: `the tag registry cannot be read (${read.reason}); it is left as it is.` }
     const rows = await io.rows()
     const delivered = (await io.deliveries?.().catch(() => undefined)) ?? []
-    const out = applyTagRequests(read.value, rows, raws, resolve, staleIndexes, carrierRow(rows, callId), delivered)
+    const out = applyTagRequests(read.value, rows, raws, resolve, indexError, carrierRow(rows, callId), delivered)
     if (out.changed) {
       try {
         await io.writeTags(out.registry)

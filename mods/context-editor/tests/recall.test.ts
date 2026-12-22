@@ -59,7 +59,7 @@ function recallResult(rows: readonly SessionMessage[]): string | undefined {
 }
 
 function queue(q: Queue, rows: readonly SessionMessage[], edits: unknown[], recalls: readonly Pick<Recall, 'tool_use_id' | 'due'>[]): Queue {
-  const out = queueEdits(q, rows, { edits }, undefined, undefined, false, undefined, [], [], undefined, recalls)
+  const out = queueEdits(q, rows, { edits }, undefined, undefined, undefined, undefined, [], [], undefined, recalls)
   if ('deny' in out) throw new Error(out.deny)
   if (out.errors.length) throw new Error(out.errors.join('; '))
   return out.queue
@@ -276,7 +276,7 @@ test('Повернення — мітка й пін: a failed return edit is nam
   expect(out.refused[0]!.startsWith('return of fold f1: ')).toBe(true)
   // the queue's bound counts the agent's edits only: own returns give way
   const full: Queue = { ...EMPTY_QUEUE, edits: [...Array.from({ length: 199 }, (): QueuedEdit => ({ op: 'drop', tool_use_id: 'a' })), returnEdit('r1')] }
-  const more = queueEdits(full, rows, { edits: [{ op: 'drop', tool_use_id: 'b' }] }, undefined, undefined, false, undefined, [], [], undefined, [recall('r1', { due: true })])
+  const more = queueEdits(full, rows, { edits: [{ op: 'drop', tool_use_id: 'b' }] }, undefined, undefined, undefined, undefined, [], [], undefined, [recall('r1', { due: true })])
   expect('queue' in more && more.queue.edits.length).toBe(200)
   expect('queue' in more && more.queue.edits.some(e => e.via === 'return')).toBe(false)
 })

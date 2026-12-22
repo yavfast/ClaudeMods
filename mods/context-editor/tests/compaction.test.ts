@@ -674,10 +674,10 @@ test('HandleCompaction — NowIndex після DropOwnCalls: the report names th
 })
 
 // [SP_CTX_02_14] [SP_CTX_01_05] notesDropped
-test('HandleCompaction — notes: a note on a summarized pair moves; the report names the notes whose rows went; nothing named when the registry write fails', async () => {
+test('HandleCompaction — notes and open regions: a note on a summarized pair moves; the report names the notes whose rows went and the regions still open; nothing named when the registry write fails', async () => {
   const tags: Read<TagRegistry> = {
     state: 'ok',
-    value: { ...EMPTY_REGISTRY, tags: [], notes: [{ id: 'n1', target: { tool_use_id: 'a' }, text: 'shot', createdTurn: 0 }, { id: 'n2', target: { tool_use_id: 'z' }, text: 'listing', createdTurn: 0 }], nextNote: 3 },
+    value: { ...EMPTY_REGISTRY, tags: [], notes: [{ id: 'n1', target: { tool_use_id: 'a' }, text: 'shot', createdTurn: 0 }, { id: 'n2', target: { tool_use_id: 'z' }, text: 'listing', createdTurn: 0 }], nextNote: 3, outer: [{ name: 'T', kind: 'task', after: null, openedTurn: 0 }], stage: { name: 'S', after: null, openedTurn: 0 } },
   }
   const { io, written } = harness(queued([{ op: 'summarize', tool_use_id: 'a', summary: 'a screenshot of X' }]), {}, tags)
   const out = await handleCompaction(io, conversation())
@@ -685,6 +685,7 @@ test('HandleCompaction — notes: a note on a summarized pair moves; the report 
   expect(written.tags!.notes.map(n => n.id)).toEqual(['n1'])
   expect(written.tags!.notes[0]!.target).toEqual({ anchor: fingerprint(out.messages[3]!), hint: 3 })
   expect(written.queue!.report).toContain('Notes dropped (their rows were removed): n2.')
+  expect(written.queue!.report).toContain('Still open: the task "T", the stage "S"; do not open them again.')
   const failing = harness(queued([{ op: 'summarize', tool_use_id: 'a', summary: 's' }]), {
     writeTags: async () => {
       throw new Error('disk full')
@@ -692,6 +693,7 @@ test('HandleCompaction — notes: a note on a summarized pair moves; the report 
   }, tags)
   await handleCompaction(failing.io, conversation())
   expect(failing.written.queue!.report).not.toContain('Notes dropped')
+  expect(failing.written.queue!.report).not.toContain('Still open')
 })
 
 // [SP_CTX_01_05] [SP_CTX_02_34] phase 17

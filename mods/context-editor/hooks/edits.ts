@@ -96,6 +96,9 @@ export type ApplyReport = {
   // [SP_CTX_01_05] [SP_CTX_02_05] how many of the mod's own call pairs
   // DropOwnCalls removed from the list that replaces the conversation
   ownCallsRemoved: number
+  // [SP_CTX_01_05] [SP_CTX_02_42] the regions open after this application
+  // (OpenWords): filled once their registry is written, absent when it was not
+  open?: string[]
   mediaFiles: string[]
   // [SP_CTX_01_05] [SP_CTX_02_36] the host's deliveries InsertDeliveries put
   // back as rows, and those that went with a replaced anchor; `unreadable`:
@@ -1146,6 +1149,20 @@ export const NO_REFS: RefResolver = ref => ({ error: unknownRef(ref) })
 export const STALE_INDEXES =
   'the conversation was compacted since your last context_list; call context_list with a page of rows (count > 0) for current indexes — count 0 and "full" do not renew them'
 
+// [SP_CTX_02_18] [SP_CTX_01_12] The reason while the mod holds no listing with
+// rows: none was read yet, or the module was loaded, the session switched or
+// its storage prepared again since. Until 2026-12-22 STALE_INDEXES stood here
+// too, blaming a compaction that never ran.
+export const NO_LISTING =
+  'indexes come from a context_list page, and the mod holds none of this session; call context_list with a page of rows (count > 0) first — count 0 and "full" do not count'
+
+// [SP_CTX_02_18] IndexRefusal: why a target given by an index is refused, or
+// undefined. `listed`: Key() at the last listing with rows; `key`: Key() now. Pure.
+export function indexRefusal(listed: string | undefined, key: string): string | undefined {
+  if (listed === undefined) return NO_LISTING
+  return listed === key ? undefined : STALE_INDEXES
+}
+
 export const REF_HINT = `marked calls carry a "${MARK} id cN" line after their result`
 
 export function unknownRef(ref: string): string {
@@ -1436,8 +1453,9 @@ export function prepare(
   raws: readonly unknown[],
   hasMedia: (owner: MediaOwner) => boolean = () => false,
   pinned: Pinned = NO_PINS,
-  // [SP_CTX_02_18] the indexes the agent holds may name other rows now
-  staleIndexes = false,
+  // [SP_CTX_02_18] IndexRefusal: the indexes the agent holds may name other
+  // rows now, or it holds none
+  indexError?: string,
   // [SP_CTX_02_67] the edits already in pending.json (STATE_CONFLICT, the
   // items a state edit sees)
   pending: readonly QueuedEdit[] = [],
@@ -1460,7 +1478,7 @@ export function prepare(
       return void queued.push(edit)
     }
     const name = describeEdit(edit)
-    if (staleIndexes && (edit.op === 'collapse' || edit.op === 'rewrite' || edit.op === 'describe')) return void errors.push(`${name}: ${STALE_INDEXES}`)
+    if (indexError && (edit.op === 'collapse' || edit.op === 'rewrite' || edit.op === 'describe')) return void errors.push(`${name}: ${indexError}`)
     const checked = edit.op === 'state' ? prepareState(rows, edit, pinned, [...pending, ...queued]) : checkTarget(rows, edit, hasMedia)
     if (typeof checked === 'string') return void errors.push(`${name}: ${checked}`)
     // [SP_FOLD_02_04] the bypass: KEEP_SPLITS_PAIR, NOTHING_TO_FOLD, HEAD_ROW
@@ -2814,6 +2832,9 @@ export function formatReport(r: ApplyReport, archive: string, kind: ReportKind, 
   // [SP_CTX_01_05] P13: the agent's own context_* calls left the conversation
   // when the returned list replaces it (a compaction with an applied edit; a seed always)
   if ((r.ownCallsRemoved ?? 0) > 0 && (kind === 'seed' || r.applied.length)) parts.push(ownCallsText(r.ownCallsRemoved, r.applied.length > 0))
+  // [SP_CTX_01_05] the call that opened a region went with the others: without
+  // this the agent opened the same stage again (live run of phase 37)
+  if (r.open?.length && (kind === 'seed' || r.applied.length)) parts.push(`Still open: ${r.open.join(', ')}; do not open ${r.open.length > 1 ? 'them' : 'it'} again.`)
   // [SP_CTX_01_05] [SP_CTX_02_36] the host's deliveries, when the list replaces the conversation
   if (r.deliveries && (kind === 'seed' || r.applied.length)) parts.push(deliveriesText(r.deliveries))
   // [SP_HELP_02_10] the deferred batches, whenever deferred edits were queued

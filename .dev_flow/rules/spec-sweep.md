@@ -136,12 +136,14 @@ SP_NEXT lang §02_11 asked for a skill example `tools.Grep` → `tools.Read` →
 
 ## SPEC-06 — Name the probe or run behind each host behaviour a contract relies on, or mark it as an assumption with the probe that settles it (should)  {#SPEC-06}
 
-**Applies to:** the specification phase, for a sentence that tells what the host does — how it ends a step, what reaches a hook, what the person's answer gives, what order plugins take — and that a contract of the spec relies on.
+**Applies to:** the specification phase, and a fix or a review that changes a specification, a project skill or `CLAUDE.md`, for a sentence that tells what the host does — how it ends a step, what reaches a hook, what form its rows have, what the person's answer gives, what order plugins take — and that a contract or later work relies on.
 
-Write next to such a sentence the probe or live run that showed it, on which host version and surface. When nothing showed it yet, write it as an assumption, name the probe that will settle it and the plan phase that runs it, and keep the code on the side that fails safe until then. State the behaviour no wider than the runs: the cases, hosts and surfaces they covered.
+Write next to such a sentence the probe or live run that showed it, on which host version and surface. When nothing showed it yet, write it as an assumption, name the probe that will settle it and the plan phase that runs it, and keep the code on the side that fails safe until then. State the behaviour no wider than the runs: the cases, hosts and surfaces they covered. Take the form of the host's rows from what it wrote (transcripts, the mod's archives), never from a row made by hand. Cite a run or a session as proof only after checking that it would have come out otherwise without the behaviour: replay its events through the code before the change.
 
 ### Why
-SP_NEXT hooks §02_04 said that when a `turn.step` hook had given its chunks and then failed, «хост закінчує крок як є»; no run had shown it, and the review of phase 5 only listed it as Unobserved. The live probe px-a of PL_NEXT phase 8 showed the opposite: without a step result from the `.catch` the host asks the model in the same step and breaks the `tool_use`/`tool_result` pair. The review of phase 8 then found three more host sentences wider than their runs (the rest of the chunks after two, Esc against a plugin's `deny`, the number of the «No» option).
+SP_NEXT hooks §02_04 said that when a `turn.step` hook had given its chunks and then failed, «хост закінчує крок як є»; no run had shown it. The live probe px-a showed the opposite: without a step result from the `.catch` the host asks the model again and breaks the `tool_use`/`tool_result` pair. Three more host sentences there were wider than their runs.
+
+On 2026-12-22 a fix of context-editor added two: a loss of the person's message «reproduced» on a hand-made row with two results, a form the transcripts never have, and «the copy of a host row is always `plugin`», probed with a skill only, while a subagent's report keeps `peer`. The fix of the review then cited a run as proof of a new skip although its events came in an order where the skip changes nothing (round 2, N2).
 
 ### Examples
 
@@ -154,6 +156,8 @@ given (live probes px-c — after all four chunks, px-e — after two; CLI 2.1.3
 **Incorrect:**
 ```
 §02_04: if the hook gave chunks, the host ends the step as is
+§02_60: the copy of a host row always has the origin plugin   (the probe had a skill, no subagent's report)
+§02_60: with the skip of door queue the record lived on (run s5)   (the replay of s5 without the skip gives the same record)
 ```
 
 **Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 8 PL_NEXT: Activity — Upstream Escalation 13:23; Review Rounds «1 (фаза 8)», F4, F5, F8); section that lacked the answer — SP_NEXT hooks §02_04 before phase 8; section that now gives it — the same section after phase 8. The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md`.

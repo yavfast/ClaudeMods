@@ -11,7 +11,6 @@ import {
   newAnchorMemory,
   observeAppend,
   parseDeliveries,
-  personDelivered,
   pruneDeliveries,
   recordDelivery,
   trimDeliveries,
@@ -299,15 +298,6 @@ test('cutDelivery — голова скорочується за тег: the fir
   expect(out.text.length).toBeLessThanOrEqual(140 + mark.length)
   // the over-cut: the head is shorter than the room the one closing tag needs
   expect(AGENT_TEXT.length - out.cut).toBeLessThanOrEqual(140 - '\n</system-reminder>'.length - 1)
-})
-
-test('PersonDelivered — паралельні результати: a drop of one of two results in the anchor row leaves the delivery; a drop of all of them does not', async () => {
-  const rows: SessionMessage[] = [prompt, { role: 'user', text: '', toolUses: [], toolResults: [{ tool_use_id: 'a', text: 'x', isError: false }, { tool_use_id: 'b', text: 'y', isError: false }] }]
-  const items = [item('d1', ['a', 'b'])]
-  expect(personDelivered(rows, 1, items)).toBe(true)
-  expect(personDelivered(rows, 1, items, new Set(['a']))).toBe(false)
-  expect(personDelivered(rows, 1, items, new Set(['a', 'b']))).toBe(true)
-  expect(personDelivered(rows, 1, [item('d2', ['a'], AGENT_TEXT, 'agent')])).toBe(false)
 })
 
 // ---- [SP_CTX_01_22] the deliveries file: per-field checks and the caps (audit PL_AUD_CTX_P6, TST-22)

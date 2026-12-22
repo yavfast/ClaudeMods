@@ -145,7 +145,11 @@ const EDIT_SCHEMA = {
         ],
       },
     },
-    resume: { type: 'boolean', description: 'Resume the session after this batch applies (default true).' },
+    // [SP_CTX_02_02] after a finished request a resumed turn only reported (live run of phase 37)
+    resume: {
+      type: 'boolean',
+      description: "Resume the session after this batch applies (default true). Pass false when the person's request is finished: the resumed turn would have nothing left to do.",
+    },
     resume_prompt: { type: 'string', description: `What the resumed turn is told (default: "${DEFAULT_RESUME}"); a non-empty one also resumes the batch, unless this call passes "resume": false.` },
     keep_cache: {
       type: 'boolean',

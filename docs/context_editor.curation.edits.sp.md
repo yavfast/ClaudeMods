@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-17
-> **Updated:** 2026-12-11
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md); частина [курування історії](./context_editor.curation.sp.md)
 > **Concept:** [C_CTX_06](./context_editor.curation.concept.md#C_CTX_06)
 >
@@ -80,10 +80,10 @@ Processing logic (pseudocode):
     PersonText(text): as SP_CTX_02_02, with one more rule before the last:
         IF HostFrame(t) present → empty                # текст розгорнутої навички чи звіту субагента — не слова людини, де б він не стояв
     PersonRow(r) (SP_CTX_02_02) holds also for a user row without results whose text is DescribedText (SP_CTX_02_04: DESCRIBED_HEAD of this version and the older forms; isDescribedText in hooks/rows.ts, STRUCT-01)   # промпт після describe: набраний людиною текст стоїть за описом (SP_CTX_02_59); PersonRow — те, що можна назвати в `keep` (SP_FOLD_02_04); предикат `personRowKind` у hooks/edits.ts
-    PersonHits(rows, edit, deliveries, pinned):        # PersonPair, PersonDelivered — SP_CTX_02_02; pinned — піни й слот стану (PinsFrom, SP_CTX_02_03)
+    PersonHits(rows, edit, deliveries, pinned):   # PersonPair, PersonDelivered — SP_CTX_02_02; pinned — піни й слот стану (PinsFrom, SP_CTX_02_03)
         collapse → PersonDelivered rows among the folded rows of FoldSpan(rows, edit, pinned) (SP_FOLD_02_04); when FoldSpan gives a refusal — among all rows of the span   # за обійденим рядком (пін, слот, `keep`) згортання нічого не губить; PersonRow і результат PersonPair у проміжку — не влучання: вони йдуть в архів
         drop of a PersonPair → its result row          # відповідь зникла б без сліду
-        drop whose result row is PersonDelivered by a delivery whose every anchor id is the dropped pair → that row
+        drop whose result row is PersonDelivered → that row
         summarize, rewrite, describe, state → none     # summarize лишає доставку за результатом (SP_CTX_02_36), а відповідь PersonPair несе підсумок агента; rewrite і state — лише власні рядки агента; describe лишає набраний текст (SP_CTX_02_59)
     in PrepareEdits (context_edit), after the bypass of a collapse (SP_CTX_02_03): an edit with hits is rejected
         a collapse: "<label>: covers the person's #k (message sent during this tool call)[, …]; such a message has no row of its own, so it can be neither kept nor archived: narrow the range or split it around that result"   # до MAX_WARNED_ROWS (20) рядків, далі ", +<n> more"
@@ -104,6 +104,8 @@ Errors:
 | PERSON_WORDS_NOW | при застосуванні правка загубила б слова людини (доставка з'явилась після постановки, черга змінена поза інструментами, рядки зсунулись) | правку не застосовано; решта пакета йде |
 
 Що більше не відхиляється (PL_FOLD, фаза 3): `collapse` і діапазон `disposable` над рядками людини (PersonRow, зокрема описаним промптом) і над результатом AskUserQuestion — рядки йдуть в архів згортки, запис цитує чинне, а рядок людини, який має лишитись дослівним, агент називає в `keep` ([SP_CTX_02_02](./context_editor.edits.sp.md#SP_CTX_02_02)); `summarize` і тег `disposable` пари AskUserQuestion — підсумок несе відповідь, оригінал в архіві. Правило `rewrite` (лише власний текстовий рядок агента) і `describe` (набраний людиною текст лишається, [SP_CTX_02_59](#SP_CTX_02_59)) не змінилось: текст рядка людини не переписує жодна операція. Прийняті ризики — у [C_FOLD_DEC_10](./context_folds.concept.md#C_FOLD_DEC_10).
+
+Паралельні виклики. Хост пише результат кожного виклику окремим рядком (навичка plugin-hooks, пункт 40), тож повідомлення, надіслане під час кількох паралельних викликів, висить за одним із них: `anchor` доставки — один `id`. `drop` інших викликів того кроку його не чіпає, а `drop` цього відхиляється, хай що ще прибирає пакет. Звірено 2026-12-22 на даних цієї машини: 91 154 рядки результатів у транскриптах і 27 557 на вході компактизацій (архіви мода) — у кожному один результат; 291 записана доставка — у кожної один `id`. Рядка з кількома результатами не спостережено; якби хост його дав, відхилявся б `drop` будь-якого з них, поки за рядком висить повідомлення.
 
 Файл доставок — виняток із правила «за рядками, а не за станом на диску»: повідомлення людини посеред ходу хост дає вкладенням, а не рядком, і `deliveries.json` — єдиний його запис до першого застосування ([SP_CTX_02_35](./context_editor.deliveries.sp.md#SP_CTX_02_35)). Оболонка може змінити й цей файл — та сама межа, що й для самого запису доставки ([C_CTX_06_10](./context_editor.curation.concept.md#C_CTX_06_10)).
 
@@ -288,6 +290,7 @@ Purpose: правила й тексти, якими агент дізнаєть�
 
 | Date | Change |
 |------|--------|
+| 2026-12-22 | 02_58 — `drop` відхиляється, щойно за рядком його результату висить повідомлення людини; умову «`anchor` називає лише цей виклик» прибрано: на рядках хоста вона завжди виконана. Абзац про паралельні виклики ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 1) |
 | 2026-10-17 | structural-event: розділи 01_27, 01_28, 01_30, 02_58, 02_59, 02_62, 02_63, 02_64, 02_65, 02_66, 02_68, 02_69 перенесено дослівно з [context_editor.curation.sp.md](./context_editor.curation.sp.md) (аудит dev-flow, Docs Scaling `hard_split`: 14 640 слів); якорі незмінні |
 | 2026-10-21 | Фаза 47 ([SP_CTX_DEC_45](./context_editor.decisions-21.sp.md#SP_CTX_DEC_45)): база відносних шляхів SourceOf (01_28) і готових замін BlockReport (02_66) — корінь проєкту `$.session.root()`, не робочий каталог |
 | 2026-11-14 | PL_FOLD, фаза 3 ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)): 02_58 — згортання бере рядки людини й відповіді AskUserQuestion в архів, `summarize` пари AskUserQuestion дозволено; відхиляється лише згортання над доставленим посеред ходу, `drop` пари AskUserQuestion і `drop` результату з доставкою; нові тексти відмов і PERSON_WORDS_NOW; ScreenPerson отримує піни; 02_69 — тексти SKILL.md, INTRO_TEXT, STAGE_ADVICE, EDIT_DESCRIPTION, COMPACT_REPLY |

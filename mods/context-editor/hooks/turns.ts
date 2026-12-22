@@ -18,10 +18,14 @@ export function newTurns(): Turns {
 }
 
 // [SP_CTX_02] ON turn start (main loop): turns += 1; inTurn = true. A prompt
-// quoting MARKER is an ordinary turn and counts.
-export function turnStarted(t: Turns): void {
+// quoting MARKER is an ordinary turn and counts. A subagent's turn (`agentId`)
+// raises the same event and changes nothing: its end would not clear `inTurn`.
+// Returns whether the turn counted.
+export function turnStarted(t: Turns, agentId?: string): boolean {
+  if (agentId) return false
   t.turns += 1
   t.inTurn = true
+  return true
 }
 
 // [SP_CTX_02] ON turn complete (main loop), before the steps of 02_06, 02_12,

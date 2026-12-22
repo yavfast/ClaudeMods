@@ -191,7 +191,7 @@ test('region — згортка всього закритого блоку з н
   expect(closedSpan(rows, okRead({}))).toBeUndefined()
   expect(closedSpan(rows, unreadableRead())).toBeUndefined()
   const queue = (edit: unknown) => {
-    const out = queueEdits({ ...EMPTY_QUEUE }, rows, { edits: [edit] }, undefined, undefined, false, undefined, [], [], span)
+    const out = queueEdits({ ...EMPTY_QUEUE }, rows, { edits: [edit] }, undefined, undefined, undefined, undefined, [], [], span)
     if ('deny' in out) throw new Error(out.deny)
     return out.queue.edits[0]!
   }
@@ -212,7 +212,7 @@ test('RecordFolds — картка завдання: a collapse of the whole blo
   const closed = { name: 'fix the total', after: markBefore(rows, 3), end: markBefore(rows, 7), turn: 1, kind: 'task' as const }
   const span = closedSpan(rows, okRead({ lastClosed: closed }))
   expect(span).toEqual({ name: 'fix the total', from: 3, to: 6, kind: 'task' })
-  const out = queueEdits({ ...EMPTY_QUEUE }, rows, { edits: [{ op: 'collapse', from_index: 3, to_index: 6, summary: 'card' }] }, undefined, undefined, false, undefined, [], [], span)
+  const out = queueEdits({ ...EMPTY_QUEUE }, rows, { edits: [{ op: 'collapse', from_index: 3, to_index: 6, summary: 'card' }] }, undefined, undefined, undefined, undefined, [], [], span)
   if ('deny' in out) throw new Error(out.deny)
   const card = out.queue.edits[0]!
   expect(card.region).toEqual({ name: 'fix the total', kind: 'task' })

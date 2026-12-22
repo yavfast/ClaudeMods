@@ -6,6 +6,7 @@ import {
   boundaryOf,
   collectMedia,
   HOST_ID_WAIT_MS,
+  indexRefusal,
   isTrustedBoundary,
   kickHostId,
   newHostIdMemo,
@@ -771,9 +772,10 @@ function snapshot($: EngineInterface): Snapshot {
   return snapshotOf({ view: () => view($), api: () => apiMessages($) })
 }
 
-// [SP_CTX_02_18] Indexes from a listing taken before the start moved name other rows.
-async function staleIndexes(snap: Snapshot): Promise<boolean> {
-  return listed.key !== (await snap.key())
+// [SP_CTX_02_18] IndexRefusal on the call's snapshot: indexes from a listing
+// taken before the start moved name other rows, and without one there are none.
+async function indexErrorOf(snap: Snapshot): Promise<string | undefined> {
+  return indexRefusal(listed.key, await snap.key())
 }
 
 // [SP_CTX_02_18] RecordBoundary's write into the storage `dir`; once written
@@ -1664,13 +1666,13 @@ function listIO($: EngineInterface, snap: Snapshot = snapshot($)): ListIO {
 
 // [SP_CTX_02_11] [SP_CTX_02_32] What context_tag and context_note take from
 // the host first, in this order: the storage (none for a subagent), the ref
-// resolver and whether the listed indexes are stale, on the call's `snap`.
+// resolver and why an index is refused now, on the call's `snap`.
 async function registryCall($: EngineInterface, e: { agentId?: string; tool_use_id?: unknown }, snap: Snapshot) {
   const st = e.agentId ? undefined : await ensureStorage($)
   const dir = st && dirOf(st)
   const down = st && 'reason' in st ? st.reason : undefined
   const refs = e.agentId ? NO_REFS : await resolver($, dir, e.tool_use_id)
-  return { dir, down, refs, stale: !!dir && (await staleIndexes(snap)) }
+  return { dir, down, refs, indexError: dir ? await indexErrorOf(snap) : undefined }
 }
 
 // ---- [SP_CTX_02_53]–[SP_CTX_02_57] the host's capabilities
@@ -1943,7 +1945,7 @@ export const register: Register = on => {
         // [SP_HELP_01_06] deferredSince of a new batch
         turn: tagsRead.state !== 'unreadable' ? tagsRead.value.turn : 0,
       }
-      return contextEdit(io, rows, args, pins, await resolver($, dir, e.tool_use_id), listed.key !== key, hasMediaFrom(found), await deliveredNow($, dir, held), closed)
+      return contextEdit(io, rows, args, pins, await resolver($, dir, e.tool_use_id), indexRefusal(listed.key, key), hasMediaFrom(found), await deliveredNow($, dir, held), closed)
     })
     // [SP_CTX_02_33] no reminder: this call goes with the apply it triggers (DropOwnCalls)
     return 'deny' in out ? deny(out.deny) : out
@@ -1955,7 +1957,7 @@ export const register: Register = on => {
     // [PL_AUD_CTX_P11] one read of the conversation for the whole call: the
     // stale check, the requests, the replacements and the close reports
     const snap = snapshot($)
-    const { dir, down, refs, stale } = await registryCall($, e, snap)
+    const { dir, down, refs, indexError } = await registryCall($, e, snap)
     // the registry's read-modify-write on its chain; the replacements on the
     // queue's afterwards, which may take the registry's chain inside it to
     // drop a tag over the person's words (queue → tags); the deliveries read
@@ -1985,7 +1987,7 @@ export const register: Register = on => {
         }),
       () => blockHost($, need(dir)),
     )
-    const out = await contextTag(io, { agentId: e.agentId, tags: args.tags }, down, refs, stale, typeof e.tool_use_id === 'string' ? e.tool_use_id : undefined)
+    const out = await contextTag(io, { agentId: e.agentId, tags: args.tags }, down, refs, indexError, typeof e.tool_use_id === 'string' ? e.tool_use_id : undefined)
     return 'deny' in out ? deny(out.deny) : remindAfter($, TAG, e.agentId, { result: out.result })
   }).catch(($, e, next) => (next.called ? next(e) : deny(`tagging failed: ${next.error.kind}`)))
 
@@ -1995,8 +1997,8 @@ export const register: Register = on => {
   on('tool.call', { tool: /^mcp__context-editor__context_note$/ }, async ($, e) => {
     const args = e as unknown as NoteArgs
     const snap = snapshot($)
-    const { dir, down, refs, stale } = await registryCall($, e, snap)
-    const out = await contextNote({ ...tagIO($, dir, snap), onRegistry: work => chainOf($, 'tags')(work) }, { agentId: e.agentId, notes: args.notes }, down, refs, stale)
+    const { dir, down, refs, indexError } = await registryCall($, e, snap)
+    const out = await contextNote({ ...tagIO($, dir, snap), onRegistry: work => chainOf($, 'tags')(work) }, { agentId: e.agentId, notes: args.notes }, down, refs, indexError)
     return 'deny' in out ? deny(out.deny) : remindAfter($, NOTE, e.agentId, { result: out.result })
   }).catch(($, e, next) => (next.called ? next(e) : deny(`noting failed: ${next.error.kind}`)))
 
@@ -2049,9 +2051,9 @@ export const register: Register = on => {
   })
 
   // [SP_CTX_02] The turn counter: every turn of the main conversation counts;
-  // the mod's own commands raise no turn events.
+  // the mod's own commands raise no turn events, a subagent's turns do.
   on('turn.start', async ($, e, next) => {
-    turnStarted(turns)
+    if (!turnStarted(turns, e.agentId)) return next(e)
     // [SP_FOLD_02_02] the recall pairs of earlier turns are rows by now
     recallLive.clear()
     // [SP_CTX_02_12] the copies of the last compaction came before this turn

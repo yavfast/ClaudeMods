@@ -446,12 +446,15 @@ test('Flush: a /compact request alone plans a Flush; with a handoff it does not'
   expect(await flushAfterTurn(handoff.io, handoff.state, false)).toBe(false)
 })
 
-test('Flush — the compression prompt carries the note count of the registry (NotesHint)', async () => {
+test('Flush — the compression prompt carries the note count of the registry (NotesHint) and its open regions; an unreadable one gives neither', async () => {
   const notes = [{ id: 'n1', target: { tool_use_id: 'a' }, text: 't', createdTurn: 0 }, { id: 'n2', target: { tool_use_id: 'b' }, text: 'u', createdTurn: 0 }]
-  const h = harness(ok(asked), {}, undefined, okRead({ ...EMPTY_REGISTRY, tags: [], lastClosed: BLOCK_A, notes, nextNote: 3 }))
+  const h = harness(ok(asked), {}, undefined, okRead({ ...EMPTY_REGISTRY, tags: [], lastClosed: BLOCK_A, notes, nextNote: 3, stage: { name: 'S', after: null, openedTurn: 0 } }))
   await flush(h.io, h.state, 0)
-  expect(h.log.submits).toEqual([compactTurnText(2)])
+  expect(h.log.submits).toEqual([compactTurnText(2, ['the stage "S"'])])
   expect(h.log.submits[0]).toContain('You have 2 note(s)')
+  const unread = harness(ok(asked), {}, undefined, unreadableRead())
+  await flush(unread.io, unread.state, 0)
+  expect(unread.log.submits).toEqual([compactTurnText()])
 })
 
 // ---- [SP_CTX_02_06] [SP_CTX_DEC_37] Resume carries WaitingAdvice

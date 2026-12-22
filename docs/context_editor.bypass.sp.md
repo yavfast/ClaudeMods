@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-14
-> **Updated:** 2026-12-03
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §02 Contracts 02_53–02_57 специфікації [SP_CTX](./context_editor.sp.md): можливості хоста, від яких залежить мод, їх перевірка процесом-зондом раз на версію хоста і живими ознаками, і що мод вимикає, коли хост пропускає його хуки ([C_CTX_03_11](./context_editor.core.concept.md#C_CTX_03_11), [C_CTX_DEC_31](./context_editor.core.concept.md#C_CTX_DEC_31), [SP_CTX_DEC_38](./context_editor.decisions-21.sp.md#SP_CTX_DEC_38); спайк [context_editor_probe](./context_editor_probe.spike.md)). Читати перед зміною `hooks/capabilities.ts`, хуків `prompt.attachment`, `session.start`, `turn.complete`, `command.run`, `session.compact` чи перевірок перед компактизацією мода.
@@ -131,7 +131,7 @@ Input: рядки основної розмови (CurrentRows), реєстр т
             ObservePassedCompact(before, rows now)
             IF it found no summary in the rows now:                            # OBSERVE_LATER: хост 2.1.299 показує підсумок у читанні не одразу після next
                 remember (before, session, passSeen)                           # новий /compact з брифом спершу забуває попереднє
-    ON prompt.submit (before the report), else ON turn.start:                  # до вступу після компактизації і до того, як модель прочитає рядки
+    ON prompt.submit (before the report), else ON turn.start (main loop):      # до вступу після компактизації і до того, як модель прочитає рядки
         IF remembered AND same session AND passSeen unchanged: ObservePassedCompact(before, rows now)
         forget
 
@@ -241,3 +241,4 @@ Errors: запис PROBE_FILE не вдався — ParseProbe бере лічи
 | 2026-11-17 | PL_HELP фаза 6 ([SP_HELP_02_12](./context_helper.batches.sp.md#SP_HELP_02_12)): 02_53 — від `compact` залежить застосування в новому процесі; StartRun, на відміну від інших дій, бере лише `reached` (на старті — кеш за версією хоста) і зонда не чекає; 02_54 — рядок StartRun (`start run: not-reached`, без позначки, команди й таймера), речення про `unknown` з винятком; 02_57 — у ProbeMode StartRun немає |
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_02_06](./context_helper.errands.sp.md#SP_HELP_02_06)): 02_53 — від `compact` залежать доручення з `ask` і `apply`; 02_54 — `errand_add` з `ask`/`apply` відмовляє HELPER_PASSED_OVER з текстом ERRAND_PASSED_OVER першою перевіркою операції, `remind` і решта операцій працюють; доручення, поставлені до вердикту; 02_57 — у ProbeMode доручень немає: ні CheckErrands у кінці ходу, ні вердикту з дорученнями й блоку на промпті, ні BigOutput і блоку на виклику |
 | 2026-12-03 | 02_55 — Fit пропускає пункт, що не влазить, і пробує наступні: текст правки більше не обмежено MAX_TEXT, тож один довгий запис не витісняє з брифу решту пунктів ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |
+| 2026-12-22 | 02_55 — OBSERVE_LATER чекає початку ходу основної розмови: хід субагента його більше не запускає (преамбула §02, [task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md)) |

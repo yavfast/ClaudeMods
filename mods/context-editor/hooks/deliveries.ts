@@ -359,13 +359,12 @@ export function insertDeliveries(
 }
 
 // [SP_CTX_02_02] PersonDelivered: a person's delivery, not yet a row, hangs
-// behind a result of rows[i].
-// `gone`: the ids an edit removes from that row (a drop: its pair); a
-// delivery whose anchor keeps another result in the row stays. Absent: the
-// whole row goes (a collapse).
-export function personDelivered(rows: readonly SessionMessage[], i: number, items: readonly QueuedDelivery[], gone?: ReadonlySet<string>): boolean {
+// behind a result of rows[i]. The host writes each result as a row of its own,
+// of parallel calls too (plugin-hooks 40), so a drop of that call and a
+// collapse of the row take the delivery alike.
+export function personDelivered(rows: readonly SessionMessage[], i: number, items: readonly QueuedDelivery[]): boolean {
   const r = rows[i]
   if (!r || !resultsOf(r).length) return false
   const ids = new Set(resultsOf(r).map(t => t.tool_use_id))
-  return items.some(x => x.kind === 'person' && x.anchor.some(id => ids.has(id)) && (!gone || x.anchor.every(id => gone.has(id))))
+  return items.some(x => x.kind === 'person' && x.anchor.some(id => ids.has(id)))
 }

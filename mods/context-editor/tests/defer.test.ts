@@ -97,7 +97,7 @@ test('KeepOtherSteps — наступний defer: after a batch end the batch n
   const q: Queue = { ...EMPTY_QUEUE, edits: [sum('c1', 'b1')], nextBatch: 2, deferredSince: { b1: 3 }, keepCache: true, resume: false }
   const kept = keepOtherSteps(q)
   expect([kept.keepCache, kept.resume]).toEqual([false, true])
-  const out = queueEdits(kept, rows, { edits: [{ op: 'drop', tool_use_id: 'c2' }], defer: true }, undefined, undefined, false, undefined, [], [], undefined, [], 5)
+  const out = queueEdits(kept, rows, { edits: [{ op: 'drop', tool_use_id: 'c2' }], defer: true }, undefined, undefined, undefined, undefined, [], [], undefined, [], 5)
   if ('deny' in out) throw new Error(out.deny)
   expect(out.deferred).toBe('b2')
   expect(out.queue.edits.map(e => e.deferred)).toEqual(['b1', 'b2'])
@@ -107,12 +107,12 @@ test('KeepOtherSteps — наступний defer: after a batch end the batch n
 // [SP_HELP_02_10] a summarize of a recall pair is a return: refused in a deferred call; nothing accepted takes no batch number
 test('Постановка — defer над парою розгортання: an edit over a recall pair not yet returned is rejected; with nothing accepted no batch number is spent and the queue is as it was', () => {
   const rows = conversation()
-  const out = queueEdits({ ...EMPTY_QUEUE }, rows, { edits: [{ op: 'summarize', tool_use_id: 'r1', summary: 'R' }], defer: true }, undefined, undefined, false, undefined, [], [], undefined, DUE, 2)
+  const out = queueEdits({ ...EMPTY_QUEUE }, rows, { edits: [{ op: 'summarize', tool_use_id: 'r1', summary: 'R' }], defer: true }, undefined, undefined, undefined, undefined, [], [], undefined, DUE, 2)
   if ('deny' in out) throw new Error(out.deny)
   expect(out.errors).toEqual([`summarize r1: ${DEFER_RETURN}`])
   expect([out.queued, out.deferred, out.queue]).toEqual([0, undefined, { ...EMPTY_QUEUE }])
   // a drop of the pair and a range over it meet the same rule; an edit beside it is queued
-  const over = queueEdits({ ...EMPTY_QUEUE }, rows, { edits: [{ op: 'drop', tool_use_id: 'r1' }, { op: 'collapse', from_index: 7, to_index: 9, summary: 'C' }, { op: 'drop', tool_use_id: 'c1' }], defer: true }, undefined, undefined, false, undefined, [], [], undefined, DUE, 2)
+  const over = queueEdits({ ...EMPTY_QUEUE }, rows, { edits: [{ op: 'drop', tool_use_id: 'r1' }, { op: 'collapse', from_index: 7, to_index: 9, summary: 'C' }, { op: 'drop', tool_use_id: 'c1' }], defer: true }, undefined, undefined, undefined, undefined, [], [], undefined, DUE, 2)
   if ('deny' in over) throw new Error(over.deny)
   expect(over.errors.length).toBe(2)
   expect(over.errors.every(e => e.endsWith(DEFER_RETURN))).toBe(true)

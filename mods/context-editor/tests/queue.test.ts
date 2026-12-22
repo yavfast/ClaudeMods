@@ -715,7 +715,7 @@ test('PersonWords — доставка від людини: a collapse over its 
     },
     undefined,
     undefined,
-    false,
+    undefined,
     undefined,
     [d, agent],
   )

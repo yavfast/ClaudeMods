@@ -6,6 +6,8 @@ import {
   fingerprint,
   HEAD_ROWS,
   ADVISED_TEXT,
+  indexRefusal,
+  NO_LISTING,
   MAX_DESCRIPTION,
   newHostIdMemo,
   newHostToken,
@@ -159,7 +161,7 @@ test('stale indexes: collapse and rewrite are refused, edits by id still queue',
     { op: 'rewrite', index: 3, text: 't' },
     { op: 'summarize', tool_use_id: 'a', summary: 's' },
   ]
-  const stale = prepare(rows, edits, undefined, undefined, true)
+  const stale = prepare(rows, edits, undefined, undefined, STALE_INDEXES)
   expect(stale.queued.map(e => e.op)).toEqual(['summarize'])
   expect(stale.errors.length).toBe(2)
   expect(stale.errors.every(e => e.includes(STALE_INDEXES))).toBe(true)
@@ -173,29 +175,38 @@ test('stale indexes: a tag by index is refused, a tag by id is added', async () 
     { role: 'user', text: '', toolUses: [], toolResults: [{ tool_use_id: 'a', text: 'x', isError: false }] },
     row('assistant', 'done'),
   ]
-  const out = applyTagRequests({ ...EMPTY_REGISTRY }, rows, [{ op: 'add', kind: 'pin', index: 3 }, { op: 'add', kind: 'pin', tool_use_id: 'a' }], undefined, true)
+  const out = applyTagRequests({ ...EMPTY_REGISTRY }, rows, [{ op: 'add', kind: 'pin', index: 3 }, { op: 'add', kind: 'pin', tool_use_id: 'a' }], undefined, STALE_INDEXES)
   expect(out.added).toBe(1)
   expect(out.rejected.map(r => r.code)).toEqual(['INDEXES_STALE'])
 })
 
 // [SP_CTX_02_03] [SP_CTX_02_18] phase 18: a listing with count 0 renews no
-// indexes, so every INDEXES_STALE refusal asks for a listing with rows
-test('stale indexes: the refusal of context_edit, context_tag and context_note asks for a listing with rows (count > 0)', async () => {
+// indexes, so every INDEXES_STALE refusal asks for a listing with rows; until
+// 2026-12-22 it blamed a compaction even when no listing was ever read
+test('stale indexes: the refusal of context_edit, context_tag and context_note asks for a listing with rows (count > 0) and names the reason: a compaction since the last one, or no listing yet', async () => {
   const rows: SessionMessage[] = [
     row('user', 'task'),
     { role: 'assistant', text: '', toolUses: [{ tool_use_id: 'a', tool: 'Read', input: {} }] },
     { role: 'user', text: '', toolUses: [], toolResults: [{ tool_use_id: 'a', text: 'x', isError: false }] },
     row('assistant', 'done'),
   ]
-  const edit = prepare(rows, [{ op: 'rewrite', index: 3, text: 't' }], undefined, undefined, true)
-  const tag = applyTagRequests({ ...EMPTY_REGISTRY }, rows, [{ op: 'add', kind: 'pin', index: 3 }], undefined, true)
-  const note = applyNoteRequests({ ...EMPTY_REGISTRY, notes: [] }, rows, [{ op: 'add', text: 'n', index: 3 }], undefined, true)
-  const reasons = [edit.errors[0], tag.rejected[0]?.reason, note.rejected[0]?.reason]
-  for (const reason of reasons) {
-    expect(reason ?? '').toContain('call context_list with a page of rows (count > 0) for current indexes')
+  const reasons = (indexError?: string) => [
+    prepare(rows, [{ op: 'rewrite', index: 3, text: 't' }], undefined, undefined, indexError).errors[0],
+    applyTagRequests({ ...EMPTY_REGISTRY }, rows, [{ op: 'add', kind: 'pin', index: 3 }], undefined, indexError).rejected[0]?.reason,
+    applyNoteRequests({ ...EMPTY_REGISTRY, notes: [] }, rows, [{ op: 'add', text: 'n', index: 3 }], undefined, indexError).rejected[0]?.reason,
+  ]
+  // the last listing with rows had another key
+  for (const reason of reasons(indexRefusal('s|old', 's|'))) {
+    expect(reason ?? '').toContain('compacted since your last context_list; call context_list with a page of rows (count > 0) for current indexes')
     expect(reason ?? '').toContain('count 0 and "full" do not renew them')
   }
+  // no listing with rows yet: no compaction is named
+  for (const reason of reasons(indexRefusal(undefined, 's|'))) {
+    expect(reason ?? '').toContain(NO_LISTING)
+    expect(reason ?? '').not.toContain('compacted')
+  }
   // once a listing with rows renewed the key, the same targets are taken
+  expect(indexRefusal('s|', 's|')).toBeUndefined()
   expect(prepare(rows, [{ op: 'rewrite', index: 3, text: 't' }]).queued.length).toBe(1)
   expect(applyTagRequests({ ...EMPTY_REGISTRY }, rows, [{ op: 'add', kind: 'pin', index: 3 }]).added).toBe(1)
   expect(applyNoteRequests({ ...EMPTY_REGISTRY, notes: [] }, rows, [{ op: 'add', text: 'n', index: 3 }]).added.length).toBe(1)

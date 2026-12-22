@@ -122,7 +122,7 @@ test('StateEdit — rewrite і state слота разом: the second is refuse
   expect(prepare(chat(), [state, rewrite], undefined, p).errors).toEqual([`rewrite #1: ${STATE_CONFLICT('state')}`])
   expect(prepare(chat(), [rewrite, state], undefined, p).errors).toEqual([`state (add plan): ${STATE_CONFLICT('rewrite')}`])
   const pending = prepare(chat(), [rewrite], undefined, p).queued
-  expect(prepare(chat(), [state], undefined, p, false, pending).errors).toEqual([`state (add plan): ${STATE_CONFLICT('rewrite')}`])
+  expect(prepare(chat(), [state], undefined, p, undefined, pending).errors).toEqual([`state (add plan): ${STATE_CONFLICT('rewrite')}`])
 })
 
 test('StateEdit — пункти: NO_ITEM for an id not there; the batch sees the items of an earlier state edit, not their ids; TOO_MANY_ITEMS; SLOT_TOO_LONG', () => {

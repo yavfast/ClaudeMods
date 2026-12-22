@@ -273,6 +273,8 @@ freshness:
 | 205 | Кроки хука без запиту не ставлять міток кешу: після довгої серії (звичайна сесія: 6 кроків — кеш влучав, 8 — ні; з `--max-budget-usd` — 4 — влучав, 5 — ні) наступний запит читає лише `tools` + `system` і пише розмову заново (≈ 3,9 $ за мільйон переписаних токенів) | [plugin-hooks-steps.md#p205](plugin-hooks-steps.md#p205) |
 | 206 | Порядок хуків плагінів рівня user — порядок ключів `enabledPlugins`; відповідь `named-values` `{ result, context }` після `next()` хост відхилив (HooksError; причина — змінений запис `context`, пункт 207); `/reload-plugins` дає інструмент плагіна, увімкненого після старту сесії | [plugin-hooks-steps.md#p206](plugin-hooks-steps.md#p206) |
 | 207 | Записи `context` від `next()` хука `tool.call` лише доповнюються: змінений чи пропущений запис — збій хука (HooksError, «returned a context without an entry a hook below attached…»), з `ref` чи без; рівна копія й дописаний запис — беруться; `{ deny }` — береться | [plugin-hooks-context.md#p207](plugin-hooks-context.md#p207) |
+| 208 | Копія промпту людини після обробника компактизації лишає походження людини (`composer`), коли промпт прийшов з `origin: human` (так шле VS Code) і рядок повернувся зі своїм `handle`; копія навички — `plugin`, копія звіту субагента — `peer` | [plugin-hooks-compaction.md#p208](plugin-hooks-compaction.md#p208) |
+| 209 | Двері `queue` у `session.append` — запис черги повідомлень, а не рядок розмови; іде просто перед звітом субагента, що закінчив між ходами | [plugin-hooks-compaction.md#p209](plugin-hooks-compaction.md#p209) |
 
 ## References
 

@@ -332,8 +332,7 @@ function personHits(rows: readonly SessionMessage[], e: QueuedEdit, delivered: r
   } else if (isPairEdit(e) && e.op === 'drop') {
     const res = touchedBy(rows, e)?.rows[1]
     if (res !== undefined && personPair(rows, e.tool_use_id)) hits.push(`#${res} (AskUserQuestion answer)`)
-    // a drop of one of parallel results leaves the row, and the delivery, to the others
-    if (res !== undefined && personDelivered(rows, res, delivered, new Set([e.tool_use_id]))) hits.push(`#${res} (${DELIVERED})`)
+    if (res !== undefined && personDelivered(rows, res, delivered)) hits.push(`#${res} (${DELIVERED})`)
   }
   return hits
 }
@@ -416,7 +415,8 @@ export function queueEdits(
   args: EditArgs,
   pinned: Pinned = NO_PINS,
   resolve: RefResolver = NO_REFS,
-  staleIndexes = false,
+  // [SP_CTX_02_18] IndexRefusal: why a target given by an index is refused
+  indexError?: string,
   // [SP_CTX_02_10] whether a person's prompt row has media (PromptMatch)
   hasMedia: (owner: MediaOwner) => boolean = () => false,
   // [SP_CTX_01_22] the host's deliveries not yet rows, for PersonWords only
@@ -442,7 +442,7 @@ export function queueEdits(
   // [SP_CTX_02_17] refs resolve on these rows; "last" names its call
   const refs = resolveEditRefs(args.edits, resolve, rows)
   // [SP_CTX_02_67] the queued batch: STATE_CONFLICT and the items a state edit sees
-  const prepared = prepare(rows, refs.edits, hasMedia, pinned, staleIndexes, q.edits, hostRows)
+  const prepared = prepare(rows, refs.edits, hasMedia, pinned, indexError, q.edits, hostRows)
   const errors = prepared.errors
   // [SP_CTX_02_58] PERSON_WORDS: no edit over the person's words is queued
   const queued: QueuedEdit[] = []
@@ -612,7 +612,7 @@ export async function contextEdit(
   args: EditArgs,
   pinned: Pinned = NO_PINS,
   resolve: RefResolver = NO_REFS,
-  staleIndexes = false,
+  indexError?: string,
   hasMedia: (owner: MediaOwner) => boolean = () => false,
   delivered: readonly QueuedDelivery[] = [],
   closed?: ClosedSpan,
@@ -630,7 +630,7 @@ export async function contextEdit(
   const recalls = io.recalls ? await io.recalls().catch(() => []) : []
   const defer = args.defer === true
   // [SP_HELP_02_10] a deferred call adds no return: the recalls are read only to refuse a summarize of one
-  const out = queueEdits(read.value, rows, args, pinned, resolve, staleIndexes, hasMedia, delivered, hostRows, closed, recalls, io.turn ?? 0)
+  const out = queueEdits(read.value, rows, args, pinned, resolve, indexError, hasMedia, delivered, hostRows, closed, recalls, io.turn ?? 0)
   if ('deny' in out) return out
   try {
     await io.writeQueue(out.queue)
@@ -673,7 +673,7 @@ export function settledQueue(q: Queue, s: Settle): Queue {
 // [SP_CTX_02_42] The advice with the person's prompt when the compression
 // turn of their /compact did not run (the prompt came first).
 export const COMPACT_ADVICE = modText(
-  "the person ran /compact before this prompt, and the compression turn did not run. When it suits the person's request, compress the conversation: close finished stages, collapse finished blocks into stage records, summarize big outputs you have used; quote in your records the person's words still in force, and keep the rules and skills in force verbatim. Edits apply when your turn ends.",
+  "the person ran /compact before this prompt, and the compression turn did not run. When it suits the person's request, compress the conversation: close the stages still open whose work is done, collapse finished blocks into stage records, summarize big outputs you have used; quote in your records the person's words still in force, and keep the rules and skills in force verbatim. Edits apply when your turn ends.",
 )
 
 // What DeliverReport needs from the host; register.ts binds it to `$`.
