@@ -2,7 +2,7 @@
 
 > **Status:** concluded
 > **Created:** 2026-12-15
-> **Updated:** 2026-12-15
+> **Updated:** 2026-12-22
 > **Author:** claude-session-0da8cc5e
 > **Time-box:** Q1–Q2 — 1 сесія, до 10 джерел; Q3 — решта тієї ж сесії, до 10 джерел; Q4 — та сама сесія, один прототип; Q5 — та сама сесія, код SDK і живий запуск `basic-host`; Q6 — та сама сесія, оголошення API плагінів і один живий виклик; Q6 наживо — пробний мод, два прогони stream-json
 > **Scope:** external (стаття й довідка claude.com, support.claude.com; для Q3 — Context7, modelcontextprotocol.io, репозиторії `modelcontextprotocol/ext-apps` і `modelcontextprotocol/modelcontextprotocol`, реєстр npm, документація конекторів claude.com) · codebase (інструменти цієї сесії, MCP артефактів, рядки бінарника CLI і бандла розширення VS Code) · prototype (Q4: тестовий MCP App, прогони CLI і сесії VS Code) · codebase і prototype (Q5: клон `ext-apps` v2.0.4, приклад `basic-host` наживо з пробою по HTTP, Simple Browser VS Code і headless Chromium) · codebase і prototype (Q6: оголошення API плагінів `$`, записані хостом 2.1.346, сервер сторінки мода `visual`, живий виклик `ReadMcpResourceTool`) · prototype (Q6 наживо: пробний мод `host-mod` з `--plugin-dir`, два прогони stream-json вкладеного бінарника 2.1.346 на sonnet)
@@ -254,10 +254,10 @@ Q6: так, мод може бути хостом MCP Apps для MCP-серве
 - Мод-хост MCP Apps (альтернатива 6) — кандидат у todo. Пробний мод (Entry 8) показав, що без власного з'єднання мода з сервером не обійтися. Наступний крок — концепт для `visual` (C_VIS), якщо розробник захоче таку фічу.
 
 **Artifacts to keep:**
-- тестовий MCP App `.dev_flow/cache/live-test/mcp-app-probe/` (git його ігнорує): сервер (stdio або HTTP з `PROBE_HTTP_PORT`), вигляд, копія `basic-host/` (запуск `node serve.ts` після `INPUT=index.html npx vite build` і `INPUT=sandbox.html npx vite build`), журнали прогонів `runs/`. Ним можна перевірити наступну версію хоста або застосунок desktop.
+- тестовий MCP App `.dev_flow/cache/live-test/mcp-app-probe/` (git його ігнорує): сервер (stdio або HTTP з `PROBE_HTTP_PORT`), вигляд, копія `basic-host/` (залежності прибрано 2026-12-22: спершу `npm ci` у теці проби й у `basic-host/`; запуск `node serve.ts` після `INPUT=index.html npx vite build` і `INPUT=sandbox.html npx vite build`), журнали прогонів `runs/`. Ним можна перевірити наступну версію хоста або застосунок desktop.
 - пробний мод `host-mod/` у тій самій теці: запуск `python3 -I host-mod/drive.py <name> [allowed tool …]`, журнали `runs/hostmod-<name>.*`. Ним можна перевірити `$.mcp.call`, `ReadMcpResourceTool` і `meta` на наступній версії хоста.
 - сторінки публічні й доступні повторно; рядки бінарника відтворюються скриптом з Entry 3 на тій самій версії
 
 **Artifacts to discard:**
 - скрипти пошуку рядків бінарника в теці сесії `scratchpad` (`ctx.py`, `ctx2.py`) і клон `ext-apps` там само
-- запис сервера `mcp-app-probe` у local scope проєкту (`~/.claude.json`), коли перевірки скінчено: `claude mcp remove mcp-app-probe -s local`
+- запис сервера `mcp-app-probe` у local scope проєкту (`~/.claude.json`) — прибрано 2026-12-22 за згодою розробника (`claude mcp remove mcp-app-probe -s local`); повернути: `claude mcp add mcp-app-probe -s local -e PROBE_LOG=<журнал> -- node <тека проби>/server.ts`

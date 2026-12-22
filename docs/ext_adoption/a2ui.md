@@ -60,7 +60,7 @@ A2UI — протокол, у якому агент описує інтерфе�
 - Запис проблеми (непрямий): той самий, що в plannotator M1 — Activity 2026-11-25 11:10 файлу задачі.
 - Що взяти: значення, на які дивилась людина (вибраний варіант, об'єкт карти, етап і його спроба), мод фіксує в мить дії, а не перечитує під час доставки; рамка для агента — короткий людиночитний рядок («Людина на сторінці вибрала …») і поряд дані як цитата. Три джерела сходяться на одній формі події — це довід зробити її однією в SP_SESS.
 
-**M2. Межі дій скриптів: дія з побічним ефектом — лише за жестом людини (`requiresUserActivation`); хто може викликати що (`allowedCallers`); подвійна пісочниця iframe для чужого HTML** — **defer**. Тригер — [TD_20261125_140833_session-view-security](../../.dev_flow/todos/_index.md) (робочий прототип → аудит безпеки).
+**M2. Межі дій скриптів: дія з побічним ефектом — лише за жестом людини (`requiresUserActivation`); хто може викликати що (`allowedCallers`); подвійна пісочниця iframe для чужого HTML** — **defer**. Тригер — у записі [TD_20261125_140833_session-view-security](../../.dev_flow/todos/_index.md).
 - Де в джерелі: §2.9, §2.17; [a2ui_protocol.md](../../ext_repos/a2ui/specification/v1_0/docs/a2ui_protocol.md) (Security Boundaries and Verification), [user_initiated_functions.md](../../ext_repos/a2ui/specification/proposals/user_initiated_functions.md) (автоматичний `openUrl` під час рендеру як фішинговий вектор).
 - До чого в цілі: [C_SESS_DEC_16](../session_view.page.concept.md#C_SESS_DEC_16) (скрипти секцій шлють дії через інтерфейс мода з тією самою перевіркою; ізоляцію відкладено до аудиту), [3.6](../session_view.interaction.concept.md#C_SESS_03_06).
 - Записи: TD_20261125_140833 (todo; серед пунктів — «ізоляція скриптів секцій»).

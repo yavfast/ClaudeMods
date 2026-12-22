@@ -2,9 +2,9 @@
 
 > **Task ID:** `task_20261215_113900_mcp-apps-host`
 > **Created:** 2026-12-15 11:39
-> **Last updated:** 2026-12-22 09:48
-> **Status:** `in-progress`
-> **Contributors:** `claude-session-0da8cc5e`
+> **Last updated:** 2026-12-22 12:04
+> **Status:** `done`
+> **Contributors:** `claude-session-0da8cc5e`, `claude-session-02ede1f2`
 > **Autonomy:** `checkpoints`
 
 ## Current Work Item
@@ -12,7 +12,7 @@
 | Field | Value |
 |-------|-------|
 | **Document** | `concept` — Хост застосунків MCP у моді показу, [docs/mcp_apps.concept.md](../../docs/mcp_apps.concept.md) |
-| **Pipeline phase** | `concept` |
+| **Pipeline phase** | `done` |
 | **Role style** | `deliberate` — default — see `references/role-styles.md` (dev-flow skill) |
 | **Stage** | `working` — моди встановлені й працюють у кожній сесії цієї машини (CLAUDE.md, «Live testing») |
 | **Traceable ID** | `C_APPS` |
@@ -30,7 +30,7 @@
 ## Subtasks
 
 ### Subtask: Концепт C_APPS
-> Author: `claude-session-0da8cc5e` — Created: 11:39 — Last updated: 11:40 — Status: `in-progress`
+> Author: `claude-session-0da8cc5e` — Created: 11:39 — Last updated: 11:40 — Status: `done`
 
 **Goal:** концепт хоста застосунків MCP із рішеннями розробника про з'єднання, сервери й місце показу.
 
@@ -56,7 +56,7 @@
   - четверта вкладка в `session_view.page.concept.md` §3.3;
   - Used by у C_VIS і C_SESS.
 - [x] Ворота Concept → Specification пройдено.
-- [ ] **Next:** слово розробника про концепт; далі специфікація SP_APPS — `phases/specification.md`. Погодження дизайну — після плану (`references/developer-checkpoints.md`).
+- [x] Слово розробника про концепт (2026-12-22, записав `claude-session-02ede1f2`): «A — Відкласти з умовою» — специфікація SP_APPS чекає HTTP-сервера MCP з інтерфейсом (TD_20261222_120315_mcp-apps-host у [реєстрі todos](../todos/_index.md)).
 
 **Activity:**
 - 2026-12-15 11:40 — DEC_01: розробник обрав B (лише HTTP) проти рекомендації A. stdio-сервери, сервери з OAuth і конектори claude.ai — поза межами концепту.
@@ -80,4 +80,5 @@
 
 ## Shared Activity Log
 
+- 2026-12-22 12:04 [claude-session-02ede1f2] — задачу закрито: intent — partially met (концепт готовий, продовження відкладено розробником, TD_20261222_120315_mcp-apps-host)
 - 2026-12-15 11:39 [claude-session-0da8cc5e] — задачу відкрито з відповіді розробника «1» на пропозицію концепту після Q6 спайку віджетів

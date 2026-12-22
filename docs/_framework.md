@@ -12,7 +12,7 @@
 - Правила: [concurrency.md](../.dev_flow/rules/concurrency.md) (CONC-01, CONC-02), [structure.md](../.dev_flow/rules/structure.md) (STRUCT-01 — один дім предиката й літерала; STRUCT-02 — рішення не в `register.ts`), [errors.md](../.dev_flow/rules/errors.md) (ERR-01 — слід проковтнутої помилки); маршрутизатор — [_index.yaml](../.dev_flow/rules/_index.yaml).
 - [docs/_index.md](./_index.md) — маршрутизатор документів і карта префіксів ID.
 - Концепт: [context_editor.concept.md](./context_editor.concept.md) (парасолька) + [ядро й інструменти](./context_editor.core.concept.md), [методи оптимізації](./context_editor.methods.concept.md), [курування історії](./context_editor.curation.concept.md); специфікація: [context_editor.sp.md](./context_editor.sp.md) і дочірні `context_editor.<module>.sp.md`; план: [context_editor.plan.md](./context_editor.plan.md).
-- Аудити: [PL_AUD2_CTX](../.dev_flow/audit/context-editor_20261017_101904.plan.md) (поточний, CF2-ідентифікатори нижче), [PL_AUD_CTX](../.dev_flow/audit/context-editor_20261011_182951.plan.md) (completed, CF-ідентифікатори).
+- Аудити: [PL_AUD2_CTX](../.dev_flow/audit/context-editor_20261017_101904.plan.md) (закрито 2026-12-22 без виконання, знахідки — [беклог PL_CTX](./context_editor.plan.md#PL_CTX_BACKLOG); CF2-ідентифікатори нижче), [PL_AUD_CTX](../.dev_flow/audit/context-editor_20261011_182951.plan.md) (completed, CF-ідентифікатори).
 
 ## Патерн портів
 

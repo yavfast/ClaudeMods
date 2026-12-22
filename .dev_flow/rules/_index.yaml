@@ -1,4 +1,4 @@
-# Derived router — regenerated from the rule headings (audit 2026-12-22); where a rule comes from is in its Provenance line.
+# Derived router — regenerated from the rule headings (audit 2026-12-22; TEST-01 added the same day); where a rule comes from is in its Provenance line.
 categories:
   - category: concurrency
     file: concurrency.md
@@ -122,3 +122,13 @@ categories:
       - name: SPEC-06
         severity: should
         summary: Name the probe or run behind each host behaviour a contract relies on, or mark it as an assumption with the probe that settles it
+  - category: testing
+    file: testing.md
+    summary: Who wrote a test file, as the pruning of trivial tests judges it.
+    applies_to:
+      paths: ["mods/*/tests/**"]
+      phases: [audit]
+    rules:
+      - name: TEST-01
+        severity: should
+        summary: Count a commit whose subject opens with a document code as the agent's when the origin of a test file is judged

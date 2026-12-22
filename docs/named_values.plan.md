@@ -3,7 +3,7 @@
 > **Code:** PL_NVAL
 > **Status:** completed
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-17
+> **Updated:** 2026-12-22
 >
 > **Concept:** [C_NVAL](./named_values.concept.md)
 > **Specification:** [SP_NVAL](./named_values.sp.md)
@@ -134,7 +134,7 @@
 
 - Межа роботи ConstantHint (рецензія фази 11, раунд 1, P7, PERF-02): робота нагадування обмежена лише довжиною команди (HINT_COMMAND_MAX); кількість переглянутих констант і читання вмісту видимих констант сесії на кожну команду Bash не рахуються. Виправлення: бюджет роботи на виклик або рядок у [SP_NVAL_DEC_14](./named_values.sp.md#SP_NVAL_DEC_14), чому він не потрібен. Return when: накладні витрати виклику Bash із нагадуванням помітні (медіана понад 20 мс) або простір сесії з сотнями констант.
 - Декларація потрібних значень у визначенні субагента чи навички, як `requires_vars` у C_VAR_AI_DSL (TD_20261212_111839_named-values-required). Здійсненність за типами хоста 2.1.339: `agent.spawn` несе `subagentType`, за яким мод знаходить файл визначення субагента; подія `skill.prompt` несе frontmatter навички (`SkillPromptInput.frontmatter`), але до плагіна рівня user на машині з керованими налаштуваннями `sec-default` її не пропускає (plugin-hooks 143), тож для навичок лишається читати файл навички за назвою з виклику Skill; проба P5 (2.1.346) показала, що `agent.spawn` несе `tool_use_id`, `description`, `subagentType`, `provider`, `parentModel`, `permissionMode`, `background`, `fork`, `name` і не несе визначення агента, тож мод шукає файл визначення за `subagentType` (plugin-hooks 166) — return when: прогін фази 7 чи робота розробника покаже відмови перших викликів субагентів або навичок через відсутні значення, або розробник попросить після того, як перша версія стане стабільною.
-- Посилення безпеки (TD_20261212_102209_named-values-security) — return when: тригер пункту «основний функціонал мода `mods/named-values` працює стабільно».
+- Посилення безпеки (TD_20261212_102209_named-values-security) — return when: before the first external exposure (тригер — у записі TD; розробник, 2026-12-22).
 - Швидший шлях маскування (кеш множини маскування між викликами, без читання `space.json` і переліку `values/` на кожен виклик) — return when: медіана накладних витрат понад 20 мс на виклик (фаза 7: 4–6 мс, не спрацював).
 - Живий сценарій доставки тімейта: у фазі 1 — `unobserved`, бо в stream-json 2.1.346 інструмента `TeamCreate` немає навіть з `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` і `teammateMode: "in-process"`, а tmux на машині немає (plugin-hooks 167); у фазі 7 — і в терміналі з `teammateMode: "in-process"` (plugin-hooks 175) — return when: команда агентів запускається на цій машині (tmux чи режим у процесі в терміналі).
 - Виклик під правилом `ask` людини без діалогу: ключ `allowModsToOverrideDenyRules` у керованих чи користувацьких налаштуваннях або мод рівня prepend, що змінює DEC_01 концепту; за рішенням розробника діалог лишається — межа хоста (DEC_02 концепту, plugin-hooks 159) — return when: розробник попросить прибрати цей діалог.

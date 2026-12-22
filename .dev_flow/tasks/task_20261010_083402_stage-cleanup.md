@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261010_083402_stage-cleanup`
 > **Created:** 2026-10-10 08:34
-> **Last updated:** 2026-10-17
+> **Last updated:** 2026-12-22 12:04
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-decd4bc6`, `claude-session-d5614704`, `claude-session-355660b2`
 > **Autonomy:** `checkpoints`
@@ -108,6 +108,7 @@
 - 2026-10-10 [claude-session-d5614704] — приєднався: фаза 15 за вибором розробника (resume)
 - 08:45 [claude-session-decd4bc6] — фазу 14 скасовано, M злито сюди; задача більше ні від чого не залежить
 - 08:34 [claude-session-decd4bc6] — залежить від фази 14 PL_CTX (ConversationSize, рядок `Messages`) у [task_C_CTX](task_C_CTX.md); починати після її коміту
+- 2026-12-22 12:04 [claude-session-02ede1f2] — розробник в опитуванні: «A — Розібрати й закрити». Практика — сесія 02ede1f2 (аудит, opus, застосування з 350 рядками, звільнено близько 427 тис. токенів): за `journal.json`, `tags.json`, `ledger.json` і транскриптом перевірити, чи етапи позначено вчасно, ціну стиснення й перечитування. Місце в черзі — [task_20261222_115931_audit-decisions](task_20261222_115931_audit-decisions.md), робота 3.
 
 ## Blocking Issues
 

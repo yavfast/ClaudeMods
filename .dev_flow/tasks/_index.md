@@ -23,12 +23,14 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Active Tasks
 
-- [task_20261215_113900_mcp-apps-host](task_20261215_113900_mcp-apps-host.md) — `0da8cc5e` — `concept` — Концепт C_APPS: мод `visual` як хост виглядів MCP Apps для HTTP-серверів сесії — вкладка «Застосунки» сторінки, картка під викликом, власне з'єднання лише з HTTP-серверами
+- [task_20261222_120853_lost-person-words](task_20261222_120853_lost-person-words.md) — `02ede1f2` — `fix` — context-editor: повідомлення людини, надіслане під час паралельних викликів, не зникає після двох `drop`; текст STALE_INDEXES, тексти фази 37, повтори записів рядків хоста
+- [task_20261222_115931_audit-decisions](task_20261222_115931_audit-decisions.md) — `02ede1f2` — `do` — Рішення розробника за підсумками аудиту 2026-12-22 (опитування, 12 питань) і черга з дев'яти робіт
 - [task_20261126_113903_agent-messaging](task_20261126_113903_agent-messaging.md) — `a8d9cb89` — `concept` — Обмін повідомленнями між агентами різних проєктів (спайк agent_messaging concluded; концепт мода «пошта агентів», C_MAIL)
 - [task_20261010_083402_stage-cleanup](task_20261010_083402_stage-cleanup.md) — `decd4bc6, d5614704, 355660b2` — `verify` — Динамічна оптимізація частини контексту за етапами; практика на реальних задачах (P1–P25)
 
 ## Recently Completed
 
+- [task_20261215_113900_mcp-apps-host](task_20261215_113900_mcp-apps-host.md) — `0da8cc5e, 02ede1f2` — `done` 2026-12-22 — Концепт C_APPS: мод `visual` як хост виглядів MCP Apps для HTTP-серверів сесії; продовження відкладено — TD_20261222_120315_mcp-apps-host
 - [task_20261222_082300_audit-all](task_20261222_082300_audit-all.md) — `02ede1f2` — `done` 2026-12-22 — Повний аудит `.dev_flow/`, `docs/` і тестів: 51 закриту задачу стиснуто, 10 перенесено в архів; журнал втручань — 25 записів, 61 дописане порушення, 9 перевірок результату; SP_CTX за кодом (дев'ять розбіжностей), глосарій, обидві карти; 14 суперечностей навички про хост; 9 тривіальних тестів видалено; рецензія: раунди 1–2 FAIL (12 і 4 should) → раунд 3 confirm PASS; вада коду «два `drop`» — беклог PL_CTX; рішення розробника — Deferred
 - [task_20261220_085852_named-values-context-mask](task_20261220_085852_named-values-context-mask.md) — `c15f6098` — `done` 2026-12-20 — Маскування `named-values` над чужим `context` результату: Mask відповідає `{ deny }` із замаскованим результатом і нотатками хуків нижче (SP_NVAL_DEC_24, plugin-hooks 207)
 - [task_20261218_103808_guarded-steps-mod](task_20261218_103808_guarded-steps-mod.md) — `9aeb611f, 79f7c881` — `done` 2026-12-19 — Мод `next-steps` реалізовано й встановлено (PL_NEXT completed, фази 1–9): інструмент `plan` зі скриптом підмножини JavaScript Code Mode, кроки без запиту до моделі; серія S8 — у acceptEdits хід коротший на 1,8–3,9 с
