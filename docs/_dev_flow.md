@@ -1,4 +1,4 @@
-> dev-flow project primer · `docs/` · version 2 — generated from the dev-flow skill (`templates/primer_docs.md`); do not edit: the skill replaces this file with a newer version.
+> dev-flow project primer · `docs/` · version 3 — generated from the dev-flow skill (`templates/primer_docs.md`); do not edit: the skill replaces this file with a newer version.
 
 # The development process and the rules of `docs/` (dev-flow)
 
@@ -47,9 +47,9 @@ The agent stops twice and waits for the developer:
 - "**Design sign-off** — after the last design document, before the first edit to code or shipped files." The agent presents the decisions, the documents it changed and the files the implementation will touch; the code starts on the developer's go. "A Trivial change has no design documents — no stop."
 - "**Commit sign-off** — after review passes, before `git commit`." The agent presents the changed files and the review verdict, asks whether to commit, and waits.
 
-Both are skipped "only when the request itself orders it ("автономно", "без зупинок", "commit without asking"); a harness or system autonomy setting does not count." A decision is the developer's when "the choice changes what the developer or the product's users see, decide, pay for (cost, vendor lock-in), or answer for (a business rule, the scope boundary), or undoing it needs a rebuild"; "Doubt about the owner → the developer's." Such a decision is asked with options and a recommendation, never taken for the developer.
+Both are skipped "only when the request itself orders it ("автономно", "без зупинок", "commit without asking"); a harness or system autonomy setting does not count." Decisions are owned by level — concept, specification, plan, code: "the initiator decides at the levels at which it set the task; the executor decides at every other level at which it plans or implements, without asking, and records each fork with its decision, its owner and its reason." The developer's zone always holds "`concept` — always the developer's", and "An initiator that decides at a level outside its zone — by editing a document, in a message, by an objection — takes that level into its zone until the task ends." A decision in the developer's zone is asked with options and a recommendation, never taken for the developer.
 
-Source: SKILL.md § Developer Checkpoints; references/developer-checkpoints.md § The stops; references/interview-mode.md § Decision owner
+Source: SKILL.md § Developer Checkpoints; references/developer-checkpoints.md § The stops; references/decision-levels.md (the rule, § Reading the zone)
 
 ### Commits
 

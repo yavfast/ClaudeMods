@@ -1,26 +1,390 @@
 outcomes:
+  - id: OUT_20261222_06
+    task: task_20261209_134449_narrator-command-request
+    expected: "у сесії, почату `/dev-flow do …` чи `/survey tally`, план оповідача «з подій» відповідає роботі команди, а не її назві (inferred)"
+    signal: "у наступній сесії розробника, почату командою, з відкритою сторінкою й без плану ведучого `narration.firstPrompt` у `sess/view.json` — без розмітки `<command-…>`, а етапи плану оповідача відповідають роботі команди"
+    trigger: "перша така сесія після коміту"
+    state: open
+    verdicts:
+      - date: 2026-12-22
+        verdict: still-unobserved
+        note: "половину виміряно: у 230 сесіях після коміту розмітки `<command-…>` у `firstPrompt` немає (45 почато командою; у двох, початих до нього, вона є); етапи оповідача порівняти немає з чим — жодна з 45 плану оповідача не мала"
+  - id: OUT_20261222_05
+    task: task_20261209_120957_progress-statuses
+    expected: "у сесії з тихим ведучим і довгим ходом етапи сторінки йдуть за роботою; завершений субагент не показує незакінченого плану (inferred)"
+    signal: "у першій довгій задачі розробника з відкритою сторінкою «Сесія» (як ANDROID-8024 у 4sharedFlutter) ведучий оголошує план (`keeper.calls > 0` у `sess/view.json`) або етапи плану оповідача рухаються за роботою далі за перший; вузли рецензентів показують «виконано N з N»"
+    trigger: "наступна сесія з відкритою сторінкою після коміту фази 19 PL_SESS"
+    state: closed
+    verdicts:
+      - date: 2026-12-22
+        verdict: met
+        ref: .dev_flow/cache/live-test/outcomes-20261222/result2.txt
+        note: "ведучий вів план в усіх 21 сесії з відкритою сторінкою після коміту (у 4sharedFlutter і 4sharedAndroid — 12 з 13 сесій, усі 11 з /dev-flow); власний план закрито повністю у 208 субагентів з 216"
+  - id: OUT_20261222_04
+    task: task_20261207_121413_page-width-type
+    expected: "на широкому моніторі немає порожніх полів обабіч; текст читається без наближення; дерево агентів вужче й спокійніше; рух на сторінці — лише крапка, що блимає, на початку активного рядка"
+    signal: "у наступній сесії з відкритою сторінкою «Сесія»: вміст на всю ширину, текст блоків більший, дерево без колонки стану, блимає крапка на початку активного рядка; при зміні ширини вікна фокус поля запиту й прокрутка блоку агентів лишаються; дві вкладки — сітку бере та, що в фокусі"
+    trigger: "перша нова сесія з відкритою сторінкою після коміту цієї задачі"
+    state: open
+    verdicts:
+      - date: 2026-12-22
+        verdict: still-unobserved
+        note: "сторінка 26 разів повідомила свою ширину (1497 і 1666), а чи текст читається без наближення й чи лишається фокус, з файлів не видно — потрібне слово розробника"
+  - id: OUT_20261222_03
+    task: task_20261207_110100_map-block
+    expected: "довгий список субагентів не зсуває карту вниз; новий чи активний субагент видно вгорі блоку без прокрутки"
+    signal: "у наступній сесії з відкритою сторінкою «Сесія» і кількома субагентами блок агентів не росте, прокручується сам, новий чи активний субагент видно вгорі без прокрутки, карта не зсувається"
+    trigger: "перша нова сесія з відкритою сторінкою після коміту цієї задачі"
+    state: open
+    verdicts:
+      - date: 2026-12-22
+        verdict: still-unobserved
+        note: "умови більше немає: f6c527d (2026-12-09) прибрав блок сталої висоти й виніс карту на окрему вкладку — запропоновано розробникові `dropped`"
+  - id: OUT_20261222_02
+    task: task_20261207_084515_last-action
+    expected: "на сторінці під час довгого ходу видно, що агент робив останнім; тему субагента можна прочитати без обрізання на першому рядку"
+    signal: "у наступній сесії з відкритою сторінкою «Сесія» під час довгого ходу рядок «зараз» показує останню дію агента з крапками, а не «працює», а тема субагента в дереві стоїть у двох рядках"
+    trigger: "перша нова сесія з відкритою сторінкою після коміту цієї задачі"
+    state: closed
+    verdicts:
+      - date: 2026-12-22
+        verdict: met
+        ref: .dev_flow/cache/live-test/outcomes-20261222/result2.txt
+        note: "знімок сторінки цієї сесії під час виклику (`snapshot-02ede1f2.json`): рядок дій показує опис команди, що саме йде, з крапкою; тема субагента стоїть у двох рядках"
+  - id: OUT_20261222_01
+    task: task_20261203_160950_new-task-stages
+    expected: "у наступних сесіях після нового завдання сторінка показує прогрес від 0 і агент веде етапи без відмов `BAD_TRANSITION`"
+    signal: "перша сесія після коміту, де ведучий починає нове завдання: план з `new: true` показує прогрес 0 %; без `new` зі зміненою назвою — рядок `warning:` у відповіді"
+    trigger: "перша сесія після коміту, де ведучий починає нове завдання"
+    state: closed
+    verdicts:
+      - date: 2026-12-22
+        verdict: partially met
+        ref: .dev_flow/cache/live-test/outcomes-20261222/result2.txt
+        note: "сесії 54f11f85, 5ef52528, a70c928e, c4d5e238, fe681b55: «new task, N stages; the earlier task's stages and notes left the page», прогрес від 0; план зі зміненою назвою без `new` дістав `warning:` у 13 викликах із 18, решта — без попередніх етапів або відмова. Відмови `BAD_TRANSITION` тривали: 14 у 12 сесіях, з них 13 — `done` запланованого етапу; їх зняв лише aaaaa74 (2026-12-10, перехід дозволено), тож продовження не треба"
   - id: OUT_20261214_01
     task: task_20261214_143612_skill-constants
     expected: "у сесіях, що працюють з навичкою dev-flow, команди Bash зі шляхами до теки навички йдуть через посилання (`skill_dev_flow`), а не повним шляхом"
     signal: "транскрипти трьох сесій з dev-flow після коміту фази 12 PL_NVAL — `session_refs3.py` (`.dev_flow/cache/live-test/named-values-transcripts/`): частка посилань серед шляхів теки навички dev-flow у Bash головного агента й субагентів (до зміни: 0 — 34–115 повних шляхів за сесію)"
     trigger: 2026-12-18
-    state: open
-    verdicts: []
+    state: closed
+    verdicts:
+      - date: 2026-12-22
+        verdict: met
+        ref: .dev_flow/cache/live-test/outcomes-20261222/result.txt
+        note: "у 20 сесіях з навичкою після 2026-12-14 (без сесії аудиту) посилань на теку навички в Bash — 821, повних шляхів — 237 (до зміни — 0 і 34–115 за сесію); у шести сесіях 4sharedFlutter і 4sharedAndroid — 359 і 28. 145 з 237 повних шляхів — одна сесія, 79f7c881 (прості команди wc, sed, ls)"
   - id: OUT_20261211_02
     task: task_20261211_130524_bare-tool-names
     expected: "у нових сесіях немає `No such tool available: context_*`: агент кличе інструменти мода повною назвою на старті сесії й після застосувань"
     signal: "транскрипти `~/.claude/projects/*/*.jsonl`, створені після коміту виправлення, — жодного результату `No such tool available: context_` (до виправлення: 18 сесій, ~78 голих викликів, 2026-11-14…12-11)"
     trigger: 2026-12-18
-    state: open
-    verdicts: []
+    state: closed
+    verdicts:
+      - date: 2026-12-22
+        verdict: met
+        ref: .dev_flow/cache/live-test/outcomes-20261222/result.txt
+        note: "213 сесій, створених після виправлення (33 з викликами context_*): жодної відмови «No such tool available: context_»; два збіги — читання цього журналу, що цитує фразу"
   - id: OUT_20261211_01
     task: task_20261211_095253_stage-ids
     expected: "(inferred) агент позначає межі етапів, коли вони настають, або мод ловить відставання на природних межах; субагент на сторінці стоїть у правильному етапі."
     signal: "сесії розробника з `/dev-flow` у 4sharedFlutter після коміту фази 22 PL_SESS — `~/.claude/visual/<session>/sess/measure.json`: спроби етапів дизайну, реалізації й тестів мають ненульовий `mainTime` (межі позначено, коли настали, а не одним планом перед рецензією), а вузол субагента-рецензента стоїть в етапі рецензії"
     trigger: 2026-12-18
+    state: closed
+    verdicts:
+      - date: 2026-12-22
+        verdict: partially met
+        ref: .dev_flow/cache/live-test/outcomes-20261222/result.txt
+        note: "шість сесій /dev-flow після фази 22, одну (54f11f85) не спостережено: план із `new: true` стер її етапи; у решти п'яти етапи дизайну й реалізації мають ненульовий час, етап тестів — 0–0,1 хв у чотирьох з чотирьох, де він є (тести пишуть під час реалізації, межу ставлять разом); рецензент — в етапі рецензії у трьох сесіях, у двох (80371896 раунд 1, b5bf412c раунд 1) — в етапі реалізації чи перевірки"
+entries:
+  # Аудит 2026-12-22 відкрив записи правилам, які їх не мали, і дописав спостереження, що рецензії пропустили, бо запису не було;
+  # дата спостереження — дата порушення, повний запис рецензії — у файлі задачі (стиснуті — git show 76c87c2:<ref>), а де задача правила не називає — у таблиці вердиктів рецензента: .dev_flow/cache/live-test/outcomes-20261222/verdict_fail_rows.txt.
+  - id: LED_20261222_15
+    lesson: "час у записі журналу задачі, `Last updated` чи історії сесії береться з git або з годинника в мить запису, а не на око: за цими часами аудит і `resume` впорядковують історію (PL_AUD_CTX, Ф5)"
+    artifact: .dev_flow/rules/process.md#PROC-01
+    owner_kind: rule
+    problem_class: "process:invented log time"
+    trigger: "наступна задача, що пише журнал у .dev_flow/tasks/**"
     state: open
     verdicts: []
-entries:
+    observations:
+      - kind: recurred
+        date: 2026-11-26
+        ref: .dev_flow/tasks/task_20261124_163414_visual-concept.md
+        note: "PL_VIS, фаза 2: рецензія, раунд 2, R1 — 08:58 при зміні файла о 08:54"
+      - kind: recurred
+        date: 2026-11-30
+        ref: .dev_flow/tasks/task_20261125_093011_session-view.md
+        note: "PL_SESS, фаза 2 — час записів Activity на око, виправлено до рецензії"
+      - kind: recurred
+        date: 2026-11-30
+        ref: .dev_flow/tasks/task_20261130_101053_vis-budget.md
+        note: "рецензія, раунд 1 — 10:27 у записі, зробленому о 10:24"
+      - kind: recurred
+        date: 2026-12-02
+        ref: .dev_flow/tasks/task_20261202_074539_session-narrow-drawings.md
+        note: "рецензія, раунд 1, W1"
+      - kind: recurred
+        date: 2026-12-03
+        ref: .dev_flow/tasks/task_20261203_152135_summary-limit.md
+        note: "рецензія, раунд 1"
+      - kind: recurred
+        date: 2026-12-11
+        ref: .dev_flow/tasks/task_20261211_133153_cost-ratios-average.md
+        note: "13:52 замість 13:43 — виправив автор до знімка рецензії"
+      - kind: recurred
+        date: 2026-12-12
+        ref: .dev_flow/tasks/task_20261212_085424_named-values.md
+        note: "п'ять випадків за день: 14:03, 14:39, 16:29, 16:53, 17:11"
+      - kind: recurred
+        date: 2026-12-14
+        ref: .dev_flow/tasks/task_20261214_120442_adopt-free-hand.md
+        note: "рецензія, раунд 1 FAIL — `Last updated` записано літералом"
+      - kind: recurred
+        date: 2026-12-17
+        ref: .dev_flow/tasks/task_20261217_131039_param-aliases.md
+        note: "власна знахідка о 15:09 і рецензія, раунд 1 FAIL — мітки 14:00 і 14:20 без джерела"
+      - kind: recurred
+        date: 2026-12-18
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "двічі час оцінкою, виправлено з годинника й транскрипту"
+      - kind: recurred
+        date: 2026-11-25
+        ref: .dev_flow/tasks/task_20261124_141842_render-probe.md
+        note: "рецензія — запис 16:37 про виправлення, чию перевірку зроблено о 16:40; дата 2026-11-24 на дашборді проти 2026-11-25 у задачі"
+      - kind: recurred
+        date: 2026-11-26
+        ref: .dev_flow/tasks/task_20261126_113903_agent-messaging.md
+        note: "рецензія, B9 — часи 12:31 у файлі задачі не з годинника"
+  - id: LED_20261222_14
+    lesson: "належність у циклі над вводом перевіряє множина, а не перегляд списку: учасники `Sequence` коштували 2,7 с на 10 000 копій (PL_VIS, фаза 3, P6)"
+    artifact: .dev_flow/rules/performance.md#PERF-03
+    owner_kind: rule
+    problem_class: "performance:list membership inside a loop"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що перевіряє елементи вводу проти вже зібраних"
+    state: open
+    verdicts: []
+    observations:
+      - kind: recurred
+        date: 2026-12-02
+        ref: .dev_flow/tasks/task_20261202_085957_project-map.md
+        note: "рецензія, раунд 1, S6 — `includes` у циклі зв'язків"
+      - kind: recurred
+        date: 2026-12-13
+        ref: .dev_flow/tasks/task_20261213_133158_verify-aliases.md
+        note: "рецензія, раунд 2, N2 — квадратична перевірка перетинів"
+      - kind: recurred
+        date: 2026-12-17
+        ref: .dev_flow/tasks/task_20261217_162611_command-templates.md
+        note: "рецензія, раунд 1 — PERF-02 і PERF-03"
+      - kind: recurred
+        date: 2026-11-30
+        ref: .dev_flow/tasks/task_20261125_093011_session-view.md
+        note: "рецензія, S3 — `opMap` шукав у списках усередині циклів за вводом моделі"
+  - id: LED_20261222_13
+    lesson: "межа, що має обмежити час, рахує виконану роботу, а не збережений результат: нерозв'язані посилання й копії лишалися поза межею, і 8–11 тисяч символів перевірялися 11–12 с (PL_VIS, межі дерева, B1, B2)"
+    artifact: .dev_flow/rules/performance.md#PERF-02
+    owner_kind: rule
+    problem_class: "performance:limit that does not count the work"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що обходить ввід, розмір чи форму якого задає модель або людина"
+    state: open
+    verdicts: []
+    observations:
+      - kind: recurred
+        date: 2026-11-29
+        ref: .dev_flow/tasks/task_20261124_163414_visual-concept.md
+        note: "PL_VIS, фаза 5 (M1 must, 11-27 — сумарна розкладка потоків) і фаза 11 (F1 must — сітка підписів, 10,4 с)"
+      - kind: recurred
+        date: 2026-11-30
+        ref: .dev_flow/tasks/task_20261125_093011_session-view.md
+        note: "PL_SESS, фаза 3: рецензія, раунд 1 — M2 (прохід «без збігу» — 35 с), S1 (`closeNames` — 18,7 с)"
+      - kind: recurred
+        date: 2026-12-07
+        ref: .dev_flow/tasks/task_20261207_110100_map-block.md
+        note: "рецензія, раунд 1 FAIL — обхід верхнього рівня макета, 2,8 с на 1,7 тис. символів"
+      - kind: recurred
+        date: 2026-12-12
+        ref: .dev_flow/tasks/task_20261212_085424_named-values.md
+        note: "PL_NVAL, фаза 2: рецензія, раунд 13, F2; межа глибини рекурсії не обмежує роботи (SP_NVAL_DEC_10)"
+      - kind: recurred
+        date: 2026-12-17
+        ref: .dev_flow/tasks/task_20261217_162611_command-templates.md
+        note: "рецензія, раунд 1 — PERF-02 і PERF-03"
+      - kind: recurred
+        date: 2026-12-19
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "PL_NEXT, фаза 4: рецензія, раунд 1, 1 — вхід `tools.<name>` зі спільними частинами, експоненційний обхід"
+  - id: LED_20261222_12
+    lesson: "рішення над текстом моделі чи людини приймає прохід за індексом, а не вираз із сусідніми квантифікаторами на той самий символ: рядок огородження на 506 символів розбирався 13 с (PL_VIS, фаза 2, B2)"
+    artifact: .dev_flow/rules/performance.md#PERF-01
+    owner_kind: rule
+    problem_class: "performance:backtracking regex over outside text"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що застосовує регулярний вираз до вводу моделі, людини чи файла"
+    state: open
+    verdicts: []
+    observations: []
+  - id: LED_20261222_11
+    lesson: "словник з ключами-іменами, які пише агент чи людина, — `Map` або об'єкт без прототипу: `constructor` і `toString` розв'язувались у члени прототипу, а `__proto__` губив запис (PL_NVAL, раунд 15, M1)"
+    artifact: .dev_flow/rules/structure.md#STRUCT-09
+    owner_kind: rule
+    problem_class: "structure:plain object keyed by outside names"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що тримає таблицю за іменами зовні"
+    state: open
+    verdicts: []
+    observations: []
+  - id: LED_20261222_10
+    lesson: "текст, перед яким у розмові немає виклику інструментів мода, називає їх повними іменами хоста: голе `context_tag` у вступі давало «No such tool available» у 18 сесіях (SP_CTX_02_27, 02_64)"
+    artifact: .dev_flow/rules/structure.md#STRUCT-08
+    owner_kind: rule
+    problem_class: "structure:bare name of the mod's tool"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що міняє текст для агента на старті сесії, після компактизації чи застосування"
+    state: open
+    verdicts: []
+    observations: []
+  - id: LED_20261222_09
+    lesson: "відповідь інструмента називає стан, який виклик переніс, зі значеннями: «5 kept» агент прочитав як збережені визначення, а не статуси, і працював із закритими етапами (C_SESS_DEC_27, SP_SESS_DEC_33)"
+    artifact: .dev_flow/rules/structure.md#STRUCT-07
+    owner_kind: rule
+    problem_class: "structure:kept state named by a count"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що міняє відповідь інструмента, що замінює стан"
+    state: open
+    verdicts: []
+    observations:
+      - kind: recurred
+        date: 2026-12-05
+        ref: .dev_flow/tasks/task_20261205_090810_session-view-additions.md
+        note: "рецензія, раунд 1 — підсумок плану субагента не називав збережених етапів зі статусом"
+      - kind: recurred
+        date: 2026-12-17
+        ref: .dev_flow/tasks/task_20261217_162611_command-templates.md
+        note: "рецензія, раунд 1 — відповідь не називала лишених параметрів шаблону"
+  - id: LED_20261222_08
+    lesson: "межу, яку інструмент перевіряє на вводі агента, називає схема чи опис інструмента, а не лише відмова: `context_edit` відхиляв довгий `summary`, про межу якого схема мовчала, — 8 відмов у 4 сесіях (SP_CTX_DEC_47)"
+    artifact: .dev_flow/rules/structure.md#STRUCT-06
+    owner_kind: rule
+    problem_class: "structure:input limit unnamed in the schema"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що додає чи міняє межу вводу інструмента"
+    state: open
+    verdicts: []
+    observations:
+      - kind: recurred
+        date: 2026-12-05
+        ref: .dev_flow/tasks/task_20261205_090810_session-view-additions.md
+        note: "рецензія, раунд 1 — меж етапів не було в схемі інструмента"
+  - id: LED_20261222_07
+    lesson: "інструмент, що веде стан головної розмови, відхиляє виклик субагента: перша версія `session_view` брала план субагента за план ведучого (PL_SESS, фаза 1, S1)"
+    artifact: .dev_flow/rules/structure.md#STRUCT-05
+    owner_kind: rule
+    problem_class: "structure:subagent call changes the main state"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що додає інструмент плагіна чи його операцію над станом сесії"
+    state: open
+    verdicts: []
+    observations: []
+  - id: LED_20261222_06
+    lesson: "вхід чи вихід, який зміна додає до застосування правок, у тій самій зміні йде й у засів передачі: пін і слот стану, які згортка обійшла, губилися в новій сесії (PL_FOLD, фаза 3, раунд 1, must)"
+    artifact: .dev_flow/rules/structure.md#STRUCT-04
+    owner_kind: rule
+    problem_class: "structure:apply changed without the seed"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що міняє `applyEdits`, його опції чи те, що після нього отримує реєстр"
+    state: open
+    verdicts: []
+    observations: []
+  - id: LED_20261222_05
+    lesson: "тека, яку мод виводить із сесії, береться з `projectRoot($)`: після `cd` агента `$.session.cwd()` вів архіви в `docs/` і в чужий клон (PL_CTX, фаза 47, SP_CTX_DEC_45)"
+    artifact: .dev_flow/rules/structure.md#STRUCT-03
+    owner_kind: rule
+    problem_class: "structure:folder from the shell's cwd"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що будує шлях від теки сесії"
+    state: open
+    verdicts: []
+    observations: []
+  - id: LED_20261222_04
+    lesson: "предикат рядка чи текст, за яким звіряє хост, має один дім: копії розійшлися — `handoff.ts` не впізнавав нагадувань з атрибутами, а теги й нотатки по-різному переносили злиті рядки викликів (PL_AUD_CTX, CF-4, CF-5)"
+    artifact: .dev_flow/rules/structure.md#STRUCT-01
+    owner_kind: rule
+    problem_class: "structure:copied predicate or literal"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що додає предикат, текст чи дрібну функцію, яка вже є в іншому модулі"
+    state: open
+    verdicts: []
+    observations:
+      - kind: recurred
+        date: 2026-11-30
+        ref: .dev_flow/tasks/task_20261125_093011_session-view.md
+        note: "PL_SESS, фаза 6 (знаки, тони й `main` у двох місцях) і фаза 9 (W7 — маркер у двох місцях)"
+      - kind: recurred
+        date: 2026-12-13
+        ref: .dev_flow/tasks/task_20261212_085424_named-values.md
+        note: "PL_NVAL: рецензія фази 2, F10 (12-12), і фази 7, F6 (`runFailedLine`)"
+      - kind: recurred
+        date: 2026-12-19
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "PL_NEXT, фаза 3 (W8 — текст поза `texts.ts`) і фаза 4 (6 — два `codePoints`; 7 — списки винятку поза `texts.ts`)"
+      - kind: recurred
+        date: 2026-11-27
+        ref: .dev_flow/tasks/task_20261124_163414_visual-concept.md
+        note: "рецензія, F8, F9 — текст відмови у трьох домівках, список поверхонь у двох; 11-29, F12 — префікс `Page: ` складено вдруге"
+      - kind: recurred
+        date: 2026-12-06
+        ref: .dev_flow/tasks/task_20261206_083232_env-skill.md
+        note: "рецензія, раунд 1, 6 — назва плагіна буквальною копією в `register.ts`"
+      - kind: recurred
+        date: 2026-12-17
+        ref: .dev_flow/tasks/task_20261217_162611_command-templates.md
+        note: "рецензія, раунд 2, W8 — предикат першого символу імені в `refs.ts` і `templates.ts`"
+  - id: LED_20261222_03
+    lesson: "порівняння й заміна спільної пам'яті модуля через `await` ідуть одним ланцюгом обіцянок, а довгі чекання — до входу в ланцюг: паралельні побудови маскування затирали новіший стан, а черга, що це виправила, чекала в бюджеті хука (named-values, раунди 17 F1 і 18 N1)"
+    artifact: .dev_flow/rules/concurrency.md#CONC-03
+    owner_kind: rule
+    problem_class: "concurrency:interleaved compare-and-set of module memory"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що читає, чекає й замінює спільну пам'ять модуля"
+    state: open
+    verdicts: []
+    observations:
+      - kind: recurred
+        date: 2026-12-19
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "PL_NEXT, фаза 5: рецензія, раунд 1 — PlanRun після `await`"
+  - id: LED_20261222_02
+    lesson: "обробник, який хост може покинути, спершу рахує всі зміни, а пише лише після перевірки `isAborted()` перед кожним записом: покинуте застосування записало теги, псевдоніми, межу й журнал для рядків, яких хост не взяв (PL_AUD_CTX, CF-2)"
+    artifact: .dev_flow/rules/concurrency.md#CONC-02
+    owner_kind: rule
+    problem_class: "concurrency:commit before the last abort check"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що пише стан в обробнику під бюджетом хоста"
+    state: open
+    verdicts: []
+    observations:
+      - kind: recurred
+        date: 2026-11-29
+        ref: .dev_flow/tasks/task_20261124_163414_visual-concept.md
+        note: "PL_VIS, фаза 10: рецензія, раунд 1, F1 — запис у `place.add`"
+      - kind: recurred
+        date: 2026-11-30
+        ref: .dev_flow/tasks/task_20261125_093011_session-view.md
+        note: "PL_SESS, фаза 1 (P1 — `next.signal` перед записом) і фаза 7 (3 — операція `layout`)"
+  - id: LED_20261222_01
+    lesson: "робота хука, що читає чи пише сховище сесії через `await`, бере теку один раз, у мить події: зміна сесії між подією й чергою ланцюга вела запис у теку нової сесії чи в `<cwd>/undefined/` (PL_AUD_CTX, CF-1)"
+    artifact: .dev_flow/rules/concurrency.md#CONC-01
+    owner_kind: rule
+    problem_class: "concurrency:storage folder read after an await"
+    trigger: "наступна зміна mods/*/hooks/** (фази implement, fix), що читає чи пише сховище сесії через `await`"
+    state: open
+    verdicts: []
+    observations:
+      - kind: recurred
+        date: 2026-11-27
+        ref: .dev_flow/tasks/task_20261124_163414_visual-concept.md
+        note: "PL_VIS, фаза 8: рецензія, раунд 1, F1 — відкладений запис `input` брав теку сесії, коли спрацьовував таймер; відхилення записано в беклог плану (рішення розробника). Те саме правило — рецензія 11-29, F2"
+      - kind: recurred
+        date: 2026-11-30
+        ref: .dev_flow/tasks/task_20261125_093011_session-view.md
+        note: "PL_SESS, фаза 2: рецензія, раунд 1, F2 — тека реакції бралась у мить кроку, а не події"
+      - kind: recurred
+        date: 2026-12-03
+        ref: .dev_flow/tasks/task_20261203_125424_strip-page-waiting.md
+        note: "рецензія, раунд 1 — власний старт сторінки читав теку сховища кілька разів за одну операцію"
+      - kind: recurred
+        date: 2026-12-05
+        ref: .dev_flow/tasks/task_20261205_090810_session-view-additions.md
+        note: "рецензія, раунд 1, 6 — три нові реакції (`onToolEnd`, `markAgentHinted`, `onWindow`) брали теку після `await`; відкладено в беклог PL_SESS"
   - id: LED_20261219_08
     lesson: "рішення над станом лишилося в зв'язуванні: тіло `.catch` хука `turn.step` вирішувало в `register.ts`, які шматки кроку ще віддати, а тест повторював цей зріз замість того, щоб вести код (next-steps, рецензія фази 8 PL_NEXT, F1)"
     artifact: .dev_flow/rules/structure.md#STRUCT-02
@@ -34,6 +398,42 @@ entries:
         date: 2026-12-19
         ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
         note: "фаза 8 PL_NEXT: рецензія, раунд 1, F1 — `given.chunks.slice(given.taken)` у `.catch` зв'язування; перенесено в `caughtStep` (`hooks/step.ts`) з тестом"
+      - kind: recurred
+        date: 2026-11-30
+        ref: .dev_flow/tasks/task_20261125_093011_session-view.md
+        note: "PL_SESS, фаза 7: рецензія, раунд 1, 4 — смужка в `register.tsx`"
+      - kind: recurred
+        date: 2026-12-02
+        ref: .dev_flow/tasks/task_20261202_085957_project-map.md
+        note: "рецензія, раунд 1, S5 — ворота підказки в тілі хука → `mapHintDue`"
+      - kind: recurred
+        date: 2026-12-03
+        ref: .dev_flow/tasks/task_20261203_125424_strip-page-waiting.md
+        note: "рецензія, раунд 3 — `SessionMemory.loadHost`"
+      - kind: recurred
+        date: 2026-12-09
+        ref: .dev_flow/tasks/task_20261209_120957_progress-statuses.md
+        note: "рецензія, раунд 2 — вердикт сесії запиту в `keeperBrief`"
+      - kind: recurred
+        date: 2026-12-10
+        ref: .dev_flow/tasks/task_20261210_110818_keeper-transitions.md
+        note: "рецензія, раунд 1 — облік подій → `remind.ts`"
+      - kind: recurred
+        date: 2026-12-13
+        ref: .dev_flow/tasks/task_20261212_085424_named-values.md
+        note: "PL_NVAL, фаза 6: рецензія, раунд 21, F4 — `runOutcome`, `callWithheld`"
+      - kind: recurred
+        date: 2026-12-14
+        ref: .dev_flow/tasks/task_20261214_143612_skill-constants.md
+        note: "рецензія, раунд 1 — правило теки налаштувань → `space.ts`"
+      - kind: recurred
+        date: 2026-11-27
+        ref: .dev_flow/tasks/task_20261124_163414_visual-concept.md
+        note: "рецензія, F7 — рішення над станом мода в `register.tsx`"
+      - kind: recurred
+        date: 2026-12-13
+        ref: .dev_flow/tasks/task_20261213_133158_verify-aliases.md
+        note: "рецензія, раунд 2, N1 — фільтр `vcs === git` у `register.ts` без тесту: `git_root` питав теку сховища замість кореня проєкту"
   - id: LED_20261219_07
     lesson: "Result фази з живими прогонами назвав pass для рядка Verify, шлях якого прогін не пройшов (квитанція `read` з рядків розмови при протилежному порядку плагінів), а підсумок у README сказав більше за Result (next-steps, рецензія фази 8 PL_NEXT, F6, F12)"
     artifact: .dev_flow/rules/docs.md#DOC-02
@@ -41,16 +441,32 @@ entries:
     problem_class: "docs:live verdict wider than its runs"
     trigger: "наступна фаза з живими прогонами перед позначкою DONE"
     state: open
-    verdicts: []
+    verdicts:
+      - date: 2026-12-22
+        verdict: unchanged
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "вікно 2026-12-19…12-22: порушення повернулося у фазі 9 PL_NEXT і в задачі 2026-12-20 (твердження про хост, ширше за зонд)"
     observations:
       - kind: recurred
         date: 2026-12-19
         ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
-        note: "фаза 8 PL_NEXT: рецензія, раунд 1, F6 і F12 — Result і README виправлено до вердиктів прогонів"
+        note: "фаза 8 PL_NEXT: рецензія, раунд 1, F6 і F12 — Result і README виправлено до вердиктів прогонів; раніше — фаза 1, рецензії 12-18 (E1, E3, W7)"
       - kind: recurred
         date: 2026-12-19
         ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
         note: "фаза 9 PL_NEXT: рецензія, раунд 1, F1 і F3 — поріг зламу кешу виміряно з `--max-budget-usd` драйвера (рядок бюджету після кожного результату) і записано без цієї умови; висновок DEC_06 ширший за режим auto; текст DOC-02 доповнено реченням про умови серії"
+      - kind: recurred
+        date: 2026-12-13
+        ref: .dev_flow/tasks/task_20261213_133158_verify-aliases.md
+        note: "рецензія, раунд 1, S6 — Result фази 11 PL_NVAL каже «серія 2 — pass» ширше за прогін; раунд 2, S10 — «перевірено лише тестами», а тести цього місця не досягають"
+      - kind: answered
+        date: 2026-12-19
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "речення про умови серії й приклад фази 9 PL_NEXT у правилі (0438f6a)"
+      - kind: recurred
+        date: 2026-12-20
+        ref: .dev_flow/tasks/task_20261220_085852_named-values-context-mask.md
+        note: "рецензія, раунд 1, 6 — §02_05 SP_NVAL і пункт 207 навички казали про рівну копію `context` «з `ref` чи без», а зонд перевірив її лише без `ref`"
   - id: LED_20261219_06
     lesson: "специфікація казала, що хост робить, без зонда за цим: `.catch` хука `turn.step` після шматків — «хост закінчує крок як є»; живий зонд показав протилежне (SP_NEXT hooks §02_04; фаза 8 PL_NEXT, ескалація 13:23; рецензія фази 8, F4, F5, F8)"
     artifact: .dev_flow/rules/spec-sweep.md#SPEC-06
@@ -76,7 +492,11 @@ entries:
     problem_class: "docs:rule statements out of sync"
     trigger: "наступна правка правила концепту чи специфікації (фази concept, spec, виправлення рецензії, propagate)"
     state: open
-    verdicts: []
+    verdicts:
+      - date: 2026-12-22
+        verdict: unchanged
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "вікно 2026-12-19…12-22: порушення поверталося в кожній наступній фазі PL_NEXT (7, 8, 9), у задачі 2026-12-20 (знахідка автора) і в самому аудиті 2026-12-22; речення, дописане в правило у фазі 6, не втримало"
     observations:
       - kind: recurred
         date: 2026-12-18
@@ -98,6 +518,42 @@ entries:
         date: 2026-12-19
         ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
         note: "фаза 9 PL_NEXT: рецензія, раунд 1, F4 — після закриття DEC_06 рядок концепту в `docs/_index.md`, заголовки Plan концепту й специфікації, пункт 204 навички хоста, рядок §05_04 про шлях з рядків і §1.1 концепту лишились у старому стані"
+      - kind: recurred
+        date: 2026-12-13
+        ref: .dev_flow/tasks/task_20261212_085424_named-values.md
+        note: "PL_NVAL: рецензії раундів 8, 10, 13, 15, 16, 18, 21–23 (12-12…12-13) — вже після запису правила"
+      - kind: recurred
+        date: 2026-12-13
+        ref: .dev_flow/tasks/task_20261213_083812_named-values-skill.md
+        note: "рецензія, раунд 1, F1 — `guide` до перевірки, шість тверджень"
+      - kind: recurred
+        date: 2026-12-14
+        ref: .dev_flow/tasks/task_20261214_143612_skill-constants.md
+        note: "рецензія, раунд 1 — `fail`"
+      - kind: recurred
+        date: 2026-12-17
+        ref: .dev_flow/tasks/task_20261217_131039_param-aliases.md
+        note: "рецензія, раунд 1 FAIL — два блокувальні в §3.1 концепту"
+      - kind: recurred
+        date: 2026-12-20
+        ref: .dev_flow/tasks/task_20261220_085852_named-values-context-mask.md
+        note: "власна знахідка автора після раунду 1 (рецензія дала DOC-01 pass) — рядок §05_01 лишився за старим правилом після DEC_24"
+      - kind: recurred
+        date: 2026-12-13
+        ref: .dev_flow/tasks/task_20261213_133158_verify-aliases.md
+        note: "рецензія, раунд 1, S4 і S5 — затінення вбудованих імен і BUILTIN_ABSENT вирівняно не в усіх твердженнях"
+      - kind: recurred
+        date: 2026-12-17
+        ref: .dev_flow/tasks/task_20261217_162611_command-templates.md
+        note: "рецензії, раунди 1–4 — третій документ навички відсутній у глосарії; дві назви позначки перевірки; план і парасолька за старим правилом"
+      - kind: answered
+        date: 2026-12-19
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "речення в правилі: твердження без слів самого правила — ребра діаграми станів, опис поля, рядок підсумку в іншому документі (фаза 6 PL_NEXT, 8d3ced0)"
+      - kind: recurred
+        date: 2026-12-22
+        ref: .dev_flow/tasks/task_20261222_082300_audit-all.md
+        note: "рецензія аудиту, раунд 1, F1, F4, F6 — місце архівів вирівняно в п'яти твердженнях, у трьох лишилося старим; позначка DELIVERED; стани дочірніх файлів у таблиці концепту; раунд 2, N3, N4 — четверте твердження про архіви й псевдокод під виправленим типом"
   - id: LED_20261219_03
     lesson: "рядок налагодження обробника `.catch` хука читає `next.error` як `HookFailure` хоста (прості дані `{ kind, message?, budget }`), а не як `Error`: форматер, що знає лише `Error`, пише `object` (next-steps, рецензія фази 5 PL_NEXT: знахідка 2 раунду 1 повторилася як N1 раунду 2)"
     artifact: .dev_flow/rules/errors.md#ERR-01
@@ -106,7 +562,27 @@ entries:
     trigger: "наступна фаза implement, що додає обробник `.catch` хука в mods/*/hooks/**"
     state: open
     verdicts: []
-    observations: []
+    observations:
+      - kind: recurred
+        date: 2026-11-27
+        ref: .dev_flow/tasks/task_20261124_163414_visual-concept.md
+        note: "PL_VIS, фаза 8: рецензія, раунд 1, F2 — невідому теку сесії пропущено мовчки; відхилення записано в беклог плану (рішення розробника). Те саме правило — рецензії 11-27 (F6, F11) і 11-29 (F7)"
+      - kind: recurred
+        date: 2026-11-30
+        ref: .dev_flow/tasks/task_20261125_093011_session-view.md
+        note: "PL_SESS, фаза 1 (S5 — `loadSession`) і фаза 9 (W6 — збій без рядка налагодження)"
+      - kind: recurred
+        date: 2026-12-06
+        ref: .dev_flow/tasks/task_20261206_083232_env-skill.md
+        note: "рецензія, раунд 1, 3 — `settle` у збирачі; відкладено в беклог PL_ENV"
+      - kind: recurred
+        date: 2026-12-19
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "PL_NEXT, фаза 5: рецензія, раунд 1 — `.catch` чотирьох хуків без рядка про збій; раунд 2, N1 — `HookFailure` як `object`"
+      - kind: answered
+        date: 2026-12-19
+        ref: .dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md
+        note: "речення про `next.error` як `HookFailure`, а не `Error` (фаза 5 PL_NEXT, 27da7da)"
   - id: LED_20261219_02
     lesson: "специфікація, що будує вихід (текст, серіалізацію, лічбу) зі значення, розмір якого задає вхід, каже, що обмежує роботу побудови і що вихід каже на межі: точна лічба чи повна серіалізація значення зі спільними частинами росте експоненційно (SP_NEXT hooks §02_07 CUT, вхід `tools.<name>`; рецензії фаз 3–4 PL_NEXT, P6, знахідка 1)"
     artifact: .dev_flow/rules/spec-sweep.md#SPEC-04

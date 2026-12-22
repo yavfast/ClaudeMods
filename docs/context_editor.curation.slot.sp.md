@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-17
-> **Updated:** 2026-10-17
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md); частина [курування історії](./context_editor.curation.sp.md)
 > **Concept:** [C_CTX_06](./context_editor.curation.concept.md#C_CTX_06)
 >
@@ -35,11 +35,11 @@
 
 | Field | Type | Required | Default | Constraints | Description |
 |-------|------|----------|---------|-------------|-------------|
-| items | list<StateItem> | yes | `[]` | ≤ MAX_STATE_ITEMS; разом з тегами й нотатками — у межі файлу MAX_QUEUE_BYTES | Пункти слота стану |
-| nextItem | int | yes | 1 | ≥ 1, більше за число кожного `id` в `items` | Число наступного пункту |
-| docChecked | bool | yes | false | — | PinDocument ([SP_CTX_02_68](./context_editor.curation.edits.sp.md#SP_CTX_02_68)) уже переглянув перший рядок сесії |
+| items | list<StateItem>? | no | — | ≤ MAX_STATE_ITEMS; разом з тегами й нотатками — у межі файлу MAX_QUEUE_BYTES | Пункти слота стану |
+| nextItem | int? | no | — | ≥ 1, більше за число кожного `id` в `items` | Число наступного пункту |
+| docChecked | bool? | no | — | — | PinDocument ([SP_CTX_02_68](./context_editor.curation.edits.sp.md#SP_CTX_02_68)) уже переглянув перший рядок сесії |
 
-Реєстр, записаний до фази 44, полів `items` і `nextItem` не має: відсутність читається як `[]` і 1, і мод пише їх лише разом із першою правкою `state`.
+Усі три поля необов'язкові: відсутність `items` і `nextItem` читається як `[]` і 1, і мод пише їх лише разом із першою правкою `state`; відсутність `docChecked` — як `false`.
 
 Invariants: `id` унікальні; `len(STATE_REBUILT) + len(Assemble(items))` + довжина рядка архіву ≤ MAX_TEXT; `firstPromptPinned` реєстру з цієї версії ніхто не читає; PinSummary ([SP_CTX_02_21](./context_editor.handoff.sp.md#SP_CTX_02_21)) і далі пише його для старіших версій.
 
@@ -116,3 +116,4 @@ Transition rules:
 | Date | Change |
 |------|--------|
 | 2026-10-17 | structural-event: розділи 01_29, 02_67, 04_08 перенесено дослівно з [context_editor.curation.sp.md](./context_editor.curation.sp.md) (аудит dev-flow, Docs Scaling `hard_split`: 14 640 слів); якорі незмінні |
+| 2026-12-22 | Аудит docs: 01_29 — `items`, `nextItem`, `docChecked` необов'язкові, як тип TagRegistry у `hooks/tags.ts` |

@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261215_113900_mcp-apps-host`
 > **Created:** 2026-12-15 11:39
-> **Last updated:** 2026-12-15 11:40
+> **Last updated:** 2026-12-22 09:48
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-0da8cc5e`
 > **Autonomy:** `checkpoints`
@@ -65,6 +65,8 @@
 ## Coordination Notes
 
 Спайк віджетів — задача `task_20261215_090057_widgets-api`, `in-progress`: чекає слова розробника про коміт. Цей концепт спирається на спайк, тож коміти обох задач можна робити разом або спайк першим.
+
+- 2026-12-22 09:48 [claude-session-02ede1f2] — аудит: спайк, цей концепт і обидві задачі закомічено в ae2f831 (2026-12-15); `task_20261215_090057_widgets-api` — `done`. Тут лишається слово розробника про концепт.
 
 ## Blocking Issues
 

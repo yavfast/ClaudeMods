@@ -25,4 +25,4 @@ In task_PL_AUD_CTX the Ф5 entry had to correct earlier entries whose times were
 - 2026-10-13 14:00 — фаза 35 закомічена   (time guessed, not from git or `date`)
 ```
 
-**Provenance:** [task_PL_AUD_CTX](../tasks/task_PL_AUD_CTX.md) (Ф5 entry), audit 2026-10-17; log archived in [session_2026-10-17](../session_history/session_2026-10-17.md).
+**Provenance:** `task_PL_AUD_CTX` (Ф5 entry), audit 2026-10-17; full text: `git show 1e653e7^:.dev_flow/tasks/task_PL_AUD_CTX.md`.

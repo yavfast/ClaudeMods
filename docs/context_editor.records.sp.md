@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-11-17
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §01_13–01_26 специфікації [SP_CTX](./context_editor.sp.md): AliasRegistry, Boundary, HandoffRequest, HandoffSeed, Stage, Journal, Telemetry, Note, QueuedDelivery, HostAttachState, ApplyLedger, Capabilities, CapabilityCache. Читати, коли змінюєте файли стану сесії.
@@ -99,7 +99,7 @@ Fields:
 | id | int | yes | — | мс від епохи | Час збирання; ім'я файлів засіву в сховищі старої сесії і `reportId` звіту нової |
 | rows | list<Row> | yes | — | 1..ROW_WINDOW − SEED_ROOM рядків; жоден не має `handle`; проходить [SP_CTX_02_23](./context_editor.handoff.sp.md#SP_CTX_02_23) | Засіяні рядки |
 | file | string | yes | — | `<old storage>/<id>/seed.json` | Файл з `rows` (JSON-список Row), доступний лише власникові; пишеться командою хоста, тож межа 4 MiB файлового API хоста його не обмежує |
-| archive | string | yes | — | `<old storage>/<id>.json` або `""` | Архів оригіналів змінених рядків; `""`, коли жодна правка не застосувалась |
+| archive | string | yes | — | `<archives>/<id>.json` або `""` | Архів оригіналів змінених рядків; `""`, коли жодна правка не застосувалась |
 | report | ApplyReport | yes | — | [SP_CTX_01_05](./context_editor.structures.sp.md#SP_CTX_01_05) | Звіт застосування правок черги до засіву |
 | visible | list<Row> | yes | — | рядки з `handle` старої сесії; лише в пам'яті, у файл не пишуться | Рядки, до яких BuildSeed застосував правки (вхід ApplyEdits) — «до» для RebindTags у кроці реєстрів |
 | edits | list<QueuedEdit> | yes | `[]` | ≤ MAX_QUEUE_EDITS | Пакет, який узяв BuildSeed, до перевірки `pin` — «пакет» для RebindTags; застосовані — ті, чий опис є в `report.applied` |
@@ -169,7 +169,7 @@ JournalEntry — варіант за полем `kind`:
 |------|------|----------|
 | `apply` | `at: int` (мс від епохи, `reportId` застосування), `edits: int` (≥ 1, застосовані правки), `archive: string` (шлях архіву або `""`), `compressed: list<string>` (≤ MAX_QUEUE_EDITS, без повторів), `deferred?: int` (≥ 1; PL_HELP, фаза 3), `idle?: true` (PL_HELP, фаза 5) | Застосування пакета компактизацією ([SP_CTX_02_07](./context_editor.apply.sp.md#SP_CTX_02_07)); `compressed` — `input.file_path` викликів `Read` у парах, які застосовані правки стиснули, прибрали або згорнули; `deferred` — скільки відкладених правок узяло застосування (змінено C_HELP, реалізовано; поле [SP_HELP_01_08](./context_helper.sp.md#SP_HELP_01_08)): є лише коли їх > 0, тож запис без відкладених правок не змінився; значення не ціле ≥ 1 робить журнал нечитним; `idle` — застосування в простої (змінено C_HELP, реалізовано; поле того самого розділу SP_HELP): є лише як `true`, коли команду запустив таймер простою (IdleRun, [SP_HELP_02_11](./context_helper.batches.sp.md#SP_HELP_02_11)) і його позначка ще діяла — `applyDeferred` з `coldSince`, що дорівнює `lastRequestAt`; застосування, перед командою якого пройшов хід, вибирає лише за SelectEdits і поля не має; будь-яке інше значення робить журнал нечитним |
 | `changed` | `at: int`, `path: string` | Агент змінив інструментом з WRITE_TOOLS файл, названий у `compressed` якогось запису `apply` ([SP_CTX_02_16](./context_editor.tags.sp.md#SP_CTX_02_16)); пізніше читання цього шляху — не повторне читання стиснутого, а читання нового вмісту |
-| `reread` | `at: int`, `path: string`, `tool_use_id: string`, `archive: bool` | Агент знову прочитав `Read` шлях, названий у `compressed` запису `apply`, після якого не було запису `changed` з тим самим шляхом (`archive = false`), або файл архіву чи медіа застосування — шлях `archive` або шлях усередині `<storage>/<at>/` (`archive = true`) ([SP_CTX_02_16](./context_editor.tags.sp.md#SP_CTX_02_16)) |
+| `reread` | `at: int`, `path: string`, `tool_use_id: string`, `archive: bool` | Агент знову прочитав `Read` шлях, названий у `compressed` запису `apply`, після якого не було запису `changed` з тим самим шляхом (`archive = false`), або файл архіву чи медіа застосування — шлях `archive` або шлях у теці медіа поруч з ним, `<archives>/<at>/` (у застосувань до фази 35 — `<storage>/<at>/`) (`archive = true`) ([SP_CTX_02_16](./context_editor.tags.sp.md#SP_CTX_02_16)) |
 | `ask` | поля [SP_HELP_01_08](./context_helper.sp.md#SP_HELP_01_08): `at`, `folds`, `parts`, `calls`, `in`, `out`, `verified`, `rejected`, `status`, `errand?` | Питання агента до архіву згорток через `context_helper` ([SP_HELP_02_03](./context_helper.ask.sp.md#SP_HELP_02_03)), після кожного питання, що дійшло до помічника (PL_HELP, фаза 1; `errand` — лише питання з доручення, фаза 1 його не пише); суми записів — рядок `Helper` телеметрії ([SP_CTX_02_28](./context_editor.telemetry.sp.md#SP_CTX_02_28)) |
 | `cache` | поля [SP_HELP_01_08](./context_helper.sp.md#SP_HELP_01_08): `at` (кінець кроку), `idle` (мс від останнього запиту до початку кроку), `read`, `written`, `input` — ціле ≥ 0; `messages` — ціле ≥ 0 чи null; `mismatch` — bool чи null | Перевірка вердикту «холодний» годинника кешу першим кроком основного ходу з `usage` (JournalCache, [SP_CTX_02_31](./context_editor.telemetry.sp.md#SP_CTX_02_31); [SP_HELP_02_09](./context_helper.batches.sp.md#SP_HELP_02_09); PL_HELP, фаза 2): один запис на вердикт, після запису Confirm у реєстр; число записів і з них `mismatch = true` — рядок `Cache clock checks` телеметрії ([SP_CTX_02_28](./context_editor.telemetry.sp.md#SP_CTX_02_28)) |
 
@@ -333,6 +333,7 @@ CapEntry: `compact` і `attachments` — `reached` \| `passed` (кожне не�
 
 | Date | Change |
 |------|--------|
+| 2026-12-22 | Аудит docs: 01_19 `reread` — медіа поруч з архівом (фаза 35), як у `withReread`; 01_17 — архів засіву в каталозі архівів |
 | 2026-11-17 | PL_HELP фаза 5: 01_19 — поле `idle?: true` запису `apply` (застосування з команди IdleRun, поки її позначка діє; інше значення робить журнал нечитним; [SP_HELP_01_08](./context_helper.sp.md#SP_HELP_01_08)) |
 | 2026-11-16 | PL_HELP фаза 3: 01_19 — поле `deferred?` запису `apply` (≥ 1, лише коли застосування взяло відкладені правки; [SP_HELP_01_08](./context_helper.sp.md#SP_HELP_01_08)) |
 | 2026-11-16 | PL_HELP фаза 2: 01_19 — вид запису журналу `cache` (поля [SP_HELP_01_08](./context_helper.sp.md#SP_HELP_01_08)); 01_20 — поле `checks` підсумку журналу й поле `clock` телеметрії (лише `context_list`) |

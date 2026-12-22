@@ -3,14 +3,14 @@
 > **Code:** C_HELP
 > **Status:** active
 > **Created:** 2026-11-16
-> **Updated:** 2026-12-06
+> **Updated:** 2026-12-22
 > **Author:** Claude (Opus 5.5) разом з alexandr.yavorsky
 > **Owner:** супровідник модів проєкту ClaudeMods
 > **Complexity:** medium
 > **Criticality:** supporting
 >
 > **Depends on:** [C_CTX](./context_editor.concept.md) — редактор контексту: черга й застосування правок між ходами, реєстр сесії, нотатки з нагадуваннями, телеметрія, передача в нову сесію, обхід хуків; [C_FOLD](./context_folds.concept.md) — згортки, рівні, архів, розгортання з поверненням, довіра за авторством
-> **Used by:** [C_ENV](./context_environment.concept.md) — середовище агента: поради огляду пише помічник (draft)
+> **Used by:** [C_ENV](./context_environment.concept.md) — середовище агента: поради огляду пише помічник (active)
 > **Spike:** [context_helper](./context_helper.spike.md) — механізми хоста на sonnet (три зонди), зовнішні докази, каталог задач; [context_supervisor](./context_supervisor.spike.md) — безпечний момент для всього, що мод додає агентові без запиту
 > **Specification:** [SP_HELP](./context_helper.sp.md)
 > **Plan:** [PL_HELP](./context_helper.plan.md) (completed)
@@ -411,3 +411,4 @@
 | 2026-11-16 | DEC_10 закрито зондом: простій понад годину й новий процес підтверджено; нова умова — відмова команд після переривання |
 | 2026-11-16 | Статус active (розробник, разом з комітом SP_HELP); DEC_10: обґрунтування уточнено (команду зонда запускав окремий плагін з маркером мода), переривання — Esc посеред ходу чи `interrupt` у stream-json |
 | 2026-12-06 | Зміна C_ENV: поради огляду середовища — єдиний виклик помічника, який запускає мод (§1.1, [C_ENV_DEC_05](./context_environment.concept.md#C_ENV_DEC_05)) |
+| 2026-12-22 | Аудит docs: `Used by` — C_ENV `active` |

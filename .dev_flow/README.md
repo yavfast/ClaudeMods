@@ -1,4 +1,4 @@
-> dev-flow project primer · `.dev_flow/` · version 4 — generated from the dev-flow skill (`templates/primer_dev_flow.md`); do not edit: the skill replaces this file with a newer version.
+> dev-flow project primer · `.dev_flow/` · version 5 — generated from the dev-flow skill (`templates/primer_dev_flow.md`); do not edit: the skill replaces this file with a newer version.
 
 # `.dev_flow/` — the working directory of dev-flow
 
@@ -64,7 +64,7 @@ Source: SKILL.md § Rules for all phases
 
 `rules/principles.md` names the reasons rules share; a principle has no severity and never overrides a rule.
 
-`skills/` — distilled knowledge of the technologies the project uses: "check `_index.yaml` and load matching skills BEFORE external research; a skill's "Pitfalls"/"Usage in This Project" override generic knowledge"; "a *stale* one (tool/framework version or context drifted) is demoted and must be re-grounded before it can override fresh research".
+`skills/` — distilled knowledge of the technologies the project uses: "check `_index.yaml` and load matching skills BEFORE external research; a skill's "Pitfalls"/"Usage in This Project" override generic knowledge"; "a *current* matching skill outranks the model's general prior, a *stale* one is re-grounded first".
 
 `tools/` — the project's tools: scripts with a contract, run by the `run` line of their entry in `tools/_index.yaml`; "a matching tool replaces a hand-rolled check". Each tool has a card in `tools/cards/` with what it does, its limits and its effects — read it before the first run. "Trust is established in one place: the tools step of audit", and its code, card and samples change only through the skill.
 

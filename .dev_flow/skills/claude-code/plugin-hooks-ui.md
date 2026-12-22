@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksUi
 domain: claude-code
 topics: [ui.render, surfaces, vscode, terminal, svg, pane, markdown, mermaid, ui.press, simple-browser, local-server, prompt.submit, prompt.fill]
 source: implementation
-updated: 2026-12-02
+updated: 2026-12-17
 kind: procedural
 promotion: candidate
 freshness:
@@ -13,7 +13,13 @@ freshness:
 
 # Моди Claude Code: поверхні й малювання — VS Code, термінал, панелі, сторінка мода
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 93, 94, 95, 97, 99, 104–107, 116–124, 131, 137 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти її списку пасток на цю тему, з тими самими номерами (якір `#p<N>`). Який пункт у якому файлі, каже лише [покажчик](plugin-hooks.md#pitfalls): туди ведуть посилання «plugin-hooks N» / «навичка, пункт N». Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
+
+## Contents
+
+- [Applicability Boundary](#applicability-boundary) — коли застосовувати і на яких версіях хоста перевірено пункти
+- [Pitfalls](#pitfalls) — що малюють VS Code і термінал: картка `ToolUse`, панель, смуга над полем вводу, `Svg`, `Box`, таблиці й ширина місця; натискання, форми й запити; локальна сторінка; рядки викликів, які показує сам хост
+- [Structural events](#structural-events) — поділи файлу й перенесення пунктів
 
 ## Applicability Boundary
 

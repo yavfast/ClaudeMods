@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksMessaging
 domain: claude-code
 topics: [session.send, session.receive, SendMessage, ListAgents, peer, cross-session, crossSessionInbound, sessions-registry, rename, rate-limit, prompt.submit, session.append, agent-teams, TeamCreate]
 source: implementation
-updated: 2026-12-13
+updated: 2026-12-22
 kind: procedural
 promotion: candidate
 freshness:
@@ -13,7 +13,7 @@ freshness:
 
 # Моди Claude Code: повідомлення між сесіями
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 108–115 її списку пасток, з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Свідчення — спайк [`docs/agent_messaging.spike.md`](../../../docs/agent_messaging.spike.md) (Entry 2–5) і журнали проби в `.dev_flow/cache/live-test/agent-messaging/`.
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти її списку пасток на цю тему, з тими самими номерами (якір `#p<N>`). Який пункт у якому файлі, каже лише [покажчик](plugin-hooks.md#pitfalls): туди ведуть посилання «plugin-hooks N» / «навичка, пункт N». Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав. Свідчення — спайк [`docs/agent_messaging.spike.md`](../../../docs/agent_messaging.spike.md) (Entry 2–5) і журнали проби в `.dev_flow/cache/live-test/agent-messaging/`.
 
 ## Applicability Boundary
 
@@ -55,7 +55,7 @@ freshness:
 140. **Іменований рядок мода в чаті: `$.session.append` з `{ type: 'system', name: '<plugin>.<name>' }`** (CLI 2.1.334, термінал; VS Code 2.1.334 за кодом бандла; 2026-12-03; task_20261203_125424_strip-page-waiting, `.dev_flow/cache/live-test/strip-probe/` (проби 1–3), `strip-l11/` (живий прогін L11), проба 3 і L11). `name` — літерал `<plugin>.<name>`; рядок зберігається як `system`/`informational` з `pluginRow: { plugin, name, data }`, модель його не бачить. Термінал просить `ui.render` `{ plugin, component: '<name>' }` з `props { text, data? }` і `requestId` `row:<uuid>` і малює дерево мода (кнопки натискаються мишею); у пробі 3 рядок з'явився лише з наступним оновленням транскрипту, у L11 (рядок з `session.start` до першого запиту) — одразу. Відповідь `append` — `{ message, uuid }` або `{ deny }` (відмова плагіна вище): `deny` не кидає, тож його треба перевіряти. Розширення VS Code 2.1.334 `pluginRow` не обробляє (рядок `informational` пропускає) — там адреса йде рядком `$.ui.log` ([пункт 62](plugin-hooks-commands.md#p62)). Рядок, доданий з `session.start` у L11, ліг перед першим запитом, і наступний запит пройшов без `thinking_drop`; випадок посеред потокової відповіді ([пункт 86](plugin-hooks-context.md#p86)) для рядка `system` не перевірено.
 
 <a id="p163"></a>
-163. **Повідомлення субагента головній розмові (`SendMessage` до `main`) не проходить `session.receive`** (CLI 2.1.346, проба PL_NVAL фази 1, крок B: плагін `nv-probe` рівня user через `--plugin-dir`, sonnet, 2026-12-12; `.dev_flow/cache/live-test/named-values-probe/stepB/`; stream-json, p6, p6b, p6c). Воно приходить `prompt.submit` з `origin: { kind: 'peer' }`, `isMeta: true`, без `turnId`. Коли воно починає хід, переписаний `text` хост відкидає: «prompt.submit: the chain left another text and no row takes it (a slash command's typed line, or a hidden prompt); it stands as it came» (p6b). Переписаний рядок `session.append` дверей `prompt` з origin `peer` модель і транскрипт читають (p6c), але sec-default оминає частину дверей `session.append` плагіна рівня user ([пункт 154](plugin-hooks-context.md#p154)). Повідомлення, що приходить посеред ходу (`turnId` є), не перевірено; типи 2.1.339 кажуть, що тоді переписування `prompt.submit` діє.
+163. **Повідомлення субагента головній розмові (`SendMessage` до `main`) не проходить `session.receive`** (CLI 2.1.346, проба PL_NVAL фази 1, крок B: плагін `nv-probe` рівня user через `--plugin-dir`, sonnet, 2026-12-12; `.dev_flow/cache/live-test/named-values-probe/stepB/`; stream-json, p6, p6b, p6c). Воно приходить `prompt.submit` з `origin: { kind: 'peer' }`, `isMeta: true`, без `turnId`. Коли воно починає хід, переписаний `text` хост відкидає: «prompt.submit: the chain left another text and no row takes it (a slash command's typed line, or a hidden prompt); it stands as it came» (p6b). Переписаний рядок `session.append` дверей `prompt` з origin `peer` модель і транскрипт читають (p6c), але sec-default оминає частину дверей `session.append` плагіна рівня user ([пункт 154](plugin-hooks-context.md#p154)). Повідомлення, що приходить посеред ходу (`turnId` є), переписує вже `prompt.submit` — [пункт 171](#p171).
 
 <a id="p167"></a>
 167. **У stream-json 2.1.346 команди агентів немає** (CLI 2.1.346, проба PL_NVAL фази 1, крок B: плагін `nv-probe` рівня user через `--plugin-dir`, sonnet, 2026-12-12; `.dev_flow/cache/live-test/named-values-probe/stepB/`; p6). Інструмента `TeamCreate` модель не отримує навіть з `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` і `teammateMode: "in-process"` у налаштуваннях; `Agent` з `name` дає фонового субагента без ознаки тімейта. Доставку тімейта (`session.receive` з повідомленням тімейта) у stream-json не спостерегти; у терміналі вона потребує tmux чи режиму в процесі, а tmux на цій машині немає.

@@ -28,7 +28,7 @@ while (isBlank(line.charAt(start))) start++
 const FENCE_LINE = /^[ \t]*```[ \t]*([\w.+-]*)[ \t]*(.*?)[ \t]*\r?$/   // backtracks for ages on "```" + spaces + "\rx"
 ```
 
-**Provenance:** [task_20261124_163414_visual-concept](../tasks/task_20261124_163414_visual-concept.md), subtask «implement — PL_VIS, фаза 2», Review Rounds row «2 (implement, фаза 2)» (B2).
+**Provenance:** [task_20261124_163414_visual-concept](../tasks/task_20261124_163414_visual-concept.md), subtask «implement — PL_VIS, фаза 2», Review Rounds row «2 (implement, фаза 2)» (B2). The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261124_163414_visual-concept.md`.
 
 ## PERF-02 — Let a limit meant to bound time count the work done, every read included, not the result kept (should)  {#PERF-02}
 
@@ -56,7 +56,7 @@ function check(ctx: Ctx, expr: Expr, type: TypeSpec, at: At, holder: string): Ch
 if (ctx.placed >= MAX_EXPANDED_VALUES) return CUT   // counts only what the tree keeps
 ```
 
-**Provenance:** [task_20261124_163414_visual-concept](../tasks/task_20261124_163414_visual-concept.md), subtask «implement — межі дерева (беклог W3, перед фазою 3)», Review Rounds rows «1 (implement, межі дерева)» (B1, B2) and «2 (implement, межі дерева)» (N1).
+**Provenance:** [task_20261124_163414_visual-concept](../tasks/task_20261124_163414_visual-concept.md), subtask «implement — межі дерева (беклог W3, перед фазою 3)», Review Rounds rows «1 (implement, межі дерева)» (B1, B2) and «2 (implement, межі дерева)» (N1). The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261124_163414_visual-concept.md`.
 
 ## PERF-03 — Test membership inside a loop over such input with a set, not a list scan (should)  {#PERF-03}
 
@@ -81,4 +81,4 @@ if (seen.has(id)) duplicate(...) else { seen.add(id); kept.push(id) }
 if (kept.includes(id)) duplicate(...)    // a list scan per element, per copy
 ```
 
-**Provenance:** split from PERF-02 by the review of PL_VIS phase 3 (P6); first seen in [task_20261124_163414_visual-concept](../tasks/task_20261124_163414_visual-concept.md), subtask «implement — межі дерева (беклог W3, перед фазою 3)», Review Rounds rows «1 (implement, межі дерева)» (B1, B2) and «2 (implement, межі дерева)» (N1).
+**Provenance:** split from PERF-02 by the review of PL_VIS phase 3 (P6); first seen in [task_20261124_163414_visual-concept](../tasks/task_20261124_163414_visual-concept.md), subtask «implement — межі дерева (беклог W3, перед фазою 3)», Review Rounds rows «1 (implement, межі дерева)» (B1, B2) and «2 (implement, межі дерева)» (N1). The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261124_163414_visual-concept.md`.

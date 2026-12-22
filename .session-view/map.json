@@ -332,6 +332,7 @@
     "docs/_index.md",
     "docs/_glossary.md",
     "docs/_framework.md",
+    "docs/_dev_flow.md",
     "docs/ext_adoption/**",
     "docs/render_surfaces.spike.md",
     "docs/context_service_info.spike.md",
@@ -380,7 +381,8 @@
    "kind": "document",
    "about": "C_VIS, SP_VIS, PL_VIS: нотація, малювання, місця показу",
    "bind": [
-    "docs/visual.*"
+    "docs/visual.*",
+    "docs/visual_*"
    ]
   },
   {
@@ -400,6 +402,16 @@
    "bind": [
     "docs/agent_mail.*",
     "docs/agent_messaging.*"
+   ]
+  },
+  {
+   "id": "docs.apps",
+   "name": "Документи застосунків MCP",
+   "kind": "document",
+   "about": "C_APPS (чернетка) і спайк claude_widgets: мод visual як хост виглядів MCP Apps",
+   "bind": [
+    "docs/mcp_apps.*",
+    "docs/claude_widgets.*"
    ]
   },
   {
@@ -456,7 +468,8 @@
    "kind": "other",
    "about": "Робочий стан процесу розробки в .dev_flow",
    "bind": [
-    ".dev_flow/active_context.md"
+    ".dev_flow/active_context.md",
+    ".dev_flow/README.md"
    ]
   },
   {
@@ -473,12 +486,15 @@
    "id": "devflow.knowledge",
    "name": "Правила, навички, інструменти",
    "kind": "document",
-   "about": "Правила коду, навички про хост і збирання, інструменти процесу, аудити",
+   "about": "Правила коду, навички про хост і збирання, інструменти процесу, аудити, журнал втручань, чеклісти фаз, накладки ролей",
    "bind": [
     ".dev_flow/rules/**",
     ".dev_flow/skills/**",
     ".dev_flow/tools/**",
-    ".dev_flow/audit/**"
+    ".dev_flow/audit/**",
+    ".dev_flow/roles/**",
+    ".dev_flow/evidence/**",
+    ".dev_flow/checklists/**"
    ]
   }
  ],
@@ -595,6 +611,11 @@
   },
   {
    "from": "docs.mail",
+   "to": "docs",
+   "kind": "partOf"
+  },
+  {
+   "from": "docs.apps",
    "to": "docs",
    "kind": "partOf"
   },

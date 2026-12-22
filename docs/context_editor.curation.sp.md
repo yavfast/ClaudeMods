@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-11-14
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 > **Children:** [edits](./context_editor.curation.edits.sp.md) — джерело й поля правок, слова людини, `describe`, відкривачі, перевірка залежностей, слід, застаріле читання, готові заміни, піни, правила й тексти навички (active); [slot](./context_editor.curation.slot.sp.md) — пункти слота стану й операція `state` (active); [hostrows](./context_editor.curation.hostrows.sp.md) — рядки хоста (active); [verification](./context_editor.curation.verification.sp.md) — критерії перевірки (active)
 > **Concept:** [C_CTX_06](./context_editor.curation.concept.md#C_CTX_06)
@@ -78,7 +78,7 @@
 | Data/state changes | `hostrows.json` можна видалити: список рядків хоста порожніє, а самі рядки лишаються в розмові. Полів `quoted` правок, `items`, `nextItem`, `docChecked` реєстру старіша версія не бачить: її розбір пропускає зайві поля (parseRegistry зливає невідомі поля верхнього рівня, checkShape і isTag зайвих ключів не перевіряють). Ламають її розбір лише причина `superseded` тегу `review`, операція `state` і `drop` з `host` у черзі: реєстр чи черга для неї `unreadable`. Перед поверненням версії — прибрати теги `superseded` (або видалити `tags.json` сесії) і застосувати чи видалити чергу з правками `state` і `drop` з `host` |
 | Artifacts | `skills/context-stages/curation.md` прибирається разом із рядком навички про нього |
 | Dependent modules | тексти замін цієї версії лишаються в збережених сесіях як інертний текст; старіша версія не розпізнає нових голів як заміну, тож позначки `*` переліку й R5 їх не бачать — прийнято |
-| External contracts | параметри `state`, `"rules"` і ціль `host` правки `drop` зникають з інструментів; повернення попередження замість відмови — у PersonWarnings ([SP_CTX_02_02](./context_editor.edits.sp.md#SP_CTX_02_02)); повернення R1 — рядок таблиці [SP_CTX_01_11](./context_editor.structures.sp.md#SP_CTX_01_11) |
+| External contracts | параметри `state`, `"rules"` і ціль `host` правки `drop` зникають з інструментів; повернення попередження замість відмови — у PersonWarnings ([SP_CTX_02_02](./context_editor.edits.sp.md#SP_CTX_02_02)); повернення R1 — рядок таблиці [SP_CTX_01_11](./context_editor.structures.sp.md#SP_CTX_01_11), його текст — у версії до 2026-12-22 (git `76c87c2`) |
 
 Кожен механізм відокремлюваний ([C_CTX_06_12](./context_editor.curation.concept.md#C_CTX_06_12)): правила навички відкочуються текстом, тексти замін — як у [C_CTX_DEC_25](./context_editor.core.concept.md#C_CTX_DEC_25), список рядків хоста — без запису `hostrows.json` і без цілі `host`.
 
@@ -199,6 +199,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-22 | Аудит docs: §06 — де лежить текст вилученого R1 |
 | 2026-11-14 | PL_FOLD, фаза 3 ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)): перевірка слів людини — відмова лише для слів, що зникли б без сліду; згортання бере рядки людини в архів |
 | 2026-10-21 | Фаза 47 ([SP_CTX_DEC_45](./context_editor.decisions-21.sp.md#SP_CTX_DEC_45)): ARCHIVE_ROOM — запас від довжини кореня проєкту сесії, не робочого каталогу |
 | 2026-10-17 | structural-event (аудит dev-flow, Docs Scaling `hard_split`: 14 640 слів): поділ на дочірні файли за модулями, розділи перенесено дослівно, якорі незмінні — [edits](./context_editor.curation.edits.sp.md) (01_27, 01_28, 01_30, 02_58, 02_59, 02_62, 02_63, 02_64, 02_65, 02_66, 02_68, 02_69), [slot](./context_editor.curation.slot.sp.md) (01_29, 02_67, 04_08), [hostrows](./context_editor.curation.hostrows.sp.md) (01_31, 02_60, 02_61, 04_09), [verification](./context_editor.curation.verification.sp.md) (05_05, 05_06, 05_07, 05_08); тут лишились 01_32, 03_03, 03_04, 06_02, DEC_39, DEC_40, DEC_41, DEC_42, DEC_43, DEC_44 |

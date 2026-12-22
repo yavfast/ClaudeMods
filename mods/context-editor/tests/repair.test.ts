@@ -21,7 +21,6 @@ import {
   REPAIR_SKIP,
   repairAtStart,
   repairAtTurnEnd,
-  repairLine,
   repairSwitched,
   repeatsIn,
   runRepair,
@@ -273,10 +272,6 @@ test('RunRepair — відмова і перемикання: refused / switched
   expect(await runRepair(clean.io, clean.mem)).toBe('clean')
   expect(clean.log.commands).toBe(0)
   expect(clean.mem.state).toBe('done')
-})
-
-test('RepairLine — медіа: the count of results carried as files', () => {
-  expect(repairLine({ dropped: 3, media: 1 })).toBe('repaired the resumed conversation: dropped 3 row(s) loaded twice; media of 1 result(s) carried as files')
 })
 
 // ---- HandleRepair

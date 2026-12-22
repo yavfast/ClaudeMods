@@ -9,18 +9,18 @@ Hook work runs on `serial()` chains and across awaits while the host may switch 
 A piece of work resolves the session's storage folder once, at the event that started it, and passes that `dir` to every read and write (`stores($, dir)` in `register.ts`; the older `*At(dir)` helpers such as `writeBoundaryAt`, `updateQueueAt`); it never reads a module-global folder after an `await`.
 
 ### Why
-A session switch between the event and the chain turn moved writes into the new session's folder or into `<cwd>/undefined/` (CF-1, live run `.dev_flow/cache/live-test/audit-p1-results.md`).
+A session switch between the event and the chain turn moved writes into the new session's folder or into `<cwd>/undefined/` (CF-1, live run of phase 1, its protocol not kept).
 
 ### Examples
 
 **Correct:**
 ```ts
-// mods/context-editor/hooks/register.ts:695 — the port gets `dir` from its caller
+// mods/context-editor/hooks/register.ts (queueIO) — the port gets `dir` from its caller
 function queueIO($: EngineInterface, dir: string): QueueIO {
   const q = stores($, dir).queue
   return { readQueue: q.read, writeQueue: q.write, quarantine: q.quarantine, queuePath: q.path }
 }
-// mods/context-editor/hooks/personcompact.ts:116 — the folder taken at the event
+// mods/context-editor/hooks/personcompact.ts (personCompact) — the folder taken at the event
 await io.updateQueueAt(st.dir)(q => { /* … */ })
 ```
 
@@ -30,7 +30,7 @@ await io.readTags()
 const q = stores($, publishedDir(storage)).queue   // folder read again after an await
 ```
 
-**Provenance:** [task_PL_AUD_CTX](../tasks/task_PL_AUD_CTX.md) Ф1+Ф2 (CF-1), archived in [session_2026-10-17](../session_history/session_2026-10-17.md); live run `.dev_flow/cache/live-test/audit-p1-results.md`.
+**Provenance:** `task_PL_AUD_CTX` Ф1+Ф2 (CF-1), full text: `git show 1e653e7^:.dev_flow/tasks/task_PL_AUD_CTX.md`; live run of phase 1, its protocol not kept.
 
 ## CONC-02 — Commit side effects only after the last abort check (should)  {#CONC-02}
 
@@ -45,7 +45,7 @@ An abandoned apply committed tags, aliases, boundary and journal for rows the ho
 
 **Correct:**
 ```ts
-// mods/context-editor/hooks/compaction.ts:346–357
+// mods/context-editor/hooks/compaction.ts (handleCompaction)
 const aliasesWritten = aliases && !io.isAborted() ? await io.writeAliases(aliases.next).then(() => true, () => false) : false
 // …
 if (io.isAborted()) {
@@ -60,7 +60,7 @@ await io.writeTags(tags.registry)      // written before the abort check
 if (io.isAborted()) return ABANDONED   // the tags stay for rows the host dropped
 ```
 
-**Provenance:** [task_PL_AUD_CTX](../tasks/task_PL_AUD_CTX.md) Ф1+Ф2 (CF-2), archived in [session_2026-10-17](../session_history/session_2026-10-17.md).
+**Provenance:** `task_PL_AUD_CTX` Ф1+Ф2 (CF-2), full text: `git show 1e653e7^:.dev_flow/tasks/task_PL_AUD_CTX.md`.
 
 ## CONC-03 — Serialize a compare-and-set of shared process memory across awaits, and keep long waits out of it (should)  {#CONC-03}
 
@@ -89,4 +89,4 @@ const pairs = await readEverything()   // two calls interleave here
 mm.prev = pairs                         // the later one replaces the newer one's state
 ```
 
-**Provenance:** [task_20261212_085424_named-values](../tasks/task_20261212_085424_named-values.md), Review Rounds 17 (F1) and 18 (N1).
+**Provenance:** [task_20261212_085424_named-values](../tasks/task_20261212_085424_named-values.md), Review Rounds 17 (F1) and 18 (N1). The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261212_085424_named-values.md`.

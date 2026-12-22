@@ -5,7 +5,7 @@
 > **Updated:** 2026-10-29
 > **Umbrella:** [PL_CTX](./context_editor.plan.md)
 
-### Phase 48 — Заголовок сесії за темою задачі  {#PL_CTX_P48}
+### Phase 48 — Заголовок сесії за темою задачі [DONE]  {#PL_CTX_P48}
 
 **Depends on:** Phase 45 (крок Detach рядків хоста і записи HostRows), Phase 44 (запити `context_tag` поряд зі слотом стану), Phase 21 (передача несе реєстр тегів).
 **Implements:** [C_CTX_03_12](./context_editor.methods.concept.md#C_CTX_03_12), [C_CTX_DEC_41](./context_editor.methods.concept.md#C_CTX_DEC_41)–[C_CTX_DEC_44](./context_editor.methods.concept.md#C_CTX_DEC_44); [SP_CTX_01_33](./context_editor.title.sp.md#SP_CTX_01_33) TitleState, [SP_CTX_02_70](./context_editor.title.sp.md#SP_CTX_02_70) TitleOp, [SP_CTX_02_71](./context_editor.title.sp.md#SP_CTX_02_71) PersonRename, [SP_CTX_02_72](./context_editor.title.sp.md#SP_CTX_02_72) RenameAtTurnEnd, [SP_CTX_02_73](./context_editor.title.sp.md#SP_CTX_02_73) DropRenameRows, [SP_CTX_02_74](./context_editor.title.sp.md#SP_CTX_02_74) CarryTitle, [SP_CTX_DEC_46](./context_editor.title.sp.md#SP_CTX_DEC_46).

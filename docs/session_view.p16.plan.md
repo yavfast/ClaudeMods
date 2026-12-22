@@ -1,8 +1,8 @@
 # Представлення сесії — Implementation Plan: фаза 16 — Смужка з кнопками, очікування сесії, сторінка на старті сесії
 
 > **Code:** PL_SESS (дочірній файл набору)
-> **Status:** active
-> **Updated:** 2026-12-03
+> **Status:** completed
+> **Updated:** 2026-12-22
 > **Umbrella:** [PL_SESS](./session_view.plan.md)
 
 ### Phase 16 — Смужка з кнопками, очікування сесії, сторінка на старті сесії [DONE]  {#PL_SESS_P16}
@@ -47,3 +47,4 @@ Risks:
 |------|--------|
 | 2026-12-03 | Створено: фаза 16 плану PL_SESS за запитом розробника (`/dev-flow fix`): смужка з кнопками й закриттям, очікування сесії на сторінці, сервер на старті сесії й адреса в чаті ([C_SESS_DEC_24](./session_view.page.concept.md#C_SESS_DEC_24)–[DEC_26](./session_view.page.concept.md#C_SESS_DEC_26), [SP_SESS_02_27](./session_view.page.sp.md#SP_SESS_02_27), [02_28](./session_view.page.sp.md#SP_SESS_02_28)) |
 | 2026-12-03 | Фаза виконана: код, тести, рецензія (3 раунди), живий прогін L11 у терміналі й у VS Code 2.1.334; статус DONE |
+| 2026-12-22 | Статус `active` → `completed` (structural-event, `/dev-flow audit all`): фаза [DONE], план PL_SESS `completed` |

@@ -3,14 +3,14 @@
 > **Code:** C_CTX
 > **Status:** active
 > **Created:** 2026-10-08
-> **Updated:** 2026-11-17
+> **Updated:** 2026-12-22
 > **Author:** Claude (Opus 5.5) разом з alexandr.yavorsky
 > **Owner:** супровідник модів проєкту ClaudeMods
 > **Complexity:** medium
 > **Criticality:** core
 >
 > **Depends on:** none
-> **Used by:** [C_FOLD](./context_folds.concept.md) — згортки й пам'ять завдань (active; правила C_CTX, які він змінив, перелічено в його §4.1); [C_HELP](./context_helper.concept.md) — помічник мода (active; змінені правила C_CTX — у його §4.1); [C_ENV](./context_environment.concept.md) — середовище агента (draft; вступ сесії несе рядок-вказівку на навичку середовища — його §3.5); [C_NVAL](./named_values.concept.md) — іменовані значення (draft; context-editor зовні в ланцюгу бачить посилання й замасковані результати, тож архіви не тримають прихованих значень — його §4.1)
+> **Used by:** [C_FOLD](./context_folds.concept.md) — згортки й пам'ять завдань (active; правила C_CTX, які він змінив, перелічено в його §4.1); [C_HELP](./context_helper.concept.md) — помічник мода (active; змінені правила C_CTX — у його §4.1); [C_ENV](./context_environment.concept.md) — середовище агента (active; вступ сесії несе рядок-вказівку на навичку середовища — його §3.5); [C_NVAL](./named_values.concept.md) — іменовані значення (active; context-editor зовні в ланцюгу бачить посилання й замасковані результати, тож архіви не тримають прихованих значень — його §4.1); [C_MAIL](./agent_mail.concept.md) — пошта агентів (draft; рядки листів у розмові, прихований контекст промпту, назва сесії)
 > **Spike:** [context_editor_session](./context_editor_session.spike.md) — нова сесія з очищеним контекстом (DEC_11); [context_editor_handoff_long](./context_editor_handoff_long.spike.md) — неінтерактивний хост, довгі сесії, засів очищеної сесії (DEC_02, DEC_11–DEC_14); [context_editor_media](./context_editor_media.spike.md) — медіа в промптах людини і межі вікон (фази 4–5); [context_editor_attachments](./context_editor_attachments.spike.md) — доставки хоста посеред ходу (фаза 20); [context_editor_efficiency](./context_editor_efficiency.spike.md) — модель ефективності стиснення (фази 22–23); [context_editor_cache](./context_editor_cache.spike.md) — кеш промпту при застосуванні (фаза 23)
 > **Spike (фаза 24):** [context_editor_host_attachments](./context_editor_host_attachments.spike.md) — застарілі вкладення хоста після застосувань (DEC_22)
 > **Spike (курування):** [context_editor_uses](./context_editor_uses.spike.md) — інші застосування вільного редагування попередніх повідомлень ([C_CTX_06](./context_editor.curation.concept.md#C_CTX_06), DEC_33–DEC_40)
@@ -170,8 +170,9 @@
 ## Changelog
 
 | Date | Change |
-| 2026-10-29 | Заголовок сесії за темою задачі ([C_CTX_03_12](./context_editor.methods.concept.md#C_CTX_03_12), спайк [context_editor_session_title](./context_editor_session_title.spike.md)): рішення DEC_41–DEC_44 у покажчику, рядок спайку в заголовку, §3.12 у змісті й складі набору |
 |------|--------|
+| 2026-12-22 | Аудит docs: `Used by` — C_ENV і C_NVAL `active`, додано C_MAIL |
+| 2026-10-29 | Заголовок сесії за темою задачі ([C_CTX_03_12](./context_editor.methods.concept.md#C_CTX_03_12), спайк [context_editor_session_title](./context_editor_session_title.spike.md)): рішення DEC_41–DEC_44 у покажчику, рядок спайку в заголовку, §3.12 у змісті й складі набору |
 | 2026-11-17 | C_HELP, PL_HELP фаза 8: §1.1 — абзац «Пробудження за дорученням»: мод будить агента лише за його дорученням з `wake`, один промпт на простій |
 | 2026-11-14 | Згортка зі словами людини ([C_FOLD_DEC_10](./context_folds.concept.md#C_FOLD_DEC_10); PL_FOLD, фаза 3): §1.1 — згортка області бере повідомлення людини, що її стосуються, в архів, запис цитує чинне; §1.2 — ризик класифікатора авто-режиму прийнято |
 | 2026-10-17 | structural-event (аудит dev-flow): дочірній концепт [курування](./context_editor.curation.concept.md) — draft → active, механізми §6 реалізовано фазами 39–46 PL_CTX; старіші рядки Changelog — у журналі |

@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksApi
 domain: claude-code
 topics: [hooks, validator, fs, process.run, tool.list, tool.register, tool.call, env, skills, marketplace, permissions, classic-hooks, sec-default, managed-settings, model.fork, model.complete, model.classify, agent.spawn, turn.step, AskUserQuestion, agent.report, session.send, agent.register, hook-budget, userConfig, subagents]
 source: implementation
-updated: 2026-12-14
+updated: 2026-12-22
 kind: procedural
 promotion: candidate
 freshness:
@@ -13,7 +13,7 @@ freshness:
 
 # Моди Claude Code: базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, `$.model`, `$.agent`, порядок хуків
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 9, 11, 12, 14, 28, 32, 34, 39, 45, 58, 68, 76, 80, 83, 84, 87, 88, 98, 100–103, 125, 126, 129, 130, 136, 156 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» / «навичка, пункт N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти її списку пасток на цю тему, з тими самими номерами (якір `#p<N>`). Який пункт у якому файлі, каже лише [покажчик](plugin-hooks.md#pitfalls): туди ведуть посилання «plugin-hooks N» / «навичка, пункт N». Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
 
 ## Contents
 
@@ -25,7 +25,7 @@ freshness:
 
 - **when_to_use:** пишете або змінюєте мод у `mods/` і зачіпаєте цю тему (базові api плагіна).
 - **when_not:** класичні хуки `settings.json` (команди оболонки) — інший механізм.
-- **version_or_context_scope:** версії хоста, на яких перевірено кожен пункт, — у [вхідному файлі](plugin-hooks.md#applicability-boundary); `state: stale` — на встановленому хості 2.1.299 і хості VS Code 2.1.301 пункти не перезвірено (рішення про перезвірку наживо — за розробником).
+- **version_or_context_scope:** версії хоста, на яких перевірено кожен пункт, — у [вхідному файлі](plugin-hooks.md#applicability-boundary); `state: stale` — пункти, що самі не називають новішої версії, на встановлених CLI 2.1.355 і розширенні VS Code 2.1.354 (2026-12-22) не перезвірено (рішення про перезвірку наживо — за розробником).
 
 ## Pitfalls
 
@@ -110,10 +110,10 @@ freshness:
 136. **Вказівку, яку модель мусить виконати, ставити в описі інструмента окремим рядком, а не в кінці довгого рядка** (CLI 2.1.332, свіжі сесії `claude -p` у stream-json, фаза 14 PL_VIS, 2026-12-01; вибірка мала). Речення «відкрий навичку `visual:picture-design` перед першим малюнком» у кінці першого рядка опису `show` (~770 символів) пропустили дві з п'яти сесій, що малювали; окремим другим рядком — жодна з двох. Перелік навичок свіжої сесії плагінову навичку показує (`visual:picture-design`; пункт 39), а відкриває її модель лише за вказівкою.
 
 <a id="p156"></a>
-156. **Змінна з `$.env.set` доходить до Bash, а на команду з `$VAR` ядро відповідає `ask`** (CLI 2.1.346, зонд `nv-probe` рівня user через `--plugin-dir`, sonnet; `.dev_flow/cache/live-test/named-values-probe/`, спайк `docs/named_values.spike.md`; термінал, режим auto, r8). `$.env.set('NV_X', …)` у `session.start` відповідає `{}`, і змінна є в кожному наступному Bash. На команду, що вживає `$NV_X`, ядро в `tool.check` дає `ask` («A variable in this command can't be checked before it runs»), але режим auto виконав її без діалогу. Рядка про рішення класифікатора в журналі налагодження немає, тож це виведено з того, що `tool.run` спрацював. Модель, транскрипт і панель показують лише ім'я змінної.
+156. **Змінна з `$.env.set` доходить до Bash, а на команду з `$VAR` ядро відповідає `ask`** (CLI 2.1.346, зонд `nv-probe` рівня user через `--plugin-dir`, sonnet; `.dev_flow/cache/live-test/named-values-probe/`, спайк `docs/named_values.spike.md`; термінал, режим auto, r8). `$.env.set('NV_X', …)` у `session.start` відповідає `{}`, і змінна є в кожному наступному Bash. На команду, що вживає `$NV_X`, ядро в `tool.check` дає `ask` («A variable in this command can't be checked before it runs»; з правилом дозволу `Bash` — `allow`, [пункт 183](plugin-hooks-context.md#p183)), але режим auto виконав її без діалогу. Рядка про рішення класифікатора в журналі налагодження немає, тож це виведено з того, що `tool.run` спрацював. Модель, транскрипт і панель показують лише ім'я змінної.
 
 <a id="p182"></a>
-182. **`$.session.messages()` у `tool.call` не містить блоку `tool_use` поточного виклику** (claude CLI 2.1.346, stream-json, плагін-зонд `nvq-probe`, спайк `docs/named_values_aliases.spike.md`, 2026-12-13). Пошук за `tool_use_id` у `messages()` зсередини хука `tool.call` не знайшов виклику 31 раз з 31. Вхід моделі в цій точці — лише поле входу події; плагін вище в ланцюгу бачить його ще не переписаним іншими плагінами. Порядок ланцюга видно в журналі налагодження: `$ built for cc-plugin-sec-default,context-editor,nvq-probe,named-values,…` — плагін з `--plugin-dir` стоїть вище плагіна рівня user, установленого з маркетплейсу.
+182. **`$.session.messages()` у `tool.call` не містить блоку `tool_use` поточного виклику** (claude CLI 2.1.346, stream-json, плагін-зонд `nvq-probe`, спайк `docs/named_values_aliases.spike.md`, 2026-12-13). Пошук за `tool_use_id` у `messages()` зсередини хука `tool.call` не знайшов виклику 31 раз з 31. Вхід моделі в цій точці — лише поле входу події; плагін вище в ланцюгу бачить його ще не переписаним іншими плагінами. Порядок ланцюга видно в журналі налагодження: `$ built for cc-plugin-sec-default,context-editor,nvq-probe,named-values,…` — плагін з `--plugin-dir` стоїть вище плагіна рівня user, установленого з маркетплейсу (на 2.1.347 так само — [пункт 204](plugin-hooks-steps.md#p204)).
 
 <a id="p186"></a>
 186. **`$.session.info().scratchpadDir`: у сесії `claude -p` (stream-json) поля немає, у сесії розширення VS Code воно є, і субагенти цієї сесії мають ту саму теку** (розширення VS Code 2.1.346 і CLI 2.1.346, мод `named-values`, фаза 11 PL_NVAL, 2026-12-13). У `claude -p --input-format stream-json` модель не знає теки scratchpad: на прохання «скрипт у теку scratchpad» вона вгадала шлях `/tmp/claude-<uid>/<проєкт>/<сесія>/scratchpad`. У сесії розширення VS Code `scratchpadDir` дорівнює теці scratchpad головної сесії, і в подіях її субагента (`tool.call` із `agentId`) — те саме значення. `$.session.repo()` дає корінь git і для проєкту в підтеці репозиторію відрізняється від `$.session.root()`; але він іде за `cd` оболонки: після `cd` у вкладений репозиторій усередині проєкту він дав корінь того репозиторію, а `$.session.root()` лишився тим самим (сесія VS Code, 2026-12-13). Корінь git кореня проєкту дає `$.vcs.detect({ path: root })` (`vcs` = `git`, поле `root`): після `cd` оболонки у вкладений репозиторій він той самий, корінь репозиторію проєкту (мод `named-values`, нова сесія розширення VS Code 2.1.346, 2026-12-14). Висновок для плагіна: тека scratchpad може бути відсутня, тож значення з неї потрібне лише там, де вона є; протокол — `.dev_flow/cache/live-test/named-values-constants2/protocol.md`.

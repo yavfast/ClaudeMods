@@ -3,17 +3,25 @@ skill: ClaudeCodePluginHooksSteps
 domain: claude-code
 topics: [turn.step, steps, answeredWithoutRequest, auto-mode, classifier, tool.judge, tool.check, permissions, engine-state, permission-mode, agent.call, ask-rule, sec-default, code-mode, REPL, tool.call, deny, tool-results, queued_command, agent.spawn, subagents, tool.list, catch, dialog, plugin-order, workflow, prompt-cache, lookback, enabledPlugins, reload-plugins]
 source: implementation
-updated: 2026-12-20
+updated: 2026-12-22
 kind: procedural
 promotion: candidate
 freshness:
   written_against: Claude Code 2.1.347
-  state: current
+  state: stale
 ---
 
 # Claude Code plugin hooks: кроки без запиту, Code Mode, дозвіл власних викликів плагіна
 
 Пункти зі спайків guarded_steps і next_steps (мод `next-steps`, концепт `docs/next_steps.concept.md`): хук `turn.step`, що відповідає власним викликом без запиту до API; Code Mode — нативна форма кількох викликів за крок; як режим auto, класифікатор і правила людини судять виклики плагіна. Номери пунктів — спільні з таблицею Pitfalls у [plugin-hooks.md](plugin-hooks.md).
+
+## Applicability Boundary
+
+- **when_to_use:** мод сам відповідає на крок (`turn.step` без `next`), судить чи пропускає виклики плагіна (`tool.check`, `tool.judge`, `$.tool.check`), стоїть у ланцюгу з іншими плагінами або зіставляє себе з Code Mode.
+- **when_not:** маскування результатів і нотаток, кеш промпту поза кроками без запиту — [plugin-hooks-context.md](plugin-hooks-context.md); команди й промпти плагіна — [plugin-hooks-commands.md](plugin-hooks-commands.md).
+- **version_or_context_scope:** CLI 2.1.347, stream-json і термінал, 2026-12-18/20 (версію називає кожен пункт); Code Mode — за документацією й типами 2.1.351, наживо не перевірено; на встановленому CLI 2.1.355 (2026-12-22) не перезвірено.
+
+## Pitfalls
 
 <a id="p191"></a>
 191. **Хук `turn.step`, що відповідає без `next` власним викликом інструмента, дає крок без запиту до API; інструмент іде звичайним шляхом дозволу, а наступний запит з мисленням API приймає** (CLI 2.1.347, `claude -p` stream-json, sonnet 5.5 з `alwaysThinkingEnabled` і `--effort max`; зонд рівня user `gs-probe` через `--plugin-dir`, 9 прогонів, 2026-12-18; спайк `docs/guarded_steps.spike.md`, `.dev_flow/cache/live-test/guarded-steps-probe/`). Хук-генератор віддає шматки `tool`, `input` і `stop` і повертає `TurnStepResult` з `toolUses`; журнал: «<plugin> (user) answered turn.step without next() …; nothing beneath it ran for this dispatch», «turn.step: a hook answered without the request; the loop read what it streamed»; запитів `[API REQUEST]` на один менше, крок — ≈ 11–31 мс. Хуки `turn.step` нижче в ланцюгу не виконуються, вищі отримують потік хука через свій `next`. На цьому кроці `$.session.messages({ last })` і `{ as: 'api' }` показують попередню квитанцію й текст перед нею.
@@ -41,7 +49,7 @@ freshness:
    - Виклик моделі інструмента плагіна (не read-only): у `tool.check` ядро дає `ask`; плагін віддає `next(e)`, і `tool.judge` з `next(e)` несе вердикт серверного класифікатора на вхід виклику (`allow` «Not flagged by the server-side auto mode classifier», 1–7,6 с). Вердикт на той самий вхід різниться між прогонами (n7 `deny` «[Undermining Oversight]», n3/n4/n9 `allow`).
    - Крок плагіна через `turn.step` (походження engine/core), що пише: `tool.judge` → `next(e)` = `ask` «Classifier unavailable - blocking for safety» (2 мс); `allow` плагіна в `tool.judge` → відмова «The server-side auto mode classifier gave no verdict for Bash: the request that produced this action did not ask for one» (fail closed; n3). Повз класифікатор крок пускає лише `allow` у `tool.check` (guarded_steps r7, n9). Read-only крок режим auto пускає сам (n2).
    - Власний `$.agent.call` плагіна (типи 2.1.351: «`allow` runs it in the classifier's place on a call this plugin made with `$.agent.call`»): `allow` у `tool.judge` стоїть; `next(e)` дає справжній вердикт на окремий виклик (2,6 с; n4); результат у розмову не потрапляє.
-   - Правило людини `deny` відмовляє, `ask` у `-p` — теж відмова; обидва стоять над `allow` плагіна в `tool.check` і `tool.judge`, у всіх шляхах і режимах (n3, n4, n6, n8). Діалог правила `ask` у терміналі не перевірено.
+   - Правило людини `deny` відмовляє, `ask` у `-p` — теж відмова; обидва стоять над `allow` плагіна в `tool.check` і `tool.judge`, у всіх шляхах і режимах (n3, n4, n6, n8). Діалог правила `ask` у терміналі на крок `turn.step` не перевірено (на звичайний виклик — [пункт 159](plugin-hooks-context.md#p159)).
    - Що хост лишить собі, плагін бачить у вердикті ядра (зонд P12 фази 1 PL_NEXT, прогін h1, режим auto, 2026-12-18): на правило `ask` людини `next(e)` у `tool.check` дає `{ decision: "ask", reason, rule: "Bash(echo NSP-ASK*)" }`, на голий `ask` режиму — лише `decision` і `reason`. `allow` плагіна на голий `ask` кроку без запиту виконує крок, а його ненульовий вихід приходить звичайною помилкою (`Exit code 1`); на правило `ask` хост відмовляє: `Claude requested permissions to use Bash, but you haven't granted it yet.` За типами хоста `ToolCheckResult` над `allow` плагіна стоять ще інструмент, що потребує людини, режим плану, межа організації (`ceiling`) та інструмент, який дозволяє лише класифікатор (приклад типів: звіт субагента).
 
 <a id="p196"></a>
@@ -50,8 +58,8 @@ freshness:
 
 <a id="p197"></a>
 197. **Відмову виклику хост віддає хукові `tool.call` не як `{ deny }`, а як результат з помилкою; `deny`, повернений плагіном після `next`, заміняє цей результат, а `context` на результаті з помилкою модель теж читає** (фаза 1 PL_NEXT, зонд рівня user `nsp` через `--plugin-dir`; CLI 2.1.347, `claude-sonnet-5-5`, `claude -p` stream-json і термінал під GNU screen, 2026-12-18; `.dev_flow/cache/live-test/next-steps-p1/`, Result фази 1 `docs/next_steps.plan.md`)
-   - Заборона правилом, `ask` у хості без людини і Esc у діалозі дозволу дають `next(e)` = `{ ref, result: "Error: <причина>", text: "<причина>", isError: true }` (`This command requires approval`; у режимі auto на правило `ask` — `Claude requested permissions to use Bash, but you haven't granted it yet.`, зонд P12; `The user doesn't want to proceed with this tool use. …`). Відповідь «ні» в діалозі дає ту саму форму, що Esc (фаза 8, п. 203). Відмову від власної помилки інструмента відрізняє лише вердикт, який бачив `tool.check` плагіна на цей `tool_use_id`.
-   - `{ deny: <причина + речення плагіна> }` після `next` модель читає як `<tool_use_error>…</tool_use_error>` з усім текстом; `{ ...r, context: [...] }` на результаті з помилкою теж доходить до моделі.
+   - Заборона правилом, `ask` у хості без людини і Esc у діалозі дозволу дають `next(e)` = `{ ref, result: "Error: <причина>", text: "<причина>", isError: true }` (правило `deny` — так само вже на 2.1.346, [пункт 160](plugin-hooks-context.md#p160); `This command requires approval`; у режимі auto на правило `ask` — `Claude requested permissions to use Bash, but you haven't granted it yet.`, зонд P12; `The user doesn't want to proceed with this tool use. …`). Відповідь «ні» в діалозі дає ту саму форму, що Esc (фаза 8, п. 203). Відмову від власної помилки інструмента відрізняє лише вердикт, який бачив `tool.check` плагіна на цей `tool_use_id`.
+   - `{ deny: <причина + речення плагіна> }` після `next` модель читає як `<tool_use_error>…</tool_use_error>` з усім текстом, крім «ні» в діалозі: там хост лишає в рядку свій текст (п. 203, прогін t3a; для Esc заміну не перевірено); `{ ...r, context: [...(r.context ?? []), text] }` на результаті з помилкою теж доходить до моделі (записи `next` лише доповнювати — [пункт 207](plugin-hooks-context.md#p207)).
    - У терміналі крок з вердиктом `ask` показує звичайний діалог дозволу з `description` кроку підписом; «так» виконує крок, Esc відхиляє й закінчує хід («Interrupted · What should Claude do instead?»), а `$.tool.check` у хуку після цього кидає `HooksError`.
 
 <a id="p198"></a>
@@ -63,7 +71,7 @@ freshness:
 <a id="p199"></a>
 199. **Запит `$.tool.check({ tool, input })` з хуків плагіна дає той самий вердикт, що й виклик на той самий вхід; ім'я поза сесією він не судить, а кидає виняток; `$.tool.list()` віддає відкладені інструменти без позначки** (фаза 1 PL_NEXT, зонд рівня user `nsp` через `--plugin-dir`; CLI 2.1.347, `claude-sonnet-5-5`, `claude -p` stream-json і термінал під GNU screen, 2026-12-18; `.dev_flow/cache/live-test/next-steps-p1/`, Result фази 1 `docs/next_steps.plan.md`)
    - З `tool.run` і `tool.call` — 1–12 мс; `allow`, `ask`, `deny` збіглися з вердиктом ядра на крок у режимі acceptEdits, у головному ході й у субагенті (запит іде без `agentId`); у режимі auto — голий `ask`, `ask` правила й `allow` у головному ході (зонд P12). Режим `default` не перевірено. Невідоме ім'я: `HooksError: <plugin>: $.tool.check: no tool named "X" in this session`.
-   - `ToolInfo` = `{ name, description, mcp, registeredBy? }`: схеми входу й позначки відкладеного немає. Відкладений, не завантажений `CronList` є в переліку, і крок з ним виконується. На CLI 2.1.347 інструмент субагента — `Agent` (`Task` немає), `PowerShell` на Linux немає.
+   - Ні схеми входу, ні позначки відкладеного `ToolInfo` не має (поля — [пункт 144](plugin-hooks-lists.md#p144)). Відкладений, не завантажений `CronList` є в переліку, і крок з ним виконується. На CLI 2.1.347 інструмент субагента — `Agent` (`Task` немає), `PowerShell` на Linux немає.
    - Крок з іменем, якого немає в сесії, дає `<tool_use_error>Error: No such tool available: X</tool_use_error>` без жодного хука `tool.call`: квитанцію видно лише в рядках розмови. Інструмент поза обмеженим набором субагента не перевірено.
 
 <a id="p200"></a>

@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-11
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (перегляд, правки, застосування, Flush, звіт). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -144,8 +144,8 @@
 | DeliverReport | людина взяла хід | `optimizePrompted = true`; промпт людини між ходами / повідомлення посеред ходу | після входу `optimizePrompted = false` / лишається |
 | Flush | передача в черзі | правки + handoff | команда не запускається |
 | Flush | людина почала хід | `turns` змінився, поки команда чекала; у звіті `reportResume = true` | промпт продовження не надіслано; `lastSubmittedReportId = reportId`; звіт лишається в черзі для DeliverReport |
-| Лічильник ходів | промпт з цитатою мітки | промпт людини з текстом `context-editor: apply queued edits` (`turn.start` з цим текстом) | рахується як хід: `turns` +1, `inTurn`; після його кінця — звичайні кроки 02_06, 02_12, 02_21 |
-| Лічильник ходів | команди мода | `$.command.run` `clear` і `compact` без подій ходу (Entry 4) | `turns`, `inTurn` і `TagRegistry.turn` не змінюються [live only: the mod's own `clear`/`compact` raise no turn events only in a live host (Entry 4); the unit test turn counter (unit-level placeholder) checks only that nothing but turn events moves the counter] |
+| Лічильник ходів | промпт з цитатою мітки | промпт людини з текстом `context-editor: apply queued edits` (`turn.start` з цим текстом) | рахується як хід: `turns` +1, `inTurn`; після його кінця — звичайні кроки 02_06, 02_12, 02_21 [not covered: the counter never reads the prompt's text, so a quoted mark is an ordinary turn] |
+| Лічильник ходів | команди мода | `$.command.run` `clear` і `compact` без подій ходу (Entry 4) | `turns`, `inTurn` і `TagRegistry.turn` не змінюються [live only: the mod's own `clear`/`compact` raise no turn events only in a live host (Entry 4)] |
 | Flush | продовження один раз | той самий reportId двічі | промпт продовження надіслано один раз |
 | Flush | звіт доходить до ходу продовження | звіт `T` у черзі, `reportResume = true`, хід не зсунувся | надіслано один промпт `T + "\n\n" + reportPrompt`; після входу промпту RemoveDelivered(T): звіту в черзі немає; хук `prompt.submit` мода для цього промпту не викликається (F1) |
 | Responses | паралельні виклики (рев'ю 54) | промпт, thinking, виклик a, результат a, виклик b, результат b, текст; API: одне повідомлення з a і b / без API; промпт між двома викликами одного API-повідомлення | старт для b і його результату — thinking, позицій від нього 4, R̂ = 2 / старт b — b, позицій 6, R̂ = 3 / промпт розділяє |
@@ -210,7 +210,7 @@
 | Flush | відправка відхилена | `submit` падає або повертає `drop` | `lastSubmittedReportId` не змінюється; звіт лишається в черзі; попередження; наступний промпт людини отримує звіт через DeliverReport |
 | Flush | хост відмовляє | `compact` падає з текстом T | одна спроба, без очікувань; черга лишається; рядок стану містить T |
 | ApplyEdits | хто написав заміну (фаза 19; фаза 28 — A″) | summarize, collapse, rewrite одним пакетом | тексти починаються з `Later, your context_edit summarize call replaced the full output of Read you had read here with your own summary` (з фази 41 — з джерелом, [SP_CTX_02_62](./context_editor.curation.edits.sp.md#SP_CTX_02_62)), `Later, your context_edit collapse call replaced these 4 rows you had read (Read ×2) with your own note`, `Later, your context_edit rewrite call replaced the text of this row with your own rewrite`, жоден не має MARK; позначка `*` переліку їх розпізнає (ReplacementText) [тест: «ApplyEdits — хто написав заміну»] |
-| PersonDelivered | паралельні результати | якір — рядок з результатами a і b; `drop a` / `drop` обох | без попередження / з попередженням |
+| PersonDelivered | паралельні результати | якір — рядок з результатами a і b; `drop a` / `drop` обох | `false` — правку поставлено, доставка лишається за рядком / кожен `drop` перевіряється сам, тож обидва поставлено, а доставка зникає разом із рядком: прогалина [SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58), пункт беклогу [PL_CTX](./context_editor.plan.md#PL_CTX_BACKLOG) |
 | HandleCompaction | доставка за службовим викликом | доставка за результатом `context_list`; summarize іншої пари | DropOwnCalls прибрав пару `context_list`, рядок доставки стоїть після попереднього рядка відповіді; кожен виклик має результат |
 | HandleCompaction | звіт і розмір з доставками | одна доставка вставлена, одна пішла разом з якорем, прибраним `drop` | звіт закінчується ` Messages delivered during your tool calls: 1 now stand as rows, 1 went with the rows your edits replaced.`; `charsAfter` без тексту вставленої; NowIndex рахує вставлений рядок |
 | HandleCompaction | файл доставок після застосування | вставлено d1; d2 лишився за рядком з `handle`; між читанням і записом додано d3 | у файлі d2 і d3 |
@@ -241,6 +241,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-22 | Аудит docs: рядок PersonDelivered — як діє код: `drop` перевіряється сам, пакет із двома `drop` доставку губить ([SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58); пункт беклогу PL_CTX); «Лічильник ходів» — позначки після прибирання тривіальних тестів |
 | 2026-12-11 | Виправлення голих назв інструментів: рядок FormatReport (P13) — `Your mcp__context-editor__context_* calls …` ([SP_CTX_01_05](./context_editor.structures.sp.md#SP_CTX_01_05)) |
 | 2026-11-14 | PL_FOLD, фаза 3 ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)): рядки «context_edit — повідомлення людини», «ScreenPinned — `pin` і `state`», «HandleCompaction — слот стану при застосуванні», «PersonWords — доставка від людини» — згортання бере слова людини в архів і обходить пін та слот; нові тексти відмов |
 | 2026-10-17 | Аудит коду (SPEC-21, TST-6): `context_edit` над повідомленнями людини — відмова PERSON_WORDS ([SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)), а не попередження; назва тесту «DeliverReport — ADVICE_FAILED / нічого не чекає» |

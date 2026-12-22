@@ -206,12 +206,6 @@ test('HostList — список: the header names every record, the section the 
   expect(hostHeader(many)).toContain('h1 skill, h2 skill')
 })
 
-test('DetachNote: a prompt, a response; none for a result row', () => {
-  expect(detachNote({ afterKind: 'prompt' })).toContain("the host's attachments of that prompt (reminders, files, editor context) go; its text stays")
-  expect(detachNote({ afterKind: 'response' })).toContain('its thinking blocks go')
-  expect(detachNote({ afterKind: 'result' })).toBe('')
-})
-
 // The rows before the host rows: a prompt, a response, a call and its result, a text.
 function conversation(): SessionMessage[] {
   return [

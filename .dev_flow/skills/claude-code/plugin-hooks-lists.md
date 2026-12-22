@@ -8,12 +8,12 @@ kind: procedural
 promotion: candidate
 freshness:
   written_against: Claude Code 2.1.337
-  state: current
+  state: stale
 ---
 
 # Моди Claude Code: переліки хоста й текст навичок
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 143–147 її списку пасток, з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls).
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти її списку пасток на цю тему, з тими самими номерами (якір `#p<N>`). Який пункт у якому файлі, каже лише [покажчик](plugin-hooks.md#pitfalls): туди ведуть посилання «plugin-hooks N» / «навичка, пункт N». Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
 
 ## Applicability Boundary
 

@@ -1,4 +1,4 @@
-# Derived router — regenerated from the rule headings (audit 2026-10-17; headings in the canonical `## {id} — {directive} ({severity})  {#id}` form; STRUCT-02 and ERR-01 harvested by audit code 20261017_101904; STRUCT-03 by PL_CTX phase 47, 2026-10-21; STRUCT-04 by PL_FOLD phase 3, 2026-11-14; PERF-01 by PL_VIS phase 2, 2026-11-26; PERF-02 by the tree limits of PL_VIS, harvested at the start of phase 3, 2026-11-26; PERF-03 split from PERF-02 by the review of PL_VIS phase 3, 2026-11-26).
+# Derived router — regenerated from the rule headings (audit 2026-12-22); where a rule comes from is in its Provenance line.
 categories:
   - category: concurrency
     file: concurrency.md
@@ -94,10 +94,10 @@ categories:
     rules:
       - name: DOC-01
         severity: should
-        summary: When an edit changes a rule, align every statement of it and of its opposite in both documents and the glossary in the same edit
+        summary: Align every statement of a changed rule in the same edit
       - name: DOC-02
         severity: should
-        summary: Before a live-check phase is DONE, compare its Verify with the protocol per host; the Result states verdicts per host and series
+        summary: A live-check Result gives each verdict per host, as the protocol has it
   - category: spec-sweep
     file: spec-sweep.md
     summary: Questions the negative sweep of a specification asks in this project beyond the shipped six, grown from gaps that reached a spec through an escalation.

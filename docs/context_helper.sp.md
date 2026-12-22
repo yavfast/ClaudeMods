@@ -3,11 +3,11 @@
 > **Code:** SP_HELP
 > **Status:** active
 > **Created:** 2026-11-16
-> **Updated:** 2026-12-19
+> **Updated:** 2026-12-22
 >
 > **Concept:** [C_HELP](./context_helper.concept.md)
 > **Depends on:** [SP_CTX](./context_editor.sp.md) — черга, застосування, реєстр сесії, нотатки, телеметрія, журнал, передача, обхід хуків, які ця специфікація розширює й у названих місцях змінює (§03_03); [SP_FOLD](./context_folds.sp.md) — облік згорток, рівні, розгортання й повернення згаданого
-> **Used by:** [SP_ENV](./context_environment.sp.md) — середовище агента (draft): AdviceCall бере дисципліну HelperCall (§02_01) і ціну (§02_13); [SP_NEXT](./next_steps.sp.md) — мод `next-steps` (active): крок без запиту не оновлює годинник кешу (зміна §02_09, [SP_NEXT_02_10](./next_steps.hooks.sp.md#SP_NEXT_02_10))
+> **Used by:** [SP_ENV](./context_environment.sp.md) — середовище агента (active): AdviceCall бере дисципліну HelperCall (§02_01) і ціну (§02_13); [SP_NEXT](./next_steps.sp.md) — мод `next-steps` (active): крок без запиту не оновлює годинник кешу (зміна §02_09, [SP_NEXT_02_10](./next_steps.hooks.sp.md#SP_NEXT_02_10))
 > **Plan:** [PL_HELP](./context_helper.plan.md) (completed)
 > **Children:** три дочірні файли за механізмами — таблиця «Дочірні файли набору» в [§02](#SP_HELP_02)
 >
@@ -98,9 +98,9 @@ HELP_SYSTEM (англійською, як усі тексти мода для м
 
 | File | Sections | Holds | Status |
 |------|----------|-------|--------|
-| [ask](./context_helper.ask.sp.md) | §01_01–01_04, §02_01–02_05 | виклик помічника, інструмент `context_helper`, питання до архіву, перевірка цитат, повернення пар питань | draft |
-| [errands](./context_helper.errands.sp.md) | §01_05, §02_06–02_08 | доручення з умовою, перевірка умов, доставка в безпечний момент, пробудження | draft |
-| [batches](./context_helper.batches.sp.md) | §01_06–01_07, §02_09–02_12 | поля черги, годинник кешу, відкладені пакети, простій, новий процес | draft |
+| [ask](./context_helper.ask.sp.md) | §01_01–01_04, §02_01–02_05 | виклик помічника, інструмент `context_helper`, питання до архіву, перевірка цитат, повернення пар питань | active |
+| [errands](./context_helper.errands.sp.md) | §01_05, §02_06–02_08 | доручення з умовою, перевірка умов, доставка в безпечний момент, пробудження | active |
+| [batches](./context_helper.batches.sp.md) | §01_06–01_07, §02_09–02_12 | поля черги, годинник кешу, відкладені пакети, простій, новий процес | active |
 
 ### 02_13. Телеметрія  {#SP_HELP_02_13}
 
@@ -596,3 +596,4 @@ Purpose: агент бачить температуру кешу, відклад
 | 2026-11-17 | Статус active: усі фази PL_HELP виконано; живі сценарії §05_03 — підсумок у плані, фаза 9 (L2, L6 у терміналі й L7 — unobserved) |
 | 2026-12-19 | §03_03, рядок SP_CTX §02 (преамбула): хук `turn.step` не ставить кінець кроку без запиту ([SP_NEXT_02_10](./next_steps.hooks.sp.md#SP_NEXT_02_10), фаза 6 PL_NEXT) |
 | 2026-12-19 | Рецензія фази 6 PL_NEXT, раунд 1: §04_04 — у `warm` годинник повертає крок із запитом; крок без запиту ([SP_NEXT_02_10](./next_steps.hooks.sp.md#SP_NEXT_02_10)) годинника не чіпає (DOC-01) |
+| 2026-12-22 | Аудит docs: `Used by` — SP_ENV `active`; дочірні файли в таблиці — `active` |

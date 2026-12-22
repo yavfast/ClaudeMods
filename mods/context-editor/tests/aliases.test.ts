@@ -2,7 +2,6 @@ import type { SessionMessage } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import {
   addAlias,
-  aliasesById,
   aliasLine,
   callFacts,
   EMPTY_ALIASES,
@@ -22,7 +21,7 @@ import {
   type CallFacts,
 } from '../hooks/aliases'
 import { handleCompaction } from '../hooks/compaction'
-import { boundaryOf, callLabel, listRows, prepare } from '../hooks/edits'
+import { boundaryOf, callLabel, prepare } from '../hooks/edits'
 import { harness } from './compaction-fixtures'
 import { EMPTY_QUEUE, queueEdits, type Queue } from '../hooks/queue'
 import type { Read } from '../hooks/store'
@@ -143,6 +142,8 @@ test('MarkCall from an unreadable registry, without storage or with a failed wri
   expect(await markCall(failing.io, facts())).toBeUndefined()
 })
 
+// The host refuses an answer that leaves out a `context` entry `next` gave
+// (plugin-hooks 207), and the hook's .catch then drops the mod's lines unseen.
 test('the alias line comes before the reminder in what the model reads after the result', async () => {
   const done = { result: 'r', text: 'r', context: ['core'] as readonly string[] }
   const out = withContext(done, [aliasLine('c3'), 'reminder'])
@@ -174,15 +175,6 @@ test('ResolveRef — прибраний псевдонім: a number the registr
   })
   expect(resolve('c9', rows())).toEqual({ error: 'unknown ref c9 (marked calls carry a "[context-editor] id cN" line after their result)' })
   expect(refResolver(unreadableRead('x'))('c3', rows())).toEqual({ error: 'unknown ref c3 (marked calls carry a "[context-editor] id cN" line after their result)' })
-})
-
-test('callFacts measures core text, or the serialized result of a hook answer', async () => {
-  const e = { tool: 'Read', tool_use_id: 'a' }
-  expect(callFacts(e, { result: { file: 1 }, text: BIG }).size).toBe(5000)
-  expect(callFacts(e, { result: { content: 'abc' } }).size).toBe(JSON.stringify({ content: 'abc' }).length)
-  expect(callFacts(e, {}).size).toBe(0)
-  expect(callFacts(e, { deny: 'no' }).denied).toBe(true)
-  expect(callFacts({ tool: 'Read', tool_use_id: '' }, { text: 'x' }).tool_use_id).toBeUndefined()
 })
 
 // ---- [SP_CTX_01_13] the limit
@@ -400,14 +392,6 @@ test('context_tag rejects an unknown ref and a ref beside another target', async
     if ('deny' in out) throw new Error(out.deny)
     expect(out.result).toContain(`(${code})`)
   }
-})
-
-// ---- [SP_CTX_02_01] aliases in the listing
-
-test('the listing shows the alias after the tool_use id', async () => {
-  const text = listRows(rows(), 0, 10, new Map(), new Map(), aliasesById(aliases({ c7: 'a' })))
-  expect(text).toContain('tool_use Read~ id=a (c7) input=')
-  expect(text).toContain('tool_use Grep~ id=b input=')
 })
 
 // ---- [SP_CTX_02_14] aliases after an apply

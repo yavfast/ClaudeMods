@@ -90,7 +90,7 @@ freshness:
 
 - Спайк: `docs/named_values.spike.md` (журнал Q1–Q3, таблиця альтернатив, висновок).
 - Спайк: `docs/named_values_forms.spike.md` (форми посилань і формат файлів: заміри, точність, оболонки, збіги, прототип TOML).
-- Спайк: `docs/named_values_command_aliases.spike.md` (аліаси-шаблони з іменованими аргументами: аналоги, форми, прив'язка, хост, прийняття; прототип `.dev_flow/proto/param-aliases/`).
+- Спайк: `docs/named_values_command_aliases.spike.md` (аліаси-шаблони з іменованими аргументами: аналоги, форми, прив'язка, хост, прийняття; прототип прибрано, його diff — `.dev_flow/cache/live-test/named-values-param-aliases/proto/`).
 - Статті про абстракції агентів: arXiv 2305.17126 (LATM), 2401.12869 (TroVE), 2401.16467 (ReGAL), 2504.06821 (ASI), 2504.07079 (SkillWeaver), 2602.12670 (SkillsBench), 2606.02994 (ARISE).
 - Статті: arXiv 2305.18323 (ReWOO), 2312.04511 (LLMCompiler), 2402.01030 (CodeAct), 2503.18813 (CaMeL), 2511.22729 (IBM), 2412.05449 (Amazon).
 - Документація: docs.letta.com memory blocks; openai.github.io Agents SDK context; platform.claude.com memory tool; code.claude.com secure deployment, sub-agents, mcp; docs.github.com Actions secure use; 1password.dev secrets in environment variables; seekrit.dev agent proxy.

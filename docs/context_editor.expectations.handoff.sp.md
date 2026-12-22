@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-10-17
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (передача і ремонт після відновлення). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -47,7 +47,7 @@
 | context_handoff | постановка | mode без значення / `document` / задовгий документ / запит `running` | `transcript` / `document` / DENIED_TOO_LONG / DENIED_RUNNING |
 | HandleSeed | засів | засів у пам'яті, сесія нова, `messages` — один рядок `/clear` | повернено рядки засіву, `taken = true`, межу записано в сховище нової сесії з `host` = `hostId` (за наявності) і як власну межу екземпляра |
 | HandleSeed | відмови | засіву немає / сесія ≠ `s.new` (стара чи інша) / у `messages` є рядок агента | SKIP_NO_SEED / SKIP_NOT_CLEARED / SKIP_TURN_STARTED; `taken` не змінюється |
-| RunHandoff | засів | transcript, усе вдалося | порядок: збирання, файли в `<old storage>/<id>`, `clear`, сховище нової сесії, `compact HANDOFF_MARKER`, CheckSeeded, HandedOff, копії реєстрів, PinSummary, промпт зі звітом і продовженням |
+| RunHandoff | засів | transcript, усе вдалося | порядок: збирання, файл засіву в `<old storage>/<id>`, архів і медіа в `<archives>`, `clear`, сховище нової сесії, `compact HANDOFF_MARKER`, CheckSeeded, HandedOff, копії реєстрів, PinSummary, промпт зі звітом і продовженням |
 | RunHandoff | збирання відмовило | BuildSeed — WINDOW_FULL | файли засіву видалено; спосіб `document`, документ від окремого запиту до моделі; причина у звіті |
 | RunHandoff | хід почався | хід іде або лічильник змінився від планування — до захоплення, після збирання, перед `clear` способу `document` | `deferred`: без захоплення / файли засіву видалено; запит знову `queued` |
 | RunHandoff | хід перед `/clear` | `turns` змінився між плануванням і завершенням `clear` (transcript) | AfterClear з `a turn ran before /clear; the seed would miss it`; без другого `clear` (засів не взято); документ або повідомлення |
@@ -96,7 +96,7 @@
 | RunRepair | ремонт | NeedsRepair `true`; команда повертається, обробник лишив `lastRepair` цієї сесії з `dropped = 7` | `$.command.run({ command: 'compact', args: REPAIR_MARKER })` один раз; `$.ui.log` `repaired the resumed conversation: dropped 7 row(s) loaded twice`; стан `done` |
 | RunRepair | відмова і перемикання | команда кидає «no session is bound in this process» / сесія змінилась до таймера / обробник відповів `skip` | стан `failed`, рядок стану REPAIR_REFUSED з текстом відмови, повтору немає / команди немає / стан `failed`, рядка людини немає |
 | HandleRepair | ремонт | вхід 30 рядків, 10 оригіналів з двійником (сесія c спайку), промпти з `handle` | повернено рядки без оригіналів і без порожніх (лише thinking); жоден рядок асистента чи результатів не має `handle`, промпти зберігають; пари цілі; межу записано; журнал очищено; `compactedHere` і `lastRepair` |
-| HandleRepair | медіа і доставки | незмінений результат з PNG / запис файлу не вдався / доставка в `deliveries.json` за перебудованим результатом | файл `<storage>/<id>/1.png` і CarryNote у тексті результату / `skip media could not be written`, нічого не записано / доставка вставлена рядком `user` після результату і прибрана з файлу |
+| HandleRepair | медіа і доставки | незмінений результат з PNG / запис файлу не вдався / доставка в `deliveries.json` за перебудованим результатом | файл `<archives>/<id>/1.png` і CarryNote у тексті результату / `skip media could not be written`, нічого не записано / доставка вставлена рядком `user` після результату і прибрана з файлу |
 | HandleRepair | нічого не робить | жодного журнального `handle` з двійником / журнал `unreadable` / передача йде / диспетчеризацію покинуто перед фіксацією / після прибирання виклик без результату | `skip nothing to repair` / `ledger unreadable` / `handoff running` / `compaction abandoned`, реєстри як були / `repair would break pairs: …` |
 | HandleRepair | збій | виняток в обробнику ремонту | `skip repair failed` одразу; справжнього підсумку немає; нічого не записано [тест: «MarkerKind — ремонт»] |
 | ToolRefText | ToolSearch | результат з `text ""`, API-подання з `tool_reference` `WebFetch` / текст непорожній / виклику немає в API-поданні | TOOLREF_TEXT з `WebFetch` / текст без змін / `""` |
@@ -132,3 +132,4 @@
 | 2026-10-15 | Рядки §05_01 перенесено дослівно з [context_editor.expectations.sp.md](./context_editor.expectations.sp.md): поділ таблиці за модулями (structural-event) |
 | 2026-10-17 | Аудит коду (SPEC-14): RunHandoff при обході — запит знято з черги зі звітом |
 | 2026-10-17 | Аудит коду (TST-5): рядки без тесту за правилом [SP_CTX_05_01](./context_editor.expectations.sp.md#SP_CTX_05_01) — `[тест: «…»]` на наявні тести (RecordInputs, HandleRepair — збій, три рядки обходу — «Передача — обхід») |
+| 2026-12-22 | Аудит docs: медіа HandleRepair — у каталозі архівів (фаза 35) |

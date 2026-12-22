@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksViews
 domain: claude-code
 topics: [session.messages, api-view, windows, media, transcript, queued_command, prompt.attachment, isMeta, Skill, pasted_content, Read]
 source: implementation
-updated: 2026-12-01
+updated: 2026-12-22
 kind: procedural
 promotion: candidate
 freshness:
@@ -13,13 +13,13 @@ freshness:
 
 # Моди Claude Code: подання розмови: `$.session.messages()`, `{ as: 'api' }`, `e.messages`, вікна, медіа, вкладення, доставки, рядки `isMeta`
 
-Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти 10, 13, 15, 17, 43, 46, 47, 48, 49, 50, 52, 59, 72, 73, 75 її списку пасток, дослівно і з тими самими номерами (якір `#p<N>`), тож посилання «plugin-hooks N» / «навичка, пункт N» ведуть сюди через [покажчик](plugin-hooks.md#pitfalls). Посилання «пункт N» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
+Тематичний файл навички [ClaudeCodePluginHooks](plugin-hooks.md): пункти її списку пасток на цю тему, з тими самими номерами (якір `#p<N>`). Який пункт у якому файлі, каже лише [покажчик](plugin-hooks.md#pitfalls): туди ведуть посилання «plugin-hooks N» / «навичка, пункт N». Посилання «пункт N» / «pN» у тексті — на номер у тому самому списку, хоч би в якому тематичному файлі він лежав.
 
 ## Applicability Boundary
 
 - **when_to_use:** пишете або змінюєте мод у `mods/` і зачіпаєте цю тему (подання розмови).
 - **when_not:** класичні хуки `settings.json` (команди оболонки) — інший механізм.
-- **version_or_context_scope:** версії хоста, на яких перевірено кожен пункт, — у [вхідному файлі](plugin-hooks.md#applicability-boundary); `state: stale` — на встановленому хості 2.1.299 і хості VS Code 2.1.301 пункти не перезвірено (рішення про перезвірку наживо — за розробником).
+- **version_or_context_scope:** версії хоста, на яких перевірено кожен пункт, — у [вхідному файлі](plugin-hooks.md#applicability-boundary); `state: stale` — пункти, що самі не називають новішої версії, на встановлених CLI 2.1.355 і розширенні VS Code 2.1.354 (2026-12-22) не перезвірено (рішення про перезвірку наживо — за розробником).
 
 ## Pitfalls
 
@@ -54,7 +54,7 @@ freshness:
 50. **Термінал: під час компактизації `$.session.messages()` і `{ as: 'api' }` закінчуються рядком промпту `/compact <args>`** (рядок поза ланцюжком, пункт 24), якого немає в `e.messages`; у stream-json його немає в жодному поданні. Код, що зіставляє `e.messages` з API-поданням від хвоста, мусить пропустити це повідомлення (2.1.296).
 
 <a id="p52"></a>
-52. **Посеред ходу (хук `tool.call`) `$.session.messages()` і `{ as: 'api' }` уже мають рядок поточного виклику** (`tool_use` без результату), тож їхні хвости збігаються і в мить виклику інструмента мода. Паралельні виклики рядки пишуть «виклик a, результат a, виклик b» (пункт 40), а API — одне повідомлення асистента з обома `tool_use` і одне повідомлення результатів: зіставляти подання треба ходами людини, а не окремими повідомленнями (2.1.296, stream-json, спайк медіа, Entry 4).
+52. **Посеред ходу (хук `tool.call`) `$.session.messages()` і `{ as: 'api' }` уже мають рядок поточного виклику** (`tool_use` без результату; 2.1.296 — на 2.1.346 `$.session.messages()` блоку поточного виклику вже не має, [пункт 182](plugin-hooks-api.md#p182); `{ as: 'api' }` там не перевірено), тож їхні хвости збігаються і в мить виклику інструмента мода. Паралельні виклики рядки пишуть «виклик a, результат a, виклик b» (пункт 40), а API — одне повідомлення асистента з обома `tool_use` і одне повідомлення результатів: зіставляти подання треба ходами людини, а не окремими повідомленнями (2.1.296, stream-json, спайк медіа, Entry 4).
 
 <a id="p59"></a>
 59. **`prompt.attachment`: коли хост питає вкладення і що дає відповідь** (2.1.296, stream-json і термінал, haiku, спайк `docs/context_editor_host_attachments.spike.md`, сирі дані `.dev_flow/cache/live-test/host-attachments-spike/` (прибрано)). Хук отримує всі вкладення з текстом (`instructions`, `skill_listing`, `nested_memory`, `environment`, `date`, `*_delta`, `hook_additional_context` — і від хука налаштувань, `origin { kind: 'hook', event }`, і контекст плагіна з `prompt.submit`, `origin { kind: 'plugin', event: 'prompt.submit' }`); на вході лише `type`, `text`, `origin`, `agentId` — ні id, ні часу, ні шляху. Питає не на кожен запит: нове вкладення — один раз, коли з'являється (зокрема посеред ходу), далі відповідь тримається на процес; усі вкладення розмови перепитуються в порядку розмови (нове — останнім) після кожної компактизації (і від обробника, що повертає `e.messages` як є), після `$.ui.invalidate('prompt.attachment')` — з наступного ходу, не з поточного (виклик з `prompt.submit` ходу N діє на N+1; з обробника `session.compact` не відхиляється) — і в новому процесі після `--resume`. `{ text: null }` прибирає вкладення із тіла запиту, `{ text }` переписує (у журналі `--debug`: `prompt.attachment <type>: <plugin> (user) left it out (N characters)` / `rewrote it (A -> B characters)`); незмінні відповіді байтів не змінюють, змінена — переписує кеш від позиції вкладення (перша копія `instructions` лежить у першому повідомленні). `$.session.messages()` вкладень не має, `{ as: 'api' }` має (блоки `<system-reminder>` у повідомленнях `user`, уже з відповіддю хука); транскрипт зберігає запис рушія, тож після `--resume` без збережених рішень усе повертається. Після компактизації хост перечитує файли інструкцій з першим промптом після межі (не під час неї) і докладає лише змінені, повною копією з рамкою «Instruction files were re-read after the conversation was compacted … each replaces its earlier copy, and the instructions preamble above still applies»; секція `Contents of <path> (<опис>):\n\n<вміст>` збігається з файлом після `trim()`. Живий прогін фази 24 мода (2.1.296, обидва хости, `.dev_flow/cache/live-test/phase24-results.md` (прибрано)): (а) нову копію CLAUDE.md хост докладає **лише після компактизації**, ніколи на звичайному ході; (б) пізніші `skill_listing` — **інкрементні**: той самий заголовок «The following skills are available for use with the Skill tool:», але лише додані навички (~140 символів; у транскрипті `isInitial: false, skillCount: 1`), а хук бачить лише текст — тож «лишати найновіший перелік» прибирає повний; застарілим перелік робить лише новіший, що називає всі його навички (`- <name>:`).

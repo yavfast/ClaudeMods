@@ -2,6 +2,15 @@
 
 Questions the Negative sweep of the specification phase asks in this project beyond the shipped six, each grown from a behaviour that still reached a specification through an upstream escalation (dev-flow, experience capture, Sweep gaps). Origin: transition checkpoint of task_20261218_103808_guarded-steps-mod (plan PL_NEXT, 2026-12-18).
 
+## Contents
+
+- [SPEC-01](#SPEC-01) (should) — Say what each construct of an input's language evaluates to, values of unfinished work included, and in what order they settle
+- [SPEC-02](#SPEC-02) (should) — Say what happens when another decider overrides a verdict the spec records and later relies on
+- [SPEC-03](#SPEC-03) (should) — Say which failures of the host that runs an input's code the input sees as its own errors, and which stop it
+- [SPEC-04](#SPEC-04) (should) — Say what bounds the work of each output the spec builds from a value the input sizes, and what the output says at the bound
+- [SPEC-05](#SPEC-05) (should) — Name a host tool in a spec's contract or example only after checking that the sessions it targets list it
+- [SPEC-06](#SPEC-06) (should) — Name the probe or run behind each host behaviour a contract relies on, or mark it as an assumption with the probe that settles it
+
 ## SPEC-01 — Say what each construct of an input's language evaluates to, values of unfinished work included, and in what order they settle (should)  {#SPEC-01}
 
 **Applies to:** the specification phase, for an input written in a language the spec admits (a script, a template, an expression), whole or as a subset of an existing one.
@@ -25,7 +34,7 @@ the order of calls of different tasks may differ from JavaScript — the script 
 §01_02: «async function, async arrows» in the language table; §01_03 defines only CallValue
 ```
 
-**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (plan PL_NEXT: escalation 15:13, Review Rounds 1–3 (план)); section that lacked the answer — SP_NEXT lang §01_03 before DEC_17; section that now gives it — lang §01_03 and §02_06 «Задачі й залежні».
+**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (plan PL_NEXT: escalation 15:13, Review Rounds 1–3 (план)); section that lacked the answer — SP_NEXT lang §01_03 before DEC_17; section that now gives it — lang §01_03 and §02_06 «Задачі й залежні». The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md`.
 
 ## SPEC-02 — Say what happens when another decider overrides a verdict the spec records and later relies on (should)  {#SPEC-02}
 
@@ -49,7 +58,7 @@ the recorded verdict is the one the host applies, unless a plugin above changes 
 §02_03 Check: auto + judged + not deny → allow; Receipt: error AND verdict ≠ allow → refusal
 ```
 
-**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 1 PL_NEXT: Review Rounds 1–2 (фаза 1), escalation 17:34); section that lacked the answer — SP_NEXT hooks §02_03 and §02_05 before DEC_18; section that now gives it — hooks §02_03 (Bare), §02_05 («Відмова»), umbrella §03_03 and DEC_18.
+**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 1 PL_NEXT: Review Rounds 1–2 (фаза 1), escalation 17:34); section that lacked the answer — SP_NEXT hooks §02_03 and §02_05 before DEC_18; section that now gives it — hooks §02_03 (Bare), §02_05 («Відмова»), umbrella §03_03 and DEC_18. The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md`.
 
 ## SPEC-03 — Say which failures of the host that runs an input's code the input sees as its own errors, and which stop it (should)  {#SPEC-03}
 
@@ -75,7 +84,7 @@ only the interpreter's explicit invariant checks and the stops pass by
 SyntaxError of JSON.parse … — the script catches them
 ```
 
-**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 3 PL_NEXT: Review Rounds 1–2 (фаза 3), escalation 10:19); section that lacked the answer — SP_NEXT lang §02_06 «Помилки під час виконання» before phase 3; section that now gives it — the same paragraph after review round 2.
+**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 3 PL_NEXT: Review Rounds 1–2 (фаза 3), escalation 10:19); section that lacked the answer — SP_NEXT lang §02_06 «Помилки під час виконання» before phase 3; section that now gives it — the same paragraph after review round 2. The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md`.
 
 ## SPEC-04 — Say what bounds the work of each output the spec builds from a value the input sizes, and what the output says at the bound (should)  {#SPEC-04}
 
@@ -99,7 +108,7 @@ was built only to its bound, CUT reads `[… at least {m} more characters cut]`
 §02_07: a text longer than MAX_RETURN_CHARS is cut from the end of the value, with the line `[… {m} more characters cut]`
 ```
 
-**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 4 PL_NEXT: Notes P6 of the plan, Review Rounds 1–2 (фаза 4)); section that lacked the answer — SP_NEXT hooks §02_07 and lang §03_02 before phase 4; section that now gives it — hooks §02_07 (the bound of the build, CUT `at least`) and the `tools.<name>` row of lang §03_02.
+**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 4 PL_NEXT: Notes P6 of the plan, Review Rounds 1–2 (фаза 4)); section that lacked the answer — SP_NEXT hooks §02_07 and lang §03_02 before phase 4; section that now gives it — hooks §02_07 (the bound of the build, CUT `at least`) and the `tools.<name>` row of lang §03_02. The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md`.
 
 ## SPEC-05 — Name a host tool in a spec's contract or example only after checking that the sessions it targets list it (should)  {#SPEC-05}
 
@@ -123,7 +132,7 @@ SP_NEXT lang §02_11 asked for a skill example `tools.Grep` → `tools.Read` →
 §02_11: the same edit in several files (`tools.Grep` → `tools.Read` → `tools.Edit`)
 ```
 
-**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 7 PL_NEXT: Activity — Upstream Escalation 12:47); section that lacked the answer — SP_NEXT lang §02_11 before phase 7; section that now gives it — the same section after phase 7.
+**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 7 PL_NEXT: Activity — Upstream Escalation 12:47); section that lacked the answer — SP_NEXT lang §02_11 before phase 7; section that now gives it — the same section after phase 7. The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md`.
 
 ## SPEC-06 — Name the probe or run behind each host behaviour a contract relies on, or mark it as an assumption with the probe that settles it (should)  {#SPEC-06}
 
@@ -147,4 +156,4 @@ given (live probes px-c — after all four chunks, px-e — after two; CLI 2.1.3
 §02_04: if the hook gave chunks, the host ends the step as is
 ```
 
-**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 8 PL_NEXT: Activity — Upstream Escalation 13:23; Review Rounds «1 (фаза 8)», F4, F5, F8); section that lacked the answer — SP_NEXT hooks §02_04 before phase 8; section that now gives it — the same section after phase 8.
+**Provenance:** [task_20261218_103808_guarded-steps-mod](../tasks/task_20261218_103808_guarded-steps-mod.md) (implement, phase 8 PL_NEXT: Activity — Upstream Escalation 13:23; Review Rounds «1 (фаза 8)», F4, F5, F8); section that lacked the answer — SP_NEXT hooks §02_04 before phase 8; section that now gives it — the same section after phase 8. The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261218_103808_guarded-steps-mod.md`.

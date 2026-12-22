@@ -1,4 +1,4 @@
-updated: 2026-12-15
+updated: 2026-12-22
 
 domains:
   - path: build/
@@ -10,7 +10,7 @@ domains:
     topics: [claude-code, plugin, hooks, mod, session.compact, session.append, tool.call, prompt.submit, command.run, prompt-cache, install, model.fork, agent.spawn, ui.render, surfaces, pane, svg, vscode, dev-mods, live-test, reload]
     applies_to: { paths: ["mods/**"], phases: [implement, fix, test, review, verify] }
   - path: context-editing/
-    description: 'Що виміряно для дизайну модів контексту агента (context-editor, іменовані значення): редагування агентом власної історії, службова інформація, наглядач і помічник, іменовані значення й секрети — ефекти, правила, ризики'
+    description: 'Виміряне для модів контексту агента: редагування власної історії, службова інформація, наглядач, помічник, іменовані значення й секрети'
     topics: [context-editing, self-editing, history, lessons, interference, model-tier, task-length, provenance, trust-framing, prompt-injection, thinking-signatures, auto-mode, service-info, annotations, metrics, markers, folds, recall, trailers, supervisor, monitor, advice, helper, delegation, digests, archive-questions, named-values, placeholders, secrets, masking]
     applies_to: { paths: ["mods/context-editor/**", "docs/context_editor*", "docs/context_folds*", "docs/context_service_info*", "docs/context_supervisor*", "docs/context_helper*", "docs/named_values*"], phases: [research, concept, spec, plan, implement, review] }
   - path: session-view/

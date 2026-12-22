@@ -3,14 +3,14 @@
 > **Code:** C_FOLD
 > **Status:** active
 > **Created:** 2026-11-14
-> **Updated:** 2026-11-16
+> **Updated:** 2026-12-22
 > **Author:** Claude (Fable 5.2) разом з alexandr.yavorsky
 > **Owner:** супровідник модів проєкту ClaudeMods
 > **Complexity:** high
 > **Criticality:** core
 >
 > **Depends on:** [C_CTX](./context_editor.concept.md) — редактор контексту агента: розмова, якорі, черга й застосування правок між ходами, архів, реєстр, теги, нотатки, слот стану
-> **Used by:** [C_HELP](./context_helper.concept.md) — помічник мода (active; змінені правила C_FOLD — у його §4.1); [C_SESS](./session_view.concept.md) — представлення сесії (draft; правило походження «зовнішнє лишається зовнішнім», C_FOLD_03_05)
+> **Used by:** [C_HELP](./context_helper.concept.md) — помічник мода (active; змінені правила C_FOLD — у його §4.1); [C_SESS](./session_view.concept.md) — представлення сесії (active; правило походження «зовнішнє лишається зовнішнім», C_FOLD_03_05)
 > **Spike:** [context_service_info](./context_service_info.spike.md) — службова інформація в контексті, думковий експеримент нескінченної сесії, рамка розробника, два живі зонди (Entry 9–12)
 > **Specification:** [SP_FOLD](./context_folds.sp.md)
 > **Plan:** [PL_FOLD](./context_folds.plan.md)
@@ -477,3 +477,4 @@
 | 2026-11-15 | DEC_14 resolved (розробник): фаза 4 перевагу карток і розгортання не виміряла (спайк, Entry 14–15), фази 5–6 ідуть далі попри результат |
 | 2026-11-15 | Status → active: план PL_FOLD виконано (фази 1–6, verify), механізми концепту працюють у моді context-editor |
 | 2026-11-16 | PL_HELP фаза 1 ([C_HELP_04_01](./context_helper.concept.md#C_HELP_04_01)): §3.5 — третій автор, висновок помічника для агента зовнішній; [DEC_08](#C_FOLD_DEC_08) — мод так само повертає пари питань `context_helper` |
+| 2026-12-22 | Аудит docs: `Used by` — C_SESS `active` |

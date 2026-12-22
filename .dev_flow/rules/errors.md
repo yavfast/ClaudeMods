@@ -15,7 +15,7 @@ Silent catches grew from ~55 (audit 20261011, CF-32) to ~145 (audit 20261017, PA
 
 **Correct:**
 ```ts
-// mods/context-editor/hooks/capabilities.ts:379
+// mods/context-editor/hooks/capabilities.ts (runProbe)
 await io.remove(paths).catch(err => io.debug?.(modText(`probe cleanup failed: ${errorText(err)}`)))
 ```
 

@@ -2,6 +2,18 @@
 
 Where shared logic lives in `mods/*/hooks/`. Origin: code audit PL_AUD_CTX, phase 3 (CF-3, CF-4, CF-5); STRUCT-02 — code audit PL_AUD2_CTX (CF2-30); STRUCT-03 — PL_CTX phase 47 (reflection, 2026-10-21).
 
+## Contents
+
+- [STRUCT-01](#STRUCT-01) (should) — Give each row predicate and shared literal one home
+- [STRUCT-02](#STRUCT-02) (should) — Keep decisions out of register.ts: a branch over state goes into a ports module with a test
+- [STRUCT-03](#STRUCT-03) (should) — Take every folder the mod derives from the session from `projectRoot($)`, never from `$.session.cwd()`
+- [STRUCT-04](#STRUCT-04) (should) — Give the handoff seed every input and output a change adds to the apply
+- [STRUCT-05](#STRUCT-05) (should) — Let a tool that keeps the main conversation's state refuse a subagent's call
+- [STRUCT-06](#STRUCT-06) (should) — Name every limit a tool puts on the agent's input in the tool's schema, not only in its refusal
+- [STRUCT-07](#STRUCT-07) (should) — Let a tool's answer name the state a call carried over, with its values, not only a count
+- [STRUCT-08](#STRUCT-08) (should) — Name a mod's own tools by their full host names in a text the agent reads where no call of them stands before it
+- [STRUCT-09](#STRUCT-09) (should) — Key a dictionary by a name an agent or a person writes only in a `Map` or a null-prototype object
+
 ## STRUCT-01 — Give each row predicate and shared literal one home (should)  {#STRUCT-01}
 
 **Applies to:** `mods/*/hooks/**` — row predicates and texts the host matches on.
@@ -15,7 +27,7 @@ Copies drifted: handoff.ts had its own reminder prefix and missed reminders with
 
 **Correct:**
 ```ts
-// mods/context-editor/hooks/handoff.ts:40 — predicates and frames from the rows kernel
+// mods/context-editor/hooks/handoff.ts — predicates and frames from the rows kernel
 import { apiBlocks, DOCUMENT_FRAME, errorText, isBlankRow, isPlainUserRow, modText, resultsOf, squash, totalChars } from './rows'
 ```
 
@@ -25,7 +37,7 @@ import { apiBlocks, DOCUMENT_FRAME, errorText, isBlankRow, isPlainUserRow, modTe
 const REMINDER = '<system-reminder>'   // misses `<system-reminder attr=…>`
 ```
 
-**Provenance:** [task_PL_AUD_CTX](../tasks/task_PL_AUD_CTX.md) Ф3+Ф4 (CF-3…CF-5) and Ф9 (CF-17, `hooks/rows.ts`), archived in [session_2026-10-17](../session_history/session_2026-10-17.md); CLAUDE.md «Ports pattern» (`hooks/rows.ts`).
+**Provenance:** `task_PL_AUD_CTX` Ф3+Ф4 (CF-3…CF-5) and Ф9 (CF-17, `hooks/rows.ts`), full text: `git show 1e653e7^:.dev_flow/tasks/task_PL_AUD_CTX.md`; CLAUDE.md «Ports pattern» (`hooks/rows.ts`).
 
 ## STRUCT-02 — Keep decisions out of register.ts: a branch over state goes into a ports module with a test (should)  {#STRUCT-02}
 
@@ -40,13 +52,13 @@ Audit 20261011 moved this logic out (CF-19, `register.ts` 1249 → 910 lines); p
 
 **Correct:**
 ```ts
-// mods/context-editor/hooks/register.ts:1507 — the hook binds, the decision lives in compaction.ts
+// mods/context-editor/hooks/register.ts (the session.compact hook) — the hook binds, the decision lives in compaction.ts
 await observeCompaction({ hostId: () => peekHostId(hostId), /* … ports … */ }, e, done)
 ```
 
 **Incorrect:**
 ```ts
-// mods/context-editor/hooks/register.ts:1140 — a verdict decided in the binding file
+// mods/context-editor/hooks/register.ts (ownCompact) — a verdict decided in the binding file
 if (caps.ownSeen === seen) { noteCommandUnseen(caps); void mergeCaps($, 'live') }
 ```
 
@@ -74,7 +86,7 @@ const project = await projectRoot($)
 const cwd = await $.session.cwd().catch(() => undefined)   // moves with the agent's `cd`
 ```
 
-**Provenance:** [context_editor.p47.plan.md](../../docs/context_editor.p47.plan.md) (PL_CTX_P47), [SP_CTX_DEC_45](../../docs/context_editor.decisions-21.sp.md#SP_CTX_DEC_45); live probe `.dev_flow/cache/live-test/root-probe/results.md`; [task_C_CTX](../tasks/task_C_CTX.md) block «фаза 47» (claude-session-a477d71d).
+**Provenance:** [context_editor.p47.plan.md](../../docs/context_editor.p47.plan.md) (PL_CTX_P47), [SP_CTX_DEC_45](../../docs/context_editor.decisions-21.sp.md#SP_CTX_DEC_45); live probe on 2.1.306, its protocol not kept; [task_C_CTX](../tasks/task_C_CTX.md) block «фаза 47» (claude-session-a477d71d). The sections named here: `git show 76c87c2:.dev_flow/tasks/task_C_CTX.md`.
 
 ## STRUCT-04 — Give the handoff seed every input and output a change adds to the apply (should)  {#STRUCT-04}
 
@@ -99,7 +111,7 @@ batch: batch.map(e => (applied.kept.has(e) ? { ...e, kept: applied.kept.get(e)! 
 const done = edits.filter(...).map(e => (applied.kept.has(e) ? { ...e, kept: applied.kept.get(e)! } : e))
 ```
 
-**Provenance:** [context_folds.plan.md](../../docs/context_folds.plan.md) (PL_FOLD_P3), [SP_FOLD_02_04](../../docs/context_folds.sp.md#SP_FOLD_02_04) note (g); [task_C_FOLD](../tasks/task_C_FOLD.md) (claude-session-90e21609), 2026-11-14.
+**Provenance:** [context_folds.plan.md](../../docs/context_folds.plan.md) (PL_FOLD_P3), [SP_FOLD_02_04](../../docs/context_folds.sp.md#SP_FOLD_02_04) note (g); `task_C_FOLD` (git `76c87c2`, claude-session-90e21609), 2026-11-14.
 
 ## STRUCT-05 — Let a tool that keeps the main conversation's state refuse a subagent's call (should)  {#STRUCT-05}
 
@@ -125,7 +137,7 @@ if (sub && !spec && OPS.has(name)) return refusalText(shown, refused('NOT_KEEPER
 on('tool.call', { tool: 'mcp__visual__session_view' }, async ($, e, next) => ({ result: await apply(e) }))   // a subagent's call changes the main plan
 ```
 
-**Provenance:** [session_view.p01.plan.md](../../docs/session_view.p01.plan.md) (PL_SESS_P1), [SP_SESS_02_01](../../docs/session_view.core.sp.md#SP_SESS_02_01) and code `NOT_KEEPER` of [SP_SESS_01_09](../../docs/session_view.core.sp.md#SP_SESS_01_09); [task_20261125_093011_session-view](../tasks/task_20261125_093011_session-view.md) block «implement — PL_SESS фаза 1» (claude-session-9e215f88), 2026-11-30; earlier the same guard in context-editor `register.ts` (`context_*`, `context_helper`).
+**Provenance:** [session_view.p01.plan.md](../../docs/session_view.p01.plan.md) (PL_SESS_P1), [SP_SESS_02_01](../../docs/session_view.core.sp.md#SP_SESS_02_01) and code `NOT_KEEPER` of [SP_SESS_01_09](../../docs/session_view.core.sp.md#SP_SESS_01_09); [task_20261125_093011_session-view](../tasks/task_20261125_093011_session-view.md) block «implement — PL_SESS фаза 1» (claude-session-9e215f88), 2026-11-30; earlier the same guard in context-editor `register.ts` (`context_*`, `context_helper`). The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261125_093011_session-view.md`.
 
 ## STRUCT-06 — Name every limit a tool puts on the agent's input in the tool's schema, not only in its refusal (should)  {#STRUCT-06}
 
@@ -223,4 +235,4 @@ const doc = { values: {}, reserved: {} }
 const cur = doc.values[name] // `constructor` → Object
 ```
 
-**Provenance:** task `task_20261212_085424_named-values` (review round 15, M1), [SP_NVAL_01_04](../../docs/named_values.storage.sp.md#SP_NVAL_01_04).
+**Provenance:** task `task_20261212_085424_named-values` (review round 15, M1), [SP_NVAL_01_04](../../docs/named_values.storage.sp.md#SP_NVAL_01_04). The round named here: `git show 76c87c2:.dev_flow/tasks/task_20261212_085424_named-values.md`.

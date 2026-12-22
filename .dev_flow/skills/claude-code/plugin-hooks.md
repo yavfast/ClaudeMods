@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-12-20
+updated: 2026-12-22
 kind: procedural
 promotion: established
 freshness:
@@ -13,7 +13,7 @@ freshness:
 
 # Моди Claude Code: поведінка хоста, яку треба знати
 
-Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки (186 пунктів) лежать у дев'яти тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
+Вхідний файл навички: межі застосування, ключові поняття і покажчик пасток хоста. Самі пастки лежать у тематичних файлах цієї теки з тими самими номерами; посилання «plugin-hooks N» знаходить пункт через таблицю в [Pitfalls](#pitfalls). Перед будь-якою зміною хуків у `mods/` — відкрити тематичний файл за темою зміни.
 
 ## Contents
 
@@ -21,12 +21,13 @@ freshness:
 - [Context](#context) — звідки взялися пункти
 - [Key Concepts](#key-concepts) — форма хука, валідатор, `.catch`, тести, типи
 - [Usage in This Project](#usage-in-this-project) — де в `context-editor` застосовано компактизацію, команди і живі прогони
-- [Pitfalls](#pitfalls) — покажчик пунктів 1–186 (поведінка хоста, знайдена наживо; 69–70 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
+- [Pitfalls](#pitfalls) — покажчик пунктів (поведінка хоста, знайдена наживо; 69–70 і 192 — з документації, 75 — з бінарника, наживо не перевірено) → тематичні файли:
   - [plugin-hooks-api.md](plugin-hooks-api.md) — Базові API плагіна: модуль, `$.fs`, `$.process`, `$.tool`, `.catch`, ідентичність процесу, `$.model`, `$.agent`, порядок хуків
   - [plugin-hooks-commands.md](plugin-hooks-commands.md) — Команди, ходи й промпти плагіна: `$.command.run`, неінтерактивний хост, події ходу, `$.prompt.submit`, `$.ui.log`
   - [plugin-hooks-compaction.md](plugin-hooks-compaction.md) — Компактизація від обробника, `handle`, злиття за `message.id`, `--resume` і ремонт
   - [plugin-hooks-views.md](plugin-hooks-views.md) — Подання розмови: `$.session.messages()`, `{ as: 'api' }`, `e.messages`, вікна, медіа, вкладення, доставки, рядки `isMeta`
   - [plugin-hooks-context.md](plugin-hooks-context.md) — Розмір контексту, кеш промпту, thinking, субагенти й класифікатор авто-режиму
+  - [plugin-hooks-steps.md](plugin-hooks-steps.md) — Кроки без запиту (`turn.step`), Code Mode, дозвіл власних викликів плагіна, порядок плагінів
   - [plugin-hooks-ui.md](plugin-hooks-ui.md) — Поверхні й малювання: VS Code, термінал, панелі, сторінка мода
   - [plugin-hooks-messaging.md](plugin-hooks-messaging.md) — Повідомлення між сесіями: `$.session.send`, `session.receive`, реєстр сесій, утримання, ліміт
   - [plugin-hooks-dev.md](plugin-hooks-dev.md) — Розробка й живі прогони: підключення, перезавантаження, драйвери проб
@@ -116,7 +117,7 @@ freshness:
 | 49 | Межі вікон | [plugin-hooks-views.md#p49](plugin-hooks-views.md#p49) |
 | 50 | Термінал: під час компактизації `$.session.messages()` і `{ as: 'api' }` закінчуються рядком промпту `/compact <args>` | [plugin-hooks-views.md#p50](plugin-hooks-views.md#p50) |
 | 51 | У stream-json компактизація від обробника дає подію `result` з порожнім `result` | [plugin-hooks-commands.md#p51](plugin-hooks-commands.md#p51) |
-| 52 | Посеред ходу (хук `tool.call`) `$.session.messages()` і `{ as: 'api' }` уже мають рядок поточного виклику | [plugin-hooks-views.md#p52](plugin-hooks-views.md#p52) |
+| 52 | Посеред ходу (хук `tool.call`) `$.session.messages()` і `{ as: 'api' }` уже мають рядок поточного виклику (2.1.296; на 2.1.346 `messages()` — ні, пункт 182) | [plugin-hooks-views.md#p52](plugin-hooks-views.md#p52) |
 | 53 | Будова запиту головної розмови і мітки кешу | [plugin-hooks-context.md#p53](plugin-hooks-context.md#p53) |
 | 54 | Компактизація від обробника сама кешу не скидає | [plugin-hooks-context.md#p54](plugin-hooks-context.md#p54) |
 | 55 | Після apply кеш читається лише до ~20 позицій перед новими мітками | [plugin-hooks-context.md#p55](plugin-hooks-context.md#p55) |
@@ -218,7 +219,7 @@ freshness:
 | 151 | Фоновий субагент, що закінчив хід під час власної фонової команди: `agent.report` `completed` і сповіщення головному; команда скінчилась — новий `turn.start` з тим самим `agentId` | [plugin-hooks-commands.md#p151](plugin-hooks-commands.md#p151) |
 | 152 | `tool.call` переписує вхід: модель і транскрипт тримають вхід моделі; `tool.check`, правила, діалог дозволу, класичні хуки, `permission_denied` stream-json бачать переписаний; текст відмови цитує його — `{ deny }` | [plugin-hooks-context.md#p152](plugin-hooks-context.md#p152) |
 | 153 | Режим auto: переписаному входу виклику з класифікатором відмовлено (текст цитує вхід); allow плагіна в `tool.check` для свого `tool_use_id` вирішує виклик без відмови й діалогу і перекриває `ask` ядра | [plugin-hooks-context.md#p153](plugin-hooks-context.md#p153) |
-| 154 | `{ result }` у `tool.call` переписує й `toolUseResult` транскрипту, оригіналу немає; PostToolUse бачить незамасковане; sec-default обходить частину `session.append` рівня user | [plugin-hooks-context.md#p154](plugin-hooks-context.md#p154) |
+| 154 | `{ result }` у `tool.call` (коли `next` не дав `context`, пункт 207) переписує й `toolUseResult` транскрипту, оригіналу немає; PostToolUse бачить незамасковане; sec-default обходить частину `session.append` рівня user | [plugin-hooks-context.md#p154](plugin-hooks-context.md#p154) |
 | 155 | Виклик `Agent` проходить `tool.call` раніше за `agent.spawn`; переписаний `prompt` доходить до субагента з обох місць; виклики субагента — `tool.call` з `agentId` | [plugin-hooks-context.md#p155](plugin-hooks-context.md#p155) |
 | 156 | `$.env.set` → змінна в кожному Bash; команда з `$VAR` — `ask` ядра («A variable … can't be checked»), режим auto виконав без діалогу; видно лише ім'я | [plugin-hooks-api.md#p156](plugin-hooks-api.md#p156) |
 | 157 | Драйвер під screen: `-X stuff` підставляє `$VAR` у набраний текст — `$` у набраному не вживати | [plugin-hooks-dev.md#p157](plugin-hooks-dev.md#p157) |
@@ -261,7 +262,7 @@ freshness:
 | 194 | Режим дозволу — `$.state.get({ plugin: 'engine', key: 'mode' })`; у `ToolCheckInput` поля режиму немає | [plugin-hooks-steps.md#p194](plugin-hooks-steps.md#p194) |
 | 195 | Режим auto: виклик інструмента плагіна судить класифікатор (вердикт різниться між прогонами); крок плагіна з `turn.step` — лише `allow` у `tool.check` (`allow` у `tool.judge` — fail closed); на `$.agent.call` `allow` у `tool.judge` стоїть; правила `ask`/`deny` людини — над `allow` плагіна; що хост лишить собі, видно у вердикті ядра (`rule` правила людини; голий `ask` — без полів) | [plugin-hooks-steps.md#p195](plugin-hooks-steps.md#p195) |
 | 196 | Рівень user: sec-default оминає `classic.PermissionRequest` і `classic.UserPromptSubmit`; `PermissionRequest` у режимі auto не спрацьовує | [plugin-hooks-steps.md#p196](plugin-hooks-steps.md#p196) |
-| 197 | Відмова виклику приходить у `tool.call` як результат з помилкою (`isError`, `Error: <причина>`), не `{ deny }`; `deny` плагіна після `next` її заміняє (`<tool_use_error>`); `context` на помилці доходить; Esc у діалозі закінчує хід | [plugin-hooks-steps.md#p197](plugin-hooks-steps.md#p197) |
+| 197 | Відмова виклику приходить у `tool.call` як результат з помилкою (`isError`, `Error: <причина>`), не `{ deny }`; `deny` плагіна після `next` її заміняє (`<tool_use_error>`), крім «ні» в діалозі (пункт 203; для Esc не перевірено); `context` на помилці доходить; Esc у діалозі закінчує хід | [plugin-hooks-steps.md#p197](plugin-hooks-steps.md#p197) |
 | 198 | Результати в `tool.call`: Bash — `result.stdout` (stderr злито), ненульовий вихід — лише текст `Exit code <n>`; `grep` з виходом 1 — без помилки; Read — `result.file` без номерів; відповідь за Bash мусить мати форму Bash | [plugin-hooks-steps.md#p198](plugin-hooks-steps.md#p198) |
 | 199 | `$.tool.check` з хука = вердикт виклику; ім'я поза сесією — виняток; `ToolInfo` без схеми й позначки відкладеного; крок невідомого інструмента — без хуків `tool.call` | [plugin-hooks-steps.md#p199](plugin-hooks-steps.md#p199) |
 | 200 | Повідомлення людини між квитанцією кроку й наступним `turn.step`; `turn.step` субагента без `next` — крок; `agent.spawn` — режим батька й `agentId`; квитанція, на яку відповів хук вище, — у `$.session.messages`; `RegExp` з рядка в модулі працює | [plugin-hooks-steps.md#p200](plugin-hooks-steps.md#p200) |
@@ -282,3 +283,4 @@ freshness:
 
 - 2026-10-17 — поділ: 7760 слів > `full_read_limit` 4000; пункти 1–75 дослівно перенесено в `plugin-hooks-{api,commands,compaction,views,context}.md` з тими самими номерами (якорі `#p<N>`), тут лишились межі, поняття, покажчик (audit 2026-10-17, `claude-session-c265a77e`).
 - 2026-12-01 — поділ `plugin-hooks-api.md` (4420 слів > `full_read_limit` 4000): пункти 31, 42, 56, 90, 96, 134 і з `plugin-hooks-ui.md` 132, 133, 135 — у новий [plugin-hooks-dev.md](plugin-hooks-dev.md); 127, 128 — з `plugin-hooks-messaging.md` у `plugin-hooks-commands.md`; номери й якорі збережено, рядки покажчика оновлено (audit skills 2026-12-01).
+- 2026-12-22 — переліки номерів у вступах тематичних файлів і в `_index.yaml` прибрано: який пункт де лежить, каже лише таблиця [Pitfalls](#pitfalls) (audit 2026-12-22, `claude-session-02ede1f2`).

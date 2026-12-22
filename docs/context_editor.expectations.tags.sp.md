@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-11-14
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (теги, псевдоніми, поточна розмова). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -45,7 +45,7 @@
 | RebindTags | діапазон нотатки | `n2` на #4..#8; `drop` пари в #8/#9 (кінець прибрано) / collapse 4..8 | кінець переходить на #7 (найближчий рядок діапазону, що лишився) / одна ціль-рядок на носії згортання |
 | RebindTags | засів з CarryNote | `n1` на парі з медіа, засів дописав CarryNote | `n1` на тій самій парі в реєстрі нової сесії |
 | RebindTags | нотатки на паралельних викликах | засів (або застосування) зливає незмінені рядки `tool_use a` і `tool_use b` однієї відповіді; `n1` на рядку `a`, `n2` на рядку `b`, `n3` діапазону, що закінчується на `b` | усі три лишаються, ціль — злитий рядок; `notesDropped` порожній |
-| AutoTag | копія промпту | у stream-json рядок промпту, повернений компактизацією, знову додається з `door = prompt`, `origin { kind: plugin, name: context-editor }`, `firstPromptPinned = false` | R1 не спрацьовує; реєстр без змін |
+| AutoTag | копія промпту | у stream-json рядок промпту, повернений компактизацією, знову додається з `door = prompt`, `origin { kind: plugin, name: context-editor }`, `firstPromptPinned = false` | реєстр без змін: промптів правила не бачать |
 | AutoTag | копія великого результату | копія рядка результату Read 5000 символів з `origin.kind = plugin` / та сама копія з `door = tool-result`, `origin { kind: tool, tool: Read }`, а її `tool_use_id` — у `Copied` (так копію бачить хук у stream-json, проба фази 15) / той самий рядок після початку ходу (`Copied` порожня) | R2 і R3 не спрацьовують; тег не дублюється / теж / новий рядок: `review` `big` |
 | context_tag | помилки | кожен рядок таблиці Errors [SP_CTX_02_11](./context_editor.tags.sp.md#SP_CTX_02_11) | відповідний код [тест: «context_tag rejects each bad request with its code»; «context_tag refuses the whole call for a subagent»; «context_tag — stage errors»] |
 | context_tag | відкриття без index | рядки #0..#9; рядок асистента з викликом `open` (`callId`) — #8, #7 — результат | `stage.after` = RowMark #7; результат `opened; its block starts at #8` |
@@ -142,6 +142,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-22 | Аудит docs: рядок AutoTag «копія промпту» — без вилученого R1 |
 | 2026-11-14 | PL_FOLD, фаза 3 ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)): рядки «context_tag — діапазон» і «слова людини в цілі тегу» — діапазон із піном чи слотом стану ставиться, BAD_RANGE для NOTHING_TO_FOLD і HEAD_ROW, PERSON_TAG лише для доставленого посеред ходу |
 | 2026-10-16 | Фаза 41: рядок «заміна з тегу називає автора» — відкривач з джерелом, без `via` — SUMMARIZED_OF |
 | 2026-10-15 | Рядки §05_01 перенесено дослівно з [context_editor.expectations.sp.md](./context_editor.expectations.sp.md): поділ таблиці за модулями (structural-event) |

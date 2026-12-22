@@ -24,7 +24,7 @@ widen DEC_02 to «every call whose input the mod changed»
 widen DEC_02 → edit 3.1 and §02_06 only; 2.2 and §02_04 keep the old rule
 ```
 
-**Provenance:** [task_20261212_085424_named-values](../tasks/task_20261212_085424_named-values.md) (Review Rounds 1–2 and 6).
+**Provenance:** [task_20261212_085424_named-values](../tasks/task_20261212_085424_named-values.md) (Review Rounds 1–2 and 6). The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261212_085424_named-values.md`.
 
 ## DOC-02 — A live-check Result gives each verdict per host, as the protocol has it (should)  {#DOC-02}
 
@@ -48,4 +48,4 @@ Result: stream-json — A1–A12 pass (перша серія); термінал 
 Result: рядки §05_03 — pass у терміналі й stream-json   (terminal runs covered three rows)
 ```
 
-**Provenance:** [task_20261212_085424_named-values](../tasks/task_20261212_085424_named-values.md) (Review Rounds 23–24; phase 1 step C lesson).
+**Provenance:** [task_20261212_085424_named-values](../tasks/task_20261212_085424_named-values.md) (Review Rounds 23–24; phase 1 step C lesson). The sections named here: `git show 76c87c2:.dev_flow/tasks/task_20261212_085424_named-values.md`.

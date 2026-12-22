@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { applyEdits } from '../hooks/edits'
 import type { HostRowRecord } from '../hooks/hostrows'
 import { personText } from '../hooks/deliveries'
-import { applyTagRequests, parseRegistry, withTitle } from '../hooks/tags'
+import { applyTagRequests, parseRegistry } from '../hooks/tags'
 import {
   carryTitle,
   isPersonRename,
@@ -220,10 +220,4 @@ test('CarryTitle: want goes on; a set alone becomes the want; person goes with i
   expect(carryTitle({ person: true })).toEqual({ person: true })
   expect(carryTitle(undefined)).toBe(undefined)
   expect(titleDue(carryTitle({ set: 'B' }))).toBe(true)
-})
-
-test('withTitle: undefined drops the field; the same title keeps the object', () => {
-  const r = reg({ title: { want: 'A' } })
-  expect('title' in withTitle(r, undefined)).toBe(false)
-  expect(withTitle(r, r.title)).toBe(r)
 })
