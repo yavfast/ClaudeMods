@@ -578,6 +578,10 @@ entries:
         date: 2026-12-22
         ref: .dev_flow/tasks/task_20261222_120853_lost-person-words.md
         note: "рецензія, раунд 2, N1 і A5 — нове правило вікна копій у VS Code суперечило прикладу `h7` у тому самому розділі, кроку (4) перевірок і концепту; умова INDEXES_STALE лишилась вужчою за NO_LISTING"
+      - kind: recurred
+        date: 2026-12-22
+        ref: .dev_flow/tasks/task_20261222_142256_hostrows-spec-gaps.md
+        note: "рецензія, раунд 1, F1 і F3 — у `docs/_framework.md` лишився стан «заплановано» для зробленого; виняток про `next` записано в псевдокоді 02_60, а в тексті того самого розділу, таблиці станів і коментарі коду — ні"
   - id: LED_20261219_03
     lesson: "рядок налагодження обробника `.catch` хука читає `next.error` як `HookFailure` хоста (прості дані `{ kind, message?, budget }`), а не як `Error`: форматер, що знає лише `Error`, пише `object` (next-steps, рецензія фази 5 PL_NEXT: знахідка 2 раунду 1 повторилася як N1 раунду 2)"
     artifact: .dev_flow/rules/errors.md#ERR-01

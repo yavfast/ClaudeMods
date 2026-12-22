@@ -144,6 +144,7 @@ Input: рядки основної розмови (CurrentRows), реєстр т
         tags: pruneDeadTags(reg, before, copies ?? after); lastApply dropped; introduced → reintroduce   # одна зміна реєстру
         queue: edits = [] (their summaries went into the brief), deferred ones too, with deferredSince, applyDeferred, coldSince (WithoutDeferred; nextBatch stays); keepCache, resume, resumePrompt cleared   # QUEUE_BRIEFED; PL_HELP, фаза 4 (SP_HELP_01_06): черга лише з полями пакета (`applyDeferred`, `coldSince`, `deferredSince`) теж очищається
         attachments: the answers go (SP_CTX_02_41)
+        host rows: every record goes, next stays (SP_CTX_02_60)
 
 Коли читання після компактизації не продовжує читання до неї, межа не пишеться (OBSERVE_NO_PREFIX): у цьому процесі перелік показує й рядки до підсумку, до наступного процесу; припущення перевіряє живий сценарій «/compact при обході» ([SP_CTX_05_03](./context_editor.scenarios.sp.md#SP_CTX_05_03)). Автоматична компактизація хоста при `compact = passed` не видна моду зовсім: та сама межа процесу, прийняте обмеження ([SP_CTX_DEC_38](./context_editor.decisions-21.sp.md#SP_CTX_DEC_38) (б)). `/compact <інструкції>` людини і `/compact host` ідуть до хоста без змін і без ObservePassedCompact.
 
@@ -242,3 +243,4 @@ Errors: запис PROBE_FILE не вдався — ParseProbe бере лічи
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_02_06](./context_helper.errands.sp.md#SP_HELP_02_06)): 02_53 — від `compact` залежать доручення з `ask` і `apply`; 02_54 — `errand_add` з `ask`/`apply` відмовляє HELPER_PASSED_OVER з текстом ERRAND_PASSED_OVER першою перевіркою операції, `remind` і решта операцій працюють; доручення, поставлені до вердикту; 02_57 — у ProbeMode доручень немає: ні CheckErrands у кінці ходу, ні вердикту з дорученнями й блоку на промпті, ні BigOutput і блоку на виклику |
 | 2026-12-03 | 02_55 — Fit пропускає пункт, що не влазить, і пробує наступні: текст правки більше не обмежено MAX_TEXT, тож один довгий запис не витісняє з брифу решту пунктів ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |
 | 2026-12-22 | 02_55 — OBSERVE_LATER чекає початку ходу основної розмови: хід субагента його більше не запускає (преамбула §02, [task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md)) |
+| 2026-12-22 | 02_55 — ObservePassedCompact прибирає й записи рядків хоста, як спостерігач 02_18 (CF2-18, [task_20261222_142256_hostrows-spec-gaps](../.dev_flow/tasks/task_20261222_142256_hostrows-spec-gaps.md)) |

@@ -14,7 +14,7 @@ import type { Note } from './notes'
 import type { Queue } from './queue'
 import { withoutDeferred } from './batches'
 import { errorText, findToolUse, modText, PROBE_MARKER, REPLACED } from './rows'
-import { dropLastApply, isRange, pruneDeadTags, type TagRegistry } from './tags'
+import { isRange, type TagRegistry } from './tags'
 
 export { PROBE_MARKER }
 
@@ -530,14 +530,6 @@ export function passedCopies(before: readonly SessionMessage[], after: readonly 
   return prefix ? { compacted: true, copies: added } : { compacted: true }
 }
 
-// [SP_CTX_02_55] The registry after the host's summary: the tags of rows it
-// left out and lastApply go; the guide comes again. Undefined: no change.
-export function briefedTags(reg: TagRegistry, before: readonly SessionMessage[], after: readonly SessionMessage[]): TagRegistry | undefined {
-  const pruned = dropLastApply(pruneDeadTags(reg, before, after))
-  const next = pruned.introduced && !pruned.reintroduce ? { ...pruned, reintroduce: true } : pruned
-  return next === reg ? undefined : next
-}
-
 // [SP_CTX_02_55] QUEUE_BRIEFED: the edits went into the brief, the deferred
 // ones too ([SP_HELP_01_06]: with their deferredSince, applyDeferred and
 // coldSince); the batch's choices go back to their defaults.
@@ -551,12 +543,14 @@ export function briefedQueue(q: Queue, empty: Pick<Queue, 'resume' | 'resumeProm
 export type PassedCompactIO = {
   hostId: () => string | undefined
   writeBoundary: (b: Boundary) => Promise<unknown>
-  // the registry's change: tags of rows gone, lastApply dropped, the guide again
+  // the registry's change (standingTags)
   updateTags: (before: readonly SessionMessage[], after: readonly SessionMessage[]) => Promise<unknown>
   // QUEUE_BRIEFED: the edits went into the brief
   clearQueue: () => Promise<unknown>
   // [SP_CTX_02_41] the summary stands: the answers about attachments go
   clearAttachments?: () => Promise<unknown>
+  // [SP_CTX_02_60] the summary stands: the host rows' records go
+  clearHostRows: () => Promise<unknown>
   boundaryOf: (rows: readonly SessionMessage[], host?: string) => Boundary | undefined
 }
 
@@ -577,5 +571,6 @@ export async function observePassedCompact(io: PassedCompactIO, before: readonly
   await io.updateTags(before, copies ?? after).catch(() => undefined)
   await io.clearQueue().catch(() => undefined)
   await io.clearAttachments?.().catch(() => undefined)
+  await io.clearHostRows().catch(() => undefined)
   return b ? 'boundary' : 'no-prefix'
 }

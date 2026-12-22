@@ -41,14 +41,14 @@
 | RecordHostRows | запис черги повідомлень | промпт `u1`, подія дверей `queue` з `<task-notification>`, звіт субагента | `after` звіту — `u1` [тест: «RecordHostRows — інші рядки»] |
 | RecordHostRows | копія асистента в stream-json | рядок дверима `response` з моделлю `<synthetic>` у вікні | `lastVisible` порожній, як був [тест: «RecordHostRows — вікно копій»] |
 | RecordHostRows | промпт людини закриває вікно | промпт людини після застосування, за ним рядок навички | вікно закрито; запис за промптом |
-| HostList | список | `context_list` з двома записами | рядок заголовка `… h1 skill, h2 peer`; секція з двома рядками; індекси рядків ті самі |
+| HostList | список | `context_list` з двома записами | рядок заголовка `… h1 skill, h2 peer`; секція з двома рядками, голова тексту кожного — не більше MAX_HEAD символів; індекси рядків ті самі |
 | HostList | `drop` за `id` | `{"op":"drop","host":"h1"}` | у результаті DetachNote; при застосуванні попередник без `handle`, звіт `dropped host row h1 (skill, <n> chars)`, текст рядка в архіві, запису немає |
 | HostList | два рядки за одним попередником | `drop` h3, за тим самим рядком стоїть h4 | обидва прибрано; звіт `h4 (peer) went with it` |
 | HostList | невідомий `id` | `drop` h9 | HOST_UNKNOWN [тест: «HostList — постановка»] |
 | HostList | попередник із медіа | `drop` рядка за промптом із зображенням | HOST_MEDIA [тест: «HostList — відмови при застосуванні»] |
 | HostList | попередника згорнуто | `collapse` над попередником h2 | звіт `Host rows that went with rebuilt rows: h2 (peer).`; запису немає [тест: «HandleCompaction — рядки хоста»; «HostList — попередника змінено іншою правкою»] |
 | HostList | навичка інструмента `Skill` | застосування без `keep_cache` після `Skill` | запис за рядком «Launching skill» зник; звіт його називає [тест: «KeepHostRows: a record stays only while its row before came back with its handle»; «HandleCompaction — рядки хоста»] |
-| HostList | чужа компактизація | вбудована `/compact` | файл прибрано, списку немає [тест: «ObserveCompaction — чужа компактизація прибирає записи рядків хоста»] |
+| HostList | чужа компактизація | вбудована `/compact`; при обході — підсумок хоста з брифом; файл із записами / нечитабельний / нечитабельний, який не вдалося перенести | записів і списку немає, `next` той самий / файл перенесено в `.bad-<ms>` / файл лишається [тест: «ObserveCompaction — чужа компактизація прибирає записи рядків хоста»; «ObservePassedCompact — оригінали + копії»; «RecordHostRows — запис»] |
 | ReplacementOpeners | `summarize` з джерелом | `Read docs/x.md` | текст починається `Later, your context_edit summarize call replaced the full output of Read docs/x.md you had read here with your own summary (original:` [тест: «ApplyEdits — summarize з джерелом»] |
 | ReplacementOpeners | зайве поле `status` | `summarize` з `"status": "inferred"` | прийнято; поле ігнорується, слів статусу в заміні немає |
 | ReplacementOpeners | розпізнавання | старі й нові відкривачі | ReplacementText — так для обох [тест: «ReplacementOpeners — відкривачі з джерелом»; «ReplacementText — тексти фази 28 і старі»] |
@@ -126,6 +126,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-22 | HostList: чужа компактизація — обхід і нечитабельний файл; довжина голови тексту ([task_20261222_142256_hostrows-spec-gaps](../.dev_flow/tasks/task_20261222_142256_hostrows-spec-gaps.md)) |
 | 2026-12-22 | Рядки RecordHostRows «копії з походженням людини (VS Code)» і «запис черги повідомлень»; крок (4) рядків хоста — виняток VS Code; що саме перевіряв прогін s5 ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 4) |
 | 2026-12-11 | Виправлення голих назв інструментів: рядок TraceOwnCalls §05_05 — слід називає інструменти повними назвами ([SP_CTX_02_64](./context_editor.curation.edits.sp.md#SP_CTX_02_64)) |
 | 2026-11-14 | PL_FOLD, фаза 3 ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)): рядки PersonWords §05_05 і сценарій «Слова людини» — згортання над словами людини приймається, відмова лише для доставленого посеред ходу й `drop` відповіді; нові тексти |

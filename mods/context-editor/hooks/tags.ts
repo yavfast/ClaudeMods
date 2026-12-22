@@ -1418,6 +1418,17 @@ export function pruneDeadTags(reg: TagRegistry, before: readonly SessionMessage[
   return tags.length === reg.tags.length ? reg : { ...reg, tags }
 }
 
+// [SP_CTX_02_18] [SP_CTX_02_55] The registry after a compaction that is not
+// the mod's and stands, for both observers of one: the tags of rows it took
+// and left out go with lastApply ([SP_CTX_DEC_31] B, phase 30), and the guide
+// comes again, since the summary took it with the first prompt
+// ([SP_CTX_DEC_36], phase 33). Undefined: no change, nothing to write.
+export function standingTags(reg: TagRegistry, before: readonly SessionMessage[], after: readonly SessionMessage[]): TagRegistry | undefined {
+  const pruned = dropLastApply(pruneDeadTags(reg, before, after))
+  const next = pruned.introduced && !pruned.reintroduce ? { ...pruned, reintroduce: true } : pruned
+  return next === reg ? undefined : next
+}
+
 // [SP_CTX_01_12] RegistryFull leaves this room below MAX_REGISTRY_BYTES: an
 // automatic tag (at most ~200 bytes) would no longer fit (phase 30).
 export const TAG_ROOM = 512

@@ -29,6 +29,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261222_142256_hostrows-spec-gaps](task_20261222_142256_hostrows-spec-gaps.md) — `02ede1f2` — `done` 2026-12-22 — context-editor: CF2-18, CF2-24, CF2-26 — код рядків хоста за специфікацією
 - [task_20261222_120853_lost-person-words](task_20261222_120853_lost-person-words.md) — `02ede1f2` — `done` 2026-12-22 — context-editor: чотири пункти беклогу — перевірка слів людини (знахідку аудиту спростовано), текст STALE_INDEXES, тексти фази 37, записи рядків хоста
 - [task_20261215_113900_mcp-apps-host](task_20261215_113900_mcp-apps-host.md) — `0da8cc5e, 02ede1f2` — `done` 2026-12-22 — Концепт C_APPS: мод `visual` як хост виглядів MCP Apps для HTTP-серверів сесії; продовження відкладено — TD_20261222_120315_mcp-apps-host
 - [task_20261222_082300_audit-all](task_20261222_082300_audit-all.md) — `02ede1f2` — `done` 2026-12-22 — Повний аудит `.dev_flow/`, `docs/` і тестів: 51 закриту задачу стиснуто, 10 перенесено в архів; журнал втручань — 25 записів, 61 дописане порушення, 9 перевірок результату; SP_CTX за кодом (дев'ять розбіжностей), глосарій, обидві карти; 14 суперечностей навички про хост; 9 тривіальних тестів видалено; рецензія: раунди 1–2 FAIL (12 і 4 should) → раунд 3 confirm PASS; вада коду «два `drop`» — беклог PL_CTX (спростовано того ж дня); рішення розробника — Deferred

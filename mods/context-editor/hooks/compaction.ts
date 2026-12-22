@@ -44,7 +44,7 @@ import type { ChangeFn, Held, Read, Update } from './store'
 import { rebindAfter } from './notes'
 import { openWords } from './stages'
 import { ITEMS_UNSAVED } from './state'
-import { dropLastApply, pinnedTargets, pruneDeadTags, stateInput, withTitle, type TagRegistry } from './tags'
+import { pinnedTargets, standingTags, stateInput, withTitle, type TagRegistry } from './tags'
 import { keepRuns } from './title'
 
 // [SP_CTX_01_06] The file extension of a media file (its home: edits.ts).
@@ -636,17 +636,10 @@ export async function observeCompaction(io: ObserveIO, e: CompactionEvent, done:
     const dir = b && (await io.storage())
     if (b && dir) {
       await io.writeBoundary(dir, b)
-      // [SP_CTX_DEC_31] B (phase 30): one change of the registry, the tags of
-      // rows that compaction took and left out go with lastApply; no write
-      // without either
+      // one change of the registry; no write without one
       const before = e.messages ?? []
       const after = done.messages ?? []
-      void io.updateTags(dir)(reg => {
-        const pruned = dropLastApply(pruneDeadTags(reg, before, after))
-        // [SP_CTX_DEC_36] phase 33: the summary took the guide with the first prompt
-        const next = pruned.introduced && !pruned.reintroduce ? { ...pruned, reintroduce: true } : pruned
-        return next === reg ? undefined : next
-      }).catch(() => undefined)
+      void io.updateTags(dir)(reg => standingTags(reg, before, after)).catch(() => undefined)
       if (io.attachments) void io.attachments.clear(dir).catch(() => undefined)
       if (io.clearHostRows) void io.clearHostRows(dir).catch(() => undefined)
     }

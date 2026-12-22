@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-03
+> **Updated:** 2026-12-22
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (вкладення хоста, можливості, субагенти, старі сесії, структури). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -39,8 +39,8 @@
 | CompactBrief | зміст і порядок | рядок `state`, collapse і drop у черзі, `pin` на виклику, дві нотатки | BRIEF_HEAD; стан; «Use this summary for the rows from … to …» з підсумком; «Leave out <CallLabel>.»; «Keep verbatim: …»; нотатки з прев'ю цілей; BRIEF_RECORDS — у цьому порядку |
 | CompactBrief | межа | пункти разом > BRIEF_MAX; пункт довший за решту місця, а за ним короткий | пункти цілими, поки влазять; пункт, що не влазить, пропущено, наступні пробуються далі; пропущені — `(<n> more item(s) left out)`; результат ≤ BRIEF_MAX |
 | CompactBrief | ціль без рядка | правка, чиєї цілі немає в рядках | пункт пропущено [тест: «CompactBrief — межа і ціль без рядка»] |
-| ObservePassedCompact | оригінали + копії | `after` = `before` + 3 рядки підсумку | межа за трьома рядками; теги рядків, яких немає в копіях, зняті; `lastApply` знято; `introduced` → `reintroduce`; черга порожня |
-| ObservePassedCompact | інший порядок | `after` не починається з `before` | межа не пишеться (OBSERVE_NO_PREFIX); теги чистяться за `after`; черга порожня |
+| ObservePassedCompact | оригінали + копії | `after` = `before` + 3 рядки підсумку | межа за трьома рядками; теги рядків, яких немає в копіях, зняті; `lastApply` знято; `introduced` → `reintroduce`; черга порожня; записи рядків хоста прибрано |
+| ObservePassedCompact | інший порядок | `after` не починається з `before` | межа не пишеться (OBSERVE_NO_PREFIX); теги чистяться за `after`; черга порожня; записи рядків хоста прибрано |
 | ShapeSubagentResult | помилка запису | запис архіву повертає false | блок без змін [тест: «ShapeSubagentResult: a failed write or no storage leaves the row»] |
 | ShapeSubagentResult | недопустимий id | `tool_use_id` з `/` або `..` | блок без змін, запису немає [тест: «ShapeSubagentResult: an invalid id writes nothing»] |
 | ShapeSubagentResult | is_error | результат з `is_error: true`, великий | обрізано, `is_error` лишається [тест: «ShapeSubagentResult: is_error stays»] |
@@ -101,3 +101,4 @@
 | 2026-10-17 | Аудит коду (TST-5): рядки без тесту за правилом [SP_CTX_05_01](./context_editor.expectations.sp.md#SP_CTX_05_01) — `[тест: «…»]` на наявні тести (ShapeSubagentResult, SweepSessions, PackSession, Packer, RestoreSession: назви `Contract: scenario` англійською; RunProbe, CompactBrief); ProbeMode і ArchiveRoot — `[live only]` |
 | 2026-10-21 | Фаза 47 ([SP_CTX_DEC_45](./context_editor.decisions-21.sp.md#SP_CTX_DEC_45)): ArchiveRoot від `$.session.root()`, випадок «оболонка після `cd`»; шляхи ShapeSubagentResult і SweepSessions — `<project>` |
 | 2026-12-03 | CompactBrief, межа: пункт, що не влазить, пропускається, наступні пробуються далі ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |
+| 2026-12-22 | ObservePassedCompact: записи рядків хоста ([task_20261222_142256_hostrows-spec-gaps](../.dev_flow/tasks/task_20261222_142256_hostrows-spec-gaps.md)) |

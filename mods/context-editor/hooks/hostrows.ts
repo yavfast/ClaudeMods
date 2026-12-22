@@ -114,7 +114,7 @@ const textOf = (blocks: readonly { type: string; [field: string]: unknown }[]) =
 
 const MEDIA = new Set(['image', 'document'])
 
-// One line cut to `max` chars, never splitting a surrogate pair.
+// One line cut to `max` chars and "…", never splitting a surrogate pair.
 function line(s: string, max: number): string {
   const flat = s.replace(/\s+/g, ' ').trim()
   if (flat.length <= max) return flat
@@ -263,6 +263,14 @@ export function handlesOf(rows: readonly SessionMessage[]): Set<string> {
   return new Set(rows.flatMap(r => (r.handle !== undefined ? [r.handle] : [])))
 }
 
+// [SP_CTX_02_60] After a compaction that is not the mod's and stands every
+// record goes; `next` goes on, so an id the agent still holds never names
+// another row (an unreadable file went aside: it starts at 1). Undefined:
+// nothing to write.
+export function clearedHostRows(h: HostRows): HostRows | undefined {
+  return h.rows.length ? { rows: [], next: h.next } : undefined
+}
+
 // ---- [SP_CTX_02_61] HostList
 
 // [SP_CTX_02_61] The header line of context_list, also with "count":0; "" without records.
@@ -277,7 +285,7 @@ export function hostHeader(h: HostRows): string {
 // row: the newest MAX_HOST_LIST records, newest last; "" without records.
 export function hostSection(h: HostRows): string {
   if (!h.rows.length) return ''
-  const lines = h.rows.slice(-MAX_HOST_LIST).map(r => `${r.id} ${r.kind}, ${r.chars} chars, after ${r.afterHead}: "${line(r.text, MAX_HEAD)}"`)
+  const lines = h.rows.slice(-MAX_HOST_LIST).map(r => `${r.id} ${r.kind}, ${r.chars} chars, after ${r.afterHead}: "${line(r.text, MAX_HEAD - 1)}"`)
   return ['Host rows (added by the host, not the person\'s words):', ...lines].join('\n')
 }
 

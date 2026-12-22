@@ -1,6 +1,7 @@
 import type { SessionMessage } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import {
+  clearedHostRows,
   closeWindow,
   detachNote,
   emptyHostRows,
@@ -183,7 +184,7 @@ test('HostRows file: ids from next, the oldest go past MAX_HOST_ROWS or the byte
   expect(cut.chars).toBe(big.length)
 })
 
-test('RecordHostRows — запис: an unreadable file goes aside and a new one starts; one that cannot be moved aside is never overwritten', async () => {
+test('RecordHostRows — запис: an unreadable file goes aside and a new one starts; one that cannot be moved aside is never overwritten; a compaction that is not the mod\'s takes the records the same way', async () => {
   const draft = { kind: 'skill' as const, after: 'u', afterKind: 'prompt' as const, afterHead: 'the prompt "go"', text: SKILL, chars: SKILL.length }
   const bad: Read<HostRows> = { state: 'unreadable', reason: 'not JSON' }
   const moved = memStore<HostRows>(bad, emptyHostRows, parseHostRows)
@@ -193,6 +194,16 @@ test('RecordHostRows — запис: an unreadable file goes aside and a new one
   const stuck = memStore<HostRows>(bad, emptyHostRows, parseHostRows)
   stuck.log.stuck = true
   await recordHostRow(renewOf(stuck.store), draft, 1 << 20)
+  expect(stuck.log.writes).toBe(0)
+  expect(stuck.log.file.state).toBe('unreadable')
+  // [SP_CTX_02_60] the observer: every record goes, `next` stays; nothing to write without records
+  const h: HostRows = { rows: [{ id: 'h4', ...draft }], next: 5 }
+  expect(clearedHostRows(h)).toEqual({ rows: [], next: 5 })
+  expect(clearedHostRows({ rows: [], next: 5 })).toBe(undefined)
+  const aside = memStore<HostRows>(bad, emptyHostRows, parseHostRows)
+  await renewOf(aside.store)(clearedHostRows)
+  expect([aside.log.quarantined, aside.log.writes]).toEqual([1, 0])
+  await renewOf(stuck.store)(clearedHostRows)
   expect(stuck.log.writes).toBe(0)
   expect(stuck.log.file.state).toBe('unreadable')
 })
@@ -230,6 +241,9 @@ test('HostList — список: the header names every record, the section the 
   expect(section[0]).toBe("Host rows (added by the host, not the person's words):")
   expect(section[1]!.startsWith(`h1 skill, ${SKILL.length} chars, after the prompt "task": "Base directory for this skill:`)).toBe(true)
   expect(section[2]!.startsWith('h2 peer')).toBe(true)
+  // the head of the text, "…" counted, is at most MAX_HEAD chars
+  const long = hostSection({ rows: [{ ...record('h1', 'p0'), text: 'y'.repeat(200) }], next: 2 }).split('\n')[1]!
+  expect(long.slice(long.lastIndexOf(': "') + 3, -1)).toBe(`${'y'.repeat(MAX_HEAD - 1)}…`)
   const many: HostRows = { rows: Array.from({ length: MAX_HOST_LIST + 5 }, (_, k) => record(`h${k + 1}`, 'p0')), next: MAX_HOST_LIST + 6 }
   const lines = hostSection(many).split('\n')
   expect(lines.length).toBe(MAX_HOST_LIST + 1)

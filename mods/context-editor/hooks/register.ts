@@ -105,7 +105,6 @@ import {
   compactPassed,
   EDIT_PASSED_OVER,
   briefedQueue,
-  briefedTags,
   isPassed,
   merge,
   needsProbe,
@@ -165,7 +164,7 @@ import { contextRecall, emptyFolds, foldPort, ledgerWork, markDue, parseFolds, r
 import { contextAsk, errandAsk, HELPER_SUBAGENT, type AskEntry, type AskIO, type HelperArgs } from './ask'
 import { failureReason } from './helper'
 import type { CompleteRequest, CompleteResult } from './helper'
-import { closeWindow, emptyHostRows, keepHostRows, newHostMemory, observeHostRow, openWindow, parseHostRows, recordHostRow, type HostRowRecord, type HostRows } from './hostrows'
+import { clearedHostRows, closeWindow, emptyHostRows, keepHostRows, newHostMemory, observeHostRow, openWindow, parseHostRows, recordHostRow, type HostRowRecord, type HostRows } from './hostrows'
 import { EMPTY_JOURNAL, journalApply, journalAsk, journalCache, journalChanged, journalReread, journalSummary, parseJournal, type Journal, type JournalIO, type JournalSummary } from './journal'
 import { clockAfter, coldVerdict, lastRequest, memoryAt, newClockMemory, startCheck, stepEnded, tick, type CacheClock, type ConfirmIO, type StepEnd } from './cacheclock'
 import {
@@ -181,6 +180,7 @@ import {
   resultIds,
   staleReads,
   seenRead,
+  standingTags,
   supersededReads,
   type TagArgs,
   type TagIO,
@@ -1831,13 +1831,15 @@ async function observeBrief($: EngineInterface, before: readonly SessionMessage[
     {
       hostId: () => peekHostId(hostId),
       writeBoundary: b => writeBoundaryAt($, dir, b),
-      updateTags: (was, now) => updateOf(s.tags)(reg => briefedTags(reg, was, now)),
+      updateTags: (was, now) => updateOf(s.tags)(reg => standingTags(reg, was, now)),
       clearQueue: () => updateOf(s.queue)(q => briefedQueue(q, EMPTY_QUEUE)),
       // [SP_CTX_02_41] the summary stands: the answers about attachments go
       clearAttachments: async () => {
         voidAnswers(attachMem)
         await updateOf(s.hostattach)(clearedAnswers)
       },
+      // [SP_CTX_02_60] and the host rows' records
+      clearHostRows: () => renewOf(s.hostrows)(clearedHostRows).catch(quietFailure($, 'ClearHostRows')),
       boundaryOf,
     },
     before,
@@ -2244,17 +2246,17 @@ export const register: Register = on => {
     // this dispatch never reads the folder or the selection of an earlier one
     applies.dir = undefined
     applies.selected = undefined
+    // [SP_CTX_02_60] the copy window opens synchronously, before any await:
+    // no row from here to the next turn or prompt of the person is the one
+    // before a host row
+    const route = compactionRoute(e)
+    if (route !== 'pass' || (!e.agentId && e.trigger !== 'precompute')) openWindow(hostMem)
     // [SP_CTX_02_57] ProbeMode: the probe's marker is answered with the counts
     if (await isProbe($)) {
       if (e.instructions !== PROBE_MARKER) return next(e)
       await writeCounts($)
       return { skip: probeSkip(probeCounts) }
     }
-    const route = compactionRoute(e)
-    // [SP_CTX_02_60] the copy window opens synchronously, before any await:
-    // no row from here to the next turn or prompt of the person is the one
-    // before a host row
-    if (route !== 'pass' || (!e.agentId && e.trigger !== 'precompute')) openWindow(hostMem)
     // [SP_CTX_02_53] the handler got one of the mod's own markers, or another
     // compaction of the main conversation: the hook is called
     if (route !== 'pass') ownCompactionSeen($)
@@ -2271,9 +2273,7 @@ export const register: Register = on => {
           // [SP_CTX_02_41] a compaction that stands replaced the attachments
           attachments: { passed: () => voidAnswers(attachMem), clear: dir => updateOf(stores($, dir).hostattach)(clearedAnswers) },
           // [SP_CTX_02_60] another compaction that stands: no record names a row now
-          // (the numbers go on: an id the agent still holds never names another row)
-          clearHostRows: dir =>
-            changeOf(stores($, dir).hostrows)(read => (read.state === 'unreadable' ? emptyHostRows() : read.value.rows.length ? { rows: [], next: read.value.next } : undefined)),
+          clearHostRows: dir => renewOf(stores($, dir).hostrows)(clearedHostRows).catch(quietFailure($, 'ClearHostRows')),
         },
         e,
         done,

@@ -4,7 +4,6 @@ import {
   BRIEF_HEAD,
   briefLater,
   briefedQueue,
-  briefedTags,
   hostBinary,
   needsProbe,
   notePassCompaction,
@@ -43,6 +42,7 @@ import {
   type PassedCompactIO,
   type ProbeIO,
 } from '../hooks/capabilities'
+import { standingTags } from '../hooks/tags'
 import { boundaryOf, fingerprint, type Boundary } from '../hooks/edits'
 import { SUMMARY_OPENER } from '../hooks/deliveries'
 import { EMPTY_QUEUE, type Queue } from '../hooks/queue'
@@ -327,18 +327,19 @@ test('CompactBrief — межа і ціль без рядка: whole items up to
 // ---- [SP_CTX_02_55] ObservePassedCompact
 
 function observeHost() {
-  const log = { boundary: undefined as Boundary | undefined, tags: [] as [number, number][], cleared: 0 }
+  const log = { boundary: undefined as Boundary | undefined, tags: [] as [number, number][], cleared: 0, hostRows: 0 }
   const io: PassedCompactIO = {
     hostId: () => 'h:1',
     writeBoundary: async b => void (log.boundary = b),
     updateTags: async (before, after) => void log.tags.push([before.length, after.length]),
     clearQueue: async () => void log.cleared++,
+    clearHostRows: async () => void log.hostRows++,
     boundaryOf,
   }
   return { io, log }
 }
 
-test('ObservePassedCompact — оригінали + копії: the boundary over the 3 summary rows; tags pruned against the copies; the queue cleared', async () => {
+test('ObservePassedCompact — оригінали + копії: the boundary over the 3 summary rows; tags pruned against the copies; the queue and the host rows cleared', async () => {
   const before = briefRows()
   const copies = [prompt(`${SUMMARY_OPENER} that ran out of context.`), reply('ok'), prompt('/compact')]
   const { io, log } = observeHost()
@@ -346,9 +347,10 @@ test('ObservePassedCompact — оригінали + копії: the boundary ove
   expect(log.boundary).toEqual(boundaryOf(copies, 'h:1'))
   expect(log.tags).toEqual([[before.length, 3]])
   expect(log.cleared).toBe(1)
+  expect(log.hostRows).toBe(1)
 })
 
-test('ObservePassedCompact — інший порядок і без змін: no boundary (OBSERVE_NO_PREFIX) yet tags and queue; nothing when the read did not change', async () => {
+test('ObservePassedCompact — інший порядок і без змін: no boundary (OBSERVE_NO_PREFIX) yet tags, queue and host rows; nothing when the read did not change', async () => {
   const before = briefRows()
   const after = [prompt(`${SUMMARY_OPENER}.`)]
   const { io, log } = observeHost()
@@ -356,11 +358,13 @@ test('ObservePassedCompact — інший порядок і без змін: no 
   expect(log.boundary).toBeUndefined()
   expect(log.tags).toEqual([[before.length, 1]])
   expect(log.cleared).toBe(1)
+  expect(log.hostRows).toBe(1)
   const same = observeHost()
   expect(await observePassedCompact(same.io, before, before)).toBe('none')
   // a row appended meanwhile (a delivery) is no compaction
   expect(await observePassedCompact(same.io, before, [...before, prompt('typed meanwhile')])).toBe('none')
   expect(same.log.cleared).toBe(0)
+  expect(same.log.hostRows).toBe(0)
 })
 
 test('RunProbe — кеш без вердикту зонда: no entry, an entry without compact, or one written from live signals plan a probe; a probe entry does not', async () => {
@@ -389,11 +393,11 @@ test('Capabilities — чужа компактизація: a compaction of the 
 test('ObservePassedCompact — реєстр і черга: lastApply goes, introduced → reintroduce, tags of gone rows go; the batch resets', async () => {
   const before = briefRows()
   const r = reg({ introduced: true, lastApply: { at: 1, tokensBefore: 9 }, tags: [{ kind: 'pin', target: { tool_use_id: 'a' }, created_turn: 0 }] })
-  const next = briefedTags(r, before, [prompt(`${SUMMARY_OPENER}.`)])!
+  const next = standingTags(r, before, [prompt(`${SUMMARY_OPENER}.`)])!
   expect(next.lastApply).toBeUndefined()
   expect(next.reintroduce).toBe(true)
   expect(next.tags).toEqual([])
-  expect(briefedTags(reg(), [], [])).toBeUndefined()
+  expect(standingTags(reg(), [], [])).toBeUndefined()
   const q: Queue = { ...EMPTY_QUEUE, edits: [{ op: 'drop', tool_use_id: 'a' }], keepCache: true, resume: false, resumePrompt: 'go', resumeSet: true }
   expect(briefedQueue(q, EMPTY_QUEUE)).toEqual({ ...q, edits: [], keepCache: false, resume: EMPTY_QUEUE.resume, resumePrompt: EMPTY_QUEUE.resumePrompt, resumeSet: false })
   expect(briefedQueue({ ...EMPTY_QUEUE }, EMPTY_QUEUE)).toBeUndefined()
