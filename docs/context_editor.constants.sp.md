@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-23
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §01_12 Constants специфікації [SP_CTX](./context_editor.sp.md): повна таблиця констант мода (назва, значення, зміст), крім констант курування — вони в [SP_CTX_01_32](./context_editor.curation.sp.md#SP_CTX_01_32). Читати, коли змінюєте межу чи текст мода.
@@ -27,7 +27,7 @@
 | LEGACY_MARKER, LEGACY_HANDOFF_MARKER | `context-editor: apply queued edits`, `context-editor: seed the handed-off conversation` | Тексти MARKER і HANDOFF_MARKER до фази 25. MarkerKind (`markerKind` у `hooks/rows.ts` з фази 27, раніше `hooks/queue.ts`, який його реекспортує; один дім за STRUCT-01) розпізнає дослівно обидва покоління: HandleCompaction (гілка за інструкцією і гілка збою), спостерігач межі ([SP_CTX_02_18](./context_editor.tags.sp.md#SP_CTX_02_18)) і PersonText (рядки `/compact` застосувань до фази 25 у збережених сесіях) — команда, яку поставив у чергу старіший екземпляр модуля перед перезавантаженням, застосовується як завжди |
 | COMMAND_NOTE | `A /compact command row whose args start with "context-editor:" is a service command the mod ran (here: to apply your queued edits); the person did not run it.` | CommandNote ([SP_CTX_01_05](./context_editor.structures.sp.md#SP_CTX_01_05)): речення в кінці кожного звіту застосування, що потрапляє в чергу (будується з PREFIX); [SP_CTX_DEC_26](./context_editor.decisions-21.sp.md#SP_CTX_DEC_26) |
 | OWN_TOOLS | `mcp__context-editor__` | Префікс назв інструментів мода |
-| SUB_CUT_AT / SUB_HEAD / SUB_TAIL | 8000 / 2500 / 1500 | Результат інструмента субагента з текстом ≥ SUB_CUT_AT символів записується головою до SUB_HEAD і хвостом до SUB_TAIL символів (межі — на кінці рядка, коли він у другій половині вікна) з рядком обрізання між ними ([SP_CTX_02_49](./context_editor.subagents.sp.md#SP_CTX_02_49), фаза 34) |
+| SUB_CUT_AT / SUB_HEAD / SUB_TAIL | 8000 / 2500 / 1500 | Результат інструмента субагента з текстом ≥ SUB_CUT_AT символів записується головою до SUB_HEAD і хвостом до SUB_TAIL символів (межі — на кінці рядка, коли він у другій половині вікна) з рядком обрізання між ними ([SP_CTX_02_49](./context_editor.subagents.sp.md#SP_CTX_02_49), фаза 34). Під SUB_CUT_AT тримає свої документи навичка мода named-values (GUIDE_MAX, [SP_NVAL_DEC_11](./named_values.sp.md#SP_NVAL_DEC_11)): менша межа потребує зміни й там |
 | SWEEP_EVERY_MS / SWEEP_DELAY_MS / SWEEP_LOCK_MS | 86 400 000 / 60 000 / 3 600 000 | Прибирання старих сесій — не частіше разу на SWEEP_EVERY_MS на машину, через SWEEP_DELAY_MS після старту сесії; замок, старший за SWEEP_LOCK_MS, вважається завислим ([SP_CTX_02_50](./context_editor.cleanup.sp.md#SP_CTX_02_50)) |
 | PACK_IDLE_MS / SWEEP_GRACE_MS / SWEEP_MAX | 604 800 000 / 86 400 000 / 50 | Сесія, якої не торкались PACK_IDLE_MS (7 діб), пакується; сесія без транскрипту видаляється, коли її не торкались SWEEP_GRACE_MS (транскрипт нової сесії з'являється з першим повідомленням); не більше SWEEP_MAX видалень і пакувань за одне прибирання |
 | SUB_ID | `^[A-Za-z0-9_-]{1,128}$` | Допустимі `agentId` і `tool_use_id` для шляху архіву субагента ([SP_CTX_02_49](./context_editor.subagents.sp.md#SP_CTX_02_49)) |
@@ -197,6 +197,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-23 | SUB_CUT_AT — під цією межею тримає документи навичка мода named-values ([SP_NVAL_DEC_11](./named_values.sp.md#SP_NVAL_DEC_11)) |
 | 2026-12-22 | NO_LISTING (нова) — причина відмови за індексом без жодного переліку ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 2); COMPACT_ADVICE радить закривати лише ще відкриті етапи (пункт 3) |
 | 2026-12-22 | Аудит docs: DELIVERED — позначка в причині відмови, а не попередження ([SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)); REVIEW_REASONS має `superseded`, як у `hooks/tags.ts` |
 | 2026-12-11 | [SP_CTX_DEC_48](./context_editor.decisions-21.sp.md#SP_CTX_DEC_48): CostRatios — одне значення 40 / 100 для будь-якої моделі (середнє геометричне опублікованих меж читання кешу 0,025×–0,1× входу); таблиця за моделлю й DEFAULT_RATIOS прибрані (H1 аналізу TokenEconomizer, задача task_20261211_133153_cost-ratios-average) |

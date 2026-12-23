@@ -105,7 +105,9 @@ export const SKILL_DESC_MAX = 250
 export const SKILL_MAX = 4000
 export const GUIDE_TOPICS = ['scenarios', 'reference', 'templates'] as const // [SP_NVAL_DEC_20] templates: its own topic
 export type GuideTopic = (typeof GUIDE_TOPICS)[number]
-export const GUIDE_MAX = 9000
+// [SP_NVAL_DEC_11] under the 8000 characters from which the context-editor mod cuts a subagent's tool result
+// (SUB_CUT_AT, [SP_CTX_02_49]): a subagent gets a document whole
+export const GUIDE_MAX = 7900
 // [SP_NVAL_01_09] The card under a `values` call ([SP_NVAL_02_11]): the visible content it shows (an expanded
 // card: READ_MAX characters, lines without a limit)
 export const CARD_VALUE_MAX = 600

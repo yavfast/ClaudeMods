@@ -406,6 +406,23 @@ export async function withSession<T>(st: Store, sid: string, waitMs: number, bod
   })
 }
 
+// ---- [SP_NVAL_02_08] CheckRights: the rights of a value that exists, one home for `write`, `delete`, `share` and Reserve
+
+export interface Rights {
+  hidden: boolean
+  readonly: boolean
+  owner: string
+}
+
+// The first right a change by `caller` breaks, or null. `hidden` is the visibility the change asks for, undefined when
+// it keeps the value's; a read-only value takes no change at all, so no flag of it can be loosened.
+export function brokenRight(cur: Rights, caller: string, overwrite: boolean, hidden?: boolean): 'NV_READONLY' | 'NV_FOREIGN' | 'NV_LOOSEN' | null {
+  if (cur.readonly) return 'NV_READONLY'
+  if (cur.owner !== caller && !overwrite) return 'NV_FOREIGN'
+  if (cur.hidden && hidden === false) return 'NV_LOOSEN'
+  return null
+}
+
 // ---- [SP_NVAL_02_10] [SP_NVAL_04_02] Reserve, Release, StoreCapture
 
 export type ReserveResult = { kind: 'reserved' } | { kind: 'refused'; code: NvCode; owner?: string }
@@ -417,9 +434,8 @@ export async function reserve(st: Store, sid: string, cap: Capture, owner: strin
     if (held && held.tool_use_id !== toolUseId) return refused('NV_CAPTURE_BUSY')
     const cur = doc.values[cap.name]
     if (cur) {
-      if (cur.readonly) return refused('NV_READONLY')
-      if (cur.owner !== owner && !cap.overwrite) return refused('NV_FOREIGN', cur.owner)
-      if (cap.show && cur.hidden) return refused('NV_LOOSEN')
+      const broken = brokenRight(cur, owner, cap.overwrite, cap.show ? false : undefined)
+      if (broken !== null) return refused(broken, broken === 'NV_FOREIGN' ? cur.owner : undefined)
     } else {
       const names = new Set([...Object.keys(doc.values), ...Object.keys(doc.reserved)])
       if (!names.has(cap.name) && names.size >= VALUES_MAX) return refused('NV_SPACE_FULL')

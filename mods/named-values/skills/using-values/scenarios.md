@@ -57,7 +57,7 @@ What you see: `copied ※SESSION::repo_dir to ※PROJECT::repo_dir`. The person 
 
 Goal: a path, or a command with its arguments, that you will write again and again, fixed once under a name that says what it is.
 
-1. The mod gives these already, when the session has them: `※project_root`, `※scratchpad` (the session's scratchpad folder), `※git_root` (the repository root), `※transcripts_dir` and `※memory_dir` (the project's transcript and memory folders), and `※skill_<name>` for each installed skill's folder (`※skill_dev_flow@sh/phases` for dev-flow). The first prompt lists them with the person's constants.
+1. The first prompt lists what the mod gives already: the folders of the session and the project (`※project_root`, `※scratchpad`, `※git_root`, `※transcripts_dir`, `※memory_dir`), each installed skill's folder (`※skill_dev_flow@sh/phases` for dev-flow) and the person's constants.
 2. A path: `mcp__named-values__values` with `{"op": "write", "name": "repo_dir", "value": "/home/me/src/app", "readonly": true, "note": "checkout of the app"}`. In a shell command write `※repo_dir@sh`, in other tools' fields `※repo_dir`.
 3. A command: `mcp__named-values__values` with `{"op": "write", "name": "test_cmd", "value": "npm test -- --runInBand --silent", "readonly": true}`. Bash `※test_cmd` runs it: without `@sh` the value becomes command text, flags and arguments as checked once. A safe form works the same way (`rm -i`, a dry run).
 4. A subagent's work folder: write it as a constant before the launch and name it in the brief: "Work in `※lint_work`."
@@ -76,16 +76,13 @@ Goal: a script or a README that works outside the session too.
 
 ## 8. A refusal and what to do
 
-A reference error refuses the whole call before it runs; nothing ran. The refusal names the reference and the code.
+A reference error refuses the whole call before it runs; nothing ran. The refusal names the reference and the code; a refused op of `mcp__named-values__values` also says what to do.
 
 | You see | Do |
 |---------|----|
 | `※nope: NV_UNKNOWN_NAME` | `list` the names; fix the name, or give a fallback `※branch«main»` |
 | `※→out: NV_FOREIGN (written by …)` | another writer owns `out`: pick another name, or add `@overwrite` if you mean to replace it |
-| `write refused: NV_READONLY` | the value is read-only; write under another name |
 | `※→log: NV_CAPTURE_BUSY` | a running call captures `log`; wait for it or use another name |
-| `write refused: NV_FOREIGN` | add `"overwrite": true` if you mean to change another writer's value |
-| `read refused: NV_HIDDEN_READ` | use `※name` in a call instead of reading it |
 | `NV_SOURCE_FAILED` | a person's value reads an environment variable or a command that failed: tell the person |
 
 A literal `※` in a command or file is written `※※`. The full list of codes is in the reference: `mcp__named-values__values` with `{"op": "guide", "topic": "reference"}`.

@@ -3,7 +3,7 @@
 > **Code:** SP_NVAL
 > **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-20
+> **Updated:** 2026-12-23
 > **Concept:** [C_NVAL](./named_values.concept.md)
 > **Depends on:** —
 > **Used by:** [SP_NEXT](./next_steps.sp.md) — мод `next-steps` (active): посилання в скрипті плану розгортаються у виклику кроку; власний вердикт хоста над дозволом плагіна (SP_NVAL_02_06)
@@ -147,7 +147,7 @@ stateDiagram-v2
 | From | To | Condition | Side effects |
 |------|----|-----------|--------------|
 | вільне чи своє ім'я | Reserved | Reserve: імені немає; або своє значення; або чуже з `@overwrite` і без `readonly`; і немає чужого резервування; і не `@show` над прихованим значенням | `reserved[name] = {owner, tool_use_id, at}` |
-| будь-яке | — (відмова) | чуже значення без `@overwrite` → `NV_FOREIGN`; `readonly` → `NV_READONLY`; резервування іншого виклику → `NV_CAPTURE_BUSY`; `@show` над наявним прихованим значенням → `NV_LOOSEN` (I5); нове ім'я, коли значень простору сесії разом з іменами живих резервувань без значення вже VALUES_MAX → `NV_SPACE_FULL`; замок `space.json` не взято за LOCK_WAIT_MS → `NV_LOCKED` | REFUSAL до виконання |
+| будь-яке | — (відмова) | резервування іншого виклику → `NV_CAPTURE_BUSY`; права наявного значення — CheckRights ([tool §02_08](./named_values.tool.sp.md#SP_NVAL_02_08)): `readonly` → `NV_READONLY`; чуже значення без `@overwrite` → `NV_FOREIGN`; `@show` над наявним прихованим значенням → `NV_LOOSEN` (I5); нове ім'я, коли значень простору сесії разом з іменами живих резервувань без значення вже VALUES_MAX → `NV_SPACE_FULL`; замок `space.json` не взято за LOCK_WAIT_MS → `NV_LOCKED` | REFUSAL до виконання |
 | Reserved | Stored | виклик завершився без помилки, і резервування ще своє ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) | StoreCapture; резервування знято |
 | Reserved | — | виклик завершився без помилки, але резервування вже вилучено як покинуте ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)) | StoreCapture нічого не пише; `{ deny: CAPTURE_SKIPPED(reservation lost) }` |
 | Reserved | — (покинуте в пам'яті процесу) | Release чи StoreCapture не взяли замка `space.json` за LOCK_WAIT_MS чи не записали його (збій запису); Release у `.catch` після збою хука — одразу, без очікування, бо бюджет `.catch` — близько 1 с ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) | обидва: резервування позначено покинутим у пам'яті процесу — живі перевірки цього процесу його пропускають, наступний запис `space.json` його вилучає ([§02_10](./named_values.storage.sp.md#SP_NVAL_02_10)); StoreCapture без замка нічого не пише, відповідь — `{ deny: CAPTURE_SKIPPED(locked) }`; збій запису StoreCapture — збій хука після `next`: `{ deny: RESULT_WITHHELD }`, а файл вмісту чи запис уже може бути записано (порядок [§02_09](./named_values.storage.sp.md#SP_NVAL_02_09)); Release — відповідь гілки, що його кликала: `CAPTURE_SKIPPED(failed)`, `CAPTURE_SKIPPED(too short to hide)` чи відповідь `.catch` — `REFUSAL(internal error)` до `next`, `RESULT_WITHHELD` після ([§02_04](./named_values.hooks.sp.md#SP_NVAL_02_04)) |
@@ -348,6 +348,7 @@ stateDiagram-v2
 
 > **Status:** resolved (agent)
 > **Date:** 2026-12-13
+> **Revised:** 2026-12-23 — документ ≤ 7 900 символів замість 9 000 (розробник: «A — Скоротити»): від 8 000 символів context-editor ріже результат інструмента субагента (SUB_CUT_AT, [SP_CTX_02_49](./context_editor.subagents.sp.md#SP_CTX_02_49)), і субагент діставав `reference.md` без середини. Документ не повторює того, що агент уже має: схеми й опису інструмента, `SKILL.md`, іншого документа чи поради самої відмови. Стиснення `reference.md`, відхилене в [DEC_20](#SP_NVAL_DEC_20) (варіант C, «агент отримує менше пояснень»), тут прийнято на нових підставах: живий виклик показав обрізання, а прибрано лише повтори
 
 **Question:** Які межі мають текст навички й документи і як `guide` їх віддає?
 
@@ -539,7 +540,7 @@ stateDiagram-v2
 **Decision:** A (розробник: «Нова тема templates (Recommended)»).
 **Rationale:** шаблони — окрема тема з власними сценаріями; документ має місце рости, а `reference.md` і `scenarios.md` лишаються в межі.
 **Rejected because:** B — довший документ субагент читає обрізаним; C — втрата пояснень.
-**Consequence:** межу обрізання субагента (SUB_CUT_AT 8 000) документи `reference.md` (8 981 символ) і `scenarios.md` (8 093) ще перевищують — наявна вада, todo TD_20261217_182046_guide-subagent-cut (рецензія фази 13, раунд 1).
+**Consequence:** межу обрізання субагента (SUB_CUT_AT 8 000) документи `reference.md` (8 981 символ) і `scenarios.md` (8 093) тоді ще перевищували (рецензія фази 13, раунд 1); з 2026-12-23 обидва в межі GUIDE_MAX 7 900 ([DEC_11](#SP_NVAL_DEC_11)).
 
 ### DEC_21 — Посилання всередині розгортання оболонки у значенні виклику  {#SP_NVAL_DEC_21}
 
@@ -654,3 +655,4 @@ stateDiagram-v2
 | 2026-12-17 | рецензія фази 13, раунд 7 (поради): I8 — слова виклику в подвійних лапках серед джерел; DEC_22 Rationale — обсяг через I8 |
 | 2026-12-20 | Виправлення TD_20261219_143834, задача task_20261220_085852_named-values-context-mask: [DEC_24](#SP_NVAL_DEC_24) (розробник) — нотатки хуків нижче з прихованим значенням ідуть у `{ deny }` текстом з результатом |
 | 2026-12-20 | Рецензія задачі task_20261220_085852, раунд 1: лід і зміст — DEC_01–DEC_24; [DEC_24](#SP_NVAL_DEC_24) Consequence — межа гілки захоплення (TD_20261220_092210_capture-notes) |
+| 2026-12-23 | task_20261223_085828_guide-size: [DEC_11](#SP_NVAL_DEC_11) — Revised: документ навички ≤ 7 900 символів, щоб субагент отримував його цілим; DEC_20 — наслідок; §04_02 — права через CheckRights |

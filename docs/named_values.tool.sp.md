@@ -3,7 +3,7 @@
 > **Code:** SP_NVAL (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-17
+> **Updated:** 2026-12-23
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
 > Інструмент `values` (§02_08) специфікації [SP_NVAL](./named_values.sp.md): операції `list`, `read`, `write`, `delete`, `share`, `guide`, їх входи, відповіді й помилки; картка виклику `values` для людини (§02_11). Читати, коли змінюєте інструмент агента (модуль `hooks/tool.ts`) чи його картку (`hooks/card.ts`).
@@ -32,7 +32,7 @@
 | params | `{name, description, default?}[]` | no | новий запис — `[]`; наявний — без змін | `write`: параметри шаблону команди за правилами [templates §01_12](./named_values.templates.sp.md#SP_NVAL_01_12); непорожні — `value` стає тілом, `note` обов'язкова; `[]` — значення без параметрів |
 | note | string | no | новий запис — `""`; наявний — без змін; `share` — примітка джерела | один рядок, ≤ 500 символів |
 | hidden | bool | no | новий запис — `false`; наявний — без змін; `share` — прапорець джерела | `write`, `share`: `false` для наявного прихованого — `NV_LOOSEN` |
-| readonly | bool | no | так само, як `hidden` | так само, як `hidden` |
+| readonly | bool | no | так само, як `hidden` | `write`, `share`: наявне значення з `readonly` не змінюється зовсім, тож і `false` для нього — `NV_READONLY` |
 | overwrite | bool | no | `false` | `write`, `delete`, `share`: дозвіл змінити чуже значення |
 | lines | string | no | — | `read`: `<від>-<до>`, з 1 |
 | search | string | no | — | `read`: підрядок, з урахуванням регістру |
@@ -60,7 +60,7 @@
 | NV_BAD_PARAMS | `write` з `params`, що порушують правила шаблону ([templates §01_12](./named_values.templates.sp.md#SP_NVAL_01_12)): причина з таблиці правил; `write` без примітки чи з порожньою приміткою для шаблону; `params` не масив об'єктів з рядковими `name` і `description` та рядковим чи null `default`, коли він є (null — параметр без типового): `params is an array of { name, description, default? } with string fields` | причина; поле `params` і `note` за довідкою |
 | NV_READONLY | зміна, видалення чи перенесення значення з `readonly`; будь-яка зміна `RUNTIME` | лише людина знімає `readonly` у файлі |
 | NV_FOREIGN | значення записав інший власник, а `overwrite` немає | відмова називає власника; `overwrite: true` |
-| NV_LOOSEN | агент знімає `hidden` чи `readonly` наявного значення | лише людина послаблює права |
+| NV_LOOSEN | агент знімає `hidden` наявного значення; `readonly: false` дає `NV_READONLY` | лише людина послаблює права |
 | NV_HIDDEN_SHORT | приховане значення коротше HIDDEN_MIN | довший вміст чи видиме значення |
 | NV_TOO_BIG | вміст понад VALUE_MAX; `write` чи `share` у файл людини, який після запису перейшов би FILE_MAX байтів ([§02_09](./named_values.storage.sp.md#SP_NVAL_02_09)) | захоплення обрізає, запис відмовляє; для файлу — менший вміст чи інший простір |
 | NV_SPACE_UNREADABLE | файл простору не розбирається; у просторі сесії — запис без файлу вмісту `values/<name>` ([storage §01_04](./named_values.storage.sp.md#SP_NVAL_01_04)); `write` чи `share` у файл `PROJECT`, що належить іншому кореню з тим самим ключем ([§01_01](./named_values.sp.md#SP_NVAL_01_01)) | людині виправити файл |
@@ -82,9 +82,7 @@ WriteRules(name, space, def, note, flags, overwrite, origin, params):   # усе
     IF space == SESSION AND live reserved[name]: NV_CAPTURE_BUSY   # ім'я захоплює виклик (DEC_13 концепту; живе — §02_10)
     cur = read entry
     IF cur:
-        IF cur.readonly: NV_READONLY
-        IF cur.owner != caller AND NOT overwrite: NV_FOREIGN(cur.owner)
-        IF (cur.hidden AND flags.hidden == false) OR (cur.readonly AND flags.readonly == false): NV_LOOSEN
+        CheckRights(cur, overwrite, flags.hidden)
         absent flags ← cur; note absent → cur.note; params absent → cur.params
     ELSE IF count(names(values) ∪ names(live reserved)) >= VALUES_MAX: NV_SPACE_FULL   # reserved — лише в SESSION
     IF flags.hidden AND def.content AND len(def.content) < HIDDEN_MIN: NV_HIDDEN_SHORT
@@ -92,9 +90,13 @@ WriteRules(name, space, def, note, flags, overwrite, origin, params):   # усе
         # визначення env чи command перевіряє Resolve, як джерело людини (§02_02)
     WriteEntry(space file, {def, note ?? "", hidden, readonly, params ?? [], owner: caller, origin, updated: now})
         # з ключів value, env, command лишається один — з def; інші ключі запису видаляються
+CheckRights(cur, overwrite, hidden?):               # права наявного значення: одне правило для write, delete, share і Reserve (§04_02); hidden — видимість, якої просить зміна
+    IF cur.readonly: NV_READONLY                     # будь-яка зміна, `readonly: false` теж
+    IF cur.owner != caller AND NOT overwrite: NV_FOREIGN(cur.owner)
+    IF cur.hidden AND hidden == false: NV_LOOSEN
 delete(name, space, overwrite):
     CheckName(name); IF space == RUNTIME: NV_READONLY   # до замків; ім'я з SKILL_PREFIX чи BUILTINS — NV_RESERVED і для значення, записаного раніше (storage §01_06)
-    WITH lock(space file): DeleteRules — те саме без запису вмісту; захоплюване ім'я → NV_CAPTURE_BUSY; RO → NV_READONLY; чуже без overwrite → NV_FOREIGN
+    WITH lock(space file): DeleteRules — захоплюване ім'я → NV_CAPTURE_BUSY; CheckRights(cur, overwrite); видалення запису й вмісту
 share(name, space?, to, move, note?, flags, overwrite):
     CheckName(name)                                  # NV_BAD_NAME; NV_RESERVED для SPACES, BUILTINS і імен з SKILL_PREFIX — вбудоване не ділиться
     IF space == RUNTIME: NV_NOT_FOUND                # у RUNTIME лише вбудовані, а їх CheckName уже відмовив
@@ -102,7 +104,7 @@ share(name, space?, to, move, note?, flags, overwrite):
     WITH locks of src space and `to`, each once, in the order SESSION, PROJECT, GLOBAL:   # простір джерела при space = null — Lookup нижче
         IF space IN [null, SESSION] AND live reserved[name]: NV_CAPTURE_BUSY   # до Lookup і запису в `to`: ім'я, яке захоплює виклик, ще може не мати значення
         src = Lookup(name, space)                    # визначення як записано: джерело не запускається
-        IF move: умови DeleteRules (RO, власник) для src   # до запису в `to`: відмовлене перенесення нічого не копіює
+        IF move: CheckRights(src, overwrite)   # до запису в `to`: відмовлене перенесення нічого не копіює
         target flags = src flags OR requested flags  # лише посилення
         origin = src.origin == capture ? capture : agent   # непрозорість захопленого переходить разом із ним (I7)
         WriteRules(name, to, src.def, note ?? src.note, target flags, overwrite, origin, src.params)   # усередині тіла з замком `to`; шаблон переходить з параметрами
@@ -188,3 +190,4 @@ share(name, space?, to, move, note?, flags, overwrite):
 | 2026-12-17 | рецензія фази 13, раунд 1: §02_08 Output `write` — другий рядок KEPT_PARAMS, коли запис лишив параметри шаблону (STRUCT-07); `default` елемента `params` — рядок чи null |
 | 2026-12-17 | рецензія фази 13, раунд 2: §02_11 — картка читає форму `written` з першого рядка відповіді (другий — KEPT_PARAMS) |
 | 2026-12-17 | рецензія фази 13, раунд 7 (поради): §02_08 — довжина TOOL_DESCRIPTION 3 897 (обсяг I8 у реченні про шаблони) |
+| 2026-12-23 | Права наявного значення — одне правило CheckRights для `write`, `delete`, `share` і Reserve (§02_08; порада P5 рецензії раунду 19, task_20261223_085828_guide-size); поведінка та сама, умову про `readonly: false` прибрано: її завжди випереджає `NV_READONLY` |

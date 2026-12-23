@@ -7,6 +7,7 @@ import { type MaskMemory, maskText, type Pair, retire } from './mask'
 import { isName, isReserved, isSkillName, refText } from './refs'
 import { type Constant, firstLine, listValues, lookup, type ListRow, resolve, type ResolveDeps, runtimeOwns, type SourceIO } from './resolve'
 import {
+  brokenRight,
   errorText,
   flushUsed,
   type Ids,
@@ -17,6 +18,7 @@ import {
   readContent,
   readPerson,
   removeSessionValue,
+  type Rights,
   type SessionMeta,
   type Store,
   unreadableReason,
@@ -177,11 +179,8 @@ function paramsArg(a: Record<string, unknown>): Param[] | undefined {
 
 // ---- the rights of a write ([SP_NVAL_02_08] WriteRules), the same for both kinds of space
 
-interface Current {
-  hidden: boolean
-  readonly: boolean
+interface Current extends Rights {
   note: string
-  owner: string
   params?: readonly Param[] // a session record without the field has none
 }
 
@@ -190,6 +189,12 @@ interface Target {
   readonly: boolean
   note: string
   params: Param[]
+}
+
+// CheckRights: the refusal of another writer's value names the writer
+function checkRights(cur: Rights, caller: string, overwrite: boolean, hidden?: boolean): void {
+  const broken = brokenRight(cur, caller, overwrite, hidden)
+  if (broken !== null) refuse(broken, broken === 'NV_FOREIGN' ? WRITTEN_BY(cur.owner) : null)
 }
 
 function writeRules(
@@ -202,9 +207,7 @@ function writeRules(
   params: Param[] | undefined,
 ): Target {
   if (cur) {
-    if (cur.readonly) refuse('NV_READONLY')
-    if (cur.owner !== caller && !overwrite) refuse('NV_FOREIGN', WRITTEN_BY(cur.owner))
-    if ((cur.hidden && flags.hidden === false) || (cur.readonly && flags.readonly === false)) refuse('NV_LOOSEN')
+    checkRights(cur, caller, overwrite, flags.hidden)
     return { hidden: flags.hidden ?? cur.hidden, readonly: flags.readonly ?? cur.readonly, note: note ?? cur.note, params: params ?? [...(cur.params ?? [])] }
   }
   if (count >= VALUES_MAX) refuse('NV_SPACE_FULL')
@@ -216,11 +219,6 @@ function writeRules(
 function checkTemplate(t: Target, def: PersonDef, origin: Origin): void {
   const bad = templateRule(t.params, t.note, 'content' in def, origin === 'capture')
   if (bad !== null) refuse('NV_BAD_PARAMS', bad)
-}
-
-function deleteRules(cur: Current, overwrite: boolean, caller: string): void {
-  if (cur.readonly) refuse('NV_READONLY')
-  if (cur.owner !== caller && !overwrite) refuse('NV_FOREIGN', WRITTEN_BY(cur.owner))
 }
 
 function checkContent(def: PersonDef, hidden: boolean, person: boolean): void {
@@ -508,7 +506,7 @@ async function remove(d: ToolDeps, a: Record<string, unknown>): Promise<string> 
           if (space === 'SESSION') refuse('NV_NOT_FOUND')
           return { result: null, write: false }
         }
-        deleteRules(cur, overwrite, caller(d.ids))
+        checkRights(cur, caller(d.ids), overwrite)
         const previous = cur.hidden ? ((await readContent(d.st, d.ids.session, name)) ?? null) : null
         await removeSessionValue(d.st, d.ids.session, doc, commit, name)
         return { result: { previous }, write: true }
@@ -526,7 +524,7 @@ async function remove(d: ToolDeps, a: Record<string, unknown>): Promise<string> 
       if (snap.kind === 'unreadable') return refuse('NV_SPACE_UNREADABLE', unreadableReason(snap.at))
       const cur = snap.entries.get(name)
       if (!cur) return refuse('NV_NOT_FOUND')
-      deleteRules(cur, overwrite, caller(d.ids))
+      checkRights(cur, caller(d.ids), overwrite)
       const w = await writePersonEntry(d.st, kind, d.ids.root, name, null)
       if (w.kind === 'refused') refuse(w.code, w.reason)
       return cur.hidden ? personContent(d, kind, name, cur.def) : null
@@ -579,7 +577,7 @@ async function share(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
         }
         const content = await readContent(d.st, d.ids.session, name)
         if (content === undefined) refuse('NV_SPACE_UNREADABLE', `${valueFile(d.ids.session, name)}: ${CONTENT_MISSING}`)
-        if (move) deleteRules(meta, overwrite, me) // checked before the copy: a refused move copies nothing
+        if (move) checkRights(meta, me, overwrite) // checked before the copy: a refused move copies nothing
         const target: Flags = { hidden: meta.hidden || flags.hidden === true, readonly: meta.readonly || flags.readonly === true }
         const origin: Origin = meta.origin === 'capture' ? 'capture' : 'agent' // I7: opacity goes with the value
         const w = unlocked(
@@ -607,7 +605,7 @@ async function share(d: ToolDeps, a: Record<string, unknown>): Promise<string> {
           if (snap.kind === 'unreadable') return refuse('NV_SPACE_UNREADABLE', unreadableReason(snap.at))
           const src = snap.entries.get(name) // the definition as written: a source is never run
           if (!src) return refuse('NV_NOT_FOUND')
-          if (move) deleteRules(src, overwrite, me)
+          if (move) checkRights(src, me, overwrite)
           const target: Flags = { hidden: src.hidden || flags.hidden === true, readonly: src.readonly || flags.readonly === true }
           const origin: Origin = src.origin === 'capture' ? 'capture' : 'agent'
           const w = await writePerson(d, to, name, src.def, note ?? src.note, target, overwrite, origin, src.params) // a template goes with its parameters

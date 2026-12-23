@@ -6,6 +6,7 @@ import { expect, test } from 'claude-code/testing'
 import { LOCK_STALE_MS, LOCK_WAIT_MS, OTHER_ROOT, SPACE_FILE_TOO_BIG, VALUES_MAX } from '../hooks/texts'
 import { withLock } from '../hooks/lock'
 import {
+  brokenRight,
   flushUsed,
   isoTime,
   noteUsed,
@@ -171,6 +172,14 @@ test('[SP_NVAL_04_02] Reserve: a foreign value, a read-only one, `@show` over a 
   expect(await ask('ro', false, true)).toEqual({ kind: 'refused', code: 'NV_READONLY' })
   expect(await ask('mine', true)).toEqual({ kind: 'refused', code: 'NV_LOOSEN' })
   expect(await ask('mine')).toEqual({ kind: 'reserved' })
+})
+
+test('[SP_NVAL_02_08] CheckRights: the first right broken — read-only, then another writer, then a hidden value made visible', () => {
+  const v = (over: object = {}) => ({ hidden: false, readonly: false, owner: ME, ...over })
+  expect(brokenRight(v({ readonly: true, owner: 'x/y', hidden: true }), ME, false, false)).toBe('NV_READONLY')
+  expect(brokenRight(v({ owner: 'x/y', hidden: true }), ME, false, false)).toBe('NV_FOREIGN')
+  expect(brokenRight(v({ owner: 'x/y', hidden: true }), ME, true, false)).toBe('NV_LOOSEN')
+  expect([brokenRight(v({ hidden: true }), ME, false), brokenRight(v({ hidden: true }), ME, false, true), brokenRight(v(), ME, false, false)]).toEqual([null, null, null])
 })
 
 test('[SP_NVAL_05_04] Паралельні захоплення на межі: the second new name over VALUES_MAX is refused before the call', async () => {
