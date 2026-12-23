@@ -25,10 +25,11 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 - [task_20261222_115931_audit-decisions](task_20261222_115931_audit-decisions.md) — `02ede1f2` — `do` — Рішення розробника за підсумками аудиту 2026-12-22 (опитування, 12 питань) і черга з дев'яти робіт
 - [task_20261126_113903_agent-messaging](task_20261126_113903_agent-messaging.md) — `a8d9cb89` — `concept` — Обмін повідомленнями між агентами різних проєктів (спайк agent_messaging concluded; концепт мода «пошта агентів», C_MAIL)
-- [task_20261010_083402_stage-cleanup](task_20261010_083402_stage-cleanup.md) — `decd4bc6, d5614704, 355660b2` — `verify` — Динамічна оптимізація частини контексту за етапами; практика на реальних задачах (P1–P25)
 
 ## Recently Completed
 
+- [task_20261010_083402_stage-cleanup](task_20261010_083402_stage-cleanup.md) — `decd4bc6, d5614704, 355660b2, 02ede1f2` — `done` 2026-12-22 — Динамічна оптимізація частини контексту за етапами; практика на реальних задачах (P1–P26)
+- [task_20261222_151259_rule-checks](task_20261222_151259_rule-checks.md) — `02ede1f2` — `done` 2026-12-22 — хук часу й скрипт перевірки коду для PROC-01, STRUCT-01, STRUCT-02, PERF-03 — не робимо, лишаються правила для рецензії
 - [task_20261222_142256_hostrows-spec-gaps](task_20261222_142256_hostrows-spec-gaps.md) — `02ede1f2` — `done` 2026-12-22 — context-editor: CF2-18, CF2-24, CF2-26 — код рядків хоста за специфікацією
 - [task_20261222_120853_lost-person-words](task_20261222_120853_lost-person-words.md) — `02ede1f2` — `done` 2026-12-22 — context-editor: чотири пункти беклогу — перевірка слів людини (знахідку аудиту спростовано), текст STALE_INDEXES, тексти фази 37, записи рядків хоста
 - [task_20261215_113900_mcp-apps-host](task_20261215_113900_mcp-apps-host.md) — `0da8cc5e, 02ede1f2` — `done` 2026-12-22 — Концепт C_APPS: мод `visual` як хост виглядів MCP Apps для HTTP-серверів сесії; продовження відкладено — TD_20261222_120315_mcp-apps-host

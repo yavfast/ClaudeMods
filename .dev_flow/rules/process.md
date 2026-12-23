@@ -8,6 +8,8 @@ How task files record history. Origin: audit 2026-10-17 (reflection harvest from
 
 A time in a task log entry, `Last updated` or a session history record comes from `git log --format=%ci` (for work tied to a commit) or from `date` at the moment of writing; when neither is available, write the date alone.
 
+**Check:** none — the developer declined a mechanical check on 2026-12-22 (`task_20261222_151259_rule-checks`); the review reads for it.
+
 ### Why
 In task_PL_AUD_CTX the Ф5 entry had to correct earlier entries whose times were invented («час попередніх записів виправлено за часом комітів (був вигаданий)»); audits and `resume` order history by these times.
 

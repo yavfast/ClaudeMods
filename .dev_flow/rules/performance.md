@@ -64,6 +64,8 @@ if (ctx.placed >= MAX_EXPANDED_VALUES) return CUT   // counts only what the tree
 
 A membership test against a list (`includes`, `find`, `some`) costs the list's length per element: the loop turns quadratic, and copies of the input multiply it. Keep a `Set` (or a `Map` by key) beside the list and test against it.
 
+**Check:** none — on 2026-12-22 the developer agreed not to build one (`task_20261222_151259_rule-checks`); the review reads for it.
+
 ### Why
 `Sequence` participants of the visual mod were checked by list lookup and cost 2.7 s per 10 000 copied participants; the mod validates in a `tool.call` hook under the host's 10 s budget (plugin-hooks 100).
 

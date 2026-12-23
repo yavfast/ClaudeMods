@@ -20,6 +20,8 @@ Where shared logic lives in `mods/*/hooks/`. Origin: code audit PL_AUD_CTX, phas
 
 A predicate over conversation rows (distinctive, thinking-only, merged call row) or a text the host matches on (a `<system-reminder` prefix, a marker) is defined once, in the pure module that owns that concept, and imported everywhere else; no module keeps its own copy.
 
+**Check:** none — on 2026-12-22 the developer agreed not to build one (`task_20261222_151259_rule-checks`); the review reads for it.
+
 ### Why
 Copies drifted: handoff.ts had its own reminder prefix and missed reminders with attributes (NO_SUMMARY), and notes.ts and tags.ts rebound merged call rows differently, so a pin was lost where a note survived (CF-4, CF-5).
 
@@ -44,6 +46,8 @@ const REMINDER = '<system-reminder>'   // misses `<system-reminder attr=…>`
 **Applies to:** `mods/*/hooks/register.ts` and the ports module that owns the concept — any new `if`/route/verdict in a hook body.
 
 `register.ts` binds ports to `$` and orders hook steps; a decision over mod state (a verdict, a gate, a path rule, a counter that turns into a result) is a pure function in the module that owns the concept, called from the hook and covered by a `tests/*.test.ts` case.
+
+**Check:** none — on 2026-12-22 the developer agreed not to build one (`task_20261222_151259_rule-checks`); the review reads for it.
 
 ### Why
 Audit 20261011 moved this logic out (CF-19, `register.ts` 1249 → 910 lines); phases 32–46 put verdicts, probe counters and the archive path rule back (910 → 1772 lines), and none of it is reachable from a test (audit 20261017: ARCH-1, TST-1…TST-3, TST-8).
