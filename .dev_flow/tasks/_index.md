@@ -23,11 +23,11 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Active Tasks
 
-- [task_20261222_115931_audit-decisions](task_20261222_115931_audit-decisions.md) — `02ede1f2` — `do` — Рішення розробника за підсумками аудиту 2026-12-22 (опитування, 12 питань) і черга з дев'яти робіт
-- [task_20261126_113903_agent-messaging](task_20261126_113903_agent-messaging.md) — `a8d9cb89` — `concept` — Обмін повідомленнями між агентами різних проєктів (спайк agent_messaging concluded; концепт мода «пошта агентів», C_MAIL)
 
 ## Recently Completed
 
+- [task_20261222_115931_audit-decisions](task_20261222_115931_audit-decisions.md) — `02ede1f2` — `done` 2026-12-23 — Рішення розробника за підсумками аудиту 2026-12-22 (опитування, 12 питань) і черга з дев'яти робіт
+- [task_20261126_113903_agent-messaging](task_20261126_113903_agent-messaging.md) — `a8d9cb89, 02ede1f2` — `done` 2026-12-23 — Обмін повідомленнями між агентами різних проєктів (спайк agent_messaging concluded; мод «пошта агентів», C_MAIL, відкладено рішенням розробника)
 - [task_20261223_092818_next-decisions](task_20261223_092818_next-decisions.md) — `02ede1f2` — `done` 2026-12-23 — next-steps: рішення специфікації SP_NEXT в окремому файлі
 - [task_20261223_085828_guide-size](task_20261223_085828_guide-size.md) — `02ede1f2` — `done` 2026-12-23 — named-values: документи навички для субагента, P1 і P5 рецензії раунду 19
 - [task_20261223_081743_stage-times](task_20261223_081743_stage-times.md) — `02ede1f2` — `done` 2026-12-23 — сторінка «Сесія»: час етапів, позначених пачкою, і нотатки оповідача після плану ведучого

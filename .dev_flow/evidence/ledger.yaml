@@ -174,6 +174,10 @@ entries:
         date: 2026-12-23
         ref: .dev_flow/tasks/task_20261223_092818_next-decisions.md
         note: "рецензія, раунд 1, W1 — `Last updated` файла черги 09:23 при записі о 09:28: скрипт нової задачі дописав рядок черги й не оновив час"
+      - kind: recurred
+        date: 2026-12-23
+        ref: .dev_flow/tasks/task_20261126_113903_agent-messaging.md
+        note: "рецензія записів робіт 8 і 9, раунд 1, W4 — підсумок лічби листів записано о 09:52 замість 09:46, порядок рядків Activity і `Last updated` підзадачі"
   - id: LED_20261222_14
     lesson: "належність у циклі над вводом перевіряє множина, а не перегляд списку: учасники `Sequence` коштували 2,7 с на 10 000 копій (PL_VIS, фаза 3, P6)"
     artifact: .dev_flow/rules/performance.md#PERF-03
@@ -601,6 +605,10 @@ entries:
         date: 2026-12-23
         ref: .dev_flow/tasks/task_20261223_081743_stage-times.md
         note: "рецензія, раунд 1, F5 — «наступні етапи мають нульовий час» (C_SESS 3.9) і «завершений субагент лишається, де був» (3.2, SP_SESS 02_03, навичка плану) лишились після C_SESS_DEC_37"
+      - kind: recurred
+        date: 2026-12-23
+        ref: .dev_flow/tasks/task_20261126_113903_agent-messaging.md
+        note: "рецензія записів робіт 8 і 9, раунд 1, W1 — пункт 114 навички доповнено запобіжниками з документації, а рядок обмежень концепту C_MAIL лишився «інших запобіжників немає»"
   - id: LED_20261219_03
     lesson: "рядок налагодження обробника `.catch` хука читає `next.error` як `HookFailure` хоста (прості дані `{ kind, message?, budget }`), а не як `Error`: форматер, що знає лише `Error`, пише `object` (next-steps, рецензія фази 5 PL_NEXT: знахідка 2 раунду 1 повторилася як N1 раунду 2)"
     artifact: .dev_flow/rules/errors.md#ERR-01
