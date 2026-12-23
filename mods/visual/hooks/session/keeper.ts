@@ -251,6 +251,10 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
     view.notes = []
     view.openStages = []
   }
+  // [C_SESS_03_01] [SP_SESS_02_02] The first plan of the keeper replaces what the narrator wrote from events: its plan
+  // above, its notes here; the keeper's and the subagents' notes stay.
+  const told = keeperPlan ? 0 : view.notes.filter(n => n.by === 'narrator').length
+  if (told > 0) view.notes = view.notes.filter(n => n.by !== 'narrator')
   // After the replaced plan's metrics went (its ids may come back): the buckets of the seeded attempts.
   for (const stage of seeded) stampAttempt(s.measure, stage)
   if (seeded.length > 0 || moves.length > 0) measure = s.measure
@@ -271,7 +275,7 @@ export function opPlan(input: OpInput, s: SessionState, now: Time): OpOutcome {
   }
   // [SP_SESS_02_02] The kept stages are named with their status: «kept» alone read as kept definitions (C_SESS_DEC_27).
   const statuses = keptStages.length === 0 ? '' : ` with their status: ${keptStages.map(st => `${st.id} ${st.status}`).join(', ')}`
-  const summary = `plan rev ${rev}: ${counted(stages.length, 'stage')} (${keptStages.length} kept from the earlier plan${statuses})${seededWords}`
+  const summary = `plan rev ${rev}: ${counted(stages.length, 'stage')} (${keptStages.length} kept from the earlier plan${statuses})${seededWords}${told > 0 ? `; ${counted(told, 'note')} from events left the page` : ''}`
   // [SP_SESS_DEC_33] NEW_TASK_HINT: a new title with stages that kept their status is most likely a new task
   // declared without `new`.
   const carried = keptStages.filter(st => st.status !== 'planned').length

@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261222_115931_audit-decisions`
 > **Created:** 2026-12-22 11:59
-> **Last updated:** 2026-12-22 15:37
+> **Last updated:** 2026-12-23 08:53
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-02ede1f2`
 > **Autonomy:** `checkpoints`
@@ -48,7 +48,7 @@
 ## Subtasks
 
 ### Subtask: запис рішень і черга
-> Author: `claude-session-02ede1f2` — Created: 11:59 — Last updated: 15:37 — Status: `in-progress`
+> Author: `claude-session-02ede1f2` — Created: 11:59 — Last updated: 08:53 — Status: `in-progress`
 
 **Goal:** записати рішення в реєстри й вести чергу до кінця.
 
@@ -65,16 +65,17 @@
    - [x] 1а. context-editor: CF2-18, CF2-24, CF2-26 — розбіжності коду зі специфікацією про рядки хоста (PL_AUD2_CTX, фази 5–6); мали йти з роботою 1 за рішенням «брати разом із правками тих самих файлів» — `fix` — [task_20261222_142256_hostrows-spec-gaps](task_20261222_142256_hostrows-spec-gaps.md)
 2. [x] Хук точного часу й скрипт перевірки коду — засоби для PROC-01, STRUCT-02, STRUCT-01, PERF-03 — хук відхилив розробник, скрипт не робимо за порадою агента, з його згоди — [task_20261222_151259_rule-checks](task_20261222_151259_rule-checks.md)
 3. [x] Розбір сесії 02ede1f2, закриття `task_20261010_083402_stage-cleanup`
-4. [ ] Сторінка «Сесія»: час етапів і нотатки оповідача — беклог PL_SESS
+4. [x] Сторінка «Сесія»: час етапів і нотатки оповідача — беклог PL_SESS — [task_20261223_081743_stage-times](task_20261223_081743_stage-times.md)
 5. [ ] named-values: документи навички, які субагент отримує обрізаними (`TD_20261217_182046_guide-subagent-cut`), і P1, P5 з `TD_20261213_000823_named-values-round19`
 6. [ ] Листи сесії dev-flow: `TD_20261222_101121_audit-lost-traces`, `TD_20261217_155501_reviewer-report-format`, `TD_20261203_165141_task-file-times` — спершу звірити з навичкою
 7. [ ] Поділ парасольки SP_NEXT — беклог PL_NEXT
 8. [ ] Засів `journal-scan` і його перевірка довіри — `TD_20261214_133851_journal-scan-seed`
 9. [ ] Пошта агентів: звірка з хостом 2.1.355 — `task_20261126_113903_agent-messaging`
 
-**Next:** робота 4 черги — сторінка «Сесія»: час етапів і нотатки оповідача (беклог PL_SESS); фаза за `phases/do.md` § Change Classes (навичка dev-flow)
+**Next:** робота 5 черги — named-values: документи навички, які субагент отримує обрізаними (`TD_20261217_182046_guide-subagent-cut`), і P1, P5 з `TD_20261213_000823_named-values-round19`; фаза за `phases/do.md` § Change Classes (навичка dev-flow)
 
 **Activity:**
+- 2026-12-23 08:53 — робота 4 завершена: фаза 23 PL_SESS
 - 15:37 — спільна рецензія записів робіт 2 і 3: раунд 1 FAIL (скрипт сплутав вердикти підказки мода), раунд 2 WARNINGS, раунд 3 confirm PASS
 - 15:28 — робота 3 завершена: розбір сесії в задачі етапів (P26), два нові пункти беклогу PL_CTX
 - 15:25 — робота 2 закрита без змін у коді: хук часу розробник відхилив, скрипт коду не робимо за порадою агента, з його згоди

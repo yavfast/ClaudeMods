@@ -273,7 +273,7 @@ function narratorPlan(s: SessionState, mem: TurnMemory, p: NonNullable<NarratorO
   if (w.draft && v.planDraft?.at === w.draftAt) v.planDraft = null
   const turn = mem.mainTurn
   if (turn !== null && !sameActive(was, activeStage(v))) {
-    shareTurn(m, turn, stillThere(v, was), now)
+    shareTurn(m, turn, stillThere(v, was), now, false)
     shareTaken(turn, now)
   }
   const gone = (old?.stages ?? []).map(st => st.id).filter(id => !stages.some(st => st.id === id))

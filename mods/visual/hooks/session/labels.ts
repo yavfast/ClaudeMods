@@ -34,6 +34,8 @@ export type Labels = {
   request: { choice: (label: string) => string; message: string; about: (name: string) => string; dialog: string; choiceAny: string }
   /** «спроба 2». */
   attempt: (n: number) => string
+  /** [SP_SESS_02_03] «разом з 1»: a stage whose work is counted in stage n, in the time column. */
+  withStage: (n: number) => string
   /** «ще 3». */
   more: (n: number) => string
   /** The activity line ([SP_SESS_02_03] «Рядок «зараз»»). */
@@ -148,6 +150,7 @@ const EN: Labels = {
     about: name => `About "${name}"`, dialog: 'Dialog answer', choiceAny: 'Option',
   },
   attempt: n => `attempt ${n}`,
+  withStage: n => `with ${n}`,
   more: n => `${n} more`,
   line: { main: 'main', mainWorks: 'main is working', subagents: n => `subagents running: ${n}`, waiting: 'waiting for your answer', idle: 'nobody is working', turn: 'your turn', chat: word => `The session waits for you in the chat: ${word}`, noteAge: age => `last note ${age} ago` },
   by: { keeper: 'agent', narrator: 'narrator' },
@@ -209,6 +212,7 @@ const UK: Labels = {
     about: name => `Про «${name}»`, dialog: 'Відповідь на діалог', choiceAny: 'Варіант',
   },
   attempt: n => `спроба ${n}`,
+  withStage: n => `разом з ${n}`,
   more: n => `ще ${n}`,
   line: { main: 'головний', mainWorks: 'головний працює', subagents: n => `субагентів працює: ${n}`, waiting: 'чекає на вашу відповідь', idle: 'ніхто не працює', turn: 'ваш хід', chat: word => `Сесія чекає на вас у чаті: ${word}`, noteAge: age => `остання нотатка ${age} тому` },
   by: { keeper: 'агент', narrator: 'оповідач' },

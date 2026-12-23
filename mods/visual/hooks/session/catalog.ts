@@ -43,7 +43,7 @@ function record(name: string | null, fields: Record<string, FieldType | Optional
 const TONE = enumOf('normal', 'active', 'done', 'muted', 'error')
 
 const ATTEMPT_VIEW = record('AttemptView', {
-  n: INT, status: enumOf('running', 'done', 'skipped', 'failed'), reason: opt(STRING), startedAt: TIME, endedAt: opt(TIME), time: DURATION, tokens: INT, tools: INT,
+  n: INT, status: enumOf('running', 'done', 'skipped', 'failed'), reason: opt(STRING), startedAt: TIME, endedAt: opt(TIME), time: DURATION, with: opt(INT), tokens: INT, tools: INT,
 })
 
 const NOTE_VIEW = record('NoteView', {
@@ -69,7 +69,7 @@ const STAGE_VIEW = record('StageView', {
   id: STRING, n: INT, rev: INT, title: STRING, goal: opt(STRING), status: enumOf(...STAGE_STATUSES),
   tone: TONE, sign: STRING, attempt: INT, attempts: INT, reason: opt(STRING), open: BOOL,
   from: enumOf('keeper', 'narrator'), earlierPlan: BOOL,
-  time: DURATION, tokens: INT, tokensMain: INT, tokensSub: INT, tools: INT, attemptList: listOf(ATTEMPT_VIEW),
+  time: DURATION, with: opt(INT), tokens: INT, tokensMain: INT, tokensSub: INT, tools: INT, attemptList: listOf(ATTEMPT_VIEW),
   items: listOf(record(null, {
     text: STRING, status: enumOf('open', 'closed'), by: enumOf('keeper', 'tasklist', 'agent'), agent: opt(STRING),
     time: opt(DURATION), tokens: opt(INT), plan: opt(STRING),

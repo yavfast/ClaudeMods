@@ -331,8 +331,12 @@ export type MeasureState = {
   actions?: ActionMark[]
   /** [SP_SESS_02_03] [SP_SESS_DEC_36] The main agent's context: its last request's input and the model's window. */
   context?: ContextMark | null
-  /** [SP_SESS_DEC_19] The main agent's running turn: the part of it already given to stages at boundaries; survives a reload. */
-  turn: { turnId: string; split: Duration } | null
+  /**
+   * [SP_SESS_DEC_19] The main agent's running turn: the part of it already given to stages at boundaries; survives a
+   * reload. [SP_SESS_DEC_55] `tools`, `usage` — the main agent's work since the turn's start or the keeper's last mark;
+   * `since` — where that account begins when a boundary of the narrator stands inside it.
+   */
+  turn: { turnId: string; split: Duration; tools?: number; usage?: Tokens; since?: Time } | null
 }
 
 /** [SP_SESS_01_07] [SP_SESS_02_30] The action note of one tool call. */

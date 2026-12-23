@@ -8,8 +8,9 @@ import { agentPlanOf } from './agentplanstate'
 import { MAIN, MINUTE_MS, STATE_ITEMS, STATE_MAX, STATE_NOTES, STATE_STAGE_NOTES } from './constants'
 import { findStage, isRefusal, progressOf, type Refusal, refused } from './keeper'
 import { isFinal } from './measure'
+import { attemptKey, sharedAttempts } from './stagetime'
 import {
-  type AgentId, type AgentNode, type AgentStage, type Item, lastAttemptOf, type Note, type SessionState, type Stage, type Time, type ViewState,
+  type AgentId, type AgentNode, type AgentStage, type Attempt, type Item, lastAttemptOf, type Note, type SessionState, type Stage, type Time, type ViewState,
 } from './types'
 
 
@@ -141,8 +142,14 @@ function stageView(s: SessionState, st: Stage, now: Time): string {
   const view = s.view
   const head = [`session_view: state ok — stage ${st.n} ${st.id} "${st.title}" ${st.status}`, ...(st.goal ? [`goal: ${st.goal}`] : [])]
   if (st.attempts.length > 0) {
+    const { shared } = sharedAttempts(view.plan, s.measure)
+    const took = (a: Attempt): string => {
+      if (a.endedAt === null) return ''
+      const host = shared.get(attemptKey(st.id, a.n))
+      return host ? `, counted with ${host.id === st.id ? 'the attempt before it' : host.id}` : `, took ${minutes(a.startedAt, a.endedAt)} min`
+    }
     head.push('attempts:', ...st.attempts.map(a =>
-      `  ${a.n} ${a.status}, started ${minutes(a.startedAt, now)} min ago${a.endedAt !== null ? `, took ${minutes(a.startedAt, a.endedAt)} min` : ''}${a.reason ? ` (reason: ${a.reason})` : ''}`))
+      `  ${a.n} ${a.status}, started ${minutes(a.startedAt, now)} min ago${took(a)}${a.reason ? ` (reason: ${a.reason})` : ''}`))
   }
   if ((st.restart ?? null) !== null) head.push(`restart pending: ${st.restart!.reason}`)
   const listed = itemLines(st.items, st.items.length, true)

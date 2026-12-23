@@ -190,7 +190,7 @@ export function asMeasure(v: unknown): MeasureState | null {
     activity: listOf(a => fields(a, { kind: oneOf('work', 'person', 'gap'), from: isNum, to: orNull(isNum) })),
     focus: recordOf(isObj), outside: recordOf(isObj), recent: listOf(isObj), mainTools: isInt,
     // A file written before PL_SESS phase 2 has no `turn`: it reads as null.
-    turn: x => x === undefined || x === null || fields(x, { turnId: isStr, split: isNum }),
+    turn: x => x === undefined || x === null || fields(x, { turnId: isStr, split: isNum, tools: t => t === undefined || isInt(t), usage: u => u === undefined || isTokens(u), since: x => x === undefined || isNum(x) }),
     // [SP_SESS_02_30] [SP_SESS_02_03] Optional: a file written before PL_SESS phase 17 has neither.
     actions: x => x === undefined || listOf(isAction)(x),
     context: x => x === undefined || x === null || fields(x, { tokens: isNum, window: orNull(isNum), at: isNum }),

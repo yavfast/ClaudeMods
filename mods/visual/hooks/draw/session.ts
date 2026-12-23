@@ -497,8 +497,10 @@ const drawStageList: Drawer = (node, width, ctx) => {
       x += textWidth(m.text, TINY) + GAP
     }
     if (columns && s.status !== 'planned') {
-      svg += textLines(timeX, top(y, SMALL), [v.format.duration(s.time)], { size: SMALL, fill: t.muted, anchor: 'end' })
-        + textLines(tokensX, top(y, SMALL), [v.format.int(s.tokens)], { size: SMALL, fill: t.muted, anchor: 'end' })
+      // [SP_SESS_02_03] «Спільний час»: a stage closed together with another names it instead of a time of its own.
+      const [time, size] = s.with === null ? [v.format.duration(s.time), SMALL] : [l.withStage(s.with), TINY]
+      svg += textLines(timeX, top(y, size), [time], { size, fill: t.muted, anchor: 'end' })
+      if (s.with === null || s.tokens > 0) svg += textLines(tokensX, top(y, SMALL), [v.format.int(s.tokens)], { size: SMALL, fill: t.muted, anchor: 'end' })
     }
     y += LIST_ROW
   }

@@ -13,8 +13,9 @@ import { FRAME_HEAD } from './frame'
 import { HELP_PARTS, helpText, isHelpPart } from './help'
 import { isRefusal, opItem, opNote, opPlan, opStage, type OpInput, type OpOutcome, type Refusal, refused, STAGE_ACTIONS } from './keeper'
 import { LINK_KINDS, type MapContext, OBJECT_KINDS, opMap, unmatchedWarning } from './map'
-import { activeStage, movedText, relocateLaunched, sameActive, shareTaken, shareTurn, stillThere } from './measure'
+import { activeStage, movedText, relocateLaunched, sameActive, shareTaken, shareTurn } from './measure'
 import { opOffer } from './offers'
+import { claimSegment, claimTarget, keptActive } from './stagetime'
 import type { SessionIO } from './port'
 import { opLayout } from './render'
 import { pendingWarnings } from './snapshot'
@@ -421,16 +422,8 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
     view.keeper.calls += 1
   }
   let measure = out.kind === 'ok' ? out.measure : undefined
-  // [SP_SESS_02_03] [SP_SESS_DEC_19] A stage boundary inside the main agent's turn: the turn's time so far goes
-  // to the stage it ran in (or to the bucket "" when the change removed that attempt).
   const turn = mem.mainTurn
   const active = activeStage(view)
-  let shared = false
-  if (out.kind === 'ok' && turn !== null && !sameActive(was, active)) {
-    measure ??= before.measure
-    shareTurn(measure, turn, stillThere(view, was), now)
-    shared = true
-  }
   // [SP_SESS_02_03] «Переприв'язка субагента» [SP_SESS_DEC_53] The main agent's change made another stage or attempt
   // active while its launch window is open: the subagents of the window move into it with this change.
   let moved = ''
@@ -439,6 +432,30 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
     const nodes = relocateLaunched({ ...before, view, measure: target }, mem.launchAt, active, now)
     if (nodes.length > 0) measure = target
     moved = movedText(nodes, active.id)
+  }
+  // [SP_SESS_02_03] «Робота перед позначкою» [SP_SESS_DEC_55] No stage ran before the main agent's mark: its work
+  // outside stages in this turn goes to the first stage the mark closed or started, not to the bucket "".
+  let shared = false
+  let claimed = ''
+  const first = out.kind === 'ok' && who === MAIN && turn !== null ? claimTarget(mem.state.view, view, now) : null
+  if (first !== null && turn !== null) {
+    const target = measure ?? before.measure
+    claimed = claimSegment({ ...before, view, measure: target }, turn, first, now)
+    if (claimed !== '') {
+      measure = target
+      shared = true
+    }
+  }
+  // [SP_SESS_02_03] [SP_SESS_DEC_19] A stage boundary inside the main agent's turn: the turn's time so far goes
+  // to the stage it ran in (or to the bucket "" when the change removed that attempt), and before a stage closed at
+  // once with no work to claim, so the next mark counts from this one. A plan that takes the running stage away and
+  // starts none leaves the turn undivided: the next mark claims its work.
+  const kept = keptActive(mem.state.view, view)
+  const left = was !== null && active === null && kept === null
+  if (out.kind === 'ok' && turn !== null && !shared && (first !== null || (!sameActive(was, active) && !left))) {
+    measure ??= before.measure
+    shareTurn(measure, turn, kept, now)
+    shared = true
   }
   // [SP_SESS_02_06] The call stands on `view.json` alone; its measurement follows the measurement's rule.
   const next: Partial<SessionState> = { view }
@@ -450,8 +467,8 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
   if (measure) mem.takeMeasure(host, dir, measure)
   if (shared && turn !== null && mem.mainTurn === turn) shareTaken(turn, now)
   if (out.kind === 'ok' && out.boundary) mem.narrator.lastBoundaryAt = now
-  // [SP_SESS_02_03] The subagents moved are state the change carried (rule STRUCT-07): the first line names them.
-  const head = out.kind === 'ok' ? `session_view: ${spec.op} ok — ${out.summary}${moved}` : `session_view: ${spec.op} unchanged — ${out.why}`
+  // [SP_SESS_02_03] The work and the subagents moved are state the change carried (rule STRUCT-07): the first line names them.
+  const head = out.kind === 'ok' ? `session_view: ${spec.op} ok — ${out.summary}${claimed}${moved}` : `session_view: ${spec.op} unchanged — ${out.why}`
   // [SP_SESS_01_09] The first line, then the lines `warning: <text>`.
   const text = [head, ...[...(out.warnings ?? []), ...pending].map(w => `warning: ${w}`)].join('\n')
   return { text: `${text}${line(view)}`, refused: false }

@@ -33,6 +33,8 @@ export const LAYOUT_POLL_MS = 2_000
 export const GAP_MIN_MS = 60_000
 /** One minute, ms. */
 export const MINUTE_MS = 60_000
+/** [SP_SESS_02_03] [SP_SESS_DEC_55] An attempt shorter than this, with no work of its own, shares the time of the one before it, ms. */
+export const SHARED_MS = 10_000
 /**
  * [SP_SESS_02_05] [SP_SESS_DEC_52] [C_SESS_DEC_35] Work time (the person's waits left out) without the keeper's open
  * plan (none, or finished) from which the mod reminds the keeper to declare one, ms.

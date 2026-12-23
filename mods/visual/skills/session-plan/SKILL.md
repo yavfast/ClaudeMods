@@ -20,12 +20,13 @@ The mark belongs to the step that crosses the boundary, not to a later moment.
 
 - Finishing a stage and starting the next is one call: `op stage` with `stage: "<id>", action: "done", then: "<next id>"`.
 - When you record the boundary anywhere else (a task file, a todo list, a line to the person, a phase start record your process asks for), mark it in `session_view` in that same step. That record and the plan are two views of one fact, not a main record and an optional copy.
-- A late mark costs: the time and calls of the work in between stay with the stage that was still running. Catching up with one `plan` call puts every boundary at that moment, and the stages in between get zero time. Mark as you go; catching up is a repair, not the routine.
+- A late mark costs: the time and calls of the work in between stay with the stage that was still running. Catching up in one go puts every boundary at that moment: the stages in between have no time of their own, and the page shows them together with the stage that holds the work. Mark as you go; catching up is a repair, not the routine.
 
 ## Subagents
 
 - A subagent counts in the stage that runs at its launch: its time, tokens and calls go there. Start the stage first, then launch the subagent for it: `stage: "implement", action: "done", then: "review"`, then the reviewer.
 - If you launched it first, mark the stage right after the launch, in the same turn, before any other tool call (other launches and `session_view` calls may come between): the mod moves a subagent still at work into the stage that now runs, and the answer says `moved to <id>: subagent "…"`. After another call or the end of your turn, or once the subagent ended, it stays where it was launched.
+- What you did in this turn before a mark while no stage ran (reading before the plan, its subagents too) goes to the first stage the mark ends or starts; the answer says `counted in <id>: …`.
 - A subagent keeps its own plan under its node in the agent tree; it never marks the stages of the task's plan for you, and you never mark its stages.
 
 ## Which stage is current

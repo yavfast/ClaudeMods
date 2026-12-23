@@ -156,7 +156,7 @@ export function tokensOf(u: HostUsage | null | undefined): Tokens | null {
 }
 
 /** Adds `b` into `a`. */
-function addTokens(a: Tokens, b: Tokens): void {
+export function addTokens(a: Tokens, b: Tokens): void {
   a.input += b.input
   a.output += b.output
   a.cacheRead += b.cacheRead
@@ -206,14 +206,17 @@ export function sameActive(a: Active, b: Active): boolean {
  * [SP_SESS_02_03] [SP_SESS_DEC_19] «Час ходу через межу етапу»: when a keeper's change moves the active stage
  * while the main agent's turn runs, the turn's time since its start or last boundary goes to the stage active
  * before the change (`mainTime` of its attempt, or the bucket "" — pass it through stillThere), and
- * `measure.turn.split` grows by it. The caller moves `segmentAt` once the change stands (shareTaken).
+ * `measure.turn.split` grows by it. The account of the main agent's work since its last mark (calls and tokens,
+ * [SP_SESS_DEC_55]) starts anew, but at a boundary of the narrator (`marked` false): that is no mark of the keeper's, so
+ * the account goes on from where it began. The caller moves `segmentAt` once the change stands (shareTaken).
  */
-export function shareTurn(m: MeasureState, turn: MainTurn, was: Active, now: Time): number {
+export function shareTurn(m: MeasureState, turn: MainTurn, was: Active, now: Time, marked = true): number {
   const share = Math.max(0, now - turn.segmentAt)
   const bucket = was ? metricOf(m, was.id, was.attempt) : metricOf(m, '', 1)
   bucket.mainTime += share
-  const before = m.turn?.turnId === turn.turnId ? m.turn.split : 0
-  m.turn = { turnId: turn.turnId, split: before + share }
+  const before = m.turn?.turnId === turn.turnId ? m.turn : null
+  const account = marked || !before ? {} : { tools: before.tools, usage: before.usage, since: before.since ?? turn.segmentAt }
+  m.turn = { turnId: turn.turnId, split: (before?.split ?? 0) + share, ...account }
   return share
 }
 
@@ -421,6 +424,8 @@ export function onRequest(s: SessionState, agent: AgentId, usage: Tokens, now: T
   const bucket = bucketOf(s, node)
   addTokens(agent === MAIN ? bucket.mainUsage : bucket.subUsage, usage)
   minuteOf(s.measure, now).tokens += newTokens(usage)
+  // [SP_SESS_DEC_55] The segment's account: what a mark with no stage before it takes along (claimSegment).
+  if (agent === MAIN && s.measure.turn) addTokens((s.measure.turn.usage ??= noTokens()), usage)
   if (agent === MAIN) s.measure.context = { tokens: usage.input + usage.cacheRead + usage.cacheWrite, window: s.measure.context?.window ?? null, at: now }
   return both(changed, MEASURE)
 }
@@ -514,6 +519,7 @@ export function onTool(s: SessionState, agent: AgentId, tool: string, input: Too
   node.toolKinds[tool] = (node.toolKinds[tool] ?? 0) + 1
   bucketOf(s, node).tools += 1
   if (agent === MAIN) s.measure.mainTools += 1
+  if (agent === MAIN && s.measure.turn) s.measure.turn.tools = (s.measure.turn.tools ?? 0) + 1
   minuteOf(s.measure, now).tools += 1
   // [SP_SESS_02_30] The call's action note, in the attempt its count went to (the bucket "" — none).
   const active = agent === MAIN ? activeStage(s.view) : node.stageId !== null && node.attempt !== null ? { id: node.stageId, attempt: node.attempt } : null
@@ -627,7 +633,7 @@ function metricIn(m: MeasureState, stageId: string, n: number): AttemptMetric | 
 }
 
 /** Takes `b` out of `a`, each field not below 0. */
-function subTokens(a: Tokens, b: Tokens): void {
+export function subTokens(a: Tokens, b: Tokens): void {
   a.input = Math.max(0, a.input - b.input)
   a.output = Math.max(0, a.output - b.output)
   a.cacheRead = Math.max(0, a.cacheRead - b.cacheRead)
@@ -635,8 +641,8 @@ function subTokens(a: Tokens, b: Tokens): void {
 }
 
 /**
- * [SP_SESS_02_03] The item `agent` of node `n` leaves the stage it stands in; the running stage `id` takes it while it
- * has room (MAX_ITEMS). With no item before, a new one, as «Поява субагента» makes it.
+ * [SP_SESS_02_03] The item `agent` of node `n` leaves the stage it stands in; the stage `id` takes it while it has room
+ * (MAX_ITEMS). With no item before, a new one, as «Поява субагента» makes it.
  */
 function moveAgentItem(view: ViewState, n: AgentNode, id: StageId, now: Time): void {
   let item: Item | undefined
@@ -646,49 +652,59 @@ function moveAgentItem(view: ViewState, n: AgentNode, id: StageId, now: Time): v
     item = stage.items.splice(at, 1)[0]
     break
   }
-  const target = runningStage(view)
-  if (!target || target.id !== id || target.items.length >= MAX_ITEMS) return
-  target.items.push(item ?? { id: `i${view.nextSeq++}`, text: agentItemText(n), status: 'open', by: 'agent', key: n.id, at: now, closedAt: null })
+  const target = view.plan?.stages.find(st => st.id === id)
+  if (!target || target.items.length >= MAX_ITEMS) return
+  const final = isFinal(n.status)
+  target.items.push(item ?? {
+    id: `i${view.nextSeq++}`, text: agentItemText(n), status: final ? 'closed' : 'open', by: 'agent', key: n.id, at: now, closedAt: final ? n.endedAt ?? now : null,
+  })
+}
+
+/**
+ * [SP_SESS_02_03] «Переприв'язка субагента»: node `n` moves into the attempt `a` — its metrics (from its attempt, or
+ * the bucket "", each field not below 0), its item `agent`, its action notes and its plan notes of the old attempt, its
+ * stage and attempt.
+ */
+export function moveNode(s: SessionState, n: AgentNode, a: { id: StageId; attempt: number }, now: Time): void {
+  const m = s.measure
+  const was = { stageId: n.stageId, attempt: n.attempt }
+  const from = was.stageId !== null && was.attempt !== null ? metricIn(m, was.stageId, was.attempt) : metricIn(m, '', 1)
+  if (from) {
+    subTokens(from.subUsage, n.usage)
+    from.subTime = Math.max(0, from.subTime - n.time)
+    from.tools = Math.max(0, from.tools - n.tools)
+  }
+  const to = metricOf(m, a.id, a.attempt)
+  addTokens(to.subUsage, n.usage)
+  to.subTime += n.time
+  to.tools += n.tools
+  moveAgentItem(s.view, n, a.id, now)
+  for (const mark of m.actions ?? []) {
+    if (mark.agent !== n.id || mark.stageId !== was.stageId || mark.attempt !== was.attempt) continue
+    mark.stageId = a.id
+    mark.attempt = a.attempt
+  }
+  for (const note of s.view.notes) {
+    if (note.by !== 'agent' || note.agent !== n.id || note.stageId !== was.stageId || note.attempt !== was.attempt) continue
+    note.stageId = a.id
+    note.attempt = a.attempt
+  }
+  n.stageId = a.id
+  n.attempt = a.attempt
 }
 
 /**
  * [SP_SESS_02_03] «Переприв'язка субагента» [C_SESS_DEC_36] [SP_SESS_DEC_53] A main agent's `session_view` change
  * made `a` the active stage while the launch window (from `launchAt`) is open: each subagent the main agent launched
- * in the window that is not final and not in `a` already moves into `a` — its metrics (from its attempt, or the
- * bucket "", each field not below 0), its item `agent`, its action notes and its plan notes of the old attempt, its
- * stage and attempt. `s` is the state after the change, as it will be written; the nodes moved are returned, in the
- * tree's order, for the answer to name them.
+ * in the window that is not final and not in `a` already moves into `a` (moveNode). `s` is the state after the change,
+ * as it will be written; the nodes moved are returned, in the tree's order, for the answer to name them.
  */
 export function relocateLaunched(s: SessionState, launchAt: Time, a: { id: StageId; attempt: number }, now: Time): AgentNode[] {
-  const m = s.measure
   const moved: AgentNode[] = []
-  for (const n of m.agents) {
+  for (const n of s.measure.agents) {
     if (n.id === MAIN || n.parent !== MAIN || n.startedAt < launchAt || isFinal(n.status)) continue
     if (n.stageId === a.id && n.attempt === a.attempt) continue
-    const was = { stageId: n.stageId, attempt: n.attempt }
-    const from = was.stageId !== null && was.attempt !== null ? metricIn(m, was.stageId, was.attempt) : metricIn(m, '', 1)
-    if (from) {
-      subTokens(from.subUsage, n.usage)
-      from.subTime = Math.max(0, from.subTime - n.time)
-      from.tools = Math.max(0, from.tools - n.tools)
-    }
-    const to = metricOf(m, a.id, a.attempt)
-    addTokens(to.subUsage, n.usage)
-    to.subTime += n.time
-    to.tools += n.tools
-    moveAgentItem(s.view, n, a.id, now)
-    for (const mark of m.actions ?? []) {
-      if (mark.agent !== n.id || mark.stageId !== was.stageId || mark.attempt !== was.attempt) continue
-      mark.stageId = a.id
-      mark.attempt = a.attempt
-    }
-    for (const note of s.view.notes) {
-      if (note.by !== 'agent' || note.agent !== n.id || note.stageId !== was.stageId || note.attempt !== was.attempt) continue
-      note.stageId = a.id
-      note.attempt = a.attempt
-    }
-    n.stageId = a.id
-    n.attempt = a.attempt
+    moveNode(s, n, a, now)
     moved.push(n)
   }
   return moved

@@ -3,7 +3,7 @@
 > **Code:** SP_SESS
 > **Status:** active
 > **Created:** 2026-11-30
-> **Updated:** 2026-12-11
+> **Updated:** 2026-12-23
 > **Concept:** [C_SESS](./session_view.concept.md) (набір: [ядро](./session_view.core.concept.md), [сторінка й макет](./session_view.page.concept.md), [взаємодія](./session_view.interaction.concept.md))
 > **Depends on:** [SP_VIS](./visual.sp.md) — тека сесії мода ([01_04](./visual.sp.md#SP_VIS_01_04)), помилки ([01_02](./visual.sp.md#SP_VIS_01_02)), нотація й словник ([01_05–01_07](./visual.notation.sp.md#SP_VIS_01_05)), малювання ([02_07](./visual.draw.sp.md#SP_VIS_02_07)), сервер і події сторінки ([02_15](./visual.places.sp.md#SP_VIS_02_15), [01_13](./visual.places.sp.md#SP_VIS_01_13))
 > **Used by:** —
@@ -114,6 +114,7 @@
 | `MEASURE_SAVE_MS` | 2000 | найменший проміжок між записами `measure.json` |
 | `LAYOUT_POLL_MS` | 2000 | як часто мод звіряє час зміни файлів `.session-view/` |
 | `GAP_MIN_MS` | 60000 | проміжок без виміру, коротший за цей, не позначено |
+| `SHARED_MS` | 10000 | закінчена спроба без власної роботи, коротша за це, ділить час з попередньою ([02_03](./session_view.core.sp.md#SP_SESS_02_03) «Спільний час») |
 | `KEEPER_STALE_MS` | 600000 | час роботи (без очікування людини) від останнього виклику ведучого, від якого мод нагадує оголосити план, поки плану ведучого немає або його завершено ([DEC_52](./session_view.core.sp.md#SP_SESS_DEC_52), [DEC_54](./session_view.core.sp.md#SP_SESS_DEC_54)) |
 | `REMIND_EVERY_MS` | 900000 | найменший проміжок між нагадуваннями «немає плану» ([02_05](./session_view.core.sp.md#SP_SESS_02_05)) |
 | `EVENT_REMIND_MS` | 60000 | найменший проміжок від попереднього нагадування до нагадування за подіями ([02_05](./session_view.core.sp.md#SP_SESS_02_05)) |
@@ -437,3 +438,4 @@
 | 2026-12-09 | Задача `task_20261209_134449_narrator-command-request`: 01_04 — факт хоста про розмітку запиту-команди в `turn.start` і опис у `$.command.list()`; 01_05 — `COMMAND_LIST_MS`; покажчик рішень — DEC_47; L14 — `firstPrompt` запиту-команди |
 | 2026-12-10 | Робочий список агента ([C_SESS_DEC_34](./session_view.core.concept.md#C_SESS_DEC_34), задача `task_20261210_110818_keeper-transitions`): 01_05 — `KEEPER_STALE_MS` рахує час роботи, `EVENT_REMIND_MS`, `KEEPER_EVENTS_MAX`, `STATE_NOTES`, `STATE_STAGE_NOTES`, `STATE_ITEMS`, `STATE_MAX`; 05_02 — інваріанти `state` і `open_a`; 05_03 — L15; 06_01 — відкат фази 21; покажчик — DEC_48–DEC_52, рядок «Ядро» таблиці дочірніх |
 | 2026-12-11 | Поточний етап ([C_SESS_DEC_35](./session_view.core.concept.md#C_SESS_DEC_35), [C_SESS_DEC_36](./session_view.core.concept.md#C_SESS_DEC_36), задача `task_20261211_095253_stage-ids`): константа `PLAN_SKILL`; `KEEPER_STALE_MS`, `REMIND_EVERY_MS` — лише нагадування «немає плану» (і за завершеного плану); `EVENT_REMIND_MS`, `KEEPER_EVENTS_MAX` лишаються (після рецензії, розробник: «Повернути їх»); дочірня таблиця — «Ядро» з 02_34 і DEC_43–DEC_54; індекс рішень — DEC_53, DEC_54; L10, L15 — з фазою 22, L16; відкат фази 22; після рецензії раунду 2: 01_02 — навичка `visual:session-plan`, 01_03 — прохання й нагадування й без сторінки |
+| 2026-12-23 | 01_05 — `SHARED_MS` ([C_SESS_DEC_37](./session_view.core.concept.md#C_SESS_DEC_37), задача `task_20261223_081743_stage-times`) |

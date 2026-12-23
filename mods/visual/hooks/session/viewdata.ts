@@ -17,6 +17,7 @@ import { LABELS } from './labels'
 import { activeStage, newTokens, topFolder } from './measure'
 import { type OfferView, offerViews } from './offers'
 import { type RequestView, requestViews } from './requests'
+import { attemptKey, sharedAttempts, sharedStage } from './stagetime'
 import { clipText } from './text'
 import {
   lastAttemptOf, MAP_VIEWS, runningStageOf, type ActionMark, type AgentNode, type AgentPlan, type Attempt, type AttemptMetric, type Duration,
@@ -34,6 +35,8 @@ export type AttemptView = {
   startedAt: Time
   endedAt: Time | null
   time: Duration
+  /** [SP_SESS_02_03] «Спільний час»: the number of the stage whose attempt holds this one's work; null — its own time. */
+  with: number | null
   tokens: number
   tools: number
 }
@@ -113,6 +116,8 @@ export type StageView = {
   from: 'keeper' | 'narrator'
   earlierPlan: boolean
   time: Duration
+  /** [SP_SESS_02_03] «Спільний час»: an ended stage with no time of its own — the number of the stage that holds its work. */
+  with: number | null
   tokens: number
   tokensMain: number
   tokensSub: number
@@ -368,6 +373,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
   }
   const trail = mode === 'working' ? trailOf(measure, activeStage(view)).map(actionView) : []
 
+  const times = sharedAttempts(view.plan, measure)
   const stageView = (st: Stage): StageView => {
     const metrics = measure.stages[st.id] ?? []
     const last = lastAttemptOf(st)
@@ -375,7 +381,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
       const m = metrics.find(x => x.n === a.n)
       return {
         n: a.n, status: a.status, reason: a.reason,
-        startedAt: a.startedAt, endedAt: a.endedAt, time: attemptTime(a, m, now),
+        startedAt: a.startedAt, endedAt: a.endedAt, time: attemptTime(a, m, now), with: times.shared.get(attemptKey(st.id, a.n))?.n ?? null,
         tokens: m ? newTokens(m.mainUsage) + newTokens(m.subUsage) : 0, tools: m?.tools ?? 0,
       }
     })
@@ -396,7 +402,9 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
       // [SP_SESS_01_13] [SP_SESS_DEC_49] A planned stage waiting for its restart shows the restart's reason.
       reason: st.restart?.reason ?? last?.reason ?? null,
       open: !st.earlierPlan && open.has(st.id), from: st.by, earlierPlan: st.earlierPlan,
-      time: attemptList.reduce((sum, a) => sum + a.time, 0), tokens: tokensMain + tokensSub, tokensMain, tokensSub, tools,
+      time: attemptList.reduce((sum, a) => sum + a.time, 0),
+      with: sharedStage(st, times)?.n ?? null,
+      tokens: tokensMain + tokensSub, tokensMain, tokensSub, tools,
       attemptList,
       items: st.items.map((it): ItemView => {
         const node = it.by === 'agent' && it.key !== null ? nodes.get(it.key) : undefined

@@ -289,6 +289,9 @@ test('a plan from events with the narrator\'s notes and folder names; the keeper
   expect(mem.state.measure.stages.e2![0]!.mainUsage).toEqual(usage)
   const out = await runOp(io, mem, { op: 'plan', title: 'Login fix', stages: [{ id: 'e2', title: 'Reproduce' }, { id: 'fix', title: 'Fix' }] })
   expect(out.refused).toBe(false)
+  // [C_SESS_03_01] The notes from events go with the narrator's plan; the answer says so.
+  expect(out.text.split('\n')[0]).toBe('session_view: plan ok — plan rev 2: 2 stages (0 kept from the earlier plan); 2 notes from events left the page')
+  expect(mem.state.view.notes).toEqual([])
   const after = mem.state
   expect(after.view.plan!.source).toBe('keeper')
   expect(after.view.plan!.stages.map(s => [s.id, s.status, s.attempts.length])).toEqual([['e2', 'planned', 0], ['fix', 'planned', 0]])
