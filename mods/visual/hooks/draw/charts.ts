@@ -2,14 +2,15 @@
 // readings of the data (series against labels, slices) live here, so the text alternative shows what is
 // drawn; the drawers report their problems, the alternative stays silent.
 
-import { MAX_PIE_SLICES } from '../constants'
+import { CHART_WIDTH, CONTENT_MAX, MAX_PIE_SLICES } from '../constants'
 import { durationText, ganttData, type GanttData } from '../notation/time'
 import type { TreeNode } from '../notation/validate'
 import { noticeBlock } from './blocks'
 import type { Block, DrawCtx, Drawer } from './draw'
+import { clamp, type Need, type Needer, NOTICE_NEED, roomy } from './need'
 import { isInfinite, listOf, nodesOf, numberOf, optText, relativePath, textOf } from './nodes'
 import { el, esc, num } from './svg'
-import { ellipsize, lineHeight, textLines, textWidth } from './text'
+import { ellipsize, lineHeight, roomWidth, textLines, textWidth } from './text'
 import { paletteColor, type Theme } from './theme'
 
 const AXIS_LEFT = 56
@@ -24,8 +25,16 @@ const SLANT = 30
 const BAR_SHARE = 0.8
 const MARKER_RADIUS = 3
 const PIE_RADIUS = 90
+/** From the edge of a pie to the end of the room beside it, less the label. */
+const PIE_LABEL = 24
 /** Steps of 10^k tried past the first one: two always suffice in the double range, the bound stops an overflow. */
 const SCALE_TRIES = 3
+/** [SP_VIS_01_15] The least width of a chart, of a group of an axis and of a bar in it; the least a pie asks for; a Gantt's bars. */
+const CHART_MIN = 240
+const BAND_MIN = 24
+const BAR_MIN = 15
+const PIE_WANT = 320
+const GANTT_AREA = 480
 
 /** A problem a drawer reports for its node; `path` inside the component. */
 export type Issue = { code: string; severity: 'error' | 'warning'; path: string; message: string }
@@ -64,6 +73,19 @@ export function chartOf(node: TreeNode): ChartData {
     return { name, values }
   })
   return { labels, series, unit: optText(node.args.unit), issues }
+}
+
+/** The room of the widest of some small texts ([SP_VIS_01_08]). */
+function widestSmall(texts: readonly string[]): number {
+  return texts.reduce((w, text) => Math.max(w, roomWidth(text, SMALL)), 0)
+}
+
+/**
+ * The column of a Gantt's names: the longest whole, with room for the rounding, and the gap before the bars. By the plain
+ * model, at a given width too; the gap takes up broad letters.
+ */
+function nameRoom(names: readonly string[]): number {
+  return roomy(names.reduce((w, name) => Math.max(w, textWidth(name, SMALL)), 0)) + GANTT_NAME_GAP
 }
 
 /** A value axis: from `lo` to `hi` by `step`, with its ticks (`lo + i × step`). */
@@ -137,6 +159,16 @@ export function drawnValues(data: ChartData): number[] {
 }
 
 /**
+ * [SP_VIS_02_08] The value axis of a chart: its scale, the tick texts, and where the plot starts — 56 from the left,
+ * more when a tick label needs it (6 between the label and the plot). The drawing and the need take the same.
+ */
+function valueAxis(values: readonly number[]): { sc: Scale; tickTexts: string[]; x0: number } {
+  const sc = niceScale(Math.min(...values), Math.max(...values))
+  const tickTexts = sc.ticks.map(tick => tickText(tick, sc.step))
+  return { sc, tickTexts, x0: Math.max(AXIS_LEFT, Math.ceil(Math.max(...tickTexts.map(text => textWidth(text, SMALL)))) + 6) }
+}
+
+/**
  * [SP_VIS_02_08] The frame shared by BarChart and LineChart: the legend on top when there is more than
  * one series, the unit as the axis name, the plot 240 high and the rest of W wide after the axes (56 on
  * the left, wider for a wide tick label; 24 on the right) — at least 1, the block then wider than W —,
@@ -173,11 +205,8 @@ function axes(
   }
   // Room for the top tick label, centred on the plot's top edge.
   y += lineHeight(SMALL) / 2
-  const sc = niceScale(Math.min(...values), Math.max(...values))
-  const tickTexts = sc.ticks.map(tick => tickText(tick, sc.step))
+  const { sc, tickTexts, x0 } = valueAxis(values)
   const top = y
-  // The axis is 56 wide, wider when a tick label needs it (6 between the label and the plot).
-  const x0 = Math.max(AXIS_LEFT, Math.ceil(Math.max(...tickTexts.map(text => textWidth(text, SMALL)))) + 6)
   const plotW = Math.max(1, width - x0 - AXIS_RIGHT)
   // Halves keep the difference finite for values near the double range.
   const yOf = (v: number): number => top + PLOT_HEIGHT - ((v / 2 - sc.lo / 2) / (sc.hi / 2 - sc.lo / 2)) * PLOT_HEIGHT
@@ -321,7 +350,7 @@ const drawPieChart: Drawer = (node, width, ctx) => {
   const cy = PLOT_HEIGHT / 2
   const r = PIE_RADIUS
   if (pie.slices.length === 0) return noticeBlock('empty', width, t)
-  const room = Math.max(1, width / 2 - r - 24)
+  const room = Math.max(1, width / 2 - r - PIE_LABEL)
   let svg = ''
   let start = -Math.PI / 2
   pie.slices.forEach((slice, j) => {
@@ -350,6 +379,8 @@ const drawPieChart: Drawer = (node, width, ctx) => {
 const GANTT_ROW = 28
 const GANTT_BAR = 16
 const GANTT_GAP = 6
+/** Between the names and the bars. */
+const GANTT_NAME_GAP = 12
 /** [SP_VIS_02_08] Steps of a time axis in seconds: minutes, hours, days. Past the last, a multiple of it. */
 const TIME_STEPS: readonly number[] = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800, 1209600]
 const DAY = 86400
@@ -425,7 +456,7 @@ const drawGantt: Drawer = (node, width, ctx) => {
   const kind = data.kind
   const unit = optText(node.args.unit)
   const names = data.rows.map(row => row?.name ?? '')
-  const labelW = Math.min(width / 3, Math.max(0, ...names.map(name => textWidth(name, SMALL))) + 12)
+  const labelW = Math.min(width / 3, nameRoom(names))
   const x0 = labelW
   const areaW = Math.max(1, width - x0 - AXIS_RIGHT)
   let svg = ''
@@ -452,7 +483,7 @@ const drawGantt: Drawer = (node, width, ctx) => {
   data.rows.forEach((row, i) => {
     if (row === null) return
     const ry = top + i * GANTT_ROW
-    const name = ellipsize(row.name, labelW - 12, SMALL)
+    const name = ellipsize(row.name, labelW - GANTT_NAME_GAP, SMALL)
     svg += textLines(0, ry + (GANTT_ROW - lineHeight(SMALL)) / 2, [name], { size: SMALL, fill: row.bar ? t.text : t.muted })
     if (!row.bar) return
     const bx = xOf(row.bar.start.at)
@@ -476,4 +507,41 @@ export const CHART_DRAWERS: Readonly<Record<string, Drawer>> = {
   LineChart: drawLineChart,
   PieChart: drawPieChart,
   Gantt: drawGantt,
+}
+
+/** The need of a chart that asks for `x`, at least `least`. */
+function chartNeed(x: number, least: number): Need {
+  return { min: CHART_MIN, want: clamp(roomy(x), least, CONTENT_MAX) }
+}
+
+/** [SP_VIS_01_15] A chart with axes: each label straight under its group, a bar of at least BAR_MIN. */
+const axesNeed = (bars: boolean): Needer => node => {
+  const data = chartOf(node)
+  const values = drawnValues(data)
+  if (values.length === 0) return NOTICE_NEED
+  const band = Math.max(widestSmall(data.labels) + 8, BAND_MIN, bars ? BAR_MIN * data.series.length : 0)
+  return chartNeed(valueAxis(values).x0 + AXIS_RIGHT + data.labels.length * band, CHART_WIDTH)
+}
+
+/** [SP_VIS_01_15] A pie with its widest label whole on either side. */
+const pieNeed: Needer = node => {
+  const { slices } = pieOf(node)
+  if (slices.length === 0) return NOTICE_NEED
+  return chartNeed(2 * (PIE_RADIUS + PIE_LABEL + widestSmall(slices.map(s => `${s.label} ${s.percent}%`))), PIE_WANT)
+}
+
+/** [SP_VIS_01_15] A Gantt with its names whole (at most a third of the width) and room for the bars. */
+const ganttNeed: Needer = node => {
+  const data = ganttData(listOf(node.args.rows))
+  if (!ganttScale(data)) return NOTICE_NEED
+  const names = nameRoom(data.rows.map(row => row?.name ?? ''))
+  return chartNeed(Math.max(names + GANTT_AREA + AXIS_RIGHT, 3 * names), CHART_WIDTH)
+}
+
+/** [SP_VIS_01_15] Needs of the charts. */
+export const CHART_NEEDS: Readonly<Record<string, Needer>> = {
+  BarChart: axesNeed(true),
+  LineChart: axesNeed(false),
+  PieChart: pieNeed,
+  Gantt: ganttNeed,
 }

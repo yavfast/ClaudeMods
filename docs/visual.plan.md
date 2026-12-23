@@ -3,14 +3,14 @@
 > **Code:** PL_VIS
 > **Status:** completed
 > **Created:** 2026-11-25
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-23
 >
 > **Concept:** [C_VIS](./visual.concept.md)
 > **Specification:** [SP_VIS](./visual.sp.md) (парасолька й дочірні [notation](./visual.notation.sp.md), [draw](./visual.draw.sp.md), [places](./visual.places.sp.md))
 > **Depends on:** none
 > **Used by:** [PL_SESS](./session_view.plan.md) — представлення сесії в тому самому моді (completed)
 >
-> План реалізації нового мода `mods/visual`. Фази 1–19 виконано (19 — картка й панель малюють на ширині свого місця, мод просить перемалювати картки після зміни ширини, малюнок-таблиця — таблиця Markdown хоста, [C_VIS_DEC_21](./visual.places.concept.md#C_VIS_DEC_21), [C_VIS_DEC_22](./visual.places.concept.md#C_VIS_DEC_22)); фаза 18 — тема проєкту й правила `dataviz`: палітра мода, файл теми `.session-view/theme.json`, звіт агентові, навичка з рецептами проєкту ([C_VIS_DEC_18](./visual.look.concept.md#C_VIS_DEC_18)–[C_VIS_DEC_20](./visual.look.concept.md#C_VIS_DEC_20)). Фази 1–17: фаза 17 — рядок кнопок картки й панелі над малюнком. Фази 1–16 виконано; фаза 16 — відповідь `/visual page` у розмові з кнопками «Open» і «Copy» ([C_VIS_DEC_17](./visual.places.concept.md#C_VIS_DEC_17)). Фази 1–15: фаза 14 — навичка вибору малюнка ([C_VIS_DEC_13](./visual.look.concept.md#C_VIS_DEC_13)). Фази 1–13: каркас і перевірка хоста; нотація з розбором і перевіркою; потоковий розбір; малювання блоків, даних і графіків; розкладка діаграм; записи, тека сесії, інструменти `show` і `export`, перетворювачі; картка під викликом і показ під час запису; панель-галерея, дії й форми; сторінка з локального сервера; темна палітра й стабілізація; межа роботи й читабельність розкладки потоку; живий прогін, оцінка якості розкладки розробником; бюджет складності діаграм ([C_VIS_DEC_12](./visual.core.concept.md#C_VIS_DEC_12)). Кожна фаза — у дочірньому файлі `visual.p<NN>.plan.md`. Мод context-editor план не змінює.
+> План реалізації нового мода `mods/visual`. Фази 1–20 виконано: фаза 20 — рамка картки на всю ширину чату, малюнок і стовпці таблиці за шириною вмісту ([C_VIS_DEC_23](./visual.places.concept.md#C_VIS_DEC_23)), що замінює ширину місця фази 19 (19 — картка й панель малювали на ширині свого місця, малюнок-таблиця — таблиця Markdown хоста, [C_VIS_DEC_21](./visual.places.concept.md#C_VIS_DEC_21), [C_VIS_DEC_22](./visual.places.concept.md#C_VIS_DEC_22)); фаза 18 — тема проєкту й правила `dataviz`: палітра мода, файл теми `.session-view/theme.json`, звіт агентові, навичка з рецептами проєкту ([C_VIS_DEC_18](./visual.look.concept.md#C_VIS_DEC_18)–[C_VIS_DEC_20](./visual.look.concept.md#C_VIS_DEC_20)). Фази 1–17: фаза 17 — рядок кнопок картки й панелі над малюнком. Фази 1–16 виконано; фаза 16 — відповідь `/visual page` у розмові з кнопками «Open» і «Copy» ([C_VIS_DEC_17](./visual.places.concept.md#C_VIS_DEC_17)). Фази 1–15: фаза 14 — навичка вибору малюнка ([C_VIS_DEC_13](./visual.look.concept.md#C_VIS_DEC_13)). Фази 1–13: каркас і перевірка хоста; нотація з розбором і перевіркою; потоковий розбір; малювання блоків, даних і графіків; розкладка діаграм; записи, тека сесії, інструменти `show` і `export`, перетворювачі; картка під викликом і показ під час запису; панель-галерея, дії й форми; сторінка з локального сервера; темна палітра й стабілізація; межа роботи й читабельність розкладки потоку; живий прогін, оцінка якості розкладки розробником; бюджет складності діаграм ([C_VIS_DEC_12](./visual.core.concept.md#C_VIS_DEC_12)). Кожна фаза — у дочірньому файлі `visual.p<NN>.plan.md`. Мод context-editor план не змінює.
 
 ## Goal
 
@@ -62,6 +62,7 @@
 | skill (apply) | session-view (`.session-view/` проєкту) | Фаза 18 | Тека й читач файлів представлення сесії — спільні з темою |
 | rule | STRUCT-01, STRUCT-02 | Фаза 19 | Константи ширини — у `constants.ts`; предикат «поверхня малює `Svg`» — один (`places/surface.ts`); `placeWidth`, спостереження ширини, малювання на W і рідна таблиця — у чистих модулях з тестом (`places/width.ts`, `places/cards.ts`, `draw/native.ts`), `register.tsx` лише передає `e.surface` і `e.viewport` |
 | rule | PERF-02 | Фаза 19 | Пам'ять намальованого для місця — до WIDTH_MEMORY ключів на картку; розмітка рідної таблиці — у межі MAX_TABLE_CELLS (`tableOf`) |
+| rule | STRUCT-01, STRUCT-02, PERF-02 | Фаза 20 | Константи ширини — у `constants.ts`; потреба, стовпці й рамка — у чистих модулях з тестом; потік розкладається раз на `Draw` (Need і малюнок беруть ту саму розкладку) |
 | rule | ERR-01 | Фаза 19 | Збій `invalidate` таймера ширини і збій малювання на W — рядок журналу налагодження без вмісту |
 | skill (apply) | claude-code/plugin-hooks-ui (пункти 105, 106, 148, 149) | Фаза 19 | `Svg` з `width` у VS Code, `Box` у `ch`; `e.viewport` — смуга над полем вводу, хост не перепитує картки після зміни ширини, `AbovePrompt` + `invalidate` перепитує всі; таблиця Markdown — на ширину розмови |
 | skill (update) | claude-code/plugin-hooks-ui | Фаза 19 | Поле тіла панелі й перезапит панелі після зміни її ширини — за живим прогоном |
@@ -87,6 +88,7 @@
 - [x] [Phase 17 — Рядок кнопок картки й панелі: над малюнком, іконки, група видів](./visual.p17.plan.md#PL_VIS_P17)
 - [x] [Phase 18 — Тема проєкту й правила `dataviz`: палітра мода, файл теми, звіт, навичка](./visual.p18.plan.md#PL_VIS_P18)
 - [x] [Phase 19 — Ширина місця картки й панелі, спостереження ширини, рідна таблиця](./visual.p19.plan.md#PL_VIS_P19)
+- [x] [Phase 20 — Рамка на всю ширину чату, малюнок за шириною вмісту](./visual.p20.plan.md#PL_VIS_P20)
 - [backlog] Малюнок у терміналі; вендорна бібліотека розкладки; іменовані джерела даних; мозаїка складених показів — [Backlog](#PL_VIS_BACKLOG)
 
 ## Phases
@@ -114,6 +116,7 @@
 | [Phase 17 — Рядок кнопок картки й панелі: над малюнком, іконки, група видів](./visual.p17.plan.md#PL_VIS_P17) | `visual.p17.plan.md` | completed |
 | [Phase 18 — Тема проєкту й правила `dataviz`: палітра мода, файл теми, звіт, навичка](./visual.p18.plan.md#PL_VIS_P18) | `visual.p18.plan.md` | completed |
 | [Phase 19 — Ширина місця картки й панелі, спостереження ширини, рідна таблиця](./visual.p19.plan.md#PL_VIS_P19) | `visual.p19.plan.md` | completed |
+| [Phase 20 — Рамка на всю ширину чату, малюнок за шириною вмісту](./visual.p20.plan.md#PL_VIS_P20) | `visual.p20.plan.md` | completed |
 
 ## Backlog  {#PL_VIS_BACKLOG}
 
@@ -270,3 +273,4 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-02 | Нова фаза 18 [TODO] — тема проєкту й правила `dataviz` (задача `task_20261202_141831_dataviz-project-theme`; [C_VIS_DEC_18](./visual.look.concept.md#C_VIS_DEC_18)–[C_VIS_DEC_20](./visual.look.concept.md#C_VIS_DEC_20)); рішення агента DEC_05 (читач файлів `.session-view/` — у ядро); беклог — чотири пункти «Відкладене з `dataviz`»; «Поділ C_VIS» і «Поділ парасольки SP_VIS удруге» — тригери спрацювали, розробник на погодженні дизайну: «До коду, без поділу документів» — новий тригер hard_split 12 000; план знову in-progress |
 | 2026-12-07 | Фаза 19 — ширина місця картки й панелі, спостереження ширини через `AbovePrompt`, рідна таблиця ([C_VIS_DEC_21](./visual.places.concept.md#C_VIS_DEC_21), [C_VIS_DEC_22](./visual.places.concept.md#C_VIS_DEC_22); задача `task_20261207_132048_adaptive-width`); статус плану — in-progress |
 | 2026-12-22 | Аудит docs: `Used by` — PL_SESS |
+| 2026-12-23 | Нова фаза 20 — рамка картки на всю ширину чату, малюнок і стовпці таблиці за шириною вмісту ([C_VIS_DEC_23](./visual.places.concept.md#C_VIS_DEC_23); задача `task_20261223_123038_content-width`); виконано того ж дня, план знову completed |

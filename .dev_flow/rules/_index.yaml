@@ -129,11 +129,14 @@ categories:
         summary: Name the probe or run behind each host behaviour a contract relies on, or mark it as an assumption with the probe that settles it
   - category: testing
     file: testing.md
-    summary: Who wrote a test file, as the pruning of trivial tests judges it.
+    summary: Who wrote a test file, as the pruning of trivial tests judges it, and what a test that a change breaks says.
     applies_to:
       paths: ["mods/*/tests/**"]
-      phases: [audit]
+      phases: [audit, implement, fix, review]
     rules:
       - name: TEST-01
         severity: should
         summary: Count a commit whose subject opens with a document code as the agent's when the origin of a test file is judged
+      - name: TEST-02
+        severity: should
+        summary: Read an old test that fails outside the change's scope as a regression, and never retune its input to pass

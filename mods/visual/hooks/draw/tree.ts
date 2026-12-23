@@ -2,8 +2,10 @@
 // when that needs a scale below 0.6, an indented list. The layout (`layoutTree`, pure; the tests check
 // §05_02 on it) and its drawing (`drawTree`).
 
+import { CONTENT_MAX } from '../constants'
 import type { TreeNode } from '../notation/validate'
-import type { Drawer } from './draw'
+import type { DrawCtx, Drawer } from './draw'
+import { exactly, type Needer, once, roomy } from './need'
 import { nodesOf, textOf } from './nodes'
 import { nodeLook, nodeSvg, roundedPath, straightPath, toneOf, type NodeLook, type Point, type Rect, type Tone } from './shapes'
 import { MIN_SCALE, el, translate } from './svg'
@@ -60,13 +62,16 @@ function shift(laid: Laid, dx: number): void {
   for (const child of laid.children) shift(child, dx)
 }
 
-/** [SP_VIS_02_08] The layout of a Tree at a width: the tree when its scale stays ≥ 0.6, else the indented list. */
-export function layoutTree(tree: TreeNode, width: number): TreeLayout {
+/**
+ * [SP_VIS_02_08] The layout of a Tree at a width: the tree when its scale stays ≥ `least`, else the indented list, as wide
+ * as its rows.
+ */
+export function layoutTree(tree: TreeNode, width: number, least: number = MIN_SCALE): TreeLayout {
   const root = nodesOf([tree.args.root ?? null])[0]
-  if (!root) return { mode: 'tree', w: width, h: 0, items: [], links: [] }
+  if (!root) return { mode: 'tree', w: 0, h: 0, items: [], links: [] }
   const heights: number[] = []
   const { laid, w } = lay(root, 0, heights)
-  if (width / (w + 2 * MARGIN) >= MIN_SCALE) return boxes(laid, w, heights)
+  if (width / (w + 2 * MARGIN) >= least) return boxes(laid, w, heights)
   return indented(root, width)
 }
 
@@ -117,7 +122,7 @@ function indented(root: TreeNode, width: number): TreeLayout {
     return mine
   }
   visit(root, 0)
-  const w = Math.max(width, ...items.map(item => item.rect.x + item.rect.w + MARGIN))
+  const w = Math.max(...items.map(item => item.rect.x + item.rect.w + MARGIN))
   return { mode: 'indent', w, h: MARGIN * 2 + row * ROW, items, links }
 }
 
@@ -125,10 +130,15 @@ function indentText(label: string, tone: Tone): string {
   return tone === 'done' ? `✓ ${label}` : label
 }
 
+/** [SP_VIS_01_15] A Tree at the content's width: the tree within CONTENT_MAX at full size, else the indented list. */
+const fittedTree = (node: TreeNode, ctx: DrawCtx): TreeLayout => once(ctx, node, () => layoutTree(node, CONTENT_MAX, 1))
+
+export const treeNeed: Needer = (node, ctx) => exactly(roomy(fittedTree(node, ctx).w))
+
 /** [SP_VIS_02_08] Tree drawn: links under the items; items as Flow nodes, or the indented rows in the tone's colour. */
 export const drawTree: Drawer = (node, width, ctx) => {
   const t = ctx.theme
-  const layout = layoutTree(node, width)
+  const layout = ctx.fit ? fittedTree(node, ctx) : layoutTree(node, width)
   let svg = ''
   for (const link of layout.links) svg += el('path', { d: layout.mode === 'tree' ? roundedPath(link) : straightPath(link), fill: 'none', stroke: t.muted, 'stroke-width': 1.5 })
   for (const item of layout.items) svg += layout.mode === 'tree' ? nodeSvg(item.rect, item.look, t) : rowSvg(item, t)

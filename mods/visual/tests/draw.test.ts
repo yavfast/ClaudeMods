@@ -36,7 +36,7 @@ test('the probe descriptions draw the same SVG twice, a document with numbers of
     const b = drawn(source)
     expect(a.svg).toBe(b.svg)
     expect(a.svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true)
-    expect(a.svg.includes(`viewBox="0 0 720 ${a.height}"`)).toBe(true)
+    expect(a.svg.includes(`viewBox="0 0 ${a.width} ${a.height}"`)).toBe(true)
     expect(/\d\.\d\d/.test(a.svg) || a.svg.includes('NaN') || a.svg.includes('undefined')).toBe(false)
     expect([name, a.problems]).toEqual([name, []])
   }
@@ -160,8 +160,8 @@ test('Svg and Diagram are images from data: base64 of UTF-8, no markup of theirs
   const raw = '<?xml version="1.0"?><!-- c --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1000"><script>alert(1)</script></svg>'
   const d = draw(treeOf(`root = Svg(${JSON.stringify(raw)}, "x")`))
   expect(d.svg.includes('<script')).toBe(false)
-  // 2000 × 1000 fitted into 720: 720 × 360, never wider than the drawing.
-  expect(d.svg.includes('<image x="0" y="0" width="720" height="360"')).toBe(true)
+  // 2000 × 1000 fitted into IMAGE_MAX: 1600 × 800, never wider than the drawing.
+  expect([d.width, d.svg.includes('<image x="0" y="0" width="1600" height="800"')]).toEqual([1600, true])
   const converted = new Map([['dot\na -> b', { svg: '<svg width="100" height="50"/>' }]])
   const diagram = draw(treeOf('root = Diagram("dot", "a -> b")'), undefined, undefined, converted)
   expect(diagram.svg.includes(`xlink:href="${svgDataUri('<svg width="100" height="50"/>')}"`)).toBe(true)
@@ -176,7 +176,7 @@ test('the chart scale runs from min(0, minimum) to a round maximum in at most 6 
   expect(niceScale(-1e308, 1e308).ticks).toEqual([-1e308, 0, 1e308])
   expect(niceScale(0, 1.79e308).ticks).toEqual([0, 1.79e308 / 2, 1.79e308])
   // A tick label wider than the narrow width: the plot stays inside the chart block, which grows past it.
-  const ctx: DrawCtx = { theme: THEME, converted: new Map(), budget: { items: Infinity, tests: Infinity, need: 0 }, child: () => null, report: () => {} }
+  const ctx: DrawCtx = { theme: THEME, converted: new Map(), budget: { items: Infinity, tests: Infinity, need: 0 }, fit: false, need: () => ({ min: 1, want: 1 }), laid: new Map(), child: () => null, report: () => {} }
   const block = CHART_DRAWERS.BarChart!(treeOf('root = BarChart(["x", "y"], [Series("s", [1e20, 2e20])])'), 99.2, ctx)!
   const right = Math.max(...[...block.svg.matchAll(/ x2="([\d.]+)"/g)].map(m => Number(m[1])))
   expect(block.w > 99.2 && right <= block.w).toBe(true)

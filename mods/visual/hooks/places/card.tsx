@@ -9,7 +9,7 @@ import type {
   BoxProps, ButtonProps, CodeProps, ElementConstructor, InputProps, MarkdownProps, RenderElement, SelectProps, SvgProps, TextProps,
 } from 'claude-code'
 import { textAlternative, alternative } from '../draw/alt'
-import { REPS_CELLS, viewKindOf } from '../constants'
+import { FRAME_CELLS, REPS_CELLS, viewKindOf } from '../constants'
 import type { View } from '../model'
 import type { Action } from './actions'
 import type { CardState } from './cards'
@@ -46,6 +46,25 @@ const VIEWS: readonly View[] = ['picture', 'source', 'data']
 export function cardBody(kit: CardKit, state: CardState, on: CardHandlers): RenderElement {
   const { Box } = kit
   return <Box flexDirection="column" borderStyle="round" paddingX={1}>{visBody(kit, state, on)}</Box>
+}
+
+/**
+ * [SP_VIS_02_22] The row of a `show` call: the host's row, then the card. VS Code fits a row to its content, up to the
+ * conversation's width: a `Box` wider than any conversation that may shrink takes all of it, whatever the width is (a
+ * width of 100 % does not: it is a part of the width it would set). It holds the card alone: the host refuses its own row
+ * in a `Box` with a size, and the row stretches beside the card. The terminal's row is full width by itself.
+ */
+export function cardRow(kit: CardKit, row: RenderElement, card: RenderElement): RenderElement {
+  const { Box } = kit
+  if (!kit.Svg) return <Box flexDirection="column">{row}{card}</Box>
+  return (
+    <Box flexDirection="column">
+      {row}
+      <Box flexDirection="row" flexWrap="nowrap">
+        <Box flexDirection="column" width={FRAME_CELLS} flexShrink={1}>{card}</Box>
+      </Box>
+    </Box>
+  )
 }
 
 /** [SP_VIS_02_12] [SP_VIS_02_13] The body of a visualization; the pane's has no `to-pane`. */
@@ -141,7 +160,8 @@ function onPaneBody(kit: CardKit, state: CardState, on: CardHandlers, key: (role
 
 /**
  * [SP_VIS_02_11] [SP_VIS_02_12] The picture slot or the view, with the note line under the picture. [SP_VIS_02_23] A native
- * table is the host's Markdown in place of the picture: no scroll `Box`, no UI_TOO_LARGE.
+ * table is the host's Markdown in place of the picture: no `Box`, no UI_TOO_LARGE. [SP_VIS_02_22] The picture keeps its own
+ * size: its `Box` does not shrink, so a narrower card or pane scrolls sideways.
  */
 function viewBody(kit: CardKit, state: CardState, key: (role: string) => string): RenderElement | null {
   const { Box, Text, Markdown, Code, Svg } = kit
@@ -152,11 +172,14 @@ function viewBody(kit: CardKit, state: CardState, key: (role: string) => string)
   if (!picture) return null
   if (state.view === 'data') return <Markdown key={key('data')} text={alternative(picture.tree)} />
   if (state.native !== null) return <Markdown key={key('picture')} text={state.native} />
-  const slot = pictureSlot(Svg !== undefined, picture.drawing, () => textAlternative(picture.tree, picture.alt), picture.width)
+  const slot = pictureSlot(Svg !== undefined, picture.drawing, () => textAlternative(picture.tree, picture.alt))
   if (!slot) return null
   if (slot.kind === 'svg' && Svg) {
-    const svg = <Svg source={slot.source} alt={slot.alt} width={slot.width} />
-    return slot.cells === null ? <Box key={key('picture')}>{svg}</Box> : <Box key={key('picture')} width={slot.cells}>{svg}</Box>
+    return (
+      <Box key={key('picture')} flexDirection="row" flexWrap="nowrap">
+        <Box flexShrink={0}><Svg source={slot.source} alt={slot.alt} width={slot.width} /></Box>
+      </Box>
+    )
   }
   if (slot.kind !== 'text') return null
   return (

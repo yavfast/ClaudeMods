@@ -236,7 +236,7 @@ test('flows past the work budget: the first that fit are laid out, the rest are 
   const d = draw(treeOf(source))
   const ms = Date.now() - t0
   const over = d.problems.filter(p => p.code === 'limit-exceeded' && p.message.includes('MAX_LAYOUT_ITEMS'))
-  // Each flow needs 150 nodes + 400 edges + 36 646 points = 37 196 items, twice (turned at the card's width): one fits in the budget.
+  // Each flow needs 150 nodes + 400 edges + 36 646 points = 37 196 items, twice (turned past CONTENT_MAX): one fits in the budget.
   expect(Math.floor(MAX_LAYOUT_ITEMS / (2 * 37_196))).toBe(1)
   expect(over.length).toBe(29)
   expect(d.svg.split('too large to lay out').length - 1).toBe(29)

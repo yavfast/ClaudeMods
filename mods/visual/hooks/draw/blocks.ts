@@ -2,12 +2,13 @@
 // Numbers are SVG units at scale 1, as §02_08 gives them. The shared readings of a Table, a Progress
 // and a Code (limits, clamping) live here, so the text alternative shows what is drawn.
 
-import { CODE_MAX_LINES, MAX_TABLE_CELLS } from '../constants'
+import { CODE_MAX_LINES, CONTENT_MAX, MAX_TABLE_CELLS, TEXT_MAX, WORD_MAX } from '../constants'
 import type { TreeNode, Value } from '../notation/validate'
 import type { Block, DrawCtx, Drawer, NodeBox } from './draw'
+import { clamp, columnWidths, exactly, type Need, type Needer, roomy, rowShares, sum } from './need'
 import { classOf, listOf, optText, picturedChildren, textOf } from './nodes'
 import { el, num, translate } from './svg'
-import { ellipsize, lineHeight, textLines, textWidth, wrap } from './text'
+import { ellipsize, lineHeight, roomWidth, textExtent, textLines, textWidth, wrap } from './text'
 import type { Theme } from './theme'
 
 const CARD_RADIUS = 8
@@ -30,16 +31,23 @@ const LABEL_SIZE = 12
 const VALUE_SIZE = 28
 const UNIT_SIZE = 14
 const BAR_HEIGHT = 10
+/** [SP_VIS_01_15] The least a Metric and a Progress ask for, and what a Progress wants. */
+const METRIC_MIN = 120
+const PROGRESS_MIN = 160
+const PROGRESS_WANT = 320
+/** Gap between a Progress's label and its numbers. */
+const PROGRESS_GAP = 8
 const CODE_PADDING = 12
+const CODE_MIN = 120
 const LANGUAGE_SIZE = 10
 
-/** [SP_VIS_02_08] Smallest width of a Row's child before the Row turns into a Column. */
+/** [SP_VIS_02_08] Smallest width of a Row's child before the Row turns into a Column, at a given width. */
 function minWidth(node: TreeNode): number {
   switch (node.component) {
     case 'Metric':
-      return 120
+      return METRIC_MIN
     case 'Progress':
-      return 160
+      return PROGRESS_MIN
     case 'Table':
       return COLUMN_MIN * listOf(node.args.columns).length
   }
@@ -69,8 +77,9 @@ function stack(blocks: readonly Block[], gap: number, width: number): Block {
 }
 
 /** A text block wrapped at a width. */
-function paragraph(text: string, width: number, size: number, fill: string, bold = false): Block {
-  const lines = wrap(text, width, size)
+function paragraph(text: string, width: number, size: number, fill: string, ctx: DrawCtx, bold = false): Block {
+  // [SP_VIS_02_08] At the content's width a line of text stays readable beside a wider neighbour.
+  const lines = ctx.fit ? wrap(text, Math.min(width, TEXT_MAX), size, Infinity, false, { bold }) : wrap(text, width, size)
   return { w: width, h: lines.length * lineHeight(size), svg: textLines(0, 0, lines, { size, fill, bold }) }
 }
 
@@ -99,16 +108,43 @@ function children(node: TreeNode, width: number, ctx: DrawCtx): Block[] {
   return out
 }
 
+/** [SP_VIS_01_15] The need of a wrapping text: its longest word to its longest line, a line within TEXT_MAX. */
+function textNeed(text: string, size: number, bold = false): Need {
+  const { line, word } = textExtent(text, size, bold)
+  return { min: Math.min(roomy(word), TEXT_MAX), want: Math.min(roomy(line), TEXT_MAX) }
+}
+
+/** [SP_VIS_01_15] The need of blocks one under another: the widest. */
+function widest(needs: readonly Need[], floor = 1): Need {
+  return { min: Math.max(floor, ...needs.map(n => n.min)), want: Math.max(floor, ...needs.map(n => n.want)) }
+}
+
+const cardNeed: Needer = (node, ctx) => {
+  const own = [textNeed(textOf(node.args.title), TITLE_SIZE, true), textNeed(optText(node.args.note) ?? '', NOTE_SIZE)]
+  const inner = widest([...own, ...picturedChildren(node).map(ctx.need)], CARD_INNER_MIN)
+  return { min: inner.min + 2 * CARD_PADDING, want: inner.want + 2 * CARD_PADDING }
+}
+
+const columnNeed: Needer = (node, ctx) => widest(picturedChildren(node).map(ctx.need))
+
+/** [SP_VIS_01_15] A Row needs its children side by side; past CONTENT_MAX even at their least, one under another. */
+const rowNeed: Needer = (node, ctx) => {
+  const needs = picturedChildren(node).map(ctx.need)
+  const gaps = ROW_GAP * Math.max(0, needs.length - 1)
+  const min = sum(needs.map(n => n.min)) + gaps
+  return min > CONTENT_MAX ? widest(needs) : { min: Math.max(1, min), want: Math.max(1, sum(needs.map(n => n.want)) + gaps) }
+}
+
 /** [SP_VIS_02_08] Card: a frame with radius 8 and padding 16; the title 16 bold; children in a column with gap 12; the note 12 muted after them. */
 const drawCard: Drawer = (node, width, ctx) => {
   const t = ctx.theme
   const inner = Math.max(CARD_INNER_MIN, width - 2 * CARD_PADDING)
   const parts: Block[] = []
   const title = textOf(node.args.title)
-  if (title !== '') parts.push(paragraph(title, inner, TITLE_SIZE, t.text, true))
+  if (title !== '') parts.push(paragraph(title, inner, TITLE_SIZE, t.text, ctx, true))
   parts.push(...children(node, inner, ctx))
   const note = optText(node.args.note)
-  if (note !== null && note !== '') parts.push(paragraph(note, inner, NOTE_SIZE, t.muted))
+  if (note !== null && note !== '') parts.push(paragraph(note, inner, NOTE_SIZE, t.muted, ctx))
   const body = stack(parts, STACK_GAP, inner)
   const w = Math.max(width, body.w + 2 * CARD_PADDING)
   const h = body.h + 2 * CARD_PADDING
@@ -120,26 +156,37 @@ const drawCard: Drawer = (node, width, ctx) => {
 const drawColumn: Drawer = (node, width, ctx) => stack(children(node, width, ctx), STACK_GAP, width)
 
 /**
- * [SP_VIS_02_08] Row: children side by side in equal shares with gap 16, aligned to the top. When the
- * smallest width of a child is more than its share, the whole Row is drawn as a Column.
+ * [SP_VIS_02_08] The widths of a Row's children, or null when the Row is drawn as a Column. At the content's width each
+ * child gets what it needs; at a given width the shares are equal, and the smallest width of each must fit its share.
  */
+function rowWidths(kids: readonly TreeNode[], width: number, ctx: DrawCtx): number[] | null {
+  const room = width - ROW_GAP * (kids.length - 1)
+  if (ctx.fit) {
+    const needs = kids.map(ctx.need)
+    return sum(needs.map(n => n.min)) > room ? null : rowShares(needs, room)
+  }
+  const share = room / kids.length
+  return kids.some(kid => minWidth(kid) > share) ? null : kids.map(() => share)
+}
+
+/** [SP_VIS_02_08] Row: children side by side with gap 16, aligned to the top; the widths by `rowWidths`, else a Column. */
 const drawRow: Drawer = (node, width, ctx) => {
   const kids = picturedChildren(node)
   if (kids.length === 0) return { w: width, h: 0, svg: '' }
-  const share = (width - ROW_GAP * (kids.length - 1)) / kids.length
-  if (kids.some(kid => minWidth(kid) > share)) return drawColumn(node, width, ctx)
+  const widths = rowWidths(kids, width, ctx)
+  if (!widths) return drawColumn(node, width, ctx)
   let x = 0
   let h = 0
   let svg = ''
   const nodes: NodeBox[] = []
-  for (const kid of kids) {
-    const b = ctx.child(kid, share)
-    if (!b) continue
+  kids.forEach((kid, k) => {
+    const b = ctx.child(kid, widths[k]!)
+    if (!b) return
     svg += translate(x, 0, b.svg)
     nodes.push(...movedNodes(b, x, 0))
-    x += Math.max(share, b.w) + ROW_GAP
+    x += Math.max(widths[k]!, b.w) + ROW_GAP
     h = Math.max(h, b.h)
-  }
+  })
   return { w: Math.max(width, x - ROW_GAP), h, svg, nodes }
 }
 
@@ -148,7 +195,7 @@ const drawText: Drawer = (node, width, ctx) => {
   const t = ctx.theme
   const tone = textOf(node.args.tone)
   const fill = tone === 'muted' ? t.muted : tone === 'warn' ? t.tones.warn : t.text
-  return paragraph(textOf(node.args.text), width, t.font.size, fill, tone === 'strong')
+  return paragraph(textOf(node.args.text), width, t.font.size, fill, ctx, tone === 'strong')
 }
 
 /** A table cell: its text and whether it is a number (aligned right). */
@@ -180,36 +227,61 @@ function cellOf(value: Value | undefined): Cell {
   return { text: textOf(value), number: typeof value === 'number' }
 }
 
+/** The line in place of the rows past MAX_TABLE_CELLS. */
+const moreRows = (more: number): string => `… ${more} more rows`
+
 /**
- * [SP_VIS_02_08] Table: the header bold on the header background; a column as wide as its longest text,
- * within [60, W/2], then all columns scaled to the width; cell text wraps; numbers aligned right. Past
+ * [SP_VIS_01_15] The needs of a table's columns: a word stays whole within WORD_MAX, a cell on one line within TEXT_MAX.
+ * The last column also makes room for the line about the rows left out.
+ */
+function columnNeeds(data: TableData, size: number): Need[] {
+  const needs = data.columns.map((header, k): Need => {
+    let { line, word } = textExtent(header, size, true)
+    for (const row of data.rows) {
+      const cell = textExtent(row[k]!.text, size)
+      line = Math.max(line, cell.line)
+      word = Math.max(word, cell.word)
+    }
+    const min = clamp(roomy(word) + 2 * CELL_PAD_X, COLUMN_MIN, WORD_MAX)
+    return { min, want: clamp(roomy(line) + 2 * CELL_PAD_X, min, TEXT_MAX) }
+  })
+  const last = needs[needs.length - 1]
+  if (data.more > 0 && last) {
+    const lack = Math.max(0, roomy(textWidth(moreRows(data.more), size)) + 2 * CELL_PAD_X - sum(needs.map(n => n.min)))
+    needs[needs.length - 1] = { min: last.min + lack, want: Math.max(last.want, last.min + lack) }
+  }
+  return needs
+}
+
+const tableNeed: Needer = (node, ctx) => {
+  const needs = columnNeeds(tableOf(node), ctx.theme.font.size)
+  return { min: Math.max(1, sum(needs.map(n => n.min))), want: Math.max(1, sum(needs.map(n => n.want))) }
+}
+
+/**
+ * [SP_VIS_02_08] Table: the header bold on the header background; the columns by ColumnWidths, so a table is as wide as
+ * its content (at a given width it fills it); cell text wraps between words; numbers aligned right. Past
  * MAX_TABLE_CELLS, a last row `… <N> more rows` and a warning `limit-exceeded`.
  */
-const drawTable: Drawer = (node, width, ctx) => {
+const drawTable: Drawer = (node, room, ctx) => {
   const t = ctx.theme
   const size = t.font.size
   const lh = lineHeight(size)
   const data = tableOf(node)
-  const n = data.columns.length
-  if (n === 0) return { w: width, h: 0, svg: '' }
+  if (data.columns.length === 0) return { w: room, h: 0, svg: '' }
   if (data.more > 0) {
     ctx.report(node, 'limit-exceeded', 'warning', '/rows',
       `Table has ${data.cells} cells; the first ${data.rows.length} rows are drawn, ${data.more} more are left out`)
   }
-  const natural = data.columns.map((header, k) => {
-    let longest = textWidth(header, size)
-    for (const row of data.rows) longest = Math.max(longest, textWidth(row[k]!.text, size))
-    return Math.min(Math.max(longest + 2 * CELL_PAD_X, COLUMN_MIN), width / 2)
-  })
-  const total = natural.reduce((a, b) => a + b, 0)
-  const widths = natural.map(w => (w * width) / total)
+  const widths = columnWidths(columnNeeds(data, size), room, !ctx.fit)
+  const width = ctx.fit ? sum(widths) : room
   const xs: number[] = []
   widths.reduce((x, w) => (xs.push(x), x + w), 0)
   let svg = ''
   let y = 0
   const lines: number[] = []
   const drawRowCells = (cells: readonly Cell[], header: boolean): void => {
-    const wrapped = cells.map((cell, k) => wrap(cell.text, Math.max(1, widths[k]! - 2 * CELL_PAD_X), size))
+    const wrapped = cells.map((cell, k) => wrap(cell.text, Math.max(1, widths[k]! - 2 * CELL_PAD_X), size, Infinity, false, { bold: header }))
     const rowH = Math.max(...wrapped.map(l => l.length)) * lh + 2 * CELL_PAD_Y
     if (header) svg += el('rect', { x: 0, y, width, height: rowH, fill: t.header })
     wrapped.forEach((cellLines, k) => {
@@ -224,7 +296,7 @@ const drawTable: Drawer = (node, width, ctx) => {
   for (const row of data.rows) drawRowCells(row, false)
   const bodyEnd = y
   if (data.more > 0) {
-    svg += textLines(CELL_PAD_X, y + CELL_PAD_Y, [`… ${data.more} more rows`], { size, fill: t.muted })
+    svg += textLines(CELL_PAD_X, y + CELL_PAD_Y, [moreRows(data.more)], { size, fill: t.muted })
     y += lh + 2 * CELL_PAD_Y
   }
   for (const ly of lines.slice(0, -1)) svg += el('line', { x1: 0, y1: ly, x2: width, y2: ly, stroke: t.border })
@@ -232,6 +304,15 @@ const drawTable: Drawer = (node, width, ctx) => {
   for (const x of xs.slice(1)) svg += el('line', { x1: x, y1: 0, x2: x, y2: bodyEnd, stroke: t.border })
   svg += el('rect', { x: 0.5, y: 0.5, width: width - 1, height: y - 1, fill: 'none', stroke: t.border })
   return { w: width, h: y, svg }
+}
+
+/** [SP_VIS_01_15] A Metric's content on its lines, each whole within TEXT_MAX. */
+const metricNeed: Needer = node => {
+  const unit = optText(node.args.unit)
+  const delta = optText(node.args.delta)
+  const value = roomWidth(textOf(node.args.value), VALUE_SIZE, true) + (unit ? roomWidth(` ${unit}`, UNIT_SIZE) : 0)
+  const label = roomWidth(textOf(node.args.label), LABEL_SIZE)
+  return exactly(clamp(roomy(Math.max(value, label, delta === null ? 0 : roomWidth(`▲ ${delta}`, LABEL_SIZE))), METRIC_MIN, TEXT_MAX))
 }
 
 /** [SP_VIS_02_08] The sign of a Metric's delta: `up` (`+` or a positive number), `down` (`-` or a negative number), or none. */
@@ -258,7 +339,9 @@ const drawMetric: Drawer = (node, width, ctx) => {
     const lhValue = lineHeight(VALUE_SIZE)
     const baseline = y + (lhValue + VALUE_SIZE * 0.7) / 2
     const top = baseline - (lineHeight(UNIT_SIZE) + UNIT_SIZE * 0.7) / 2
-    svg += textLines(textWidth(value, VALUE_SIZE) + textWidth(' ', UNIT_SIZE), top, [unit], { size: UNIT_SIZE, fill: t.muted })
+    // At the content's width the need has room for the value as drawn, bold ([SP_VIS_01_08]): the unit stands past it.
+    const valueW = ctx.fit ? roomWidth(value, VALUE_SIZE, true) : textWidth(value, VALUE_SIZE)
+    svg += textLines(valueW + textWidth(' ', UNIT_SIZE), top, [unit], { size: UNIT_SIZE, fill: t.muted })
   }
   y += lineHeight(VALUE_SIZE)
   const delta = optText(node.args.delta)
@@ -284,6 +367,17 @@ export function progressOf(node: TreeNode): ProgressData {
   return { label: textOf(node.args.label), value, max, percent: num((value / max) * 100), badMax }
 }
 
+/** The numbers on the right of a Progress. */
+const progressText = (p: ProgressData): string => `${p.value} / ${p.max} (${p.percent}%)`
+
+/** [SP_VIS_01_15] A Progress keeps its label and its numbers on one line. */
+const progressNeed: Needer = (node, ctx) => {
+  const size = ctx.theme.font.size
+  const p = progressOf(node)
+  const min = clamp(roomy(roomWidth(p.label, size) + PROGRESS_GAP + roomWidth(progressText(p), size)), PROGRESS_MIN, TEXT_MAX)
+  return { min, want: Math.max(PROGRESS_WANT, min) }
+}
+
 /**
  * [SP_VIS_02_08] Progress: the label on the left, `<value> / <max> (<p>%)` on the right; a bar 10 high
  * with radius 5 filled with the `active` tone. A `max` ≤ 0 or not finite is `type-mismatch` and 100 is used.
@@ -293,10 +387,10 @@ const drawProgress: Drawer = (node, width, ctx) => {
   const size = t.font.size
   const p = progressOf(node)
   if (p.badMax) ctx.report(node, 'type-mismatch', 'error', '/max', `Progress/max must be a finite number above 0, got ${textOf(node.args.max)}; 100 is used`)
-  const right = `${p.value} / ${p.max} (${p.percent}%)`
+  const right = progressText(p)
   const rightW = textWidth(right, size)
   let svg = textLines(width, 0, [right], { size, fill: t.muted, anchor: 'end' })
-  svg += textLines(0, 0, [ellipsize(p.label, Math.max(1, width - rightW - 8), size)], { size, fill: t.text })
+  svg += textLines(0, 0, [ellipsize(p.label, Math.max(1, width - rightW - PROGRESS_GAP), size)], { size, fill: t.text })
   const y = lineHeight(size) + 6
   svg += el('rect', { x: 0, y, width, height: BAR_HEIGHT, rx: BAR_HEIGHT / 2, fill: t.header })
   const filled = (width * p.value) / p.max
@@ -309,6 +403,18 @@ export function codeLines(source: string, max = CODE_MAX_LINES): { lines: string
   const all = source.replaceAll('\r\n', '\n').replaceAll('\t', '    ').split('\n')
   if (all.length > 1 && all[all.length - 1] === '') all.pop()
   return { lines: all.slice(0, max), more: Math.max(0, all.length - max) }
+}
+
+/** The line in place of the lines past CODE_MAX_LINES. */
+const moreLines = (more: number): string => `… ${more} more lines`
+
+/** [SP_VIS_01_15] The need of a code block: its longest line shown, within CONTENT_MAX. */
+export function codeNeed(source: string, theme: Theme): Need {
+  const { lines, more } = codeLines(source)
+  const size = theme.code.size
+  let longest = more > 0 ? textWidth(moreLines(more), size, true) : 0
+  for (const line of lines) longest = Math.max(longest, textWidth(line, size, true))
+  return exactly(clamp(roomy(longest) + 2 * CODE_PADDING, CODE_MIN, CONTENT_MAX))
 }
 
 /**
@@ -326,7 +432,7 @@ export function codeBlock(source: string, language: string | null, width: number
   let svg = textLines(CODE_PADDING, top, shown, { size, fill: theme.text, family, preserve: true })
   let y = top + shown.length * lh
   if (more > 0) {
-    svg += textLines(CODE_PADDING, y, [`… ${more} more lines`], { size, fill: theme.muted, family })
+    svg += textLines(CODE_PADDING, y, [moreLines(more)], { size, fill: theme.muted, family })
     y += lh
   }
   const h = y + CODE_PADDING
@@ -348,4 +454,16 @@ export const BLOCK_DRAWERS: Readonly<Record<string, Drawer>> = {
   Metric: drawMetric,
   Progress: drawProgress,
   Code: drawCode,
+}
+
+/** [SP_VIS_01_15] Needs of the layout and data components. */
+export const BLOCK_NEEDS: Readonly<Record<string, Needer>> = {
+  Card: cardNeed,
+  Row: rowNeed,
+  Column: columnNeed,
+  Text: (node, ctx) => textNeed(textOf(node.args.text), ctx.theme.font.size, textOf(node.args.tone) === 'strong'),
+  Table: tableNeed,
+  Metric: metricNeed,
+  Progress: progressNeed,
+  Code: (node, ctx) => codeNeed(textOf(node.args.source), ctx.theme),
 }

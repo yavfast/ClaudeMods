@@ -26,6 +26,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261223_123038_content-width](task_20261223_123038_content-width.md) — `e8b70860` — `done` 2026-12-23 — Картка на всю ширину чату, малюнок і стовпці таблиці за шириною вмісту
 - [task_20261222_115931_audit-decisions](task_20261222_115931_audit-decisions.md) — `02ede1f2` — `done` 2026-12-23 — Рішення розробника за підсумками аудиту 2026-12-22 (опитування, 12 питань) і черга з дев'яти робіт
 - [task_20261126_113903_agent-messaging](task_20261126_113903_agent-messaging.md) — `a8d9cb89, 02ede1f2` — `done` 2026-12-23 — Обмін повідомленнями між агентами різних проєктів (спайк agent_messaging concluded; мод «пошта агентів», C_MAIL, відкладено рішенням розробника)
 - [task_20261223_092818_next-decisions](task_20261223_092818_next-decisions.md) — `02ede1f2` — `done` 2026-12-23 — next-steps: рішення специфікації SP_NEXT в окремому файлі

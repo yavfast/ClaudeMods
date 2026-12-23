@@ -3,7 +3,7 @@
 // card shows by stage (CardState), and the card's side of a call and of the turn's end (settleShow,
 // endTurn). The elements are drawn by card.tsx; register.tsx only binds the port (rule STRUCT-02).
 
-import { CARD_ERROR_LINES, CARD_MEMORY, DRAW_WIDTH, MAX_TITLE, VOCAB_VERSION, WIDTH_MEMORY, type ViewKind } from '../constants'
+import { CARD_ERROR_LINES, CARD_MEMORY, MAX_TITLE, VOCAB_VERSION, type ViewKind } from '../constants'
 import { draw, type Drawing } from '../draw/draw'
 import { isNativeTable, nativeText } from '../draw/native'
 import { offeredViews, withRep } from '../draw/views'
@@ -20,7 +20,6 @@ import { inLook, interruptedRecord, partialPicture, readStream, type CardPicture
 import { controlViews, type ControlView, pendingKey } from './forms'
 import type { PlacesIO, PlacesMemory } from './port'
 import { NO_TITLE, UI_DRAWING, UI_INTERRUPTED, uiFailed, uiProblems } from './texts'
-import { PAGE_PLACE, type PlaceView } from './width'
 
 /**
  * [SP_VIS_02_12] A card in memory: its record and picture (null: nothing drawn). `saved`: the record is
@@ -113,7 +112,7 @@ export async function loadCard(ctx: ToolContext, id: string, input: unknown, int
   let picture: CardPicture | null = null
   if (validated.tree) {
     const pictured = await drawPicture(ctx, folder, id, validated.tree, now, { cacheOnly: true })
-    picture = { drawing: pictured.drawing, tree: validated.tree, alt: checked.alt, converted: pictured.converted, look: pictured.theme, width: DRAW_WIDTH }
+    picture = { drawing: pictured.drawing, tree: validated.tree, alt: checked.alt, converted: pictured.converted, look: pictured.theme }
     problems.push(...pictured.problems)
     const large = tooLarge(pictured.drawing)
     if (large) problems.push(large)
@@ -140,7 +139,7 @@ async function recordPicture(ctx: ToolContext, rec: VisRecord): Promise<CardPict
   if (!tree) return null
   const folder = await ctx.folder()
   const pictured = await drawPicture(ctx, folder, rec.id, tree, ctx.io.now(), { cacheOnly: true })
-  return { drawing: pictured.drawing, tree, alt: rec.alt, converted: pictured.converted, look: pictured.theme, width: DRAW_WIDTH }
+  return { drawing: pictured.drawing, tree, alt: rec.alt, converted: pictured.converted, look: pictured.theme }
 }
 
 /**
@@ -219,16 +218,12 @@ export function refusalOf(output: unknown): string | null {
 }
 
 /**
- * [SP_VIS_02_12] The state of a card while its description is written (or its call runs). [SP_VIS_02_22] п. 3 The stream
- * is drawn at `streamWidth` (WidthMemory.card); a place of another width draws it again at its own, or shows the native
- * table of its tree ([SP_VIS_02_23]).
+ * [SP_VIS_02_12] The state of a card while its description is written (or its call runs). `native`: the place shows a
+ * table tree as the host's own ([SP_VIS_02_23]).
  */
-export function streamState(
-  entry: StreamEntry, interrupted: boolean, look: Look = NO_THEME, place: PlaceView = PAGE_PLACE, streamWidth: number = DRAW_WIDTH,
-  debug?: (line: string) => void,
-): CardState {
-  readStream(entry, look, streamWidth)
-  const shown = placed(entry.picture, null, entry.view, place, debug)
+export function streamState(entry: StreamEntry, interrupted: boolean, look: Look = NO_THEME, native: boolean = false): CardState {
+  readStream(entry, look)
+  const shown = placed(entry.picture, null, entry.view, native)
   return {
     id: entry.id,
     title: entry.title === '' ? NO_TITLE : entry.title,
@@ -249,12 +244,12 @@ export function streamState(
 
 /**
  * [SP_VIS_02_12] The state of a card from memory; `interrupted`: the call row says so. `enabled` says
- * whether a control may send now (false while its request waits, §04_03). [SP_VIS_02_22] [SP_VIS_02_23] `place`: the
- * view `picture` is drawn at its width, or shown as a native table; the other views read the call's picture.
+ * whether a control may send now (false while its request waits, §04_03). [SP_VIS_02_23] `native`: the place shows a
+ * table tree in the view `picture` as the host's own table (a card and the pane where the surface draws `Svg`).
  */
 export function recordState(
   entry: CardEntry, interrupted: boolean, enabled: (control: string) => boolean = () => true, debug?: (line: string) => void,
-  place: PlaceView = PAGE_PLACE,
+  native: boolean = false,
 ): CardState {
   const rec = entry.record
   const title = rec.title === '' ? NO_TITLE : rec.title
@@ -270,7 +265,7 @@ export function recordState(
   // [SP_VIS_02_20] Only a shown picture offers representations; the text alternative and the data view stay the agent's.
   const views = stage === 'shown' && agents ? offeredReps(agents.tree) : []
   const asked = rec.state.rep !== null && views.includes(rec.state.rep) ? rec.state.rep : null
-  const shown = placed(agents, asked, rec.state.view, place, debug)
+  const shown = placed(agents, asked, rec.state.view, native, debug)
   const picture = shown.picture
   // A representation whose drawing failed leaves the agent's picture, and `As drawn` marked.
   const rep = shown.rep
@@ -293,26 +288,25 @@ export function recordState(
 }
 
 /**
- * [SP_VIS_02_22] [SP_VIS_02_23] What a place shows of a picture with a representation asked: the native table of the tree
- * drawn when the place takes one (view `picture`), else the picture at the place's width (view `picture`) or at its own
- * (the other views); `rep` is the representation shown, null when its drawing failed.
+ * [SP_VIS_02_20] [SP_VIS_02_23] What a place shows of a picture with a representation asked: the native table of the tree
+ * drawn when the place takes one (view `picture`), else the picture; `rep` is the representation shown, null when its
+ * drawing failed.
  */
 function placed(
-  agents: CardPicture | null, asked: ViewKind | null, view: View, place: PlaceView, debug?: (line: string) => void,
+  agents: CardPicture | null, asked: ViewKind | null, view: View, native: boolean, debug?: (line: string) => void,
 ): { picture: CardPicture | null; rep: ViewKind | null; native: string | null } {
   if (!agents) return { picture: null, rep: null, native: null }
-  if (view === 'picture' && place.native) {
-    const native = nativeOf(agents.tree, asked)
-    if (native !== null) return { picture: agents, rep: asked, native }
+  if (view === 'picture' && native) {
+    const text = nativeOf(agents.tree, asked)
+    if (text !== null) return { picture: agents, rep: asked, native: text }
   }
-  const picture = placedPicture(agents, asked, view === 'picture' ? place.width : agents.width, debug)
+  const picture = repPicture(agents, asked, debug)
   // The representation is shown when its drawing is (a failed one leaves the agent's picture, `As drawn` marked).
-  const rep = asked !== null && picture.drawing !== agents.drawing ? asked : null
-  return { picture, rep, native: null }
+  return { picture, rep: picture === agents ? null : asked, native: null }
 }
 
 const OFFERED = new WeakMap<TreeNode, ViewKind[]>()
-const PLACED = new WeakMap<CardPicture, Map<string, Drawing | null>>()
+const REPS = new WeakMap<CardPicture, Map<ViewKind, Drawing | null>>()
 const NATIVE = new WeakMap<TreeNode, Map<ViewKind | null, string | null>>()
 
 /** [SP_VIS_02_20] The representations a tree offers, counted once per tree. */
@@ -323,41 +317,25 @@ export function offeredReps(tree: TreeNode): ViewKind[] {
 }
 
 /**
- * [SP_VIS_02_20] [SP_VIS_02_22] [SP_VIS_01_15] The picture with a representation the tree offers (null: the agent's
- * kinds) at the width `width`: itself with no representation at its own width, else the tree (converted) drawn with the
- * same theme and converter outcomes, kept per picture under the key (theme, representation, W), at most WIDTH_MEMORY keys
- * (the least recently used goes); its problems go nowhere. A drawing that failed (`draw-failed`) is kept as null and
- * leaves the call's picture and one debug line. The tree, the alternative and the data view stay the agent's. `drawer`:
- * Draw, a test's seam.
+ * [SP_VIS_02_20] [SP_VIS_02_22] The picture with a representation the tree offers (null: the agent's kinds, the picture
+ * itself): the tree converted and drawn with the same theme and converter outcomes, as wide as it needs itself, once per
+ * picture and representation (a picture of another theme is another one, `inLook`); its problems go nowhere. A drawing
+ * that failed (`draw-failed`) is kept as null and leaves the call's picture and one debug line. The tree, the alternative
+ * and the data view stay the agent's. `drawer`: Draw, a test's seam.
  */
-export function placedPicture(
-  picture: CardPicture, rep: ViewKind | null, width: number, debug?: (line: string) => void, drawer: typeof draw = draw,
-): CardPicture {
-  if (rep === null && width === picture.width) return picture
-  let memo = PLACED.get(picture)
-  if (!memo) PLACED.set(picture, (memo = new Map()))
-  const key = `${picture.look.key}|${rep ?? ''}|${width}`
-  let drawing = memo.get(key)
+export function repPicture(picture: CardPicture, rep: ViewKind | null, debug?: (line: string) => void, drawer: typeof draw = draw): CardPicture {
+  if (rep === null) return picture
+  let memo = REPS.get(picture)
+  if (!memo) REPS.set(picture, (memo = new Map()))
+  let drawing = memo.get(rep)
   if (drawing === undefined) {
-    const drawn = drawer(rep === null ? picture.tree : withRep(picture.tree, rep), picture.look.theme, width, picture.converted)
+    const drawn = drawer(withRep(picture.tree, rep), picture.look.theme, null, picture.converted)
     const failed = drawn.problems.find(p => p.code === 'draw-failed')
-    if (failed) {
-      debug?.(width === picture.width
-        ? `visual: representation ${rep} not drawn, the agent's picture stays: ${failed.message}`
-        : `visual: picture not drawn at width ${width}, the call's picture stays: ${failed.message}`)
-    }
+    if (failed) debug?.(`visual: representation ${rep} not drawn, the agent's picture stays: ${failed.message}`)
     drawing = failed ? null : drawn
-    memo.set(key, drawing)
-    for (const oldest of memo.keys()) {
-      if (memo.size <= WIDTH_MEMORY) break
-      memo.delete(oldest)
-    }
-  } else {
-    // Touched: the least recently used key goes first.
-    memo.delete(key)
-    memo.set(key, drawing)
+    memo.set(rep, drawing)
   }
-  return drawing ? { ...picture, drawing, width } : picture
+  return drawing ? { ...picture, drawing } : picture
 }
 
 /**
@@ -469,15 +447,13 @@ export type CardProps = { tool_use_id: string; input: unknown; output?: unknown;
  * yet (running; or no output: the record's file, an input `show` would refuse, else waiting), else the
  * record's file or the call's input (loaded once into memory).
  */
-export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProps, signal?: AbortSignal, place: PlaceView = PAGE_PLACE): Promise<CardState> {
+export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProps, signal?: AbortSignal, native: boolean = false): Promise<CardState> {
   const id = props.tool_use_id
   const enabled = (control: string): boolean => !mem.pending.has(pendingKey(id, control))
-  // [SP_VIS_02_12] A shown card of `target: pane` shows no picture (asCard): nothing is drawn at the place's width for it.
-  const placeFor = (rec: VisRecord, interrupted: boolean): PlaceView => (rec.target === 'pane' && rec.stage === 'shown' && !interrupted ? PAGE_PLACE : place)
   const entry = mem.cards.get(id)
-  if (entry) return asCard(recordState(entry, props.isInterrupted, enabled, io.debug, placeFor(entry.record, props.isInterrupted)), entry.record.target)
+  if (entry) return asCard(recordState(entry, props.isInterrupted, enabled, io.debug, native), entry.record.target)
   const stream = mem.streams.get(id)
-  if (stream) return streamState(stream, props.isInterrupted, mem.themes.current(), place, mem.width.card, io.debug)
+  if (stream) return streamState(stream, props.isInterrupted, mem.themes.current(), native)
   const refusal = refusalOf(props.output)
   if (refusal !== null) {
     const refused = refusedCard(id, refusal, props.input, io.now())
@@ -492,7 +468,7 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
     // the schema puts `title` first, so it is whole by then, while an input still written lacks `source`.
     const ctx = io.context(signal)
     const filed = await mem.cards.load(id, async () => fileCard(ctx, await ctx.folder(), id))
-    if (filed) return asCard(recordState(filed, false, enabled, io.debug, placeFor(filed.record, false)), filed.record.target)
+    if (filed) return asCard(recordState(filed, false, enabled, io.debug, native), filed.record.target)
     const input = isObj(props.input) ? props.input : {}
     const checked = typeof input.source === 'string' && input.source !== '' ? checkShowInput(input) : null
     if (checked && 'refusal' in checked) {
@@ -504,7 +480,7 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
     return runningState(id)
   }
   const loaded = await mem.cards.load(id, () => loadCard(io.context(signal), id, props.input, props.isInterrupted))
-  return loaded ? asCard(recordState(loaded, props.isInterrupted, enabled, io.debug, placeFor(loaded.record, props.isInterrupted)), loaded.record.target) : runningState(id)
+  return loaded ? asCard(recordState(loaded, props.isInterrupted, enabled, io.debug, native), loaded.record.target) : runningState(id)
 }
 
 /**
@@ -516,7 +492,7 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
 export function settleShow(io: PlacesIO, mem: PlacesMemory, id: string, input: unknown, out: ShowOutcome, aborted: boolean): void {
   const view = mem.streams.get(id)?.view
   if (out.record) {
-    const picture = out.drawing && out.tree ? { drawing: out.drawing, tree: out.tree, alt: out.record.alt, converted: out.converted, look: out.look, width: DRAW_WIDTH } : null
+    const picture = out.drawing && out.tree ? { drawing: out.drawing, tree: out.tree, alt: out.record.alt, converted: out.converted, look: out.look } : null
     let entry: CardEntry = { record: out.record, picture, saved: !aborted }
     if (view !== undefined && view !== entry.record.state.view) {
       entry = withView(entry, view, io.now())

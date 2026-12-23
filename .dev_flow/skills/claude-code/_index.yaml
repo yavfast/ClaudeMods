@@ -77,7 +77,7 @@ skills:
     skill: ClaudeCodePluginHooksUi
     topics: [ui.render, surfaces, vscode, terminal, svg, pane, markdown, mermaid, ui.press, simple-browser, local-server, prompt.submit, prompt.fill]
     source: implementation
-    updated: 2026-12-17
+    updated: 2026-12-23
     written_against: Claude Code 2.1.332
     state: stale
     promotion: candidate

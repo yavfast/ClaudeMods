@@ -275,6 +275,7 @@ freshness:
 | 207 | Записи `context` від `next()` хука `tool.call` лише доповнюються: змінений чи пропущений запис — збій хука (HooksError, «returned a context without an entry a hook below attached…»), з `ref` чи без; рівна копія й дописаний запис — беруться; `{ deny }` — береться | [plugin-hooks-context.md#p207](plugin-hooks-context.md#p207) |
 | 208 | Копія промпту людини після обробника компактизації лишає походження людини (`composer`), коли промпт прийшов з `origin: human` (так шле VS Code) і рядок повернувся зі своїм `handle`; копія навички — `plugin`, копія звіту субагента — `peer` | [plugin-hooks-compaction.md#p208](plugin-hooks-compaction.md#p208) |
 | 209 | Двері `queue` у `session.append` — запис черги повідомлень, а не рядок розмови; іде просто перед звітом субагента, що закінчив між ходами | [plugin-hooks-compaction.md#p209](plugin-hooks-compaction.md#p209) |
+| 210 | VS Code: рядок картки обтискає вміст; `Box` з `width` 1 000 і `flexShrink: 1` у рядку без переносу розтягує рамку на всю розмову, `width="100%"` — ні; рядок хоста (`next(e)`) у `Box` з розміром і `Svg` ширший за 4 096 хост відхиляє з усім деревом; `Svg` свого розміру — у `Box` з `flexShrink: 0` | [plugin-hooks-ui.md#p210](plugin-hooks-ui.md#p210) |
 
 ## References
 

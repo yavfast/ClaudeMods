@@ -4,7 +4,7 @@ import { Programs } from './converters'
 import { exportPicture, type ExportContext } from './export'
 import { id8 } from './model'
 import { act, autoStartPage, openPageOutside, resumePage, visualCommand } from './places/actions'
-import { cardBody, type CardKit } from './places/card'
+import { cardBody, cardRow, type CardKit } from './places/card'
 import { addressOf, announceText, commandBody, copyAddress, copyLabel, openAddress, openLabel, pageRowBody } from './places/command'
 import { cardState, endTurn, settleShow } from './places/cards'
 import { paneState } from './places/gallery'
@@ -12,7 +12,6 @@ import { refreshPage } from './places/page'
 import { paneBody } from './places/pane'
 import { PlacesMemory, type PlacesIO } from './places/port'
 import { drawsSvg, type SvgSurface } from './places/surface'
-import { observeWidth, placeOf, type WidthPort } from './places/width'
 import { COMMAND, COMMAND_HINT_SESSION, PANE_ID, PANE_TITLE } from './places/texts'
 import { readTheme } from './projecttheme'
 import { refusalPrefix } from './result'
@@ -328,15 +327,6 @@ function checkPage($: EngineInterface): void {
   resumePage(placesIO($), mem).catch((err: unknown) => {
     $.ui.log(`visual: page session check failed: ${err instanceof Error ? err.message : String(err)}`, { to: 'debug' })
   })
-}
-
-/** [SP_VIS_02_22] The watch of the width above the prompt on the host: a cancellable timer, the redraw of every card, the debug log. */
-function widthPort($: EngineInterface): WidthPort {
-  return {
-    after: (ms, fn) => $.clock.after(ms, fn),
-    invalidate: () => $.ui.invalidate('ui.render'),
-    debug: line => $.ui.log(line, { to: 'debug' }),
-  }
 }
 
 /** [SP_VIS_02_11] A request on a surface that draws `Svg` (drawsSvg), narrowed so its table has `Svg`. */
@@ -697,44 +687,35 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     if (e.props.tool !== SHOW_NAME) return next(e)
     const row = await next(e)
-    // [SP_VIS_02_22] The card's place: its width from the cells the host measured, or DRAW_WIDTH.
-    const state = await cardState(placesIO($), mem, e.props, next.signal, placeOf(mem.width, e.surface, e.viewport, 'card'))
+    const state = await cardState(placesIO($), mem, e.props, next.signal, drawsSvg(e.surface))
     const kit = kitOf($, e)
-    const { Box } = kit
-    return (
-      <Box flexDirection="column">
-        {row}
-        {cardBody(kit, state, { act: pressOf($), place: 'card' })}
-      </Box>
-    )
+    return cardRow(kit, row, cardBody(kit, state, { act: pressOf($), place: 'card' }))
   })
 
-  // [SP_VIS_02_22] The place above the prompt, registered with the part on or off: first the watch of the width (the host
-  // asks the cards again only for a reason of their own, so the mod asks it to once the width settled), without waiting.
-  // [SP_SESS_02_15] Then, with the part on, the strip above the prompt: the line of the last render, the page's state a
-  // link to the page, and its buttons (open the page, copy its address while no tab is connected; close it for the
-  // session). The hook first gives the part the sign of a surface ([SP_SESS_02_28]), without waiting.
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    observeWidth(mem.width, e.surface, e.viewport, widthPort($))
-    if (!sessionOn) return next(e)
-    signSurface($, e.surface)
-    const address = runningAddress(sessionIO($).page(), sess.dir)
-    const view = stripView({
-      hasSurvey: e.props.hasSurvey, strip: sess.strip, markdown: sess.stripText, closed: sess.state.view.stripClosed === true,
-      clients: sess.clients, address, marks: sess.stripMarks, lang: sess.layout.active?.page.lang ?? 'en',
-      bodyColumns: e.props.bodyColumns, surface: e.surface,
+  // [SP_SESS_02_15] With the part on, the strip above the prompt: the line of the last render, the page's state a link to
+  // the page, and its buttons (open the page, copy its address while no tab is connected; close it for the session). The
+  // hook first gives the part the sign of a surface ([SP_SESS_02_28]), without waiting.
+  if (sessionOn) {
+    on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+      signSurface($, e.surface)
+      const address = runningAddress(sessionIO($).page(), sess.dir)
+      const view = stripView({
+        hasSurvey: e.props.hasSurvey, strip: sess.strip, markdown: sess.stripText, closed: sess.state.view.stripClosed === true,
+        clients: sess.clients, address, marks: sess.stripMarks, lang: sess.layout.active?.page.lang ?? 'en',
+        bodyColumns: e.props.bodyColumns, surface: e.surface,
+      })
+      if (view === null) return next(e)
+      const { Box, Markdown, Button } = $.ui.resolve(e)
+      const io = placesIO($)
+      return stripBody({ Box, Markdown, Button }, view.markdown, view.buttons, stripPresses({
+        openPage: () => openPageOutside(io, mem),
+        copy: (text, surface) => io.copy(text, surface),
+        close: () => stripClosed($, true),
+        redraw: () => $.ui.invalidate('ui.render'),
+        debug: text => io.debug(text),
+      }, sess.stripMarks, address))
     })
-    if (view === null) return next(e)
-    const { Box, Markdown, Button } = $.ui.resolve(e)
-    const io = placesIO($)
-    return stripBody({ Box, Markdown, Button }, view.markdown, view.buttons, stripPresses({
-      openPage: () => openPageOutside(io, mem),
-      copy: (text, surface) => io.copy(text, surface),
-      close: () => stripClosed($, true),
-      redraw: () => $.ui.invalidate('ui.render'),
-      debug: text => io.debug(text),
-    }, sess.stripMarks, address))
-  })
+  }
 
   // [SP_SESS_02_28] The mod's row with the page's address (`visual.page`): the words, the address, `Open` and `Copy`, as
   // the row of a `/visual page` answer.
@@ -745,10 +726,10 @@ export const register: Register = (on, options) => {
     })
   }
 
-  // [SP_VIS_02_13] The pane `Visualizations`, at the width of its body ([SP_VIS_02_22]).
+  // [SP_VIS_02_13] The pane `Visualizations`.
   on('ui.render', { component: 'Pane', requestId: PANE_ID }, async ($, e, next) => {
     const io = placesIO($)
-    const state = await paneState(io, mem, io.context(), placeOf(mem.width, e.surface, e.viewport, 'pane'))
+    const state = await paneState(io, mem, io.context(), drawsSvg(e.surface))
     return paneBody(kitOf($, e), state, { act: pressOf($), place: 'pane' })
   })
 

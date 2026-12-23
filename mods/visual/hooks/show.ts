@@ -4,7 +4,7 @@
 // takes a visualization to `shown` or `failed`; a refusal leaves no record. `target: pane` selects it in the
 // gallery and opens the pane; a pane the host did not place shows it in the chat (§02_01, C_VIS_DEC_02).
 
-import { DRAW_WIDTH, MAX_ALT, MAX_SOURCE_CHARS, MAX_TITLE, SVG_HOST_LIMIT, VOCAB_VERSION } from './constants'
+import { MAX_ALT, MAX_SOURCE_CHARS, MAX_TITLE, SVG_HOST_LIMIT, VOCAB_VERSION } from './constants'
 import { convert, diagramsOf, type Programs } from './converters'
 import { draw, type Converted, type Drawing } from './draw/draw'
 import { classOf, isNode } from './draw/nodes'
@@ -121,7 +121,7 @@ export async function contextTheme(ctx: ToolContext): Promise<ProjectTheme> {
 
 /**
  * [SP_VIS_02_07] [SP_VIS_02_09] [SP_VIS_02_21] The drawing of a tree: its `Diagram`s through the converters first (the
- * budget counts from `startedAt`), then Draw at DRAW_WIDTH with the project theme read just before. Shared by `show`
+ * budget counts from `startedAt`), then Draw, as wide as the content needs ([SP_VIS_01_15]), with the project theme read just before. Shared by `show`
  * and `export`, so both give the same bytes for the same description and theme. `cacheOnly`: a card's restore,
  * which takes the converted copies from the cache and runs no program (§02_09).
  */
@@ -138,7 +138,7 @@ export async function drawPicture(ctx: ToolContext, folder: Folder, callId: stri
       cacheOnly: options.cacheOnly,
     })
   const theme = await contextTheme(ctx)
-  const drawing = draw(tree, theme.theme, DRAW_WIDTH, conversion.converted)
+  const drawing = draw(tree, theme.theme, null, conversion.converted)
   return { drawing, problems: [...conversion.problems, ...drawing.problems], converted: conversion.converted, theme }
 }
 

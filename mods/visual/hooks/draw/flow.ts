@@ -3,10 +3,11 @@
 // both directions: the main axis runs along the layers (x for `right`, y for `down`), the cross axis
 // along the order inside a layer. One direction's layout runs as steps over `Steps`, each a function.
 
-import { MAX_LAYOUT_ITEMS } from '../constants'
+import { CONTENT_MAX, MAX_LAYOUT_ITEMS } from '../constants'
 import type { TreeNode } from '../notation/validate'
 import { noticeBlock } from './blocks'
 import type { Block, DrawCtx, Drawer, LayoutBudget, NodeBox } from './draw'
+import { exactly, type Needer, NOTICE_NEED, once, roomy } from './need'
 import { listOf, nodesOf, optText, textOf } from './nodes'
 import {
   LABEL_H, arrowSvg, bounds, cornersOf, crosses, dist, inside, labelRect, labelSvg, labelWidth, lineSvg, nodeLook, nodeSvg, overlaps, pointAt,
@@ -1134,14 +1135,35 @@ function marked(attrs: Record<string, string> | null | undefined, body: string):
  */
 export const drawFlow: Drawer = (node, width, ctx) => flowBlock(node, width, ctx, null)
 
+/** [SP_VIS_02_07] A Flow laid out for one drawing: its layout, or null with what it needed and what the budget had left. */
+type FlowPlace = { layout: FlowLayout | null; need: number; left: number }
+
+/**
+ * [SP_VIS_01_15] The place of a Flow: at a given width laid out for it; at the content's width once per drawing, against
+ * CONTENT_MAX, so the layout made to count the need is the one drawn and the budget pays once.
+ */
+function flowPlace(node: TreeNode, width: number, ctx: DrawCtx): FlowPlace {
+  const place = (room: number): FlowPlace => {
+    const layout = layoutFlow(node, room, ctx.theme, ctx.budget)
+    return { layout, need: ctx.budget.need, left: ctx.budget.items }
+  }
+  return ctx.fit ? once(ctx, node, () => place(CONTENT_MAX)) : place(width)
+}
+
+/** [SP_VIS_01_15] A Flow needs its layout whole. */
+export const flowNeed: Needer = (node, ctx) => {
+  const layout = nodesOf(node.args.nodes).length === 0 ? null : flowPlace(node, CONTENT_MAX, ctx).layout
+  return layout ? exactly(roomy(layout.w)) : NOTICE_NEED
+}
+
 /** [SP_VIS_02_08] The Flow drawing of `drawFlow`; `marks` wraps nodes and edges for the session map ([SP_SESS_02_12]). */
 export function flowBlock(node: TreeNode, width: number, ctx: DrawCtx, marks: FlowMarks | null): Block {
   const t = ctx.theme
   if (nodesOf(node.args.nodes).length === 0) return noticeBlock('empty', width, t)
-  const layout = layoutFlow(node, width, t, ctx.budget)
+  const { layout, need, left } = flowPlace(node, width, ctx)
   if (!layout) {
     ctx.report(node, 'limit-exceeded', 'warning', null,
-      `flow too large to lay out: it needs ${ctx.budget.need} layout items, ${ctx.budget.items} of MAX_LAYOUT_ITEMS ${MAX_LAYOUT_ITEMS} left`)
+      `flow too large to lay out: it needs ${need} layout items, ${left} of MAX_LAYOUT_ITEMS ${MAX_LAYOUT_ITEMS} left`)
     return noticeBlock('too large to lay out', width, t)
   }
   const dx = layout.w < width ? (width - layout.w) / 2 : 0

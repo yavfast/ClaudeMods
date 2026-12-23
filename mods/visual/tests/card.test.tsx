@@ -5,7 +5,7 @@
 // element tree each surface takes, short of a live run.
 
 import { expect, test } from 'claude-code/testing'
-import { CARD_ERROR_LINES, CELL_PX, REPS_CELLS } from '../hooks/constants'
+import { CARD_ERROR_LINES, CHART_WIDTH, FRAME_CELLS, REPS_CELLS, SVG_WIDTH_LIMIT } from '../hooks/constants'
 import {
   NO_TITLE, TEXT_SURFACE_NOTE, UI_DRAWING, UI_GROUP_SEP, UI_INTERRUPTED, UI_ON_PANE, UI_TOO_LARGE,
 } from '../hooks/places/texts'
@@ -21,6 +21,12 @@ function row(id: string, input: unknown, state: { output?: string | null; isRunn
     isRunning: state.isRunning ?? false, isErrored: false, isInterrupted: state.isInterrupted ?? false,
     output: state.output === null ? undefined : state.output ?? (state.isRunning ? undefined : 'visual: shown'),
   }
+}
+
+/** The `Svg` of a picture: in a Box of its own size within the keyed row. */
+function svgOf(picture: { children: unknown[] } | undefined): { type: string; props: Record<string, unknown> } {
+  const own = picture?.children[0] as { children: unknown[] }
+  return own.children[0] as { type: string; props: Record<string, unknown> }
 }
 
 const HELLO = 'root = Card("Hello", [Text("one"), Text("two")])'
@@ -41,9 +47,8 @@ test('a shown card: the title, the picture by surface, the button row, no status
     expect((await ui.find({ key: `${id}-title` }))?.text).toBe(title('Hello'))
     const picture = await ui.find({ key: `${id}-picture` })
     if (surface === 'vscode') {
-      const svg = picture?.children[0] as { type: string; props: Record<string, unknown> }
-      expect([svg.type, svg.props.width, String(svg.props.source).startsWith('<svg'), svg.props.alt]).toEqual(['Svg', 720, true, '**Hello**\n\none\n\ntwo'])
-      expect(picture?.props.width).toBeUndefined()
+      const svg = svgOf(picture)
+      expect([svg.type, svg.props.width, String(svg.props.source).startsWith('<svg'), svg.props.alt]).toEqual(['Svg', 92, true, '**Hello**\n\none\n\ntwo'])
       expect(await ui.find({ key: `${id}-note` })).toBeUndefined()
     } else {
       expect([picture?.type, picture?.props.text]).toEqual(['Markdown', '**Hello**\n\none\n\ntwo'])
@@ -119,7 +124,7 @@ test('failed, with problems, refused, interrupted and running cards: their statu
   }
 })
 
-test('a drawing over SVG_HOST_LIMIT shows the text alternative and UI_TOO_LARGE; one wider than DRAW_WIDTH stands in a Box as wide in cells [SP_VIS_02_11] [SP_VIS_DEC_13] [SP_VIS_03_02]', { timeoutMs: 20_000 }, async $ => {
+test('a drawing over SVG_HOST_LIMIT shows the text alternative and UI_TOO_LARGE; a picture keeps its own size in a Box that does not shrink [SP_VIS_02_11] [SP_VIS_02_22] [SP_VIS_03_02]', { timeoutMs: 20_000 }, async $ => {
   const surface: Surface = 'vscode'
   const cols = Array.from({ length: 10 }, (_, c) => `"col ${c}"`).join(', ')
   const rows = Array.from({ length: 199 }, (_, r) => `[${Array.from({ length: 10 }, (_, c) => `"r${r}c${c} value"`).join(', ')}]`).join(', ')
@@ -131,25 +136,31 @@ test('a drawing over SVG_HOST_LIMIT shows the text alternative and UI_TOO_LARGE;
   expect((await large.find({ key: `${largeId}-note` }))?.text).toBe(UI_TOO_LARGE)
   expect((await large.find({ key: `${largeId}-status` }))?.text).toBe('0 errors, 1 warning — see the tool result')
 
-  const people = Array.from({ length: 30 }, (_, c) => `"participant ${c}"`).join(', ')
+  const people = (n: number): string => Array.from({ length: n }, (_, c) => `"participant ${c}"`).join(', ')
   const wideId = 'toolu_wide'
   const wide = await $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: wideId,
-    props: row(wideId, { title: 'Wide', source: `root = Sequence([${people}], [["participant 0", "participant 29", "hi"]])` }) })
+    props: row(wideId, { title: 'Wide', source: `root = Sequence([${people(20)}], [["participant 0", "participant 19", "hi"]])` }) })
   const box = await wide.find({ key: `${wideId}-picture` })
-  const svg = box?.children[0] as { props: { width: number } }
-  expect(svg.props.width).toBeGreaterThan(720)
-  expect(box?.props.width).toBe(Math.ceil(svg.props.width / CELL_PX))
+  const own = box?.children[0] as { props: Record<string, unknown> }
+  expect([svgOf(box).props.width, box?.props.flexWrap, own.props.flexShrink]).toEqual([32 + 20 * 140, 'nowrap', 0])
+  await wide.unmount()
+  // Past the host's limit of an element's width the picture is shown smaller, not refused.
+  const hugeId = 'toolu_huge'
+  const huge = await $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: hugeId,
+    props: row(hugeId, { title: 'Huge', source: `root = Sequence([${people(30)}], [["participant 0", "participant 29", "hi"]])` }) })
+  expect(svgOf(await huge.find({ key: `${hugeId}-picture` })).props.width).toBe(SVG_WIDTH_LIMIT)
 })
 
-test('a card with a measured width draws its picture at the width of its place; a table picture is the host\'s Markdown; the terminal is as before [SP_VIS_02_22] [SP_VIS_02_23] [SP_VIS_05_01]', { timeoutMs: 20_000 }, async $ => {
+test('the row of a card takes the whole conversation where the surface draws Svg; the picture does not follow the measured width; a table picture is the host\'s Markdown; the terminal is as before [SP_VIS_02_22] [SP_VIS_02_23] [SP_VIS_05_01]', { timeoutMs: 20_000 }, async $ => {
   const CHART = 'root = BarChart(["a", "b", "c"], [Series("x", [1, 2, 3])])'
   const TABLE = 'root = Card("People", [Table(["name", "n"], [["a_b", 1]])])'
-  const chartId = 'toolu_width_chart'
-  const chart = await $.ui.mount({ plugin: 'visual', surface: 'vscode', component: 'ToolUse', requestId: chartId,
-    viewport: { columns: 53, rows: 40, isFullscreen: false }, props: row(chartId, { title: 'Bars', source: CHART }) })
-  const svg = (await chart.find({ key: `${chartId}-picture` }))?.children[0] as { type: string; props: Record<string, unknown> }
-  expect([svg.type, svg.props.width]).toEqual(['Svg', 440])
-  await chart.unmount()
+  for (const columns of [30, 200]) {
+    const id = `toolu_width_chart_${columns}`
+    const chart = await $.ui.mount({ plugin: 'visual', surface: 'vscode', component: 'ToolUse', requestId: id,
+      viewport: { columns, rows: 40, isFullscreen: false }, props: row(id, { title: 'Bars', source: CHART }) })
+    expect(svgOf(await chart.find({ key: `${id}-picture` })).props.width).toBe(CHART_WIDTH)
+    await chart.unmount()
+  }
   for (const surface of SURFACES) {
     const id = `toolu_width_table_${surface}`
     const ui = await $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: id,
@@ -159,6 +170,9 @@ test('a card with a measured width draws its picture at the width of its place; 
       ? '**People**\n\n| name | n |\n| --- | ---: |\n| a\\_b | 1 |'
       : '**People**\n\n| name | n |\n| --- | --- |\n| a_b | 1 |'])
     expect((await ui.find({ key: `${id}-note` }))?.text).toBe(surface === 'vscode' ? undefined : TEXT_SURFACE_NOTE)
+    // [SP_VIS_02_22] п. 1 The frame: a Box wider than any conversation that may shrink; none in the terminal.
+    const frame = (await ui.findAll({ type: 'Box' })).find(b => b.props.width === FRAME_CELLS)
+    expect(frame?.props.flexShrink).toBe(surface === 'vscode' ? 1 : undefined)
     await ui.unmount()
   }
 })
@@ -166,7 +180,7 @@ test('a card with a measured width draws its picture at the width of its place; 
 test('the list of representations: a drop-down of As drawn and the offered kinds, the drawn one chosen; a choice redraws the picture; none in the terminal, none without views [SP_VIS_02_12] [SP_VIS_02_20]', { timeoutMs: 20_000 }, async $ => {
   const CHART = 'root = BarChart(["a", "b"], [Series("x", [1, 2])], null, ["line", "table"])'
   const sourceOf = async (ui: { find(q: { key: string }): Promise<{ children: unknown[] } | undefined> }, id: string): Promise<unknown> =>
-    ((await ui.find({ key: `${id}-picture` }))?.children[0] as { props: Record<string, unknown> } | undefined)?.props.source
+    svgOf(await ui.find({ key: `${id}-picture` })).props.source
   for (const surface of SURFACES) {
     const id = `toolu_reps_${surface}`
     const ui = await $.ui.mount({ plugin: 'visual', surface, component: 'ToolUse', requestId: id, props: row(id, { title: 'Bars', source: CHART }) })

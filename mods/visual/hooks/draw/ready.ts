@@ -3,11 +3,14 @@
 // SVG its converter gave (§02_09: the drawing never runs a program); without one it is drawn as code
 // with the reason.
 
-import { codeBlock } from './blocks'
+import { IMAGE_MAX, TEXT_MAX } from '../constants'
+import type { TreeNode } from '../notation/validate'
+import { codeBlock, codeNeed } from './blocks'
 import type { Block, DrawCtx, Drawer } from './draw'
+import { exactly, type Need, type Needer, NOTICE_NEED, roomy } from './need'
 import { textOf } from './nodes'
 import { el, svgDataUri, translate } from './svg'
-import { lineHeight, textLines, wrap } from './text'
+import { lineHeight, textExtent, textLines, wrap } from './text'
 import { IMAGE_BACKING } from './theme'
 
 /** [SP_VIS_02_09] The program that draws each format of `Diagram`. */
@@ -162,29 +165,55 @@ const drawSvg: Drawer = (node, width, ctx) => {
   return imageBlock(source, size, width)
 }
 
+/** What a `Diagram` shows: the SVG its converter gave with its size, or why there is none. */
+function diagramOf(node: TreeNode, ctx: DrawCtx): { svg: string; size: SvgSize } | { reason: string } {
+  const outcome = ctx.converted.get(diagramKey(textOf(node.args.format), textOf(node.args.source)))
+  if (!outcome) return { reason: 'not converted' }
+  if ('reason' in outcome) return outcome
+  const size = svgSize(outcome.svg)
+  return size ? { svg: outcome.svg, size } : { reason: 'its output is not SVG' }
+}
+
+/** The line over the source of a `Diagram` without its picture. */
+const reasonLine = (format: string, reason: string): string => `${format} needs ${PROGRAMS[format] ?? format}: ${reason}`
+
 /**
  * [SP_VIS_02_08] Diagram: the SVG its converter gave, embedded as `Svg` is; otherwise a `Code` block of
  * the source under the line `<format> needs <program>: <reason>`.
  */
 const drawDiagram: Drawer = (node, width, ctx) => {
-  const format = textOf(node.args.format)
-  const source = textOf(node.args.source)
-  const outcome = ctx.converted.get(diagramKey(format, source))
-  let reason = 'not converted'
-  if (outcome && 'svg' in outcome) {
-    const size = svgSize(outcome.svg)
-    if (size) return imageBlock(outcome.svg, size, width)
-    reason = 'its output is not SVG'
-  } else if (outcome && 'reason' in outcome) reason = outcome.reason
-  return fallback(format, source, reason, width, ctx)
+  const shown = diagramOf(node, ctx)
+  return 'svg' in shown ? imageBlock(shown.svg, shown.size, width) : fallback(textOf(node.args.format), textOf(node.args.source), shown.reason, width, ctx)
 }
 
 function fallback(format: string, source: string, reason: string, width: number, ctx: DrawCtx): Block {
-  const lines = wrap(`${format} needs ${PROGRAMS[format] ?? format}: ${reason}`, width, REASON_SIZE)
+  const lines = wrap(reasonLine(format, reason), width, REASON_SIZE)
   const head = textLines(0, 0, lines, { size: REASON_SIZE, fill: ctx.theme.muted })
   const top = lines.length * lineHeight(REASON_SIZE) + 6
   const code = codeBlock(source, format, width, ctx.theme)
   return { w: width, h: top + code.h, svg: head + translate(0, top, code.svg) }
+}
+
+/** [SP_VIS_01_15] An embedded picture at its own size, within IMAGE_MAX. */
+const imageNeed = (size: SvgSize): Need => exactly(Math.max(1, Math.min(Math.ceil(size.width), IMAGE_MAX)))
+
+const svgNeed: Needer = node => {
+  const size = svgSize(textOf(node.args.source))
+  return size ? imageNeed(size) : NOTICE_NEED
+}
+
+const diagramNeed: Needer = (node, ctx) => {
+  const shown = diagramOf(node, ctx)
+  if ('svg' in shown) return imageNeed(shown.size)
+  const code = codeNeed(textOf(node.args.source), ctx.theme)
+  const reason = textExtent(reasonLine(textOf(node.args.format), shown.reason), REASON_SIZE)
+  return { min: Math.max(code.min, Math.min(roomy(reason.word), TEXT_MAX)), want: Math.max(code.want, Math.min(roomy(reason.line), TEXT_MAX)) }
+}
+
+/** [SP_VIS_01_15] Needs of the ready formats. */
+export const READY_NEEDS: Readonly<Record<string, Needer>> = {
+  Svg: svgNeed,
+  Diagram: diagramNeed,
 }
 
 /** Drawers of the ready formats. */
