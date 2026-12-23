@@ -123,7 +123,7 @@
 
 ## Мод next-steps
 
-Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The next-steps mod»), концепт [next_steps.concept.md](./next_steps.concept.md), специфікація [next_steps.sp.md](./next_steps.sp.md) з дочірніми `next_steps.lang.sp.md` (мова, значення, Advance, навичка), `next_steps.hooks.sp.md` (хуки), `next_steps.verify.sp.md`, план [next_steps.plan.md](./next_steps.plan.md), спайки [guarded_steps.spike.md](./guarded_steps.spike.md) і [next_steps.spike.md](./next_steps.spike.md), пастки хоста — пункти 191–200 тематичного файла [plugin-hooks-steps.md](../.dev_flow/skills/claude-code/plugin-hooks-steps.md).
+Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The next-steps mod»), концепт [next_steps.concept.md](./next_steps.concept.md), специфікація [next_steps.sp.md](./next_steps.sp.md) з дочірніми `next_steps.lang.sp.md` (мова, значення, Advance, навичка), `next_steps.hooks.sp.md` (хуки), `next_steps.verify.sp.md`, `next_steps.decisions.sp.md` (рішення), план [next_steps.plan.md](./next_steps.plan.md), спайки [guarded_steps.spike.md](./guarded_steps.spike.md) і [next_steps.spike.md](./next_steps.spike.md), пастки хоста — пункти 191–200 тематичного файла [plugin-hooks-steps.md](../.dev_flow/skills/claude-code/plugin-hooks-steps.md).
 
 **Порт.** `HostPort` (`hooks/run.ts`: годинник для меж плану, монотонний годинник зрізу інтерпретатора, випадкові ідентифікатори кроків, перелік інструментів сесії, перевірка дозволу наперед `$.tool.check`, режим рушія, рядки розмови агента, корінь проєкту, журнал налагодження); інтерпретатор бере свої `InterpPorts` (`hooks/interp.ts`: час, черга викликів, журнал плану, глобальні імена викликів). `register.ts` прив'язує `HostPort` до `$` і нічого не вирішує.
 

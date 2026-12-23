@@ -28,6 +28,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261223_092818_next-decisions](task_20261223_092818_next-decisions.md) — `02ede1f2` — `done` 2026-12-23 — next-steps: рішення специфікації SP_NEXT в окремому файлі
 - [task_20261223_085828_guide-size](task_20261223_085828_guide-size.md) — `02ede1f2` — `done` 2026-12-23 — named-values: документи навички для субагента, P1 і P5 рецензії раунду 19
 - [task_20261223_081743_stage-times](task_20261223_081743_stage-times.md) — `02ede1f2` — `done` 2026-12-23 — сторінка «Сесія»: час етапів, позначених пачкою, і нотатки оповідача після плану ведучого
 - [task_20261010_083402_stage-cleanup](task_20261010_083402_stage-cleanup.md) — `decd4bc6, d5614704, 355660b2, 02ede1f2` — `done` 2026-12-22 — Динамічна оптимізація частини контексту за етапами; практика на реальних задачах (P1–P26)

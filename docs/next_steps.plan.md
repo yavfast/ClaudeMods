@@ -3,7 +3,7 @@
 > **Code:** PL_NEXT
 > **Status:** completed
 > **Created:** 2026-12-18
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-23
 >
 > **Concept:** [C_NEXT](./next_steps.concept.md)
 > **Specification:** [SP_NEXT](./next_steps.sp.md)
@@ -17,7 +17,7 @@
 Кожен крок агента — запит до моделі: ≈ 2 с і ≈ $0,012 з вагами кешу при контексті 57k (спайк [guarded_steps](./guarded_steps.spike.md), Q3). Розробник: «Якщо виграш 2 сек на крок, то це вже і є суттєвий виграш на довгих завданнях.» Коли план виконано, мод `mods/next-steps` — плагін маркетплейсу `claudemods` рівня user — дає агентові й субагентам інструмент `plan` ([C_NEXT](./next_steps.concept.md)):
 
 - агент передає скрипт підмножини мови Code Mode, мод виконує його власним інтерпретатором, і кожен виклик інструмента зі скрипта стає кроком ходу без запиту до API, з позначкою STEP_MARK і, для Bash, PowerShell та Agent, описом виклику з назвою мода. Розробник: «Всі додадкові виклики повинні позначатися як додаткові виклики від інструменту з назвою автора. Агент може сам спланувати такі виклики або усвідомлювати їх наявність.»;
-- кожен крок проходить ланцюг дозволу хоста під іменем свого інструмента; у режимі auto класифікатор судить план цілком, а кроки, про які ядро питає за самим режимом, дозволяє мод; відмова чи помилка кроку після питання дозволу, межа, повідомлення людини чи кінець ходу зупиняє план і повертає хід моделі, а «ні» людини в діалозі — перериває хід ([SP_NEXT_DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18));
+- кожен крок проходить ланцюг дозволу хоста під іменем свого інструмента; у режимі auto класифікатор судить план цілком, а кроки, про які ядро питає за самим режимом, дозволяє мод; відмова чи помилка кроку після питання дозволу, межа, повідомлення людини чи кінець ходу зупиняє план і повертає хід моделі, а «ні» людини в діалозі — перериває хід ([SP_NEXT_DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18));
 - повернене скриптом модель читає з результатом останнього кроку;
 - агента, що має `REPL` Code Mode, опис інструмента відсилає до `REPL`;
 - навичка `next-steps:writing-plans` дає можливість і приклади, а коли писати план, вирішує агент. Розробник: «Навичка ClaudeMods надає можливість та приклади, а агент вже приймає самостійно рішення, як цим користуватися.»;
@@ -36,9 +36,9 @@
 | Мова й місце | TypeScript, `mods/next-steps/`: `.claude-plugin/plugin.json`, `hooks/hooks.json` (`{ "modules": ["./register.ts"] }`), `hooks/*.ts`, `tests/*.test.ts`, `tests/skill-check.sh`, `skills/writing-plans/SKILL.md`, `tsconfig.json` | модулі хуків хоста й шаблон портів (CLAUDE.md, «Ports pattern»); STRUCT-02 |
 | Розклад модулів | `texts.ts`, `lexer.ts`, `parser.ts`, `values.ts`, `builtins.ts`, `interp.ts`, `calls.ts`, `settle.ts`, `returntext.ts`, `run.ts`, `permission.ts`, `step.ts`, `receipt.ts`, `stops.ts` — чисті модулі за контрактами SP_NEXT; `register.ts` лише зв'язує | [DEC_04](#PL_NEXT_DEC_04) |
 | Розбір скрипта | власний лексер (скан за індексом) і розбір рекурсивним спуском з Pratt для виразів, лише граматика [§01_02](./next_steps.lang.sp.md#SP_NEXT_01_02) | [DEC_02](#PL_NEXT_DEC_02) — розробник; PERF-01 |
-| Модель виконання | обхід синтаксичного дерева: задача — генератор хоста, `await` віддає керування планувальникові готових задач; піддерева без `await`, позначені розбором, обчислює синхронний обхід; лічильник вузлів і `performance.now()` для зрізу | [DEC_03](#PL_NEXT_DEC_03); задачі [SP_NEXT_DEC_17](./next_steps.sp.md#SP_NEXT_DEC_17) |
+| Модель виконання | обхід синтаксичного дерева: задача — генератор хоста, `await` віддає керування планувальникові готових задач; піддерева без `await`, позначені розбором, обчислює синхронний обхід; лічильник вузлів і `performance.now()` для зрізу | [DEC_03](#PL_NEXT_DEC_03); задачі [SP_NEXT_DEC_17](./next_steps.decisions.sp.md#SP_NEXT_DEC_17) |
 | Значення скрипта | об'єкт скрипта — `Map` (ключі пише агент); масив, `Map`, `Set` — обгортки з межею MAX_ITEMS; рядки й числа — значення хоста; регулярний вираз — `RegExp` хоста з тексту літерала (фаза 1 перевіряє, що модуль хуків будує `RegExp` з рядка) | STRUCT-09; модуль хуків не виконує код з рядка (plugin-hooks 193) |
-| Стан | пам'ять модуля: `runs: Map<agent, PlanRun>`, `judgedPlans: Set`, `codeModeAgents: Set`, `agentModes: Map` (режим субагента з `agent.spawn`); на диск нічого | [SP_NEXT_DEC_15](./next_steps.sp.md#SP_NEXT_DEC_15) |
+| Стан | пам'ять модуля: `runs: Map<agent, PlanRun>`, `judgedPlans: Set`, `codeModeAgents: Set`, `agentModes: Map` (режим субагента з `agent.spawn`); на диск нічого | [SP_NEXT_DEC_15](./next_steps.decisions.sp.md#SP_NEXT_DEC_15) |
 | Хуки й сервіси хоста | `session.start` (`$.tool.register`), `tool.run` з матчером інструмента `plan`, `tool.check` і `tool.call` без матчера, `tool.call` з матчером `{ tool: "REPL" }`, `turn.step`, `session.append` з дверима `delivery`, `agent.spawn`, `turn.complete`, `agent.report`; `$.tool.list()`, `$.tool.check`, `$.state.get({ plugin: 'engine', key: 'mode' })`, `$.session.messages({ agentId, last: 2 })` | контракти §02 SP_NEXT; спайки guarded_steps і next_steps |
 | Ідентифікатор кроку | `toolu_01` і 22 символи `[A-Za-z0-9]` з `crypto.getRandomValues` (відкидання байтів ≥ 248, щоб розподіл був рівним) | [§01_05](./next_steps.sp.md#SP_NEXT_01_05); типи хоста 2.1.347 |
 | Час | `Date.now()` для `startedAt`, `movedAt`, STALE_RUN_MS і PLAN_TOTAL_MS; `performance.now()` для SLICE_MS — через порт годинника | тести підставляють годинник |
@@ -92,7 +92,7 @@
 
 **Depends on:** none
 **Implements:** [SP_NEXT_05_05](./next_steps.verify.sp.md#SP_NEXT_05_05) (зонди P1–P12, P12 додала рецензія фази 1; P5 — тригер [C_NEXT_DEC_05](./next_steps.concept.md#C_NEXT_DEC_05))
-**Verify:** [SP_NEXT_05_05](./next_steps.verify.sp.md#SP_NEXT_05_05) — кожен зонд має відповідь зі станом доказу (`observed`, або `unobserved` з причиною) за хостом і серією (DOC-02); факти лягли в SP_NEXT тією самою правкою з усіма твердженнями (DOC-01), а тригери [DEC_07](./next_steps.sp.md#SP_NEXT_DEC_07), [DEC_10](./next_steps.sp.md#SP_NEXT_DEC_10), [DEC_16](./next_steps.sp.md#SP_NEXT_DEC_16) і C_NEXT_DEC_05 закрито або переглянуто; плюс: модуль хуків будує `new RegExp(source, flags)` з рядка (передумова регулярних виразів скрипта, фаза 3); парасолька SP_NEXT нижче `soft_split`, якорі набору ті самі, і пошук не знаходить посилання `next_steps.sp.md#` на перенесений якір
+**Verify:** [SP_NEXT_05_05](./next_steps.verify.sp.md#SP_NEXT_05_05) — кожен зонд має відповідь зі станом доказу (`observed`, або `unobserved` з причиною) за хостом і серією (DOC-02); факти лягли в SP_NEXT тією самою правкою з усіма твердженнями (DOC-01), а тригери [DEC_07](./next_steps.decisions.sp.md#SP_NEXT_DEC_07), [DEC_10](./next_steps.decisions.sp.md#SP_NEXT_DEC_10), [DEC_16](./next_steps.decisions.sp.md#SP_NEXT_DEC_16) і C_NEXT_DEC_05 закрито або переглянуто; плюс: модуль хуків будує `new RegExp(source, flags)` з рядка (передумова регулярних виразів скрипта, фаза 3); парасолька SP_NEXT нижче `soft_split`, якорі набору ті самі, і пошук не знаходить посилання `next_steps.sp.md#` на перенесений якір
 
 Кроки:
 
@@ -111,13 +111,13 @@
 | P3 | `$.tool.check` з `tool.run` і `tool.call` мода: не блокується; вердикт проти вердикту кроку на той самий вхід — у головному ході й у субагенті; відповідь для імені, якого немає; відкладений інструмент у `$.tool.list()` і його крок | перевірка наперед ([lang §02_06](./next_steps.lang.sp.md#SP_NEXT_02_06)), DEC_07 |
 | P4 | повідомлення людини, поки кроки йдуть без запитів: `queued_command` і його порядок щодо `tool.call` кроку | зупинка `person`, DEC_10 |
 | P5 | `turn.step` з `agentId`, на який відповіли без `next` | охоплення субагентів, C_NEXT_DEC_05 |
-| P6 | `permissionMode` в `agent.spawn` (за типами хоста 2.1.347 — режим батька, який субагент успадковує): чи приходить і чи збігається з режимом, у якому хост судить виклики субагента; `agentId` з результату `next(e)` — той самий, що в подіях субагента (типи `AgentSpawnResult`) | режим агента (§02_03, [DEC_06](./next_steps.sp.md#SP_NEXT_DEC_06)) |
+| P6 | `permissionMode` в `agent.spawn` (за типами хоста 2.1.347 — режим батька, який субагент успадковує): чи приходить і чи збігається з режимом, у якому хост судить виклики субагента; `agentId` з результату `next(e)` — той самий, що в подіях субагента (типи `AgentSpawnResult`) | режим агента (§02_03, [DEC_06](./next_steps.decisions.sp.md#SP_NEXT_DEC_06)) |
 | P7 | хост приймає подовжений текст `deny` | речення STOPPED на відмові (§02_05) |
 | P8 | `Edit` після кроку мода з `Read` того самого файла | приклад навички з правкою |
 | P9 | імена й поле `description` інструментів DESC_TOOLS у переліку хоста | DESC_TOOLS (§01_07, DEC_16) |
-| P10 | сесія з Code Mode і пробним плагіном: чи чекає виклик скрипта `REPL` зупиненого результату, чи чує хук з матчером `{ tool: "REPL" }` виклик `REPL` | [§02_09](./next_steps.hooks.sp.md#SP_NEXT_02_09), [DEC_08](./next_steps.sp.md#SP_NEXT_DEC_08) |
+| P10 | сесія з Code Mode і пробним плагіном: чи чекає виклик скрипта `REPL` зупиненого результату, чи чує хук з матчером `{ tool: "REPL" }` виклик `REPL` | [§02_09](./next_steps.hooks.sp.md#SP_NEXT_02_09), [DEC_08](./next_steps.decisions.sp.md#SP_NEXT_DEC_08) |
 | P11 | рядок результату кроку в `$.session.messages({ last: 2 })`, коли плагін вище відповів на `tool.call` сам (крок `mcp__named-values__values` з `op: "read"`), у головному ході й у ході субагента | §02_04 |
-| P12 | режим auto (додано рецензією фази 1, раунд 1): поля вердикту ядра на правило `ask` людини і на голий `ask`; чи виконується піднятий голий `ask` і як приходить його помилка; відмова хоста на правило `ask` без людини | Bare і зупинка `asked` ([DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18)) |
+| P12 | режим auto (додано рецензією фази 1, раунд 1): поля вердикту ядра на правило `ask` людини і на голий `ask`; чи виконується піднятий голий `ask` і як приходить його помилка; відмова хоста на правило `ask` без людини | Bare і зупинка `asked` ([DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18)) |
 
 Notes:
 
@@ -141,10 +141,10 @@ Notes:
 | P9 | stream-json: a2; термінал: t7 | observed | у переліку `Agent` (`Task` немає), `PowerShell` на Linux немає; `description` кроку — підпис діалогу дозволу | DEC_16 (без змін) |
 | P10 | термінал: t10 | unobserved | Code Mode вимкнено в налаштуваннях людини (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0`), `REPL` немає; розробник: лишити unobserved | hooks §02_09, DEC_08; тригер — Code Mode, увімкнений на машині |
 | P11 | stream-json: c1, b1, a2; термінал: t4 | observed | хук вище відповів без `next` — квитанція в `$.session.messages({ last: 2 })` (з `agentId` у субагенті): `toolResults` з `tool_use_id`, `text`, `isError`, `result`; рядок без помилки субагента — unobserved (той самий запит) | hooks §02_04 |
-| P12 | stream-json: h1 (режим auto) | observed | вердикт ядра на правило `ask` людини — `{ decision: ask, reason, rule }`, на голий `ask` режиму — лише `decision` і `reason`; піднятий голий `ask` виконується, його вихід 1 — звичайна помилка (`Exit code 1`); на правило `ask` (Check лишив `ask`) хост відмовляє `Claude requested permissions to use Bash, but you haven't granted it yet.`; перевірка наперед = вердикт ядра на всіх чотирьох кроках | [DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18), hooks §02_03, §02_05, verify §05_01 |
+| P12 | stream-json: h1 (режим auto) | observed | вердикт ядра на правило `ask` людини — `{ decision: ask, reason, rule }`, на голий `ask` режиму — лише `decision` і `reason`; піднятий голий `ask` виконується, його вихід 1 — звичайна помилка (`Exit code 1`); на правило `ask` (Check лишив `ask`) хост відмовляє `Claude requested permissions to use Bash, but you haven't granted it yet.`; перевірка наперед = вердикт ядра на всіх чотирьох кроках | [DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18), hooks §02_03, §02_05, verify §05_01 |
 | `RegExp` | stream-json: a2 | observed | `new RegExp(source, flags)` у модулі хуків: прапорці `g i u y s`, іменовані групи, `replace`, `split`, `matchAll`; хибне джерело — `SyntaxError` | передумова фази 3 |
 
-Verify проти протоколу (DOC-02): кожен зонд має стан доказу за хостом і прогоном; факти лягли в SP_NEXT разом з усіма твердженнями (концепт §3.5 і DEC_05, парасолька §01_05, §04, DEC_07, DEC_08, DEC_10, DEC_16, hooks, lang, verify); тригери DEC_07, DEC_10, DEC_16 і C_NEXT_DEC_05 не спрацювали; парасолька — 6 869 слів (нижче `soft_split`), якорі ті самі, пошук `next_steps.sp.md#` перенесених якорів — 0. Розходження з контрактом: зонди дали деталь (відмову хоста квитанція впізнає за вердиктом Check, а не за `deny`), а рецензія фази 1, раунд 1, знайшла в ній зміну форми — відмову після власного `allow` мода; її вирішив розробник ([DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18), зонд P12), і рішення лягло в усі твердження (парасолька §01_04–01_07, §03_03, §04, DEC_03, DEC_06, DEC_07, DEC_14; hooks; lang; verify; концепт §3.3–3.4; глосарій).
+Verify проти протоколу (DOC-02): кожен зонд має стан доказу за хостом і прогоном; факти лягли в SP_NEXT разом з усіма твердженнями (концепт §3.5 і DEC_05, парасолька §01_05, §04, DEC_07, DEC_08, DEC_10, DEC_16, hooks, lang, verify); тригери DEC_07, DEC_10, DEC_16 і C_NEXT_DEC_05 не спрацювали; парасолька — 6 869 слів (нижче `soft_split`), якорі ті самі, пошук `next_steps.sp.md#` перенесених якорів — 0. Розходження з контрактом: зонди дали деталь (відмову хоста квитанція впізнає за вердиктом Check, а не за `deny`), а рецензія фази 1, раунд 1, знайшла в ній зміну форми — відмову після власного `allow` мода; її вирішив розробник ([DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18), зонд P12), і рішення лягло в усі твердження (парасолька §01_04–01_07, §03_03, §04, DEC_03, DEC_06, DEC_07, DEC_14; hooks; lang; verify; концепт §3.3–3.4; глосарій).
 
 ### Phase 2 — Скелет мода, тексти, лексер і розбір (`mods/next-steps/hooks/parser.ts`) [DONE]  {#PL_NEXT_P2}
 
@@ -224,7 +224,7 @@ Pseudocode sketch (lang §02_06, «Задачі й залежні»):
 
 Notes:
 
-- Зупинка (відмова кроку, межа, людина) — рішення фази 5: PlanRun відкидає InterpreterState, тож `catch` і `finally` скрипта не виконуються ([SP_NEXT_DEC_03](./next_steps.sp.md#SP_NEXT_DEC_03)). Межа зрізу — виняток хоста власного класу, якого `catch` скрипта не бачить і за якого `finally` скрипта не виконується; MAX_DEPTH, MAX_STRING_CHARS і MAX_ITEMS — `RangeError`, який скрипт ловить ([lang §02_06](./next_steps.lang.sp.md#SP_NEXT_02_06)).
+- Зупинка (відмова кроку, межа, людина) — рішення фази 5: PlanRun відкидає InterpreterState, тож `catch` і `finally` скрипта не виконуються ([SP_NEXT_DEC_03](./next_steps.decisions.sp.md#SP_NEXT_DEC_03)). Межа зрізу — виняток хоста власного класу, якого `catch` скрипта не бачить і за якого `finally` скрипта не виконується; MAX_DEPTH, MAX_STRING_CHARS і MAX_ITEMS — `RangeError`, який скрипт ловить ([lang §02_06](./next_steps.lang.sp.md#SP_NEXT_02_06)).
 - Помилка значення, якого скрипт не чекав, — рядок UNAWAITED (виклик) чи UNAWAITED_TASK (TaskValue), складений при Finish; помилка верхньої задачі — THREW чи THREW_VALUE.
 - Глибина дерева не більша за MAX_NESTING (розбір фази 2), тож рекурсивний обхід дерева не переповнює стек хоста.
 
@@ -263,7 +263,7 @@ What to create:
 | Entity | Module | Purpose |
 |--------|--------|---------|
 | виконання плану | `hooks/run.ts` | PlanRun і його реєстр, PlanCall, обгортка Advance (межа черги, PLAN_TOTAL_MS, `nested`, NO_TOOL, Preflight), Finish з StopReason |
-| дозвіл | `hooks/permission.ts` | Check за режимом агента, `judgedPlans`, Bare (голий `ask`, PERSON_TOOLS; [DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18)), `current.verdict`, `.catch`-відповіді |
+| дозвіл | `hooks/permission.ts` | Check за режимом агента, `judgedPlans`, Bare (голий `ask`, PERSON_TOOLS; [DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18)), `current.verdict`, `.catch`-відповіді |
 | крок | `hooks/step.ts` | ModStep: шматки кроку, квитанція з рядків розмови, `lost` |
 | квитанція | `hooks/receipt.ts` | Receipt: відмова (`deny` чи результат з помилкою при вердикті кроку не `allow`: `denied`, `asked`, `unjudged`) — `deny` з реченням STOPPED; зупинка `person`, SettleAndAdvance, `context` з поверненим |
 | зупинки | `hooks/stops.ts` | доставка з рамкою STOP_FRAMES, кінець ходу, звіт субагента, STALE_RUN_MS, позначка Code Mode агента |
@@ -287,7 +287,7 @@ Pseudocode sketch (зв'язування):
 Notes:
 
 - `agentId` субагента — з результату `next(e)` хука `agent.spawn` (типи хоста 2.1.347, `AgentSpawnResult`); `permissionMode` — режим батька, який субагент успадковує; зонд P6 підтверджує обидва наживо. Субагент без запису в `agentModes` читає режим сесії.
-- Мод рівня user стоїть під керованим context-editor і поруч з `named-values` рівня user; порядок хуків двох плагінів рівня user записує фаза 8 (маскування поверненого, [SP_NEXT_DEC_09](./next_steps.sp.md#SP_NEXT_DEC_09)).
+- Мод рівня user стоїть під керованим context-editor і поруч з `named-values` рівня user; порядок хуків двох плагінів рівня user записує фаза 8 (маскування поверненого, [SP_NEXT_DEC_09](./next_steps.decisions.sp.md#SP_NEXT_DEC_09)).
 
 **Result** (2026-12-19; CLI 2.1.347, `claude-sonnet-5-5`, stream-json; `.dev_flow/cache/live-test/next-steps-p5/`): `run.ts` (HostPort з `now` і монотонним `perf`, пам'ять модуля, PlanRun, PlanCall, обгортка Advance з виходом `gone`, Finish, `hookFailed`, `errorLine`, STALE_RUN_MS лише для `waiting`), `permission.ts`, `step.ts`, `receipt.ts`, `stops.ts` (кінець ходу будь-якого агента), `register.ts` (`.catch` на кожному хуку, `turn.complete` теж; `session.append` з дверима `delivery`); 30 нових тестів `keep`, увесь мод 106/106, `tsc` 0, `validate` ✔ (попередження типів матчера `REPL`). Димовий прогін — pass: s1 до рецензії ($0,34) і s2 після (одна відповідь моделі з `plan` на два виклики, два кроки `msg_hook_` з нульовим обліком, ≈ 0,1 с кожен, повернене в `context` останнього кроку, модель відповіла за ним; рядків збою мода в журналі немає; $0,22). Рецензія — три раунди (WARNINGS, WARNINGS, confirm PASS); прогалини STALE_RUN_MS у `stepping` і кінця ходу субагента вирішено рішенням агента в SP_NEXT §02_08; unobserved — у Notes фази 8.
 
@@ -310,7 +310,7 @@ Notes:
 
 - context-editor — керований плагін: кожна нова сесія машини читає робоче дерево, тож зміна діє одразу після правки; S7 фази 8 перевіряє її наживо.
 
-**Result** (2026-12-19): `StepEnd`, `answeredWithoutRequest` і `stepEnded` у `mods/context-editor/hooks/cacheclock.ts`; `stepDone` у `register.ts` бере результат кроку й після кроку без запиту не ставить часу й не запускає перевірки; тест «CacheClock — крок без запиту» (`keep`, `spec`); `cacheclock.test.ts` і `idle.test.ts` — 35/35, `tsc` context-editor — 0, `validate` ✔. Документи: SP_HELP_02_09 «Оновлення» — правило замість позначеного виключення; узгоджено §01_07, §03_03 і діаграму §04_04 SP_HELP, преамбулу SP_CTX §02, §02_12 і рядок CLAUDE.md; SP_NEXT §02_10 — реалізовано. Рядок verify «`usage` не null — `tick` і перевірка»: тест перевіряє `tick`; виклик перевірки в зв'язуванні не змінився — наживо його перевіряє S7 фази 8. Обмеження [SP_NEXT_DEC_12](./next_steps.sp.md#SP_NEXT_DEC_12): відповідь API без `usage` зі `stopReason` годинник прочитав би як крок без запиту — не перевірено для сторонніх провайдерів.
+**Result** (2026-12-19): `StepEnd`, `answeredWithoutRequest` і `stepEnded` у `mods/context-editor/hooks/cacheclock.ts`; `stepDone` у `register.ts` бере результат кроку й після кроку без запиту не ставить часу й не запускає перевірки; тест «CacheClock — крок без запиту» (`keep`, `spec`); `cacheclock.test.ts` і `idle.test.ts` — 35/35, `tsc` context-editor — 0, `validate` ✔. Документи: SP_HELP_02_09 «Оновлення» — правило замість позначеного виключення; узгоджено §01_07, §03_03 і діаграму §04_04 SP_HELP, преамбулу SP_CTX §02, §02_12 і рядок CLAUDE.md; SP_NEXT §02_10 — реалізовано. Рядок verify «`usage` не null — `tick` і перевірка»: тест перевіряє `tick`; виклик перевірки в зв'язуванні не змінився — наживо його перевіряє S7 фази 8. Обмеження [SP_NEXT_DEC_12](./next_steps.decisions.sp.md#SP_NEXT_DEC_12): відповідь API без `usage` зі `stopReason` годинник прочитав би як крок без запиту — не перевірено для сторонніх провайдерів.
 
 ### Phase 7 — Навичка й пакування (`mods/next-steps/skills/writing-plans/SKILL.md`) [DONE]  {#PL_NEXT_P7}
 
@@ -365,13 +365,12 @@ Items deferred from the current implementation cycle (each names the trigger tha
 
 - Злам кешу після довгого плану (фаза 9, S8): кроки мода не ставлять міток кешу, тож після довгого плану (у звичайній сесії 8 кроків уже ламали, 6 — ні, 7 не міряно; з рядком бюджету `--max-budget-usd` — від 5) наступний запит пише розмову заново (≈ 3,9 $ за мільйон переписаних токенів). Шляхи: позначка кроку в тексті результату замість окремого блоку тексту (менше позицій на крок); кілька незалежних викликів в одному кроці (`Promise.all`, зонд кроку з кількома викликами нижче); межа кроків плану за вікном кешу. Повернутися, коли розробник скаже про ціну, коли API змінить правило пошуку кешу (~20 позицій) або коли довгі плани стануть типовим шляхом у навичці.
 - Примітка про зупинку без тексту (`person`, «ні» в діалозі): у прогоні t2a фази 8 модель після зупинки `person` сказала людині, що план іде далі. Шляхи: мод дописує до доставленого рядка `queued_command` речення про зупинку (рамка мода, не слова людини), або навичка й опис інструмента прямо кажуть, що наступний запит після такого повідомлення означає кінець плану. Тригер: повтор у прогоні з повідомленням людини посеред плану (на кшталт t2a) чи слово розробника.
-- Кілька викликів `Promise.all` одним кроком: зонд, чи хост приймає й виконує кілька шматків `tool` одного кроку хука (тригер [SP_NEXT_DEC_04](./next_steps.sp.md#SP_NEXT_DEC_04)) — return when: S8 покаже плани з `Promise.all` на 3 і більше виклики щонайменше в третині прогонів, або розробник попросить. Перевірка тригера (фаза 9): у S8 і дозамірах 0 з 13 планів мали `Promise.all` — не спрацював.
-- Посилення захисту: приховані значення в рядках кроків ([SP_NEXT_DEC_09](./next_steps.sp.md#SP_NEXT_DEC_09) B), операція хоста довша за SLICE_MS (§05_04), інструмент, який у режимі auto дозволяє лише класифікатор, і плагін вище Check у `tool.check` (SP_NEXT §03_03, [DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18); шлях — вердикт `ask` для кроку, на який спрацював `tool.judge`, потребує зонда) — return when: мод працює стабільно після фази 9 (пам'ять проєкту «спершу прототип»), рішення розробника.
-- Автор на сторінці «Сесія» для інструментів без поля опису ([SP_NEXT_DEC_13](./next_steps.sp.md#SP_NEXT_DEC_13)) — return when: розробник попросить.
-- Receipt за формою підсумку Code Mode ([SP_NEXT_DEC_14](./next_steps.sp.md#SP_NEXT_DEC_14)) — return when: форма підсумку `REPL` стане відомою з документації чи зонда.
+- Кілька викликів `Promise.all` одним кроком: зонд, чи хост приймає й виконує кілька шматків `tool` одного кроку хука (тригер [SP_NEXT_DEC_04](./next_steps.decisions.sp.md#SP_NEXT_DEC_04)) — return when: S8 покаже плани з `Promise.all` на 3 і більше виклики щонайменше в третині прогонів, або розробник попросить. Перевірка тригера (фаза 9): у S8 і дозамірах 0 з 13 планів мали `Promise.all` — не спрацював.
+- Посилення захисту: приховані значення в рядках кроків ([SP_NEXT_DEC_09](./next_steps.decisions.sp.md#SP_NEXT_DEC_09) B), операція хоста довша за SLICE_MS (§05_04), інструмент, який у режимі auto дозволяє лише класифікатор, і плагін вище Check у `tool.check` (SP_NEXT §03_03, [DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18); шлях — вердикт `ask` для кроку, на який спрацював `tool.judge`, потребує зонда) — return when: мод працює стабільно після фази 9 (пам'ять проєкту «спершу прототип»), рішення розробника.
+- Автор на сторінці «Сесія» для інструментів без поля опису ([SP_NEXT_DEC_13](./next_steps.decisions.sp.md#SP_NEXT_DEC_13)) — return when: розробник попросить.
+- Receipt за формою підсумку Code Mode ([SP_NEXT_DEC_14](./next_steps.decisions.sp.md#SP_NEXT_DEC_14)) — return when: форма підсумку `REPL` стане відомою з документації чи зонда.
 - Живі прогони на opus — return when: розробник попросить (пам'ять проєкту: живі прогони на sonnet).
 - Робота на Windows (`PowerShell` як `$`) — return when: мод запускають на Windows.
-- Поділ парасольки SP_NEXT за `soft_split` (фаза 4: 8 006 слів, вердикт split-planned; після фази 9 — 8 282): розділ DEC_01–DEC_18 — в окремий файл з переписом посилань, як у кроці A фази 1; сам план після фази 9 — ≈ 9 000 слів (completed) — **Взято** (розробник, 2026-12-22): робота 7 черги [task_20261222_115931_audit-decisions](../.dev_flow/tasks/task_20261222_115931_audit-decisions.md).
 - Точне місце відмови за глибиною на межі MAX_NESTING (рецензія фази 2, раунд 2, F2): розбір бачить висоту вузла-контейнера (скрипт, блок, масив, виклик) лише після його останньої частини, тож за глибини рівно на межі відмова називає початок контейнера, а помилка правила 3 чи 4 в його пізнішій частині йде першою (виняток записано в lang [§03_01](./next_steps.lang.sp.md#SP_NEXT_03_01) правило 3); шляхи — у `mk` порівнювати висоту з кількістю відкритих вузлів, які напевно стануть предками, або перевіряти глибину останньою, після розбору, і називати перший за текстом надто глибокий вузол; тим самим кроком — точніший текст для `await` у параметрах async-функції — return when: відмову за глибиною зустріне живий прогін чи серія S8, або розробник попросить.
 
 ## Design Decisions  {#PL_NEXT_DEC}
@@ -416,7 +415,7 @@ Items deferred from the current implementation cycle (each names the trigger tha
 > **Status:** resolved (agent)
 > **Date:** 2026-12-18
 
-**Question:** Як інтерпретатор зупиняється на `await` незавершеного виклику й продовжує в наступній події хоста, з кількома задачами async-функцій ([SP_NEXT_DEC_17](./next_steps.sp.md#SP_NEXT_DEC_17))?
+**Question:** Як інтерпретатор зупиняється на `await` незавершеного виклику й продовжує в наступній події хоста, з кількома задачами async-функцій ([SP_NEXT_DEC_17](./next_steps.decisions.sp.md#SP_NEXT_DEC_17))?
 
 **Options considered:**
 | Option | Consequence |
@@ -451,6 +450,7 @@ Items deferred from the current implementation cycle (each names the trigger tha
 
 > **Status:** resolved (agent)
 > **Date:** 2026-12-18
+> **Доповнено:** 2026-12-23, [DEC_06](#PL_NEXT_DEC_06) — варіант C виконано після реалізації
 
 **Question:** Парасолька SP_NEXT після DEC_17 і рецензії плану має 8 323 слова, понад `soft_split` (8 000), а фаза 1 допише в неї факти зондів. Ділити її і як?
 
@@ -465,16 +465,35 @@ Items deferred from the current implementation cycle (each names the trigger tha
 **Rationale:** dev-flow Docs Scaling: понад `soft_split` поділ планується на наступній змістовній правці, а наступна змістовна правка — фаза 1; контракти хуків групуються з модулями фази 5, як дочірні файли SP_NVAL за модулями ([PL_NVAL_DEC_02](./named_values.plan.md#PL_NVAL_DEC_02)).
 **Rejected because:** B — текст понад межею під час усієї реалізації; C — рішення найкраще читати поруч зі структурами й PlanCall.
 
+### DEC_06 — Другий поділ парасольки SP_NEXT: рішення §07  {#PL_NEXT_DEC_06}
+
+> **Status:** resolved
+> **Date:** 2026-12-23
+> **Decision owner:** developer
+> **Level:** plan
+
+**Question:** Після реалізації парасолька SP_NEXT знову понад `soft_split`: 8 332 слова, з них 40 % — §07 з рішеннями. [DEC_05](#PL_NEXT_DEC_05) відхилила винесення §07. Чи ділити далі і як?
+
+**Options considered:**
+| Option | Consequence |
+|--------|-------------|
+| A — Винести DEC_01–DEC_18 у `next_steps.decisions.sp.md`, у §07 лишити покажчик | Парасолька ≈ 5 300 слів; хто міняє правило, відкриває рішення окремо, за посиланням з контракту; зразок — SP_CTX |
+| B — Прибрати старі рядки Changelog | ≈ 7 600 слів; наступна зміна мода знову може перейти поріг |
+
+**Decision:** A. Розробник: «D — Поділ специфікації next-steps» (2026-12-22), план — «Ok» (2026-12-23).
+**Rationale:** Підстава відмови в DEC_05 — «рішення найкраще читати поруч зі структурами й PlanCall» — стосувалась часу реалізації, коли рішення ще мінялись разом зі структурами. Нова обставина: реалізацію завершено (фази 1–9), рішення читають лише тоді, коли міняють контракт. Цей план (≈ 9 300 слів, `completed`) не ділимо: його фази завершено, далі в ньому з'являються лише записи рішень і пункти беклогу.
+**Rejected because:** B — знімає перевищення лише до наступної зміни.
+
 ## Changelog
 
 | Date | Change |
 |------|--------|
-| 2026-12-18 | Initial version: дев'ять фаз, зонди першими (DEC_01); власний розбір — розробник (DEC_02); прогалину async-функцій SP_NEXT закрито до плану ([SP_NEXT_DEC_17](./next_steps.sp.md#SP_NEXT_DEC_17)) |
+| 2026-12-18 | Initial version: дев'ять фаз, зонди першими (DEC_01); власний розбір — розробник (DEC_02); прогалину async-функцій SP_NEXT закрито до плану ([SP_NEXT_DEC_17](./next_steps.decisions.sp.md#SP_NEXT_DEC_17)) |
 | 2026-12-18 | Рецензія, раунд 3 (без `must`; S4 — `should`, повтор 2, deferrable за критичності peripheral, застосовано): ескіз фази 3 — помилка перейнятого верхнім рівнем значення, повторного підсумку немає, обхід залежних углиб; рядок вузла |
 | 2026-12-18 | Рецензія, раунд 2 (FAIL: 1 `must` — §01_03 і §02_06 SP_NEXT по-різному читали `await`): ескіз фази 3 — залежні незавершених значень, переймання, `Promise.all`, цикл із взаємним очікуванням; `unawaited(state)`; межа зрізу без `finally`; `agentId` лише коли є |
 | 2026-12-18 | Рецензія, раунд 1 (FAIL: 1 `must` у SP_NEXT DEC_17 — повернене незавершене значення й `Promise.all`): Verify фаз 3 і 5 розведено за модулями; залежність фази 6 від кроку A фази 1; посилання при поділі; `agentId` субагента з `next(e)` `agent.spawn`; синхронний обхід піддерев без `await` (DEC_03 A, варіант D) |
 | 2026-12-18 | Фаза 1: поділ парасольки SP_NEXT (крок A), зонди P1–P11 у `next-steps-p1/` (крок B), Result за хостом і прогоном; Status → in-progress; модуль `receipt.ts` — відмова за вердиктом кроку (P7) |
-| 2026-12-18 | Рецензія фази 1, раунд 1: зонд P12 (режим auto, h1) і рядок Result; P3 і P7 — режим і «ні» unobserved; рішення розробника [DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18) у Result фази 1 і модулях `permission.ts`, `receipt.ts`; драйвери фази 1 і пункти навички 197–200 у Relevant Context |
+| 2026-12-18 | Рецензія фази 1, раунд 1: зонд P12 (режим auto, h1) і рядок Result; P3 і P7 — режим і «ні» unobserved; рішення розробника [DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18) у Result фази 1 і модулях `permission.ts`, `receipt.ts`; драйвери фази 1 і пункти навички 197–200 у Relevant Context |
 | 2026-12-18 | Рецензія фази 1, раунд 2: рядок P12 у таблиці зондів; Verify фаз 4–5 — рядки StepReceipt, яких вимагає DEC_18; рядок P12 Result без «тримає»; Backlog — інструмент лише для класифікатора й плагін вище в `tool.check` |
 | 2026-12-19 | Фаза 2: Verify — рядок «вкладеність»; примітка про MAX_NESTING і доповнений перелік конструкцій поза мовою |
 | 2026-12-19 | Рецензія фази 2, раунд 1: примітка фази 2 — глибина дерева, області, null у шматку тегованого шаблону; фаза 3 — обхід не глибше за MAX_NESTING; фаза 4 — відкрите питання Q1 (сирий чи оброблений текст `$`) |
@@ -489,3 +508,4 @@ Items deferred from the current implementation cycle (each names the trigger tha
 | 2026-12-19 | Фаза 9 DONE: серія S8 і рішення DEC_06; встановлення, порядок хуків (`next-steps` вище за рішенням розробника), `/reload-plugins`, відкат; Backlog — злам кешу після довгого плану; план completed |
 | 2026-12-19 | Рецензія фази 9, раунд 1: Result — дозаміри без `--max-budget-usd`, числа, auto; Backlog — межа зламу, перевірка тригера `Promise.all`, розмір плану |
 | 2026-12-22 | Рішення розробника ([task_20261222_115931_audit-decisions](../.dev_flow/tasks/task_20261222_115931_audit-decisions.md)): поділ парасольки SP_NEXT взято в роботу |
+| 2026-12-23 | [DEC_06](#PL_NEXT_DEC_06): рішення SP_NEXT винесено в дочірній файл; пункт беклогу про поділ виконано ([task_20261223_092818_next-decisions](../.dev_flow/tasks/task_20261223_092818_next-decisions.md)) |

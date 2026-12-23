@@ -10,7 +10,7 @@
 
 ## Contents
 
-Розділи цього файлу (контракти, структури й рішення — у [парасольці](./next_steps.sp.md), мова плану й інтерпретатор — у [lang](./next_steps.lang.sp.md)):
+Розділи цього файлу (контракти й структури — у [парасольці](./next_steps.sp.md), рішення — у [decisions](./next_steps.decisions.sp.md), мова плану й інтерпретатор — у [lang](./next_steps.lang.sp.md)):
 
 - [05_01. Contract Tests](#SP_NEXT_05_01)
 - [05_02. Invariant Verification](#SP_NEXT_05_02)
@@ -36,7 +36,7 @@
 | PermissionCheck | план у режимі auto, режим невідомий | вердикт ядра `ask` | `ask` без змін; у режимі auto ідентифікатор плану — у `judgedPlans` | unit |
 | PermissionCheck | план у `acceptEdits` | `ask` | `allow`; `deny` лишається `deny` | unit |
 | PermissionCheck | крок плану з `judged` у режимі auto, голий `ask` | вердикт ядра `ask` лише з `reason`; `deny` | `allow`, `current.verdict` = `allow`; `deny`, `current.verdict` = `deny` | unit |
-| PermissionCheck | крок плану з `judged` у режимі auto, `ask` не голий ([DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18)) | `ask` з `rule` (правило людини); з `setting`; з `hook`; з `plugin`; з `ceiling`; `ask` на `AskUserQuestion` | `ask` без змін, `current.verdict` = `ask` у кожному випадку | unit |
+| PermissionCheck | крок плану з `judged` у режимі auto, `ask` не голий ([DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18)) | `ask` з `rule` (правило людини); з `setting`; з `hook`; з `plugin`; з `ceiling`; `ask` на `AskUserQuestion` | `ask` без змін, `current.verdict` = `ask` у кожному випадку | unit |
 | PermissionCheck | крок плану без `judged` у режимі auto (план прийнято в `acceptEdits`) | `ask` | `ask` без змін | unit |
 | PermissionCheck | план у режимі auto, ядро дозволило правилом людини | вердикт ядра `allow` з правилом | `allow` без змін; ідентифікатора немає в `judgedPlans`; кроки — вердикт ядра | unit |
 | PermissionCheck | субагент з `permissionMode` | `agent.spawn` з `permissionMode: default`, сесія в auto, план субагента | план: `ask` → `allow`; крок: вердикт ядра | unit |
@@ -47,7 +47,7 @@
 | ModStep | збій хука після шматків мода | `.catch` після всіх чотирьох шматків; після двох | решти шматків немає, підсумок кроку (`tool_use`, вхід кроку); дано `input` і `stop`, підсумок; PlanRun немає; крок без жодного шматка — до моделі | unit |
 | ModStep | PlanRun `stepping`, квитанція до хука не дійшла | рядок результату без помилки; з помилкою; рядка немає | підсумок і наступний крок; `lost`; `lost` | unit |
 | StepReceipt | ланцюжок | квитанція виклику 1 | підсумок у скрипті; результат без змін; виклик 2 в голові черги | unit |
-| StepReceipt | відмова кроку ([DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18)) | `{ deny }`; результат з `isError` при вердикті кроку `deny`; при `ask` (відмова й провал після «так» людини); при null (плагін нижче відповів на виклик сам) | `deny` з причиною хоста й реченням STOPPED `at call N`: `denied`; `denied`; `asked` в обох випадках; `unjudged`; PlanRun немає | unit |
+| StepReceipt | відмова кроку ([DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18)) | `{ deny }`; результат з `isError` при вердикті кроку `deny`; при `ask` (відмова й провал після «так» людини); при null (плагін нижче відповів на виклик сам) | `deny` з причиною хоста й реченням STOPPED `at call N`: `denied`; `denied`; `asked` в обох випадках; `unjudged`; PlanRun немає | unit |
 | StepReceipt | вердикту немає, перевірка входу інструмента відмовила | `<tool_use_error>Blocked: …</tool_use_error>` | `deny` з причиною без зовнішньої обгортки й `unjudged`; причина перевірки наперед у REFUSED_CHECK — без крапки в кінці | unit |
 | StepReceipt | режим auto, план з `judged`, правило `ask` людини | крок `echo X` під правилом `Bash(echo X*)`: Check лишає `ask`, хост відмовляє помилкою | зупинка `asked`, `catch` скрипта не виконано | unit |
 | StepReceipt | помилка інструмента | результат з `isError` при вердикті `allow` | підсумок виклику: для `tools.<name>` — Receipt з `isError` (не кидається), для `` $`…` `` без `nothrow()` — відхилення ShellError; план іде далі | unit |
@@ -90,7 +90,7 @@
 | `calls + len(queue)` ≤ MAX_CALLS | скрипт з 60 викликами без `await` | unit |
 | Зупинка не виконує `catch` і `finally` | лічильник у скрипті | unit |
 | Мод нічого не пише на диск | порт файлів у тестах не має запису | unit |
-| План у режимі auto не дозволяє мод; крок мод дозволяє лише в режимі auto, лише для плану з `judged` і лише на голий `ask` ([DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18)) | таблиця режимів × вердиктів (з полями `rule`, `setting`, `hook`, `plugin`, `ceiling`) × `judged` | unit |
+| План у режимі auto не дозволяє мод; крок мод дозволяє лише в режимі auto, лише для плану з `judged` і лише на голий `ask` ([DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18)) | таблиця режимів × вердиктів (з полями `rule`, `setting`, `hook`, `plugin`, `ceiling`) × `judged` | unit |
 | Помилка кроку доходить до скрипта лише при `current.verdict` = `allow` | таблиця вердиктів × форм результату | unit |
 
 ### 05_03. Integration Scenarios  {#SP_NEXT_05_03}
@@ -125,7 +125,7 @@
 | Метод `$`-обіцянки після кроку її виклику | `const p = $\`a\`; await p; p.nothrow()` | `TypeError` з текстом методу `$` (lang §03_02); до кроку (виклик — голова черги) метод ще діє | unit |
 | `log` значення зі спільними частинами | `x = [x, x]` 40 разів, `log(x)` | рядок одразу, до межі побудови; CUT — `at least` | unit |
 | Заголовок довший за MAX_RETURN_CHARS | `throw new Error(<25 000 символів>)` | кінець заголовка обрізано, рядок CUT, весь текст ≤ MAX_RETURN_CHARS | unit |
-| Повернене з прихованим значенням | скрипт повертає розгорнуте значення | маскування залежить від порядку хуків двох плагінів рівня user. Коли `tool.call` `named-values` стоїть вище за хук `next-steps` (порядок установлення, прогін nv3i фази 9), він маскує `context` (`hooks/mask.ts`), але його відповідь `{ result, context }` хост відхилив (HooksError: хук не може змінити запис `context`, який дав `next`, — зонд `ctx-keep-probe` c1, 2026-12-20), і `named-values` приховав результат останнього кроку цілком: витоку немає, повернене губилося. Після виправлення TD_20261219_143834 ([SP_NVAL_DEC_24](./named_values.sp.md#SP_NVAL_DEC_24)) `named-values` відповідає `{ deny }`, що несе результат кроку й повернене, замасковані (живий прогін v1 зонда з плагіном нижче, що додає нотатку з прихованим значенням; із самим `next-steps` нижче не повторено: на цій машині `next-steps` стоїть вище). Коли нижче (прогін nv1 фази 8 з `--plugin-dir`, nv3j фази 9), `context` мода він не маскує, а повернене несе лише результати, які він уже замаскував; тригер [DEC_09](./next_steps.sp.md#SP_NEXT_DEC_09) | live |
+| Повернене з прихованим значенням | скрипт повертає розгорнуте значення | маскування залежить від порядку хуків двох плагінів рівня user. Коли `tool.call` `named-values` стоїть вище за хук `next-steps` (порядок установлення, прогін nv3i фази 9), він маскує `context` (`hooks/mask.ts`), але його відповідь `{ result, context }` хост відхилив (HooksError: хук не може змінити запис `context`, який дав `next`, — зонд `ctx-keep-probe` c1, 2026-12-20), і `named-values` приховав результат останнього кроку цілком: витоку немає, повернене губилося. Після виправлення TD_20261219_143834 ([SP_NVAL_DEC_24](./named_values.sp.md#SP_NVAL_DEC_24)) `named-values` відповідає `{ deny }`, що несе результат кроку й повернене, замасковані (живий прогін v1 зонда з плагіном нижче, що додає нотатку з прихованим значенням; із самим `next-steps` нижче не повторено: на цій машині `next-steps` стоїть вище). Коли нижче (прогін nv1 фази 8 з `--plugin-dir`, nv3j фази 9), `context` мода він не маскує, а повернене несе лише результати, які він уже замаскував; тригер [DEC_09](./next_steps.decisions.sp.md#SP_NEXT_DEC_09) | live |
 
 ### 05_05. Зонди першої фази плану  {#SP_NEXT_05_05}
 
@@ -135,16 +135,16 @@
 |------|---------|------------|
 | P1 | Форма результату Bash з ненульовим виходом: рядок статусу (текст, місце), поля структурованого результату (`stdout`, `stderr`) | ExitStatus, ShellOutput (§01_03, §02_05) |
 | P2 | Структурований результат Read: вміст без номерів рядків, ознака неповного файла | FileValue |
-| P3 | `$.tool.check` з хуків `tool.run` і `tool.call` мода: не блокується; його вердикт (запит плагіна без `agentId` і без хуків PreToolUse) проти вердикту кроку на той самий вхід — у головному ході й у субагенті; форма відповіді для імені, якого немає; відкладений, не завантажений інструмент — чи є він у `$.tool.list()` і що повертає його крок | перевірка наперед (§02_06, [DEC_07](./next_steps.sp.md#SP_NEXT_DEC_07)) |
-| P4 | Повідомлення людини, поки кроки йдуть без запитів: чи з'являється `queued_command`, і в якому порядку щодо `tool.call` кроку | зупинка `person` ([DEC_10](./next_steps.sp.md#SP_NEXT_DEC_10)) |
+| P3 | `$.tool.check` з хуків `tool.run` і `tool.call` мода: не блокується; його вердикт (запит плагіна без `agentId` і без хуків PreToolUse) проти вердикту кроку на той самий вхід — у головному ході й у субагенті; форма відповіді для імені, якого немає; відкладений, не завантажений інструмент — чи є він у `$.tool.list()` і що повертає його крок | перевірка наперед (§02_06, [DEC_07](./next_steps.decisions.sp.md#SP_NEXT_DEC_07)) |
+| P4 | Повідомлення людини, поки кроки йдуть без запитів: чи з'являється `queued_command`, і в якому порядку щодо `tool.call` кроку | зупинка `person` ([DEC_10](./next_steps.decisions.sp.md#SP_NEXT_DEC_10)) |
 | P5 | `turn.step` з `agentId`, на який відповіли без `next` | охоплення субагентів ([C_NEXT_DEC_05](./next_steps.concept.md#C_NEXT_DEC_05)) |
-| P6 | `permissionMode` субагента в `agent.spawn`: чи приходить і чи збігається з режимом, у якому хост судить його виклики | режим агента (§02_03, [DEC_06](./next_steps.sp.md#SP_NEXT_DEC_06)) |
+| P6 | `permissionMode` субагента в `agent.spawn`: чи приходить і чи збігається з режимом, у якому хост судить його виклики | режим агента (§02_03, [DEC_06](./next_steps.decisions.sp.md#SP_NEXT_DEC_06)) |
 | P7 | Хост приймає подовжений текст `deny` | речення STOPPED на відмові (§02_05) |
 | P8 | `Edit` після кроку мода з `Read` того самого файла: правило хоста «спершу прочитати» зараховує крок мода | приклад навички з правкою |
-| P9 | Імена й поле `description` інструментів DESC_TOOLS у переліку хоста (`Agent` чи `Task`, `PowerShell`) | DESC_TOOLS (§01_07, [DEC_16](./next_steps.sp.md#SP_NEXT_DEC_16)) |
-| P10 | Сесія з Code Mode і модом: чи чекає виклик скрипта `REPL` зупиненого результату, коли хуки мода зареєстровані; чи чує хук з матчером `{ tool: "REPL" }` виклик `REPL` | §02_09, [DEC_08](./next_steps.sp.md#SP_NEXT_DEC_08) |
+| P9 | Імена й поле `description` інструментів DESC_TOOLS у переліку хоста (`Agent` чи `Task`, `PowerShell`) | DESC_TOOLS (§01_07, [DEC_16](./next_steps.decisions.sp.md#SP_NEXT_DEC_16)) |
+| P10 | Сесія з Code Mode і модом: чи чекає виклик скрипта `REPL` зупиненого результату, коли хуки мода зареєстровані; чи чує хук з матчером `{ tool: "REPL" }` виклик `REPL` | §02_09, [DEC_08](./next_steps.decisions.sp.md#SP_NEXT_DEC_08) |
 | P11 | Рядок результату кроку в `$.session.messages({ last: 2 })` (у субагенті — з його `agentId`), коли плагін вище відповів на `tool.call` сам: текст, ознака помилки; у головному ході й у ході субагента | §02_04 |
-| P12 | Режим auto: які поля несе вердикт ядра на правило `ask` людини і на голий `ask` режиму; чи виконується піднятий голий `ask` кроку і як приходить його помилка; як хост відмовляє на правило `ask` без людини | Bare і зупинка `asked` (§02_03, §02_05, [DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18); додано рецензією фази 1, раунд 1) |
+| P12 | Режим auto: які поля несе вердикт ядра на правило `ask` людини і на голий `ask` режиму; чи виконується піднятий голий `ask` кроку і як приходить його помилка; як хост відмовляє на правило `ask` без людини | Bare і зупинка `asked` (§02_03, §02_05, [DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18); додано рецензією фази 1, раунд 1) |
 
 Відповіді зондів (фаза 1 плану, CLI 2.1.347, 2026-12-18) — у Result [фази 1 PL_NEXT](./next_steps.plan.md#PL_NEXT_P1): P1–P9, P11 і P12 — `observed` (P11: рядок без помилки в ході субагента — `unobserved`; P3 і рівність вердиктів — режим acceptEdits, P12 — режим auto, головний хід; `default` не перевірено), P10 — `unobserved` (Code Mode вимкнено в налаштуваннях людини). Факти лягли в розділи, які зонди вирішують: [§02_03–02_05, §02_08–02_09](./next_steps.hooks.sp.md), [lang §01_03, §02_06](./next_steps.lang.sp.md#SP_NEXT_01_03), StepCall `verdict` ([§01_05](./next_steps.sp.md#SP_NEXT_01_05)), тригери DEC_07, DEC_10, DEC_16 і [C_NEXT_DEC_05](./next_steps.concept.md#C_NEXT_DEC_05).
 
@@ -154,12 +154,12 @@
 |------|--------|
 | 2026-12-18 | Поділ набору SP_NEXT за `soft_split` (рецензія, раунд 1: парасолька виросла до 9 462 слів): §05_01–05_05 перенесено з [парасольки](./next_steps.sp.md) дослівно, якорі без змін |
 | 2026-12-18 | Рецензія, раунд 2: інваріанти черги й `judged` (§05_02); дозвіл правилом у режимі auto й позначка Code Mode агента (§05_01); P3 — відкладений інструмент; P11 — у ході субагента |
-| 2026-12-18 | Async-функції ([DEC_17](./next_steps.sp.md#SP_NEXT_DEC_17)): рядок тесту Advance (§05_01) |
+| 2026-12-18 | Async-функції ([DEC_17](./next_steps.decisions.sp.md#SP_NEXT_DEC_17)): рядок тесту Advance (§05_01) |
 | 2026-12-18 | Рецензія плану PL_NEXT, раунд 1: рядки Advance — повернене незавершене значення й `Promise.all` як значення, порядок задач і взаємне очікування (§05_01) |
 | 2026-12-18 | Рецензія плану PL_NEXT, раунд 2: порядок правил 3 і 4 у відмовах; межа зрізу в `try`/`finally`; переймання верхнім рівнем і неочікувані значення (§05_01) |
 | 2026-12-18 | Рецензія плану PL_NEXT, раунд 3: неочікувані значення не останньою інструкцією; помилка перейнятого верхнім рівнем значення — THREW (§05_01) |
 | 2026-12-18 | Фаза 1 PL_NEXT: рядки StepReceipt — відмова як результат з помилкою при вердикті не `allow`, помилка інструмента при `allow` (§05_01); відповіді зондів — покажчик на Result фази 1 (§05_05) |
-| 2026-12-18 | Рецензія фази 1 PL_NEXT, раунд 1 ([DEC_18](./next_steps.sp.md#SP_NEXT_DEC_18)): рядки PermissionCheck (голий `ask`, `ask` з `rule`/`setting`/`hook`/`plugin`/`ceiling`, PERSON_TOOLS, `.catch`, вердикт кроку), StepReceipt (`denied`, `asked`, `unjudged`; правило `ask` людини в режимі auto; `exitCode` з `returnCodeInterpretation`; FileValue при `ask`) і інваріанти (§05_01–05_02); S2, S3 (§05_03); `AskUserQuestion` (§05_04); зонд P12 і застереження P11 та режимів (§05_05) |
+| 2026-12-18 | Рецензія фази 1 PL_NEXT, раунд 1 ([DEC_18](./next_steps.decisions.sp.md#SP_NEXT_DEC_18)): рядки PermissionCheck (голий `ask`, `ask` з `rule`/`setting`/`hook`/`plugin`/`ceiling`, PERSON_TOOLS, `.catch`, вердикт кроку), StepReceipt (`denied`, `asked`, `unjudged`; правило `ask` людини в режимі auto; `exitCode` з `returnCodeInterpretation`; FileValue при `ask`) і інваріанти (§05_01–05_02); S2, S3 (§05_03); `AskUserQuestion` (§05_04); зонд P12 і застереження P11 та режимів (§05_05) |
 | 2026-12-18 | Рецензія фази 1 PL_NEXT, раунд 2: ShellOutput — ключ `returnCodeInterpretation` без значення, результат без помилки поза винятком (§05_01); крок з розгорнутим `named-values` входом і порядок хуків (§05_04); P1–P12 у вступі |
 | 2026-12-19 | Фаза 2 PL_NEXT: рядок PlanCall «вкладеність» (MAX_NESTING) |
 | 2026-12-19 | Рецензія фази 2 PL_NEXT, раунд 1: рядок «вкладеність» — ланцюжки зліва відмовляють; рядок «області й теговані шаблони» |

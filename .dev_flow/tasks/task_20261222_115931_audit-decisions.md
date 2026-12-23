@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261222_115931_audit-decisions`
 > **Created:** 2026-12-22 11:59
-> **Last updated:** 2026-12-23 09:16
+> **Last updated:** 2026-12-23 09:38
 > **Status:** `in-progress`
 > **Contributors:** `claude-session-02ede1f2`
 > **Autonomy:** `checkpoints`
@@ -48,7 +48,7 @@
 ## Subtasks
 
 ### Subtask: запис рішень і черга
-> Author: `claude-session-02ede1f2` — Created: 11:59 — Last updated: 09:16 — Status: `in-progress`
+> Author: `claude-session-02ede1f2` — Created: 11:59 — Last updated: 09:38 — Status: `in-progress`
 
 **Goal:** записати рішення в реєстри й вести чергу до кінця.
 
@@ -67,14 +67,19 @@
 3. [x] Розбір сесії 02ede1f2, закриття `task_20261010_083402_stage-cleanup`
 4. [x] Сторінка «Сесія»: час етапів і нотатки оповідача — беклог PL_SESS — [task_20261223_081743_stage-times](task_20261223_081743_stage-times.md)
 5. [x] named-values: документи навички, які субагент отримує обрізаними (`TD_20261217_182046_guide-subagent-cut`), і P1, P5 з `TD_20261213_000823_named-values-round19` — [task_20261223_085828_guide-size](task_20261223_085828_guide-size.md)
-6. [ ] Листи сесії dev-flow: `TD_20261222_101121_audit-lost-traces`, `TD_20261217_155501_reviewer-report-format`, `TD_20261203_165141_task-file-times` — спершу звірити з навичкою
-7. [ ] Поділ парасольки SP_NEXT — беклог PL_NEXT
+6. [x] Листи сесії dev-flow: `TD_20261222_101121_audit-lost-traces`, `TD_20261217_155501_reviewer-report-format`, `TD_20261203_165141_task-file-times` — звірено з навичкою (beffe98) і надіслано сесії `dev-flow-84` 2026-12-23
+7. [x] Поділ парасольки SP_NEXT — беклог PL_NEXT — [task_20261223_092818_next-decisions](task_20261223_092818_next-decisions.md)
 8. [ ] Засів `journal-scan` і його перевірка довіри — `TD_20261214_133851_journal-scan-seed`
 9. [ ] Пошта агентів: звірка з хостом 2.1.355 — `task_20261126_113903_agent-messaging`
 
-**Next:** робота 6 черги — листи сесії dev-flow: `TD_20261222_101121_audit-lost-traces`, `TD_20261217_155501_reviewer-report-format`, `TD_20261203_165141_task-file-times`; спершу звірити з навичкою dev-flow, фаза за `phases/do.md` § Change Classes
+**Next:** робота 8 черги — засів `journal-scan` і його перевірка довіри (`TD_20261214_133851_journal-scan-seed`); показати план до змін — навичка dev-flow, `phases/tool.md`
 
 **Activity:**
+- 2026-12-23 09:38 — роботи 6 і 7 завершено, розробник погодив спільний коміт: «Ok»
+- 2026-12-23 09:33 — робота 7: план погоджено («Ok»), поділ зроблено, рецензія разом із записами роботи 6 — у файлі задачі next-decisions
+- 2026-12-23 09:25 — `dev-flow-84` записала всі три рекомендації у свій реєстр (`candidate`, без коміту); номери — в наших записах todos
+- 2026-12-23 09:23 — робота 6: рекомендації надіслано сесії `dev-flow-84` за словом розробника; три записи — знову `candidate` з тригером «нова версія навички», як велить `references/experience-capture.md` § Defects of what the work uses
+- 2026-12-23 09:20 — робота 6, звірка з навичкою (beffe98): audit-lost-traces і reviewer-report-format чинні; task-file-times уже є в її реєстрі (`TD_20261122_161500_activity-clock`). Причина в audit-lost-traces записана хибно: правило про `outcomes:` діє в навичці з 2026-11-11, до тих шести задач, — пропущено крок закриття
 - 2026-12-23 09:16 — робота 5 завершена: документи навички named-values, P5; P1 закрито без змін
 - 2026-12-23 08:53 — робота 4 завершена: фаза 23 PL_SESS
 - 15:37 — спільна рецензія записів робіт 2 і 3: раунд 1 FAIL (скрипт сплутав вердикти підказки мода), раунд 2 WARNINGS, раунд 3 confirm PASS
