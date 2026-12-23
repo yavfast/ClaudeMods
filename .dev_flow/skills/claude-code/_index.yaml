@@ -66,9 +66,9 @@ skills:
     applies_to: { paths: ["mods/**"] }
   - file: plugin-hooks-steps.md
     skill: ClaudeCodePluginHooksSteps
-    topics: [turn.step, steps, answeredWithoutRequest, auto-mode, classifier, tool.judge, tool.check, permissions, engine-state, permission-mode, agent.call, ask-rule, sec-default, code-mode, REPL, tool.call, deny, tool-results, queued_command, agent.spawn, subagents, tool.list, catch, dialog, plugin-order, workflow, prompt-cache, lookback, enabledPlugins, reload-plugins]
+    topics: [effort, rate-limits, session.measure, turn.step, steps, answeredWithoutRequest, auto-mode, classifier, tool.judge, tool.check, permissions, engine-state, permission-mode, agent.call, ask-rule, sec-default, code-mode, REPL, tool.call, deny, tool-results, queued_command, agent.spawn, subagents, tool.list, catch, dialog, plugin-order, workflow, prompt-cache, lookback, enabledPlugins, reload-plugins]
     source: implementation
-    updated: 2026-12-22
+    updated: 2026-12-23
     written_against: Claude Code 2.1.347
     state: stale
     promotion: candidate

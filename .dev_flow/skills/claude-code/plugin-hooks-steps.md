@@ -1,9 +1,9 @@
 ---
 skill: ClaudeCodePluginHooksSteps
 domain: claude-code
-topics: [turn.step, steps, answeredWithoutRequest, auto-mode, classifier, tool.judge, tool.check, permissions, engine-state, permission-mode, agent.call, ask-rule, sec-default, code-mode, REPL, tool.call, deny, tool-results, queued_command, agent.spawn, subagents, tool.list, catch, dialog, plugin-order, workflow, prompt-cache, lookback, enabledPlugins, reload-plugins]
+topics: [effort, rate-limits, session.measure, turn.step, steps, answeredWithoutRequest, auto-mode, classifier, tool.judge, tool.check, permissions, engine-state, permission-mode, agent.call, ask-rule, sec-default, code-mode, REPL, tool.call, deny, tool-results, queued_command, agent.spawn, subagents, tool.list, catch, dialog, plugin-order, workflow, prompt-cache, lookback, enabledPlugins, reload-plugins]
 source: implementation
-updated: 2026-12-22
+updated: 2026-12-23
 kind: procedural
 promotion: candidate
 freshness:
@@ -112,8 +112,25 @@ freshness:
    - Коли `named-values` вище, а плагін нижче додав до результату `context` з прихованим значенням: `named-values` повертає `{ result, context }` без `ref`, хост пише `named-values: tool.call hook refused after its next() was answered: what ran beneath it is not undone` і `hook failed closed: … errorKind=HooksError`, `.catch` `named-values` приховує результат цілком (`masking failed`). Відповідь лише з `{ result }` (змінений результат без `context`) хост приймає лише тоді, коли `next` не дав `context`; над `next` з `context` — відмова (пункт [207](plugin-hooks-context.md#p207), варіант v4). Причина — не `ref`: хост не бере відповіді, що змінює чи пропускає запис `context`, який дав `next` (пункт [207](plugin-hooks-context.md#p207), зонд 2026-12-20); `named-values` відтоді віддає в такому разі `{ deny }` із замаскованим результатом і нотатками (TD_20261219_143834, SP_NVAL_DEC_24).
    - `/reload-plugins` у сесії терміналу, відкритій з вимкненим плагіном, після `claude plugin enable` пише `Reloaded: 9 plugins · …` і дає його інструмент (зареєстрований у `session.start`) — модель викликала його в тій самій сесії (rl1); `claude plugin disable` — нова сесія без інструмента (rb1).
 
+<a id="p211"></a>
+211. **Effort посеред ходу змінює лише навичка з полем `effort` (або `turn.step` на кроці з новим вводом); рівень, переписаний у `turn.step` на самих результатах інструментів, хост не надсилає** (CLI 2.1.355, 2026-12-23; підставний API, 16 прогонів, і жива сесія sonnet 5.5; спайк `docs/limits_effort.spike.md`, зонд `.dev_flow/cache/live-test/effort-probe/`).
+   - Хост ставить рівень у system-повідомлення посеред розмови (`output_config.effort`), тож префікс кешу цілий: `cache_read` 79 500 → 87 365 через три зміни рівня (sonnet 5.5, наживо). `turn.step` на Opus 5.6, Sonnet 5.6 і 5.5, Haiku 5.5 поводиться однаково (підставний API); переписаний на кроці з вводом рівень діє до кінця ходу.
+   - Навичка, викликана моделлю, діє до кінця ходу, угору й униз, багато разів; працює і в субагента. Навичка без `effort` теж є «вводом»: `turn.step` на кроці після неї рівень змінює. Інструмент мода — ні: його рівень набуде чинності з першого кроку наступного ходу.
+   - `e.effort` у `turn.step` показує рівень, який просять, а не надісланий: після переписування на результатах інструментів вірити йому не можна.
+   - `CLAUDE_CODE_EFFORT_LEVEL` сильніша за навичку, `--effort` — ні. Субагент: `effort` виклику `Agent` або рівень навички → `CLAUDE_CODE_SUBAGENT_EFFORT` → рівень сесії. В `agent.spawn` поля `effort` немає. Опис `Agent` дозволяє моделі ставити `effort` лише за вказівкою людини, CLAUDE.md чи навички.
+   - `$.prompt.submit` з `tool.run` хост відмовляє («it would wait on the turn this hook is holding»), і з `$.clock.after(0)` у ньому теж.
+   - Рядок асистента в транскрипті несе `effort`.
+   - Документовано: рівень починається з ходу з новим вводом, `tool_result` ним не є (platform.claude.com, effort-per-message). Який рівень обирати — code.claude.com model-config § Choose an effort level: `medium` — типова робота, `high` — перевірка, крайні випадки, дефекти наявного коду; рівні між моделями не переносяться.
+
+<a id="p212"></a>
+212. **Ліміти підписки мод читає безкоштовно: `$.session.usage().rateLimits` і `e.rateLimits` у `session.measure`; про показ їх моделі документація мовчить** (CLI 2.1.355, 2026-12-23, жива сесія stream-json на плані claude.ai; спайк `docs/limits_effort.spike.md`).
+   - Запис — `{ kind: 'five_hour' | 'seven_day' | 'spend_limit', percentUsed, resetsAt? }`; є після першої відповіді API, до неї й поза підпискою список порожній. `session.measure` приходить після ходу головного агента і коли вікно зрушило на цілий відсоток (`changed` містить `rateLimits`).
+   - На самому ліміті інтерактивний хост чекає скидання й продовжує сам (`autoContinueAtUsageLimit`, документація; наживо не перевірено).
+   - Рядок про ліміт у промпті без правила поведінки sonnet 5.5 не змінює (3 з 3 сесій).
+
 ## Structural events
 
 - 2026-12-18 — створено: пункт 191 перенесено дослівно з [plugin-hooks-context.md](plugin-hooks-context.md) (файл виріс до 4284 слів > `full_read_limit` 4000); пункт 192 — новий у цій самій зміні (того дня написаний у `plugin-hooks-context.md` і перенесений сюди до першого коміту); пункти 194–196 і доповнення до 192 — зі спайку next_steps (`claude-session-9aeb611f`).
 - 2026-12-18 — пункти 197–200 — з зондів фази 1 PL_NEXT (`claude-session-79f7c881`).
 - 2026-12-19 — пункти 205–206 — із серії S8 і встановлення фази 9 PL_NEXT (`claude-session-79f7c881`).
+- 2026-12-23 — пункти 211–212 — зі спайку limits_effort (`8a09d8b0`).

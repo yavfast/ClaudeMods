@@ -72,6 +72,7 @@
 | [visual_adaptive_width.spike.md](visual_adaptive_width.spike.md) | concluded | Чи може малюнок мода `visual` у картці чату (і на панелі) розкладатися під поточну ширину: `e.viewport.columns` у `ui.render` (типи 2.1.334, вебв'ю VS Code 2.1.337), повторний запит при зміні ширини, обмеження й варіанти для концепту C_VIS |
 | [guarded_steps.spike.md](guarded_steps.spike.md) | concluded | Крок без запиту до моделі: відповідь хука `turn.step` без `next` — чи виконає рушій інструмент, чи прийме API наступний запит з мисленням, скільки це заощаджує на Claude (M4 [HarnessMM](ext_adoption/harness-mm.md)); → концепт [C_NEXT](next_steps.concept.md) |
 | [next_steps.spike.md](next_steps.spike.md) | concluded | Мод `next-steps`: чи дасть класифікатор режиму auto вердикт на виклик плану без діалогу людини в інших режимах, і чи пропустить `allow` мода в `tool.judge` його кроки ([C_NEXT_DEC_04](next_steps.concept.md#C_NEXT_DEC_04)); чи виконає модуль хуків скрипт агента з паузою на кожному виклику інструмента ([C_NEXT_DEC_12](next_steps.concept.md#C_NEXT_DEC_12)); → обидва рішення закрито: кроки з дозволом у `tool.check`, власний інтерпретатор |
+| [limits_effort.spike.md](limits_effort.spike.md) | concluded | Ліміти підписки й effort: мод читає вікна 5 годин і 7 днів (`$.session.usage().rateLimits`, `session.measure`); агент змінює свій effort посеред ходу навичкою з полем `effort`, кеш цілий; рівень і модель субагентів; виміри витрат за рівнями |
 
 ## ID prefixes
 
