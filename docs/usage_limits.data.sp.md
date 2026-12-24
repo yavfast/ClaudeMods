@@ -32,7 +32,7 @@
 
 ### 01_02. Sample  {#SP_LIM_01_02}
 
-Вимір для темпу 5-годинного вікна: `{ at: Time, percent: number }`. Лише пам'ять модуля, список за часом. Виміри, старші за PACE_SPAN_MS, видаляються з кожним новим. Список очищується, коли вікно змінилося або новий відсоток менший за попередній більше ніж на 1 (інший обліковий запис).
+Вимір для темпу 5-годинного вікна: `{ at: Time, percent: number }`. Лише пам'ять модуля, список за часом. Виміри, старші за PACE_SPAN_MS, видаляються з кожним новим. Список очищується, коли вікно змінилося або новий відсоток менший за попередній більше ніж на 1 (інший обліковий запис), або 5-годинного вікна в новому списку немає.
 
 ### 01_03. WindowState  {#SP_LIM_01_03}
 
@@ -41,7 +41,7 @@
 | Field | Type | Required | Default | Constraints | Description |
 |-------|------|----------|---------|-------------|-------------|
 | `kind` | enum(`five_hour`, `seven_day`) | yes | — | один запис на вид | Яке вікно |
-| `resetsAt` | Time \| null | yes | — | — | За ним впізнають те саме вікно |
+| `resetsAt` | Time \| null | yes | — | — | За ним впізнають те саме вікно; у його межах — останній, який назвав хост |
 | `stage` | enum(`normal`, `careful`, `stop`) | yes | `normal` | §04_01 | Стадія |
 | `toldCareful` | bool | yes | false | не повертається у false в межах вікна | Повідомлення обережної стадії доставлено |
 | `toldStop` | bool | yes | false | те саме | Прохання зупинитися доставлено |
@@ -59,9 +59,9 @@
 | `signalled` | set<string> | yes | ∅ | — | Кому сигнал уже надійшов |
 | `ended` | set<string> | yes | ∅ | — | Хто звітував або завершився |
 | `delivered` | bool | yes | false | — | Головний агент отримав прохання |
-| `answered` | bool | yes | false | — | Агент передав запис або сказав, що продовжувати нічого |
+| `answered` | bool | yes | false | — | Агент передав запис або сказав, що продовжувати нічого; нове STOP знову false |
 | `closed` | bool | yes | false | — | Хід, у якому прохання доставлено, завершився |
-| `quiet` | bool | yes | false | — | Субагентам сигналів більше немає: людина написала посеред ходу після STOP або агент відповів `clear` |
+| `quiet` | bool | yes | false | — | Субагентам сигналів більше немає: людина написала посеред ходу після STOP або агент відповів `clear`; нове STOP знову false |
 | `waitUntil` | Time \| null | yes | null | ставить перший виклик `wait` | Кінець єдиного очікування субагентів |
 
 ### 01_05. StopRecord  {#SP_LIM_01_05}
@@ -102,13 +102,13 @@
 
 ### 01_07. Тексти мода  {#SP_LIM_01_07}
 
-Англійською: їх читає модель, а рядки людині однакові в усіх модах. `{window}` — `5-hour window` або `weekly window`; `{reset}` — місцевий час і скільки лишилося: `17:30, in 1 h 40 min`; день додається, коли до часу понад добу.
+Англійською: їх читає модель, а рядки людині однакові в усіх модах. `{window}` — `5-hour window` або `weekly window`; `{reset}` — місцевий час і скільки лишилося: `17:30, in 1 h 40 min`; день додається, коли до часу понад добу; часу, якого хост не назвав, відповідає `a time the host does not name`.
 
 | Ім'я | Текст |
 |------|-------|
 | CAREFUL | `usage-limits: at this pace the plan's {window} runs out about {exhaust}, before it resets ({reset}); {percent}% is used. Go on with the work in finished parts and save its state where the project keeps it. Do not start a large piece that will not finish in time, and do not launch many subagents at once. Otherwise work as usual: no rushing, no skipped checks.` |
 | ASK_WEEK | `Tell the person when the weekly window runs out and ask which work matters most until it resets.` — додається до CAREFUL тижневого вікна, якщо людину ще не питали (§02_04) |
-| STOP | `usage-limits: the plan's {window} is almost used up ({percent}%); it resets {reset}. Stop softly now: 1) finish the piece in hand, start nothing new; 2) {agents_step} 3) save the state of the work; 4) call {TOOL} with op "stop" and say what is left and where to begin, or with op "clear" if nothing is left; 5) tell the person what is done, what is left and that the work goes on after the reset, then end the turn. If only a very small piece is left, finish it first and answer with op "clear". This is not a pause by the person: the task stays in progress. If the person tells you to keep working, or has extra usage, keep working and answer with op "clear" once the task is finished.` |
+| STOP | `usage-limits: the plan's {window} is almost used up ({percent}%); it resets at {reset}. Stop softly now: 1) finish the piece in hand, start nothing new; 2) {agents_step} 3) save the state of the work; 4) call {TOOL} with op "stop" and say what is left and where to begin, or with op "clear" if nothing is left; 5) tell the person what is done, what is left and that the work goes on after the reset, then end the turn. If only a very small piece is left, finish it first and answer with op "clear". This is not a pause by the person: the task stays in progress. If the person tells you to keep working, or has extra usage, keep working and answer with op "clear" once the task is finished.` |
 | AGENTS_STEP | є субагенти: `these subagents are asked to wrap up: {list}; wait for them once with op "wait", keep their results, then stop the ones still running and name them in the record;` немає: `no subagents are running;` |
 | CLEAR | `usage-limits: the plan's {window} no longer runs out before its reset; the earlier warning is off. If you were stopping because of it, go on with the task. If a stop record of yours stands and you are doing that work, drop it with op "clear" of {TOOL}.` |
 | SUB_RULE | `If the words "usage-limits: stop signal" come with a tool result, the usage limit is about to cut you off: finish the piece in hand, start nothing new, and return your report with what is done and what is left.` |

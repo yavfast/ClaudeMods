@@ -1,0 +1,16 @@
+{
+  "name": "usage-limits",
+  "version": "0.1.0",
+  "description": "Watches the plan's usage limits: warns the agent when a window runs out before its reset, asks it and its subagents to stop softly in time, and has unfinished work go on after the reset.",
+  "author": {
+    "name": "Alexandr Yavorsky"
+  },
+  "userConfig": {
+    "autoContinue": {
+      "type": "boolean",
+      "title": "Continue after a reset",
+      "description": "Continue unfinished work by itself after a usage limit resets. Off: the agent is only reminded with your next message.",
+      "default": true
+    }
+  }
+}
