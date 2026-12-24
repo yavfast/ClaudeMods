@@ -165,7 +165,7 @@ freshness:
 | 97 | Панель у VS Code: натискання доходять, але накладання, прихований вміст за наведенням і події в SVG не працюють | [plugin-hooks-ui.md#p97](plugin-hooks-ui.md#p97) |
 | 98 | `turn.step` віддає вхід інструмента шматками ще до `tool.call` | [plugin-hooks-api.md#p98](plugin-hooks-api.md#p98) |
 | 99 | Сторінка з локального сервера мода у Simple Browser; посилання — у системний браузер; `prompt.submit` під час ходу чекає | [plugin-hooks-ui.md#p99](plugin-hooks-ui.md#p99) |
-| 100 | Бюджет `tool.call` 10 с власного часу; відповідь на `AskUserQuestion` не з чату (race з `next`), `annotations` до моделі | [plugin-hooks-api.md#p100](plugin-hooks-api.md#p100) |
+| 100 | Бюджет `tool.call` 10 с власного часу; відповідь на `AskUserQuestion` не з чату (race з `next`), `annotations` до моделі; те саме в `tool.run` власного інструмента: `$.clock.sleep` рахується, виклик процесу — ні | [plugin-hooks-api.md#p100](plugin-hooks-api.md#p100) |
 | 101 | Звіт субагента мода в VS Code іде головному агентові; `agent.report` `{ consumed }` | [plugin-hooks-api.md#p101](plugin-hooks-api.md#p101) |
 | 102 | `$.session.send` продовжує субагента лише з SendMessage; форк копіює розмову; `agent.offer` блокує форк | [plugin-hooks-api.md#p102](plugin-hooks-api.md#p102) |
 | 103 | Легкий агент мода — частки секунди на старт; запуск мода видно як `tool.call` `Agent` | [plugin-hooks-api.md#p103](plugin-hooks-api.md#p103) |

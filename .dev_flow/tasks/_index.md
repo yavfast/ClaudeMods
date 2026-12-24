@@ -23,7 +23,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Active Tasks
 
-- [task_C_LIM](task_C_LIM.md) — `8a09d8b0` — `in-progress` — Мод про ліміти плану: концепт, специфікація
+- [task_C_LIM](task_C_LIM.md) — `8a09d8b0` — `in-progress` — Мод про ліміти плану: концепт, специфікація, план
 
 ## Recently Completed
 

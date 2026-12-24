@@ -4,13 +4,13 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 ## Resume
 
-_Активна: task_C_LIM — складається план PL_LIM із пробами хоста; `Next` — у файлі задачі._
+_Активна: task_C_LIM — план PL_LIM узгоджено, іде фаза 2 (код мода); проба P1 до 15:55; `Next` — у файлі задачі._
 
 ## Active Tasks
 
 | Task | Phase | Status | Contributors | Updated |
 |------|-------|--------|--------------|---------|
-| [task_C_LIM](tasks/task_C_LIM.md) — Мод про ліміти плану | spec | in-progress | 8a09d8b0 | 2026-12-24 |
+| [task_C_LIM](tasks/task_C_LIM.md) — Мод про ліміти плану | plan | in-progress | 8a09d8b0 | 2026-12-24 |
 
 ## Recently Completed
 
