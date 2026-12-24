@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_C_LIM`
 > **Created:** 2026-12-23 19:39
-> **Last updated:** 2026-12-24 10:19
+> **Last updated:** 2026-12-24 12:36
 > **Status:** `in-progress`
 > **Contributors:** `8a09d8b0`
 > **Autonomy:** `checkpoints`
@@ -12,11 +12,11 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `concept` — [docs/usage_limits.concept.md](../../docs/usage_limits.concept.md) |
-| **Pipeline phase** | `concept` |
+| **Document** | `spec` — [docs/usage_limits.sp.md](../../docs/usage_limits.sp.md) |
+| **Pipeline phase** | `spec` |
 | **Role style** | `deliberate` — default |
 | **Stage** | `working` — моди встановлено й використовуються щодня |
-| **Traceable ID** | `C_LIM` |
+| **Traceable ID** | `C_LIM`, `SP_LIM` |
 
 ## Intent
 
@@ -31,20 +31,23 @@
 
 **Goal:** що робить мод, коли попереджає, що радить агентові, де живе.
 
-**Phase start:** `▶ concept · chat українська / docs українська · style deliberate · rules DOC-01, DOC-02, PROC-01 · skills claude-code (stale, звірено з 2.1.355) · tools — · stage working`
+**Phase start:** `▶ spec · chat українська / docs українська · style deliberate · rules SPEC-01–SPEC-06, DOC-01, PROC-01 · skills claude-code (пункти 25, 71, 127, 139, 212) · tools — · stage working`
 
 **Progress:**
 - [x] Факти хоста на ліміті й справжні зупинки — спайк, Entry 9
 - [x] Розвилки DEC_01–DEC_04 вирішив розробник; текст концепту, рядки покажчика й глосарія
 - [x] DEC_05 — A (розробник); DEC_08 — документація й один прогін замість набору проб
 - [x] DEC_10 — B, менший мод; ліміти на сторінці сесії — C_SESS_DEC_38 (розробник)
-- [ ] **Next:** рішення розробника DEC_11, далі специфікація SP_LIM — phases/specification.md § Start Checklist
+- [x] DEC_11 — A (розробник, 2026-12-24); DEC_12 замість DEC_06: мовчання агента — незакінчена робота
+- [x] Специфікація SP_LIM з дочірнім файлом verify
+- [x] Рецензія SP_LIM і змін C_LIM, раунди 1–2
+- [x] DEC_12 — A і коміт у `main` за дозволом розробника 2026-12-24
+- [ ] **Next:** план PL_LIM, перша фаза — проби P1–P7 — phases/plan.md § Start Checklist
 - [x] Рецензія концептів, раунди 1–3; коміт у `main` за дозволом розробника 2026-12-24
 - [x] Ліміти в SP_SESS (02_35, DEC_56): рецензія специфікації, раунд 1 — без блокувальних, W1–W8 виправлено; план фази 24
 - [x] Код фази 24: `hooks/session/limits.ts`, прив'язка, шапка, тести (узгодження дизайну: розробник, «Так, продовжуй», 2026-12-24)
 - [x] L17: пройдено в stream-json; термінал, панель VS Code і `/reload-plugins` не спостережено
 - [x] Фаза 24 PL_SESS у `main` (04f3cfa)
-- [ ] DEC_11 (межі продовження без людини) — відповідь розробника до SP_LIM
 
 **Work list:** `concept` · walked · end items: `.dev_flow/checklists/concept.md` § End items
 - [x] `report` — чек-лист фази `.dev_flow/checklists/concept.md` перегенеровано (новіші SKILL.md, phase-start.md, concept.md, work-list.md, індекси) — references/phase-start.md § The phase checklist file → named: phase report
@@ -52,6 +55,9 @@
 - [x] `report` — DEC_06 і DEC_07 вирішив агент (рівень `specification`) — references/decision-levels.md § Owner test → named: phase report
 - [x] `open` — DEC_05: чи продовжувати самому після тижневого вікна — docs/usage_limits.concept.md § DEC_05 → A (розробник)
 - [x] `open` — DEC_08: припущення H1–H5 про хост — docs/usage_limits.concept.md § 1.3 → DEC C_LIM DEC_08
+- [x] `report` — SP_LIM_DEC_01–DEC_05 вирішив агент (рівень `specification`) — references/decision-levels.md § Owner test → named: phase report
+- [x] `open` — C_LIM DEC_12 — docs/usage_limits.concept.md § DEC_12 → A (розробник)
+- [ ] `open` — проби P1–P7 до фаз плану, які на них спираються — docs/usage_limits.verify.sp.md § 05_05
 - [x] `report` — DEC_09 вирішив агент (рівень `specification`), після прогону перейшло на C: субагентів повертає підказка хоста, без переліку мода — references/decision-levels.md § Owner test → named: chat
 
 **Activity:**
@@ -67,6 +73,9 @@
 - 2026-12-24 09:51 — специфікацію показу лімітів рецензовано й виправлено, фазу 24 PL_SESS сплановано; чекає узгодження дизайну
 - 2026-12-24 09:58 — розробник погодив вигляд і код показу лімітів («Так, продовжуй»); код і тести фази 24 написано
 - 2026-12-24 10:05 — рецензія коду: зауважень шість, без блокувальних. Проба `limit-probe/out/reset1`: у простої хост прибирає вікно, що скинулося, без події → мить виміру освіжає лише відповідь моделі; `grow1`: відповіді субагента оновлюють ліміти
+- 2026-12-24 12:18 — розробник про DEC_11: «Якщо завдання не закінчено, то мод повинен агенту нагадати про продовження роботи» → A; DEC_12, запропоновано, замінює DEC_06
+- 2026-12-24 12:25 — написано SP_LIM
+- 2026-12-24 12:53 — розробник: «Ok» на DEC_12, коміт концепту й специфікації в `main` і перехід до плану з пробами
 
 ## Review Rounds
 
@@ -77,6 +86,8 @@
 | 3 | delta | full | standard — друга поява `must` | `fa93a7d5852dbc2736f368fe887e78d4d48fe6bc` | WARNINGS | — (W1–W6 виправлено, `confirm` головним агентом) |
 | spec 1 | full (round 1) | full | standard — нова специфікація без коду | `fa93a7d5852dbc2736f368fe887e78d4d48fe6bc` | WARNINGS | — (W1–W8 виправлено, `confirm` головним агентом) |
 | code 1 | full (round 1) | full | standard — новий чистий модуль, прив'язка й малювання | `8393464d8209bf46222ea08b27770cee83b5f2bb` | WARNINGS | — (W1–W6 виправлено, `confirm` головним агентом: тести, `tsc`, `validate`) |
+| SP_LIM 1 | full (round 1) | full | standard — нова специфікація без коду | `bd95884f94f7b044a994d9a76e9e586e3d2132c3` | FAIL | (1) contradiction, must: повідомлення людини посеред ходу знімало прохання й губило завдання, `usage_limits.sp.md` §02_01 — знімає лише промпт, що починає хід; (2) wrong-owner, must: `interactive` зберігався в сесії, а належить процесу, `usage_limits.data.sp.md` §01_06. Зауваження 3–19 виправлено разом |
+| SP_LIM 2 | delta | full | standard — два `must` раунду 1 | `ca7b1fcc81c0bf96d4886f041044bd61f7390746` | WARNINGS | — (два залишки DOC-01, N1–N6 і `nit` виправлено) |
 
 ## Coordination Notes
 

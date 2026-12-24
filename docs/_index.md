@@ -33,6 +33,7 @@
 | [next_steps.sp.md](next_steps.sp.md) | SP_NEXT | active | Специфікація мода `next-steps` (парасолька з дочірніми файлами [мова плану, інтерпретатор і навичка](next_steps.lang.sp.md), [дозвіл, крок мода, квитанція, повернене, зупинки, Code Mode, годинник кешу](next_steps.hooks.sp.md), [перевірка](next_steps.verify.sp.md) і [рішення](next_steps.decisions.sp.md)): інструмент `plan`, крок ходу без запиту з позначкою автора, квитанція й повернене в `context` останнього кроку, дозвіл за режимом зі стану рушія (auto — класифікатор на план, кроки — дозвіл мода на голий `ask`; інші режими — вердикт ядра на кожен крок), зупинки, співіснування з Code Mode, зміна годинника кешу context-editor; DEC_01–DEC_18, зонди P1–P12 першої фази плану |
 | [next_steps.plan.md](next_steps.plan.md) | PL_NEXT | completed | План реалізації мода `next-steps`: дев'ять фаз — зонди хоста P1–P12 (з поділом парасольки SP_NEXT), розбір скрипта, інтерпретатор, виклики й повернений текст, хуки мода, годинник кешу context-editor, навичка й пакування, живі сценарії S1–S7, серія verify S8 з установленням |
 | [usage_limits.concept.md](usage_limits.concept.md) | C_LIM | draft | Концепт мода `usage-limits`: веде роботу агента через вичерпання ліміту підписки — прогноз за темпом витрат, обережна робота, м'яка зупинка агента й субагентів із записом зупинки, продовження після скидання: після м'якої зупинки в будь-якому середовищі, обірваного ходу — лише де хост не має власного чекання; обірваних субагентів повертає підказка хоста; що хост робить на ліміті сам; показ поточних лімітів — у C_SESS_DEC_38 |
+| [usage_limits.sp.md](usage_limits.sp.md) | SP_LIM | draft | Специфікація мода `usage-limits` (парасолька з дочірніми файлами [дані, тексти й константи](usage_limits.data.sp.md) і [перевірка, проби й рішення](usage_limits.verify.sp.md)): прогноз за темпом, стадії вікна, тексти агентові й субагентам, інструмент `limits` (`status`, `wait`, `stop`, `clear`), запис зупинки, продовження з таймера й нагадування з промптом людини, команда `/limits`; проби хоста P1–P7, DEC_01–DEC_05 |
 
 ## Maps
 
@@ -166,7 +167,10 @@
 | `SP_NEXT_05_01`–`05_05` (критерії перевірки й зонди) | [next_steps.verify.sp.md](next_steps.verify.sp.md) |
 | `SP_NEXT_DEC_01`–`18` (рішення) | [next_steps.decisions.sp.md](next_steps.decisions.sp.md) |
 | `PL_NEXT`, `PL_NEXT_P1`–`P9`, `PL_NEXT_DEC`, `PL_NEXT_DEC_01`–`06` | [next_steps.plan.md](next_steps.plan.md) |
-| `C_LIM`, `C_LIM_01`–`C_LIM_04`, `C_LIM_01_01`–`01_03`, `C_LIM_02_01`–`02_02`, `C_LIM_03_01`–`03_06`, `C_LIM_04_01`–`04_02`, `C_LIM_DEC`, `C_LIM_DEC_01`–`11` | [usage_limits.concept.md](usage_limits.concept.md) |
+| `C_LIM`, `C_LIM_01`–`C_LIM_04`, `C_LIM_01_01`–`01_03`, `C_LIM_02_01`–`02_02`, `C_LIM_03_01`–`03_06`, `C_LIM_04_01`–`04_02`, `C_LIM_DEC`, `C_LIM_DEC_01`–`12` | [usage_limits.concept.md](usage_limits.concept.md) |
+| `SP_LIM_01`, `SP_LIM_01_01`–`01_08` | [usage_limits.data.sp.md](usage_limits.data.sp.md) |
+| `SP_LIM`, `SP_LIM_02`–`SP_LIM_06`, `SP_LIM_02_01`–`02_11`, `SP_LIM_03_01`–`03_03`, `SP_LIM_04_01`–`04_02`, `SP_LIM_06_01`, `SP_LIM_DEC` (покажчик) | [usage_limits.sp.md](usage_limits.sp.md) |
+| `SP_LIM_05_01`–`05_05`, `SP_LIM_DEC_01`–`05` | [usage_limits.verify.sp.md](usage_limits.verify.sp.md) |
 | `PL_NVAL_P<N>` | `named_values.p<NN>.plan.md` (N двома цифрами, напр. `PL_NVAL_P9` → [named_values.p09.plan.md](named_values.p09.plan.md)) |
 | `PL_CTX_P<N>` | `context_editor.p<NN>.plan.md` (N двома цифрами, напр. `PL_CTX_P7` → [context_editor.p07.plan.md](context_editor.p07.plan.md)) |
 | `PL_VIS_P<N>` | `visual.p<NN>.plan.md` (N двома цифрами, `PL_VIS_P1`–`P19`, напр. `PL_VIS_P15` → [visual.p15.plan.md](visual.p15.plan.md)) |

@@ -4,7 +4,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 ## Resume
 
-_Активна: task_C_LIM — чекає рішення розробника DEC_11; `Next` — у файлі задачі._
+_Активна: task_C_LIM — складається план PL_LIM із пробами хоста; `Next` — у файлі задачі._
 
 ## Active Tasks
 
