@@ -4,12 +4,13 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 ## Resume
 
-_Активних задач немає; відкладене — нижче, у Deferred._
+_Активна: task_C_LIM — мод про ліміти плану і показ лімітів на сторінці сесії; `Next` — у файлі задачі._
 
 ## Active Tasks
 
 | Task | Phase | Status | Contributors | Updated |
 |------|-------|--------|--------------|---------|
+| [task_C_LIM](tasks/task_C_LIM.md) — Мод про ліміти плану | spec | in-progress | 8a09d8b0 | 2026-12-24 |
 
 ## Recently Completed
 

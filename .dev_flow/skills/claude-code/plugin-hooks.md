@@ -277,7 +277,7 @@ freshness:
 | 209 | Двері `queue` у `session.append` — запис черги повідомлень, а не рядок розмови; іде просто перед звітом субагента, що закінчив між ходами | [plugin-hooks-compaction.md#p209](plugin-hooks-compaction.md#p209) |
 | 210 | VS Code: рядок картки обтискає вміст; `Box` з `width` 1 000 і `flexShrink: 1` у рядку без переносу розтягує рамку на всю розмову, `width="100%"` — ні; рядок хоста (`next(e)`) у `Box` з розміром і `Svg` ширший за 4 096 хост відхиляє з усім деревом; `Svg` свого розміру — у `Box` з `flexShrink: 0` | [plugin-hooks-ui.md#p210](plugin-hooks-ui.md#p210) |
 | 211 | Effort посеред ходу змінює навичка з полем `effort`, а не `turn.step` на результатах інструментів; кеш цілий; порядок джерел рівня субагента | [plugin-hooks-steps.md#p211](plugin-hooks-steps.md#p211) |
-| 212 | Ліміти підписки: `$.session.usage().rateLimits` і `session.measure`, безкоштовно, після першої відповіді; про показ моделі документація мовчить | [plugin-hooks-steps.md#p212](plugin-hooks-steps.md#p212) |
+| 212 | Ліміти підписки: `$.session.usage().rateLimits` і `session.measure`, безкоштовно, після першої відповіді; відсотків моделі хост не показує, про ліміт каже лише на вичерпаному 5-годинному вікні | [plugin-hooks-steps.md#p212](plugin-hooks-steps.md#p212) |
 
 ## References
 
