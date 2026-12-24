@@ -1,7 +1,7 @@
 // [SP_LIM_01_07] [SP_LIM_01_08] The constants of the usage-limits mod and every text the agent reads: one home for
 // both (STRUCT-01). The numbers other than the host's limits are the agent's choice (SP_LIM_DEC_02).
 
-import type { AgentInfo, Kind, Time } from './types'
+import type { AgentInfo, Kind, StopRecord, Time } from './types'
 
 const MIN = 60_000
 const HOUR = 60 * MIN
@@ -35,6 +35,31 @@ export const WRAP_MS = 10 * MIN
 export const RESERVE_MIN = 3
 export const RESERVE_MAX = 10
 export const RESERVE_WEEK = 2
+/** The pause after the reset before the mod's turn, and the longer one of a cut turn: the host goes first. */
+export const RESET_SLACK_MS = MIN
+export const HOST_YIELD_MS = 3 * MIN
+/** The pause after a turn's end when the time has already come. */
+export const SETTLE_MS = 5_000
+/** The timer's longest step; a machine that slept shows as a late step. */
+export const TICK_MS = 5 * MIN
+/** Later than this after the moment, the mod waits for the person. */
+export const SLEEP_MAX_MS = 30 * MIN
+/** A reset further away: only a reminder. */
+export const FAR_MS = DAY
+/** The continuations in a row without a word of the person; the reminders of one record. */
+export const STREAK_MAX = 3
+export const REMIND_MAX = 3
+/** The one wait for the subagents, and a step of it: a child process sleeps, the host cuts a hook that waits by a timer. */
+export const SUB_WAIT_MS = 5 * MIN
+export const WAIT_STEP_S = 3
+/** The fields of the stop record. */
+export const MAX_FIELD_CHARS = 2_000
+export const MAX_AGENT_CHARS = 300
+export const MAX_RECORD_AGENTS = 20
+/** The origins of a person's prompt. */
+export const PERSON_ORIGINS: ReadonlySet<string> = new Set(['composer', 'bridge', 'sdk'])
+/** The origin of the prompt with which the terminal goes on after a reset by itself (probe P5). */
+export const HOST_ORIGIN = 'auto-continuation'
 /** A session's file goes after so many days without a change. */
 export const KEEP_DAYS = 30
 export const DAY_MS = DAY
@@ -51,6 +76,9 @@ export const TOOL_NAME = 'limits'
 export const TOOL_FULL_NAME = `mcp__${PLUGIN_NAME}__${TOOL_NAME}`
 /** `{TOOL}`: the tool is deferred, so its first mention says how to load it. */
 export const TOOL_REF = `${TOOL_FULL_NAME} (load it with ToolSearch if it is not among your tools)`
+
+/** The skill about the soft stop (SP_LIM_02_11). */
+export const SKILL_NAME = `${PLUGIN_NAME}:soft-stop`
 
 export const WINDOW_WORDS: Readonly<Record<Kind, string>> = { five_hour: '5-hour window', seven_day: 'weekly window' }
 
@@ -135,3 +163,136 @@ export function clearText(kind: Kind): string {
     `"clear" of ${TOOL_REF}.`
   )
 }
+
+/** The first line of RESUME: a turn that starts with it takes the record off (SP_LIM_02_08). */
+export const RESUME_HEAD = 'usage-limits: the usage limit has reset and your task is not finished; go on with it.'
+
+const RESUME_RULES =
+  'Files may have changed since; check them first. Continue a stopped subagent with SendMessage to its id: ask it to check the state ' +
+  `of the files, do not retell what it did. If the task turns out to be finished, call ${TOOL_REF} with op "clear" and end the turn.`
+
+export const CUT_LEFT = 'The usage limit cut your turn.'
+export const CUT_NEXT = 'Check what the last steps really did, then go on with the task.'
+export const SILENT_LEFT = 'You were asked to stop and left no record.'
+export const SILENT_NEXT = 'Check whether the task is finished; if not, go on with it.'
+
+/** RECORD: a line per part, none for an empty one. */
+export function recordText(r: StopRecord): string {
+  return [
+    ...(r.done === null || r.done === '' ? [] : [`Done: ${r.done}`]),
+    `Left: ${r.left}`,
+    `Begin with: ${r.next}`,
+    ...(r.agents.length === 0 ? [] : [`Subagents to continue: ${r.agents.map(a => `${a.id} — ${oneLine(a.left)}`).join('; ')}`]),
+  ].join('\n')
+}
+
+export const resumeText = (r: StopRecord): string => `${RESUME_HEAD}\n${recordText(r)}\n${RESUME_RULES}`
+
+/** `reset`: the record's window is known to have reset. */
+export const remindText = (r: StopRecord, reset: boolean): string =>
+  `usage-limits: an unfinished task was stopped by the usage limit${reset ? ', which has reset since' : ''}. If the person's message does ` +
+  `not say otherwise, go on with it after answering. When you take it up, or it is no longer needed, call ${TOOL_REF} with op "clear".\n` +
+  `${recordText(r)}\n${RESUME_RULES}`
+
+// ---------------------------------------------------------------------------------------------------------------
+// Lines to the person (SP_LIM_02_10); the host shows the mod's name beside them
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Why the mod starts no turn itself. */
+export const REASONS = {
+  far: 'the reset is more than a day away',
+  host: 'Claude Code waits for the reset itself',
+  slept: 'the computer slept through the reset',
+  streak: `${STREAK_MAX} continuations in a row`,
+  off: 'turned off in the settings',
+  reopened: 'the session was reopened',
+  unidentified: 'the process could not be identified',
+  unknown: 'the reset time is unknown',
+} as const
+export type Reason = keyof typeof REASONS
+
+const REMINDS = 'the agent is reminded with your next message after the reset'
+
+export const savedLine = (at: Time, now: Time): string =>
+  `unfinished work is saved; it goes on by itself at ${resetText(at, now)}; /limits cancel drops it`
+export const savedRemindLine = (reason: Reason | null): string =>
+  `unfinished work is saved; ${REMINDS}${reason === null ? '' : ` (${REASONS[reason]})`}; /limits cancel drops it`
+export const remindLine = (reason: Reason): string => `the unfinished work does not go on by itself: ${REASONS[reason]}; ${REMINDS}`
+export const resumedLine = (streak: number): string => `the limit has reset; the agent goes on (${streak} of ${STREAK_MAX})`
+export const refusedLine = (why: string): string => `Claude Code did not take the continuation (${why}); ${REMINDS}`
+
+export const carefulLine = (w: { kind: Kind; percent: number; resetsAt: Time | null }, exhaustAt: Time, now: Time): string =>
+  `${WINDOW_WORDS[w.kind]}: ${percentText(w.percent)}% used, runs out about ${clockText(exhaustAt, now)}, resets at ${resetText(w.resetsAt, now)}`
+export const stopLine = (w: { kind: Kind; percent: number; resetsAt: Time | null }, now: Time): string =>
+  `${WINDOW_WORDS[w.kind]}: ${percentText(w.percent)}% used; the agent is asked to stop softly, resets at ${resetText(w.resetsAt, now)}`
+export const lastsLine = (kind: Kind): string => `${WINDOW_WORDS[kind]}: no longer runs out before its reset`
+export const resetLine = (kind: Kind): string => `${WINDOW_WORDS[kind]} has reset`
+
+// ---------------------------------------------------------------------------------------------------------------
+// Subagents (SP_LIM_02_05)
+// ---------------------------------------------------------------------------------------------------------------
+
+export const SUB_RULE =
+  'If the words "usage-limits: stop signal" come with a tool result, the usage limit is about to cut you off: finish the piece in hand, ' +
+  'start nothing new, and return your report with what is done and what is left.'
+export const SUB_STOP =
+  'usage-limits: stop signal. The usage limit is about to run out. Finish the piece in hand, start nothing new, and return your report ' +
+  'now: what is done, what is left.'
+
+// ---------------------------------------------------------------------------------------------------------------
+// The tool and the command (SP_LIM_02_06, SP_LIM_02_10)
+// ---------------------------------------------------------------------------------------------------------------
+
+const field = (description: string): object => ({ type: 'string', minLength: 1, maxLength: MAX_FIELD_CHARS, description: `${description} At most ${MAX_FIELD_CHARS} characters, no secrets.` })
+
+export const TOOL_SPEC = {
+  name: TOOL_NAME,
+  isDeferred: true,
+  description:
+    "The plan's usage limits and your stop record. The mod warns you when a window of the limit runs out before its reset and asks you to " +
+    'stop softly in time; after the reset it has you go on with the unfinished task. op "status": the windows, how long they last at this ' +
+    'pace, and the record that stands. op "wait": wait once, ' +
+    `up to ${SUB_WAIT_MS / MIN} minutes, until the subagents asked to wrap up have reported. ` +
+    'op "stop": ' +
+    'leave the record of the unfinished task (left and next are needed; done and agents are optional). op "clear": nothing is left to go on ' +
+    `with, or you have taken the task up: the record goes. A subagent may ask only for "status". How to stop well: the skill ${SKILL_NAME}.`,
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['op'],
+    properties: {
+      op: { type: 'string', enum: ['status', 'wait', 'stop', 'clear'] },
+      done: field('op "stop": what is done.'),
+      left: field('op "stop": what is left of the task.'),
+      next: field('op "stop": where to begin, concrete enough to go on from.'),
+      agents: {
+        type: 'array',
+        maxItems: MAX_RECORD_AGENTS,
+        description: `op "stop": the subagents to continue after the reset, at most ${MAX_RECORD_AGENTS}.`,
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'left'],
+          properties: {
+            id: { type: 'string', minLength: 1, maxLength: MAX_AGENT_CHARS, description: 'The id SendMessage takes.' },
+            left: { type: 'string', minLength: 1, maxLength: MAX_AGENT_CHARS, description: `What it has left, at most ${MAX_AGENT_CHARS} characters.` },
+          },
+        },
+      },
+    },
+  },
+}
+
+export const COMMAND_SPEC = { name: TOOL_NAME, description: 'Usage limits of the plan and the unfinished work; "/limits cancel" drops it', argumentHint: '[cancel]' }
+
+export const ALLOW_REASON = "usage-limits: the mod's own record of the session"
+
+export const NO_DATA = 'No limit data: it comes with the first answer on a subscription plan.'
+export const COMMAND_FORMS = '/limits shows the limits and the unfinished work; /limits cancel drops the unfinished work.'
+export const CANCELLED = 'The unfinished work is dropped: the mod neither goes on with it nor reminds the agent.'
+export const NOTHING_TO_CANCEL = 'No unfinished work is saved.'
+export const CLEARED = 'The stop record is dropped: the mod neither goes on with the task nor reminds you.'
+export const NOTHING_TO_CLEAR = 'There was no stop record; noted that nothing is left to go on with.'
+export const UNSAVED = 'The record is kept only while this process runs: its file could not be written.'
+export const INTERNAL = 'usage-limits: an internal failure; op "status" shows whether a record stands. If none does, tell the person what is left and end the turn: the mod records an unfinished task itself.'
+export const COMMAND_FAILED = 'the command failed; the reason is in the debug log.'

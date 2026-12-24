@@ -2,7 +2,7 @@
 // main agent is told at a safe moment. Pure: a step takes the session's state, the last measurement and the time.
 
 import { agentsStep, ASK_WEEK, carefulText, CLEAR_END, clearText, stopText } from './texts'
-import type { Limits, LimitWindow, SessionState, Stage, StopRequest, Time, WindowKey, WindowState } from './types'
+import type { AgentInfo, Limits, LimitWindow, SessionState, Stage, StopRequest, Time, WindowKey, WindowState } from './types'
 import { forecast, hasEnded, KINDS, resetsLater, sameWindow, type Forecast } from './windows'
 
 /** A change of a window's stage, for the person's line (SP_LIM_02_10). */
@@ -172,4 +172,37 @@ export const withWeekQuestion = (text: string): string => `${text} ${ASK_WEEK}`
 
 /** [SP_LIM_02_01] A prompt of the person that starts a turn takes a delivered request off, before the delivery is computed. */
 export const withoutDelivered = (state: SessionState): SessionState =>
-  state.request !== null && state.request.delivered ? { ...state, request: null } : state
+  state.request !== null && (state.request.delivered || state.request.closed) ? { ...state, request: null } : state
+
+// ---------------------------------------------------------------------------------------------------------------
+// Subagents (SP_LIM_01_04, SP_LIM_02_05)
+// ---------------------------------------------------------------------------------------------------------------
+
+const onRequest = (state: SessionState, change: (r: StopRequest) => StopRequest): SessionState => {
+  const r = state.request
+  if (r === null) return state
+  const next = change(r)
+  return next === r ? state : { ...state, request: next }
+}
+
+/** Subagents at work join the request; one that comes back is no longer `ended`. */
+export const withAgents = (state: SessionState, agents: readonly (readonly [string, AgentInfo])[]): SessionState =>
+  onRequest(state, r => ({
+    ...r,
+    agents: new Map([...r.agents, ...agents]),
+    ended: new Set([...r.ended].filter(id => !agents.some(([a]) => a === id))),
+  }))
+
+/** A subagent has reported or its turn has ended. */
+export const agentEnded = (state: SessionState, id: string): SessionState =>
+  onRequest(state, r => (r.ended.has(id) ? r : { ...r, ended: new Set([...r.ended, id]) }))
+
+/** [SP_LIM_02_05] A subagent's tool result: it joins the request when unknown, and gets the signal once. */
+export function signal(state: SessionState, id: string): { state: SessionState; signalled: boolean } {
+  const r = state.request
+  if (r === null) return { state, signalled: false }
+  const known = r.agents.has(id) ? state : withAgents(state, [[id, { name: null, description: '' }]])
+  const stops = state.windows.some(w => w.stage === 'stop' && sameWindow(w, r))
+  if (r.quiet || !stops || r.signalled.has(id)) return { state: known, signalled: false }
+  return { state: onRequest(known, x => ({ ...x, signalled: new Set([...x.signalled, id]) })), signalled: true }
+}

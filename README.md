@@ -8,6 +8,7 @@
 | [`visual`](mods/visual) | Агент показує схеми, графіки, таблиці й форми: пише короткий опис у нотації, а мод розкладає його й малює SVG у картці під викликом, на панелі й на локальній сторінці. Сторінка «Сесія» показує план, прогрес, агентів і метрики завдання | [C_VIS](docs/visual.concept.md), [SP_VIS](docs/visual.sp.md), [PL_VIS](docs/visual.plan.md); [C_SESS](docs/session_view.concept.md), [SP_SESS](docs/session_view.sp.md), [PL_SESS](docs/session_view.plan.md) |
 | [`named-values`](mods/named-values) | Агент і субагенти вживають у викликах інструментів іменовані значення — шляхи, проміжні результати, секрети — короткими посиланнями `※name`: мод підставляє значення поза контекстом моделі й маскує приховане в тому, що повертається | [C_NVAL](docs/named_values.concept.md), [SP_NVAL](docs/named_values.sp.md), [PL_NVAL](docs/named_values.plan.md) |
 | [`next-steps`](mods/next-steps) | Агент дає моду короткий скрипт викликів інструментів — підмножину мови скриптів Code Mode, — а мод виконує кожен виклик окремим кроком ходу без запиту до моделі, позначеним своєю назвою, і повертає агентові лише те, що скрипт повернув чи записав у журнал. У розробці | [C_NEXT](docs/next_steps.concept.md), [SP_NEXT](docs/next_steps.sp.md), [PL_NEXT](docs/next_steps.plan.md) |
+| [`usage-limits`](mods/usage-limits) | Агент заздалегідь дізнається, що ліміт підписки закінчується, м'яко зупиняє роботу разом із субагентами й продовжує незакінчене завдання після скидання. У розробці | [C_LIM](docs/usage_limits.concept.md), [SP_LIM](docs/usage_limits.sp.md), [PL_LIM](docs/usage_limits.plan.md) |
 | [`ui-probe`](mods/ui-probe) | Тестовий мод, не для роботи: показує пронумероване повідомлення через кожен канал сповіщень плагіна (`$.ui.log`, toast, status, notify, notice), щоб побачити, які з них малює поверхня (розширення VS Code малює лише `$.ui.notify`) | [backlog PL_CTX](docs/context_editor.plan.md#PL_CTX_BACKLOG) |
 
 Куди веде кожен префікс ідентифікаторів документів — у [`docs/_index.md`](docs/_index.md).
@@ -124,12 +125,20 @@
 - **Code Mode.** Агент, що має `REPL`, пише той самий скрипт для `REPL`; після виклику `REPL` інструмент `plan` відмовляє.
 - **Де працює:** плагін рівня user, Claude Code ≥ 2.1.347 (перевірено на ньому). Стан — лише в пам'яті модуля, на диск мод не пише. Живі сценарії (фаза 8 [PL_NEXT](docs/next_steps.plan.md)) пройдено в stream-json і терміналі, зокрема в субагентах і агентах `workflow()`, з винятками — див. Result фази 8 (Code Mode і відмову класифікатора на план не перевірено). Серія S8 (фаза 9): у режимі acceptEdits хід з планом коротший на 2–4 с; після довгого плану (у звичайній сесії 8 викликів уже ламали кеш, 6 — ні) наступний запит заново пише в кеш усю розмову ([C_NEXT_DEC_06](docs/next_steps.concept.md#C_NEXT_DEC_06)).
 
+## usage-limits
+
+- **Що робить:** за темпом витрат рахує, чи вистачить 5-годинного й тижневого вікна до скидання. Коли не вистачить, каже агентові працювати закінченими частинами, а перед самим вичерпанням просить м'яко зупинитися: завершити шматок, дочекатися субагентів, зберегти стан і залишити запис, що лишилося й з чого почати.
+- **Після скидання** мод сам починає хід із цим записом, не більше трьох разів поспіль без вашого слова. Коли скидання далі ніж за добу, комп'ютер спав понад 30 хвилин після цієї миті або сесію відкрито знову, мод лише нагадує агентові з вашим наступним повідомленням. Обірваний хід у терміналі Claude Code продовжує сам.
+- **Що отримує агент:** інструмент `limits` (`mcp__usage-limits__limits`) і навичку `usage-limits:soft-stop`.
+- **Для вас:** рядок у розмові на кожну подію; `/limits` показує вікна й незакінчену роботу, `/limits cancel` її скасовує. Параметр `autoContinue` вимикає власні ходи мода.
+- **Обмеження:** ліміти є лише в підписці й лише після першої відповіді моделі. Панель VS Code на справжньому ліміті ще не перевірено.
+
 ## Запуск
 
 Кожен мод підключають окремим `--plugin-dir`:
 
 ```sh
-claude --plugin-dir ~/Projects/ClaudeMods/mods/context-editor --plugin-dir ~/Projects/ClaudeMods/mods/visual --plugin-dir ~/Projects/ClaudeMods/mods/named-values --plugin-dir ~/Projects/ClaudeMods/mods/next-steps
+claude --plugin-dir ~/Projects/ClaudeMods/mods/context-editor --plugin-dir ~/Projects/ClaudeMods/mods/visual --plugin-dir ~/Projects/ClaudeMods/mods/named-values --plugin-dir ~/Projects/ClaudeMods/mods/next-steps --plugin-dir ~/Projects/ClaudeMods/mods/usage-limits
 ```
 
 Там, де мод увімкнено як керований плагін (розділ нижче), кожна нова сесія вже завантажує його з клону, а копію з `--plugin-dir` хост відхиляє («plugin is locked by managed settings»).
@@ -165,12 +174,13 @@ cd ~/Projects/ClaudeMods
 claude plugin install visual@claudemods --scope user
 claude plugin install named-values@claudemods --scope user
 claude plugin install next-steps@claudemods --scope user
+claude plugin install usage-limits@claudemods --scope user
 ```
 
-`named-values` і `next-steps` теж плагіни рівня user. У запущену сесію новий плагін завантажує `/reload-plugins`. Порядок хуків плагінів рівня user — порядок їхніх ключів у `enabledPlugins` файлу `~/.claude/settings.json`, тобто порядок установлення. Ключ `next-steps@claudemods` варто поставити перед `named-values@claudemods`: тоді план бачить результати, які `named-values` уже замаскував, і його дозвіл на змінений вхід ([SP_NEXT_03_03](docs/next_steps.sp.md#SP_NEXT_03_03)).
+`named-values`, `next-steps` і `usage-limits` теж плагіни рівня user. У запущену сесію новий плагін завантажує `/reload-plugins`. Порядок хуків плагінів рівня user — порядок їхніх ключів у `enabledPlugins` файлу `~/.claude/settings.json`, тобто порядок установлення. Ключ `next-steps@claudemods` варто поставити перед `named-values@claudemods`: тоді план бачить результати, які `named-values` уже замаскував, і його дозвіл на змінений вхід ([SP_NEXT_03_03](docs/next_steps.sp.md#SP_NEXT_03_03)).
 
 Вимоги:
-- Claude Code ≥ 2.1.295 для `context-editor`, ≥ 2.1.331 для `visual`, ≥ 2.1.346 для `named-values` і ≥ 2.1.347 для `next-steps`. Розширення VS Code має власний вбудований хост, і його версія теж має бути не нижчою.
+- Claude Code ≥ 2.1.295 для `context-editor`, ≥ 2.1.331 для `visual`, ≥ 2.1.346 для `named-values`, ≥ 2.1.347 для `next-steps` і ≥ 2.1.355 для `usage-limits` (на старіших не перевірено). Розширення VS Code має власний вбудований хост, і його версія теж має бути не нижчою.
 - `jq`.
 - `zip`/`unzip` або `bsdtar` — для пакування старих сесій.
 - `python3` — для сторінки `visual`.
@@ -232,6 +242,11 @@ sh mods/named-values/tests/skill-check.sh          # навичка using-values
 claude plugin validate mods/next-steps
 claude plugin test mods/next-steps
 sh mods/next-steps/tests/skill-check.sh            # навичка writing-plans: межі, повна назва інструмента, межі плану з констант, імена й методи прикладів — з таблиць мови (потрібен python3)
+
+# usage-limits
+claude plugin validate mods/usage-limits
+claude plugin test mods/usage-limits
+sh mods/usage-limits/tests/skill-check.sh          # навичка soft-stop: межі, повна назва інструмента, числа й початки повідомлень — з hooks/texts.ts
 ```
 
 `claude plugin test` приймає лише теку й не має фільтра. Щоб запустити один файл тестів, вкажіть тимчасову теку, де лежать лише він і потрібні йому `hooks/`.

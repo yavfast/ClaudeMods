@@ -2,10 +2,10 @@
 
 > **Task ID:** `task_C_LIM`
 > **Created:** 2026-12-23 19:39
-> **Last updated:** 2026-12-24 13:17
+> **Last updated:** 2026-12-24 14:10
 > **Status:** `in-progress`
 > **Contributors:** `8a09d8b0`
-> **Autonomy:** `checkpoints`
+> **Autonomy:** `full` — розробник, «Продовжуй далі в автономному режимі», 2026-12-24 14:02; установлення в user scope і push — окремим словом
 > **Decision zone:** `concept` — always the developer's
 
 ## Current Work Item
@@ -13,7 +13,7 @@
 | Field | Value |
 |-------|-------|
 | **Document** | `plan` — [docs/usage_limits.plan.md](../../docs/usage_limits.plan.md) |
-| **Pipeline phase** | `plan` |
+| **Pipeline phase** | `implement` |
 | **Role style** | `deliberate` — default |
 | **Stage** | `working` — моди встановлено й використовуються щодня |
 | **Traceable ID** | `C_LIM`, `SP_LIM`, `PL_LIM` |
@@ -48,7 +48,9 @@
 - [x] Узгодження дизайну й коміт плану — розробник, «Ок. Продовжуй», 2026-12-24 13:29
 - [x] Фаза 2 PL_LIM: ядро мода, рецензія пройшла, 2026-12-24 13:40
 - [x] Коміт фази 2 — розробник, «Ок. Продовжуй», 2026-12-24 13:41
-- [ ] **Next:** фаза 3 PL_LIM (`record.ts`, `resume.ts`, `reread` сховища) — phases/implement.md § Start Checklist
+- [x] Фаза 3 PL_LIM: код і рецензія, 2026-12-24 13:55; коміт — разом із фазою 4
+- [x] Фаза 4 PL_LIM: код, рецензія, живі L1–L6, 2026-12-24 14:10
+- [ ] **Next:** відповідь проби P1 о 15:55 (`limit-probe/out/p1-355`, `p1-357`) → verify 05_05, концепт H2, план фаз 1 і 3; тоді спитати про установлення в user scope і push — docs/usage_limits.plan.md § Phase 5
 - [x] Рецензія концептів, раунди 1–3; коміт у `main` за дозволом розробника 2026-12-24
 - [x] Ліміти в SP_SESS (02_35, DEC_56): рецензія специфікації, раунд 1 — без блокувальних, W1–W8 виправлено; план фази 24
 - [x] Код фази 24: `hooks/session/limits.ts`, прив'язка, шапка, тести (узгодження дизайну: розробник, «Так, продовжуй», 2026-12-24)
@@ -84,6 +86,7 @@
 - 2026-12-24 12:53 — розробник: «Ok» на DEC_12, коміт концепту й специфікації в `main` і перехід до плану з пробами
 - 2026-12-24 13:07 — проби на імітації й sonnet: таймер мода в `tool.run` хост обриває через 40 с — `wait` чекає дочірнім процесом; термінал продовжує промптом `auto-continuation`
 - 2026-12-24 13:40 — код фази 2 (`mods/usage-limits`, без хуків) і рецензія; знайдено й виправлено втрату завдання, коли агент відповів на одне прохання, а в тому самому ході прийшло друге
+- 2026-12-24 14:10 — розробник: автономний режим. Живий прогін `m5` знайшов хибне правило термінала; фази 3–4 пройшли рецензію
 
 ## Review Rounds
 
@@ -99,6 +102,10 @@
 | PL_LIM 1 | full (round 1) | full | standard — новий план і контракти за пробами | `c94cb22bde7568a92cc75a0bfbff96a3b916614d` | FAIL | (1) missing-mechanism, must: інструмент мода без людини не проходить дозволу, `usage_limits.sp.md` §02_06 — `tool.check` мода; підтверджено прогонами `a1`, `a2`, `t1`, `t2`. Зауваження 2–8 і `nit` виправлено разом |
 | PL_LIM 2 | delta | full | standard — новий контракт дозволу | `53f1ee218ff438eaba12409f7e5ae9e732ae08c2` | WARNINGS | — (N1–N3 і `nit` виправлено, `confirm` головним агентом; режими `default` і плану прогнано) |
 | PL_LIM ф. 2 | full (round 1) | full | standard — нові чисті модулі з тестами | `44979d6ac2f3c3e242c42a79a2232ec95767636f` | WARNINGS | — (S1–S4 і nit 5–8 виправлено, `confirm` головним агентом: 14 тестів, `tsc`; 9 — `reread` у фазі 3) |
+| PL_LIM ф. 3, 1 | full (round 1) | full | standard — новий модуль запису й продовження | `814eb7ec4c2da50a3a029bffa58df9ce989b3f19` | FAIL | (1) stale-state, must: RESUME у дорозі затримував продовження кожного наступного запису, `hooks/resume.ts` goOn — порівнювати сесію й номер запису. Зауваження 2–13 виправлено разом; повернення до сесії (11) — подією фази 4 |
+| PL_LIM ф. 3, 2 | delta | full | standard — `must` раунду 1 | `5f45585e52b0658176e2e1e967f808cadca9ef17` | WARNINGS | — (N1 — обрив, чиє вікно скинулося до кінця ходу, — і N2–N6 виправлено, `confirm` головним агентом: 34 тести, `tsc`) |
+| PL_LIM ф. 4, 1 | full (round 1) | full | standard — події, інструмент, прив'язка | `b7e9ecd2942df879368c1e6eb23d8137693dc4cc` | FAIL | (1) concurrency, must: STOP у кожному з паралельних результатів, `events.ts` mainResult — кроки по одному; (2) spec-contract, must: після перезавантаження модуля прохання без субагентів — `begins` на `session.start`. Зауваження 3–12 виправлено разом |
+| PL_LIM ф. 4, 2 | delta | full | standard — два `must` раунду 1 | `2324fb5cff8a85e4d19d12e9b2a42e44d0a7ee5a` | WARNINGS | — (N1–N5 виправлено, `confirm` головним агентом: 42 тести, `tsc`, прогони `m12`, `m13`) |
 
 ## Coordination Notes
 

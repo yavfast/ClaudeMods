@@ -1,9 +1,9 @@
-# Архітектурна карта: context-editor, visual, named-values і next-steps
+# Архітектурна карта: context-editor, visual, named-values, next-steps і usage-limits
 
 > **Status:** active
-> **Updated:** 2026-12-22 (аудит docs: місце в шарах восьми модулів context-editor, доданих після знімка графа; корінь теки архівів)
+> **Updated:** 2026-12-24 (мод usage-limits)
 >
-> Жива карта шарів модів `mods/context-editor`, `mods/visual` (розділ [Мод visual](#мод-visual)), `mods/named-values` (розділ [Мод named-values](#мод-named-values)) і `mods/next-steps` (розділ [Мод next-steps](#мод-next-steps)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її `onboard`, `audit code` і синхронізація документів наприкінці задачі, що змінила шари мода.
+> Жива карта шарів модів `mods/context-editor`, `mods/visual` (розділ [Мод visual](#мод-visual)), `mods/named-values` (розділ [Мод named-values](#мод-named-values)), `mods/next-steps` (розділ [Мод next-steps](#мод-next-steps)) і `mods/usage-limits` (розділ [Мод usage-limits](#мод-usage-limits)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її `onboard`, `audit code` і синхронізація документів наприкінці задачі, що змінила шари мода.
 
 ## Джерела
 
@@ -144,3 +144,22 @@
 | Зв'язування | `register` | хуки, план |
 
 **Де живе стан.** Лише пам'ять модуля (`Memory` у `run.ts`): плани за агентом (`runs`), плани, які класифікатор судив цілком (`judgedPlans`), агенти, що кликали `REPL` (`codeModeAgents`), режими субагентів з `agent.spawn` (`agentModes`), останній крок, який мод віддав кожному агентові, з шматками й підсумком (`lastYield`); диска мод не пише, перезавантаження модуля скидає все ([§01_04 SP_NEXT](./next_steps.sp.md#SP_NEXT_01_04)).
+
+## Мод usage-limits
+
+Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The usage-limits mod»), концепт [usage_limits.concept.md](./usage_limits.concept.md), специфікація [usage_limits.sp.md](./usage_limits.sp.md) з дочірніми `usage_limits.data.sp.md` (структури, тексти, константи) й `usage_limits.verify.sp.md` (критерії, проби, рішення), план [usage_limits.plan.md](./usage_limits.plan.md), пастки хоста — пункти 100, 127, 139, 164 і 212.
+
+**Порти.** `HostPort` (`hooks/events.ts`: годинник, сесія, тека мода, виміри лімітів, перелік субагентів, стан сесії, промпт, таймер, пауза дочірнім процесом, ідентичність процесу, рядки людині й у журнал), `StateIO` (`hooks/state.ts`: файли), `ResumeIO` (`hooks/resume.ts`) і `ToolIO` (`hooks/tool.ts`), які `events.ts` будує з `HostPort`. `register.ts` прив'язує `HostPort` до `$` і нічого не вирішує.
+
+**Шари.** Нижчий шар не імпортує значень вищого; імпорти типів не враховано.
+
+| Шар | Модулі | Імпортують |
+|-----|--------|-----------|
+| Основа | `types` (структури §01), `texts` (тексти, константи, схема інструмента) | — |
+| Вікна | `windows` (розбір, виміри, Forecast), `stages` (StageMove, доставка, субагенти прохання) | основа; усередині: `windows` → `stages` |
+| Стан | `state` (файл сесії на одному ланцюгу, `shared.json`, прибирання) | основа, `windows` |
+| Продовження | `record` (запис зупинки, TurnEnd, REMIND), `resume` (Arm, Continue, рядки людині) | основа, `windows`, `state`; усередині: `record` → `resume` |
+| Події й інструмент | `tool` (`limits`, `/limits`, дозвіл), `events` (що мод робить на кожній події) | усе нижче |
+| Зв'язування | `register` | `events`, `tool`, `state`, основа |
+
+**Де живе стан.** Диск, `$HOME/.claude/usage-limits/`: `sessions/<session_id>.json` і `shared.json` ([SP_LIM_01_06](./usage_limits.data.sp.md#SP_LIM_01_06)). Пам'ять модуля (`Memory` у `events.ts`): останній вимір, сховища сесій процесу, таймер і RESUME у дорозі, ідентичність процесу; перезавантаження модуля бере стан із файла й ставить таймер знову.

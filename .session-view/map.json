@@ -497,6 +497,45 @@
     ".dev_flow/evidence/**",
     ".dev_flow/checklists/**"
    ]
+  },
+  {
+   "id": "docs.lim",
+   "name": "Документи лімітів",
+   "kind": "document",
+   "about": "C_LIM, SP_LIM, PL_LIM і спайк limits_effort: мод usage-limits попереджає про вичерпання ліміту підписки, просить м'яко зупинитися й продовжує після скидання",
+   "bind": [
+    "docs/usage_limits*",
+    "docs/limits_effort*"
+   ]
+  },
+  {
+   "id": "lim",
+   "name": "Мод usage-limits",
+   "kind": "component",
+   "about": "Прогноз вікон ліміту, стадії й прохання про м'яку зупинку, сигнал субагентам, інструмент limits, запис зупинки й продовження після скидання (фази 2–4 PL_LIM)",
+   "bind": [
+    "mods/usage-limits/hooks/**",
+    "mods/usage-limits/tsconfig.json",
+    "mods/usage-limits/.claude-plugin/**"
+   ]
+  },
+  {
+   "id": "lim.tests",
+   "name": "Тести usage-limits",
+   "kind": "module",
+   "about": "Тести usage-limits: прогноз, стадії, запис, продовження на підставному годиннику, дозвіл і сигнал (keep) і перевірка навички skill-check.sh",
+   "bind": [
+    "mods/usage-limits/tests/**"
+   ]
+  },
+  {
+   "id": "lim.skill",
+   "name": "Навичка usage-limits",
+   "kind": "document",
+   "about": "Навичка soft-stop: що означають повідомлення мода, м'яка зупинка по кроках, приклад запису, продовження субагентів",
+   "bind": [
+    "mods/usage-limits/skills/**"
+   ]
   }
  ],
  "links": [
@@ -868,6 +907,31 @@
   {
    "from": "next.skill",
    "to": "next",
+   "kind": "partOf"
+  },
+  {
+   "from": "docs.lim",
+   "to": "docs",
+   "kind": "partOf"
+  },
+  {
+   "from": "lim",
+   "to": "host",
+   "kind": "uses"
+  },
+  {
+   "from": "lim",
+   "to": "docs.lim",
+   "kind": "refines"
+  },
+  {
+   "from": "lim.tests",
+   "to": "lim",
+   "kind": "partOf"
+  },
+  {
+   "from": "lim.skill",
+   "to": "lim",
    "kind": "partOf"
   }
  ]

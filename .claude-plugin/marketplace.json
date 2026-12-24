@@ -24,6 +24,11 @@
       "name": "next-steps",
       "source": "./mods/next-steps",
       "description": "Gives the agent and its subagents the tool plan: a short script of tool calls that the mod runs itself, each call a step of the turn marked with the mod's name, with no model request between them."
+    },
+    {
+      "name": "usage-limits",
+      "source": "./mods/usage-limits",
+      "description": "Watches the plan's usage limits: warns the agent when a window runs out before its reset, asks it and its subagents to stop softly in time, and has unfinished work go on after the reset."
     }
   ]
 }

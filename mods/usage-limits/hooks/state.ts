@@ -26,7 +26,7 @@ const SHARED = 'shared.json'
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** [SP_LIM_01_06] The file of a session; null for an id that names no file: its state lives in memory only. */
-export const sessionPath = (root: string, id: string): string | null => (SESSION_ID.test(id) ? `${root}/${SESSIONS}/${id}.json` : null)
+export const sessionPath = (root: string | null, id: string): string | null => (root !== null && SESSION_ID.test(id) ? `${root}/${SESSIONS}/${id}.json` : null)
 
 // ---------------------------------------------------------------------------------------------------------------
 // The form on disk
@@ -103,10 +103,18 @@ export type SessionStore = {
   state(): Promise<SessionState>
   /** [SP_LIM_03_02] One change on the session's chain; `change` is synchronous: a wait of the caller stays out of the chain (CONC-03). */
   change(change: (state: SessionState) => SessionState): Promise<Changed>
+  /** The state with what another process of the same session wrote meanwhile (SP_LIM_02_08, step 1). */
+  reread(): Promise<SessionState>
 }
 
+/** The file's request with the memory-only fields this process holds for the same one. */
+const mergeRequest = (mine: StopRequest | null, theirs: StopRequest | null): StopRequest | null =>
+  mine !== null && theirs !== null && mine.openedAt === theirs.openedAt
+    ? { ...theirs, agents: mine.agents, signalled: mine.signalled, ended: mine.ended, waitUntil: mine.waitUntil }
+    : theirs
+
 /** The store of one session: its id and path are taken once (CONC-01), the file is read before the first use. */
-export function sessionStore(io: StateIO, root: string, id: string): SessionStore {
+export function sessionStore(io: StateIO, root: string | null, id: string): SessionStore {
   const path = sessionPath(root, id)
   let state: SessionState | undefined
   /** What the file holds, as far as this process knows. */
@@ -125,7 +133,7 @@ export function sessionStore(io: StateIO, root: string, id: string): SessionStor
         if (parsed !== null) {
           loaded = parsed.state
           onDisk = text
-        }
+        } else if (text === null) onDisk = stateText(EMPTY_STATE) // no file for a session that has nothing to keep
       } catch (e) {
         io.debug(`usage-limits: state: ${id}: ${errorText(e)}`)
       }
@@ -143,6 +151,27 @@ export function sessionStore(io: StateIO, root: string, id: string): SessionStor
   return {
     id,
     state: () => onChain(load),
+    reread: () =>
+      onChain(async () => {
+        const mine = await load()
+        if (path === null || onDisk === null) return mine // nothing of this state is in the file
+        try {
+          const text = await io.read(path)
+          if (text === onDisk) return mine
+          const parsed = text === null ? null : parseState(text)
+          if (text !== null && (parsed === null || parsed.badRecord)) {
+            io.debug(`usage-limits: state: ${id}: unreadable file, this process keeps its own`)
+            onDisk = null // the next change writes it anew
+            return mine
+          }
+          const theirs = parsed?.state ?? EMPTY_STATE
+          onDisk = text ?? stateText(EMPTY_STATE)
+          state = { ...theirs, request: mergeRequest(mine.request, theirs.request) }
+        } catch (e) {
+          io.debug(`usage-limits: state: ${id}: ${errorText(e)}`)
+        }
+        return state ?? mine
+      }),
     change: change =>
       onChain(async () => {
         const next = change(await load())

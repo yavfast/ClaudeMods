@@ -54,8 +54,8 @@
 - [ ] [Phase 1 — Проби хоста](#PL_LIM_P1) — лишилась P1, кінець 2026-12-24 15:55
 - [x] Design sign-off — розробник, «Ок. Продовжуй», 2026-12-24 13:29
 - [x] [Phase 2 — Вікна, прогноз, стадії й файли](#PL_LIM_P2)
-- [ ] [Phase 3 — Запис зупинки, продовження, нагадування](#PL_LIM_P3)
-- [ ] [Phase 4 — Хуки, інструмент, команда, навичка](#PL_LIM_P4)
+- [ ] [Phase 3 — Запис зупинки, продовження, нагадування](#PL_LIM_P3) — код готовий, рецензію пройдено; чекає відповіді P1
+- [x] [Phase 4 — Хуки, інструмент, команда, навичка](#PL_LIM_P4)
 - [ ] [Phase 5 — Живі сценарії й установлення](#PL_LIM_P5)
 
 ## Phases
@@ -78,27 +78,33 @@
 - `types.ts` (структури §01), `texts.ts`, `windows.ts`, `stages.ts`, `state.ts`; скелет плагіна, `validate`, `tsc`.
 - Стан сесії — одне значення; кожен крок — чиста функція `(стан, вимір, час) → стан і що сказати`.
 
-### Phase 3 — Запис зупинки, продовження, нагадування [TODO]  {#PL_LIM_P3}
+### Phase 3 — Запис зупинки, продовження, нагадування [IN PROGRESS]  {#PL_LIM_P3}
 
 **Depends on:** 2, проба P1
 **Implements:** [§02_07–02_09](./usage_limits.sp.md#SP_LIM_02_07), [§04_02](./usage_limits.sp.md#SP_LIM_04_02)
 **Verify:** рядки `keep` для TurnEnd, Continue і «Кінець запису», рядок «Нагадування»; інваріанти «один запис — не більше одного ходу» і «`remindOnly` ходу не починає»; докуплене використання, перерваний хід і людина, що пише до скидання ([§05_04](./usage_limits.verify.sp.md#SP_LIM_05_04)).
 
+**Result:** 20 тестів фази, усього 34; рецензія: раунд 1 — FAIL (RESUME у дорозі затримував продовження наступних записів), раунд 2 — WARNINGS, усе виправлено.
+
 - `record.ts`, `resume.ts` з портом таймера, стану сесії й надсилання; тести з підставним годинником, зокрема сон до й після скидання.
 
-### Phase 4 — Хуки, інструмент, команда, навичка [TODO]  {#PL_LIM_P4}
+### Phase 4 — Хуки, інструмент, команда, навичка [DONE]  {#PL_LIM_P4}
 
 **Depends on:** 3
 **Implements:** [§02_01](./usage_limits.sp.md#SP_LIM_02_01), [§02_05–02_06](./usage_limits.sp.md#SP_LIM_02_05), [§02_10–02_11](./usage_limits.sp.md#SP_LIM_02_10), [§03_03](./usage_limits.sp.md#SP_LIM_03_03), [§06](./usage_limits.sp.md#SP_LIM_06)
 **Verify:** рядки `keep` «Дозвіл» і «Сигнал»; решта перевірок `limits` і правила в дорученні; решта інваріантів [§05_02](./usage_limits.verify.sp.md#SP_LIM_05_02); `skill-check.sh`: межі опису й файла, повне ім'я інструмента; короткий прогін L1 на імітації, інструмент наперед не дозволено.
 
-- `tool.ts`, `register.ts`, навичка `usage-limits:soft-stop`, рядок у `.claude-plugin/marketplace.json`, розділ мода в CLAUDE.md, `docs/_framework.md`, карта `.session-view/map.json`.
+**Result:** усього 42 тести, `tsc`, `validate`, `skill-check.sh`; рецензія: раунд 1 — FAIL (STOP у кожному з паралельних результатів; після перезавантаження модуля `wait` не бачив субагентів), раунд 2 — WARNINGS, усе виправлено. Живий прогін `m5` змінив правило термінала (§02_07).
 
-### Phase 5 — Живі сценарії й установлення [TODO]  {#PL_LIM_P5}
+- `events.ts` (що мод робить на кожній події, над портом `HostPort`), `tool.ts`, `register.ts`, навичка `usage-limits:soft-stop`, рядок у `.claude-plugin/marketplace.json`, розділ мода в CLAUDE.md, `docs/_framework.md`, карта `.session-view/map.json`.
+
+### Phase 5 — Живі сценарії й установлення [IN PROGRESS]  {#PL_LIM_P5}
 
 **Depends on:** 4
 **Implements:** [§05_03](./usage_limits.verify.sp.md#SP_LIM_05_03)
 **Verify:** L1–L6 з вердиктами за хостом; L7 — за нагоди, на справжньому ліміті.
+
+**Result:** L1–L6 пройдено в stream-json, L1 і L2 у терміналі ([§05_03](./usage_limits.verify.sp.md#SP_LIM_05_03)); L7 — за нагоди. Установлення чекає слова розробника.
 
 - L1–L4 і L6 на імітації в stream-json, L1–L3 ще й у терміналі, усюди без наперед дозволених `limits`, `TaskStop` і `SendMessage`; L5 — три сесії sonnet.
 - Установлення в user scope — за словом розробника; тоді зіставити порядок `enabledPlugins` з `next-steps` і `named-values`.
@@ -120,3 +126,4 @@
 | Date | Change |
 |------|--------|
 | 2026-12-24 | Initial version |
+| 2026-12-24 | Фази 2–4 виконано; модуль `events.ts` відокремлено від `register.ts` (STRUCT-02) |
