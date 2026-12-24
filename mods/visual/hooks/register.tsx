@@ -23,6 +23,7 @@ import {
 import { askDialog } from './session/dialog'
 import { pageClients, sessionEvent } from './session/events'
 import { LABELS } from './session/labels'
+import { afterList, afterRequest, armLimits, atLoad } from './session/limits'
 import { checkAsked, checkNarrator, NARRATED_OPS, onMainCall, turnRequest } from './session/narrator'
 import type { DeliveryPort, NarratorPort, SessionIO } from './session/port'
 import type { AgentNode } from './session/types'
@@ -210,6 +211,14 @@ function readHostState($: EngineInterface): void {
   $.session.info().then(info => sess.loadHost(info.state, Date.now())).catch((err: unknown) => $.ui.log(`visual: session state not read: ${messageOf(err)}`, { to: 'debug' }))
 }
 
+/** [SP_SESS_02_35] At the module's load: the host still holds the process's last limits; a step of the chain, after the state is read. */
+function readLimits($: EngineInterface): void {
+  const io = sessionIO($)
+  $.session.usage()
+    .then(u => sess.react(io, (s, m) => m.setLimits(atLoad(m.limits, u.rateLimits, s.measure.context?.at ?? null, io.host.now()))))
+    .catch((err: unknown) => measureFailed($, 'the plan limits', err))
+}
+
 /** [SP_VIS_02_14] The places' port bound to `$`; a redraw also queues the page's snapshot ([SP_VIS_02_15]). */
 function placesIO($: EngineInterface): PlacesIO {
   const io: PlacesIO = {
@@ -366,6 +375,8 @@ export const register: Register = (on, options) => {
       // [SP_SESS_02_12] The render's timer outlives the hook that marked the snapshot due (plugin-hooks 121).
       const life = sessionIO($)
       sess.wake = () => requestRender(life, sess)
+      // [SP_SESS_02_35] The timer that draws an idle page again when the limits' view changes with time.
+      sess.armLimits = () => armLimits(life, sess)
       // [SP_SESS_02_20] The prompt of page requests and its timer.
       sess.deliver = deliveryPort($)
     }
@@ -382,6 +393,7 @@ export const register: Register = (on, options) => {
     if (sessionOn) {
       loadSession($)
       readHostState($)
+      readLimits($)
       // [SP_SESS_02_28] The terminal names its surface at the start; VS Code and the SDK name none (the strip's hook does).
       signSurface($, e.surface)
     }
@@ -394,6 +406,16 @@ export const register: Register = (on, options) => {
     on('session.state', async ($, e, next) => {
       sess.host = hostStateOf(e, Date.now())
       sess.markDue()
+      return next(e)
+    })
+  }
+
+  // [SP_SESS_02_35] The plan's limits as the host measures them: after a main turn and when a window moved a whole point.
+  if (sessionOn) {
+    on('session.measure', async ($, e, next) => {
+      const io = sessionIO($)
+      const now = io.host.now()
+      void sess.react(io, (_, m) => m.setLimits(afterList(m.limits, e.rateLimits, now)))
       return next(e)
     })
   }
@@ -558,7 +580,11 @@ export const register: Register = (on, options) => {
           const io = sessionIO($)
           const agent = e.agentId ?? MAIN
           const now = io.host.now()
-          void sess.react(io, s => onRequest(s, agent, usage, now))
+          void sess.react(io, (s, m) => {
+            // [SP_SESS_02_35] The host's limits are as fresh as this answer.
+            m.setLimits(afterRequest(m.limits, now))
+            return onRequest(s, agent, usage, now)
+          })
         }
       } catch (err) {
         measureFailed($, 'a request', err)
@@ -582,8 +608,12 @@ export const register: Register = (on, options) => {
       // [SP_SESS_02_03] [SP_SESS_DEC_36] The model's window of the main agent's context, read outside the chain.
       if (agent === MAIN) {
         $.session.usage()
-          .then(u => sess.react(io, s => onWindow(s, u.context.window, io.host.now())))
-          .catch((err: unknown) => measureFailed($, 'the context window', err))
+          .then(u => sess.react(io, (s, m) => {
+            // [SP_SESS_02_35] The same answer holds the plan's limits.
+            m.setLimits(afterList(m.limits, u.rateLimits, io.host.now()))
+            return onWindow(s, u.context.window, io.host.now())
+          }))
+          .catch((err: unknown) => measureFailed($, 'the context window and the limits', err))
       }
       if (listDue(agent)) {
         // Flushed too: the statuses of the turn's end go to disk with it (§02_06).

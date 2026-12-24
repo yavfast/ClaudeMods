@@ -14,6 +14,7 @@ import { fromEvents, mapStructure, mapView, type ObjectState } from './focus'
 import { progressOf } from './keeper'
 import type { Lang, Labels } from './labels'
 import { LABELS } from './labels'
+import { type LimitView, limitViews } from './limits'
 import { activeStage, newTokens, topFolder } from './measure'
 import { type OfferView, offerViews } from './offers'
 import { type RequestView, requestViews } from './requests'
@@ -21,7 +22,7 @@ import { attemptKey, sharedAttempts, sharedStage } from './stagetime'
 import { clipText } from './text'
 import {
   lastAttemptOf, MAP_VIEWS, runningStageOf, type ActionMark, type AgentNode, type AgentPlan, type Attempt, type AttemptMetric, type Duration,
-  type Mode, type Note, type HostState, type SessionState, type Stage, type Time,
+  type Mode, type Note, type HostState, type PlanLimits, type SessionState, type Stage, type Time,
 } from './types'
 
 /** [SP_SESS_01_13] The tone the mod derives (the values of `Node.tone`). */
@@ -208,6 +209,8 @@ export type ViewData = {
     perMinute: { at: Time; tokens: number; tools: number }[]
     toolKinds: { name: string; count: number }[]
   }
+  /** [SP_SESS_02_35] The plan's limits; empty without data. */
+  limits: LimitView[]
   /** [SP_SESS_02_27] `chat`: the attention band's line while the host waits on the person in the chat. */
   activity: { line: string; summary: string; waiting: boolean; chat: string | null; kind: 'work' | 'person' | 'gap' }
   map: {
@@ -335,7 +338,7 @@ export function planLine(plan: AgentPlanView): string {
  * [SP_SESS_01_13] [SP_SESS_02_03] [SP_SESS_02_14] ViewData of the state for a mode and a language at `now`.
  * `index` is the map index of the last read (null: no map, the folders «from events»).
  */
-export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time, theme: Theme = THEME, host: HostState | null = null): ViewData {
+export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time, theme: Theme = THEME, host: HostState | null = null, limits: PlanLimits | null = null): ViewData {
   const labels = LABELS[lang]
   const { view, measure } = s
   const open = new Set(view.openStages ?? [])
@@ -487,6 +490,7 @@ export function viewData(s: SessionState, index: MapIndex | null, mode: Mode, la
       perMinute: measure.minutes.map(m => ({ at: m.at, tokens: m.tokens, tools: m.tools })),
       toolKinds: [...kinds].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1)),
     },
+    limits: limitViews(limits, now, labels, formatter(labels).time),
     activity,
     map: {
       objects: map.objects.map(o => ({
@@ -615,10 +619,10 @@ export function focusMarks(s: SessionState, index: MapIndex | null, theme: Theme
  * [SP_SESS_02_12] What the session components of a snapshot draw from: ViewData for the mode and the language, its
  * labels and formatter, and the views the catalog does not carry (the map's structure and chosen view among them). `section` is set per section by RenderSection.
  */
-export function sessionDraw(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time, theme: Theme = THEME, host: HostState | null = null): SessionDraw {
+export function sessionDraw(s: SessionState, index: MapIndex | null, mode: Mode, lang: Lang, now: Time, theme: Theme = THEME, host: HostState | null = null, limits: PlanLimits | null = null): SessionDraw {
   const labels = LABELS[lang]
   return {
-    data: viewData(s, index, mode, lang, now, theme, host), labels, format: formatter(labels), section: '', now, theme,
+    data: viewData(s, index, mode, lang, now, theme, host, limits), labels, format: formatter(labels), section: '', now, theme,
     stageObjects: stageObjects(s, index), marks: focusMarks(s, index, theme),
     mapStructure: mapStructure(index), mapView: s.view.mapView ?? MAP_VIEWS[0],
     activity: s.measure.activity.map(i => ({ kind: i.kind, from: i.from, to: i.to })),

@@ -253,6 +253,12 @@ export type ViewState = {
 /** [SP_SESS_01_08] [SP_SESS_02_27] The session's state as the host's `session.state` event last gave it (module memory only). */
 export type HostState = { status: 'busy' | 'waiting' | 'idle'; waitingFor: string | null; at: Time }
 
+/** [SP_SESS_02_35] A rate-limit window of the plan as the host gives it. */
+export type LimitWindow = { kind: 'five_hour' | 'seven_day'; percent: number; resetsAt: Time | null }
+
+/** [SP_SESS_01_08] [SP_SESS_02_35] The plan's limits (module memory only); `at` — the session's last model answer the host could take them from. */
+export type PlanLimits = { windows: LimitWindow[]; at: Time }
+
 /** [SP_SESS_01_08] [SP_SESS_01_16] The marks of the strip's buttons (module memory only). */
 export type StripMarks = { openFailed: boolean; copied: string | null }
 

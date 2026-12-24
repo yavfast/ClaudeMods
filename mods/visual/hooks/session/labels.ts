@@ -71,6 +71,8 @@ export type Labels = {
     /** An object's state in the text alternative. */
     state: Readonly<Record<'hot' | 'changed' | 'read' | 'named' | 'idle', string>>
   }
+  /** [SP_SESS_02_35] The plan's limits in the header: the window's caption, «до 17:30», «станом на 14:05», a window that reset, a date. */
+  limits: { kind: Readonly<Record<'five_hour' | 'seven_day', string>>; until: (moment: string) => string; asOf: (moment: string) => string; reset: string; day: (d: Date) => string }
   /** Tile captions of `Metrics`. */
   metrics: Readonly<Record<'time' | 'work' | 'tokens' | 'context' | 'tools' | 'agents' | 'input' | 'output' | 'cacheRead' | 'cacheWrite' | 'perMinute', string>>
   /** [SP_SESS_02_12] The words of the value format. */
@@ -110,6 +112,8 @@ function ukObjects(n: number): string {
   const word = ones === 1 && tens !== 11 ? "об'єкт" : ones >= 2 && ones <= 4 && (tens < 12 || tens > 14) ? "об'єкти" : "об'єктів"
   return `${n} ${word}`
 }
+
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const
 
 const EN: Labels = {
   components: {
@@ -165,6 +169,10 @@ const EN: Labels = {
     summary: (n, k) => `${enObjects(n)} · ${k} touched`, objects: enObjects, more: (n, names) => `${n} more: ${names}`,
     reads: 'reads', changes: 'changes', views: { tree: 'Tree', tiles: 'Tiles', graph: 'Graph' },
     state: { hot: 'in work', changed: 'changed', read: 'read', named: 'named', idle: 'untouched' },
+  },
+  limits: {
+    kind: { five_hour: '5 h', seven_day: 'week' }, until: m => `until ${m}`, asOf: m => `as of ${m}`, reset: 'window reset',
+    day: d => `${EN_MONTHS[d.getMonth()]} ${d.getDate()}`,
   },
   metrics: {
     time: 'time', work: 'work', tokens: 'tokens', context: 'context', tools: 'tool calls', agents: 'subagents', input: 'input', output: 'output',
@@ -227,6 +235,10 @@ const UK: Labels = {
     summary: (n, k) => `${ukObjects(n)} · зачеплено ${k}`, objects: ukObjects, more: (n, names) => `ще ${n}: ${names}`,
     reads: 'читань', changes: 'змін', views: { tree: 'Дерево', tiles: 'Плитки', graph: 'Граф' },
     state: { hot: 'у роботі', changed: 'змінено', read: 'читано', named: 'названо', idle: 'не чіпано' },
+  },
+  limits: {
+    kind: { five_hour: '5 год', seven_day: 'тиждень' }, until: m => `до ${m}`, asOf: m => `станом на ${m}`, reset: 'вікно скинулося',
+    day: d => `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`,
   },
   metrics: {
     time: 'час', work: 'робота', tokens: 'токени', context: 'контекст', tools: 'виклики', agents: 'субагенти', input: 'вхід', output: 'вихід',

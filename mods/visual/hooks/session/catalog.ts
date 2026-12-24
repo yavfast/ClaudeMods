@@ -104,6 +104,11 @@ const REQUEST_VIEW = record('RequestView', {
   state: enumOf(...REQUEST_STATES), reason: opt(STRING), label: STRING, at: TIME,
 })
 
+const LIMIT_VIEW = record('LimitView', {
+  kind: enumOf('five_hour', 'seven_day'), label: STRING, percent: opt(INT), until: opt(STRING), text: STRING,
+  reset: BOOL, tone: enumOf('normal', 'warn'), at: TIME, stale: BOOL,
+})
+
 /** [SP_SESS_01_13] ViewData: the root of every absolute path. */
 export const VIEW_DATA: FieldType = record('ViewData', {
   task: record('task', {
@@ -122,6 +127,8 @@ export const VIEW_DATA: FieldType = record('ViewData', {
     perMinute: listOf(record(null, { at: TIME, tokens: INT, tools: INT })),
     toolKinds: listOf(record(null, { name: STRING, count: INT })),
   }),
+  // [SP_SESS_02_35] The plan's limits, the 5-hour window before the weekly one.
+  limits: listOf(LIMIT_VIEW),
   activity: record('activity', { line: STRING, summary: STRING, waiting: BOOL, chat: opt(STRING), kind: enumOf('work', 'person', 'gap') }),
   map: record('map', {
     objects: listOf(OBJECT_VIEW),

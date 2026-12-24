@@ -22,7 +22,7 @@ import { loadedHostState } from './start'
 import type { SessionSnapshot } from './snapshot'
 import { isObjectId } from './text'
 import {
-  type AgentId, emptyMeasure, emptyRequests, emptyState, emptyView, type HostState, isPageSize, type KeeperEvent, LEVELS, MAP_VIEWS, type MeasureState, MODES, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
+  type AgentId, emptyMeasure, emptyRequests, emptyState, emptyView, type HostState, isPageSize, type KeeperEvent, LEVELS, MAP_VIEWS, type MeasureState, MODES, type PlanLimits, REQUEST_KINDS, REQUEST_STATES, type RequestLog,
   type SessionState, STAGE_STATUSES, type StateFile, type StripMarks, TARGET_KINDS, type Time, type ViewState,
 } from './types'
 
@@ -319,6 +319,12 @@ export class SessionMemory implements TurnMemory {
   stripMarks: StripMarks = { openFailed: false, copied: null }
   /** [SP_SESS_01_08] [SP_SESS_02_27] The session's state by the last `session.state` event; null until the first one after a load. */
   host: HostState | null = null
+  /** [SP_SESS_01_08] [SP_SESS_02_35] The plan's limits by the host's last word; the account's, so another session loaded leaves them. */
+  limits: PlanLimits | null = null
+  /** [SP_SESS_01_08] [SP_SESS_02_35] The moment of the limits' timer in force; null without one. */
+  limitsDueAt: Time | null = null
+  /** [SP_SESS_02_35] Arms that timer on the port of `session.start`. */
+  armLimits: (() => void) | null = null
   /** [SP_SESS_01_08] [SP_SESS_02_28] The first surface the part saw (`session.start` or `AbovePrompt`); null without one. */
   surface: string | null = null
   /** [SP_SESS_01_08] [SP_SESS_02_28] The session folder the part already started the page for by itself. */
@@ -395,6 +401,16 @@ export class SessionMemory implements TurnMemory {
     const before = this.host
     this.host = loadedHostState(before, state, now)
     if (this.host !== before) this.markDue()
+  }
+
+  /** [SP_SESS_02_35] New limits: the snapshot is due and the idle timer is set by them; no state file changes. */
+  setLimits(next: PlanLimits | null): Changed {
+    if (next !== null || this.limits !== null) {
+      this.limits = next
+      this.markDue()
+      this.armLimits?.()
+    }
+    return { view: false, measure: false }
   }
 
   /** [SP_SESS_02_06] Runs one change on the session's chain: a change waits for the one before it. */

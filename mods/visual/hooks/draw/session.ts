@@ -108,8 +108,11 @@ export function planPlace(v: SessionDraw): string | null {
   return v.labels.task.doneOf(current.filter(s => s.status === 'done' || s.status === 'skipped').length, current.length)
 }
 
+/** [SP_SESS_01_14] A pair of the header's cost row; `tone` — the value's, `normal` when absent. */
+type HeaderPair = { label: string; value: string; tone?: 'normal' | 'warn' }
+
 /** [SP_SESS_01_14] The cost of the task in the header: pairs «label value» in the working mode, the time summary in presentation. */
-export function headerCost(v: SessionDraw): { label: string; value: string }[] {
+export function headerCost(v: SessionDraw): HeaderPair[] {
   const m = v.data.metrics
   if (v.data.view.mode === 'presentation') {
     return [{ label: '', value: m.running > 0 ? `${v.data.task.summary} · ${v.labels.line.subagents(m.running)}` : v.data.task.summary }]
@@ -118,9 +121,11 @@ export function headerCost(v: SessionDraw): { label: string; value: string }[] {
   const f = v.format
   // [SP_SESS_02_03] The tokens are the new ones; the context — the main agent's last request, with its share of the window.
   const context = m.context === null ? [] : [{ label: l.context, value: m.contextPercent === null ? f.int(m.context) : `${f.int(m.context)} · ${m.contextPercent} %` }]
+  // [SP_SESS_02_35] The plan's limits, a pair per window.
+  const limits = v.data.limits.map(w => ({ label: w.label, value: w.text, tone: w.tone }))
   return [
     { label: l.time, value: f.duration(m.time) }, { label: l.work, value: f.duration(m.work) },
-    { label: l.tokens, value: f.int(m.tokens) }, ...context, { label: l.tools, value: f.int(m.tools) },
+    { label: l.tokens, value: f.int(m.tokens) }, ...context, ...limits, { label: l.tools, value: f.int(m.tools) },
     { label: l.agents, value: `${f.int(m.running)} / ${f.int(m.agents)}` },
   ]
 }
@@ -232,7 +237,7 @@ const drawTaskHeader: Drawer = (node, width, ctx) => {
   }
 
   // Part 4: the cost under the bar (without one, under the goal), pairs left to right, wrapping by pairs.
-  const cost = [...(place !== null && placeDown ? [{ label: place, value: percent }] : []), ...(node.args.time === false ? [] : headerCost(v))]
+  const cost: HeaderPair[] = [...(place !== null && placeDown ? [{ label: place, value: percent }] : []), ...(node.args.time === false ? [] : headerCost(v))]
   if (cost.length > 0) {
     y += 4
     const h = lineHeight(SMALL)
@@ -248,7 +253,7 @@ const drawTaskHeader: Drawer = (node, width, ctx) => {
       svg += c.label === ''
         ? textLines(x, y, [ellipsize(c.value, width - x, SMALL)], { size: SMALL, fill: t.muted })
         : textLines(x, y, [c.label], { size: SMALL, fill: t.muted })
-          + textLines(x + textWidth(c.label, SMALL) + 4, y, [c.value], { size: SMALL, fill: t.text, bold: true })
+          + textLines(x + textWidth(c.label, SMALL) + 4, y, [c.value], { size: SMALL, fill: c.tone === 'warn' ? t.tones.warn : t.text, bold: true })
       x += w + PAIR_GAP
     }
     y += h

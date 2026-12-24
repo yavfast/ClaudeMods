@@ -35,6 +35,12 @@ export const GAP_MIN_MS = 60_000
 export const MINUTE_MS = 60_000
 /** [SP_SESS_02_03] [SP_SESS_DEC_55] An attempt shorter than this, with no work of its own, shares the time of the one before it, ms. */
 export const SHARED_MS = 10_000
+/** [SP_SESS_02_35] The used percent of a plan's limit window from which the header draws it in the tone `warn`. */
+export const LIMIT_WARN_PERCENT = 90
+/** [SP_SESS_02_35] The age of the limits' measurement from which the header names its moment, ms. */
+export const LIMIT_STALE_MS = 900_000
+/** [SP_SESS_02_35] A moment nearer than this is a clock time, a farther one a date; also the longest delay of the limits' timer, ms. */
+export const LIMIT_CLOCK_MS = 86_400_000
 /**
  * [SP_SESS_02_05] [SP_SESS_DEC_52] [C_SESS_DEC_35] Work time (the person's waits left out) without the keeper's open
  * plan (none, or finished) from which the mod reminds the keeper to declare one, ms.
