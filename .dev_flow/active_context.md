@@ -4,7 +4,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 ## Resume
 
-_Активна: task_C_LIM — мод usage-limits написано й перевірено наживо (фази 2–5 PL_LIM); проба P1 до 15:55, установлення чекає слова розробника; `Next` — у файлі задачі._
+_Активна: task_C_LIM — мод usage-limits написано й перевірено наживо (фази 2–5 PL_LIM); усі проби відповіли; установлення й push чекають слова розробника; `Next` — у файлі задачі._
 
 ## Active Tasks
 
