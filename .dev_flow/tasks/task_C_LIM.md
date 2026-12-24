@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_C_LIM`
 > **Created:** 2026-12-23 19:39
-> **Last updated:** 2026-12-24 10:18
+> **Last updated:** 2026-12-24 10:19
 > **Status:** `in-progress`
 > **Contributors:** `8a09d8b0`
 > **Autonomy:** `checkpoints`
@@ -38,11 +38,12 @@
 - [x] Розвилки DEC_01–DEC_04 вирішив розробник; текст концепту, рядки покажчика й глосарія
 - [x] DEC_05 — A (розробник); DEC_08 — документація й один прогін замість набору проб
 - [x] DEC_10 — B, менший мод; ліміти на сторінці сесії — C_SESS_DEC_38 (розробник)
-- [ ] **Next:** згода розробника на коміт фази 24; далі DEC_11 і специфікація SP_LIM — phases/specification.md § Start Checklist
+- [ ] **Next:** рішення розробника DEC_11, далі специфікація SP_LIM — phases/specification.md § Start Checklist
 - [x] Рецензія концептів, раунди 1–3; коміт у `main` за дозволом розробника 2026-12-24
 - [x] Ліміти в SP_SESS (02_35, DEC_56): рецензія специфікації, раунд 1 — без блокувальних, W1–W8 виправлено; план фази 24
 - [x] Код фази 24: `hooks/session/limits.ts`, прив'язка, шапка, тести (узгодження дизайну: розробник, «Так, продовжуй», 2026-12-24)
 - [x] L17: пройдено в stream-json; термінал, панель VS Code і `/reload-plugins` не спостережено
+- [x] Фаза 24 PL_SESS у `main` (04f3cfa)
 - [ ] DEC_11 (межі продовження без людини) — відповідь розробника до SP_LIM
 
 **Work list:** `concept` · walked · end items: `.dev_flow/checklists/concept.md` § End items

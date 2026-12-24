@@ -27,6 +27,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261224_102000_stage-adoption](task_20261224_102000_stage-adoption.md) — `8a09d8b0` — `done` 2026-12-24 — context-editor: щоб агент справді вів етапи й стискав контекст
 - [task_20261223_153700_limits-effort](task_20261223_153700_limits-effort.md) — `8a09d8b0` — `done` 2026-12-23 — Ліміти підписки й самонастройка effort агента
 - [task_20261223_123038_content-width](task_20261223_123038_content-width.md) — `e8b70860` — `done` 2026-12-23 — Картка на всю ширину чату, малюнок і стовпці таблиці за шириною вмісту
 - [task_20261222_115931_audit-decisions](task_20261222_115931_audit-decisions.md) — `02ede1f2` — `done` 2026-12-23 — Рішення розробника за підсумками аудиту 2026-12-22 (опитування, 12 питань) і черга з дев'яти робіт

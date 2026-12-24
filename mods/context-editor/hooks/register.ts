@@ -27,6 +27,7 @@ import {
   type View,
 } from './edits'
 import { afterTurn, enteredOrThrow, flushAfterTurn, isPlanned, newFlushState, requestFlush, type FlushIO } from './flush'
+import { planStageEnd, STAGE_WAIT_MS, stageEndAdvice } from './stageadvice'
 import { bounded, callLines, HINT_WAIT_MS, newHintMemo, softHint, turnSuggestion, type HintIO } from './hints'
 import { compactFailure, personCompact, type PersonCompactIO } from './personcompact'
 import { contextHandoff, handleSeed, handoffAfterTurn, handoffCommand, newHandoffMemory, parseSeedNames, type HandoffArgs, type HandoffIO, type SeedIO } from './handoff'
@@ -1449,6 +1450,33 @@ async function hintFor($: EngineInterface): Promise<string | undefined> {
   )
 }
 
+// [SP_CTX_02_75] The advice after a call that ended a stage of the agent's
+// plan. Never longer than STAGE_WAIT_MS; its outcome goes to the debug log.
+async function stageAdviceFor($: EngineInterface, stage: string, callId: string | undefined): Promise<string | undefined> {
+  // [SP_CTX_02_54] no suggestion of a tool that refuses
+  if (isPassed(caps)) return undefined
+  const dir = await storageDir($).catch(() => undefined)
+  if (!dir) return undefined
+  const snap = snapshot($)
+  const io = {
+    ...hintIO($, dir, snap),
+    key: snap.key,
+    deliveries: () => deliveredNow($, dir),
+    setListed: (key: string) => {
+      listed.key = key
+    },
+  }
+  const from = Date.now()
+  return bounded(
+    async d => {
+      const { outcome, line } = await stageEndAdvice(io, hintMemo, stage, callId, d).catch(err => ({ outcome: `failed: ${errorText(err)}`, line: undefined }))
+      $.ui.log(modText(`StageEndAdvice: ${outcome} (${Date.now() - from} ms)`), { to: 'debug' })
+      return line
+    },
+    () => $.clock.sleep(STAGE_WAIT_MS),
+  )
+}
+
 // [SP_CTX_02_37] The turn channel's suggestion for the person's prompt
 // between turns. Never longer than HINT_WAIT_MS.
 function suggestionFor($: EngineInterface, dir: string): Promise<string | undefined> {
@@ -2466,6 +2494,10 @@ export const register: Register = on => {
     if (marked) await storageNow($).then(dir => (dir ? sizeErrands($, dir, 'output', facts.size) : undefined)).catch(() => undefined)
     const hint = marked ? await hintFor($).catch(() => undefined) : undefined
     lines.push(...callLines(marked, alias, hint))
+    // [SP_CTX_02_75] the agent ended a stage of its plan
+    const ended = planStageEnd({ tool: String(e.tool), input: e }, done)
+    const advice = ended !== undefined ? await stageAdviceFor($, ended, facts.tool_use_id).catch(() => undefined) : undefined
+    if (advice) lines.push(advice)
     lines.push(...(await dueLines($)))
     // [SP_CTX_02_16] R4, R6 and the journal in the background, queued only once the
     // lines are built: the result waits for neither (the reminders above share

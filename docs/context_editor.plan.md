@@ -3,14 +3,14 @@
 > **Code:** PL_CTX
 > **Status:** completed
 > **Created:** 2026-10-08
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_CTX](./context_editor.concept.md)
 > **Specification:** [SP_CTX](./context_editor.sp.md)
 > **Depends on:** none
 > **Used by:** [PL_FOLD](./context_folds.plan.md) — план згорток у тому самому моді (completed); [PL_HELP](./context_helper.plan.md) — помічник у тому самому моді (completed)
 >
-> План реалізації мода-редактора контексту. Фази 1–48 виконано: фаза 48 — заголовок сесії за темою задачі ([PL_CTX_P48](./context_editor.p48.plan.md#PL_CTX_P48)); фаза 47 — тека архівів від кореня проєкту сесії ([PL_CTX_P47](./context_editor.p47.plan.md#PL_CTX_P47)); фаза 38 — можливості хоста, фази 39–46 — курування історії ([C_CTX_06](./context_editor.curation.concept.md#C_CTX_06), [SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)–[SP_CTX_02_69](./context_editor.curation.edits.sp.md#SP_CTX_02_69)): спершу живі ворота, далі дрібні фази ([PL_CTX_DEC_06](#PL_CTX_DEC_06)). Кожна фаза лежить у своєму дочірньому файлі `context_editor.p<NN>.plan.md`; тут — мета, технологічні рішення, потрібні знання, прогрес, таблиця фаз, backlog, рішення і журнал змін. Читати перед вибором наступної роботи з backlog або перед новою фазою.
+> План реалізації мода-редактора контексту. Фази 1–49 виконано: фаза 49 — порада на кінці етапу плану ([PL_CTX_P49](./context_editor.p49.plan.md#PL_CTX_P49)); фаза 48 — заголовок сесії за темою задачі ([PL_CTX_P48](./context_editor.p48.plan.md#PL_CTX_P48)); фаза 47 — тека архівів від кореня проєкту сесії ([PL_CTX_P47](./context_editor.p47.plan.md#PL_CTX_P47)); фаза 38 — можливості хоста, фази 39–46 — курування історії ([C_CTX_06](./context_editor.curation.concept.md#C_CTX_06), [SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)–[SP_CTX_02_69](./context_editor.curation.edits.sp.md#SP_CTX_02_69)): спершу живі ворота, далі дрібні фази ([PL_CTX_DEC_06](#PL_CTX_DEC_06)). Кожна фаза лежить у своєму дочірньому файлі `context_editor.p<NN>.plan.md`; тут — мета, технологічні рішення, потрібні знання, прогрес, таблиця фаз, backlog, рішення і журнал змін. Читати перед вибором наступної роботи з backlog або перед новою фазою.
 
 ## Goal
 
@@ -95,6 +95,7 @@
 - [x] [Phase 46 — Правила курування і тексти навички](./context_editor.p46.plan.md#PL_CTX_P46)
 - [x] [Phase 47 — Тека архівів від кореня проєкту сесії](./context_editor.p47.plan.md#PL_CTX_P47)
 - [x] [Phase 48 — Заголовок сесії за темою задачі](./context_editor.p48.plan.md#PL_CTX_P48)
+- [x] [Phase 49 — Порада на кінці етапу плану, мовчання за «невигідно», коротший старт](./context_editor.p49.plan.md#PL_CTX_P49)
 
 Порядок фаз — за [PL_CTX_DEC_02](#PL_CTX_DEC_02), [PL_CTX_DEC_04](#PL_CTX_DEC_04), [PL_CTX_DEC_05](#PL_CTX_DEC_05) і [PL_CTX_DEC_06](#PL_CTX_DEC_06); номери фаз — незмінні ідентифікатори, а не черговість.
 - [backlog] Збереження правок після `--resume`; налаштовувані пороги; поширення через маркетплейс
@@ -153,6 +154,7 @@
 | [Phase 46 — Правила курування і тексти навички](./context_editor.p46.plan.md#PL_CTX_P46) | `context_editor.p46.plan.md` | completed |
 | [Phase 47 — Тека архівів від кореня проєкту сесії](./context_editor.p47.plan.md#PL_CTX_P47) | `context_editor.p47.plan.md` | completed |
 | [Phase 48 — Заголовок сесії за темою задачі](./context_editor.p48.plan.md#PL_CTX_P48) | `context_editor.p48.plan.md` | completed |
+| [Phase 49 — Порада на кінці етапу плану, мовчання за «невигідно», коротший старт](./context_editor.p49.plan.md#PL_CTX_P49) | `context_editor.p49.plan.md` | completed |
 
 ## Backlog  {#PL_CTX_BACKLOG}
 
@@ -319,6 +321,7 @@
 | Date | Change |
 |------|--------|
 | — | Старіші 64 записи — у [context_editor.plan.log.md](./context_editor.plan.log.md) |
+| 2026-12-24 | Фаза 49 — порада на кінці етапу плану, мовчання за «невигідно», коротший старт |
 | 2026-10-29 | Фаза 48 «Заголовок сесії за темою задачі» створена з пункту backlog (специфікація `context_editor.title.sp.md`) |
 | 2026-10-21 | Фаза 47 ([PL_CTX_P47](./context_editor.p47.plan.md#PL_CTX_P47), [SP_CTX_DEC_45](./context_editor.decisions-21.sp.md#SP_CTX_DEC_45)) — тека архівів від кореня проєкту сесії; статус `completed` → `in-progress` → `completed` (фаза виконана); пункт backlog «Тека архівів іде за поточною текою оболонки» — done, з нього виділено пункт «Архіви лягають у проєкт сесії, а не в дерево, над яким вона працює» |
 | 2026-10-17 | Статус `in-progress` → `completed` (structural-event, `/dev-flow audit docs`): усі 46 фаз `[DONE]`, усі дочірні файли `completed`; backlog лишається відкритим |

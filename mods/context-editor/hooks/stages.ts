@@ -93,8 +93,11 @@ export const TOOL_NAMES = `Call the mod's tools by their full names, as your too
 // [SP_CTX_02_27] [SP_CTX_DEC_36] The opener of the skill's guide in the
 // hidden context of the first prompt (phase 33), with TOOL_NAMES.
 export const GUIDE_FRAME = modText(
-  `the guide of skill context-editor:${SKILL}, loaded into your context at the start of the session; you need not open the skill. ${TOOL_NAMES}\n\n`,
+  `the start of the guide of skill context-editor:${SKILL}: stages and compression. Open that skill for the rest: dead ends, trailers, telemetry, candidates, the state slot, notes, what the mod's rows mean. ${TOOL_NAMES}\n\n`,
 )
+
+// [SP_CTX_02_76] The line of SKILL.md up to which it goes with the first prompt.
+export const START_MARK = '<!-- start text ends here -->'
 
 // [SP_CTX_02_27] The intro as delivered: INTRO_TEXT (≤ 1000 chars) and
 // TOOL_NAMES; after another compaction that stands, no call is left to copy
@@ -1232,12 +1235,15 @@ export const COMPACT_NOTHING = modText("/compact: the agent compressed nothing; 
 // ---- [SP_CTX_02_27] SessionIntro
 
 // [SP_CTX_DEC_36] The skill's guide for the first prompt: GUIDE_FRAME and
-// SKILL.md after its frontmatter; none for an empty body or a frontmatter
-// left open (GUIDE_UNREAD).
+// SKILL.md after its frontmatter up to START_MARK ([SP_CTX_02_76]; the whole
+// body without that line); none for an empty text or a frontmatter left open
+// (GUIDE_UNREAD).
 export function guideText(file: string): string | undefined {
   const m = /^---\r?\n[\s\S]*?\r?\n---[^\n]*(?:\n|$)/.exec(file)
   if (!m && /^---\r?\n/.test(file)) return undefined
-  const body = (m ? file.slice(m[0].length) : file).trim()
+  const lines = (m ? file.slice(m[0].length) : file).split('\n')
+  const at = lines.findIndex(l => l.trim() === START_MARK)
+  const body = (at < 0 ? lines : lines.slice(0, at)).join('\n').trim()
   return body ? GUIDE_FRAME + body : undefined
 }
 

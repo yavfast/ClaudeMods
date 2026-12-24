@@ -3,7 +3,7 @@
 # frontmatter description (always visible in the skill listing) at most 250
 # chars, the whole file at most 9000 chars; each skill: context-stages and
 # environment. [SP_CTX_02_69] The curation rules file at most CURATION_MAX
-# (6000) chars. [SP_ENV_01_08] The environment skill's description and body
+# (6000) chars. [SP_CTX_02_76] The start text of context-stages. [SP_ENV_01_08] The environment skill's description and body
 # are ENV_SKILL_DESCRIPTION and ENV_SKILL_BODY of hooks/environment.ts.
 # `claude plugin test` runs *.test.ts without a file system, so no unit test
 # can read SKILL.md: run this beside it.
@@ -24,6 +24,19 @@ for skill in context-stages environment; do
   [ "$b" -le 9000 ] || { echo "skill-limits: $skill: SKILL.md $b chars > 9000"; status=1; }
   report="$report $skill: description $d/250, SKILL.md $b/9000;"
 done
+# [SP_CTX_02_76] the part of context-stages up to START_MARK, which goes with
+# the first prompt: one such line, at most START_MAX (3000) chars before it
+g="$base/skills/context-stages/SKILL.md"
+mark=$(sed -n "s/^export const START_MARK = '\(.*\)'$/\1/p" "$base/hooks/stages.ts")
+marks=$(grep -cxF -- "$mark" "$g")
+if [ -z "$mark" ] || [ "$marks" -ne 1 ]; then
+  echo "skill-limits: context-stages: START_MARK lines $marks, expected 1"
+  status=1
+else
+  t=$(sed '1,/^---$/d' "$g" | awk -v m="$mark" '$0 == m { exit } { print }' | wc -m)
+  [ "$t" -gt 0 ] && [ "$t" -le 3000 ] || { echo "skill-limits: context-stages: start text $t chars, expected 1..3000"; status=1; }
+  report="$report start text $t/3000;"
+fi
 e="$base/skills/environment/SKILL.md"
 if [ -f "$e" ]; then
   desc=$(sed -n '2,/^---$/s/^description: //p' "$e" | head -n 1)

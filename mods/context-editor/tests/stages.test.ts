@@ -26,6 +26,7 @@ import {
   detectOptimize,
   distinctive,
   GUIDE_FRAME,
+  START_MARK,
   TOOL_NAMES,
   INTRO_WITH_NAMES,
   guideText,
@@ -978,7 +979,12 @@ test('SessionIntro — GuideText: GUIDE_FRAME and the body after the frontmatter
   expect(guideText('---\nname: a\n---\n \n')).toBeUndefined()
   expect(guideText('')).toBeUndefined()
   expect(guideText('---\nname: a\nbody')).toBeUndefined()
-  expect(GUIDE_FRAME.startsWith('context-editor: the guide of skill context-editor:context-stages')).toBe(true)
+  // [SP_CTX_02_76] only the part before START_MARK goes with the first prompt; nothing before it: none
+  expect(guideText(`---\nname: a\n---\nstart\n\n${START_MARK}\n\nrest\n`)).toBe(GUIDE_FRAME + 'start')
+  expect(guideText(`---\r\nname: a\r\n---\r\nstart\r\n${START_MARK}\r\nrest`)).toBe(GUIDE_FRAME + 'start')
+  expect(guideText(`---\nname: a\n---\n${START_MARK}\nrest`)).toBeUndefined()
+  expect(GUIDE_FRAME.startsWith('context-editor: the start of the guide of skill context-editor:context-stages')).toBe(true)
+  expect(GUIDE_FRAME).toContain('Open that skill for the rest')
   // [SP_CTX_02_27] the frame names the tools in full before the guide's short names
   expect(GUIDE_FRAME).toContain(TOOL_NAMES)
   expect(TOOL_NAMES).toContain('mcp__context-editor__context_tag, not context_tag')

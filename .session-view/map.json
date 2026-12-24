@@ -91,6 +91,7 @@
     "mods/context-editor/hooks/aliases.ts",
     "mods/context-editor/hooks/stages.ts",
     "mods/context-editor/hooks/hints.ts",
+    "mods/context-editor/hooks/stageadvice.ts",
     "mods/context-editor/hooks/trailers.ts",
     "mods/context-editor/hooks/notes.ts",
     "mods/context-editor/hooks/title.ts"

@@ -81,7 +81,7 @@
 |--------|------|
 | `C_CTX_01`, `C_CTX_SET` (набір концептів), `C_CTX_DEC` (покажчик рішень), `C_CTX_DEC_32` | [context_editor.concept.md](context_editor.concept.md) |
 | `C_CTX_02`, `C_CTX_03` (крім 03_02, 03_06, 03_09, 03_12), `C_CTX_04`; `C_CTX_DEC_01`–`03`, `05`–`10`, `18`, `20`–`22`, `24`–`26`, `28`, `29`, `31` | [context_editor.core.concept.md](context_editor.core.concept.md) |
-| `C_CTX_03_02`, `C_CTX_03_06`, `C_CTX_03_09`, `C_CTX_03_12`; `C_CTX_DEC_04`, `11`–`17`, `19`, `23`, `27`, `30`, `41`–`44` | [context_editor.methods.concept.md](context_editor.methods.concept.md) |
+| `C_CTX_03_02`, `C_CTX_03_06`, `C_CTX_03_09`, `C_CTX_03_12`; `C_CTX_DEC_04`, `11`–`17`, `19`, `23`, `27`, `30`, `41`–`45` | [context_editor.methods.concept.md](context_editor.methods.concept.md) |
 | `C_CTX_06`; `C_CTX_DEC_33`–`40` | [context_editor.curation.concept.md](context_editor.curation.concept.md) |
 | `SP_CTX_01`, `01_01`–`01_11` (структури) | [context_editor.structures.sp.md](context_editor.structures.sp.md) |
 | `SP_CTX_01_12` (константи) | [context_editor.constants.sp.md](context_editor.constants.sp.md) |
@@ -104,6 +104,7 @@
 | `SP_CTX_01_29`, `02_67`, `04_08` (курування: пункти слота стану) | [context_editor.curation.slot.sp.md](context_editor.curation.slot.sp.md) |
 | `SP_CTX_01_31`, `02_60`, `02_61`, `04_09` (курування: рядки хоста) | [context_editor.curation.hostrows.sp.md](context_editor.curation.hostrows.sp.md) |
 | `SP_CTX_01_33`, `02_70`–`02_74`, `SP_CTX_DEC_46` (заголовок сесії) | [context_editor.title.sp.md](context_editor.title.sp.md) |
+| `SP_CTX_02_75`, `02_76`, `SP_CTX_DEC_49` (порада на кінці етапу плану, частина навички на старті) | [context_editor.stageadvice.sp.md](context_editor.stageadvice.sp.md) |
 | `SP_CTX_05_05`–`05_08` (курування: критерії перевірки) | [context_editor.curation.verification.sp.md](context_editor.curation.verification.sp.md) |
 | `SP_CTX_04` (переходи станів) | [context_editor.states.sp.md](context_editor.states.sp.md) |
 | `SP_CTX_05_01` (модульні очікування; рядки — у `context_editor.expectations.<модуль>.sp.md`) | [context_editor.expectations.sp.md](context_editor.expectations.sp.md) |

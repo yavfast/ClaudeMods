@@ -3,7 +3,7 @@
 > **Code:** SP_CTX
 > **Status:** active
 > **Created:** 2026-10-08
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-24
 >
 > **Concept:** [C_CTX](./context_editor.concept.md)
 > **Depends on:** none
@@ -72,6 +72,7 @@
 | [context_editor.bypass.sp.md](./context_editor.bypass.sp.md) | §02 Contracts 02_53–02_57: Capabilities (можливості хоста: живі ознаки, зонд, кеш за версією), дії мода при обході, CompactBrief і ObservePassedCompact, RunProbe, ProbeMode | active |
 | [context_editor.curation.sp.md](./context_editor.curation.sp.md) | Курування історії ([C_CTX_06](./context_editor.curation.concept.md#C_CTX_06)): структури 01_27–01_32, контракти 02_58–02_69 (слова людини, `describe` для вставок, рядки хоста, відкривачі з походженням, перевірка залежностей, слід власних викликів, застаріле читання й готові заміни, операція `state`, піни, правила й тексти навички), перевірки 03_03–03_04, стани 04_08–04_09, критерії 05_05–05_08, відкат 06_02, рішення SP_CTX_DEC_39–DEC_44. Парасолька курування тримає 01_32, 03_03–03_04, 06_02 і рішення; решта — у чотирьох файлах `context_editor.curation.<модуль>.sp.md`: [edits](./context_editor.curation.edits.sp.md) (01_27, 01_28, 01_30, 02_58, 02_59, 02_62–02_66, 02_68, 02_69), [slot](./context_editor.curation.slot.sp.md) (01_29, 02_67, 04_08), [hostrows](./context_editor.curation.hostrows.sp.md) (01_31, 02_60, 02_61, 04_09), [verification](./context_editor.curation.verification.sp.md) (05_05–05_08) | active |
 | [context_editor.title.sp.md](./context_editor.title.sp.md) | Заголовок сесії ([C_CTX_03_12](./context_editor.methods.concept.md#C_CTX_03_12)): структура 01_33 TitleState, контракти 02_70–02_74 (TitleOp, PersonRename, RenameAtTurnEnd, DropRenameRows, CarryTitle), рішення DEC_46 | active |
+| [context_editor.stageadvice.sp.md](./context_editor.stageadvice.sp.md) | §02 Contracts 02_75, 02_76: StageEndAdvice (порада на кінці етапу плану), StartText (частина навички на старті) ([C_CTX_DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45)); DEC_49 | active |
 | [context_editor.structures.sp.md](./context_editor.structures.sp.md) | §01 Data Structures 01_01–01_11: рядок, правки, черга, звіт, архів, сховище, медіа, теги, автоправила | active |
 | [context_editor.constants.sp.md](./context_editor.constants.sp.md) | §01_12 Constants: повна таблиця констант | active |
 | [context_editor.records.sp.md](./context_editor.records.sp.md) | §01_13–01_26: реєстр псевдонімів, межа, передача, засів, етапи, журнал, телеметрія, нотатка, доставка, вкладення хоста, журнал входу, можливості | active |
@@ -195,12 +196,14 @@
 | [DEC_46](./context_editor.title.sp.md#SP_CTX_DEC_46) | Як прибрати рядки перейменування мода | resolved (agent) | `context_editor.title.sp.md` |
 | [DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47) | Довжина тексту правки: порада в схемі, не відмова | resolved — розробник 2026-12-03 («помилок при порушенні не повинно бути»; порада — 8000) | `context_editor.decisions-21.sp.md` |
 | [DEC_48](./context_editor.decisions-21.sp.md#SP_CTX_DEC_48) | Ваги ціни кешу: одне середнє, без моделі | resolved — розробник 2026-12-11 («прибрати прив'язку до версій моделей…»; середнє — 0,05× → 40 / 100) | `context_editor.decisions-21.sp.md` |
+| [DEC_49](./context_editor.stageadvice.sp.md#SP_CTX_DEC_49) | Що пропонує порада на кінці етапу і чим мод її обмежує | resolved | `context_editor.stageadvice.sp.md` |
 
 ## Changelog
 
 | Date | Change |
 |------|--------|
 | — | Старіші 115 записів — у [context_editor.sp.log.md](./context_editor.sp.log.md) |
+| 2026-12-24 | Фаза 49: дочірній файл [context_editor.stageadvice.sp.md](./context_editor.stageadvice.sp.md) — порада на кінці етапу плану і коротший посібник старту; 02_37 мовчить за `not-yet` ([C_CTX_DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45)) |
 | 2026-10-29 | Заголовок сесії: дочірній файл [context_editor.title.sp.md](./context_editor.title.sp.md) — [SP_CTX_01_33](./context_editor.title.sp.md#SP_CTX_01_33), [SP_CTX_02_70](./context_editor.title.sp.md#SP_CTX_02_70)–[SP_CTX_02_74](./context_editor.title.sp.md#SP_CTX_02_74), [SP_CTX_DEC_46](./context_editor.title.sp.md#SP_CTX_DEC_46) (рядки перейменування — через рядок перед ними без `handle`) |
 | 2026-10-17 | Аудит dev-flow: преамбула §02 — ланцюжок `ledger` (фаза 32) у переліку й порядку захоплення, як у `serialChains` (`hooks/store.ts`, вісім ланцюжків); дочірні файли [resume](./context_editor.resume.sp.md) і [curation](./context_editor.curation.sp.md) — draft → active (код фаз 32 і 39–46); structural-event: curation (14 640 слів, `hard_split`) поділено на парасольку й чотири файли `context_editor.curation.<модуль>.sp.md` (edits, slot, hostrows, verification), розділи дослівно, якорі незмінні |
 | 2026-10-17 | Аудит коду (run 20261017_101904, ескалація вгору: код правий): дочірні файли structures, records, constants, hostattach, resume, bypass, handoff, curation.hostrows, edits і expectations — за кодом; [subagents](./context_editor.subagents.sp.md) 02_49 — архіви старих сесій прибирає SweepSessions; [SP_CTX_DEC_32](./context_editor.decisions-21.sp.md#SP_CTX_DEC_32) — рядок «Оновлено» |

@@ -110,6 +110,13 @@ outcomes:
     trigger: 2026-12-30
     state: open
     verdicts: []
+  - id: OUT_20261224_01
+    task: task_20261224_102000_stage-adoption
+    expected: "на Opus 5.6 частка сесій від 30 запитів, де агент стискає контекст (context_edit), вища за 6 з 14, а після поради на кінці етапу агент частіше стискає, ніж ні."
+    signal: "повторний запуск .dev_flow/cache/live-test/context-usage/usage.py, usage2.py, usage3.py проти usage-20261224.json; рядки «of your plan ended» у транскриптах і context_edit протягом 15 запитів після них; порівнювати з Opus 5.5 до 2.1.354"
+    trigger: "10 нових сесій від 30 запитів на Opus 5.6 після коміту фази 49 PL_CTX"
+    state: open
+    verdicts: []
 entries:
   # Аудит 2026-12-22 відкрив записи правилам, які їх не мали, і дописав спостереження, що рецензії пропустили, бо запису не було;
   # дата спостереження — дата порушення, повний запис рецензії — у файлі задачі (стиснуті — git show 76c87c2:<ref>), а де задача правила не називає — у таблиці вердиктів рецензента: .dev_flow/cache/live-test/outcomes-20261222/verdict_fail_rows.txt.

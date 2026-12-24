@@ -134,12 +134,13 @@ export type TagRegistry = {
 // suggestion (or at the last turn check, which consumes the run); `tokens` —
 // the request size at the last suggestion, absent before the first one;
 // `proposed` — the tokens the last suggestion's batch would free (phase 23).
-export type HintState = { tokens?: number; marks: number; proposed?: number }
+// `boundary` — the request size at the last stage-end line ([SP_CTX_02_75]).
+export type HintState = { tokens?: number; marks: number; proposed?: number; boundary?: number }
 
 export function isHintState(v: unknown): v is HintState {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
   const h = v as Record<string, unknown>
-  return isCount(h.marks, 1) && (h.tokens === undefined || isCount(h.tokens, 0)) && (h.proposed === undefined || isCount(h.proposed, 0))
+  return isCount(h.marks, 1) && [h.tokens, h.proposed, h.boundary].every(n => n === undefined || isCount(n, 0))
 }
 
 // [SP_CTX_01_33] The registry with `title` set, or without the field when

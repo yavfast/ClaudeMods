@@ -147,6 +147,7 @@
 | [DEC_42](./context_editor.methods.concept.md#C_CTX_DEC_42) | Що робити з рядками перейменування мода | методи |
 | [DEC_43](./context_editor.methods.concept.md#C_CTX_DEC_43) | Що робить мод після перейменування людиною | методи |
 | [DEC_44](./context_editor.methods.concept.md#C_CTX_DEC_44) | Коли мод перейменовує і що переносить передача | методи |
+| [DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45) | Як домогтися, щоб агент справді вів етапи і стискав | методи |
 
 ### DEC_32 — Як поділити концепт, що переріс поріг  {#C_CTX_DEC_32}
 

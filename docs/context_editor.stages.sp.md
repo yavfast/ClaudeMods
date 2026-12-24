@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-11
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-24
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 > **Used by:** [курування історії](./context_editor.curation.sp.md) — спирається на [SP_CTX_02_27](#SP_CTX_02_27), [SP_CTX_02_29](#SP_CTX_02_29)
 >
@@ -32,6 +32,8 @@
 
 ### 02_27. SessionIntro  {#SP_CTX_02_27}
 
+> **Змінено 2026-12-24 (фаза 49):** з першим промптом іде не вся навичка, а її частина до START_MARK, і GUIDE_FRAME називає, що лишилося в навичці, — [SP_CTX_02_76](./context_editor.stageadvice.sp.md#SP_CTX_02_76). Там, де нижче сказано про «повний посібник», чинне 02_76. Таблиця вимог до файлу навички нижче описує зміст; розділи файлу з фази 49 — «Stages», «Compressing» (до START_MARK), «Regions in detail», «What to compress», «Dead ends», «Trailers», «Telemetry and candidates», «State slot», «Notes», «Compressed rows and mod texts».
+
 > **Курування:** зміни SKILL.md і INTRO_TEXT, файл правил `curation.md` — [SP_CTX_02_69](./context_editor.curation.edits.sp.md#SP_CTX_02_69).
 >
 > **Змінено C_ENV:** текст вступу закінчується рядком-вказівкою на навичку середовища — EnvPointer [SP_ENV_02_10](./context_environment.sp.md#SP_ENV_02_10).
@@ -51,6 +53,7 @@ Processing logic (pseudocode):
     GuideText():                                                            # фаза 33
         file = read `${$.plugin.root}/skills/<SKILL>/SKILL.md` once per module instance (a failed read is retried with the next intro)
         body = file after its frontmatter (the lines from the first `---` to the next `---`), trimmed
+        body = the part before START_MARK, if the line is there                # SP_CTX_02_76
         RETURN body empty OR frontmatter left open OR read failed ? none : GUIDE_FRAME + body
 
 Посібник — сам файл навички, тож другого тексту посібника, який треба тримати узгодженим, немає; GUIDE_FRAME каже агенту, що навичку відкривати не треба (інакше `Skill` вставив би той самий текст удруге), і несе TOOL_NAMES: повні назви інструментів `mcp__context-editor__<name>`, якими їх перелічує хост, бо посібник пише назви голими, а на старті сесії в розмові ще немає жодного виклику, з якого агент узяв би повну назву; приклад виклику в INTRO_TEXT — теж повною назвою, а сам INTRO_TEXT іде з TOOL_NAMES (INTRO_WITH_NAMES): після чужої компактизації, що лишилась, викликів у розмові теж немає, а INTRO_TEXT називає повною назвою лише `context_tag` (2026-12-11: агент копіював голу назву з текстів мода у виклик, хост відповідав `No such tool available: context_tag` (18 сесій, хост 2.1.325–2.1.341: перший хід сесії й перший виклик після застосування, коли в розмові немає прикладу виклику)). Застосування мода першого промпту не прибирає: рядок має `pin`, а прихований контекст промпту — вкладення, яке хост перепитує після компактизації (навичка plugin-hooks, пункт 59). Чужа компактизація, що лишилась (підсумок хоста: `/compact host`, автоматична), прибирає перший промпт разом із посібником, тож її спостерігач ([SP_CTX_02_18](./context_editor.tags.sp.md#SP_CTX_02_18)) ставить `reintroduce = true`, і наступний промпт, що проходить хуки мода, несе INTRO_TEXT (повний посібник вдруге — ні: ~2,3 тисячі токенів на кожен підсумок; INTRO_TEXT називає навичку). Субагентам посібник не доставляється: `prompt.submit` — лише основної розмови, а їхні виклики `context_*` мод відхиляє.
@@ -409,6 +412,7 @@ Errors: відмов немає. Рядка немає, коли жодна пр
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | Фаза 49: 02_27 — частина навички до START_MARK ([SP_CTX_02_76](./context_editor.stageadvice.sp.md#SP_CTX_02_76)) |
 | 2026-12-22 | 02_42 — CompactTurnText називає відкриті області й радить `close` лише за них (OpenWords); 02_32 — NO_LISTING ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункти 2–3) |
 | — | Старіші 20 записів — у [context_editor.stages.sp.log.md](./context_editor.stages.sp.log.md) |
 | 2026-12-22 | Аудит docs: 02_30 — ланцюжки черги й реєстру беруться один за одним, а не один в одному, як у `detectOptimize` |

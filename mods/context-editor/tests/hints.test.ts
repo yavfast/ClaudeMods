@@ -225,13 +225,25 @@ test('SoftHint — глибоко: an earliest output beyond the lookback rewrit
   expect(out.line!.endsWith('→ borderline: worth it only if the work goes on that long.')).toBe(true)
 })
 
-test('SoftHint — невигідно: early in the session the line says so briefly and how to batch', async () => {
-  const { io } = harness(setup({ ...WORTH, chatter: 0 }))
+test('SoftHint — невигідно (фаза 49): early in the session no line and no state; the check waits HINT_RECHECK of growth', async () => {
+  const { io, log } = harness(setup({ ...WORTH, chatter: 0 }))
+  const memo = newHintMemo()
+  expect(await softHint(io, memo)).toEqual({ outcome: 'not-worth' })
+  expect(log.reg.hint).toBeUndefined()
+  expect(memo.checked).toBe(240_000)
+})
+test('SoftHint — not-yet з кращим keep_cache (фаза 49): the line stays, and the state keeps the size of the last stage-end line', async () => {
+  // few requests: the whole rewrite would not pay, the tail alone would
+  const { io, log } = harness(setup({ ...WORTH, chatter: 40 }, {}, { hint: { marks: 1, boundary: 90_000 } }))
   const out = await softHint(io, newHintMemo())
-  // keep_cache would not make it worth it either: the default line
-  expect(out.line).toBe(
-    `${SUGGESTION} not worth it yet: to summarize c1, c2, c3, c4, c5 by ref would free ~38k of the ~200k conversation but would rewrite the prompt cache of all the request's messages once (~162k); pays back after ~208 requests, this conversation has made ~5. Batch more, or compress at the end of a stage.`,
-  )
+  expect(out.line).toContain('"keep_cache": true')
+  expect(out.line).toContain('→ not worth it yet.')
+  expect(log.reg.hint).toMatchObject({ tokens: 240_000, boundary: 90_000 })
+})
+test('TurnSuggestion — стан після рядка (фаза 49): a line of the turn channel keeps the size of the last stage-end line', async () => {
+  const { io, log } = harness(setup({ ...WORTH, chatter: 250 }, {}, { hint: { marks: 1, boundary: 90_000 } }))
+  expect((await turnSuggestion(io, newHintMemo())).outcome).toBe('hint')
+  expect(log.reg.hint).toMatchObject({ marks: 6, boundary: 90_000 })
 })
 
 test('SoftHint — малий запит: under the size threshold the request alone decides: no rows, no breakdown, no line', async () => {
@@ -377,7 +389,7 @@ const proposal = (over: Partial<Proposal>): Proposal => ({
 
 const KEEP = { cost: { start: 40, positions: 5, within: true, rewrite: 9_000 }, rStar: 12.2, verdict: 'worth' as const }
 
-test('SuggestionText — рядок: the default (whole conversation), the keep_cache form when it makes the verdict better, the turn form, not yet, no names', async () => {
+test('SuggestionText — рядок: the default (whole conversation), the keep_cache form when it makes the verdict better, the turn form, no names', async () => {
   expect(suggestionText(proposal({}))).toBe(
     '[context-editor: suggestion] summarize c3, c9 +1 more (see context_list) by ref in one context_edit: frees ~24k of the ~180k conversation; rewrites the prompt cache of all the request\'s messages once (~156k); pays back after ~31 requests, this conversation has made ~210 → worth it now.',
   )
@@ -390,8 +402,8 @@ test('SuggestionText — рядок: the default (whole conversation), the keep_
   )
   expect(suggestionText(proposal({ cost: { start: 3, positions: 64, within: false, rewrite: 156_000 } }))).toContain('rewrites the prompt cache of all the request\'s messages once (~156k): its earliest row is ~64 positions back, beyond the ~20 the API looks back;')
   expect(suggestionText(proposal({ channel: 'turn', verdict: 'worth' }))).toContain('before you go on: summarize c3, c9 +1 more (see context_list) by ref in one context_edit? It frees')
-  expect(suggestionText(proposal({ named: [], more: 3, verdict: 'not-yet', rStar: 250_000, rHat: 40 }))).toBe(
-    '[context-editor: suggestion] not worth it yet: to compress 3 candidates (see context_list) would free ~24k of the ~180k conversation but would rewrite the prompt cache of all the request\'s messages once (~156k); pays back after ~100000+ requests, this conversation has made ~40. Batch more, or compress at the end of a stage.',
+  expect(suggestionText(proposal({ named: [], more: 3, verdict: 'borderline', rStar: 250_000, rHat: 90_000 }))).toBe(
+    '[context-editor: suggestion] compress 3 candidates (see context_list) in one context_edit: frees ~24k of the ~180k conversation; rewrites the prompt cache of all the request\'s messages once (~156k); pays back after ~100000+ requests, this conversation has made ~90000 → borderline: worth it only if the work goes on that long.',
   )
 })
 
@@ -420,15 +432,16 @@ test('TurnSuggestion — коротка серія: fewer than HINT_RUN marked o
   expect([log.request, log.rows, log.usage]).toEqual([0, 0, 0])
 })
 
-test('TurnSuggestion — невигідно в малій розмові: silent, and the run is consumed; in a large one the line says it briefly', async () => {
+test('TurnSuggestion — невигідно (фаза 49): silent in a small conversation and in a large one, and the run is consumed; a stage-end line of the state stays', async () => {
   // the outputs alone: ~50k conversation, 5 requests so far
   const small = harness(setup({ n: 5 }, { tokens: 60_000 }))
   expect((await turnSuggestion(small.io, newHintMemo())).outcome).toBe('not-worth')
   await settle()
   expect(small.log.reg.hint).toEqual({ marks: 6 })
-  const large = harness(setup({ ...WORTH, chatter: 0 }))
-  const out = await turnSuggestion(large.io, newHintMemo())
-  expect(out.line!.startsWith(`${SUGGESTION} not worth it yet:`)).toBe(true)
+  const large = harness(setup({ ...WORTH, chatter: 0 }, {}, { hint: { marks: 1, boundary: 90_000 } }))
+  expect(await turnSuggestion(large.io, newHintMemo())).toEqual({ outcome: 'not-worth' })
+  await settle()
+  expect(large.log.reg.hint).toEqual({ marks: 6, boundary: 90_000 })
 })
 
 test('TurnSuggestion — без кандидатів: too little to free consumes the run; the size base stays', async () => {
@@ -604,8 +617,8 @@ test('TagRegistry.hint — розбір: a good state reads; a bad one makes the
   const good = { ...EMPTY_REGISTRY, hint: { tokens: 120_000, marks: 7 } }
   expect(parseRegistry(JSON.stringify(good)).state).toBe('ok')
   expect(parseRegistry(JSON.stringify({ ...EMPTY_REGISTRY, hint: { marks: 1 } })).state).toBe('ok')
-  expect(parseRegistry(JSON.stringify({ ...EMPTY_REGISTRY, hint: { marks: 3, proposed: 0 } })).state).toBe('ok')
-  for (const hint of [{ tokens: 5 }, { marks: 0 }, { marks: 2, tokens: -1 }, { marks: 1.5 }, 'x', { marks: 2, proposed: -1 }, { marks: 2, proposed: 1.5 }, { marks: 2, proposed: '5' }, [{ marks: 2 }], [], null])
+  expect(parseRegistry(JSON.stringify({ ...EMPTY_REGISTRY, hint: { marks: 3, proposed: 0, boundary: 5 } })).state).toBe('ok')
+  for (const hint of [{ tokens: 5 }, { marks: 0 }, { marks: 2, tokens: -1 }, { marks: 1.5 }, 'x', { marks: 2, proposed: -1 }, { marks: 2, proposed: 1.5 }, { marks: 2, proposed: '5' }, { marks: 2, boundary: -1 }, [{ marks: 2 }], [], null])
     expect(parseRegistry(JSON.stringify({ ...EMPTY_REGISTRY, hint }))).toEqual({ state: 'unreadable', reason: 'bad field(s): hint' })
 })
 

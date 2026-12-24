@@ -5,7 +5,8 @@
 // (the end of a turn is the natural batch). Only when the batch of outputs
 // not compressed yet is worth naming; it names the action (which cN, or
 // closing the open stage), what it frees, what it costs the prompt cache and
-// the verdict of the break-even ([SP_CTX_02_38]). It never queues, closes or
+// the verdict of the break-even ([SP_CTX_02_38]). A verdict `not-yet` gives no line ([C_CTX_DEC_45]); the third
+// moment, a plan's stage end, is stageadvice.ts. It never queues, closes or
 // optimizes anything: the decision stays the agent's. Pure logic behind a
 // small port; register.ts binds it to `$` and puts the line after the alias
 // line ([SP_CTX_02_16]) or into the prompt's hidden context ([SP_CTX_02_08]).
@@ -215,8 +216,14 @@ export function propose(rows: readonly SessionMessage[], found: readonly Candida
   }
 }
 
-function requestsText(n: number): string {
+// [SP_CTX_02_38] a break-even as the lines say it
+export function requestsText(n: number): string {
   return n >= 100_000 ? '100000+' : `${Math.round(n)}`
+}
+
+// The words of a verdict worth a line.
+export function verdictText(v: Exclude<Verdict, 'not-yet'>): string {
+  return v === 'worth' ? 'worth it now' : 'borderline: worth it only if the work goes on that long'
 }
 
 // [SP_CTX_02_37] SuggestionText: one line; the numbers in thousands as TelemetryText.
@@ -224,23 +231,20 @@ export function suggestionText(p: Proposal): string {
   const names = p.named.length ? `${p.named.join(', ')}${p.more ? ` +${p.more} more (see context_list)` : ''}` : `${p.more} candidates (see context_list)`
   const what = p.named.length ? `summarize ${names} by ref` : `compress ${names}`
   const pays = (rStar: number) => `pays back after ~${requestsText(rStar)} requests, this conversation has made ~${p.rHat}`
-  const said = (v: Verdict) => (v === 'worth' ? 'worth it now' : 'borderline: worth it only if the work goes on that long')
+  const said = (v: Verdict) => (v === 'not-yet' ? 'not worth it yet' : verdictText(v))
   const gain = `~${tokensText(p.freed)} of the ~${tokensText(p.conversation)} conversation`
   if (p.keep) {
     const k = p.keep
-    const without = `Without keep_cache: all the request's messages (~${tokensText(p.cost.rewrite)}), pays back after ~${requestsText(p.rStar)} → ${p.verdict === 'not-yet' ? 'not worth it yet' : said(p.verdict)}.`
+    const without = `Without keep_cache: all the request's messages (~${tokensText(p.cost.rewrite)}), pays back after ~${requestsText(p.rStar)} → ${said(p.verdict)}.`
     return `${SUGGESTION} ${what} in one context_edit with "keep_cache": true: frees ${gain}; that keeps the prompt cache up to the earliest and rewrites only the rows from it (~${tokensText(k.cost.rewrite)}) if you end the turn within a few calls (edits apply when it ends; the earliest is ~${k.cost.positions} positions back now, and past ~${CACHE_LOOKBACK} the API finds no cache); ${pays(k.rStar)} → ${said(k.verdict)}. ${without}`
   }
-  const verb = p.verdict === 'not-yet' ? 'would rewrite' : 'rewrites'
-  const whole = `${verb} the prompt cache of all the request's messages once (~${tokensText(p.cost.rewrite)})`
+  const whole = `rewrites the prompt cache of all the request's messages once (~${tokensText(p.cost.rewrite)})`
   const cache =
     p.channel === 'turn'
       ? `${whole}: edits queued now apply when this turn ends, beyond the ~${CACHE_LOOKBACK} positions the API looks back`
       : p.cost.positions + APPLY_MARGIN > CACHE_LOOKBACK
         ? `${whole}: its earliest row is ~${p.cost.positions} positions back, beyond the ~${CACHE_LOOKBACK} the API looks back`
         : whole
-  if (p.verdict === 'not-yet')
-    return `${SUGGESTION} not worth it yet: to ${what} would free ${gain} but ${cache}; ${pays(p.rStar)}. Batch more, or compress at the end of a stage.`
   const body = `frees ${gain}; ${cache}; ${pays(p.rStar)} → ${said(p.verdict)}`
   if (p.channel === 'size') return `${SUGGESTION} ${what} in one context_edit: ${body}.`
   const close = p.stage !== undefined ? `close ${p.task ? 'task' : 'stage'} "${p.stage}" with context_tag and ` : ''
@@ -265,6 +269,12 @@ export function withHint(read: Read<TagRegistry>, seen: HintState | undefined, n
   return { ...read.value, hint: next }
 }
 
+// [SP_CTX_02_75] The request size at the last stage-end line, which the other
+// channels keep; a smaller context (`shrunk`) drops it with the rest.
+function stageLine(state: HintState | undefined): { boundary?: number } {
+  return state?.boundary !== undefined ? { boundary: state.boundary } : {}
+}
+
 export type HintOutcome =
   | 'none'
   | 'no-registry'
@@ -278,6 +288,7 @@ export type HintOutcome =
   | 'small-batch'
   | 'not-worth'
   | 'repeated'
+  | 'queued'
   | 'expired'
   | 'busy'
   | 'not-claimed'
@@ -285,7 +296,8 @@ export type HintOutcome =
 
 type Outcome = { outcome: HintOutcome; line?: string }
 
-async function once(memo: HintMemo, work: () => Promise<Outcome>): Promise<Outcome> {
+// One check at a time over every channel.
+export async function once(memo: HintMemo, work: () => Promise<Outcome>): Promise<Outcome> {
   if (memo.busy) return { outcome: 'busy' }
   memo.busy = true
   try {
@@ -305,8 +317,7 @@ export function softHint(io: HintIO, memo: HintMemo, d: Deadline = { expired: fa
 
 // [SP_CTX_02_37] TurnSuggestion, the turn channel, on the person's prompt
 // between turns: after a run of HINT_RUN marked outputs since the last
-// suggestion, without a size threshold; silent when the batch is not worth it
-// yet and the conversation is under the size threshold.
+// suggestion, without a size threshold.
 export function turnSuggestion(io: HintIO, memo: HintMemo, d: Deadline = { expired: false, claimed: false }): Promise<Outcome> {
   return once(memo, () => turnCheck(io, memo, d))
 }
@@ -338,7 +349,7 @@ async function costContext(io: HintIO): Promise<{ api: readonly unknown[] }> {
 // The conversation by the breakdown (the Messages row) and the whole the
 // request's messages hold (Whole); without the Messages row both by the API
 // form's chars (the attachments in), else by the rows'; the ratio.
-async function measure(io: HintIO, rows: readonly SessionMessage[], reg: TagRegistry): Promise<{ conversation: number; whole: number; ratio: number }> {
+export async function measure(io: HintIO, rows: readonly SessionMessage[], reg: TagRegistry): Promise<{ conversation: number; whole: number; ratio: number }> {
   // [SP_CTX_02_28] the Messages row; [SP_CTX_02_34] the calibration over the
   // API form (read once per event by the snapshot, costContext reuses it);
   // lastApply stays for the agent's own telemetry
@@ -366,7 +377,7 @@ function roughFreed(found: readonly Candidate[], ratio: number): number {
 }
 
 // The claim of a line on the registry chain, compare-and-set; none once the deadline expired.
-async function claim(io: HintIO, seen: HintState | undefined, next: HintState, d: Deadline): Promise<'claimed' | 'late' | 'taken'> {
+export async function claim(io: HintIO, seen: HintState | undefined, next: HintState, d: Deadline): Promise<'claimed' | 'late' | 'taken'> {
   let late = false
   const written = await io
     .changeTags(read => {
@@ -413,9 +424,11 @@ async function sizeCheck(io: HintIO, memo: HintMemo, d: Deadline): Promise<Outco
   if (conversation < threshold) return settle('small-conversation')
   const p = propose(rows, found, { ratio, conversation, whole, request: tokens, channel: 'size', ...(await costContext(io)) })
   if (p.freed < Math.max(HINT_CANDIDATES, HINT_BATCH * conversation)) return settle('small-batch')
+  // [C_CTX_DEC_45] not worth it yet: nothing worth saying
+  if (p.verdict === 'not-yet' && !p.keep) return settle('not-worth')
   const line = suggestionText(p)
   if (d.expired) return settle('expired')
-  const got2 = await claim(io, state, { tokens, marks: next, proposed: p.freed }, d)
+  const got2 = await claim(io, state, { tokens, marks: next, proposed: p.freed, ...stageLine(state) }, d)
   if (got2 === 'late') return settle('expired')
   if (got2 === 'taken') return { outcome: 'not-claimed' }
   memo.checked = undefined
@@ -431,7 +444,7 @@ async function turnCheck(io: HintIO, memo: HintMemo, d: Deadline): Promise<Outco
   if (next - (state?.marks ?? 1) < HINT_RUN) return { outcome: 'short-run' }
   // a check that proposes nothing consumes the run: the next turn needs a new one
   const settle = (outcome: HintOutcome): Outcome => {
-    const keep = { ...(state?.tokens !== undefined ? { tokens: state.tokens } : {}), ...(state?.proposed !== undefined ? { proposed: state.proposed } : {}) }
+    const keep = { ...(state?.tokens !== undefined ? { tokens: state.tokens } : {}), ...(state?.proposed !== undefined ? { proposed: state.proposed } : {}), ...stageLine(state) }
     void io.changeTags(read => withHint(read, state, { ...keep, marks: next })).catch(() => undefined)
     return { outcome }
   }
@@ -446,11 +459,11 @@ async function turnCheck(io: HintIO, memo: HintMemo, d: Deadline): Promise<Outco
   // batch of its own; a smaller context (an apply between) starts over
   const shrunk = state?.tokens !== undefined && req.tokens !== undefined && req.tokens < state.tokens
   if (!shrunk && state?.proposed !== undefined && p.freed - state.proposed < Math.max(HINT_CANDIDATES, HINT_BATCH * conversation)) return settle('repeated')
-  // not worth it in a conversation under the size threshold: nothing worth saying
-  if (p.verdict === 'not-yet' && conversation < sizeThreshold(req.window)) return settle('not-worth')
+  // [C_CTX_DEC_45] not worth it yet: nothing worth saying
+  if (p.verdict === 'not-yet') return settle('not-worth')
   const line = suggestionText(p)
   if (d.expired) return settle('expired')
-  const got2 = await claim(io, state, { ...(req.tokens !== undefined ? { tokens: req.tokens } : {}), marks: next, proposed: p.freed }, d)
+  const got2 = await claim(io, state, { ...(req.tokens !== undefined ? { tokens: req.tokens } : {}), marks: next, proposed: p.freed, ...stageLine(state) }, d)
   if (got2 === 'late') return settle('expired')
   if (got2 === 'taken') return { outcome: 'not-claimed' }
   memo.checked = undefined
