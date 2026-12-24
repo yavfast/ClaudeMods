@@ -23,10 +23,11 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Active Tasks
 
-- [task_C_LIM](task_C_LIM.md) — `8a09d8b0` — `in-progress` — Мод про ліміти плану: концепт, специфікація, план, код
+—
 
 ## Recently Completed
 
+- [task_C_LIM](task_C_LIM.md) — `8a09d8b0` — `done` 2026-12-24 — Мод `usage-limits`: концепт, специфікація, план, код, установлення
 - [task_20261224_102000_stage-adoption](task_20261224_102000_stage-adoption.md) — `8a09d8b0` — `done` 2026-12-24 — context-editor: щоб агент справді вів етапи й стискав контекст
 - [task_20261223_153700_limits-effort](task_20261223_153700_limits-effort.md) — `8a09d8b0` — `done` 2026-12-23 — Ліміти підписки й самонастройка effort агента
 - [task_20261223_123038_content-width](task_20261223_123038_content-width.md) — `e8b70860` — `done` 2026-12-23 — Картка на всю ширину чату, малюнок і стовпці таблиці за шириною вмісту

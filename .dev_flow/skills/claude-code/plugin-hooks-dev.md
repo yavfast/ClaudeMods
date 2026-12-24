@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksDev
 domain: claude-code
 topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide, transcripts, privacy, python-isolated, performance, regex]
 source: implementation
-updated: 2026-12-22
+updated: 2026-12-24
 kind: procedural
 promotion: candidate
 freshness:
@@ -82,6 +82,7 @@ freshness:
 
 <a id="p180"></a>
 180. **`/reload-plugins` завантажує щойно встановлений плагін рівня user у запущену сесію** (хост розширення VS Code 2.1.346, сесія розробки фази 8 PL_NVAL, 2026-12-13). Людина встановила `named-values@claudemods` у user scope й ввела `/reload-plugins` (вивід: «Reloaded: 7 plugins · 25 skills · 6 agents · 0 hooks …; Plugin MCP server changes take effect in your next session»). У тій самій сесії одразу з'явились інструмент, який плагін реєструє через `$.tool.register` у `session.start`, і його навичка; функціональні хуки модуля теж запрацювали: посилання на `RUNTIME::date` у команді Bash розгорнулось, `values` з `op: list` відповів. «0 hooks» у виводі рахує класичні хуки, не модулі. Субагент, що працював під час перезавантаження, отримав хуки посеред свого ходу: мод відхилив його звіт із прикладами посилань, поки той не екранував маркери. **Як застосувати:** новий плагін рівня user не потребує нової сесії — `/reload-plugins`; бриф субагента, запущеного перед вмиканням мода, що читає його вхід, має про це сказати.
+   - Без `/reload-plugins` (розширення VS Code 2.1.357, 2026-12-24): після `claude plugin install usage-limits@claudemods --scope user` у терміналі п'ять уже відкритих сесій двох інших проєктів за кілька секунд самі завантажили модуль — мод створив для них файли стану. У сесії, де саме тривав хід, до кінця ходу інструмента мода не було, а з наступним промптом людини він уже був, і хуки мода діяли. Чи робить так термінал, не перевірено.
 
 <a id="p185"></a>
 185. **Налаштування `language` людини переходить у дочірній `claude -p`** (claude CLI 2.1.346, stream-json, спайк `docs/named_values_aliases.spike.md`, 2026-12-13). Процес, запущений з Bash агента, відповідав, писав файли й ретроспективи мовою людини (українською), хоча промпт був англійською. Бриф живого прогону, що розбирає відповіді чи порівнює тексти, має це знати; щоб задати мову, передати власний `--settings` з `language`.

@@ -1,7 +1,7 @@
 # Ліміти плану — Specification  {#SP_LIM}
 
 > **Code:** SP_LIM
-> **Status:** draft
+> **Status:** active
 > **Created:** 2026-12-24
 > **Updated:** 2026-12-24
 >

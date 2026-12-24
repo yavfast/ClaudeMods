@@ -1,7 +1,7 @@
 # Ліміти плану  {#C_LIM}
 
 > **Code:** C_LIM
-> **Status:** draft
+> **Status:** active
 > **Created:** 2026-12-23
 > **Updated:** 2026-12-24
 > **Author:** 8a09d8b0
