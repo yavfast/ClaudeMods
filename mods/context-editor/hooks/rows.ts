@@ -177,6 +177,21 @@ export function isCollapseText(text: string): boolean {
   return text.startsWith(COLLAPSED_OPENER) || text.startsWith(TAG_COLLAPSED_OPENER) || text.startsWith(LEGACY_COLLAPSED_OPENER)
 }
 
+// One line of at most `max` chars for the person: each run of whitespace is
+// one space; a longer text ends with "…", never with half a surrogate pair.
+export function oneLine(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  if (flat.length <= max) return flat
+  const head = flat.slice(0, max - 1)
+  return (/[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head) + '…'
+}
+
+// [SP_CTX_02_04] A row that holds a collapse record: the record's own text
+// row, or the result of its carrier pair.
+export function isCollapseRow(row: SessionMessage): boolean {
+  return isCollapseText(row.text) || (row.toolResults ?? []).some(r => isCollapseText(r.text))
+}
+
 // [SP_CTX_02_04] A person's prompt after a describe (its words follow the
 // description), of now or of phases 19–27.
 export function isDescribedText(text: string): boolean {

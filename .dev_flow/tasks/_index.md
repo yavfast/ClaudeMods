@@ -27,6 +27,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261224_193355_last-message-note](task_20261224_193355_last-message-note.md) — `129cb79d` — `done` 2026-12-25 — context-editor: після стиснення повторити останнє повідомлення людини: рядок `your last message: …` після власного промпту мода
 - [task_C_LIM](task_C_LIM.md) — `8a09d8b0` — `done` 2026-12-24 — Мод `usage-limits`: концепт, специфікація, план, код, установлення
 - [task_20261224_102000_stage-adoption](task_20261224_102000_stage-adoption.md) — `8a09d8b0` — `done` 2026-12-24 — context-editor: щоб агент справді вів етапи й стискав контекст
 - [task_20261223_153700_limits-effort](task_20261223_153700_limits-effort.md) — `8a09d8b0` — `done` 2026-12-23 — Ліміти підписки й самонастройка effort агента

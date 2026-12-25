@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-24
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §02 Contracts 02_06, 02_08 специфікації [SP_CTX](./context_editor.sp.md): Flush (`/compact` мода після ходу, продовження) і DeliverReport. Читати, коли змінюєте кінець ходу чи доставку звіту.
@@ -55,6 +55,7 @@ Processing logic (pseudocode):
         pending = len(Applicable(q, LastRequest of the published session))   # PL_HELP, фаза 3 (SP_HELP_02_10): усі правки, поки applyDeferred діє, інакше NonDeferred
         IF q state = unreadable OR q.handoff present OR (pending == 0 AND NOT q.optimize): scheduled = false; RETURN   # правки з передачею застосує RunHandoff
         IF pending > 0: race(CalibrateBeforeApply(), sleep(CALIB_WAIT_MS))     # фаза 29 (SP_CTX_02_34); виняток `calibrate`, зокрема синхронний, — як тайм-аут; пауза, що кинула виняток одразу, — без очікування (рев'ю): звіт і рядок людини — з відношенням цієї розмови; збій чи тайм-аут — далі без нього; до перевірки ходу, щоб ця пауза не ставила команду за новим ходом
+        words = ReadLastMessage()                                             # SP_CTX_02_77: останнє повідомлення людини (з пам'яті, доки нове не ввійшло, інакше з рядків), до команди (згортка забере його рядок) і до перевірки ходу, як калібрування
         IF MovedSince(turns0):                                                # хід почався від планування: команду не ставити в чергу за ним
             scheduled = false
             IF NOT inTurn AND NOT lastTurnAborted: scheduled = true; turns0 = turns; AFTER FLUSH_DELAY: Flush(turns0)   # кінець того ходу вже минув і нового планування не дасть
@@ -81,6 +82,7 @@ Processing logic (pseudocode):
                 TRY entered = submit prompt (NoteOnce(text) + "\n\n" + ResumeText(q.reportPrompt) + (wait ? "\n\n" + wait : ""))   # NoteOnce: COMMAND_NOTE один раз (SP_CTX_01_05); RemoveDelivered — власний текст черги   # звіт — у самому тексті промпту: власні хуки prompt.submit мода для нього пропускаються (F1); текст продовження — з рамкою автора; submit = SubmitWithBlock (PL_HELP фаза 7): + "\n\n" + блок доставки, відмова повертає блок
                     IF entered (no drop):
                         lastSubmittedReportId = q.reportId
+                        IF words: $.ui.log(LastMessageLine(words))             # SP_CTX_02_77: LastMessageNote; збій губить лише рядок
                         on the queue chain: RemoveDelivered(text)              # SP_CTX_02_08: увесь звіт або лише доставлений початок
                         IF wait: on the registry chain: IF reg.waiting = marked: waiting = advised; write   # AdviseWaiting: порівняння-і-запис; збій — порада піде ще раз
                 CATCH (exception or result with drop): status line "context-editor: could not resume the session; send any prompt to continue"   # звіт лишається в черзі
@@ -100,6 +102,7 @@ Processing logic (pseudocode):
         IF NOT swapped: PersonFirst(q); RETURN                                # DeliverReport уже віддав пораду з промптом людини і зняв optimize: нічого не надсилати
         TRY entered = submit prompt ((report ? NoteOnce(report) + "\n\n" : "") + advice)   # власний текст продовження черги не пересилається: продовження вирішує агент у ході оптимізації; SubmitWithBlock, як у Resume
             IF entered (no drop):
+                IF words: $.ui.log(LastMessageLine(words))                     # SP_CTX_02_77: LastMessageNote
                 IF report: lastSubmittedReportId = q.reportId; on the queue chain: RemoveDelivered(report)
         CATCH (exception or result with drop):                                # OPTIMIZE_FAILED
             on the queue chain: optimizePrompted = false, optimize = true      # зворотна заміна одним записом
@@ -205,6 +208,7 @@ Errors:
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | 02_06 — ReadLastMessage перед командою і LastMessageNote після промпту продовження чи ходу стискання ([SP_CTX_02_77](./context_editor.stages.sp.md#SP_CTX_02_77)) |
 | 2026-12-22 | 02_06 — Optimize передає CompactTurnText відкриті області ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 3) |
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_02_07](./context_helper.errands.sp.md#SP_HELP_02_07), [SP_HELP_02_08](./context_helper.errands.sp.md#SP_HELP_02_08)): 02_06 — крок `errands` AfterTurn (CheckErrands на TurnEnd після годинника, до ремонту й Flush, лише завершений хід; Size лише за відкритого доручення `size`); обидва промпти Flush — через SubmitWithBlock: блок доставки в кінці тексту, відмова повертає його; 02_08 — новий вердикт «холодний» запускає CheckErrands; блок доставки останнім у прихованому контексті промпту, що проходить хук; відкинутий промпт чи виняток входу повертає блок (BLOCK_PUT_BACK) |
 | 2026-11-17 | PL_HELP фаза 8 ([SP_HELP_02_08](./context_helper.errands.sp.md#SP_HELP_02_08)): 02_06 — крок `wake` AfterTurn (WakeCheck останнім, лише завершений хід), порядок кінця ходу з WakeCheck, WakeCheck наприкінці Flush, що не надіслав промпту (з `turns0` Flush, після `scheduled = false`); 02_08 — звіт застосування, що чекає, їде в промпті пробудження (NoteOnce, потім WAKE_TEXT, WaitingAdvice і блок) |

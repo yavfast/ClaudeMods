@@ -9,7 +9,7 @@ skills:
     skill: ClaudeCodePluginHooks
     topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
     source: implementation
-    updated: 2026-12-22
+    updated: 2026-12-24
     written_against: Claude Code 2.1.296
     state: stale
     promotion: established
@@ -32,7 +32,7 @@ skills:
     skill: ClaudeCodePluginHooksCommands
     topics: [command.run, clear, resume, headless, stream-json, vscode, turn.complete, turn.step, session.append, prompt.submit, ui.log, ui.notify, rename, clock, idle, interrupt, session.start, plugin-prompt-merge]
     source: implementation
-    updated: 2026-12-22
+    updated: 2026-12-24
     written_against: Claude Code 2.1.296
     state: stale
     promotion: candidate

@@ -134,14 +134,14 @@ Processing logic (pseudocode):
     PersonText(text):                                                  # що в рядку написала людина
         IF DeliveryKind(text) = person → the lines after the frame line, up to the first line that starts with "This is how Claude Code surfaces" or up to </system-reminder>, trimmed   # вставлена доставка від людини (SP_CTX_01_22, фаза 20)
         IF DeliveryKind(text) IN (agent, task) → empty                  # вставлений звіт субагента чи сповіщення задачі
-        t = trimmed text with every leading closed span <ide_opened_file>…</ide_opened_file> or <system-reminder…>…</system-reminder> removed   # VS Code додає відкритий файл перед словами людини (рев'ю 40: 62 рядки в транскриптах репозиторію); тег з атрибутами (`<system-reminder id="…">`) — теж (фаза 20)
+        t = trimmed text with every leading closed span <ide_opened_file>…</ide_opened_file>, <ide_selection>…</ide_selection> or <system-reminder…>…</system-reminder> removed   # VS Code додає відкритий файл і виділення в редакторі перед словами людини (рев'ю 40: 62 рядки в транскриптах репозиторію; `ide_selection` — 5 промптів, 2026-12-24); тег з атрибутами (`<system-reminder id="…">`) — теж (фаза 20)
         IF t is a command row (holds <command-name>):
             the mod's own /compact with MarkerKind(args) present (MARKER, HANDOFF_MARKER or their texts before phase 25, SP_CTX_01_12) → empty
             /rename → empty                                              # назва сесії — не повідомлення; stream-json показує власний /rename мода рядком команди (SP_CTX_02_73)
             ELSE → the trimmed content of <command-args>, empty when absent   # аргументи slash-команди — слова людини (`/dev-flow research …`)
         IF ReplacementText(t) OR t starts with PREFIX or SUMMARY_OPENER → empty   # ReplacementText = повний відкривач фази 28 (REPLACEMENT_OPENERS) чи MARK на початку (SP_CTX_01_12; тексти замін фази 28 без MARK, старі — з ним); PREFIX = `context-editor:`; кожен текст мода від власного імені будується з PREFIX (ModText) чи MARK — тест виробників (PL_AUD_CTX фаза 9, CF-18)
         IF t matches /^The .+ plugin sent a message:/ → empty           # промпт розширення: хост зберігає його в такій рамці (типи хоста; рядки транскрипту, рев'ю 39)
-        IF t starts with <local-command-stdout>, <local-command-caveat>, <task-notification> or (without <command-name>) <command-message> → empty   # рядки хоста
+        IF t starts with <local-command-stdout>, <local-command-caveat>, <task-notification>, (without <command-name>) <command-message> or "[Request interrupted by user" → empty   # рядки хоста; останній — рядок перерваного ходу чи виклику (5 рядків у транскриптах, 2026-12-24)
         ELSE → t
     PersonPair(rows, id) = the call with this id has a tool in PERSON_TOOLS                                                                 # відповідь людини на запитання агента
     PersonDelivered(rows, i, deliveries) = some QueuedDelivery with kind = person has an anchor id among the results of rows[i]   # ще не рядок: висить за цим результатом (SP_CTX_01_22, фаза 20)
@@ -229,6 +229,7 @@ Output: рядки і `removed` — кількість прибраних слу
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | 02_02 — PersonText знімає провідний `<ide_selection>` і не вважає словами людини рядок хоста `[Request interrupted by user…]` ([SP_CTX_02_77](./context_editor.stages.sp.md#SP_CTX_02_77), рев'ю задачі last-message-note) |
 | 2026-12-22 | 02_02 — опис `resume` радить `false`, коли запит людини завершено; 02_03 — NO_LISTING, коли мод не має переліку цієї сесії ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункти 2–3) |
 | 2026-12-03 | 02_02 — опис полів `summary`, `text`, `description` у схемі радить ADVISED_TEXT; 02_03 — CheckShape не відхиляє довгий текст (відмови `<field> is too long` немає) ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |
 | 2026-11-17 | PL_HELP фаза 5 ([SP_HELP_02_10](./context_helper.batches.sp.md#SP_HELP_02_10)): 02_02 — опис поля `defer` у схемі й речення `Deferred as <batch>…` з частиною `when the cache turns cold in idle, ` (застосування в простої, [SP_HELP_02_11](./context_helper.batches.sp.md#SP_HELP_02_11)) |

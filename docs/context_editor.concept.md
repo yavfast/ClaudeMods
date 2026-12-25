@@ -3,7 +3,7 @@
 > **Code:** C_CTX
 > **Status:** active
 > **Created:** 2026-10-08
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-24
 > **Author:** Claude (Opus 5.5) разом з alexandr.yavorsky
 > **Owner:** супровідник модів проєкту ClaudeMods
 > **Complexity:** medium
@@ -148,6 +148,7 @@
 | [DEC_43](./context_editor.methods.concept.md#C_CTX_DEC_43) | Що робить мод після перейменування людиною | методи |
 | [DEC_44](./context_editor.methods.concept.md#C_CTX_DEC_44) | Коли мод перейменовує і що переносить передача | методи |
 | [DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45) | Як домогтися, щоб агент справді вів етапи і стискав | методи |
+| [DEC_46](./context_editor.methods.concept.md#C_CTX_DEC_46) | Останнє повідомлення людини після промпту мода | методи |
 
 ### DEC_32 — Як поділити концепт, що переріс поріг  {#C_CTX_DEC_32}
 
@@ -172,6 +173,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | [C_CTX_DEC_46](./context_editor.methods.concept.md#C_CTX_DEC_46): рядок людині з її останнім повідомленням після промпту мода |
 | 2026-12-22 | Аудит docs: `Used by` — C_ENV і C_NVAL `active`, додано C_MAIL |
 | 2026-10-29 | Заголовок сесії за темою задачі ([C_CTX_03_12](./context_editor.methods.concept.md#C_CTX_03_12), спайк [context_editor_session_title](./context_editor_session_title.spike.md)): рішення DEC_41–DEC_44 у покажчику, рядок спайку в заголовку, §3.12 у змісті й складі набору |
 | 2026-11-17 | C_HELP, PL_HELP фаза 8: §1.1 — абзац «Пробудження за дорученням»: мод будить агента лише за його дорученням з `wake`, один промпт на простій |

@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksCommands
 domain: claude-code
 topics: [command.run, clear, resume, headless, stream-json, vscode, turn.complete, turn.step, session.append, prompt.submit, ui.log, ui.notify, rename, clock, idle, interrupt, session.start, plugin-prompt-merge]
 source: implementation
-updated: 2026-12-22
+updated: 2026-12-24
 kind: procedural
 promotion: candidate
 freshness:
@@ -112,7 +112,11 @@ freshness:
 <a id="p190"></a>
 190. **`$.ui.log` посеред ходу: рядок стає між `tool_use` і `tool_result`; `\n` у тексті — U+FFFD** (CLI 2.1.347, термінал і stream-json, sonnet, 2026-12-17; спайк [named_values_command_aliases](../../../docs/named_values_command_aliases.spike.md) Entry 5, прогони p1–p4; `.dev_flow/cache/live-test/named-values-param-aliases/q45/`). Рядок, виведений з хука `tool.call` вбудованого Bash, хост записує ≈30 мс після рядка `tool_use` і перед `tool_result` (і перед відповіддю діалогу дозволу). Поки діалог відкритий (з правилом `ask` він займає весь екран у 60 рядків), рядка не видно. Символ `\n` у тексті хост зберігає в JSONL і малює як U+FFFD (6 із 7 рядків прогону p2), тож багаторядковий текст — окремим викликом на рядок. Термінал пише рядок `system/informational` (рівень notice) у JSONL, stream-json — подію `system/ui_log` без рядка в JSONL (як п. 62). Модель, спитана про мітку з тексту рядка, відповіла «ні» в p2–p4 — слабка перевірка поряд із п. 62.
 
+<a id="p213"></a>
+213. **Промпт плагіна хост показує на місці повідомлення людини: заголовок ходу у VS Code і `last-prompt` сесії** (розширення VS Code 2.1.358, код `webview/index.js` і `extension.js`, читано 2026-12-24; транскрипти сесій c15f6098 і 02ede1f2; типи хоста 2.1.355; task_20261224_193355_last-message-note). (а) Вебв'ю робить перше повідомлення користувача з текстом заголовком ходу з класом `stickyHeader` (`position: sticky; top: 0`, повідомлення не вище `40vh`): він лишається вгорі чату, доки хід гортають. Промпт плагіна — рядок `type: user` ([пункт 71](#p71)), у вебв'ю «Prompt from the <plugin> plugin: <text>», тож після `$.prompt.submit` між ходами заголовком ходу стає текст плагіна, а не запит людини. (б) Запис `last-prompt` транскрипту бере текст промпту плагіна разом з рамкою («The <plugin> plugin sent a message: …»); назва сесії в переліку розширення — перше наявне з `custom-title`, `ai-title`, `lastPrompt`, `summary`, `firstPrompt`, тож без заголовку сесії перелік показує промпт плагіна. (в) Сховати свій промпт плагін не може: `PromptSubmitArgs` — це `PromptSubmitInput` без `origin`, `turnId`, `wait`, `context`, `command` та `isMeta`, з `asUser`, `wait`, `consent`. (г) Вихід для мода: після того як промпт увійшов (проміс розв'язується на `turn.start`, [пункт 127](#p127)), написати людині рядок `$.ui.log` з її останнім повідомленням ([пункт 62](#p62)); у stream-json подія `ui_log` іде після `result` команди `/compact` і перед першим блоком відповіді (CLI 2.1.355, `HUMAN=1`, sonnet, 2026-12-24; `.dev_flow/cache/live-test/last-message/`). Місце рядка у вікні VS Code і в терміналі не перевірено. Мод: SP_CTX_02_77. (д) Хук `prompt.submit` працює до того, як рядок промпту потрапляє в сесію: рядок з'являється в `$.session.messages()` лише після всього ланцюжка хуків (типи хоста 2.1.355, `PromptSubmitInput`; прогін `lm1b`, 2026-12-24: `prompt.submit` о 0,67 с, `session.append` рядка о 0,75 с). Стан, який читає розмову «після того, як промпт увійшов», оновлювати після `await next(e)`, а не на початку хука (LastMessageNote мода context-editor рахує промпт двічі, [SP_CTX_02_77](../../../docs/context_editor.stages.sp.md#SP_CTX_02_77)).
+
 ## Structural events
 
 - 2026-10-17 — створено поділом `plugin-hooks.md` (7760 слів > `full_read_limit` 4000): пункти перенесено дослівно, номери збережено (audit 2026-10-17, `claude-session-c265a77e`).
 - 2026-12-01 — пункти 127, 128 перенесено дослівно з [plugin-hooks-messaging.md](plugin-hooks-messaging.md); після перенесення 127 зв'язано з пунктом 120 (г), заголовок 128 — з пунктом 25 (audit skills 2026-12-01).
+- 2026-12-24 — пункт 213 (task_20261224_193355_last-message-note).

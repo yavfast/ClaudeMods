@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-12-23
+updated: 2026-12-24
 kind: procedural
 promotion: established
 freshness:
@@ -278,6 +278,7 @@ freshness:
 | 210 | VS Code: рядок картки обтискає вміст; `Box` з `width` 1 000 і `flexShrink: 1` у рядку без переносу розтягує рамку на всю розмову, `width="100%"` — ні; рядок хоста (`next(e)`) у `Box` з розміром і `Svg` ширший за 4 096 хост відхиляє з усім деревом; `Svg` свого розміру — у `Box` з `flexShrink: 0` | [plugin-hooks-ui.md#p210](plugin-hooks-ui.md#p210) |
 | 211 | Effort посеред ходу змінює навичка з полем `effort`, а не `turn.step` на результатах інструментів; кеш цілий; порядок джерел рівня субагента | [plugin-hooks-steps.md#p211](plugin-hooks-steps.md#p211) |
 | 212 | Ліміти підписки: `$.session.usage().rateLimits` і `session.measure`, безкоштовно, після першої відповіді; відсотків моделі хост не показує, про ліміт каже лише на вичерпаному 5-годинному вікні | [plugin-hooks-steps.md#p212](plugin-hooks-steps.md#p212) |
+| 213 | Промпт плагіна хост показує на місці повідомлення людини: закріплений заголовок ходу у VS Code, `last-prompt` і назва сесії в переліку; `isMeta` для `$.prompt.submit` немає | [plugin-hooks-commands.md#p213](plugin-hooks-commands.md#p213) |
 
 ## References
 

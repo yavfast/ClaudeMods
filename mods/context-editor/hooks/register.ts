@@ -26,7 +26,7 @@ import {
   type Snapshot,
   type View,
 } from './edits'
-import { afterTurn, enteredOrThrow, flushAfterTurn, isPlanned, newFlushState, requestFlush, type FlushIO } from './flush'
+import { afterTurn, countEntry, enteredOrThrow, flushAfterTurn, isPlanned, newFlushState, noteDelivery, readLastMessage, requestFlush, type FlushIO } from './flush'
 import { planStageEnd, STAGE_WAIT_MS, stageEndAdvice } from './stageadvice'
 import { bounded, callLines, HINT_WAIT_MS, newHintMemo, softHint, turnSuggestion, type HintIO } from './hints'
 import { compactFailure, personCompact, type PersonCompactIO } from './personcompact'
@@ -160,7 +160,7 @@ import {
   type Store,
   STORAGE_BASE,
 } from './store'
-import { newAnchorMemory, observeAppend, parseDeliveries, pruneDeliveries, recordDelivery, type Deliveries, type QueuedDelivery } from './deliveries'
+import { lastPersonMessage, newAnchorMemory, observeAppend, parseDeliveries, pruneDeliveries, recordDelivery, type Deliveries, type QueuedDelivery } from './deliveries'
 import { contextRecall, emptyFolds, foldPort, ledgerWork, markDue, parseFolds, returnables, type FoldLedger, type RecallArgs, type RecallIO, type Returnable } from './folds'
 import { contextAsk, errandAsk, HELPER_SUBAGENT, type AskEntry, type AskIO, type HelperArgs } from './ask'
 import { failureReason } from './helper'
@@ -1260,12 +1260,24 @@ function flushIO($: EngineInterface): FlushIO {
     // [SP_CTX_02_43] a line in the chat for the person; the model never sees it
     log: text => $.ui.log(text),
     appliedLine: id => (applies.line?.id === id ? applies.line.text : undefined),
+    // [SP_CTX_02_77] the rows and the deliveries of the storage taken once
+    lastMessage: () => lastMessageOf($),
+    debug: text => $.ui.log(modText(text), { to: 'debug' }),
     now: () => Date.now(),
     sessionId: () => $.session.id(),
     turns,
     // [SP_HELP_02_08] the end of a Flush that sent no prompt
     wake: turns0 => wakeCheck(wakeIO($), wakeMem, turns0),
   }
+}
+
+// [SP_CTX_02_77] LastPersonMessage over the conversation as it is now and the
+// deliveries of the current session's storage; without a storage, the rows alone.
+async function lastMessageOf($: EngineInterface): Promise<string | undefined> {
+  const dir = await storageDir($)
+  const { rows } = await snapshot($).view()
+  const read = dir ? await stores($, dir).deliveries.read() : undefined
+  return lastPersonMessage(rows, read && read.state !== 'unreadable' ? read.value.items : [])
 }
 
 // [SP_HELP_02_08] WakeCheck bound to the host: the module's memory for its
@@ -1306,6 +1318,8 @@ function idleIO($: EngineInterface): IdleIO {
   return {
     ...f,
     lastRequestAt: f.lastRequestAt!,
+    // [SP_CTX_02_77] the memory Flush's later read takes
+    remember: () => readLastMessage(f, flushState),
     storage: () => storageDir($),
     readQueue: dir => stores($, dir).queue.read(),
     updateQueue: (dir, change) => updateOf(stores($, dir).queue)(change),
@@ -2204,11 +2218,17 @@ export const register: Register = on => {
         // observeAppend is sync and reads pinned fields only
         observe: () => observeAppend(anchorMem, row, Date.now()),
         storage: () => storageNow($),
-        record: (at, item) =>
+        record: (at, item) => {
+          // [SP_CTX_02_77] the person's message entered a running turn
+          noteDelivery(flushState, item.kind)
           void chainOf($, 'deliveries')(async held => {
             const dir = await at
             if (dir) await recordDelivery(renewOf(stores($, dir).deliveries, held), item, MAX_QUEUE_BYTES)
-          }).catch(quietFailure($, 'RecordDelivery')),
+          })
+            .catch(quietFailure($, 'RecordDelivery'))
+            // once the record is readable, as CountEntry
+            .then(() => noteDelivery(flushState, item.kind))
+        },
         autoTag: (at, facts, copy) =>
           void chainOf($, 'tags')(async () => {
             const dir = await at
@@ -2540,9 +2560,12 @@ export const register: Register = on => {
   // plugin) carries the session intro once, the report, the advice of an
   // unserved /compact request or WaitingAdvice of a marked block; each leaves only once that prompt has
   // entered. The host skips this hook for prompts the mod submits itself.
-  on('prompt.submit', async ($, e, next) => {
+  on('prompt.submit', async ($, e, pass) => {
     // [SP_CTX_02_57] ProbeMode: no guide, advice or hint
-    if (await isProbe($)) return next(e)
+    if (await isProbe($)) return pass(e)
+    // [SP_CTX_02_77] CountEntry: a message that may be the person's, counted
+    // before it goes on and once its row is in the session
+    const next = (x: typeof e) => countEntry(flushState, e.origin?.kind, e.isMeta, () => pass(x))
     // [SP_CTX_02_52] a sweep of another process packed this session's storage
     const st = storage.state
     if (await needsRestore({ exists: path => $.fs.exists(path).catch(() => false) }, dirOf(st), 'reason' in st ? st.reason : undefined)) await prepareStorage($)
@@ -2578,5 +2601,5 @@ export const register: Register = on => {
       // [SP_HELP_02_08] the block in the prompt's hidden context
       block: blockPort($, dir),
     })
-  }).catch(($, e, next) => next(e))
+  }).catch(($, e, next) => countEntry(flushState, e.origin?.kind, e.isMeta, () => next(e)))
 }

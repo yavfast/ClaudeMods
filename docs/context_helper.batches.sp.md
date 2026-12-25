@@ -3,7 +3,7 @@
 > **Code:** SP_HELP (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-11-16
-> **Updated:** 2026-12-19
+> **Updated:** 2026-12-24
 > **Umbrella:** [SP_HELP](./context_helper.sp.md)
 >
 > §01_06–01_07 і §02_09–02_12 специфікації [SP_HELP](./context_helper.sp.md): відкладені пакети правок, годинник кешу, застосування в простої й у новому процесі. Читати, коли змінюєте чергу, Flush чи застосування.
@@ -143,6 +143,7 @@ Processing logic (pseudocode):
         on the queue chain, while the queue has edits: applyDeferred = true; coldSince = lastRequestAt
             failure or no edits by then: RETURN not-marked; a failure leaves the debug line "idle apply not marked: <error>"   // команди немає
         Calibrate as Flush does (bounded by CALIB_WAIT_MS)
+        ReadLastMessage() into Flush's memory   // SP_CTX_02_77: це застосування може згорнути останнє повідомлення людини, а промпту після нього немає; збій — далі без пам'яті, один рядок у журнал налагодження
         IF MovedSince(armedTurns) OR session changed OR Flush planned: ClearMark(); RETURN moved   // `/clear` подій ходу не дає — сесію перевіряють знову
         id0 = q.reportId
         applying = true (module memory) … finally applying = false
@@ -227,6 +228,7 @@ Errors:
 
 | Date | Change |
 |------|--------|
+| 2026-12-24 | 02_11 — перед командою IdleRun читає останнє повідомлення людини в пам'ять Flush ([SP_CTX_02_77](./context_editor.stages.sp.md#SP_CTX_02_77)) |
 | 2026-11-16 | Розділи перенесено дослівно з [context_helper.sp.md](./context_helper.sp.md): поділ файлу за модулями (11 739 слів, перед виправленнями рев'ю 2 і §02_12 — понад `hard_split`), якорі ті самі (structural-event) |
 | 2026-11-16 | Рев'ю 2: див. рядок у [Changelog парасольки](./context_helper.sp.md) |
 | 2026-11-16 | §02_12 StartRun за зондом DEC_10; §02_11: таймер лише після завершеного ходу, відмова команд після переривання, простій понад годину виміряно |

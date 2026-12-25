@@ -10,7 +10,7 @@
 // (InsertDeliveries, [SP_CTX_02_36]). Pure logic behind a small port;
 // register.ts binds it to `$` on the deliveries' own serial chain.
 import type { SessionMessage } from 'claude-code'
-import { commandOf, hostFrame, isModText, isPlainUserRow, markerKind, PLUGIN_FRAME, resultsOf, rowChars } from './rows'
+import { commandOf, hostFrame, isCollapseRow, isDescribedText, isEmptyRow, isModText, isPlainUserRow, markerKind, PLUGIN_FRAME, resultsOf, rowChars } from './rows'
 import { REMINDER_CLOSE, REMINDER_PREFIX } from './media'
 import { isCount, jsonObject, trimOldest, type Read, type Renew, type Update } from './store'
 
@@ -83,22 +83,35 @@ export function deliveryWords(text: string): string | undefined {
 // [SP_CTX_02_02] Rows the host writes as user rows that are no message of
 // the person: a plugin's prompt in its frame, and rows of host tags.
 // (`<command-message>` alone, without `<command-name>`, is the host's notice of a running command)
-const HOST_ROWS = ['<local-command-stdout>', '<local-command-caveat>', '<task-notification>', '<command-message>']
-// leading closed spans the host puts before the person's words (VS Code: the open file)
+// (`[Request interrupted by user…]`: the host's row of an interrupted turn or tool call)
+const HOST_ROWS = ['<local-command-stdout>', '<local-command-caveat>', '<task-notification>', '<command-message>', '[Request interrupted by user']
+// leading closed spans the host puts before the person's words (VS Code: the
+// open file, the selection in the editor)
 // (`<system-reminder id="…">`: a subagent's report, [SP_CTX_02_02], phase 20)
-const LEADING_SPAN = /^\s*<(ide_opened_file|system-reminder)(?:\s[^>]*)?>[\s\S]*?<\/\1>/
+const LEADING_SPAN = /^\s*<(ide_opened_file|ide_selection|system-reminder)(?:\s[^>]*)?>[\s\S]*?<\/\1>/
 
 // [SP_CTX_01_12] The start of a built-in compaction's summary (spike
 // context_editor_handoff_long, Entry 2).
 export const SUMMARY_OPENER = 'This session is being continued from a previous conversation'
 
 // [SP_CTX_02_02] PersonText: what the person wrote in a user row; "" for a
-// row that is no message of the person. Leading `<ide_opened_file>` and
-// `<system-reminder>` spans are taken off; a slash command's arguments are
+// row that is no message of the person. Leading `<ide_opened_file>`,
+// `<ide_selection>` and `<system-reminder>` spans are taken off; a slash command's arguments are
 // the person's words, except the mod's own /compact (review round 40) and
 // any /rename: a session's name is no message, and the stream-json host shows
 // the mod's own /rename as a command row ([SP_CTX_02_73]).
 export function personText(raw: string): string {
+  return personWords(raw, false)
+}
+
+// [SP_CTX_02_77] PersonShown: PersonText for the person's own eyes. A slash
+// command keeps its name before its arguments, and one without arguments is
+// its name: to the person the command is the message.
+export function personShown(raw: string): string {
+  return personWords(raw, true)
+}
+
+function personWords(raw: string, named: boolean): string {
   // [SP_CTX_01_22] an inserted delivery: the person's words, or none of a subagent's or a task's
   const delivered = deliveryWords(raw)
   if (delivered !== undefined) return delivered
@@ -108,7 +121,8 @@ export function personText(raw: string): string {
   if (cmd) {
     // only the mod's own /compact with its exact marker, of now or before (review round 41)
     if (cmd.name === '/compact' && markerKind(cmd.args) !== undefined) return ''
-    return cmd.name === '/rename' ? '' : cmd.args
+    if (cmd.name === '/rename') return ''
+    return named ? `${cmd.name} ${cmd.args}`.trim() : cmd.args
   }
   // a replacement (of now or marked with MARK before phase 28) and the mod's own words
   if (isModText(t) || t.startsWith(SUMMARY_OPENER)) return ''
@@ -356,6 +370,45 @@ export function insertDeliveries(
   }
   rows.forEach((r, i) => out.rows.push(r, ...(after.get(i) ?? [])))
   return out
+}
+
+// [SP_CTX_02_77] LastPersonMessage: the person's latest message, as
+// PersonShown gives it, among `rows` and the deliveries that are no rows yet
+// (`items`, each behind a result of its anchor row). The scan goes from the
+// end back to the latest collapse record and no further: a collapse takes the
+// person's rows of its span into the archive ([SP_FOLD_02_04]), so a message
+// before the record may be older than one it folded. There, behind a prompt a
+// describe replaced, behind the host's own summary and at a prompt without
+// text (media alone) there is none: the latest message is not in sight, and
+// an older one must not stand for it. A row a collapse kept stands after its
+// record and reads as a later message: the caller reads the rows only when a
+// message entered since its last read (ReadLastMessage). Pure.
+export function lastPersonMessage(rows: readonly SessionMessage[], items: readonly QueuedDelivery[]): string | undefined {
+  const person = items.filter(x => x.kind === 'person')
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i]!
+    const ids = person.length ? new Set(resultsOf(row).map(t => t.tool_use_id)) : undefined
+    if (ids?.size) {
+      // the deliveries behind this row, the latest first
+      const hung = person.filter(x => x.anchor.some(id => ids.has(id))).sort((a, b) => b.at - a.at)
+      for (const x of hung) {
+        const words = deliveryWords(x.text)
+        if (words) return words
+      }
+    }
+    if (isPlainUserRow(row)) {
+      // a prompt of media alone: a plain read gives it as an empty row
+      if (isEmptyRow(row)) return undefined
+      const words = personShown(row.text)
+      if (words) return words
+      const text = row.text.trimStart()
+      // the host's summary, or a prompt whose media a describe replaced
+      // (PersonText reads it as a replacement)
+      if (text.startsWith(SUMMARY_OPENER) || isDescribedText(text)) return undefined
+    }
+    if (isCollapseRow(row)) return undefined
+  }
+  return undefined
 }
 
 // [SP_CTX_02_02] PersonDelivered: a person's delivery, not yet a row, hangs

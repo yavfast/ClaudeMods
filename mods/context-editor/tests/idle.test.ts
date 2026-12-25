@@ -643,3 +643,20 @@ test('IdleRun — пробудження: a run that left (a turn since, another
   expect(await idleRun(warm.io, warm.mem)).toBe('rearmed')
   expect(calls).toEqual([])
 })
+
+// [SP_CTX_02_77] the person's last message before an apply with no prompt after it
+test('IdleRun — пам\'ять останнього повідомлення: remember runs once before the command; a failure of it does not stop the run', async () => {
+  const f = fake()
+  const order: string[] = []
+  f.io.remember = async () => void order.push('remember')
+  const compact = f.io.compact
+  f.io.compact = async args => (order.push('compact'), compact(args))
+  armIdle(f.io, f.mem, 's1', 'turn', WHOLE)
+  await idleRun(f.io, f.mem)
+  expect(order).toEqual(['remember', 'compact'])
+  const failing = fake()
+  failing.io.remember = async () => Promise.reject(new Error('view'))
+  armIdle(failing.io, failing.mem, 's1', 'turn', WHOLE)
+  await idleRun(failing.io, failing.mem)
+  expect(failing.log.compact.length).toBe(1)
+})

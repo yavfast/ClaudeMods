@@ -10,7 +10,7 @@ import { breakEven, cacheCost, cacheShape, requestsSoFar, verdictOf, type Verdic
 import { personDelivered, type QueuedDelivery } from './deliveries'
 import { indexRows, OWN_TOOLS, personRowKind, thinkingOnly, touchedBy } from './edits'
 import { claim, HINT_BATCH, HINT_CANDIDATES, measure, once, requestsText, stepThreshold, SUGGESTION, verdictText, type Deadline, type HintIO, type HintMemo, type HintOutcome } from './hints'
-import { charsOf, isCollapseText, resultsOf, rowChars } from './rows'
+import { charsOf, isCollapseRow, resultsOf, rowChars } from './rows'
 import { carrierRow, markIndex, tokensText, turnPrompt } from './stages'
 import type { TagRegistry } from './tags'
 
@@ -76,7 +76,7 @@ function wholePairs(rows: readonly SessionMessage[], a: number, b: number): { fi
 export function stageSpan(rows: readonly SessionMessage[], reg: Pick<TagRegistry, 'lastClosed'>, carrier: number, delivered: readonly QueuedDelivery[] = []): StageSpan | undefined {
   let from = 0
   for (let i = Math.min(carrier, rows.length) - 1; i > from; i--)
-    if (isCollapseText(rows[i]!.text) || resultsOf(rows[i]!).some(r => isCollapseText(r.text))) from = i
+    if (isCollapseRow(rows[i]!)) from = i
   const closed = reg.lastClosed ? markIndex(rows, reg.lastClosed.end) : -1
   if (closed !== 'lost') from = Math.max(from, closed)
   let end = Math.min(carrier, rows.length)

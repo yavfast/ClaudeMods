@@ -1,5 +1,5 @@
 import type { SessionMessage } from 'claude-code'
-import { commandOf, errorText } from './rows'
+import { commandOf, errorText, oneLine } from './rows'
 
 // [SP_CTX_01_33] [SP_CTX_02_70]–[SP_CTX_02_74] The session title (phase 48,
 // C_CTX_03_12): the state in the tag registry and its transitions. Pure.
@@ -58,13 +58,6 @@ function tidy(s: TitleState): TitleState | undefined {
   return Object.keys(out).length ? out : undefined
 }
 
-function cut(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
-  if (flat.length <= max) return flat
-  const head = flat.slice(0, max - 1)
-  return (/[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head) + '…'
-}
-
 export type TitleOpOutcome = {
   title: TitleState | undefined
   lines: string[]
@@ -105,7 +98,7 @@ export function isPersonRename(e: { origin: { kind: string } }): boolean {
 // [SP_CTX_02_71] PersonRename: the person's /rename, with its args; without
 // a name the host makes one the mod does not know.
 export function personRename(s: TitleState | undefined, args: string): TitleState {
-  const a = cut(args, MAX_TITLE)
+  const a = oneLine(args, MAX_TITLE)
   return { ...tidy({ ...s, refused: undefined, want: a || undefined, set: a || undefined }), person: true }
 }
 
@@ -119,7 +112,7 @@ export function renameRan(s: TitleState | undefined, ran: string, after?: string
 // [SP_CTX_02_72] The host refused the mod's /rename with `ran`: the want goes
 // unless a newer one came meanwhile; the next TitleOp names the refusal.
 export function renameRefused(s: TitleState | undefined, ran: string, err: unknown): TitleState {
-  const text = cut(errorText(err), MAX_TITLE_REFUSED) || 'refused'
+  const text = oneLine(errorText(err), MAX_TITLE_REFUSED) || 'refused'
   return tidy({ ...s, refused: text, want: s?.want === ran ? undefined : s?.want }) ?? { refused: text }
 }
 

@@ -83,7 +83,7 @@
 |--------|------|
 | `C_CTX_01`, `C_CTX_SET` (набір концептів), `C_CTX_DEC` (покажчик рішень), `C_CTX_DEC_32` | [context_editor.concept.md](context_editor.concept.md) |
 | `C_CTX_02`, `C_CTX_03` (крім 03_02, 03_06, 03_09, 03_12), `C_CTX_04`; `C_CTX_DEC_01`–`03`, `05`–`10`, `18`, `20`–`22`, `24`–`26`, `28`, `29`, `31` | [context_editor.core.concept.md](context_editor.core.concept.md) |
-| `C_CTX_03_02`, `C_CTX_03_06`, `C_CTX_03_09`, `C_CTX_03_12`; `C_CTX_DEC_04`, `11`–`17`, `19`, `23`, `27`, `30`, `41`–`45` | [context_editor.methods.concept.md](context_editor.methods.concept.md) |
+| `C_CTX_03_02`, `C_CTX_03_06`, `C_CTX_03_09`, `C_CTX_03_12`; `C_CTX_DEC_04`, `11`–`17`, `19`, `23`, `27`, `30`, `41`–`46` | [context_editor.methods.concept.md](context_editor.methods.concept.md) |
 | `C_CTX_06`; `C_CTX_DEC_33`–`40` | [context_editor.curation.concept.md](context_editor.curation.concept.md) |
 | `SP_CTX_01`, `01_01`–`01_11` (структури) | [context_editor.structures.sp.md](context_editor.structures.sp.md) |
 | `SP_CTX_01_12` (константи) | [context_editor.constants.sp.md](context_editor.constants.sp.md) |
@@ -93,7 +93,7 @@
 | `SP_CTX_02_06`, `02_08` (Flush, доставка звіту) | [context_editor.flush.sp.md](context_editor.flush.sp.md) |
 | `SP_CTX_02_11`–`02_18` (теги, псевдоніми, поточна розмова) | [context_editor.tags.sp.md](context_editor.tags.sp.md) |
 | `SP_CTX_02_19`–`02_26` (передача) | [context_editor.handoff.sp.md](context_editor.handoff.sp.md) |
-| `SP_CTX_02_27`, `02_29`, `02_30`, `02_32`, `02_33`, `02_42`, `02_43` (вступ сесії, етапи, мітка, нотатки, `/compact` людини, рядок людини після застосування) | [context_editor.stages.sp.md](context_editor.stages.sp.md) |
+| `SP_CTX_02_27`, `02_29`, `02_30`, `02_32`, `02_33`, `02_42`, `02_43`, `02_77` (вступ сесії, етапи, мітка, нотатки, `/compact` людини, рядок людини після застосування, останнє повідомлення людини після промпту мода) | [context_editor.stages.sp.md](context_editor.stages.sp.md) |
 | `SP_CTX_02_28`, `02_31`, `02_34`, `02_37`, `02_38` (телеметрія, журнал ефекту, оцінки, м'яке нагадування, кеш) | [context_editor.telemetry.sp.md](context_editor.telemetry.sp.md) |
 | `SP_CTX_02_35`, `02_36` (доставки хоста посеред ходу) | [context_editor.deliveries.sp.md](context_editor.deliveries.sp.md) |
 | `SP_CTX_02_39`–`02_41` (вкладення хоста) | [context_editor.hostattach.sp.md](context_editor.hostattach.sp.md) |

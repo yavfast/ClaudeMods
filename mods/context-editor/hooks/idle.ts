@@ -54,6 +54,10 @@ export type IdleIO = Pick<FlushIO, 'compact' | 'calibrate' | 'sleep' | 'status' 
   // [SP_CTX_02_06] Flush is planned or runs (the person's /compact, a turn's
   // end): its own command serves the queue; absent: never
   flushPlanned?: () => boolean
+  // [SP_CTX_02_77] ReadLastMessage into Flush's memory before the command:
+  // this apply may fold the person's last message, and no prompt follows it;
+  // absent: none
+  remember?: () => Promise<unknown>
   turns: Readonly<Turns>
   now: () => number
   // [SP_HELP_02_09] the cache clock's last request of the current session
@@ -201,6 +205,8 @@ async function idleSteps(io: IdleIO, mem: IdleMemory): Promise<IdleOutcome> {
   if (!marked && !held) return 'not-marked'
   // [SP_CTX_02_34] as Flush: the report takes this conversation's ratio
   await calibrateWithin(io)
+  // [SP_CTX_02_77] before the turn check, as the calibration
+  await io.remember?.().catch(err => void io.debug?.(modText(`idle: the last message was not read: ${errorText(err)}`)))
   if (movedSince(io.turns, armedTurns) || !(await sameSession(io, session)) || io.flushPlanned?.()) {
     await clearMark(io, dir)
     return 'moved'

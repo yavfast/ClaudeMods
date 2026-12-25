@@ -6,13 +6,17 @@ import {
   deliveryWords,
   DELIVERY_FRAMES,
   insertDeliveries,
+  lastPersonMessage,
   MAX_DELIVERIES,
   MAX_DELIVERY_TEXT,
   newAnchorMemory,
   observeAppend,
   parseDeliveries,
+  personShown,
+  personText,
   pruneDeliveries,
   recordDelivery,
+  SUMMARY_OPENER,
   trimDeliveries,
   type Deliveries,
   type DeliveryEvent,
@@ -22,7 +26,8 @@ import { MAX_QUEUE_BYTES } from '../hooks/queue'
 import { renewOf, updateOf, type Read } from '../hooks/store'
 
 import { AGENT_TEXT, PERSON_TEXT, TASK_TEXT } from './delivery-fixtures'
-import { memStore, result, use, missingRead, okRead, unreadableRead } from './row-fixtures'
+import { COLLAPSED_OPENER, DESCRIBED } from '../hooks/rows'
+import { memStore, prompt as asks, reply, result, use, missingRead, okRead, unreadableRead } from './row-fixtures'
 
 function event(door: string, extra: Partial<DeliveryEvent> = {}, content: DeliveryEvent['message']['content'] = []): DeliveryEvent {
   return { door, uuid: `u-${door}`, origin: { kind: 'tool' }, message: { type: 'user', content }, ...extra }
@@ -388,4 +393,70 @@ test('trimDeliveries — один елемент більший за maxBytes: t
   await recordDelivery(renew, huge, 1000)
   expect(log.writes).toBe(1)
   expect(log.file).toEqual({ state: 'ok', value: { items: [] } })
+})
+
+// ---- [SP_CTX_02_77] PersonShown, LastPersonMessage
+
+const SLASH = '<command-message>dev-flow</command-message>\n<command-name>/dev-flow</command-name>\n<command-args>fix the title</command-args>'
+const MOD_PROMPT = 'The context-editor plugin sent a message:\ncontext-editor: applied 1 edit(s)\n\nThis is how Claude Code surfaces a prompt a plugin submits between turns.'
+
+test('PersonShown — команда зі своїм іменем: "/dev-flow fix the title" where PersonText gives the arguments; a bare command is its name; the mod\'s /compact, a /rename and a plugin\'s prompt give ""', async () => {
+  expect(personText(SLASH)).toBe('fix the title')
+  expect(personShown(SLASH)).toBe('/dev-flow fix the title')
+  expect(personShown('<command-message>dev-flow</command-message>\n<command-name>/dev-flow</command-name>')).toBe('/dev-flow')
+  expect(personShown('<command-name>/compact</command-name>\n<command-args>context-editor: apply queued edits</command-args>')).toBe('')
+  expect(personShown('<command-name>/rename</command-name>\n<command-args>a title</command-args>')).toBe('')
+  expect(personShown(MOD_PROMPT)).toBe('')
+  expect(personShown('<ide_opened_file>The user opened x.ts</ide_opened_file>\nfix it')).toBe('fix it')
+  // host forms as the transcripts of this project hold them (VS Code's selection, an interrupted call)
+  const selection = '<ide_selection>The user selected the lines 3 to 9 from /p/x.ts:\nconst a = 1\n\nThis may or may not be related to the current task.</ide_selection>'
+  expect(personShown(`${selection}\nrename it`)).toBe('rename it')
+  expect(personText(`${selection}\nrename it`)).toBe('rename it')
+  expect(personShown('[Request interrupted by user for tool use]')).toBe('')
+  expect(personShown('[Request interrupted by user]')).toBe('')
+  expect(personShown(PERSON_TEXT)).toBe('Remember PELICAN')
+})
+
+test('LastPersonMessage — останній рядок людини: of prompts "first", "second" and a later prompt of the mod it is "second"; a slash command with its name; none without rows of the person', async () => {
+  const rows = [asks('first'), reply('a'), use('t1'), result('t1'), asks('second'), reply('b'), asks(MOD_PROMPT), reply('c')]
+  expect(lastPersonMessage(rows, [])).toBe('second')
+  expect(lastPersonMessage([...rows, asks(SLASH), reply('d')], [])).toBe('/dev-flow fix the title')
+  expect(lastPersonMessage([], [])).toBeUndefined()
+  expect(lastPersonMessage([reply('a')], [])).toBeUndefined()
+})
+
+test('LastPersonMessage — межа пошуку: behind a collapse record, the host\'s summary, a described prompt or a prompt of media alone there is none, and "first" before it never stands for the latest; a message after it wins', async () => {
+  const record = `${COLLAPSED_OPENER}5 rows you had read with your own note: stage done`
+  const asRow = [asks('first'), reply(record), reply('b'), asks(MOD_PROMPT), reply('c')]
+  expect(lastPersonMessage(asRow, [])).toBeUndefined()
+  // the record as the result of its carrier pair
+  const asPair = [asks('first'), use('c1'), result('c1', record), reply('b')]
+  expect(lastPersonMessage(asPair, [])).toBeUndefined()
+  expect(lastPersonMessage([...asPair, asks('third'), reply('d')], [])).toBe('third')
+  const summary = asks(`${SUMMARY_OPENER} that ran out of context.`)
+  expect(lastPersonMessage([asks('first'), summary, reply('b')], [])).toBeUndefined()
+  expect(lastPersonMessage([asks('first'), summary, asks('third'), reply('b')], [])).toBe('third')
+  // a prompt whose picture a describe replaced is a replacement to PersonText
+  const described = asks(`${DESCRIBED}: a screenshot of the header\n\nsecond`)
+  expect(lastPersonMessage([asks('first'), described, reply('b')], [])).toBeUndefined()
+  // a prompt of media alone: a plain read gives an empty row of the person
+  expect(lastPersonMessage([asks('first'), reply('a'), asks(''), reply('b')], [])).toBeUndefined()
+})
+
+test('LastPersonMessage — рядок, який згортка лишила: a row a collapse kept stands after its record and reads as a later message, so the rows alone cannot tell it from a new one (ReadLastMessage asks only after a message entered)', async () => {
+  const record = `${COLLAPSED_OPENER}5 rows you had read with your own note: stage done`
+  // "use tabs" was kept, the newer "keep the old API" went into the archive
+  expect(lastPersonMessage([asks('task'), use('c1'), result('c1', record), asks('use tabs')], [])).toBe('use tabs')
+})
+
+test('LastPersonMessage — доставка посеред ходу: a person\'s delivery behind a later result wins over the prompt before it; of two behind one row the later; a subagent\'s report is no message; one that is a row already reads the same', async () => {
+  const rows = [asks('start'), use('t1'), result('t1'), use('t2'), result('t2'), reply('done')]
+  const other = PERSON_TEXT.replace('Remember PELICAN', 'And HERON')
+  expect(lastPersonMessage(rows, [item('d1', ['t1'], PERSON_TEXT)])).toBe('Remember PELICAN')
+  expect(lastPersonMessage(rows, [{ ...item('d1', ['t2'], PERSON_TEXT), at: 1 }, { ...item('d2', ['t2'], other), at: 2 }])).toBe('And HERON')
+  expect(lastPersonMessage(rows, [{ ...item('d1', ['t2'], AGENT_TEXT), kind: 'agent' }])).toBe('start')
+  // a prompt after the delivery is the later message
+  expect(lastPersonMessage([...rows, asks('next'), reply('ok')], [item('d1', ['t1'], PERSON_TEXT)])).toBe('next')
+  // inserted by an apply: a user row with the delivery's text
+  expect(lastPersonMessage([asks('start'), use('t1'), result('t1'), asks(PERSON_TEXT), reply('done')], [])).toBe('Remember PELICAN')
 })

@@ -6,7 +6,7 @@
 import { applicable } from './batches'
 import { MARKER } from './compaction'
 import { DEFAULT_RESUME, hasBatchChoices, keepOtherSteps, noteOnce, resumeText, type Queue } from './queue'
-import { errorText, modText } from './rows'
+import { errorText, modText, oneLine } from './rows'
 import type { Read, Update } from './store'
 import { adviceFor, compactTurnText, openWords } from './stages'
 import type { TagRegistry } from './tags'
@@ -23,6 +23,9 @@ export const FLUSH_STALE_MS = 10_000
 // CalibrateBeforeApply before the command; later, the apply takes the ratio
 // stored already (phase 29).
 export const CALIB_WAIT_MS = 1000
+// [SP_CTX_01_12] [SP_CTX_02_77] The longest text of the person's last message
+// in the mod's line after its own prompt.
+export const LAST_MESSAGE_MAX = 300
 
 export type FlushIO = {
   // the queue of the current session; `unreadable` too when there is no storage
@@ -68,6 +71,11 @@ export type FlushIO = {
   // [SP_CTX_02_43] the line the apply with this report id left (ApplyLine),
   // if this module instance's handler wrote that report; absent: none
   appliedLine?: (reportId: number) => string | undefined
+  // [SP_CTX_02_77] LastPersonMessage over the conversation and the deliveries
+  // as they are now; absent: no line
+  lastMessage?: () => Promise<string | undefined>
+  // the debug log: a failure ReadLastMessage swallows (ERR-01); absent: none
+  debug?: (text: string) => void
   now: () => number
   // [SP_CTX_02_42] the current session id
   sessionId: () => Promise<string>
@@ -87,7 +95,56 @@ export type FlushIO = {
 // [SP_CTX_02_06] Module memory; a reload starts it over. `plannedAt`: when
 // the planned timer was made, until it fires; `compactSession`: the session
 // whose /compact planned this Flush ([SP_CTX_02_42]).
-export type FlushState = { scheduled: boolean; lastSubmittedReportId: number; plannedAt?: number; compactSession?: string }
+// [SP_CTX_02_77] `person`: the person's last message the latest read of that
+// session gave (ReadLastMessage), with the count of entries it saw (`seen`);
+// `entered`: the messages that may be the person's and entered since this
+// module instance began (NotePrompt, NoteDelivery). While the count stands,
+// the memory answers and the rows are not read: an apply may have folded that
+// message and left an older one of the person in sight.
+export type FlushState = {
+  scheduled: boolean
+  lastSubmittedReportId: number
+  plannedAt?: number
+  compactSession?: string
+  person?: { session: string; words: string; seen: number }
+  entered?: number
+}
+
+// [SP_CTX_02_77] Origins of a prompt that is never the person's message: the
+// host's own continuation, a timer, a task's notice, another agent, a plugin.
+const NOT_PERSON: readonly string[] = ['plugin', 'task-notification', 'scheduled-trigger', 'peer', 'peer-send-message', 'auto-continuation']
+
+// [SP_CTX_02_77] NotePrompt: a prompt passes the mod's prompt.submit hook (it
+// never sees the mod's own, plugin-hooks 25). Any origin that may be the
+// person's counts: one missed would leave an older message in the line, while
+// one counted in excess makes the next read take the rows (which then give
+// the latest message in sight, or none).
+export function notePrompt(state: FlushState, origin: string | undefined, isMeta?: boolean): void {
+  if (isMeta || (origin !== undefined && NOT_PERSON.includes(origin))) return
+  state.entered = (state.entered ?? 0) + 1
+}
+
+// [SP_CTX_02_77] CountEntry: the prompt is counted twice, before it goes on
+// and once it entered. Its row is in the session only after the hook chain
+// (host types 2.1.355, PromptSubmitInput), so a read between the first count
+// and the row would keep an older message under the new count; the second
+// count makes the next read take the rows again. A dropped or failed prompt
+// is counted too: the next read takes the rows.
+export async function countEntry<T>(state: FlushState, origin: string | undefined, isMeta: boolean | undefined, entering: () => T | Promise<T>): Promise<T> {
+  notePrompt(state, origin, isMeta)
+  try {
+    return await entering()
+  } finally {
+    notePrompt(state, origin, isMeta)
+  }
+}
+
+// [SP_CTX_02_77] NoteDelivery: the host delivered the person's message into a
+// running turn (RecordDelivery); called before the record is written and once
+// it is, as CountEntry.
+export function noteDelivery(state: FlushState, kind: string): void {
+  if (kind === 'person') state.entered = (state.entered ?? 0) + 1
+}
 
 export function newFlushState(): FlushState {
   return { scheduled: false, lastSubmittedReportId: 0 }
@@ -386,6 +443,9 @@ async function flushOnce(io: FlushIO, state: FlushState, turns0: number): Promis
     // conversation's ratio; before the turn check, so this pause never puts
     // the command behind a new turn
     if (!passed && pending) await calibrateWithin(io)
+    // [SP_CTX_02_77] before the command, since a collapse takes the person's
+    // rows into the archive; before the turn check, as the calibration
+    const words = work && !passed ? await readLastMessage(io, state) : undefined
     // PERSON_MOVED: a turn started since planning; no command queued behind it.
     // A turn that runs plans Flush when it ends; one that already ended
     // normally gives no new planning, so plan again now; after an interrupted
@@ -426,10 +486,10 @@ async function flushOnce(io: FlushIO, state: FlushState, turns0: number): Promis
     }
     if (!q) return { outcome, resume: 'none', ...named }
     if (compactAsked(q)) {
-      const opt = await optimize(io, state, q, turns0, compacted)
+      const opt = await optimize(io, state, q, turns0, compacted, words)
       return { outcome, resume: opt.resume, optimize: opt.optimize, ...named }
     }
-    return { outcome, resume: await resume(io, state, q, turns0), ...named }
+    return { outcome, resume: await resume(io, state, q, turns0, words), ...named }
   } finally {
     state.scheduled = false
     // [SP_CTX_02_42] no session check outlives this Flush
@@ -491,8 +551,49 @@ export function logApplied(io: Pick<FlushIO, 'log' | 'appliedLine'>, id: number)
   }
 }
 
+// [SP_CTX_02_77] ReadLastMessage: the person's last message. The memory of
+// this session answers while no message entered since the read that gave it;
+// otherwise the rows are read, and what they give (none too) is the memory:
+// a newer message the rows no longer show leaves no line, never an older one.
+// A failure leaves no memory and one debug line.
+export async function readLastMessage(io: Pick<FlushIO, 'lastMessage' | 'sessionId' | 'debug'>, state: FlushState): Promise<string | undefined> {
+  if (!io.lastMessage) return undefined
+  try {
+    const session = await io.sessionId()
+    // taken before the read: a message that enters during it is read again
+    const seen = state.entered ?? 0
+    const kept = state.person
+    if (kept && kept.session === session && kept.seen === seen) return kept.words
+    const words = await io.lastMessage()
+    state.person = words ? { session, words, seen } : undefined
+    return words || undefined
+  } catch (err) {
+    state.person = undefined
+    io.debug?.(`last message not read: ${errorText(err)}`)
+    return undefined
+  }
+}
+
+// [SP_CTX_02_77] LastMessageLine: the person's line with their last message.
+export function lastMessageLine(words: string): string {
+  return `your last message: ${oneLine(words, LAST_MESSAGE_MAX)}`
+}
+
+// [SP_CTX_02_77] LastMessageNote: once the mod's prompt entered, the line
+// with the person's last message: the host shows the mod's prompt in the
+// person's place (the header of the turn, the last prompt of the session).
+// A failure only loses the line.
+function logLastMessage(io: Pick<FlushIO, 'log'>, words: string | undefined): void {
+  if (!words) return
+  try {
+    io.log?.(lastMessageLine(words))
+  } catch {
+    // the line is for the person only; nothing depends on it
+  }
+}
+
 // [SP_CTX_02_06] Resume: the ordinary resume after an application.
-async function resume(io: FlushIO, state: FlushState, q: Queue, turns0: number): Promise<ResumeOutcome> {
+async function resume(io: FlushIO, state: FlushState, q: Queue, turns0: number, words?: string): Promise<ResumeOutcome> {
   if (!q.report || !q.reportResume || q.reportId === undefined || q.reportId === state.lastSubmittedReportId) return 'none'
   // PERSON_ACTIVE: a turn started between the check and the command; the
   // report stays queued for the person's next prompt (DeliverReport)
@@ -520,6 +621,7 @@ async function resume(io: FlushIO, state: FlushState, q: Queue, turns0: number):
     return 'resume-failed'
   }
   state.lastSubmittedReportId = q.reportId
+  logLastMessage(io, words)
   // WAIT_ADVICE_LOST: the advice goes again with the next prompt; set before
   // the report's removal, so a prompt meanwhile does not repeat it
   if (wait) await io.advised?.().catch(() => undefined)
@@ -544,6 +646,7 @@ async function optimize(
   q: Queue,
   turns0: number,
   compacted: boolean,
+  words?: string,
 ): Promise<{ optimize: OptimizeOutcome; resume: ResumeOutcome }> {
   // OPTIMIZE_PERSON: the person's turn began before the prompt
   if (movedSince(io.turns, turns0)) return personFirst(state, q), { optimize: 'person', resume: 'none' }
@@ -559,7 +662,7 @@ async function optimize(
     if (compacted && q.reportResume) {
       await io.updateQueue(dropOptimize).catch(() => undefined)
       io.toast(modText(`compression turn not started: ${errorText(err)}`))
-      return { optimize: 'build-failed', resume: await resume(io, state, q, turns0) }
+      return { optimize: 'build-failed', resume: await resume(io, state, q, turns0, words) }
     }
     io.toast(modText(`compression turn not started: ${errorText(err)}; the advice goes with your next prompt`))
     return { optimize: 'build-failed', resume: 'none' }
@@ -579,6 +682,7 @@ async function optimize(
     io.toast(modText('could not start the compression turn; the advice goes with your next prompt'))
     return { optimize: 'failed', resume: 'none' }
   }
+  logLastMessage(io, words)
   if (report && q.reportId !== undefined) {
     state.lastSubmittedReportId = q.reportId
     await io.removeDelivered(report).catch(() => undefined)

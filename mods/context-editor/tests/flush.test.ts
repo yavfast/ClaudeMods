@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { MARKER } from '../hooks/compaction'
-import { afterTurn, CALIB_WAIT_MS, enteredOrThrow, flush, FLUSH_DELAY_MS, flushAfterTurn, logApplied, newFlushState, requestFlush, swapOptimize, wakesAfter, type FlushIO, type TurnEndIO } from '../hooks/flush'
+import { afterTurn, CALIB_WAIT_MS, enteredOrThrow, flush, FLUSH_DELAY_MS, flushAfterTurn, LAST_MESSAGE_MAX, lastMessageLine, logApplied, countEntry, newFlushState, noteDelivery, notePrompt, readLastMessage, requestFlush, swapOptimize, wakesAfter, type FlushIO, type TurnEndIO } from '../hooks/flush'
 import { DEFAULT_RESUME, EMPTY_QUEUE, HANDOFF_RESUME_FRAME, queueEdits, RESUME_FRAME, resumeText, withoutReport, type HandoffRequest, type Queue } from '../hooks/queue'
 import type { Read } from '../hooks/store'
 import { adviseWaiting, compactTurnText, STAGE_ADVICE, waitingAdvice, type ClosedBlock } from '../hooks/stages'
@@ -911,4 +911,131 @@ test('Flush — пробудження: none after a Flush the person\'s /compac
   expect(calls).toEqual([])
   expect(wakesAfter({ outcome: 'nothing-queued', resume: 'none' })).toBe(true)
   expect(wakesAfter({ outcome: 'compacted', resume: 'none', optimize: 'person' })).toBe(false)
+})
+
+// ---- [SP_CTX_02_77] LastMessageNote: the person's last message after the mod's prompt
+
+test('LastMessageNote — рядок після промпту продовження: read before the compact, logged once the resume entered, one line with whitespace runs as one space, cut to LAST_MESSAGE_MAX', async () => {
+  const order: string[] = []
+  const lines: string[] = []
+  const h = harness(ok({ edits: EDITS }), {
+    lastMessage: async () => (order.push('read'), 'fix  the\n title'),
+    log: text => void (lines.push(text), order.push('log')),
+    submit: async () => void order.push('submit'),
+  }, l => (order.push('compact'), applied(l)))
+  expect(await flush(h.io, h.state, h.turns.turns)).toEqual({ outcome: 'compacted', resume: 'submitted' })
+  expect(order).toEqual(['read', 'compact', 'submit', 'log'])
+  expect(lines).toEqual(['your last message: fix the title'])
+  // a longer message is cut to LAST_MESSAGE_MAX
+  expect(lastMessageLine('я'.repeat(400))).toBe(`your last message: ${'я'.repeat(LAST_MESSAGE_MAX - 1)}…`)
+})
+
+test('LastMessageNote — без рядка: no message found, a refused resume, a turn begun by the person, a failed read or log; the resume goes in each case it can', async () => {
+  const lines: string[] = []
+  const log = (text: string) => void lines.push(text)
+  const none = harness(ok({ edits: EDITS }), { lastMessage: async () => undefined, log }, applied)
+  expect((await flush(none.io, none.state, none.turns.turns)).resume).toBe('submitted')
+  const refused = harness(ok({ edits: EDITS }), { lastMessage: async () => 'fix it', log, submit: async () => Promise.reject(new Error('drop')) }, applied)
+  expect((await flush(refused.io, refused.state, refused.turns.turns)).resume).toBe('resume-failed')
+  // the person's turn began during the command: their prompt takes the report, no prompt of the mod
+  const moved = harness(ok({ edits: EDITS }), { lastMessage: async () => 'fix it', log }, l => (applied(l), turnStarted(moved.turns)))
+  expect((await flush(moved.io, moved.state, moved.turns.turns)).resume).toBe('person-active')
+  const failed = harness(ok({ edits: EDITS }), { lastMessage: async () => Promise.reject(new Error('view')), log }, applied)
+  expect((await flush(failed.io, failed.state, failed.turns.turns)).resume).toBe('submitted')
+  expect(lines).toEqual([])
+  const throwing = harness(ok({ edits: EDITS }), { lastMessage: async () => 'fix it', log: () => { throw new Error('ui') } }, applied)
+  expect(await flush(throwing.io, throwing.state, throwing.turns.turns)).toEqual({ outcome: 'compacted', resume: 'submitted' })
+  // nothing to apply: the conversation is not read
+  let reads = 0
+  const idle = harness(ok({}), { lastMessage: async () => (reads++, 'fix it'), log })
+  expect((await flush(idle.io, idle.state, idle.turns.turns)).outcome).toBe('nothing-queued')
+  expect(reads).toBe(0)
+})
+
+test('LastMessageNote — пам\'ять сесії: while no message entered, the second Flush of a session logs what the first read and reads no rows (an apply may have folded it and left an older one in sight); after a prompt of the person the rows are read again; another session reads its own', async () => {
+  const lines: string[] = []
+  const answers: (string | undefined)[] = ['keep the old API', 'use tabs', 'next task', 'other']
+  let reads = 0
+  const h = harness(ok({ edits: EDITS }), {
+    lastMessage: async () => (reads++, answers.shift()),
+    log: text => void lines.push(text),
+  }, applied)
+  notePrompt(h.state, 'composer')
+  await flush(h.io, h.state, h.turns.turns)
+  // the apply folded "keep the old API" and kept the older "use tabs": not read
+  h.log.queue = ok({ edits: EDITS })
+  h.io.compact = async () => applied(h.log, 8)
+  await flush(h.io, h.state, h.turns.turns)
+  expect(reads).toBe(1)
+  expect(lines).toEqual(['your last message: keep the old API', 'your last message: keep the old API'])
+  // a new message entered: the rows are read, and what they give is the memory
+  answers.shift()
+  notePrompt(h.state, 'composer')
+  h.log.queue = ok({ edits: EDITS })
+  h.io.compact = async () => applied(h.log, 9)
+  await flush(h.io, h.state, h.turns.turns)
+  expect(reads).toBe(2)
+  expect(lines[2]).toBe('your last message: next task')
+  h.log.session = 's2'
+  h.log.queue = ok({ edits: EDITS })
+  h.io.compact = async () => applied(h.log, 10)
+  await flush(h.io, h.state, h.turns.turns)
+  expect(reads).toBe(3)
+  expect(lines[3]).toBe('your last message: other')
+})
+
+test('LastMessageNote — хід стискання /compact: the line follows the compression turn\'s prompt too', async () => {
+  const order: string[] = []
+  const h = harness(ok(asked), {
+    lastMessage: async () => 'fix it',
+    log: text => void order.push(text),
+    submit: async () => void order.push('submit'),
+  })
+  expect((await flush(h.io, h.state, h.turns.turns)).optimize).toBe('submitted')
+  expect(order).toEqual(['submit', 'your last message: fix it'])
+})
+
+test('ReadLastMessage — пам\'ять і лічильник: the memory answers while its count stands; a counted entry (a prompt that may be the person\'s, a person\'s delivery) makes the next read take the rows, and a newer message they no longer show leaves none; a prompt is counted before it goes on and once it entered (CountEntry); a failed read leaves none and one debug line', async () => {
+  const st = newFlushState()
+  const debug: string[] = []
+  const io = { sessionId: async () => 's1', lastMessage: async (): Promise<string | undefined> => 'from rows', debug: (t: string) => void debug.push(t) }
+  st.person = { session: 's1', words: 'kept', seen: 0 }
+  expect(await readLastMessage(io, st)).toBe('kept')
+  // prompts that are never the person's leave the count
+  for (const origin of ['plugin', 'task-notification', 'scheduled-trigger', 'peer', 'peer-send-message', 'auto-continuation']) notePrompt(st, origin)
+  notePrompt(st, 'composer', true)
+  noteDelivery(st, 'agent')
+  expect(await readLastMessage(io, st)).toBe('kept')
+  for (const origin of ['composer', 'sdk', 'bridge', 'unclassified', undefined]) notePrompt(st, origin)
+  noteDelivery(st, 'person')
+  expect(st.entered).toBe(6)
+  expect(await readLastMessage(io, st)).toBe('from rows')
+  expect(st.person).toEqual({ session: 's1', words: 'from rows', seen: 6 })
+  // the newer message is folded already: none, never the older memory
+  notePrompt(st, 'composer')
+  expect(await readLastMessage({ ...io, lastMessage: async () => undefined }, st)).toBeUndefined()
+  expect(st.person).toBeUndefined()
+  st.person = { session: 's1', words: 'kept', seen: 0 }
+  expect(await readLastMessage({ ...io, lastMessage: async () => Promise.reject(new Error('view')) }, st)).toBeUndefined()
+  expect(st.person).toBeUndefined()
+  expect(debug).toEqual(['last message not read: view'])
+  // CountEntry: a read between the first count and the row keeps the older
+  // message under the new count; the second count makes the next read take the rows
+  const gap = newFlushState()
+  let rows = 'P1'
+  const live = { sessionId: async () => 's1', lastMessage: async (): Promise<string | undefined> => rows }
+  await countEntry(gap, 'composer', undefined, async () => {
+    expect(await readLastMessage(live, gap)).toBe('P1')
+    rows = 'P2'
+  })
+  expect(gap.entered).toBe(2)
+  expect(await readLastMessage(live, gap)).toBe('P2')
+  // a failed prompt is counted twice all the same, and its failure goes on
+  await expect(countEntry(gap, 'composer', undefined, async () => Promise.reject(new Error('drop')))).rejects.toThrow('drop')
+  expect(gap.entered).toBe(4)
+  // another session's memory is not this one's
+  st.person = { session: 's0', words: 'kept', seen: st.entered! }
+  expect(await readLastMessage(io, st)).toBe('from rows')
+  // without the port (an older binding): none, the state untouched
+  expect(await readLastMessage({ sessionId: async () => 's1' }, st)).toBeUndefined()
 })
