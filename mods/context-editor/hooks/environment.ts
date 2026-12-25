@@ -10,7 +10,7 @@
 
 import type { Collected } from './envcollect'
 import { releaseLock, takeLock, type LockIO } from './lock'
-import { errorText, modText } from './rows'
+import { digest, errorText, modText } from './rows'
 import { STORAGE_BASE } from './store'
 import { HELP_MODEL, helperCost, helperDiscipline, replyObject, type CompleteRequest, type HelperIO } from './helper'
 
@@ -432,16 +432,8 @@ export function rootKey(root: string): string {
   return cut(root.replace(/[^A-Za-z0-9]/g, '-'), ENV_KEY_MAX)
 }
 
-const FNV_OFFSET = 0xcbf29ce484222325n
-const FNV_PRIME = 0x100000001b3n
-const MASK64 = (1n << 64n) - 1n
-
-// [SP_ENV_01_05] 64-bit FNV-1a over the UTF-16 code units, 16 hex chars
-export function digest(text: string): string {
-  let h = FNV_OFFSET
-  for (let i = 0; i < text.length; i++) h = ((h ^ BigInt(text.charCodeAt(i))) * FNV_PRIME) & MASK64
-  return h.toString(16).padStart(16, '0')
-}
+// [SP_ENV_01_05] the fingerprint's hash lives in the rows kernel (STRUCT-01)
+export { digest }
 
 // [SP_ENV_01_05] SessionText: only what the advice depends on ([SP_ENV_DEC_04])
 export function sessionText(s: SessionInventory): string {

@@ -43,6 +43,7 @@ import {
 import { CACHE_LOOKBACK, cacheShape, lookbackStart, tailTokens } from './cache'
 import { BAD_FOLDS, foldsList, recallsHeader, type FoldLedger } from './folds'
 import { hostHeader, hostSection, type HostRowRecord, type HostRows } from './hostrows'
+import { emptyResources, resourcesHeader, resourcesList, type ResourceRegister } from './resources'
 import { apiChars, charsOf, errorText, findToolUse, isPromptRow, isReplacementText, modText, PLAIN_RATIO, resultsOf, totalChars } from './rows'
 import type { HelperSummary, JournalSummary } from './journal'
 import { helperCost } from './helper'
@@ -771,6 +772,8 @@ export function telemetryText(t: Telemetry): string {
   if (j && 'unreadable' in j) lines.push(`Effect: journal unreadable (${j.unreadable})`)
   else if (j && j.applications + j.rereads > 0)
     lines.push(`Effect: ${j.applications} application(s); ${j.rereads} reread(s) of compressed content (${j.archiveRereads} of archives)`)
+  // [SP_CTX_02_83] the reload lists given and what the agent opened again
+  if (j && !('unreadable' in j) && j.reload) lines.push(`Reload lists: ${j.reload.lists} (${j.reload.items} item(s), ${j.reload.reopened} opened again)`)
   if (t.state === 'lost') lines.push('State slot: its row is no longer in the conversation')
   else if (t.state !== 'none') lines.push(`State slot: #${t.state.row}`)
   if (t.notes.count) lines.push(`Notes: ${t.notes.count} (${t.notes.reminders} with a reminder pending)`)
@@ -836,9 +839,13 @@ export type ListIO = {
   clock?: () => Promise<{ memory?: number; now: number }>
   // [SP_HELP_02_13] the queue in `dir`, a view: the Deferred line; absent: none
   queue?: (dir: string) => Promise<Read<Queue>>
+  // [SP_CTX_02_78] the resource register in `dir`, a view; absent: none
+  resources?: (dir: string) => Promise<Read<ResourceRegister>>
+  // [SP_CTX_DEC_45] the session's project root: paths are shown from it
+  root?: () => Promise<string | undefined>
 }
 
-export type ListArgs = { agentId?: unknown; from?: unknown; count?: unknown; index?: unknown; full?: unknown; rules?: unknown; folds?: unknown }
+export type ListArgs = { agentId?: unknown; from?: unknown; count?: unknown; index?: unknown; full?: unknown; rules?: unknown; folds?: unknown; resources?: unknown }
 
 // [SP_CTX_02_69] The curation rules: the skill's second file, which
 // context_list with "rules": true returns ([SP_CTX_DEC_43]).
@@ -897,8 +904,22 @@ async function foldLedger(io: ListIO, args: ListArgs): Promise<{ result: string 
   return { result: foldsList(read, args.from, args.count) }
 }
 
+// [SP_CTX_02_78] "resources": true: the skills in context and the register, in place of the rows.
+export const BAD_RESOURCES = '"resources" must be true, and takes no other parameter.'
+
+async function resourceView(io: ListIO, args: ListArgs): Promise<{ result: string } | { deny: string }> {
+  if (args.resources !== true || (['from', 'count', 'index', 'full', 'rules', 'folds'] as const).some(k => args[k] !== undefined)) return { deny: BAD_RESOURCES }
+  const dir = await io.storage()
+  const read: Read<ResourceRegister> =
+    dir && io.resources ? await io.resources(dir).catch((err): Read<ResourceRegister> => ({ state: 'unreadable', reason: errorText(err) })) : { state: 'missing', value: emptyResources() }
+  const records = dir && io.hostRows ? await io.hostRows(dir).catch(() => []) : []
+  const { rows } = await io.view()
+  return { result: resourcesList(read, records, rows, await io.root?.().catch(() => undefined)) }
+}
+
 export async function contextList(io: ListIO, args: ListArgs): Promise<{ result: string } | { deny: string }> {
   if (args.agentId) return { deny: 'only the main conversation can be listed and edited.' }
+  if (args.resources !== undefined && args.resources !== false) return resourceView(io, args)
   // [SP_FOLD_02_07] "folds": false is the listing as without it
   const folds = args.folds !== undefined && args.folds !== false
   if (args.rules !== undefined && !folds) return curationRules(io, args)
@@ -950,6 +971,9 @@ export async function contextList(io: ListIO, args: ListArgs): Promise<{ result:
   const host: HostRows = { rows: dir && io.hostRows ? [...(await io.hostRows(dir).catch(() => []))] : [], next: 1 }
   const header = hostHeader(host)
   if (header) tele = `${tele}\n${header}`
+  // [SP_CTX_02_78] the named resources, when there are any
+  const resources = resourcesHeader(dir && io.resources ? await io.resources(dir).catch(() => undefined) : undefined)
+  if (resources) tele = `${tele}\n${resources}`
   // [SP_FOLD_02_07] the recalls not yet returned, when there are any
   const recalled = recallsHeader(dir && io.folds ? await io.folds(dir).catch(() => undefined) : undefined, rows)
   if (recalled) tele = `${tele}\n${recalled}`

@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-11
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §01 Data Structures 01_01–01_11 специфікації [SP_CTX](./context_editor.sp.md): рядок розмови, правка, черга, звіт, архів, сховище, медіа-ресурс, теги та реєстр, автоправила. Константи (01_12) — у [constants](./context_editor.constants.sp.md), реєстри і стан сесії (01_13–01_26) — у [records](./context_editor.records.sp.md). Читати перед зміною цих структур.
@@ -143,6 +143,7 @@ Invariants:
 | pulledDropped | int | ≥ 0 (фаза 32). Скільки підтягнутих після `--resume` оригіналів застосування прибрало DropPulled перед правками ([SP_CTX_02_45](./context_editor.resume.sp.md#SP_CTX_02_45)); 0 — у тому самому процесі завжди. Коли > 0 і застосовано хоч одну правку (список рядків замінює розмову), FormatReport дописує речення PULLED_TEXT останнім перед CommandNote |
 | deferred | `{ applied: int, batches: int, wait: int }`? | PL_HELP, фаза 3 ([SP_HELP_02_10](./context_helper.batches.sp.md#SP_HELP_02_10)). Є, коли черга застосування мала відкладені правки: скільки їх застосовано, зі скількох пакетів і скільки чекають далі (прив'язані BindUnselected). Заповнює HandleCompaction у точці фіксації ([SP_CTX_02_07](./context_editor.apply.sp.md#SP_CTX_02_07)); FormatReport за будь-якої форми звіту — і коли жодна правка не застосувалась — дописує `Deferred: <applied> edit(s) of <batches> batch(es) applied; <wait> still wait.` після речення доставок, перед рядками хоста |
 | open | list of string? | Відкриті області після застосування, від зовнішньої до найглибшої (OpenWords, [SP_CTX_02_42](./context_editor.stages.sp.md#SP_CTX_02_42)): їх заповнює HandleCompaction з реєстру, який записав, і CarryRegistries — з реєстру нової сесії засіву; реєстр не записано — немає. Виклик `open` застосування прибирає разом з іншими власними викликами, тож без цього речення агент відкривав той самий етап удруге (живий прогін фази 37) |
+| reload | ReloadData? | Список повернення: ресурси, чий текст забрало це застосування чи передача ([SP_CTX_01_35](./context_editor.reload.sp.md#SP_CTX_01_35)); заповнює HandleCompaction у точці фіксації ([SP_CTX_02_81](./context_editor.reload.sp.md#SP_CTX_02_81)) і BuildSeed ([SP_CTX_02_82](./context_editor.reload.sp.md#SP_CTX_02_82)); звіт несе його блок останнім, після тексту FormatReport, AttachText і COMMAND_NOTE (ReloadText) |
 
 Текстовий звіт — `FormatReport(report, archive, kind)`, `kind` = `compaction` | `seed`; форма залежить від того, чи застосовано хоч одну правку:
 - `applied` непорожній: `context-editor: applied N edit(s): <applied with NowIndex>. Not applied: <failed>. Conversation ~<before> -> ~<after> chars (estimate: <Estimate(before − after, ratio)> freed; context_list telemetry shows the measured change after the next response). Originals archived at <path>. Media archived: <paths>.` Число звіту — оцінка за символами; справжню зміну вимірює телеметрія (`Last apply`, [SP_CTX_02_28](./context_editor.telemetry.sp.md#SP_CTX_02_28)): прогін на копії сесії дав оцінку на 46 % вищу за виміряну зміну (рев'ю 39)
@@ -266,6 +267,7 @@ Invariants:
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | 01_05 ApplyReport: поле `reload` ([context_editor.reload.sp.md](./context_editor.reload.sp.md)) |
 | 2026-12-22 | 01_05 — `ApplyReport.open` і речення `Still open: …` після власних викликів ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 3) |
 | 2026-12-22 | Аудит docs: 01_10, 01_11 — R1 вилучено й у таблиці правил ([SP_CTX_02_68](./context_editor.curation.edits.sp.md#SP_CTX_02_68), фаза 40) |
 | 2026-12-11 | Виправлення: 01_05 — OwnCallsText називає виклики й `context_list` повною назвою (`Your mcp__context-editor__context_* calls … — see mcp__context-editor__context_list.`), як слід TraceText ([SP_CTX_02_64](./context_editor.curation.edits.sp.md#SP_CTX_02_64)) |

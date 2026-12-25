@@ -2,9 +2,10 @@ import type { SessionMessage, ToolResultSummary, ToolUseSummary } from 'claude-c
 import { personText } from './deliveries'
 import { isMediaBlock, matchPrompts } from './media'
 import { applyChanges, checkChanges, draftChanges, MAX_STATE_ITEMS, NO_ITEM_NOW, TOO_MANY_ITEMS, NO_STATE_SLOT, SLOT_TOO_LONG, STATE_CONFLICT, STATE_GONE, STATE_ITEMS, stateText, type DraftItem, type StateChange, type StateItem } from './state'
+import type { ReloadData } from './resources'
 import { detachNote, HOST_EXCLUSIVE, HOST_ID, HOST_MEDIA, HOST_TWICE, HOST_UNKNOWN, hostRecord, type HostRowRecord } from './hostrows'
 import { isRenameRow, type TitleRun } from './title'
-import { apiBlocks, ASKED_HEAD, askReturnedText, BIG_ROW, collapsedWords, describedWhat, describedWords, errorText, foldNote, findToolResult, findToolUse, isBig, isBlankRow, isCollapseText, isDescribedText, isEmptyRow, isPlainUserRow, isPromptRow, isAskReturnedText, isReplacementText, isReturnedText, MARK, modText, pasteBlocks, PLAIN_RATIO, pulledWords, QUESTION_HEAD, RECALL_TOOL, recalledFold, HELPER_TOOL, resultsOf, returnedText, rewrittenWords, rowChars, squash, summarizedWords, toolRefWords, totalChars, TRACE_OPENER, withPasteMarks, type Via } from './rows'
+import { OWN_TOOLS, apiBlocks, ASKED_HEAD, askReturnedText, BIG_ROW, collapsedWords, describedWhat, describedWords, errorText, foldNote, findToolResult, findToolUse, isBig, isBlankRow, isCollapseText, isDescribedText, isEmptyRow, isPlainUserRow, isPromptRow, isAskReturnedText, isReplacementText, isReturnedText, MARK, modText, pasteBlocks, PLAIN_RATIO, pulledWords, QUESTION_HEAD, RECALL_TOOL, recalledFold, HELPER_TOOL, resultsOf, returnedText, rewrittenWords, rowChars, squash, summarizedWords, toolRefWords, totalChars, TRACE_OPENER, withPasteMarks, type Via } from './rows'
 
 // [SP_CTX_01_02] One edit as the model asks for it through context_edit.
 export type Edit =
@@ -119,6 +120,10 @@ export type ApplyReport = {
   // [SP_HELP_02_10] deferred edits were in the queue: how many this apply
   // took, of how many batches, and how many still wait
   deferred?: { applied: number; batches: number; wait: number }
+  // [SP_CTX_01_35] [SP_CTX_02_81] the resources whose text this apply took
+  // (a seed: those of the old session); the report carries them as a block of
+  // lines after its text (ReloadText), not inside FormatReport's sentence
+  reload?: ReloadData
 }
 
 // [SP_CTX_01_05] One entry of ApplyReport.produced.
@@ -148,7 +153,7 @@ export const DEP_MIN = 6
 export const DEP_MAX = 120
 export const DEP_EXAMPLES = 3
 export const MAX_TRACE = 400
-export const OWN_TOOLS = 'mcp__context-editor__'
+export { OWN_TOOLS }
 // [SP_FOLD_01_06] The recall tool as a call names it.
 export const RECALL_CALL = `${OWN_TOOLS}${RECALL_TOOL}`
 // [SP_HELP_02_02] the call name of the helper's tool

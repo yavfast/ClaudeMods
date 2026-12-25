@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-11
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-25
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 > **Used by:** [курування історії](./context_editor.curation.sp.md) — спирається на [SP_CTX_02_21](#SP_CTX_02_21)
 >
@@ -243,6 +243,7 @@ Processing logic (pseudocode):
     FUNCTION HandDocument(to, text, turnsClear):                            # після /clear: DocumentWay і AfterClear з документом агента; ніколи не кидає
         # кожен крок захищений тут же; збій кроку — спливне повідомлення, наступний крок іде далі (аудит PL_AUD_CTX, CF-41)
         step HandedOff: HandedOff(to, document)                            # стара черга — до промпту
+        step resources: CarryResources into the session `to` ([SP_CTX_02_82](./context_editor.reload.sp.md#SP_CTX_02_82)); its block goes to the end of text   # реєстр ресурсів і список повернення
         step deliver: Deliver(text, h.resumePrompt, turnsClear, queueOnly = NOT h.resume, refused = KeepDocument(text))   # відхилений промпт теж губив би документ
         ON a failure of step HandedOff: toast "context-editor: handoff after /clear: step HandedOff failed: <error>. The old session <old> still holds a running handoff request; run /handoff cancel there."
         ON a failure of step deliver:                                       # сховище чи черга нової сесії недоступні (шлях черги: resume = false або хід після /clear)
@@ -295,6 +296,8 @@ Errors: відмови не виходять назовні — кожна пр�
 | HANDED_OFF_FAILED | після `/clear` запис HandedOff у стару чергу не вдався (способом `document`) | документ усе одно доставлено; спливне повідомлення називає крок і радить `/handoff cancel` у старій сесії, де запит лишився `running`; результат — `document` |
 
 Обхід хуків мода ([SP_CTX_02_54](./context_editor.bypass.sp.md#SP_CTX_02_54)): запит, поставлений до вердикту, при `passed` на запуску не виконується — запит знято з черги, у черзі — звіт HANDOFF_PASSED_OVER, команди немає.
+
+Реєстр ресурсів (PL_CTX, фаза 50; [SP_CTX_02_82](./context_editor.reload.sp.md#SP_CTX_02_82)): після кроку обліку згорток Seeded має крок `resources` — CarryResources переносить реєстр названих ресурсів у нову сесію, а блок списку повернення стає останнім у її звіті.
 
 Облік згорток (PL_FOLD, фаза 2; [SP_FOLD_02_08](./context_folds.sp.md#SP_FOLD_02_08)). BuildSeed правок повернення не виконує, прибирає всі пари розгортання й нумерує правки-згортки засіву через AssignFoldIds від `nextFold` обліку старої сесії. Крок `folds` після `registries` (CarryFolds) пише в нове сховище `folds` і `nextFold` старої сесії, порожній `recalls` і FoldEntry згорток засіву з шляхом архіву засіву; коли переносити нічого, файл не пишеться. Нечитний облік старої сесії або невдалий запис дають речення FOLDS_NOT_CARRIED у звіті засіву; передача триває.
 
@@ -475,6 +478,7 @@ Errors:
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | PL_CTX, фаза 50: крок `resources` у HandDocument і серед кроків Seeded ([SP_CTX_02_82](./context_editor.reload.sp.md#SP_CTX_02_82)) |
 | 2026-12-22 | Аудит docs: 02_21 — архів і медіа передачі в каталозі архівів (фаза 35), пояснення PinSummary без вилученого R1; вхід BuildSeed (02_22) — `folder` і `archive` там само |
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_02_14](./context_helper.sp.md#SP_HELP_02_14)): 02_21 — CarryRegistries переносить `errands` і `nextErrand` (CarriedErrands: `running` → `fired` з HANDED_OFF_TEXT); `dropped` способу «документ» додає ` <e> errand(s) were dropped with the old conversation.` за числом доручень старого реєстру, прочитаним на початку запуску (нечитний — 0); промпт Deliver блоку доставки не несе; 02_22 — DropOwnCalls засіву прибирає пари операцій доручень разом з блоком у їхньому результаті |
 | 2026-11-17 | PL_HELP фаза 4 ([SP_HELP_02_10](./context_helper.batches.sp.md#SP_HELP_02_10), [SP_HELP_02_14](./context_helper.sp.md#SP_HELP_02_14)): 02_21 — HandedOff пише стару чергу як WithoutDeferred(KeepOtherSteps) в обох способах (`nextBatch` лишається), `dropped` рахує NonDeferred і додає речення про скинуті відкладені правки, рядок стану після `/clear` — QueueStatus; 02_22 — `edits` засіву — уся черга, відкладені теж |

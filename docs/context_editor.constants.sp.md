@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §01_12 Constants специфікації [SP_CTX](./context_editor.sp.md): повна таблиця констант мода (назва, значення, зміст), крім констант курування — вони в [SP_CTX_01_32](./context_editor.curation.sp.md#SP_CTX_01_32). Читати, коли змінюєте межу чи текст мода.
@@ -76,6 +76,13 @@
 | APPLY_MARGIN | 10 позицій | Скільки позицій канал розміру додає до глибини, виміряної зараз, оцінюючи варіант з `keep_cache` (без нього застосування переписує всю розмову): застосування — в кінці ходу, і виклики до нього штовхають першу зміну глибше (рев'ю 54); канал ходу вважає правку глибокою завжди (запас ∞) |
 | PLAN_TOOL / STAGE_RECORD / STAGE_WAIT (`STAGE_WAIT_MS`) | `mcp__visual__session_view` / 1 500 токенів / 2 000 мс | Інструмент плану, чию позначку кінця етапу читає порада / оцінка розміру запису етапу в її беззбитковості / скільки результат позначки найдовше чекає на пораду ([SP_CTX_02_75](./context_editor.stageadvice.sp.md#SP_CTX_02_75), фаза 49) |
 | START_MARK / START_MAX | `<!-- start text ends here -->` / 3 000 символів | Рядок SKILL.md, до якого навичка йде з першим промптом / межа тієї частини; START_MAX перевіряє `tests/skill-limits.sh` ([SP_CTX_02_76](./context_editor.stageadvice.sp.md#SP_CTX_02_76), фаза 49) |
+| MAX_RESOURCES / RESOURCES_PER_CALL | 40 / 10 | Найбільше записів у реєстрі ресурсів, назв у WholePending і пунктів `listed` / найбільше назв у полі `resources` одного виклику `context_edit` ([SP_CTX_01_34](./context_editor.reload.sp.md#SP_CTX_01_34), [SP_CTX_02_78](./context_editor.reload.sp.md#SP_CTX_02_78)) |
+| RESOURCE_HOW_MAX / RESOURCE_PATH_MAX / SKILL_NAME_MAX | 300 / 1 024 / 120 символів | Слова агента про ресурс (`how`, `other`) / шлях файла-ресурсу / назва навички в записі рядка хоста і кандидат назви ([SP_CTX_03_05](./context_editor.reload.sp.md#SP_CTX_03_05), [SP_CTX_01_35](./context_editor.reload.sp.md#SP_CTX_01_35)) |
+| RESOURCE_TOOL_MAX / RESOURCE_CALL_MAX / TO_END | 200 символів / 200 символів / найбільше безпечне ціле | Назва інструмента в записі `call` / посилання на виклик у назві ресурсу (`call`) / `to` частини файла, що йде до його кінця ([SP_CTX_01_34](./context_editor.reload.sp.md#SP_CTX_01_34)) |
+| NAME_CANDIDATES | 20 | Скільки останніх назв із викликів `Skill` і команд людини пам'ять модуля тримає для NameOf ([SP_CTX_02_79](./context_editor.reload.sp.md#SP_CTX_02_79)) |
+| RELOAD_MAX / HINT_READS_MAX / HINT_READ_MIN | 8 / 6 / 1 000 символів | Пунктів у списку повернення / читань у підказці при постановці / найменше читання, яке підказка називає ([SP_CTX_02_81](./context_editor.reload.sp.md#SP_CTX_02_81), [SP_CTX_02_80](./context_editor.reload.sp.md#SP_CTX_02_80)) |
+| READ_TOOL / SKILL_TOOL | `Read` / `Skill` | Інструмент, чий виклик дає запис `file` і готовий виклик файла / інструмент, чий виклик дає кандидата назви й готовий виклик навички ([SP_CTX_02_78](./context_editor.reload.sp.md#SP_CTX_02_78), [SP_CTX_02_79](./context_editor.reload.sp.md#SP_CTX_02_79)) |
+| HINT_HEAD / NAME_EXAMPLE | `Resources in the rows these edits take.` / `mcp__context-editor__context_tag {"tags":[{"op":"resource","add":{"call":"<cN>"}}]}` | Початок підказки при постановці / приклад виклику в ній ([SP_CTX_02_80](./context_editor.reload.sp.md#SP_CTX_02_80)) |
 | VERDICT_MARGIN | 3 | Запас вердикту: «невигідно поки», коли точка беззбитковості більша за VERDICT_MARGIN · R̂ (копернікова оцінка R̂ має 50% інтервал `[R̂/3, 3R̂]`; спайк ефективності, Entry 4) |
 | SUMMARY_REPRO / SUMMARY_OTHER | 5%, не менше 40 токенів / 25%, не менше 150 токенів | Оцінка розміру підсумку кандидата: вказівник для відтворюваного виводу (виклик з REPRODUCIBLE_TOOLS) / обережний підсумок для іншого; не більша за оригінал (спайк ефективності, Entry 1, φ_max) |
 | PERSON_TOOLS | `AskUserQuestion` | Інструменти, чий результат — повідомлення людини (відповідь на запитання агента); невідтворювані ([C_CTX_03_04](./context_editor.core.concept.md#C_CTX_03_04)) |
@@ -200,6 +207,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | Повернення ресурсів: MAX_RESOURCES, RESOURCES_PER_CALL, RESOURCE_HOW_MAX, RESOURCE_PATH_MAX, SKILL_NAME_MAX, NAME_CANDIDATES, RELOAD_MAX, HINT_READS_MAX, HINT_READ_MIN, READ_TOOL, SKILL_TOOL, HINT_HEAD, NAME_EXAMPLE (нові, [context_editor.reload.sp.md](./context_editor.reload.sp.md)) |
 | 2026-12-24 | LAST_MESSAGE_MAX (нова, [SP_CTX_02_77](./context_editor.stages.sp.md#SP_CTX_02_77)); LEADING_SPAN — ще `<ide_selection>`, HOST_ROWS — ще `[Request interrupted by user` |
 | 2026-12-24 | Фаза 49: PLAN_TOOL, STAGE_RECORD, START_MARK, START_MAX (нові), GUIDE_FRAME ([SP_CTX_02_75](./context_editor.stageadvice.sp.md#SP_CTX_02_75), [SP_CTX_02_76](./context_editor.stageadvice.sp.md#SP_CTX_02_76)) |
 | 2026-12-23 | SUB_CUT_AT — під цією межею тримає документи навичка мода named-values ([SP_NVAL_DEC_11](./named_values.sp.md#SP_NVAL_DEC_11)) |

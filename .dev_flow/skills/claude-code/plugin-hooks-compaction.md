@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksCompaction
 domain: claude-code
 topics: [session.compact, session.append, origin, isMeta, handle, message.id, resume, repair, seed, transcript, thinking, tool_result, ToolSearch]
 source: implementation
-updated: 2026-12-22
+updated: 2026-12-25
 kind: procedural
 promotion: candidate
 freshness:
@@ -99,6 +99,9 @@ freshness:
 
 <a id="p209"></a>
 209. **Двері `queue` у `session.append` — запис черги повідомлень, а не рядок розмови** (CLI 2.1.355, stream-json, sonnet; живий прогін 2026-12-22, `.dev_flow/cache/live-test/hostrows-copies/`, s4; тип SessionAppendDoor хоста каже те саме: «`queue` is no row of the conversation»). Подія має `message.type = 'user'`, власний `uuid`, без `isMeta` і без `agentId`, а текст — запису черги; рядка з цим `uuid` у транскрипті немає. Коли субагент закінчує між ходами, така подія (`origin.kind = 'engine'`, `<task-notification>…`) іде просто перед його звітом (двері `prompt`, `peer`). Хук без матчера, що пам'ятає «останній видимий рядок», мусить її пропускати: `context-editor` до 2026-12-22 брав її за попередника звіту (171 зі 189 записів звітів на цій машині) і після застосування казав агентові, що звіт зник, хоча хост його тримав.
+
+<a id="p214"></a>
+214. **Після власного підсумку хост сам повертає відкриті навички; після компактизації, яку відповів обробник плагіна, — ні** (транскрипти цієї машини, 2026-12-25: 457 меж компактизації у 110 сесіях, хости 2.1.332–2.1.358, точка входу `claude-vscode`). Після підсумку хоста (автоматичного — у всіх 23 випадках, ручного — у 30 з 31) транскрипт має вкладення `type: invoked_skills` зі списком `skills: [{ name, path, content }]`: `name` — назва, якою навичку відкривають (`dev-flow`, `visual:session-plan`), `path` — `userSettings:<name>` чи `plugin:<plugin>:<name>`, `content` починається з `Base directory for this skill:` і довгий — обрізаний близько 20 000 символів (див. пробу нижче). Після 282 застосувань мода `context-editor` (команда `/compact` з маркером, рядки повертає обробник `session.compact`) такого вкладення немає в жодному. Коли застосування мода забрало рядок навички, наступний виклик `Skill` тієї самої навички дає повний текст, а не «already loaded above» з пункту 46 (сесія 6596a795, вбудований хост VS Code 2.1.358, тричі). Не перевірено: чи доходить вкладення до `prompt.attachment` плагіна (що відповідає `Skill` повернутої навички — проба нижче). Для мода: після власної компактизації нагадати агентові про навички мусить мод (SP_CTX_02_81), після підсумку хоста — лише назвати їх (SP_CTX_02_82). **Проба 2026-12-25 (2.1.358, stream-json, sonnet, `/compact host`; `.dev_flow/cache/live-test/reload-p50/out/p1`):** обрізання не є твердим — навичку проєкту на 27 798 символів хост повернув цілою (у транскриптах 3 зі 132 навичок у вкладеннях довші за 20 000; обрізаний текст закінчується приміткою хоста «use Read on the skill path if you need the full text»). Виклик `Skill` навички, яку хост уже повернув вкладенням, тексту не дає: результат «Launching skill: <N>» і рядок «Skill /<N> was loaded earlier (see the invoked-skills reminder above); this is a NEW invocation — follow those instructions now, including any setup steps». Хвіст обрізаної навички дістають читанням її `SKILL.md`.
 
 ## Structural events
 

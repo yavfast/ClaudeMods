@@ -291,6 +291,13 @@ export function isAskReturnedText(text: string): boolean {
 // such a text is never the person's words.
 export const SKILL_FRAME = 'Base directory for this skill: '
 export const PEER_FRAME = 'Another Claude session sent a message:\n<agent-message'
+// [SP_CTX_01_12] the host's tools a resource is opened again with ([SP_CTX_02_78])
+export const READ_TOOL = 'Read'
+export const SKILL_TOOL = 'Skill'
+// The prefix of the mod's own tools as a call names them.
+export const OWN_TOOLS = 'mcp__context-editor__'
+// [SP_CTX_01_12] [SP_CTX_DEC_13] Rule R4: a change of a file makes the earlier reads of it stale.
+export const WRITE_TOOLS: readonly string[] = ['Edit', 'Write', 'NotebookEdit']
 export type HostKind = 'skill' | 'peer'
 export function hostKind(text: string): HostKind | undefined {
   if (text.startsWith(SKILL_FRAME)) return 'skill'
@@ -494,4 +501,18 @@ export function apiBlocks(msg: unknown): Block[] {
 // The message of a caught error, for a status line or a report.
 export function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
+}
+
+// ---- fingerprints
+
+const FNV_OFFSET = 0xcbf29ce484222325n
+const FNV_PRIME = 0x100000001b3n
+const MASK64 = (1n << 64n) - 1n
+
+// [SP_ENV_01_05] [SP_CTX_01_34] 64-bit FNV-1a over the UTF-16 code units, 16
+// hex chars: the environment's fingerprints and the digest of a call's input.
+export function digest(text: string): string {
+  let h = FNV_OFFSET
+  for (let i = 0; i < text.length; i++) h = ((h ^ BigInt(text.charCodeAt(i))) * FNV_PRIME) & MASK64
+  return h.toString(16).padStart(16, '0')
 }

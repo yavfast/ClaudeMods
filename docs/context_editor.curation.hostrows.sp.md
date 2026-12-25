@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-17
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-25
 > **Umbrella:** [SP_CTX](./context_editor.sp.md); частина [курування історії](./context_editor.curation.sp.md)
 > **Concept:** [C_CTX_06](./context_editor.curation.concept.md#C_CTX_06)
 >
@@ -40,6 +40,7 @@ HostRowRecord:
 | afterHead | string | yes | — | ≤ MAX_HEAD символів, один рядок | Голова цього рядка для списку |
 | text | string | yes | — | ≤ MAX_HOST_TEXT символів; довший — його голова | Текст рядка хоста: для списку й архіву |
 | chars | int | yes | — | ≥ len(text) | Повна довжина тексту |
+| name | string | no | — | лише `kind = skill`; ≤ SKILL_NAME_MAX | Назва, якою навичку відкривають; запис без поля має назву з теки ([SP_CTX_01_35](./context_editor.reload.sp.md#SP_CTX_01_35), [SP_CTX_02_79](./context_editor.reload.sp.md#SP_CTX_02_79)) |
 
 `HostFrame(text)`: `skill`, коли текст починається з SKILL_FRAME; `peer` — з PEER_FRAME; інакше немає. Рядок хоста — рядок `user` з `isMeta`, без результатів і без медіа, текст якого має HostFrame. Примітку до локальної команди (`<local-command-caveat>`) хост теж пише з `isMeta`, але мод її не записує: вона коротка, з'являється з кожною командою `/compact` мода, а прибрати її можна лише разом із рядком перед нею; PersonText її й так не рахує словами людини ([SP_CTX_02_02](./context_editor.edits.sp.md#SP_CTX_02_02)).
 
@@ -171,6 +172,7 @@ Transition rules:
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | 01_31: поле `name` запису виду `skill`; речення звіту про рядки хоста називає навичку ([SP_CTX_02_81](./context_editor.reload.sp.md#SP_CTX_02_81)) |
 | 2026-12-22 | 02_60 — спостерігач при обході прибирає записи так само, нечитабельний файл переносить убік (CF2-18, CF2-24, [task_20261222_142256_hostrows-spec-gaps](../.dev_flow/tasks/task_20261222_142256_hostrows-spec-gaps.md)) |
 | 2026-12-22 | 02_60 — копія рядка хоста, навички чи звіту субагента, оновлює свій запис, а не дає другий; у VS Code копії промптів людини закривають вікно; запис черги повідомлень (двері `queue`) не стає попередником ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 4) |
 | 2026-10-17 | structural-event: розділи 01_31, 02_60, 02_61, 04_09 перенесено дослівно з [context_editor.curation.sp.md](./context_editor.curation.sp.md) (аудит dev-flow, Docs Scaling `hard_split`: 14 640 слів); якорі незмінні |

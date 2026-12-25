@@ -1,7 +1,8 @@
 import type { SessionMessage } from 'claude-code'
 import { checkShape, dependencyHits, dependencyNote, DESCRIBE_DROPS, describeEdit, indexRows, isFoldRegion, isHostDrop, isPairEdit, regionOf, foldSpanOf, personRowKind, type ClosedSpan, type RowIndex, ownerKey, type MediaRef, MAX_QUEUE_EDITS, MAX_TEXT, NO_PINS, NO_REFS, prepare, resolveEditRefs, touchedBy, type MediaOwner, type Pinned, type QueuedEdit, type RefResolver } from './edits'
 import { personDelivered, personText, type QueuedDelivery } from './deliveries'
-import { modText, PREFIX } from './rows'
+import { errorText, modText, PREFIX } from './rows'
+import { nameResources, reloadHint, type NameIO, type ResourceEntry } from './resources'
 import { bytes, jsonObject, type Read } from './store'
 import type { Replaced } from './stages'
 import { detachNote, hostRecord, type HostRowRecord } from './hostrows'
@@ -253,7 +254,8 @@ function isQueuedEdit(raw: unknown): boolean {
   )
 }
 
-export type EditArgs = { edits?: unknown; resume?: unknown; resume_prompt?: unknown; keep_cache?: unknown; defer?: unknown }
+// [SP_CTX_02_78] `resources`: the resources the call names, beside its edits
+export type EditArgs = { edits?: unknown; resume?: unknown; resume_prompt?: unknown; keep_cache?: unknown; defer?: unknown; resources?: unknown }
 
 // [SP_HELP_02_10] the sentence a call with `defer: true` adds about its batch
 export function deferredText(batch: string): string {
@@ -431,7 +433,8 @@ export function queueEdits(
   recalls: readonly Returnable[] = [],
   // [SP_HELP_01_06] TagRegistry.turn now: deferredSince of a new batch
   turn = 0,
-): { queue: Queue; queued: number; errors: string[]; warnings: string[]; refLines: string[]; deferred?: string } | { deny: string } {
+  // [SP_CTX_02_80] `accepted`: the edits of this call that joined the queue
+): { queue: Queue; queued: number; errors: string[]; warnings: string[]; refLines: string[]; deferred?: string; accepted: QueuedEdit[] } | { deny: string } {
   if (!Array.isArray(args.edits) || args.edits.length === 0 || args.edits.length > MAX_QUEUE_EDITS)
     return { deny: `"edits" must be a list of 1..${MAX_QUEUE_EDITS} edits.` }
   // [SP_HELP_02_10] the mod's side of the schema's boolean
@@ -492,13 +495,13 @@ export function queueEdits(
   // tagsOnly) and the returns belong to the batch that applies next, which
   // this one is not
   if (defer) {
-    if (!queued.length) return { queue: q, queued: 0, errors, warnings: notes, refLines: refs.lines }
+    if (!queued.length) return { queue: q, queued: 0, errors, warnings: notes, refLines: refs.lines, accepted: [] }
     const n = q.nextBatch ?? 1
     const batch = `${BATCH_PREFIX}${n}`
     const next: Queue = { ...q, edits: [...q.edits, ...queued.map(e => ({ ...e, deferred: batch }))], nextBatch: n + 1, deferredSince: { ...q.deferredSince, [batch]: turn } }
     if (bytes(next) > MAX_QUEUE_BYTES) return { deny: queueFull(`${MAX_QUEUE_BYTES} bytes`, q) }
     const warnings = [...notes, ...(queued.some(e => e.op === 'describe') ? [DESCRIBE_DROPS] : [])]
-    return { queue: next, queued: queued.length, errors, warnings, refLines: refs.lines, deferred: batch }
+    return { queue: next, queued: queued.length, errors, warnings, refLines: refs.lines, deferred: batch, accepted: queued }
   }
   // [SP_FOLD_02_03] AddReturns, only beside an accepted edit of this call
   const next: Queue = { ...q, edits: queued.length ? addReturns([...q.edits, ...queued], rows, recalls, pinned) : q.edits }
@@ -520,7 +523,7 @@ export function queueEdits(
   if (typeof args.keep_cache === 'boolean') next.keepCache = args.keep_cache
   if (bytes(next) > MAX_QUEUE_BYTES) return { deny: queueFull(`${MAX_QUEUE_BYTES} bytes`, q) }
   const warnings = [...notes, ...(queued.some(e => e.op === 'describe') ? [DESCRIBE_DROPS] : [])]
-  return { queue: next, queued: queued.length, errors, warnings, refLines: refs.lines }
+  return { queue: next, queued: queued.length, errors, warnings, refLines: refs.lines, accepted: queued }
 }
 
 // [SP_HELP_02_10] Whether `edit` changes a row of a recall or question pair
@@ -616,7 +619,9 @@ export async function contextEdit(
   hasMedia: (owner: MediaOwner) => boolean = () => false,
   delivered: readonly QueuedDelivery[] = [],
   closed?: ClosedSpan,
-): Promise<{ result: string } | { deny: string }> {
+  // [SP_CTX_02_80] `accepted`: the edits of this call that joined the queue;
+  // `earlier`: the edits queued before it
+): Promise<{ result: string; accepted: readonly QueuedEdit[]; earlier: readonly QueuedEdit[] } | { deny: string }> {
   let read = await io.readQueue()
   let notice = ''
   if (read.state === 'unreadable') {
@@ -652,7 +657,61 @@ export async function contextEdit(
       for (const line of replaced?.dropped ?? []) result += `\n${line}.`
     }
   }
-  return { result }
+  return { result, accepted: out.accepted, earlier: read.value.edits }
+}
+
+// [SP_CTX_02_78] [SP_CTX_02_80] What a context_edit call adds to its answer
+// once its edits are queued: a line per resource it names, then ReloadHint.
+export type ResourcesIO = {
+  name: NameIO
+  // the register as it is after the names of this call; unreadable: none
+  entries: () => Promise<readonly ResourceEntry[]>
+  hostRows: () => Promise<readonly HostRowRecord[]>
+  alias: (id: string) => string
+  // [ERR-01] the trace of a failure swallowed here
+  debug?: (text: string) => void
+}
+
+const takenBy = (rows: readonly SessionMessage[], edits: readonly QueuedEdit[], ix: RowIndex) => {
+  const out = { rows: new Set<number>(), ids: new Set<string>() }
+  for (const e of edits) {
+    // [SP_CTX_02_80] a rewrite or a describe takes no call pair, a host drop no row
+    if (e.op !== 'summarize' && e.op !== 'drop' && e.op !== 'collapse') continue
+    const hit = touchedBy(rows, e, ix)
+    for (const i of hit?.rows ?? []) out.rows.add(i)
+    for (const id of hit?.ids ?? []) out.ids.add(id)
+  }
+  return out
+}
+
+// [SP_CTX_02_78] [SP_CTX_02_80] The lines after the answer of context_edit;
+// the field's errors reject no edit, and a failure of the hint leaves the
+// answer without it.
+export async function resourcesAfterEdit(
+  io: ResourcesIO,
+  rows: readonly SessionMessage[],
+  raw: unknown,
+  accepted: readonly QueuedEdit[],
+  earlier: readonly QueuedEdit[],
+): Promise<string[]> {
+  const lines = await nameResources(io.name, raw).catch(err => (io.debug?.(modText(`NameResource failed: ${errorText(err)}`)), [] as string[]))
+  if (!accepted.length) return lines
+  try {
+    const ix = indexRows(rows)
+    const hint = reloadHint({
+      rows,
+      taken: takenBy(rows, accepted, ix),
+      queued: takenBy(rows, earlier, ix),
+      entries: await io.entries().catch(() => []),
+      records: await io.hostRows().catch(() => []),
+      ...(io.name.root !== undefined ? { root: io.name.root } : {}),
+      alias: io.alias,
+    })
+    return hint ? [...lines, hint] : lines
+  } catch (err) {
+    io.debug?.(modText(`ReloadHint failed: ${errorText(err)}`))
+    return lines
+  }
 }
 
 // [SP_CTX_02_08] What changes in the queue once a person's prompt entered:
@@ -705,6 +764,10 @@ export type DeliverIO<R> = {
   // [SP_HELP_02_08] DeliveryBlock: claimed before the prompt enters, put back
   // when it is dropped or its entry throws; absent: none
   block?: BlockPort
+  // [SP_CTX_02_82] WholeText of a pending list after the host's own
+  // compaction, right after the intro; `delivered` once the prompt entered
+  // (a dropped prompt keeps the list); absent: none
+  whole?: { text: () => Promise<string | undefined>; delivered: () => Promise<void> }
 }
 
 // [SP_CTX_02_08] [SP_CTX_02_27] The person's prompt (or another plugin's)
@@ -721,6 +784,9 @@ export async function deliverReport<R extends { drop?: unknown }>(io: DeliverIO<
   const context: string[] = []
   const intro = await io.intro().catch(() => undefined)
   if (intro) context.push(intro)
+  // [SP_CTX_02_82] what the host's own compaction took, beside the intro
+  const whole = io.whole ? await io.whole.text().catch(() => undefined) : undefined
+  if (whole) context.push(whole)
   const read = await io.readQueue().catch((): Read<Queue> => ({ state: 'unreadable', reason: 'read failed' }))
   const q = read.state === 'ok' ? read.value : undefined
   if (q?.report) context.push(noteOnce(q.report))
@@ -758,6 +824,8 @@ export async function deliverReport<R extends { drop?: unknown }>(io: DeliverIO<
   if (entered.drop !== undefined) return await putBack(), entered
   // INTRO_NOT_RECORDED: the intro comes again with the next prompt
   if (intro) await io.markIntroduced().catch(() => undefined)
+  // [SP_CTX_02_82] a failure gives the list again with the next prompt
+  if (whole) await io.whole!.delivered().catch(() => undefined)
   if (q && (q.report || q.optimize || tookOver))
     // DELIVERY_FAILED: the report goes again with the next prompt
     await io.settle({ delivered: q.report || undefined, optimizeDone: q.optimize, tookOver }).catch(() => undefined)

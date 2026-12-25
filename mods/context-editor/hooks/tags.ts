@@ -1,3 +1,4 @@
+import { isResourceRequest, RESOURCES_UNREADABLE, tagResource, type NameIO } from './resources'
 import type { SessionMessage } from 'claude-code'
 import {
   describeEdit,
@@ -63,13 +64,12 @@ import {
 } from './stages'
 import { badNoteFields, type Note } from './notes'
 import { bytes, isCount, jsonObject, storageRefusal, type Read } from './store'
-import { documentRow, errorText, findToolResult, findToolUse, isBig, isReplacementText, isSearchTool, resultsOf, rowChars } from './rows'
+import { WRITE_TOOLS, documentRow, errorText, findToolResult, findToolUse, isBig, isReplacementText, isSearchTool, resultsOf, rowChars } from './rows'
 
 // [SP_CTX_01_12]
 export const MAX_TAGS = 1000
 export const SEARCH_TTL = 3
-// [SP_CTX_01_12] [SP_CTX_DEC_13] Rule R4: a change of a file makes the earlier reads of it stale.
-export const WRITE_TOOLS: readonly string[] = ['Edit', 'Write', 'NotebookEdit']
+export { WRITE_TOOLS }
 // [SP_CTX_01_10] The registry file stays readable by the host (4 MiB limit).
 export const MAX_REGISTRY_BYTES = MAX_QUEUE_BYTES
 
@@ -422,6 +422,9 @@ export type TagIO = {
   // [SP_FOLD_02_03] the recalls not yet returned, of the fold ledger as it is
   // now; none when absent or unreadable
   recalls?: () => Promise<readonly Returnable[]>
+  // [SP_CTX_02_78] context_tag: the register's port for the `resource`
+  // requests; absent: they are refused
+  resources?: () => Promise<NameIO>
 }
 
 // [SP_CTX_02_11]
@@ -744,7 +747,16 @@ export async function contextTag(
   if (!Array.isArray(args.tags) || args.tags.length === 0 || args.tags.length > MAX_TAGS)
     return { code: 'DENIED_EMPTY', deny: `"tags" must be a list of 1..${MAX_TAGS} requests.` }
   if (storageDown !== undefined) return { code: 'DENIED_STORAGE', deny: storageRefusal(storageDown) }
-  const raws = args.tags
+  // [SP_CTX_02_78] the `resource` requests are the register's, not the tag
+  // registry's: each gives a line, and its error rejects no other request
+  const resourceLines: string[] = []
+  const wanted = args.tags.filter(isResourceRequest)
+  if (wanted.length) {
+    const port = io.resources ? await io.resources().catch(() => undefined) : undefined
+    for (const r of wanted) resourceLines.push(port ? await tagResource(port, r).catch(err => `resource: ${errorText(err)}`) : RESOURCES_UNREADABLE)
+  }
+  const raws = args.tags.filter(r => !isResourceRequest(r))
+  if (!raws.length) return { result: resourceLines.join('\n') }
   const onRegistry = io.onRegistry ?? (<T>(work: () => Promise<T>) => work())
   const step = await onRegistry(async (): Promise<TagOutcome | { deny: string; code: TagDeny }> => {
     const read = await io.readTags()
@@ -763,7 +775,8 @@ export async function contextTag(
     }
     return out
   })
-  if ('deny' in step) return step
+  // the `resource` requests already ran: their lines go with the refusal
+  if ('deny' in step) return resourceLines.length ? { ...step, deny: `${step.deny}\n${resourceLines.join('\n')}` } : step
   const closes = step.events.flatMap(e => ('close' in e ? [e] : []))
   // [SP_FOLD_02_03] MarkDue of the closes, before the replacements are queued
   // (the port logs its own failure): the shortest chain any close left marks
@@ -809,6 +822,7 @@ export async function contextTag(
       step.rejected.length ? `Rejected: ${step.rejected.map(x => x.reason).join('; ')}.` : '',
       ...step.lines,
       ...texts,
+      ...resourceLines,
     ]
       .filter(Boolean)
       .join('\n'),

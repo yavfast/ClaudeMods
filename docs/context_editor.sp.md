@@ -3,13 +3,13 @@
 > **Code:** SP_CTX
 > **Status:** active
 > **Created:** 2026-10-08
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_CTX](./context_editor.concept.md)
 > **Depends on:** none
 > **Used by:** [SP_LIM](./usage_limits.sp.md) — мод `usage-limits` (draft): ідентичність процесу хоста (SP_CTX_01_14); [SP_NEXT](./next_steps.sp.md) — мод `next-steps` (active): тексти рамок доставок (SP_CTX_01_12) повторено в його STOP_FRAMES; [SP_FOLD](./context_folds.sp.md) — згортки й пам'ять завдань (active; змінені розділи — у його §03_03); [SP_HELP](./context_helper.sp.md) — помічник мода (active; змінені розділи — у його §03_03); [SP_ENV](./context_environment.sp.md) — середовище агента (active; змінені розділи — у його §03_03)
 > **Plan:** [PL_CTX](./context_editor.plan.md)
-> **Children:** 33 дочірні файли за модулями (з них п'ять файлів рядків §05_01 — у [expectations](./context_editor.expectations.sp.md#SP_CTX_05_01), чотири файли курування — у [curation](./context_editor.curation.sp.md)) — таблиця «Дочірні файли набору» в [§02](#SP_CTX_02); покажчик рішень — у [§07](#SP_CTX_DEC); ID-префікс → файл — у [docs/_index.md](./_index.md)
+> **Children:** 34 дочірні файли за модулями (з них п'ять файлів рядків §05_01 — у [expectations](./context_editor.expectations.sp.md#SP_CTX_05_01), чотири файли курування — у [curation](./context_editor.curation.sp.md)) — таблиця «Дочірні файли набору» в [§02](#SP_CTX_02); покажчик рішень — у [§07](#SP_CTX_DEC); ID-префікс → файл — у [docs/_index.md](./_index.md)
 >
 > Специфікація розширення Claude Code `context-editor` (одне розширення: воно і запускає компактизацію, і обробляє її, [C_CTX_DEC_02](./context_editor.core.concept.md#C_CTX_DEC_02)): структури рядків, медіа-ресурсів, правок, тегів, етапів, черги, звіту, журналу ефекту, телеметрії, сховища і засіву нової сесії; контракти інструментів агента, застосування правок, запуску компактизації вбудованою командою, обробника компактизації, доставки звіту, пошуку медіа, тегування й авторозмітки, службових нотаток з нагадуваннями, етапів і мітки оптимізації з ходом оптимізації, телеметрії на запит, м'якого нагадування, інструкції на початку сесії і передачі в нову сесію засівом; правила перевірки; життєві цикли; критерії перевірки з живими сценаріями в інтерактивному терміналі і в неінтерактивному хості з потоковим входом; відкат. Читати перед зміною коду мода або написанням тестів до нього. Набір складається з цієї парасольки (спільні правила контрактів, валідація, відкат, покажчик рішень, Changelog) і дочірніх файлів, перелічених у таблиці розділу 02 і в покажчику рішень розділу 07.
 >
@@ -73,6 +73,7 @@
 | [context_editor.curation.sp.md](./context_editor.curation.sp.md) | Курування історії ([C_CTX_06](./context_editor.curation.concept.md#C_CTX_06)): структури 01_27–01_32, контракти 02_58–02_69 (слова людини, `describe` для вставок, рядки хоста, відкривачі з походженням, перевірка залежностей, слід власних викликів, застаріле читання й готові заміни, операція `state`, піни, правила й тексти навички), перевірки 03_03–03_04, стани 04_08–04_09, критерії 05_05–05_08, відкат 06_02, рішення SP_CTX_DEC_39–DEC_44. Парасолька курування тримає 01_32, 03_03–03_04, 06_02 і рішення; решта — у чотирьох файлах `context_editor.curation.<модуль>.sp.md`: [edits](./context_editor.curation.edits.sp.md) (01_27, 01_28, 01_30, 02_58, 02_59, 02_62–02_66, 02_68, 02_69), [slot](./context_editor.curation.slot.sp.md) (01_29, 02_67, 04_08), [hostrows](./context_editor.curation.hostrows.sp.md) (01_31, 02_60, 02_61, 04_09), [verification](./context_editor.curation.verification.sp.md) (05_05–05_08) | active |
 | [context_editor.title.sp.md](./context_editor.title.sp.md) | Заголовок сесії ([C_CTX_03_12](./context_editor.methods.concept.md#C_CTX_03_12)): структура 01_33 TitleState, контракти 02_70–02_74 (TitleOp, PersonRename, RenameAtTurnEnd, DropRenameRows, CarryTitle), рішення DEC_46 | active |
 | [context_editor.stageadvice.sp.md](./context_editor.stageadvice.sp.md) | §02 Contracts 02_75, 02_76: StageEndAdvice (порада на кінці етапу плану), StartText (частина навички на старті) ([C_CTX_DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45)); DEC_49 | active |
+| [context_editor.reload.sp.md](./context_editor.reload.sp.md) | Повернення ресурсів після стискання ([C_CTX_07](./context_editor.reload.concept.md#C_CTX_07)): структури 01_34–01_35, контракти 02_78–02_84 (NameResource, SkillNames, ReloadHint, ReloadList, WholeReload, ReloadJournal, ReloadTexts), 03_05, 04_10; DEC_50–DEC_53 | active |
 | [context_editor.structures.sp.md](./context_editor.structures.sp.md) | §01 Data Structures 01_01–01_11: рядок, правки, черга, звіт, архів, сховище, медіа, теги, автоправила | active |
 | [context_editor.constants.sp.md](./context_editor.constants.sp.md) | §01_12 Constants: повна таблиця констант | active |
 | [context_editor.records.sp.md](./context_editor.records.sp.md) | §01_13–01_26: реєстр псевдонімів, межа, передача, засів, етапи, журнал, телеметрія, нотатка, доставка, вкладення хоста, журнал входу, можливості | active |
@@ -197,11 +198,16 @@
 | [DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47) | Довжина тексту правки: порада в схемі, не відмова | resolved — розробник 2026-12-03 («помилок при порушенні не повинно бути»; порада — 8000) | `context_editor.decisions-21.sp.md` |
 | [DEC_48](./context_editor.decisions-21.sp.md#SP_CTX_DEC_48) | Ваги ціни кешу: одне середнє, без моделі | resolved — розробник 2026-12-11 («прибрати прив'язку до версій моделей…»; середнє — 0,05× → 40 / 100) | `context_editor.decisions-21.sp.md` |
 | [DEC_49](./context_editor.stageadvice.sp.md#SP_CTX_DEC_49) | Що пропонує порада на кінці етапу і чим мод її обмежує | resolved | `context_editor.stageadvice.sp.md` |
+| [DEC_50](./context_editor.reload.sp.md#SP_CTX_DEC_50) | Як агент називає ресурс | resolved (agent) | `context_editor.reload.sp.md` |
+| [DEC_51](./context_editor.reload.sp.md#SP_CTX_DEC_51) | Звідки мод знає, чи стоїть текст ресурсу в контексті | resolved (agent) | `context_editor.reload.sp.md` |
+| [DEC_52](./context_editor.reload.sp.md#SP_CTX_DEC_52) | Що несе список після стискання хостом | resolved (agent) | `context_editor.reload.sp.md` |
+| [DEC_53](./context_editor.reload.sp.md#SP_CTX_DEC_53) | Чи перевіряє список файл на диску | resolved (agent) | `context_editor.reload.sp.md` |
 
 ## Changelog
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | Дочірній файл [context_editor.reload.sp.md](./context_editor.reload.sp.md) — повернення ресурсів після стискання: реєстр ресурсів, назва навички в записі рядка хоста, підказка при постановці правки, список повернення у звіті, після стискання хостом і в передачі ([C_CTX_DEC_47](./context_editor.reload.concept.md#C_CTX_DEC_47), [C_CTX_DEC_48](./context_editor.reload.concept.md#C_CTX_DEC_48)); DEC_50–DEC_53 |
 | 2026-12-24 | [SP_CTX_02_77](./context_editor.stages.sp.md#SP_CTX_02_77) LastMessageNote: після промпту мода — рядок людині з її останнім повідомленням; LAST_MESSAGE_MAX; 02_06 читає повідомлення перед командою ([C_CTX_DEC_46](./context_editor.methods.concept.md#C_CTX_DEC_46)) |
 | — | Старіші 115 записів — у [context_editor.sp.log.md](./context_editor.sp.log.md) |
 | 2026-12-24 | Фаза 49: дочірній файл [context_editor.stageadvice.sp.md](./context_editor.stageadvice.sp.md) — порада на кінці етапу плану і коротший посібник старту; 02_37 мовчить за `not-yet` ([C_CTX_DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45)) |

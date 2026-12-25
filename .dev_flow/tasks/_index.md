@@ -26,6 +26,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261225_114033_reload-after-compact](task_20261225_114033_reload-after-compact.md) — `6596a795` — `done` 2026-12-25 — context-editor: список ресурсів, які повернути в контекст після стискання
 - [task_20261225_083733_stage-resources](task_20261225_083733_stage-resources.md) — `6596a795` — `done` 2026-12-25 — сесійний вигляд: підсумок використаних ресурсів у чаті на кінці етапу й завдання
 - [task_20261224_193355_last-message-note](task_20261224_193355_last-message-note.md) — `129cb79d` — `done` 2026-12-25 — context-editor: після стиснення повторити останнє повідомлення людини: рядок `your last message: …` після власного промпту мода
 - [task_C_LIM](task_C_LIM.md) — `8a09d8b0` — `done` 2026-12-24 — Мод `usage-limits`: концепт, специфікація, план, код, установлення

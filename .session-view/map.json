@@ -123,11 +123,12 @@
    "id": "ctx.host",
    "name": "Рядки й вкладення хоста",
    "kind": "module",
-   "about": "Доставки посеред ходу, вкладення й рядки хоста, результати субагентів, можливості хоста",
+   "about": "Доставки посеред ходу, вкладення й рядки хоста, ресурси до повернення після стискання, результати субагентів, можливості хоста",
    "bind": [
     "mods/context-editor/hooks/deliveries.ts",
     "mods/context-editor/hooks/hostattach.ts",
     "mods/context-editor/hooks/hostrows.ts",
+    "mods/context-editor/hooks/resources.ts",
     "mods/context-editor/hooks/subagents.ts",
     "mods/context-editor/hooks/capabilities.ts"
    ]

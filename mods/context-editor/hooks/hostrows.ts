@@ -10,7 +10,7 @@
 // without its handle (HostList, [SP_CTX_02_61]). Pure logic behind a Store;
 // register.ts binds it to `$` on the `hostrows` chain.
 import type { SessionMessage } from 'claude-code'
-import { commandOf, hostKind, markerKind, REPAIR_MARKER, type HostKind } from './rows'
+import { commandOf, hostKind, markerKind, REPAIR_MARKER, SKILL_FRAME, SKILL_TOOL, type HostKind } from './rows'
 import { isCount, jsonObject, trimOldest, type Read, type Renew } from './store'
 
 // [SP_CTX_01_32]
@@ -18,6 +18,9 @@ export const MAX_HOST_ROWS = 200
 export const MAX_HOST_TEXT = 100_000
 export const MAX_HEAD = 80
 export const MAX_HOST_LIST = 20
+// [SP_CTX_01_12] [SP_CTX_02_79]
+export const SKILL_NAME_MAX = 120
+export const NAME_CANDIDATES = 20
 
 export { hostKind, type HostKind }
 export type AfterKind = 'prompt' | 'response' | 'result'
@@ -31,6 +34,9 @@ export type HostRowRecord = {
   afterHead: string
   text: string
   chars: number
+  // [SP_CTX_01_35] the name a skill is opened by; a record older than the
+  // field has none (its name is then the folder of its text's first line)
+  name?: string
 }
 
 export type HostRows = { rows: HostRowRecord[]; next: number }
@@ -55,7 +61,8 @@ function isRecord(v: unknown): v is HostRowRecord {
     typeof r.text === 'string' &&
     r.text.length <= MAX_HOST_TEXT &&
     isCount(r.chars) &&
-    r.chars >= r.text.length
+    r.chars >= r.text.length &&
+    (r.name === undefined || (r.kind === 'skill' && typeof r.name === 'string' && r.name !== '' && r.name.length <= SKILL_NAME_MAX && !/[\r\n]/.test(r.name)))
   )
 }
 
@@ -80,10 +87,32 @@ export function parseHostRows(text: string): Read<HostRows> {
 // the copy window ([SP_CTX_02_60]): from the start of a compaction branch to
 // the next turn of the main conversation or the person's prompt, no row
 // becomes the one before.
-export type HostMemory = { last?: { handle: string; kind: AfterKind; head: string }; window: boolean }
+// [SP_CTX_02_79] `candidates`: the names skills were opened by, newest last.
+export type HostMemory = { last?: { handle: string; kind: AfterKind; head: string }; window: boolean; candidates: string[] }
 
 export function newHostMemory(): HostMemory {
-  return { window: false }
+  return { window: false, candidates: [] }
+}
+
+// [SP_CTX_02_79] A name a skill was opened by: the `skill` of the main
+// agent's Skill call, or the name of a command the person ran.
+export function noteSkillName(mem: HostMemory, name: unknown): void {
+  if (typeof name !== 'string') return
+  const clean = name.trim().replace(/^\//, '')
+  if (!clean || clean.length > SKILL_NAME_MAX || /\s/.test(clean)) return
+  mem.candidates = [...mem.candidates.filter(c => c !== clean), clean].slice(-NAME_CANDIDATES)
+}
+
+// [SP_CTX_02_79] NameOf: the newest candidate whose part after its last ":"
+// is the folder on the first line of the skill's text, else the folder (a
+// plugin's skill opened before the module started then lacks its plugin).
+export function nameOf(candidates: readonly string[], text: string): string | undefined {
+  if (!text.startsWith(SKILL_FRAME)) return undefined
+  const end = text.indexOf('\n')
+  const folder = text.slice(SKILL_FRAME.length, end < 0 ? undefined : end).trim().split('/').filter(Boolean).pop()
+  if (!folder || folder.length > SKILL_NAME_MAX) return undefined
+  for (let k = candidates.length - 1; k >= 0; k--) if (candidates[k]!.slice(candidates[k]!.lastIndexOf(':') + 1) === folder) return candidates[k]
+  return folder
 }
 
 // [SP_CTX_02_60] At the start of every compaction branch, synchronously.
@@ -167,6 +196,10 @@ export function observeHostRow(mem: HostMemory, e: HostEvent): HostDraft | undef
   const blocks = m.content ?? []
   const text = textOf(blocks)
   if ((m.type === 'user' || m.type === 'assistant') && !m.isMeta) {
+    // [SP_CTX_02_79] the names skills are opened by: the main agent's Skill
+    // call and the command of a prompt, before the skill's own row comes
+    for (const b of blocks) if (b.type === 'tool_use' && b.name === SKILL_TOOL) noteSkillName(mem, (b.input as { skill?: unknown } | null | undefined)?.skill)
+    if (m.type === 'user') noteSkillName(mem, commandOf(text)?.name)
     if (mem.window && !personPrompt(e, text)) return undefined
     mem.window = false
     const kind: AfterKind = m.type === 'assistant' ? 'response' : blocks.some(b => b.type === 'tool_result') ? 'result' : 'prompt'
@@ -178,6 +211,7 @@ export function observeHostRow(mem: HostMemory, e: HostEvent): HostDraft | undef
   if (blocks.some(b => b.type === 'tool_result' || MEDIA.has(b.type))) return undefined
   const kind = hostKind(text)
   if (!kind) return undefined
+  const name = kind === 'skill' ? nameOf(mem.candidates, text) : undefined
   return {
     kind,
     after: mem.last.handle,
@@ -185,6 +219,7 @@ export function observeHostRow(mem: HostMemory, e: HostEvent): HostDraft | undef
     afterHead: mem.last.head,
     text: text.length > MAX_HOST_TEXT ? text.slice(0, MAX_HOST_TEXT) : text,
     chars: text.length,
+    ...(name !== undefined ? { name } : {}),
     ...(kind === 'peer' || e.origin?.kind === 'plugin' ? { copy: true as const } : {}),
   }
 }
@@ -198,6 +233,7 @@ export function withHostRow(h: HostRows, draft: HostDraft, maxBytes: number): Ho
   const { copy, ...record } = draft
   const own = copy ? h.rows.findIndex(r => AT.test(r.after) && r.kind === record.kind && r.chars === record.chars && r.text === record.text) : -1
   const { after, afterKind, afterHead } = record
+  // [SP_CTX_02_79] a copy never changes the name of its record
   const all = own < 0 ? [...h.rows, { id: `h${h.next}`, ...record }] : h.rows.map((r, k) => (k === own ? { ...r, after, afterKind, afterHead } : r))
   const next = own < 0 ? h.next + 1 : h.next
   return { rows: trimOldest(all, MAX_HOST_ROWS, maxBytes, r => ({ rows: r, next })), next }
@@ -312,5 +348,7 @@ export const HOST_TWICE = (id: string) => `host row ${id} is already in this bat
 // [SP_CTX_02_61] The report's line on records not named by a drop whose row
 // before came back without its handle or not at all; "" for none.
 export function goneText(gone: readonly HostRowRecord[]): string {
-  return gone.length ? `Host rows that went with rebuilt rows: ${gone.map(r => `${r.id} (${r.kind})`).join(', ')}.` : ''
+  // [SP_CTX_02_81] a skill by the name it is opened with
+  const what = (r: HostRowRecord) => (r.kind === 'skill' ? `skill ${r.name ?? nameOf([], r.text) ?? ''}`.trim() : r.kind)
+  return gone.length ? `Host rows that went with rebuilt rows: ${gone.map(r => `${r.id} (${what(r)})`).join(', ')}.` : ''
 }

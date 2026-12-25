@@ -1,3 +1,5 @@
+import { carriedResources, emptyResources, reloadText, seedReload, type ResourceRegister } from './resources'
+import type { HostRowRecord } from './hostrows'
 import type { SessionMessage } from 'claude-code'
 import { pruneAliases, type AliasRegistry } from './aliases'
 import { archiveText, HANDOFF_MARKER, mediaExt, screenPinned, type CompactionOutcome } from './compaction'
@@ -600,6 +602,17 @@ export type HandoffIO = {
   // when `fromDir` has none (nothing written); an unreadable registry, a
   // throw of `change` or a failed write rejects, and nothing is written.
   carryTags: (fromDir: string, toDir: string, change: (reg: TagRegistry) => TagRegistry) => Promise<'missing' | 'carried'>
+  // [SP_CTX_02_82] the resource register and the host rows' records of a
+  // session's storage, the project root, and the journal's `reload` entry of
+  // the new session (in the background); absent: nothing is carried or listed
+  resources?: {
+    read: (dir: string) => Promise<Read<ResourceRegister>>
+    write: (dir: string, reg: ResourceRegister) => Promise<void>
+    hostRows: (dir: string) => Promise<readonly HostRowRecord[]>
+    root: () => Promise<string | undefined>
+    given: (dir: string, keys: readonly string[], at: number) => void
+    now: () => number
+  }
   carryAliases: (fromDir: string, toDir: string, change: (reg: AliasRegistry) => AliasRegistry) => Promise<'missing' | 'carried'>
   // [SP_FOLD_02_08] the fold ledger of a session's storage: read on its
   // chain (a failed read counts as unreadable), written on its chain
@@ -954,6 +967,25 @@ export async function carryFolds(
   return error ? { note: FOLDS_NOT_CARRIED, error } : { note: '' }
 }
 
+// [SP_CTX_02_82] What a handoff carries of the reload: the register of the
+// old session into the new one (entries and `next`; `listed` = the keys of
+// the block, skills too, so a skill opened again is recorded), and the block of the seed's report — every skill whose text
+// stood in the old session and every entry, each with its call. "" when there
+// is nothing to list; a failure rejects (the step names it) and gives no block.
+export async function carryResources(io: Pick<HandoffIO, 'resources'>, oldDir: string, newDir: string): Promise<string> {
+  const port = io.resources
+  if (!port) return ''
+  const read = await port.read(oldDir).catch((err): Read<ResourceRegister> => ({ state: 'unreadable', reason: errorText(err) }))
+  const reg = read.state === 'unreadable' ? emptyResources() : read.value
+  const records = await port.hostRows(oldDir).catch(() => [])
+  const data = seedReload(reg.entries, records, await port.root().catch(() => undefined))
+  const at = port.now()
+  // a session with skills alone has a list too: its keys must stand in `listed`
+  if (reg.entries.length || reg.next > 1 || data) await port.write(newDir, carriedResources(reg, data?.keys ?? [], at))
+  if (data) port.given(newDir, data.keys, at)
+  return reloadText(data, 'seed')
+}
+
 // [SP_CTX_01_05] [SP_CTX_02_21] The seed's FormatReport after the first line
 // of the new session's report: on a line of its own, nothing when it is empty.
 export function seedReportTail(s: Pick<HandoffSeed, 'report' | 'archive' | 'ratio'>): string {
@@ -1053,6 +1085,11 @@ async function seedWay(run: Run, s: HandoffSeed): Promise<HandoffOutcome> {
     notes += out.note
     if (out.error) throw out.error
   })
+  // [SP_CTX_02_82] the register of named resources, and the block of the report
+  let reload = ''
+  await step('resources', async () => {
+    reload = await carryResources(io, run.oldDir, newDir)
+  })
   const first = s.rows[0]!
   if (s.fromSummary)
     await step('pin', async () => {
@@ -1074,7 +1111,9 @@ async function seedWay(run: Run, s: HandoffSeed): Promise<HandoffOutcome> {
     (s.fromSummary ? ` It starts from the summary of an earlier compaction; the rows before it stay in ${run.old}.` : '') +
     (s.unmatchedPromptMedia > 0 ? ` Media in ${s.unmatchedPromptMedia} of the person's prompt(s) was not carried over.` : '') +
     notes +
-    seedReportTail(s)
+    seedReportTail(s) +
+    // [SP_CTX_02_82] last, a line per item
+    (reload ? `\n${reload}` : '')
   // without the resume the report waits for the next prompt (DeliverReport)
   await step('deliver', () => deliver(run, report, h.resumePrompt, turnsClear, !h.resume))
   return 'transcript'
@@ -1199,8 +1238,27 @@ async function handDocument(run: Run, to: string, text: string, turnsClear: numb
     () => handedOff(run, to, 'document'),
     async () => ` The old session ${run.old} still holds a running handoff request; run /handoff cancel there.`,
   )
-  const keep = () => keepDocument(run, text)
-  await step('deliver', () => deliver(run, text, h.resumePrompt, turnsClear, !h.resume, keep), keep)
+  // [SP_CTX_02_82] the register and the block of the list, as the seed way
+  // carries them: the document replaces the whole context as well. Only into
+  // a session that is not the old one (an AfterClear whose /clear never ran).
+  let full = text
+  if (to !== run.old)
+    await step(
+      'resources',
+      async () => {
+        if (!io.resources) return
+        const st = await io.storage()
+        // no storage of the new session: the deliver step names that failure
+        if ('reason' in st || st.dir === run.oldDir) return
+        // the person may have opened another session meanwhile: nothing is written into it
+        if ((await io.sessionId()) !== to) return
+        const block = await carryResources(io, run.oldDir, st.dir)
+        if (block) full = `${text}\n\n${block}`
+      },
+      async () => '',
+    )
+  const keep = () => keepDocument(run, full)
+  await step('deliver', () => deliver(run, full, h.resumePrompt, turnsClear, !h.resume, keep), keep)
   return 'document'
 }
 

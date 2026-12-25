@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-25
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §01_13–01_26 специфікації [SP_CTX](./context_editor.sp.md): AliasRegistry, Boundary, HandoffRequest, HandoffSeed, Stage, Journal, Telemetry, Note, QueuedDelivery, HostAttachState, ApplyLedger, Capabilities, CapabilityCache. Читати, коли змінюєте файли стану сесії.
@@ -172,6 +172,7 @@ JournalEntry — варіант за полем `kind`:
 | `reread` | `at: int`, `path: string`, `tool_use_id: string`, `archive: bool` | Агент знову прочитав `Read` шлях, названий у `compressed` запису `apply`, після якого не було запису `changed` з тим самим шляхом (`archive = false`), або файл архіву чи медіа застосування — шлях `archive` або шлях у теці медіа поруч з ним, `<archives>/<at>/` (у застосувань до фази 35 — `<storage>/<at>/`) (`archive = true`) ([SP_CTX_02_16](./context_editor.tags.sp.md#SP_CTX_02_16)) |
 | `ask` | поля [SP_HELP_01_08](./context_helper.sp.md#SP_HELP_01_08): `at`, `folds`, `parts`, `calls`, `in`, `out`, `verified`, `rejected`, `status`, `errand?` | Питання агента до архіву згорток через `context_helper` ([SP_HELP_02_03](./context_helper.ask.sp.md#SP_HELP_02_03)), після кожного питання, що дійшло до помічника (PL_HELP, фаза 1; `errand` — лише питання з доручення, фаза 1 його не пише); суми записів — рядок `Helper` телеметрії ([SP_CTX_02_28](./context_editor.telemetry.sp.md#SP_CTX_02_28)) |
 | `cache` | поля [SP_HELP_01_08](./context_helper.sp.md#SP_HELP_01_08): `at` (кінець кроку), `idle` (мс від останнього запиту до початку кроку), `read`, `written`, `input` — ціле ≥ 0; `messages` — ціле ≥ 0 чи null; `mismatch` — bool чи null | Перевірка вердикту «холодний» годинника кешу першим кроком основного ходу з `usage` (JournalCache, [SP_CTX_02_31](./context_editor.telemetry.sp.md#SP_CTX_02_31); [SP_HELP_02_09](./context_helper.batches.sp.md#SP_HELP_02_09); PL_HELP, фаза 2): один запис на вердикт, після запису Confirm у реєстр; число записів і з них `mismatch = true` — рядок `Cache clock checks` телеметрії ([SP_CTX_02_28](./context_editor.telemetry.sp.md#SP_CTX_02_28)) |
+| `reload`, `reopen` | поля [SP_CTX_02_83](./context_editor.reload.sp.md#SP_CTX_02_83) | Виданий список повернення і повторне відкриття його пункту агентом; суми — рядок `Reload lists` телеметрії |
 
 Стани читання — як у Queue (`missing`, `ok`, `unreadable`). Журнал `unreadable` не перезаписується: записи пропускаються, телеметрія каже «journal unreadable» з причиною; щоб відновити журнал, людина видаляє файл. Збій запису журналу не впливає ні на застосування, ні на результат інструменту.
 
@@ -333,6 +334,7 @@ CapEntry: `compact` і `attachments` — `reached` \| `passed` (кожне не�
 
 | Date | Change |
 |------|--------|
+| 2026-12-25 | 01_19 Journal: види `reload`, `reopen` ([SP_CTX_02_83](./context_editor.reload.sp.md#SP_CTX_02_83)) |
 | 2026-12-22 | Аудит docs: 01_19 `reread` — медіа поруч з архівом (фаза 35), як у `withReread`; 01_17 — архів засіву в каталозі архівів |
 | 2026-11-17 | PL_HELP фаза 5: 01_19 — поле `idle?: true` запису `apply` (застосування з команди IdleRun, поки її позначка діє; інше значення робить журнал нечитним; [SP_HELP_01_08](./context_helper.sp.md#SP_HELP_01_08)) |
 | 2026-11-16 | PL_HELP фаза 3: 01_19 — поле `deferred?` запису `apply` (≥ 1, лише коли застосування взяло відкладені правки; [SP_HELP_01_08](./context_helper.sp.md#SP_HELP_01_08)) |

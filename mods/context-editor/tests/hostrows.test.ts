@@ -14,6 +14,7 @@ import {
   MAX_HEAD,
   MAX_HOST_LIST,
   MAX_HOST_ROWS,
+  nameOf,
   newHostMemory,
   observeHostRow,
   openWindow,
@@ -59,7 +60,7 @@ test('RecordHostRows — розгорнута навичка: an isMeta row in t
   const mem = newHostMemory()
   expect(observeHostRow(mem, ev('command', 'u-cmd', 'user', command('dev-flow', 'spec')))).toBe(undefined)
   const draft = observeHostRow(mem, ev('note', 'u-skill', 'user', SKILL, { meta: true, origin: { kind: 'engine' } }))
-  expect(draft).toEqual({ kind: 'skill', after: 'u-cmd', afterKind: 'prompt', afterHead: 'the command "/dev-flow spec"', text: SKILL, chars: SKILL.length })
+  expect(draft).toEqual({ kind: 'skill', after: 'u-cmd', afterKind: 'prompt', afterHead: 'the command "/dev-flow spec"', text: SKILL, chars: SKILL.length, name: 'dev-flow' })
   expect(withHostRow(emptyHostRows(), draft!, 1 << 20)).toEqual({ rows: [{ id: 'h1', ...draft! }], next: 2 })
 })
 
@@ -114,7 +115,8 @@ test('RecordHostRows — копії з походженням людини (VS C
   const both = withHostRow(withHostRow(two, copy, 1 << 20), { ...copy, after: 'cmd-copy-2' }, 1 << 20)
   expect(both.rows.map(r => [r.id, r.after])).toEqual([['h1', 'cmd-copy'], ['h2', 'cmd-copy-2']])
   // no record at a position (a repair or the cap took it): the row stands in the conversation
-  expect(withHostRow(emptyHostRows(), copy, 1 << 20)).toEqual({ rows: [row], next: 2 })
+  // [SP_CTX_02_79] a new record carries the skill's name; a copy leaves its record's as it was
+  expect(withHostRow(emptyHostRows(), copy, 1 << 20)).toEqual({ rows: [{ ...row, name: 'dev-flow' }], next: 2 })
   // the same skill opened again is a row of its own
   const again = observeHostRow(mem, ev('note', 'skill-2', 'user', SKILL, { meta: true, origin: { kind: 'engine' } }))!
   expect(withHostRow(kept, again, 1 << 20).rows.map(r => r.id)).toEqual(['h1', 'h2'])
@@ -401,4 +403,21 @@ test('HandleCompaction — запис після попереднього зас
   expect(written.queue!.report).toContain('dropped host row h1')
   expect(out.messages[0]!.handle).toBe(undefined)
   expect(kept).toBeDefined()
+})
+
+// Keep reason: spec ([SP_CTX_RELOAD_05] row NameOf, keep): the folder of a skill's text does not say how to open it.
+test("NameOf — назва, якою відкривають навичку: a plugin's skill takes the name of the Skill call that opened it, the newest of two; without a call the folder; the record of the row carries it", async () => {
+  const text = (folder: string) => `${SKILL_FRAME}/home/u/.claude/plugins/cache/visual/skills/${folder}\n\n# Picture design`
+  expect(nameOf(['dev-flow', 'visual:picture-design'], text('picture-design'))).toBe('visual:picture-design')
+  expect(nameOf(['other:picture-design', 'visual:picture-design', 'dev-flow'], text('picture-design'))).toBe('visual:picture-design')
+  expect(nameOf(['dev-flow'], text('picture-design'))).toBe('picture-design')
+  expect(nameOf([], PEER)).toBe(undefined)
+  // the call row gives the candidate, the skill's own row the record
+  const mem = newHostMemory()
+  observeHostRow(mem, ev('response', 'u1', 'assistant', '', { blocks: [{ type: 'tool_use', name: 'Skill', input: { skill: 'visual:picture-design' } }] }))
+  observeHostRow(mem, ev('tool-result', 'u2', 'user', '', { blocks: [{ type: 'tool_result', tool_use_id: 't1' }] }))
+  expect(observeHostRow(mem, ev('note', 'u3', 'user', text('picture-design'), { meta: true }))?.name).toBe('visual:picture-design')
+  // a command of the person names the skill it opens
+  observeHostRow(mem, ev('prompt', 'u4', 'user', '<command-name>/dev-flow</command-name>\n<command-args>status</command-args>', { origin: { kind: 'composer' } }))
+  expect(observeHostRow(mem, ev('note', 'u5', 'user', SKILL, { meta: true }))?.name).toBe('dev-flow')
 })

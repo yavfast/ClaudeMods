@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-24
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Контракти 02_75–02_76 специфікації [SP_CTX](./context_editor.sp.md): порада стиснути завершений етап у мить, коли агент позначає його кінець у плані представлення сесії, і скорочений посібник першого промпту ([C_CTX_DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45)). Третя зміна того самого рішення, мовчання за вердикту «невигідно поки», — у [SP_CTX_02_37](./context_editor.telemetry.sp.md#SP_CTX_02_37).
@@ -58,7 +58,7 @@ Processing logic (pseudocode):
         RETURN StageEndText
     # строк — Bounded(STAGE_WAIT): кінець етапу рідкісний, а завантаженій машині HINT_WAIT замало; підсумок і час перевірки — у журнал налагодження
 
-    StageEndText = SUGGESTION + ' stage "<id>" of your plan ended: rows #<first>..#<last>, not compressed yet (~<freed> of the ~<conversation> conversation) can become one stage record. Call mcp__context-editor__context_edit with {"edits":[{"op":"collapse","from_index":<first>,"to_index":<last>,' + (keep ? '"keep":[<keep>],' : '') + '"summary":"<goal; decisions with their reasons; facts with sources; changed files; open questions; the person\'s words still in force>"}]}, then end the turn with a one-line status: the session resumes by itself (when the request is finished, add "resume": false). It rewrites the prompt cache once (~<rewrite>); pays back after ~<rStar> requests, this conversation has made ~<rHat> → <verdict>. Leave it if the next stage still needs these rows; a skill loaded in them goes too. Your call: nothing runs unless you do it.'
+    StageEndText = SUGGESTION + ' stage "<id>" of your plan ended: rows #<first>..#<last>, not compressed yet (~<freed> of the ~<conversation> conversation) can become one stage record. Call mcp__context-editor__context_edit with {"edits":[{"op":"collapse","from_index":<first>,"to_index":<last>,' + (keep ? '"keep":[<keep>],' : '') + '"summary":"<goal; decisions with their reasons; facts with sources; changed files; open questions; the person\'s words still in force>"}]}, then end the turn with a one-line status: the session resumes by itself (when the request is finished, add "resume": false). It rewrites the prompt cache once (~<rewrite>); pays back after ~<rStar> requests, this conversation has made ~<rHat> → <verdict>. Leave it if the next stage still needs these rows; a skill or a file read in them goes too: the apply report lists what went, with the call to open each again. Your call: nothing runs unless you do it.'
 
 Стан. Поле `boundary` стану `hint` ([SP_CTX_01_10](./context_editor.structures.sp.md#SP_CTX_01_10)) — розмір запиту в мить останньої поради цього каналу; ціле ≥ 0 або відсутнє. Решта каналів переносять його без змін, а зменшення контексту (`tokens < state.tokens`) знімає разом з усім станом. Файл попередньої версії поля не має — порада дозволена.
 

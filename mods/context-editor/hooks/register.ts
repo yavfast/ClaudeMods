@@ -1,5 +1,5 @@
 import type { EngineInterface, Register, SessionMessage } from 'claude-code'
-import { callFacts, EMPTY_ALIASES, markAlias, parseAliases, refResolver, wantsMark, withContext, type AliasIO, type AliasRegistry } from './aliases'
+import { aliasesById, callFacts, EMPTY_ALIASES, markAlias, parseAliases, refResolver, wantsMark, withContext, type AliasIO, type AliasRegistry } from './aliases'
 import { compactionFailed, compactionRoute, handleCompaction, observeCompaction } from './compaction'
 import {
   afterPrepare,
@@ -31,7 +31,7 @@ import { planStageEnd, STAGE_WAIT_MS, stageEndAdvice } from './stageadvice'
 import { bounded, callLines, HINT_WAIT_MS, newHintMemo, softHint, turnSuggestion, type HintIO } from './hints'
 import { compactFailure, personCompact, type PersonCompactIO } from './personcompact'
 import { contextHandoff, handleSeed, handoffAfterTurn, handoffCommand, newHandoffMemory, parseSeedNames, type HandoffArgs, type HandoffIO, type SeedIO } from './handoff'
-import { contextEdit, hasMediaFrom, needsApi, deliverReport, EMPTY_QUEUE, MAX_QUEUE_BYTES, parseQueue, settledQueue, withoutReport, type EditArgs, type Queue, type QueueIO } from './queue'
+import { contextEdit, hasMediaFrom, needsApi, resourcesAfterEdit, deliverReport, EMPTY_QUEUE, MAX_QUEUE_BYTES, parseQueue, settledQueue, withoutReport, type EditArgs, type Queue, type QueueIO } from './queue'
 import { queueStatus } from './batches'
 import { adviceFor, adviseWaiting, blockName, calibrateBeforeApply, closedSpan, contextList, recallScope, detectOptimize, endWaiting, guideText, introFor, measure, RULES_FILE, SKILL, tagCallIO, withIntroduced, type BlockHost, type DetectIO, type ListArgs, type ListIO, type UsageInfo } from './stages'
 import { contextNote, remindable, remindsAfter, withReminderLines, type NoteArgs } from './notes'
@@ -164,9 +164,10 @@ import { lastPersonMessage, newAnchorMemory, observeAppend, parseDeliveries, pru
 import { contextRecall, emptyFolds, foldPort, ledgerWork, markDue, parseFolds, returnables, type FoldLedger, type RecallArgs, type RecallIO, type Returnable } from './folds'
 import { contextAsk, errandAsk, HELPER_SUBAGENT, type AskEntry, type AskIO, type HelperArgs } from './ask'
 import { failureReason } from './helper'
+import { emptyResources, pairsOf, parseResources, reopenAfterCall, reopenAfterSkill, wholeDelivered, wholeText, withListed, withWhole, type NameIO, type Pair, type ResourceRegister } from './resources'
 import type { CompleteRequest, CompleteResult } from './helper'
 import { clearedHostRows, closeWindow, emptyHostRows, keepHostRows, newHostMemory, observeHostRow, openWindow, parseHostRows, recordHostRow, type HostRowRecord, type HostRows } from './hostrows'
-import { EMPTY_JOURNAL, journalApply, journalAsk, journalCache, journalChanged, journalReread, journalSummary, parseJournal, type Journal, type JournalIO, type JournalSummary } from './journal'
+import { EMPTY_JOURNAL, journalApply, journalAsk, journalCache, journalChanged, journalReload, journalReopen, journalReread, journalSummary, parseJournal, type Journal, type JournalIO, type JournalSummary } from './journal'
 import { clockAfter, coldVerdict, lastRequest, memoryAt, newClockMemory, startCheck, stepEnded, tick, type CacheClock, type ConfirmIO, type StepEnd } from './cacheclock'
 import {
   appendRow,
@@ -378,6 +379,7 @@ type Stores = {
   ledger: Store<ApplyLedger>
   hostrows: Store<HostRows>
   folds: Store<FoldLedger>
+  resources: Store<ResourceRegister>
 }
 
 // [SP_CTX_01_07] The storage files of the session whose storage is `dir`,
@@ -404,7 +406,71 @@ function stores($: EngineInterface, dir: string): Stores {
     hostrows: jsonFile(fs, `${dir}/hostrows.json`, emptyHostRows, parseHostRows, { lock: chainOf($, 'hostrows') }),
     // [SP_FOLD_01_02] the fold ledger
     folds: jsonFile(fs, `${dir}/folds.json`, emptyFolds, parseFolds, { lock: chainOf($, 'folds') }),
+    // [SP_CTX_01_34] the resources the agent named; the reopen check of every call reads the cache
+    resources: jsonFile(fs, `${dir}/resources.json`, emptyResources, parseResources, { lock: chainOf($, 'resources'), cache: fileCache }),
   }
+}
+
+// [SP_CTX_02_78] The register's port of one tool call: the pairs of the rows
+// the call reads, the project root and the call aliases.
+async function nameIOOf($: EngineInterface, dir: string, snap: Snapshot, callId: unknown, within?: Held): Promise<NameIO> {
+  const { rows } = await snap.view()
+  const refs = await resolver($, dir, callId)
+  const root = await projectRoot($)
+  let pairs: Pair[] | undefined
+  return {
+    renew: renewOf(stores($, dir).resources, within),
+    pairs: () => (pairs ??= pairsOf(rows, root)),
+    ...(root !== undefined ? { root } : {}),
+    ref: ref => {
+      const r = refs(ref, rows)
+      return 'id' in r ? r.id : undefined
+    },
+    now: () => Date.now(),
+  }
+}
+
+// [SP_CTX_02_81] [SP_CTX_02_83] A reload list was given in `dir`: its items
+// are listed and the journal records it, in the background.
+function reloadGiven($: EngineInterface, dir: string, keys: readonly string[], at: number, whole?: 'host' | 'seed'): void {
+  if (!whole) void updateOf(stores($, dir).resources)(reg => withListed(reg, keys, at)).catch(quietFailure($, 'ReloadList'))
+  onJournal($, io => journalReload(io, at, keys, whole), dir)
+}
+
+// [SP_CTX_02_82] Another compaction stands: the skills whose text stood
+// before it wait in the register for the first prompt, then the host rows'
+// records go.
+async function clearHostRowsAt($: EngineInterface, dir: string): Promise<void> {
+  const s = stores($, dir)
+  try {
+    const records = await hostRowsNow($, dir)
+    await renewOf(s.resources)(reg => withWhole(reg, records, Date.now()))
+  } catch (err) {
+    quietFailure($, 'WholeReload')(err)
+  }
+  await renewOf(s.hostrows)(clearedHostRows).catch(quietFailure($, 'ClearHostRows'))
+}
+
+// [SP_CTX_02_83] The reopen check of a finished call of the main agent, in
+// the background in the storage taken at the event (CONC-01).
+function noteReopen($: EngineInterface, tool: string, event: unknown, id: string): void {
+  const at = storageNow($)
+  void (async () => {
+    const dir = await at
+    if (!dir) return
+    const s = stores($, dir).resources
+    await reopenAfterCall(
+      {
+        peek: () => s.peek()?.value,
+        cached: () => s.cached(),
+        update: updateOf(s),
+        root: () => projectRoot($),
+        inputOf: async call => (await snapshot($).view()).rows.flatMap(r => r.toolUses).find(u => u.tool_use_id === call)?.input,
+        journal: keys => onJournal($, io => journalReopen(io, Date.now(), keys), dir),
+      },
+      { tool, id, event },
+    )
+  })().catch(quietFailure($, 'ReloadJournal'))
 }
 
 // [SP_CTX_02_60] After the commit point of an apply or a repair, in the
@@ -1579,6 +1645,18 @@ function handoffIO($: EngineInterface): HandoffIO {
     // [SP_CTX_02_21] the storage folders are owner-only (700)
     carryTags: (from, to, change) => carry(stores($, from).tags, stores($, to).tags, change, 'the tag registry'),
     carryAliases: (from, to, change) => carry(stores($, from).aliases, stores($, to).aliases, change, 'the alias registry'),
+    // [SP_CTX_02_82] the register of named resources and the old session's skills
+    resources: {
+      read: dir => stores($, dir).resources.read(),
+      write: (dir, reg) => {
+        const r = stores($, dir).resources
+        return r.onChain(() => r.write(reg))
+      },
+      hostRows: dir => hostRowsNow($, dir),
+      root: () => projectRoot($),
+      given: (dir, keys, at) => reloadGiven($, dir, keys, at, 'seed'),
+      now: () => Date.now(),
+    },
     // [SP_FOLD_02_08] the fold ledger of each session on its own chain
     readFolds: dir => {
       const f = stores($, dir).folds
@@ -1701,6 +1779,9 @@ function listIO($: EngineInterface, snap: Snapshot = snapshot($)): ListIO {
     clock: async () => ({ memory: memoryAt(clockMem, await $.session.id()), now: Date.now() }),
     // [SP_HELP_02_13] the queue, a read: the Deferred line
     queue: dir => stores($, dir).queue.read(),
+    // [SP_CTX_02_78] the resource register, a view
+    resources: dir => stores($, dir).resources.cached(),
+    root: () => projectRoot($),
     // [SP_CTX_02_69] the mod reads its own file: no permission asked
     rules: () => $.fs.read(`${$.plugin.root}/skills/${SKILL}/${RULES_FILE}`),
   }
@@ -1881,7 +1962,7 @@ async function observeBrief($: EngineInterface, before: readonly SessionMessage[
         await updateOf(s.hostattach)(clearedAnswers)
       },
       // [SP_CTX_02_60] and the host rows' records
-      clearHostRows: () => renewOf(s.hostrows)(clearedHostRows).catch(quietFailure($, 'ClearHostRows')),
+      clearHostRows: () => clearHostRowsAt($, dir),
       boundaryOf,
     },
     before,
@@ -1989,7 +2070,28 @@ export const register: Register = on => {
         // [SP_HELP_01_06] deferredSince of a new batch
         turn: tagsRead.state !== 'unreadable' ? tagsRead.value.turn : 0,
       }
-      return contextEdit(io, rows, args, pins, await resolver($, dir, e.tool_use_id), indexRefusal(listed.key, key), hasMediaFrom(found), await deliveredNow($, dir, held), closed)
+      const done = await contextEdit(io, rows, args, pins, await resolver($, dir, e.tool_use_id), indexRefusal(listed.key, key), hasMediaFrom(found), await deliveredNow($, dir, held), closed)
+      if ('deny' in done) return done
+      // [SP_CTX_02_78] [SP_CTX_02_80] the resources the call names, then what its edits take
+      const aliases = await stores($, dir).aliases.cached().catch(() => undefined)
+      const byId = aliases && aliases.state !== 'unreadable' ? aliasesById(aliases.value) : new Map<string, string>()
+      const extra = await resourcesAfterEdit(
+        {
+          name: await nameIOOf($, dir, snap, e.tool_use_id, held),
+          entries: async () => {
+            const read = await stores($, dir).resources.read()
+            return read.state === 'unreadable' ? [] : read.value.entries
+          },
+          hostRows: () => hostRowsNow($, dir, held),
+          alias: id => byId.get(id) ?? id,
+          debug: text => $.ui.log(text, { to: 'debug' }),
+        },
+        rows,
+        args.resources,
+        done.accepted,
+        done.earlier,
+      ).catch(err => (quietFailure($, 'resources of context_edit')(err), [] as string[]))
+      return { result: [done.result, ...extra].join('\n') }
     })
     // [SP_CTX_02_33] no reminder: this call goes with the apply it triggers (DropOwnCalls)
     return 'deny' in out ? deny(out.deny) : out
@@ -2023,6 +2125,8 @@ export const register: Register = on => {
         // [SP_FOLD_02_03] the closed stage's recalls are due, and join the replacements
         markDue: (after, closed) => markDueNow($, need(dir), after, closed),
         recalls: () => recallsNow($, need(dir), queueHeld ?? held),
+        // [SP_CTX_02_78] the `resource` requests
+        resources: () => nameIOOf($, need(dir), snap, e.tool_use_id),
       },
       work =>
         chainOf($, 'queue')(h => {
@@ -2212,6 +2316,12 @@ export const register: Register = on => {
         const dir = await at
         if (dir) await recordHostRow(renewOf(stores($, dir).hostrows, held), host, MAX_QUEUE_BYTES)
       }).catch(quietFailure($, 'RecordHostRows'))
+      // [SP_CTX_02_83] a skill of a reload list is open again
+      void (async () => {
+        const dir = await at
+        if (!dir) return
+        await reopenAfterSkill({ update: updateOf(stores($, dir).resources), journal: keys => onJournal($, io => journalReopen(io, Date.now(), keys), dir) }, host)
+      })().catch(quietFailure($, 'ReloadJournal'))
     }
     return appendRow(
       {
@@ -2321,7 +2431,7 @@ export const register: Register = on => {
           // [SP_CTX_02_41] a compaction that stands replaced the attachments
           attachments: { passed: () => voidAnswers(attachMem), clear: dir => updateOf(stores($, dir).hostattach)(clearedAnswers) },
           // [SP_CTX_02_60] another compaction that stands: no record names a row now
-          clearHostRows: dir => renewOf(stores($, dir).hostrows)(clearedHostRows).catch(quietFailure($, 'ClearHostRows')),
+          clearHostRows: dir => clearHostRowsAt($, dir),
         },
         e,
         done,
@@ -2450,6 +2560,9 @@ export const register: Register = on => {
           keepHostRows: (input, out) => keepHostRowsAt($, dir, input, out),
           // [SP_FOLD_02_01] the fold ledger on its chain (rank 4, inside the queue's)
           folds: foldPort(s.folds, q),
+          // [SP_CTX_02_81] the register for the reload list; its items listed after the commit
+          readResources: () => s.resources.onChain(() => s.resources.read(), q),
+          reloaded: (keys, at) => reloadGiven($, dir, keys, at),
           debug: text => $.ui.log(text, { to: 'debug' }),
           // [SP_HELP_02_10] the clock's memory for SelectEdits, and selectedBatches
           clockMemory: () => memoryAt(clockMem, session),
@@ -2523,6 +2636,8 @@ export const register: Register = on => {
     // lines are built: the result waits for neither (the reminders above share
     // the registry's chain with R4)
     afterCall($, String(e.tool), e as unknown as Record<string, unknown>, facts.tool_use_id!, done.isError === true, done.text)
+    // [SP_CTX_02_83] a listed resource opened again
+    if (done.isError !== true) noteReopen($, String(e.tool), e, facts.tool_use_id!)
     return withContext(done, lines)
   }).catch(($, e, next) => next(e))
 
@@ -2600,6 +2715,23 @@ export const register: Register = on => {
       },
       // [SP_HELP_02_08] the block in the prompt's hidden context
       block: blockPort($, dir),
+      // [SP_CTX_02_82] the list after the host's own compaction
+      whole: {
+        text: async () => {
+          const read = await s.resources.cached()
+          return read.state !== 'unreadable' && read.value.whole ? wholeText(read.value, await projectRoot($)) || undefined : undefined
+        },
+        delivered: async () => {
+          const at = Date.now()
+          let keys: string[] = []
+          await updateOf(s.resources)(reg => {
+            const out = wholeDelivered(reg, at)
+            keys = out?.keys ?? []
+            return out?.reg
+          })
+          if (keys.length) reloadGiven($, dir, keys, at, 'host')
+        },
+      },
     })
   }).catch(($, e, next) => countEntry(flushState, e.origin?.kind, e.isMeta, () => next(e)))
 }

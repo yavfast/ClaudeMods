@@ -6,6 +6,7 @@
 import type { SessionMessage } from 'claude-code'
 import { describeEdit, isReturnEdit, MAX_QUEUE_EDITS, touchedBy, type ApplyReport, type QueuedEdit } from './edits'
 import { MAX_QUEUE_BYTES } from './queue'
+import { MAX_RESOURCES } from './resources'
 import { isCount, jsonObject, trimOldest, type Read } from './store'
 import type { AskEntry } from './ask'
 import { isCacheEntry, type CacheEntry, type ClockChecks } from './cacheclock'
@@ -14,6 +15,8 @@ const ASK_STATUSES: readonly unknown[] = ['answered', 'not_found', 'refused', 'f
 
 // [SP_CTX_01_12]
 export const MAX_JOURNAL = 1000
+// [SP_CTX_02_83] the keys of one reload list
+const MAX_RELOAD_ITEMS = MAX_RESOURCES
 
 // [SP_CTX_01_19]
 export type JournalEntry =
@@ -25,6 +28,9 @@ export type JournalEntry =
   | AskEntry
   // [SP_HELP_01_08] the check of a cold verdict by the first request after it
   | CacheEntry
+  // [SP_CTX_02_83] a reload list given (its items' keys), and an item the agent opened again
+  | { kind: 'reload'; at: number; whole?: 'host' | 'seed'; items: string[] }
+  | { kind: 'reopen'; at: number; key: string }
 
 export type Journal = { entries: JournalEntry[] }
 
@@ -64,6 +70,10 @@ function isEntry(raw: unknown): raw is JournalEntry {
       )
     case 'cache':
       return isCacheEntry(e)
+    case 'reload':
+      return (e.whole === undefined || e.whole === 'host' || e.whole === 'seed') && Array.isArray(e.items) && e.items.length <= MAX_RELOAD_ITEMS && e.items.every(k => typeof k === 'string')
+    case 'reopen':
+      return typeof e.key === 'string'
     default:
       return false
   }
@@ -152,7 +162,9 @@ export function withChanged(j: Journal, path: string, now: number): Journal | un
 // [SP_HELP_02_13] `helper`: the sums of the `ask` entries, absent without one;
 // `checks`: the `cache` entries, absent without one.
 export type HelperSummary = { questions: number; calls: number; in: number; out: number; verified: number; rejected: number }
-export type JournalSummary = { applications: number; rereads: number; archiveRereads: number; helper?: HelperSummary; checks?: ClockChecks } | { unreadable: string }
+// [SP_CTX_02_83] `reload`: the lists given, their items and how many the agent opened again; absent without a list
+export type ReloadSummary = { lists: number; items: number; reopened: number }
+export type JournalSummary = { applications: number; rereads: number; archiveRereads: number; helper?: HelperSummary; checks?: ClockChecks; reload?: ReloadSummary } | { unreadable: string }
 
 export function journalSummary(read: Read<Journal>): JournalSummary {
   if (read.state === 'unreadable') return { unreadable: read.reason }
@@ -160,12 +172,14 @@ export function journalSummary(read: Read<Journal>): JournalSummary {
   const asks = read.value.entries.filter((e): e is AskEntry => e.kind === 'ask')
   const sum = (k: 'calls' | 'in' | 'out' | 'verified' | 'rejected') => asks.reduce((n, e) => n + e[k], 0)
   const checks = read.value.entries.filter((e): e is CacheEntry => e.kind === 'cache')
+  const lists = read.value.entries.filter(e => e.kind === 'reload')
   return {
     applications: read.value.entries.filter(e => e.kind === 'apply').length,
     rereads: rereads.length,
     archiveRereads: rereads.filter(e => e.kind === 'reread' && e.archive).length,
     ...(asks.length ? { helper: { questions: asks.length, calls: sum('calls'), in: sum('in'), out: sum('out'), verified: sum('verified'), rejected: sum('rejected') } } : {}),
     ...(checks.length ? { checks: { count: checks.length, mismatched: checks.filter(e => e.mismatch === true).length } } : {}),
+    ...(lists.length ? { reload: { lists: lists.length, items: lists.reduce((n, e) => n + (e.kind === 'reload' ? e.items.length : 0), 0), reopened: read.value.entries.filter(e => e.kind === 'reopen').length } } : {}),
   }
 }
 
@@ -204,6 +218,15 @@ export function journalAsk(io: JournalIO, entry: AskEntry): Promise<void> {
 // [SP_HELP_01_08] JournalCache, in the background of the step that checked a cold verdict.
 export function journalCache(io: JournalIO, entry: CacheEntry): Promise<void> {
   return change(io, true, j => withEntry(j, entry))
+}
+
+// [SP_CTX_02_83] ReloadJournal: a list given, or the items the agent opened again; in the background.
+export function journalReload(io: JournalIO, at: number, items: readonly string[], whole?: 'host' | 'seed'): Promise<void> {
+  return change(io, true, j => withEntry(j, { kind: 'reload', at, ...(whole ? { whole } : {}), items: items.slice(0, MAX_RELOAD_ITEMS) }))
+}
+
+export function journalReopen(io: JournalIO, at: number, keys: readonly string[]): Promise<void> {
+  return change(io, true, j => keys.reduce<Journal>((acc, key) => withEntry(acc, { kind: 'reopen', at, key }), j))
 }
 
 // [SP_CTX_02_31] JournalChanged, in the background of the call hook after a write tool without error.

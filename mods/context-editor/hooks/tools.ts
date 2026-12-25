@@ -15,6 +15,7 @@ import { MAX_ERRANDS, MAX_SIZE_TOKENS } from './errands'
 import { MAX_STATE_ITEM, MAX_STATE_ITEMS, STATE_KINDS } from './state'
 import { MAX_TAGS } from './tags'
 import { MAX_TITLE } from './title'
+import { MAX_RESOURCES, RESOURCE_CALL_MAX, RESOURCE_HOW_MAX, RESOURCE_PATH_MAX, RESOURCES_PER_CALL } from './resources'
 import { ENV_COMMAND_NAME, ENV_SKILL_KEY } from './environment'
 
 export const PLUGIN = 'context-editor'
@@ -31,7 +32,7 @@ export const HELPER = HELPER_TOOL
 // [SP_CTX_02_01] At most MAX_DESCRIPTION chars (the host cuts the rest).
 export const LIST_DESCRIPTION = `List this conversation's rows OLDEST FIRST, a page at a time: indexes, sizes, tool_use ids (with their call alias, e.g. (c3)), media, flags (* already edited, ! large, @ has media; ~ after tool_use/tool_result: a reproducible Read, Grep or Glob pair), stage marks ([stage ▶ name] or [task ▶ name] the first row of each open region; [block ▶ name] .. [block end] the last closed block), tags ([pin], [state], [disposable: note], [disposable #a..#b: note] on a range's first row, [review: reason]; a bare [review] is from an older version) and your notes ([n3]; a range [n3 #a..#b]), whose full text comes in a "Notes:" block below the page ("Notes elsewhere" names those on other rows). Indexes are positions in this listing: call it right before ${EDIT}, ${TAG} or ${NOTE} by index.
 
-The header gives one size, the conversation in tokens from the telemetry (else a calibrated estimate), then context telemetry: the size without the fixed part (system prompt, tools, skills, memory), the window, the open stage and the last closed block ("Last block #a..#b") with their sizes, the cleanup candidates by reason with their rows, and, when there is something to show, the effect of applications and your state slot. Row sizes stay in chars. "count":0 gives that header alone, without rows; it does not renew the indexes. {"index":12,"full":true} shows row #12 whole (e.g. to check a summary before reading the archive). Only the latest ${ROW_WINDOW} rows are visible. {"rules":true} gives the curation rules; {"folds":true} lists the folds (fold records with their ids), newest first.`
+The header gives one size, the conversation in tokens from the telemetry (else a calibrated estimate), then context telemetry: the size without the fixed part (system prompt, tools, skills, memory), the window, the open stage and the last closed block ("Last block #a..#b") with their sizes, the cleanup candidates by reason with their rows, and, when there is something to show, the effect of applications and your state slot. Row sizes stay in chars. "count":0 gives that header alone, without rows; it does not renew the indexes. {"index":12,"full":true} shows row #12 whole (e.g. to check a summary before reading the archive). Only the latest ${ROW_WINDOW} rows are visible. {"rules":true} gives the curation rules; {"folds":true} lists the folds (fold records with their ids), newest first; {"resources":true} the skills in context and the resources you named.`
 
 const LIST_SCHEMA = {
   type: 'object',
@@ -51,7 +52,36 @@ const LIST_SCHEMA = {
       type: 'boolean',
       description: 'true: return the list of folds (id, kind, what was folded, turn, size, the fold it lies inside) in place of the rows, newest first; only "from" and "count" may go with it, to page the list.',
     },
+    // [SP_CTX_02_78]
+    resources: {
+      type: 'boolean',
+      description: 'true: return, in place of the rows, the skills whose text stands in the context and the resources you named, each with whether its text is still in the context or the call that opens it again; takes no other parameter.',
+    },
   },
+}
+
+// [SP_CTX_02_78] ResourceName: how the agent names a resource; one of three forms.
+const RESOURCE_NAME = {
+  description: `A resource still in force: a rule or instruction you read from a file, a part of a file, or anything else your work goes by. One of: the call whose result it is, a file (a path relative to the project root or absolute, with "lines" for a part), or words. Skills are recorded by the mod itself. The register holds at most ${MAX_RESOURCES} resources; a full one answers RESOURCES_FULL.`,
+  oneOf: [
+    {
+      type: 'object',
+      properties: {
+        call: { type: 'string', maxLength: RESOURCE_CALL_MAX, description: `A tool call by its tool_use_id or alias "cN" (at most ${RESOURCE_CALL_MAX} chars): its result is the resource (a Read gives a file entry with its path and range).` },
+        how: { type: 'string', maxLength: RESOURCE_HOW_MAX, description: `What it is and how to get it again, one line of at most ${RESOURCE_HOW_MAX} chars; default: the call's input.` },
+      },
+      required: ['call'],
+    },
+    {
+      type: 'object',
+      properties: {
+        path: { type: 'string', maxLength: RESOURCE_PATH_MAX, description: `The file, its path at most ${RESOURCE_PATH_MAX} chars with the project root before a relative one; it need not have been read in this session.` },
+        lines: { type: 'string', pattern: '^[1-9][0-9]*-[1-9][0-9]*$', description: 'A part of the file: "<first line>-<last line>".' },
+      },
+      required: ['path'],
+    },
+    { type: 'object', properties: { other: { type: 'string', maxLength: RESOURCE_HOW_MAX, description: `What it is and how to open it again, one line of at most ${RESOURCE_HOW_MAX} chars.` } }, required: ['other'] },
+  ],
 }
 
 // [SP_CTX_02_02] At most MAX_DESCRIPTION chars, by the priorities of the spec.
@@ -162,6 +192,13 @@ const EDIT_SCHEMA = {
       description:
         'Defer this call\'s edits as a batch (default false): no apply is planned for them; they apply with a later apply that rewrites the cache from no later a point, when the cache turns cold in idle, or in a handoff. resume, resume_prompt and keep_cache are ignored with it.',
     },
+    // [SP_CTX_02_78]
+    resources: {
+      type: 'array',
+      maxItems: RESOURCES_PER_CALL,
+      description: `Optional: 1..${RESOURCES_PER_CALL} resources still in force whose text these edits take (the register holds at most ${MAX_RESOURCES}; a full one answers RESOURCES_FULL). The apply report then lists each that went, with the call to open it again. Handled after the edits; an error here rejects no edit.`,
+      items: RESOURCE_NAME,
+    },
   },
   required: ['edits'],
 }
@@ -241,6 +278,13 @@ const TAG_SCHEMA = {
             type: 'object',
             properties: { op: { const: 'title' }, text: { type: 'string', maxLength: MAX_TITLE, description: 'The session title: the topic of the task, one line.' } },
             required: ['op', 'text'],
+          },
+          // [SP_CTX_02_78]
+          { type: 'object', properties: { op: { const: 'resource' }, add: RESOURCE_NAME }, required: ['op', 'add'] },
+          {
+            type: 'object',
+            properties: { op: { const: 'resource' }, remove: { type: 'string', description: 'The id of a resource you named, e.g. "r2": it leaves the register.' } },
+            required: ['op', 'remove'],
           },
         ],
       },

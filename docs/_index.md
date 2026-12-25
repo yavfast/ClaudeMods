@@ -6,9 +6,9 @@
 
 | File | ID | Status | Що це |
 |------|----|--------|-------|
-| [context_editor.concept.md](context_editor.concept.md) | C_CTX | active | Концепт мода-редактора контексту (парасолька набору): спільні філософія й обмеження хоста, склад набору, покажчик рішень C_CTX_DEC_*; дочірні концепти — ядро й інструменти, методи оптимізації контексту, курування історії |
+| [context_editor.concept.md](context_editor.concept.md) | C_CTX | active | Концепт мода-редактора контексту (парасолька набору): спільні філософія й обмеження хоста, склад набору, покажчик рішень C_CTX_DEC_*; дочірні концепти — ядро й інструменти, методи оптимізації контексту, курування історії, повернення ресурсів після стискання (draft) |
 | [context_editor.sp.md](context_editor.sp.md) | SP_CTX | active | Специфікація (парасолька набору): правила валідації, відкат, покажчик рішень SP_CTX_DEC_*, перелік дочірніх файлів зі структурами, контрактами за модулями, станами і критеріями перевірки |
-| [context_editor.plan.md](context_editor.plan.md) | PL_CTX | completed | План (парасолька): мета, технологічні рішення, прогрес, таблиця фаз, backlog, рішення; кожна фаза — у дочірньому `context_editor.p<NN>.plan.md`. Фази 1–48 виконано (38 — можливості хоста, 39–46 — курування історії, 47 — тека архівів від кореня проєкту сесії, 48 — заголовок сесії); backlog відкритий |
+| [context_editor.plan.md](context_editor.plan.md) | PL_CTX | completed | План (парасолька): мета, технологічні рішення, прогрес, таблиця фаз, backlog, рішення; кожна фаза — у дочірньому `context_editor.p<NN>.plan.md`. Фази 1–50 виконано (50 — повернення ресурсів після стискання; 38 — можливості хоста, 39–46 — курування історії, 47 — тека архівів від кореня проєкту сесії, 48 — заголовок сесії); backlog відкритий |
 | [context_folds.concept.md](context_folds.concept.md) | C_FOLD | active | Концепт згорток і пам'яті завдань: згортка як єдина дія, вкладені області, покрокове розгортання в кінець контексту з поверненням, картки завдань, вставки після ходу, довіра за авторством; спирається на C_CTX і змінює шість його правил; безпекові механізми відкладено (DEC_15) |
 | [context_folds.sp.md](context_folds.sp.md) | SP_FOLD | active | Специфікація згорток: облік згорток, інструмент розгортання `context_recall`, повернення згаданого, згортка зі словами людини й обходом пінів, ланцюжок областей, службові вставки; таблиця змінених розділів SP_CTX |
 | [context_folds.plan.md](context_folds.plan.md) | PL_FOLD | completed | План: шість фаз у моді context-editor, усі виконано; фаза 4 — порівняльний прогін (перевагу карток не виміряв), далі вкладені області й вставки |
@@ -85,6 +85,7 @@
 | `C_CTX_02`, `C_CTX_03` (крім 03_02, 03_06, 03_09, 03_12), `C_CTX_04`; `C_CTX_DEC_01`–`03`, `05`–`10`, `18`, `20`–`22`, `24`–`26`, `28`, `29`, `31` | [context_editor.core.concept.md](context_editor.core.concept.md) |
 | `C_CTX_03_02`, `C_CTX_03_06`, `C_CTX_03_09`, `C_CTX_03_12`; `C_CTX_DEC_04`, `11`–`17`, `19`, `23`, `27`, `30`, `41`–`46` | [context_editor.methods.concept.md](context_editor.methods.concept.md) |
 | `C_CTX_06`; `C_CTX_DEC_33`–`40` | [context_editor.curation.concept.md](context_editor.curation.concept.md) |
+| `C_CTX_07`; `C_CTX_DEC_47`, `48` | [context_editor.reload.concept.md](context_editor.reload.concept.md) |
 | `SP_CTX_01`, `01_01`–`01_11` (структури) | [context_editor.structures.sp.md](context_editor.structures.sp.md) |
 | `SP_CTX_01_12` (константи) | [context_editor.constants.sp.md](context_editor.constants.sp.md) |
 | `SP_CTX_01_13`–`01_26` (реєстри і стан сесії) | [context_editor.records.sp.md](context_editor.records.sp.md) |
@@ -107,6 +108,7 @@
 | `SP_CTX_01_31`, `02_60`, `02_61`, `04_09` (курування: рядки хоста) | [context_editor.curation.hostrows.sp.md](context_editor.curation.hostrows.sp.md) |
 | `SP_CTX_01_33`, `02_70`–`02_74`, `SP_CTX_DEC_46` (заголовок сесії) | [context_editor.title.sp.md](context_editor.title.sp.md) |
 | `SP_CTX_02_75`, `02_76`, `SP_CTX_DEC_49` (порада на кінці етапу плану, частина навички на старті) | [context_editor.stageadvice.sp.md](context_editor.stageadvice.sp.md) |
+| `SP_CTX_01_34`, `01_35`, `02_78`–`02_84`, `03_05`, `04_10`, `SP_CTX_DEC_50`–`53` (повернення ресурсів після стискання) | [context_editor.reload.sp.md](context_editor.reload.sp.md) |
 | `SP_CTX_05_05`–`05_08` (курування: критерії перевірки) | [context_editor.curation.verification.sp.md](context_editor.curation.verification.sp.md) |
 | `SP_CTX_04` (переходи станів) | [context_editor.states.sp.md](context_editor.states.sp.md) |
 | `SP_CTX_05_01` (модульні очікування; рядки — у `context_editor.expectations.<модуль>.sp.md`) | [context_editor.expectations.sp.md](context_editor.expectations.sp.md) |

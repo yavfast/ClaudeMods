@@ -34,6 +34,7 @@ import { assignFoldIds, FOLDS_UNSAVED, pruneRecalls, recordFolds, type FoldLedge
 import { frozenAttachments, type AttachPort } from './hostattach'
 import { goneText, handlesOf, rebaseHostRows, type HostRows } from './hostrows'
 import { applyEntry, type JournalEntry } from './journal'
+import { reloadOf, reloadText, type ResourceRegister } from './resources'
 import { bindUnselected, deferredHolds, firstRowOf, nonDeferred, ridersOf, riding, selectEdits, sinceOf, unselected, withoutApplyDeferred, type Selection } from './batches'
 import { cacheShape, type CacheShape } from './cache'
 import { lastRequest } from './cacheclock'
@@ -199,6 +200,13 @@ export type CompactionIO = {
   // [SP_FOLD_02_01] the fold ledger: read before the rows are built, written
   // at the commit point with the registries; absent: no fold gets an id
   folds?: FoldPort
+  // [SP_CTX_02_81] the resource register, read for the reload list (an
+  // unreadable one: the list holds skills only); absent: no entry is listed
+  readResources?: () => Promise<Read<ResourceRegister>>
+  // [SP_CTX_02_81] [SP_CTX_02_83] after the commit point, in the background on
+  // the resources' chain and the journal's: the keys of the list given; never
+  // awaited
+  reloaded?: (keys: readonly string[], at: number) => void
   // [ERR-01] the trace of a failure the apply swallows: a label and the error
   debug?: (text: string) => void
   // [SP_HELP_02_09] the cache clock's memory of this module instance for the
@@ -416,6 +424,19 @@ export async function handleCompaction(io: CompactionIO, input: readonly Session
   if (q.edits.some(e => e.deferred !== undefined))
     applied.report.deferred = { applied: deferredDone.length, batches: new Set(deferredDone.map(e => e.deferred)).size, wait: bound.edits.length }
   const produced = applied.report.produced
+  // [SP_CTX_02_81] ReloadList: the named resources whose last text these rows
+  // lose and the skills whose last host row goes; only an apply that changes
+  // the conversation takes anything, and a failure never stops it (ERR-01)
+  if (done.length)
+    try {
+      const res = io.readResources ? await io.readResources().catch((err): Read<ResourceRegister> => ({ state: 'unreadable', reason: String(err) })) : undefined
+      const entries = res && res.state !== 'unreadable' ? res.value.entries : []
+      const unnamed = hostRows.filter(r => !applied.hostNamed.has(r.id))
+      const reload = reloadOf(entries, messages, rows, unnamed.filter(r => !kept.has(r.after)), unnamed.filter(r => kept.has(r.after)), io.cwd)
+      if (reload) applied.report.reload = reload
+    } catch (err) {
+      io.debug?.(modText(`ReloadList failed: ${errorText(err)}`))
+    }
   // [SP_CTX_02_40] the files the attachments' sections name, read before the
   // commit; only an apply that changes the conversation decides (the host
   // asks every attachment again after it). With keep_cache the frozen prefix
@@ -508,7 +529,7 @@ export async function handleCompaction(io: CompactionIO, input: readonly Session
     const unsaved = items && !tagsWritten ? ITEMS_UNSAVED(tagsError || 'not written') : ''
     const report = [formatReport(applied.report, archived, 'compaction', ratio), attached?.text ?? '', unsaved, foldsUnsaved].filter(Boolean).join(' ')
     try {
-      await io.writeQueue(reported(q, report, id, selection, bound.edits))
+      await io.writeQueue(reported(q, report, id, selection, bound.edits, reloadText(applied.report.reload, 'compaction')))
     } catch (err) {
       await putBack()
       throw err
@@ -553,6 +574,13 @@ export async function handleCompaction(io: CompactionIO, input: readonly Session
       )
     } catch {
       // a record whose row went only names a host row that is no longer there
+    }
+  // [SP_CTX_02_81] the list given: its items are listed, the journal records it
+  if (applied.report.reload && io.reloaded && !io.isAborted())
+    try {
+      io.reloaded(applied.report.reload.keys, id)
+    } catch {
+      // the list was given; only its measurement is lost
     }
   // [SP_CTX_02_31] what this application compressed; never delays the answer
   if (entry && io.journal && !io.isAborted())
@@ -740,12 +768,13 @@ export async function archiveMedia(
 // the deferred edits it selected gone; `waiting`, the deferred edits it left
 // (bound to the rows returned), stay in their order with the deferredSince of
 // their batches. ResumesAfter is false when it selected deferred edits alone.
-function reported(q: Queue, text: string, id: number, selection: Selection, waiting: readonly QueuedEdit[]): Queue {
+function reported(q: Queue, text: string, id: number, selection: Selection, waiting: readonly QueuedEdit[], reload = ''): Queue {
   const { edits: _e, deferredSince: _d, ...base } = keepOtherSteps(q)
   const since = sinceOf(q.deferredSince, waiting)
   const next: Queue = { ...base, edits: [...waiting], ...(since ? { deferredSince: since } : {}) }
   const resumes = nonDeferred(selection.edits).length > 0 && resumesAfter(q)
-  return appendReport(next, withCommandNote(text), id, resumes, q.resumePrompt)
+  // [SP_CTX_02_81] the reload list stands last, a line per item, after CommandNote
+  return appendReport(next, withCommandNote(text) + (reload ? `\n${reload}` : ''), id, resumes, q.resumePrompt)
 }
 
 // [SP_CTX_02_07] The failure branch's write of the queue it read on the

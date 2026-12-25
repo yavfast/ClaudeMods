@@ -22,6 +22,7 @@ When a stage ends and the next one does not need its details, fold it. A `[conte
 - The summary is a stage record: goal; decisions with the reason, the person's verbatim words behind them and why other options were rejected; verified facts with sources (paths, lines, versions, URLs); changed artifacts; open questions.
 - The person's messages and answers in the range go to the archive: quote what is still in force, or list their rows in `"keep"`. Leave out rules and skills still in force and what you need next.
 - Then end the turn with a one-line status: edits apply between turns, and the session resumes by itself.
+- The apply report lists the skills and named resources that went, with the call to open each: open what the next step needs first. Name a rule you read from a file in the edit: `"resources":[{"call":"c41"}]`.
 
 Ending a turn for the person with the block done, put `[context-editor: optimize]` alone on the last line: the block waits, and you compress it when the work moves on.
 
@@ -50,6 +51,8 @@ A `collapse` goes around `[pin]` and `[state]` rows. A `[pin]` target cannot be 
 An apply rewrites the prompt cache once: batch a block's edits. `"keep_cache": true` keeps it up to the earliest edit (the `Cache:` line says when that pays). Your `context_*` calls leave the conversation; tags and notes stay.
 
 Curation rules (lessons from failures, corrections, quoting, state items, host rows): `context_list` with `"rules": true`.
+
+A resource is `{"call":"c41"}`, `{"path":"a.md","lines":"1-80"}` or `{"other":"…"}`; `context_tag` `{"op":"resource","add":…}` names one any time, `"remove":"r2"` drops it; `context_list` `"resources": true` shows them. The host's own compaction returns skills itself: Read a cut skill's file for its tail.
 
 ## Dead ends
 
