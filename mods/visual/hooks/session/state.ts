@@ -90,6 +90,12 @@ const isAgentPlan = (v: unknown) => fields(v, {
   at: isNum, updatedAt: isNum,
 })
 
+/** [SP_SESS_01_20] [SP_SESS_02_37] A keeper's call that ended a stage. */
+const isStageEnd = (v: unknown) => fields(v, {
+  call: x => isStr(x) && x !== '', stages: x => listOf(st => fields(st, { id: isStr, attempt: isInt }))(x),
+  task: isBool, at: isNum,
+})
+
 /** [SP_SESS_01_17] An offer as the operation `offer` and a page's choice write it. */
 const isOffer = (v: unknown) => fields(v, {
   id: isStr, question: isStr,
@@ -149,6 +155,8 @@ export function asView(v: unknown): ViewState | null {
     agentPlans: x => x === undefined || listOf(isAgentPlan)(x),
     openAgents: x => x === undefined || listOf(isStr)(x),
     agentHints: x => x === undefined || listOf(isStr)(x),
+    // [SP_SESS_01_20] Optional: a file written before PL_SESS phase 25 has none.
+    ends: x => x === undefined || listOf(isStageEnd)(x),
     // [SP_SESS_DEC_41] Optional: a file written before it has none.
     pageSize: x => x === undefined || (isObj(x) && Object.keys(x).length === 2 && isPageSize(x.width, x.rem)),
     keeper: x => fields(x, {
@@ -163,11 +171,15 @@ export function asView(v: unknown): ViewState | null {
 }
 
 const isTokens = (v: unknown) => fields(v, { input: isNum, output: isNum, cacheRead: isNum, cacheWrite: isNum })
+// [SP_SESS_01_20] The use of an agent in a stage; every field that holds it is optional: a file written before PL_SESS phase 25 has none.
+const isFileUse = (v: unknown) => fields(v, { read: listOf(isStr), changed: listOf(isStr), over: x => x === undefined || x === true })
+const isMainUse = (v: unknown) => fields(v, { kinds: recordOf(isInt), files: isFileUse, skills: listOf(isStr) })
 const isNode = (v: unknown) => fields(v, {
   id: isStr, parent: orNull(isStr), type: isStr, description: isStr, background: orNull(isBool),
   status: oneOf('running', 'waiting', 'done', 'failed', 'stopped'), startedAt: isNum, endedAt: orNull(isNum),
   stageId: orNull(isStr), attempt: orNull(isInt), turns: isInt, time: isNum, usage: isTokens, tools: isInt,
   toolKinds: recordOf(isInt), color: isInt, turnAt: x => x === undefined || x === null || isNum(x),
+  files: x => x === undefined || isFileUse(x), skills: x => x === undefined || listOf(isStr)(x),
 })
 // [SP_SESS_01_07] [SP_SESS_02_30] An action note of a tool call.
 const isAction = (v: unknown) => fields(v, {
@@ -176,6 +188,7 @@ const isAction = (v: unknown) => fields(v, {
 })
 const isMetric = (v: unknown) => fields(v, {
   n: isInt, time: isNum, mainUsage: isTokens, subUsage: isTokens, mainTime: isNum, subTime: isNum, tools: isInt,
+  main: x => x === undefined || isMainUse(x),
 })
 
 /**
@@ -190,7 +203,7 @@ export function asMeasure(v: unknown): MeasureState | null {
     activity: listOf(a => fields(a, { kind: oneOf('work', 'person', 'gap'), from: isNum, to: orNull(isNum) })),
     focus: recordOf(isObj), outside: recordOf(isObj), recent: listOf(isObj), mainTools: isInt,
     // A file written before PL_SESS phase 2 has no `turn`: it reads as null.
-    turn: x => x === undefined || x === null || fields(x, { turnId: isStr, split: isNum, tools: t => t === undefined || isInt(t), usage: u => u === undefined || isTokens(u), since: x => x === undefined || isNum(x) }),
+    turn: x => x === undefined || x === null || fields(x, { turnId: isStr, split: isNum, tools: t => t === undefined || isInt(t), usage: u => u === undefined || isTokens(u), since: x => x === undefined || isNum(x), use: x => x === undefined || isMainUse(x) }),
     // [SP_SESS_02_30] [SP_SESS_02_03] Optional: a file written before PL_SESS phase 17 has neither.
     actions: x => x === undefined || listOf(isAction)(x),
     context: x => x === undefined || x === null || fields(x, { tokens: isNum, window: orNull(isNum), at: isNum }),
@@ -356,6 +369,11 @@ export class SessionMemory implements TurnMemory {
   launchAt: Time | null = null
   /** [SP_SESS_01_08] Open connections of the page by its server's report; PL_SESS phase 8 feeds it, 0 until then. */
   clients = 0
+  /**
+   * [SP_SESS_01_20] [SP_SESS_02_38] [SP_SESS_DEC_58] The text each resource summary card last drew, by its call: what
+   * the card shows once its stages have left the plan; a reload of the module or another session loses them.
+   */
+  readonly summaryTexts = new Map<string, string>()
   /** [SP_SESS_02_20] The delivery's port, bound to `$` of `session.start` (register.tsx); null: requests stay held. */
   deliver: DeliveryPort | null = null
   /** [SP_SESS_02_20] Main `turn.start`s seen by this module: a delivery's timer finds whether a turn started since. */
@@ -435,6 +453,8 @@ export class SessionMemory implements TurnMemory {
       this.races.clear()
       // [SP_SESS_01_08] The keeper's events belong to their session too.
       this.keeperEvents = []
+      // [SP_SESS_01_20] And so do the texts of its summary cards.
+      this.summaryTexts.clear()
       this.markDue()
       this.measureDirty = false
       this.measureQueuedAt = Number.NEGATIVE_INFINITY

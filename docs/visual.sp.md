@@ -3,7 +3,7 @@
 > **Code:** SP_VIS
 > **Status:** active
 > **Created:** 2026-11-25
-> **Updated:** 2026-12-23
+> **Updated:** 2026-12-25
 >
 > **Concept:** [C_VIS](./visual.concept.md)
 > **Depends on:** none
@@ -768,3 +768,4 @@ Processing logic:
 | 2026-12-07 | [visual.places.sp.md](./visual.places.sp.md) 01_13 — у переліку подій представлення сесії `sess.agentopen` (бракувала й раніше) і `sess.width` ([SP_SESS_DEC_41](./session_view.page.sp.md#SP_SESS_DEC_41)) |
 | 2026-12-07 | Ширина місця й рідна таблиця ([C_VIS_DEC_21](./visual.places.concept.md#C_VIS_DEC_21), [C_VIS_DEC_22](./visual.places.concept.md#C_VIS_DEC_22); запит розробника, [спайк](./visual_adaptive_width.spike.md)): §01_11 — DRAW_WIDTH лише для результату, запису, експорту, `save`, сторінки й місця без виміру, CELL_PX — поріг W, нові PLACE_CELL_PX, CARD_MARGIN_PX, PANE_MARGIN_PX, WIDTH_STEP, WIDTH_MIN/WIDTH_MAX, WIDTH_SETTLE_MS, WIDTH_MEMORY; §02_02 — рівність експорту й картки на DRAW_WIDTH; §06_01 — відкат; DEC_02, DEC_13 переглянуто; нові рішення агента DEC_19 (числа, `save` і потік) і DEC_20 (дерево рідної таблиці, розмітка); `visual.places.sp.md` — нові §01_15 (ширина розкладки, `placeWidth`, WidthMemory, намальоване для місця), §02_22 (картка, панель, потік на ширині місця; хук `AbovePrompt` завжди; перемальовування після WIDTH_SETTLE_MS), §02_23 (рідна таблиця: `isNativeTable`, `nativeText`, екранування), §02_12–02_15 узгоджено; `visual.draw.sp.md` §01_08 (`width` ≥ W), §02_07 (ширина розкладки), §02_11 (поріг прокрутки W, рідна таблиця); `visual.expectations.sp.md` §05_01–05_04 |
 | 2026-12-23 | Рамка картки на всю ширину чату, малюнок і стовпці таблиці за шириною вмісту ([C_VIS_DEC_23](./visual.places.concept.md#C_VIS_DEC_23)): §01_11 — CONTENT_MAX, TEXT_MAX, WORD_MAX, CHART_WIDTH, SEQ_COLUMN_MAX, IMAGE_MAX, FRAME_CELLS, SVG_WIDTH_LIMIT замість DRAW_WIDTH, CELL_PX і констант ширини місця; §01_15 і §02_22 у [visual.places.sp.md](./visual.places.sp.md) переписано; §01_08, §02_07, §02_08, §02_11 у [visual.draw.sp.md](./visual.draw.sp.md); [DEC_21](#SP_VIS_DEC_21) замість [DEC_19](#SP_VIS_DEC_19), [DEC_13](#SP_VIS_DEC_13) переглянуто |
+| 2026-12-25 | §02_12: хук `ui.render` для `ToolUse` має виняток — картка підсумку ресурсів під рядком `mcp__visual__session_view` із записом кінця етапу ([SP_SESS_02_38](./session_view.summary.sp.md#SP_SESS_02_38), задача `task_20261225_083733_stage-resources`) |

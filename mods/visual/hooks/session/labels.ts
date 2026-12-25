@@ -38,6 +38,25 @@ export type Labels = {
   withStage: (n: number) => string
   /** «ще 3». */
   more: (n: number) => string
+  /**
+   * [SP_SESS_02_38] The resource summary card: a stage's heading («Етап 3 «Специфікація» — виконано»), the task's
+   * («Завдання «…» — план завершено», without the words after the dash while the plan is open again), the columns,
+   * the row «разом», the mark of a subagent at work, the lines of skills and tools, all attempts of a returned stage,
+   * a stage done together with another, a stage that left the plan, the attempts of a stage in the task's table.
+   */
+  summary: {
+    stage: (n: number, title: string, status: string) => string
+    task: (title: string, finished: boolean) => string
+    cols: Readonly<Record<'agent' | 'stage' | 'time' | 'tokens' | 'calls' | 'files' | 'kinds' | 'agents', string>>
+    total: string
+    running: string
+    skills: string
+    kinds: string
+    all: (time: string, tokens: string, calls: string) => string
+    shared: (n: number) => string
+    gone: string
+    attempts: (n: number) => string
+  }
   /** The activity line ([SP_SESS_02_03] «Рядок «зараз»»). */
   /** [SP_SESS_02_27] `turn`: nobody works after a finished main turn; `chat`: the band's line of the host's wait in the chat. */
   line: { main: string; mainWorks: string; subagents: (n: number) => string; waiting: string; idle: string; turn: string; chat: (word: string) => string; noteAge: (age: string) => string }
@@ -156,6 +175,19 @@ const EN: Labels = {
   attempt: n => `attempt ${n}`,
   withStage: n => `with ${n}`,
   more: n => `${n} more`,
+  summary: {
+    stage: (n, title, status) => `Stage ${n} "${title}" — ${status}`,
+    task: (title, finished) => `Task "${title}"${finished ? ' — plan finished' : ''}`,
+    cols: { agent: 'Agent', stage: 'Stage', time: 'Time', tokens: 'Tokens', calls: 'Calls', files: 'Files: read / changed', kinds: 'Tools', agents: 'Subagents' },
+    total: 'total',
+    running: 'running',
+    skills: 'Skills',
+    kinds: 'Tools',
+    all: (time, tokens, calls) => `All attempts: ${time} · tokens ${tokens} · calls ${calls}`,
+    shared: n => `done together with stage ${n}`,
+    gone: 'the stage is no longer in the plan',
+    attempts: n => `attempts: ${n}`,
+  },
   line: { main: 'main', mainWorks: 'main is working', subagents: n => `subagents running: ${n}`, waiting: 'waiting for your answer', idle: 'nobody is working', turn: 'your turn', chat: word => `The session waits for you in the chat: ${word}`, noteAge: age => `last note ${age} ago` },
   by: { keeper: 'agent', narrator: 'narrator' },
   mainAgent: 'main',
@@ -222,6 +254,19 @@ const UK: Labels = {
   attempt: n => `спроба ${n}`,
   withStage: n => `разом з ${n}`,
   more: n => `ще ${n}`,
+  summary: {
+    stage: (n, title, status) => `Етап ${n} «${title}» — ${status}`,
+    task: (title, finished) => `Завдання «${title}»${finished ? ' — план завершено' : ''}`,
+    cols: { agent: 'Агент', stage: 'Етап', time: 'Час', tokens: 'Токени', calls: 'Виклики', files: 'Файли: читано / змінено', kinds: 'Інструменти', agents: 'Субагенти' },
+    total: 'разом',
+    running: 'працює',
+    skills: 'Навички',
+    kinds: 'Інструменти',
+    all: (time, tokens, calls) => `Усі спроби: ${time} · токенів ${tokens} · викликів ${calls}`,
+    shared: n => `зроблено разом з етапом ${n}`,
+    gone: 'етапу вже немає в плані',
+    attempts: n => `спроб: ${n}`,
+  },
   line: { main: 'головний', mainWorks: 'головний працює', subagents: n => `субагентів працює: ${n}`, waiting: 'чекає на вашу відповідь', idle: 'ніхто не працює', turn: 'ваш хід', chat: word => `Сесія чекає на вас у чаті: ${word}`, noteAge: age => `остання нотатка ${age} тому` },
   by: { keeper: 'агент', narrator: 'оповідач' },
   mainAgent: 'головний',

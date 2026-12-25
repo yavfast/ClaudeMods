@@ -208,14 +208,16 @@ export function sameActive(a: Active, b: Active): boolean {
  * before the change (`mainTime` of its attempt, or the bucket "" — pass it through stillThere), and
  * `measure.turn.split` grows by it. The account of the main agent's work since its last mark (calls and tokens,
  * [SP_SESS_DEC_55]) starts anew, but at a boundary of the narrator (`marked` false): that is no mark of the keeper's, so
- * the account goes on from where it began. The caller moves `segmentAt` once the change stands (shareTaken).
+ * the account goes on from where it began, and so does the use outside stages (`use`, [SP_SESS_02_36]). The caller
+ * moves `segmentAt` once the change stands (shareTaken).
  */
 export function shareTurn(m: MeasureState, turn: MainTurn, was: Active, now: Time, marked = true): number {
   const share = Math.max(0, now - turn.segmentAt)
   const bucket = was ? metricOf(m, was.id, was.attempt) : metricOf(m, '', 1)
   bucket.mainTime += share
   const before = m.turn?.turnId === turn.turnId ? m.turn : null
-  const account = marked || !before ? {} : { tools: before.tools, usage: before.usage, since: before.since ?? turn.segmentAt }
+  // [SP_SESS_02_36] The use outside stages follows the same account: anew after a keeper's mark, kept at a narrator's.
+  const account = marked || !before ? {} : { tools: before.tools, usage: before.usage, since: before.since ?? turn.segmentAt, use: before.use }
   m.turn = { turnId: turn.turnId, split: (before?.split ?? 0) + share, ...account }
   return share
 }
@@ -516,7 +518,7 @@ export function onTool(s: SessionState, agent: AgentId, tool: string, input: Too
   if (tool === SESSION_TOOL_NAME) return NONE
   const { node, changed } = anyNode(s, agent, now)
   node.tools += 1
-  node.toolKinds[tool] = (node.toolKinds[tool] ?? 0) + 1
+  if (tool !== '__proto__') node.toolKinds[tool] = (Object.hasOwn(node.toolKinds, tool) ? node.toolKinds[tool]! : 0) + 1
   bucketOf(s, node).tools += 1
   if (agent === MAIN) s.measure.mainTools += 1
   if (agent === MAIN && s.measure.turn) s.measure.turn.tools = (s.measure.turn.tools ?? 0) + 1

@@ -98,6 +98,24 @@ export const ACTION_MAX = 80
 export const ACTION_ARG_MAX = 40
 /** [SP_SESS_02_30] Action notes kept in the measurement; the oldest go first. */
 export const ACTIONS_KEPT = 200
+/** [SP_SESS_01_21] Keys in the list `read` or `changed` of one FileUse. */
+export const USE_FILES = 2000
+/** [SP_SESS_01_21] Distinct tool names in `MainUse.kinds`; the calls of further names count under OTHER_KIND. */
+export const USE_KINDS = 40
+export const OTHER_KIND = 'other'
+/** [SP_SESS_01_21] Skill names in one list, and the characters of one name (a longer one is cut). */
+export const USE_SKILLS = 30
+export const SKILL_NAME_MAX = 80
+/** [SP_SESS_01_21] The host's tool an agent opens a skill with; the name is the field `skill` of its input. */
+export const SKILL_TOOL = 'Skill'
+/** [SP_SESS_01_21] Records of `ViewState.ends`, and card texts in the module's memory. */
+export const ENDS_KEPT = 100
+/** [SP_SESS_01_21] Tool names in a cell of a card's row (the task's line shows twice as many); the rest is «+N». */
+export const CARD_KINDS = 5
+/** [SP_SESS_01_21] Rows of subagents in a stage of the card; the rest is one row «N more» with their sums. */
+export const CARD_AGENTS = 12
+/** [SP_SESS_01_21] Characters of an agent's or a stage's name in the card. */
+export const CARD_NAME_MAX = 40
 /** [SP_SESS_02_30] Action notes in the trail of the running stage. */
 export const ACTION_TRAIL = 6
 /** [SP_SESS_01_14] Agent lines of the «now» line. */

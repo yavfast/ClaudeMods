@@ -33,6 +33,17 @@ const PATH_FIELDS: Record<string, { field: string; kind: 'read' | 'change' | 'wr
 export const PATH_TOOLS: ReadonlySet<string> = new Set(Object.keys(PATH_FIELDS))
 
 /**
+ * [SP_SESS_01_21] [SP_SESS_02_36] FILE_TOOLS: the file a call names and whether the call reads or changes it, by the
+ * same table (rule STRUCT-01); null for a search (its path may be a folder), another tool or no path.
+ */
+export function fileOf(tool: string, input: ToolInput): { path: string; kind: 'read' | 'changed' } | null {
+  const spec = Object.hasOwn(PATH_FIELDS, tool) ? PATH_FIELDS[tool] : undefined
+  if (!spec || spec.search) return null
+  const path = input[spec.field]
+  return typeof path === 'string' && path !== '' ? { path, kind: spec.kind === 'read' ? 'read' : 'changed' } : null
+}
+
+/**
  * [SP_SESS_02_14] The path whose presence must be asked before the call goes on (`$.fs.exists` before `next(e)`):
  * the file of a tool whose mark is `create` or `change` by that (`Write`); null for any other call.
  */

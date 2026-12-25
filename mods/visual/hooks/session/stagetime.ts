@@ -7,7 +7,22 @@
 import { counted } from '../result'
 import { MINUTE_MS, SHARED_MS } from './constants'
 import { type Active, activeStage, addTokens, MAIN, type MainTurn, metricOf, moveNode, newTokens, shareTurn, subTokens } from './measure'
-import type { AgentNode, Attempt, MeasureState, Plan, SessionState, Stage, Time, ViewState } from './types'
+import type { AgentNode, Attempt, AttemptMetric, MeasureState, Plan, SessionState, Stage, Time, ViewState } from './types'
+import { emptyUse, mergeUse } from './use'
+
+/** [SP_SESS_02_03] An agent's time as every surface shows it: its finished turns, and the turn that runs. */
+export function nodeTime(node: AgentNode, now: Time): number {
+  return node.time + (node.status === 'running' && typeof node.turnAt === 'number' ? Math.max(0, now - node.turnAt) : 0)
+}
+
+/**
+ * The time of an attempt as the page and the resource summary show it ([SP_SESS_01_13], [SP_SESS_02_38]): by the
+ * keeper's marks once it ended, else from its start to now.
+ */
+export function attemptTime(a: Attempt, metric: AttemptMetric | undefined, now: Time): number {
+  if (a.endedAt === null) return Math.max(0, now - a.startedAt)
+  return metric && metric.time > 0 ? metric.time : Math.max(0, a.endedAt - a.startedAt)
+}
 
 /** The key of an attempt in the maps of this module. */
 export const attemptKey = (stageId: string, attempt: number): string => `${stageId}#${attempt}`
@@ -117,13 +132,19 @@ export function claimTarget(before: ViewState, view: ViewState, now: Time): Stag
  * [SP_SESS_02_03] «Робота перед позначкою»: the main agent's work since the turn's start or its last mark, counted in
  * the bucket "" so far, goes to the last attempt of `stage`: its time, tokens, calls, action notes and the subagents
  * launched in it; the attempt begins where that work began, and so does a task declared after that. Nothing moves
- * without a tool call. `s` is the state after the change, as it will be written; the answer's words are returned,
- * or '' when nothing moved.
+ * without a tool call but the use outside stages ([SP_SESS_02_36]: tool names, files, skills), which goes to the
+ * attempt's `main` either way. `s` is the state after the change, as it will be written; the answer's words are
+ * returned, or '' when no work moved.
  */
 export function claimSegment(s: SessionState, turn: MainTurn, stage: Stage, now: Time): string {
   const m = s.measure
   const attempt = stage.attempts[stage.attempts.length - 1]!
   const work = m.turn?.turnId === turn.turnId ? m.turn : null
+  // [SP_SESS_02_36] The use outside stages goes with the mark, a skill the person's command opened even when no call followed it.
+  if (work?.use) {
+    mergeUse((metricOf(m, stage.id, attempt.n).main ??= emptyUse()), work.use)
+    delete work.use
+  }
   const tools = work?.tools ?? 0
   if (tools === 0) return ''
   // A boundary of the narrator inside the work gave its time to a stage that has left the plan: it is in the bucket "".

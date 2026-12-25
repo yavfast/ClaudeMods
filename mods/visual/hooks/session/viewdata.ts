@@ -18,7 +18,7 @@ import { type LimitView, limitViews } from './limits'
 import { activeStage, newTokens, topFolder } from './measure'
 import { type OfferView, offerViews } from './offers'
 import { type RequestView, requestViews } from './requests'
-import { attemptKey, sharedAttempts, sharedStage } from './stagetime'
+import { attemptKey, attemptTime, nodeTime, sharedAttempts, sharedStage } from './stagetime'
 import { clipText } from './text'
 import {
   lastAttemptOf, MAP_VIEWS, runningStageOf, type ActionMark, type AgentNode, type AgentPlan, type Attempt, type AttemptMetric, type Duration,
@@ -286,12 +286,6 @@ export function taskState(input: StateInput): { state: TaskState; waitingFor: Wa
   return { state: 'idle', waitingFor: null }
 }
 
-/** The time of an attempt: by the keeper's marks once it ended, else from its start to now. */
-function attemptTime(a: Attempt, metric: AttemptMetric | undefined, now: Time): Duration {
-  if (a.endedAt === null) return Math.max(0, now - a.startedAt)
-  return metric && metric.time > 0 ? metric.time : Math.max(0, a.endedAt - a.startedAt)
-}
-
 /** Overlap of an interval with [since, now]. */
 function overlap(from: Time, to: Time | null, since: Time, now: Time): Duration {
   return Math.max(0, Math.min(to ?? now, now) - Math.max(from, since))
@@ -542,7 +536,7 @@ function agentViews(list: readonly AgentNode[], now: Time, theme: Theme): TreeOr
     seen.add(a.id)
     out.push({
       id: a.id, parent, depth, type: a.type, description: a.description, status: a.status, tone: AGENT_TONE[a.status],
-      color: agentColor(a, theme), time: a.time + (a.status === 'running' && typeof a.turnAt === 'number' ? Math.max(0, now - a.turnAt) : 0),
+      color: agentColor(a, theme), time: nodeTime(a, now),
       tokens: newTokens(a.usage), tools: a.tools, stage: a.stageId,
     })
     for (const kid of children.get(a.id) ?? []) visit(kid, depth + 1, a.id)

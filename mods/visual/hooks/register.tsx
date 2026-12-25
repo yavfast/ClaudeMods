@@ -24,7 +24,7 @@ import { askDialog } from './session/dialog'
 import { pageClients, sessionEvent } from './session/events'
 import { LABELS } from './session/labels'
 import { afterList, afterRequest, armLimits, atLoad } from './session/limits'
-import { checkAsked, checkNarrator, NARRATED_OPS, onMainCall, turnRequest } from './session/narrator'
+import { checkAsked, checkNarrator, NARRATED_OPS, onMainCall, turnCommand } from './session/narrator'
 import type { DeliveryPort, NarratorPort, SessionIO } from './session/port'
 import type { AgentNode } from './session/types'
 import {
@@ -35,8 +35,11 @@ import { turnEnded, turnStarted } from './session/requests'
 import { announceWay, hostStateOf, setStripClosed, surfaceSign } from './session/start'
 import { SessionMemory } from './session/state'
 import { runningAddress, stripPresses, stripView } from './session/strip'
+import { SUMMARY_TOOL, summaryCard, summaryDue } from './session/summary'
+import { summaryBody } from './session/summarybody'
 import { stripBody } from './session/stripbody'
 import { internalText, runOp, SESSION_TOOL } from './session/tool'
+import { onCommandSkill, onUse } from './session/use'
 import { show } from './show'
 import { Chains, firstLine, type Folder, type HostIO, messageOf, openFolder, orMissing, readOrMissing } from './store'
 import { SHOW_NAME, type StreamEntry } from './streams'
@@ -433,9 +436,13 @@ export const register: Register = (on, options) => {
       const now = io.host.now()
       // [SP_SESS_02_04] A command's request waits for the host's list before the reaction, so the turn's reactions
       // stay in the chain in the order of the events (bounded by COMMAND_LIST_MS).
-      const request = agent === MAIN ? await turnRequest(io, () => $.command.list(), e.text) : e.text
+      // [SP_SESS_02_36] [SP_SESS_DEC_59] The same answer of the list says whether the command counts as a skill.
+      const command = agent === MAIN ? await turnCommand(io, () => $.command.list(), e.text) : { request: e.text, skill: null }
       // [SP_SESS_02_20] The main agent's turn takes the page requests whose marker its text holds.
-      void sess.react(io, (s, m) => turnStarted(s, m, agent, e.turnId, e.text, now, request))
+      void sess.react(io, (s, m) => both(
+        turnStarted(s, m, agent, e.turnId, e.text, now, command.request),
+        onCommandSkill(s, command.skill, text => io.host.debug(text)),
+      ))
     }
     return next(e)
   })
@@ -465,7 +472,9 @@ export const register: Register = (on, options) => {
       // change that follows a launch sees it in order with the subagent's node.
       void sess.react(io, (s, m) => {
         launchWindow(m, agent, tool, now)
-        return both(both(onTool(s, agent, tool, input, now), onPath(s, m.maps, agent, tool, input, existed, now)), onMainCall(s, m, agent, now))
+        // [SP_SESS_02_36] After the call's counts: its tool name, file and skill, by the stage they went to.
+        const counted = both(onTool(s, agent, tool, input, now), onUse(s, agent, tool, input, m.maps?.root ?? null, text => io.host.debug(text)))
+        return both(both(counted, onPath(s, m.maps, agent, tool, input, existed, now)), onMainCall(s, m, agent, now))
       }, false, paths)
       if (agent === MAIN) narrateAsked($)
       const res = await next(e)
@@ -603,6 +612,11 @@ export const register: Register = (on, options) => {
       const now = io.host.now()
       // [SP_SESS_02_20] The main agent's end: taken requests are done; the held ones go unless the person stopped the turn.
       void sess.react(io, (s, m) => turnEnded(s, m, agent, e.turnId, e.durationMs, e.isAborted, now), agent === MAIN)
+        // [SP_SESS_02_38] The main agent's turn end draws the summary cards again: they read the state.
+        .then(() => {
+          if (agent === MAIN && summaryDue(sess.state.view)) io.redraw()
+        })
+        .catch((err: unknown) => $.ui.log(`visual: session view: summary cards not drawn again: ${firstLine(messageOf(err))}`, { to: 'debug' }))
       // [SP_SESS_02_04] «Коли»: a check point at each main agent's turn end, after its reaction.
       if (agent === MAIN) narrate($)
       // [SP_SESS_02_03] [SP_SESS_DEC_36] The model's window of the main agent's context, read outside the chain.
@@ -700,7 +714,10 @@ export const register: Register = (on, options) => {
           const changed = onReport(s, e, now, LABELS[m.lang].closed, ended)
           sess.keeperEvents = withEnded(sess.keeperEvents, ended, now)
           return changed
-        })
+        }).then(() => {
+          // [SP_SESS_02_38] A subagent's final status: its row of a summary card loses the mark «running».
+          if (summaryDue(sess.state.view)) io.redraw()
+        }).catch((err: unknown) => $.ui.log(`visual: session view: summary cards not drawn again: ${firstLine(messageOf(err))}`, { to: 'debug' }))
         // [SP_SESS_02_04] «Коли»: the report's event is a check point of the narrator.
         narrate($)
       } catch (err) {
@@ -714,7 +731,21 @@ export const register: Register = (on, options) => {
   }
 
   // [SP_VIS_02_12] The card under a `show` row: the host's row, then the card.
+  // [SP_SESS_02_38] And the resource summary card under the keeper's call that ended a stage: a look into the loaded
+  // state, no file read; a failure leaves the host's row and one debug line (rule ERR-01).
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    if (sessionOn && e.props.tool === SUMMARY_TOOL) {
+      const row = await next(e)
+      try {
+        const text = summaryCard(sess.state, sess.summaryTexts, e.props.tool_use_id, Date.now(), LABELS[sess.layout.active?.page.lang ?? 'en'])
+        if (text === null) return row
+        const kit = kitOf($, e)
+        return cardRow(kit, row, summaryBody(kit, e.props.tool_use_id, text))
+      } catch (err) {
+        $.ui.log(`visual: session view: summary card not drawn: ${firstLine(messageOf(err))}`, { to: 'debug' })
+        return row
+      }
+    }
     if (e.props.tool !== SHOW_NAME) return next(e)
     const row = await next(e)
     const state = await cardState(placesIO($), mem, e.props, next.signal, drawsSvg(e.surface))

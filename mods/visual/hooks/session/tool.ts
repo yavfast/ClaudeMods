@@ -21,6 +21,7 @@ import { opLayout } from './render'
 import { pendingWarnings } from './snapshot'
 import { copyOf, type SessionMemory } from './state'
 import { opState, stateLine } from './stateview'
+import { recordEnd } from './summary'
 import { clipText, orList } from './text'
 import { type SessionState, STAGE_STATUSES, type Time } from './types'
 
@@ -457,6 +458,9 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
     shareTurn(measure, turn, kept, now)
     shared = true
   }
+  // [SP_SESS_02_37] The attempts this call of the main agent ended, as a record of the same change: the resource
+  // summary card under the call reads it. The answer says nothing of it: the agent has no use for the record.
+  const ended = out.kind === 'ok' && who === MAIN && recordEnd(mem.state.view, view, spec.op, input.tool_use_id, now)
   // [SP_SESS_02_06] The call stands on `view.json` alone; its measurement follows the measurement's rule.
   const next: Partial<SessionState> = { view }
   // Rule CONC-02: a call the host gave up on (its budget, the person's interrupt) changes nothing.
@@ -467,6 +471,8 @@ async function change(io: SessionIO, mem: SessionMemory, spec: OpSpec, input: Op
   if (measure) mem.takeMeasure(host, dir, measure)
   if (shared && turn !== null && mem.mainTurn === turn) shareTaken(turn, now)
   if (out.kind === 'ok' && out.boundary) mem.narrator.lastBoundaryAt = now
+  // [SP_SESS_02_38] The records changed: the rows of the calls are drawn again.
+  if (ended) io.redraw()
   // [SP_SESS_02_03] The work and the subagents moved are state the change carried (rule STRUCT-07): the first line names them.
   const head = out.kind === 'ok' ? `session_view: ${spec.op} ok — ${out.summary}${claimed}${moved}` : `session_view: ${spec.op} unchanged — ${out.why}`
   // [SP_SESS_01_09] The first line, then the lines `warning: <text>`.

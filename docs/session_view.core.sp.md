@@ -3,7 +3,7 @@
 > **Code:** SP_SESS (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-11-30
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-25
 > **Umbrella:** [SP_SESS](./session_view.sp.md)
 > **Concept:** [ядро C_SESS](./session_view.core.concept.md)
 >
@@ -113,6 +113,8 @@
 
 **AgentStage:** `id` StageId; `title` string ≤ `TITLE_MAX`; `goal` `string | null` ≤ `GOAL_MAX`; `status` `planned | running | done | skipped | failed`; `attempt` int (0 до першого `start` чи `skip`, далі номер поточної спроби; [04_06](#SP_SESS_04_06)); `startedAt` `Time | null`; `endedAt` `Time | null`; `reason` `string | null` ≤ `NOTE_MAX` (причина повернення поточної спроби, а в етапу `planned` — причина перезапуску); `auto` `running | planned | null` (необов'язкове: статус, який етап мав до того, як його закрив мод на кінцевому стані вузла, `close_a`; повторний запуск вузла відкриває етап знову, `open_a`, [02_29](#SP_SESS_02_29), [DEC_48](#SP_SESS_DEC_48); файл без поля — `null`). Спроб окремими записами план субагента не має, пунктів теж.
 
+Необов'язкове поле `ends` (виклики ведучого, що завершили етап) описано в [01_20](./session_view.summary.sp.md#SP_SESS_01_20), його запис — у [02_37](./session_view.summary.sp.md#SP_SESS_02_37).
+
 ### 01_07. MeasureState — `sess/measure.json`  {#SP_SESS_01_07}
 
 | Поле | Тип | Required | Default | Опис |
@@ -155,6 +157,8 @@
 | `color` | int | так | індекс кольору агента: `main` — 0, субагенти — 1, 2… за порядком запуску, по колу палітри ([01_13](./session_view.page.sp.md#SP_SESS_01_13)) |
 
 **AttemptMetric:** `n` int (номер спроби; для `""` — 1), `time` Duration (від початку до кінця спроби за позначками ведучого; для `""` — 0), `mainUsage` Tokens, `subUsage` Tokens, `mainTime` Duration, `subTime` Duration, `tools` int.
+
+Необов'язкові поля підсумку ресурсів — `AttemptMetric.main`, `AgentNode.files`, `AgentNode.skills`, `turn.use` — описано в [01_20](./session_view.summary.sp.md#SP_SESS_01_20); їхній вимір — у [02_36](./session_view.summary.sp.md#SP_SESS_02_36).
 
 **ObjectFocus:** `reads` int, `changes` int, `creates` int, `named` int (позначки ведучого), `lastAt` Time, `lastAgent` AgentId, `lastStage` `StageId | null`, `agents` `AgentId[]`, `stages` `StageId[]`.
 
@@ -1456,3 +1460,4 @@ on end(a, id, tool, res, now):
 | 2026-12-11 | Сесія 4sharedFlutter ANDROID-7987, задача `task_20261211_095253_stage-ids`, [C_SESS_DEC_35](./session_view.core.concept.md#C_SESS_DEC_35), [C_SESS_DEC_36](./session_view.core.concept.md#C_SESS_DEC_36): 01_08 — `launchAt`; 02_02 — переприв'язка після зміни активного етапу; 02_03 — вікно запуску, «Переприв'язка субагента» (з прийнятим випадком прибраного етапу й обмеженням пастки 103); 02_05 — нагадування за часом лише без плану ведучого чи за завершеного плану (тексти з навичкою, варіант завершеного плану), нагадування за подіями — лише з незавершеним планом, рядок доручення ведучому з навичкою, межею тим самим кроком і варіантом завершеного плану; 02_34 — навичка плану сесії (розділ 02); 04_02 — етап вузла; 05_01 — рядки перевірок; DEC_53, DEC_54 (після рецензії — D, розробник: «Повернути їх», «Завершений = немає»); доповнення DEC_52; після рецензії раунду 2: 02_05 — одне визначення завершеного плану (етапи чинного плану), 05_01 — кошик `""` у рядку кількох запусків |
 | 2026-12-23 | Час етапів, позначених пізно, задача `task_20261223_081743_stage-times`, [C_SESS_DEC_37](./session_view.core.concept.md#C_SESS_DEC_37), [DEC_55](#SP_SESS_DEC_55): 01_07 — `turn.tools`, `turn.usage`; 02_02 — нотатки оповідача зникають з першим планом ведучого, `state` називає спільний час; 02_03 — «Робота перед позначкою», «Спільний час»; 02_34 — ціна пачки; 05_01 — чотири рядки |
 | 2026-12-24 | Ліміти плану ([C_SESS_DEC_38](./session_view.core.concept.md#C_SESS_DEC_38), задача `task_C_LIM`): нові 02_35, [DEC_56](#SP_SESS_DEC_56); 01_08 — `limits`, `limitsDueAt`; 05_01 — чотири рядки |
+| 2026-12-25 | Підсумок ресурсів (задача `task_20261225_083733_stage-resources`): 01_06, 01_07 — вказівники на нові необов'язкові поля в [session_view.summary.sp.md](./session_view.summary.sp.md) |

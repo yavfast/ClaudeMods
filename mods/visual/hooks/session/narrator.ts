@@ -119,14 +119,20 @@ export const NARRATOR_INSTRUCTION = [
 /** [SP_SESS_02_04] One slash command of the host's list (`$.command.list()`) as the request reads it. */
 export type CommandEntry = { name: string; description: string }
 
+/** [SP_SESS_02_04] [SP_SESS_02_36] A main turn's text as the part reads it: the narrator's request, and the command to count as a skill. */
+export type TurnCommand = { request: string; skill: string | null }
+
 /**
  * [SP_SESS_02_04] «Запит-команда» [SP_SESS_DEC_47]: the request of the main agent's turn for the narrator — for a
  * command, its line with the description of the host's list, which the hook waits for at most COMMAND_LIST_MS (a
  * failure or no answer: no description and one debug line, rule ERR-01); any other text as it is, with no call.
+ * [SP_SESS_02_36] «Навичка командою людини» [SP_SESS_DEC_60]: the command a turn began with is `skill`, whatever the
+ * list says of it — the host's list calls the skills it ships with (`code-review`, `init`) `builtin` like its own
+ * commands, and a command that starts no model turn never reaches `turn.start`.
  */
-export async function turnRequest(io: Pick<SessionIO, 'host' | 'after'>, commands: () => Promise<readonly CommandEntry[]>, text: string): Promise<string> {
+export async function turnCommand(io: Pick<SessionIO, 'host' | 'after'>, commands: () => Promise<readonly CommandEntry[]>, text: string): Promise<TurnCommand> {
   const cmd = commandOf(text)
-  if (cmd === null) return text
+  if (cmd === null) return { request: text, skill: null }
   let about: string | null = null
   try {
     const late = new Promise<'late'>(resolve => io.after(COMMAND_LIST_MS, () => resolve('late')))
@@ -134,13 +140,19 @@ export async function turnRequest(io: Pick<SessionIO, 'host' | 'after'>, command
     if (got === 'late') {
       io.host.debug(`visual: session view: no command list in ${COMMAND_LIST_MS} ms; the request goes without a description`)
     } else {
-      const description = got.find(c => c.name === cmd.name)?.description.trim() ?? ''
+      const entry = got.find(c => c.name === cmd.name)
+      const description = entry?.description.trim() ?? ''
       if (description !== '') about = description
     }
   } catch (err) {
     io.host.debug(`visual: session view: command list failed: ${firstLine(messageOf(err))}`)
   }
-  return requestOf(text, about)
+  return { request: requestOf(text, about), skill: cmd.name }
+}
+
+/** [SP_SESS_02_04] «Запит-команда»: the narrator's request alone (turnCommand). */
+export async function turnRequest(io: Pick<SessionIO, 'host' | 'after'>, commands: () => Promise<readonly CommandEntry[]>, text: string): Promise<string> {
+  return (await turnCommand(io, commands, text)).request
 }
 
 /** [SP_SESS_02_04] «Вхід»: one JSON object, the text of the request after the instruction. */

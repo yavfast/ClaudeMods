@@ -243,12 +243,35 @@ export type ViewState = {
   pageSize?: PageSize
   /** [SP_SESS_02_05] The subagents the mod already reminded to declare a plan; absent in older files — none. */
   agentHints?: AgentId[]
+  /** [SP_SESS_01_20] [SP_SESS_02_37] The keeper's calls that ended a stage, the oldest gone past ENDS_KEPT; absent in older files — none. */
+  ends?: StageEnd[]
   keeper: KeeperLog
   budgetWarned: string[]
   sectionWarned: string[]
   nextRev: number
   nextSeq: number
 }
+
+/** [SP_SESS_01_20] A file as the use counts it: FNV-1a (32 bits) of its normalized path, in base 36. */
+export type FileKey = string
+
+/** [SP_SESS_01_20] The distinct files of one agent in one attempt of a stage. */
+export type FileUse = {
+  read: FileKey[]
+  changed: FileKey[]
+  /** A list reached USE_FILES: no more keys are added, and the number reads «at least». */
+  over?: true
+}
+
+/** [SP_SESS_01_20] [SP_SESS_DEC_57] The main agent's use in one attempt of a stage: calls by tool name, files, the skills opened. */
+export type MainUse = { kinds: Record<string, number>; files: FileUse; skills: string[] }
+
+/**
+ * [SP_SESS_01_20] [SP_SESS_02_37] [SP_SESS_DEC_58] A call of the keeper that ended a stage: `call` — its
+ * `tool_use_id`; `stages` — the attempts it ended, in the plan's order; `task` — the plan was finished after it;
+ * `at` — the moment of the call, which is `endedAt` of those attempts.
+ */
+export type StageEnd = { call: string; stages: { id: StageId; attempt: number }[]; task: boolean; at: Time }
 
 /** [SP_SESS_01_08] [SP_SESS_02_27] The session's state as the host's `session.state` event last gave it (module memory only). */
 export type HostState = { status: 'busy' | 'waiting' | 'idle'; waitingFor: string | null; at: Time }
@@ -282,6 +305,10 @@ export type AgentNode = {
   tools: number
   toolKinds: Record<string, number>
   color: number
+  /** [SP_SESS_01_20] A subagent's files: its node belongs to one attempt; absent — none yet (and in older files). */
+  files?: FileUse
+  /** [SP_SESS_01_20] The skills a subagent opened; absent — none yet (and in older files). */
+  skills?: string[]
 }
 
 /** [SP_SESS_01_07] The metrics of one attempt of a stage; key `""` — outside stages. */
@@ -293,6 +320,8 @@ export type AttemptMetric = {
   mainTime: Duration
   subTime: Duration
   tools: number
+  /** [SP_SESS_01_20] The main agent's use in this attempt; absent — none yet (and in older files); the bucket "" has none. */
+  main?: MainUse
 }
 
 /** [SP_SESS_01_07] Focus on an object (PL_SESS phase 3). */
@@ -340,9 +369,10 @@ export type MeasureState = {
   /**
    * [SP_SESS_DEC_19] The main agent's running turn: the part of it already given to stages at boundaries; survives a
    * reload. [SP_SESS_DEC_55] `tools`, `usage` — the main agent's work since the turn's start or the keeper's last mark;
-   * `since` — where that account begins when a boundary of the narrator stands inside it.
+   * `since` — where that account begins when a boundary of the narrator stands inside it. [SP_SESS_01_20] `use` — the
+   * main agent's use outside stages over the same account: what a mark's first stage takes along.
    */
-  turn: { turnId: string; split: Duration; tools?: number; usage?: Tokens; since?: Time } | null
+  turn: { turnId: string; split: Duration; tools?: number; usage?: Tokens; since?: Time; use?: MainUse } | null
 }
 
 /** [SP_SESS_01_07] [SP_SESS_02_30] The action note of one tool call. */
