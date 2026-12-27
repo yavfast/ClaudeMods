@@ -325,7 +325,12 @@ test('HostList — відмови при застосуванні: media in the 
   expect(media.report.failed).toEqual(['drop h3: the row before h3 holds media that would be lost; describe or summarize it first'])
   expect(media.rows[3]!.handle).toBe('res3')
   const prompt = applyEdits(rows, [{ op: 'drop', host: 'h1' }], '', new Map(), new Set(), { hostRows: RECORDS, unmatchedPromptMedia: 1 })
-  expect(prompt.report.failed).toEqual(['drop h1: the row before h1 holds media that would be lost; describe or summarize it first'])
+  expect(prompt.report.failed).toEqual(['drop h1: the row before h1 may hold prompt media that cannot be archived; h1 stays'])
+  // [SP_CTX_02_10] UnmatchedRows: only a row where that media may lie
+  const here = applyEdits(rows, [{ op: 'drop', host: 'h1' }], '', new Map(), new Set(), { hostRows: RECORDS, unmatchedPromptMedia: 1, unmatchedRows: new Set([0]) })
+  expect(here.report.failed).toEqual(['drop h1: the row before h1 may hold prompt media that cannot be archived; h1 stays'])
+  const elsewhere = applyEdits(rows, [{ op: 'drop', host: 'h1' }], '', new Map(), new Set(), { hostRows: RECORDS, unmatchedPromptMedia: 1, unmatchedRows: new Set([7]) })
+  expect(elsewhere.report.failed).toEqual([])
   const gone = applyEdits(rows, [{ op: 'drop', host: 'h1' }], '', new Map(), new Set(), { hostRows: [] })
   expect(gone.report.failed).toEqual(['drop h1: no such host row now'])
   const noRow = applyEdits(rows, [{ op: 'drop', host: 'h7' }], '', new Map(), new Set(), { hostRows: [record('h7', 'elsewhere')] })

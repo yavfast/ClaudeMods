@@ -1,9 +1,9 @@
 import type { SessionMessage, ToolResultSummary, ToolUseSummary } from 'claude-code'
 import { personText } from './deliveries'
-import { isMediaBlock, matchPrompts } from './media'
+import { isMediaBlock, promptMedia } from './media'
 import { applyChanges, checkChanges, draftChanges, MAX_STATE_ITEMS, NO_ITEM_NOW, TOO_MANY_ITEMS, NO_STATE_SLOT, SLOT_TOO_LONG, STATE_CONFLICT, STATE_GONE, STATE_ITEMS, stateText, type DraftItem, type StateChange, type StateItem } from './state'
 import type { ReloadData } from './resources'
-import { detachNote, HOST_EXCLUSIVE, HOST_ID, HOST_MEDIA, HOST_TWICE, HOST_UNKNOWN, hostRecord, type HostRowRecord } from './hostrows'
+import { detachNote, HOST_EXCLUSIVE, HOST_ID, HOST_MEDIA, HOST_TWICE, HOST_UNMATCHED, HOST_UNKNOWN, hostRecord, type HostRowRecord } from './hostrows'
 import { isRenameRow, type TitleRun } from './title'
 import { OWN_TOOLS, apiBlocks, ASKED_HEAD, askReturnedText, BIG_ROW, collapsedWords, describedWhat, describedWords, errorText, foldNote, findToolResult, findToolUse, isBig, isBlankRow, isCollapseText, isDescribedText, isEmptyRow, isPlainUserRow, isPromptRow, isAskReturnedText, isReplacementText, isReturnedText, MARK, modText, pasteBlocks, PLAIN_RATIO, pulledWords, QUESTION_HEAD, RECALL_TOOL, recalledFold, HELPER_TOOL, resultsOf, returnedText, rewrittenWords, rowChars, squash, summarizedWords, toolRefWords, totalChars, TRACE_OPENER, withPasteMarks, type Via } from './rows'
 
@@ -1466,6 +1466,9 @@ export function prepare(
   pending: readonly QueuedEdit[] = [],
   // [SP_CTX_02_61] the host rows' records (HOST_UNKNOWN)
   hostRows: readonly HostRowRecord[] = [],
+  // [SP_CTX_02_10] UnmatchedRows of the rows, when the API form was read: a
+  // collapse over one is refused here as the apply would refuse it
+  unmatchedRows?: ReadonlySet<number>,
 ): { queued: QueuedEdit[]; errors: string[] } {
   const queued: QueuedEdit[] = []
   const errors: string[] = []
@@ -1490,6 +1493,8 @@ export function prepare(
     if (checked.op === 'collapse') {
       const fold = foldSpan(rows, checked.from_index, checked.to_index, checked.keep ?? [], pinned)
       if (typeof fold === 'string') return void errors.push(`${name}: ${fold}`)
+      const unmatched = unmatchedRows ? unmatchedIn(rows, fold.folded, { unmatchedPromptMedia: unmatchedRows.size, unmatchedRows }) : []
+      if (unmatched.length) return void errors.push(`${name}: ${unmatchedSpan(unmatched)}`)
     }
     if (touchesPin(rows, checked, pinned)) return void errors.push(`${name}: ${PINNED}`)
     if (touchesState(rows, checked, pinned)) return void errors.push(`${name}: ${STATE_SLOT}`)
@@ -1867,6 +1872,8 @@ export function collectMedia(
   found: Map<string, MediaRef[]>
   knownResults: Set<string>
   unmatchedPromptMedia: number
+  // [SP_CTX_02_10] UnmatchedRows: the rows where that media may lie
+  unmatchedRows: Set<number>
   apiTruncated: boolean
   toolRefs: Map<string, string[]>
 } {
@@ -1874,9 +1881,8 @@ export function collectMedia(
   const knownResults = new Set<string>()
   // [SP_CTX_02_48] the tools a ToolSearch result loaded, by its call id
   const toolRefs = new Map<string, string[]>()
-  let unmatchedPromptMedia = 0
   const add = (key: string, block: Record<string, unknown>) => found.set(key, [...(found.get(key) ?? []), mediaRef(block)])
-  const owners = matchPrompts(api, rows)
+  const { owners, unmatched: unmatchedPromptMedia, unmatchedRows } = promptMedia(api, rows)
   // [SP_CTX_02_47] a loaded chain shows a result twice (original and copy):
   // its media and tool references count once, from the first
   const seen = new Set<string>()
@@ -1896,10 +1902,9 @@ export function collectMedia(
     }
     if ((msg as { role?: unknown } | null)?.role !== 'user' || !blocks.some(isMediaBlock)) return
     const row = owners.get(at)
-    if (row === undefined) unmatchedPromptMedia += 1
-    else for (const block of blocks) if (isMediaBlock(block)) add(ownerKey({ row }), block)
+    if (row !== undefined) for (const block of blocks) if (isMediaBlock(block)) add(ownerKey({ row }), block)
   })
-  return { found, knownResults, unmatchedPromptMedia, apiTruncated: apiCut(api), toolRefs }
+  return { found, knownResults, unmatchedPromptMedia, unmatchedRows, apiTruncated: apiCut(api), toolRefs }
 }
 
 // [SP_CTX_02_48] ToolRefText: the text of a result row the mod returns
@@ -1935,6 +1940,28 @@ function mediaRef(block: Record<string, unknown>): MediaRef {
   }
 }
 
+// [SP_CTX_02_10] Of `at`, the user rows without results where prompt media
+// that no row could be tied to may lie.
+export function unmatchedIn(rows: readonly SessionMessage[], at: readonly number[], m: { unmatchedPromptMedia?: number; unmatchedRows?: ReadonlySet<number> }): number[] {
+  if (!((m.unmatchedPromptMedia ?? 0) > 0)) return []
+  return at.filter(i => isPlainUserRow(rows[i]!) && (m.unmatchedRows?.has(i) ?? true))
+}
+
+// [SP_CTX_02_04] At most UNMATCHED_SHOWN row numbers, then how many more.
+export const UNMATCHED_SHOWN = 8
+export function rowNumbers(at: readonly number[]): string {
+  const shown = at.slice(0, UNMATCHED_SHOWN).map(i => `#${i}`).join(', ')
+  return at.length > UNMATCHED_SHOWN ? `${shown} and ${at.length - UNMATCHED_SHOWN} more` : shown
+}
+
+// [SP_CTX_02_04] Why a collapse over such rows is refused, at the queue and at the apply.
+export const unmatchedSpan = (at: readonly number[]): string =>
+  `the span may hold prompt media that cannot be archived, in ${at.length === 1 ? 'row' : 'rows'} ${rowNumbers(at)}; name such a row in "keep" (a row of the person with text), or fold a span without it`
+
+// [SP_CTX_02_01] The line of context_list for those rows.
+export const unmatchedLine = (at: readonly number[]): string =>
+  `Prompt media the mod could not tie to a row may lie in ${at.length === 1 ? 'row' : 'rows'} ${rowNumbers(at)}: a collapse that folds one is refused (name it in "keep", or leave it out of the span).`
+
 export type ApplyOptions = {
   // tool_use ids the API form shows; rows outside it keep their handle
   knownResults?: ReadonlySet<string>
@@ -1943,6 +1970,9 @@ export type ApplyOptions = {
   cwd?: string
   // prompt messages with media that no row could be matched to
   unmatchedPromptMedia?: number
+  // [SP_CTX_02_10] UnmatchedRows on the input rows: where that media may
+  // lie; absent, every user row without results may hold it
+  unmatchedRows?: ReadonlySet<number>
   // [SP_CTX_02_10] the API form is cut by the read window: rows before the
   // first known result may lie outside it
   apiTruncated?: boolean
@@ -2280,10 +2310,11 @@ export function applyEdits(
             continue
           }
         }
-        // [SP_CTX_DEC_06] Prompt media cannot be matched to rows yet, so a
-        // span with a person's prompt row may hold media that cannot be archived.
-        if ((options.unmatchedPromptMedia ?? 0) > 0 && foldedRows.some(i => isPlainUserRow(rows[i]!))) {
-          report.failed.push(`${name}: span may hold prompt media that cannot be archived; describe that media first, or name its prompt rows that have text in "keep"`)
+        // [SP_CTX_DEC_06] Prompt media no row could be tied to cannot be
+        // archived: the folded rows where it may lie (UnmatchedRows) stay.
+        const unmatched = unmatchedIn(rows, foldedRows, options)
+        if (unmatched.length) {
+          report.failed.push(`${name}: ${unmatchedSpan(unmatched)}`)
           continue
         }
         const keys = ownersOf(rows, edit, foldedRows)
@@ -2352,7 +2383,7 @@ export function applyEdits(
             report.failed.push(`${name}: outside the API window; media unknown`)
             continue
           }
-          if ((options.unmatchedPromptMedia ?? 0) > 0) {
+          if (unmatchedIn(rows, [at], options).length) {
             report.failed.push(`${name}: the prompt may hold media that cannot be archived`)
             continue
           }
@@ -2435,17 +2466,17 @@ export function applyEdits(
   const records = options.hostRows ?? []
   // the checks of a collapse: without its handle the row's media would be
   // lost, or is unknown outside the API window
-  const detachBlocked = (inAt: number, at: number): 'media' | 'window' | undefined => {
+  const detachBlocked = (inAt: number, at: number): 'media' | 'unmatched' | 'window' | undefined => {
     const before = input[inAt]!
     const results = resultsOf(before)
     const known = options.knownResults
     const prompt = isPlainUserRow(before)
     if (
       results.some(t => mediaOwners.has(ownerKey({ tool_use_id: t.tool_use_id }))) ||
-      mediaOwners.has(ownerKey({ row: inAt })) ||
-      (prompt && (options.unmatchedPromptMedia ?? 0) > 0)
+      mediaOwners.has(ownerKey({ row: inAt }))
     )
       return 'media'
+    if (unmatchedIn(input, [inAt], options).length > 0) return 'unmatched'
     const firstKnown = known ? rows.findIndex(r => resultsOf(r).some(t => known.has(t.tool_use_id))) : -1
     if ((known && results.some(t => !known.has(t.tool_use_id))) || (prompt && !!options.apiTruncated && (firstKnown < 0 || at < firstKnown))) return 'window'
     return undefined
@@ -2482,7 +2513,7 @@ export function applyEdits(
     }
     const blocked = detachBlocked(inAt, at)
     if (blocked) {
-      report.failed.push(`${name}: ${blocked === 'media' ? HOST_MEDIA(rec.id) : 'outside the API window; media unknown'}`)
+      report.failed.push(`${name}: ${blocked === 'media' ? HOST_MEDIA(rec.id) : blocked === 'unmatched' ? HOST_UNMATCHED(rec.id) : 'outside the API window; media unknown'}`)
       continue
     }
     detachRow(at)

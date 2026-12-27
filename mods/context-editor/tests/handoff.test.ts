@@ -2420,3 +2420,34 @@ test('Передача — документ з відкладеним пакет
   expect(await runHandoff(errands.io, errands.s.mem, 0)).toBe('document')
   expect(errands.s.submitted[0]).toContain(' 2 errand(s) were dropped with the old conversation.')
 })
+
+// [SP_CTX_02_10] [SP_CTX_02_22] rule STRUCT-04: the seed's apply gets UnmatchedRows too
+test('BuildSeed — незіставлене медіа: the seed bars only a collapse over a row where that media may lie', async () => {
+  const command = '<command-message>dev-flow</command-message>\n<command-name>/dev-flow</command-name>'
+  const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'cG5n' } }
+  const tx = (t: string) => ({ type: 'text', text: t })
+  const p = (t: string): SessionMessage => ({ role: 'user', text: t, toolUses: [] })
+  const a = (t: string): SessionMessage => ({ role: 'assistant', text: t, toolUses: [] })
+  const call = (id: string): SessionMessage => ({ role: 'assistant', text: '', toolUses: [{ tool_use_id: id, tool: 'Bash', input: {} }] })
+  const res = (id: string): SessionMessage => ({ role: 'user', text: '', toolUses: [], toolResults: [{ tool_use_id: id, text: 'ok', isError: false }] })
+  // the image came in a skill command's prompt, whose turn does not pair (the API form holds the
+  // expanded skill): it may lie in row #0 or #2, not in the rows after the first call
+  const rows = [p('start'), a('ok'), p(command), call('t1'), res('t1'), a('A'), p('short'), call('t2'), res('t2'), a('B')]
+  const form = [
+    { role: 'user', content: [tx('start')] },
+    { role: 'assistant', content: [tx('ok')] },
+    { role: 'user', content: [tx(command), tx('Base directory for this skill: /s'), image] },
+    { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] },
+    { role: 'assistant', content: [tx('A')] },
+    { role: 'user', content: [tx('short')] },
+    { role: 'assistant', content: [{ type: 'tool_use', id: 't2', name: 'Bash', input: {} }] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't2', content: 'ok' }] },
+    { role: 'assistant', content: [tx('B')] },
+  ]
+  const away = built((await seedOf({ rows, transcript: rows, api: form }, [{ op: 'collapse', from_index: 3, to_index: 9, summary: 's' }])).out)
+  expect(away.report.failed).toEqual([])
+  expect(away.report.applied).toEqual(['collapse #3..#9'])
+  const over = built((await seedOf({ rows, transcript: rows, api: form }, [{ op: 'collapse', from_index: 1, to_index: 9, summary: 's' }])).out)
+  expect(over.report.failed).toEqual(['collapse #1..#9: the span may hold prompt media that cannot be archived, in row #2; name such a row in "keep" (a row of the person with text), or fold a span without it'])
+})

@@ -117,7 +117,7 @@ freshness:
 | 49 | Межі вікон | [plugin-hooks-views.md#p49](plugin-hooks-views.md#p49) |
 | 50 | Термінал: під час компактизації `$.session.messages()` і `{ as: 'api' }` закінчуються рядком промпту `/compact <args>` | [plugin-hooks-views.md#p50](plugin-hooks-views.md#p50) |
 | 51 | У stream-json компактизація від обробника дає подію `result` з порожнім `result` | [plugin-hooks-commands.md#p51](plugin-hooks-commands.md#p51) |
-| 52 | Посеред ходу (хук `tool.call`) `$.session.messages()` і `{ as: 'api' }` уже мають рядок поточного виклику (2.1.296; на 2.1.346 `messages()` — ні, пункт 182) | [plugin-hooks-views.md#p52](plugin-hooks-views.md#p52) |
+| 52 | Посеред ходу (хук `tool.call`) `$.session.messages()` і `{ as: 'api' }` уже мають рядок поточного виклику (2.1.296; на 2.1.346 `messages()` — ні, пункт 182; на 2.1.358 у stream-json керований мод бачить його в обох: проба `unmatched-media/probe.py`) | [plugin-hooks-views.md#p52](plugin-hooks-views.md#p52) |
 | 53 | Будова запиту головної розмови і мітки кешу | [plugin-hooks-context.md#p53](plugin-hooks-context.md#p53) |
 | 54 | Компактизація від обробника сама кешу не скидає | [plugin-hooks-context.md#p54](plugin-hooks-context.md#p54) |
 | 55 | Після apply кеш читається лише до ~20 позицій перед новими мітками | [plugin-hooks-context.md#p55](plugin-hooks-context.md#p55) |

@@ -1,6 +1,6 @@
 # context-editor: незіставлене зображення блокує згортання всієї розмови
 
-> **Status:** candidate · **Scope:** Standard · **Suggested phase:** `fix` · **Записано:** 2026-12-27 12:38, агент (сесія 775a4b64) зі звіту сесії проєкту circuitjs1_desktop (f25db886, Claude Code 2.1.357); розробник просив це виправити.
+> **Status:** promoted → `task_20261227_133333_collapse-unmatched-media` (2026-12-27 13:33) · **Scope:** Standard · **Suggested phase:** `fix` · **Записано:** 2026-12-27 12:38, агент (сесія 775a4b64) зі звіту сесії проєкту circuitjs1_desktop (f25db886, Claude Code 2.1.357); розробник просив це виправити.
 > **Return trigger:** наступна задача над `mods/context-editor` після `suggestion-answer`, або слово розробника.
 
 ## Що сталося

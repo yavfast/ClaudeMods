@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-17
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-27
 > **Umbrella:** [SP_CTX](./context_editor.sp.md); частина [курування історії](./context_editor.curation.sp.md)
 > **Concept:** [C_CTX_06](./context_editor.curation.concept.md#C_CTX_06)
 >
@@ -131,7 +131,7 @@ Processing logic (pseudocode):
 
 Ворота перед кодом пройдено (фаза 39, 2026-10-15, хости 2.1.296 і 2.1.299; [SP_CTX_05_07](./context_editor.curation.verification.sp.md#SP_CTX_05_07)): хост ставить обгортку в сам текст рядка — її бачать `prompt.submit`, `session.append`, `$.session.messages()`, форма API і транскрипт, тож PasteBlocks читає текст рядка. Обгорнуто: велику вставку в терміналі (згорнуту в «[Pasted text #1 +N lines]»), записи поля SDK `pasted_content` (дописані після набраного тексту) і `inline_pastes` (на своєму місці в тексті); розширення VS Code (OSS, 2.1.299 і 2.1.300) за своїм кодом шле вставки полем `inline_pastes` — наживо не спостережено. Коротка вставка в терміналі, яку хост не згортає, лишається набраним текстом без обгортки (спостережено на 2.1.299) — `describe` її не відрізнить, і вона лишається дослівною. Id обгортки — один на сесію (чотири шістнадцяткові знаки), тож блоки розрізняє лише порядок, а не id.
 
-Опис лише вставки перебудовує рядок, тож медіа промпту, якого застосування не бачить, пропало б без архіву: коли форма API обрізана вікном до цього рядка, правка не застосовується («outside the API window; media unknown»), а коли медіа промптів не зіставлено з рядками — «the prompt may hold media that cannot be archived» (як для `collapse`, [SP_CTX_DEC_06](./context_editor.decisions-01.sp.md#SP_CTX_DEC_06)).
+Опис лише вставки перебудовує рядок, тож медіа промпту, якого застосування не бачить, пропало б без архіву: коли форма API обрізана вікном до цього рядка, правка не застосовується («outside the API window; media unknown»), а коли незіставлене медіа промпту може лежати в цьому рядку (UnmatchedRows, [SP_CTX_02_10](./context_editor.apply.sp.md#SP_CTX_02_10)) — «the prompt may hold media that cannot be archived» (як для `collapse`, [SP_CTX_DEC_06](./context_editor.decisions-01.sp.md#SP_CTX_DEC_06)).
 
 Медіа, яке застосування знайшло, але не заархівувало, лишається в рядку: опис самої вставки поряд із ним не застосовується («media could not be archived», як для медіа). Межа: блок без id закінчується першим `</pasted_content>` у тексті, тож вставка, що сама містить цей тег, обріжеться на ньому; блоки з id (термінал і поля SDK, [SP_CTX_05_07](./context_editor.curation.verification.sp.md#SP_CTX_05_07)) цього не мають, бо закривальний тег повторює id.
 
@@ -290,6 +290,7 @@ Purpose: правила й тексти, якими агент дізнаєть�
 
 | Date | Change |
 |------|--------|
+| 2026-12-27 | 02_59 — опис лише вставки: відмова через незіставлене медіа лише для рядка з UnmatchedRows ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-12-22 | 02_58 — `drop` відхиляється, щойно за рядком його результату висить повідомлення людини; умову «`anchor` називає лише цей виклик» прибрано: на рядках хоста вона завжди виконана. Абзац про паралельні виклики ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 1) |
 | 2026-10-17 | structural-event: розділи 01_27, 01_28, 01_30, 02_58, 02_59, 02_62, 02_63, 02_64, 02_65, 02_66, 02_68, 02_69 перенесено дослівно з [context_editor.curation.sp.md](./context_editor.curation.sp.md) (аудит dev-flow, Docs Scaling `hard_split`: 14 640 слів); якорі незмінні |
 | 2026-10-21 | Фаза 47 ([SP_CTX_DEC_45](./context_editor.decisions-21.sp.md#SP_CTX_DEC_45)): база відносних шляхів SourceOf (01_28) і готових замін BlockReport (02_66) — корінь проєкту `$.session.root()`, не робочий каталог |

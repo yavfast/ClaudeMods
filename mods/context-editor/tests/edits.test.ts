@@ -46,8 +46,7 @@ import {
   oneLine,
   HEAD_ROW,
   MAX_COLLAPSED_ARG,
-  MAX_COLLAPSED_LIST,
-} from '../hooks/edits'
+  MAX_COLLAPSED_LIST, unmatchedSpan } from '../hooks/edits'
 import { ASKED_HEAD, findToolResult, findToolUse, isReplacementText, MARK, pulledWords, toolRefWords } from '../hooks/rows'
 import { checkPairs, DEP_MAX, dependencyHits, dependencyNote, fragments, HELPER_CALL, MAX_DEP_FRAGMENTS, MAX_TRACE, toolRefText, TRACE_OPENER, traceText } from '../hooks/edits'
 import { emptyRowBetweenCalls, prompt, reply as replyRow, result, use as useRow } from './row-fixtures'
@@ -389,7 +388,7 @@ test('a collapse that folds a prompt row fails while prompt media cannot be matc
   const input = led()
   const { queued } = prepare(input, [{ op: 'collapse', from_index: 2, to_index: 3, summary: 's' }])
   const res = applyEdits(input, queued, '', new Map(), new Set(), { unmatchedPromptMedia: 1 })
-  expect(res.report.failed).toEqual(['collapse #2..#3: span may hold prompt media that cannot be archived; describe that media first, or name its prompt rows that have text in "keep"'])
+  expect(res.report.failed).toEqual(['collapse #2..#3: the span may hold prompt media that cannot be archived, in row #2; name such a row in "keep" (a row of the person with text), or fold a span without it'])
   expect(res.report.applied).toEqual([])
   expect(res.rows[2]!.handle).toBe('h0')
   // [SP_FOLD_02_04] the check looks only at the folded rows
@@ -405,6 +404,17 @@ test('a collapse that folds a prompt row fails while prompt media cannot be matc
   expect(kept.rows[3]!.text).toContain('(1 of your texts) with your own note: s')
   expect(kept.report.originals[0]!.rows.map(r => r.text)).toEqual(['I will search.'])
   expect([...kept.kept.values()]).toEqual([[2]])
+  // [SP_CTX_02_10] UnmatchedRows: only a row where that media may lie bars the collapse
+  const elsewhere = applyEdits(input, queued, '', new Map(), new Set(), { unmatchedPromptMedia: 1, unmatchedRows: new Set([0]) })
+  expect(elsewhere.report.failed).toEqual([])
+  expect(elsewhere.report.applied).toEqual(['collapse #2..#3'])
+  const here = applyEdits(input, queued, '', new Map(), new Set(), { unmatchedPromptMedia: 1, unmatchedRows: new Set([0, 2]) })
+  expect(here.report.failed).toEqual([`collapse #2..#3: ${unmatchedSpan([2])}`])
+  // the same refusal when the edit is queued, once the API form was read
+  expect(prepare(input, [{ op: 'collapse', from_index: 2, to_index: 3, summary: 's' }], undefined, undefined, undefined, [], [], new Set([2])).errors).toEqual([`collapse #2..#3: ${unmatchedSpan([2])}`])
+  expect(prepare(input, [{ op: 'collapse', from_index: 2, to_index: 3, summary: 's' }], undefined, undefined, undefined, [], [], new Set([0])).errors).toEqual([])
+  expect(prepare(input, [{ op: 'collapse', from_index: 2, to_index: 3, keep: [2], summary: 's' }], undefined, undefined, undefined, [], [], new Set([2])).errors).toEqual([])
+  expect(unmatchedSpan([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).toContain('in rows #1, #2, #3, #4, #5, #6, #7, #8 and 2 more;')
 })
 
 test('tool_result rows outside the API window keep their handle', async () => {

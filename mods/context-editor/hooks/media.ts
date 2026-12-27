@@ -99,6 +99,18 @@ function agrees(rows: readonly SessionMessage[], ru: Unit, msgs: readonly Msg[],
 // A message absent from the map is "none". `rows`: CurrentRows, or the
 // compaction's `e.messages`; both end where the API form ends.
 export function matchPrompts(api: readonly unknown[], rows: readonly SessionMessage[]): Map<number, number> {
+  return promptMedia(api, rows).owners
+}
+
+// [SP_CTX_02_10] PromptMatch with UnmatchedRows: beside the owners, the rows
+// of `rows` where the media of a user message that got no owner may lie:
+// the user rows without results between the nearest tool calls around that
+// message whose ids the rows hold too (its own tool results count as
+// "before"). Ids stand in both forms whatever the pairs say, so a pair that
+// fails (a host row's text the rows lack) does not widen it; with no id on a
+// side, that side is open to the end of the rows.
+// `unmatched`: how many messages those are.
+export function promptMedia(api: readonly unknown[], rows: readonly SessionMessage[]): { owners: Map<number, number>; unmatched: number; unmatchedRows: Set<number> } {
   const out = new Map<number, number>()
   let msgs: Msg[] = api.map(m => ({ role: (m as { role?: unknown } | null)?.role, blocks: apiBlocks(m) }))
   // (1) the terminal's off-chain "/compact <args>" prompt during a compaction
@@ -126,5 +138,41 @@ export function matchPrompts(api: readonly unknown[], rows: readonly SessionMess
     })
     if (owners.length === 1) out.set(a.members[0]!, owners[0]!)
   }
-  return out
+  // UnmatchedRows
+  const unmatchedRows = new Set<number>()
+  const loose: number[] = []
+  api.forEach((m, at) => {
+    if ((m as { role?: unknown } | null)?.role === 'user' && !out.has(at) && apiBlocks(m).some(isMediaBlock)) loose.push(at)
+  })
+  if (loose.length) {
+    // a loaded chain holds an id twice (original and copy): the widest span
+    const first = new Map<string, number>()
+    const last = new Map<string, number>()
+    rows.forEach((r, i) => {
+      for (const id of [...r.toolUses.map(u => u.tool_use_id), ...resultsOf(r).map(t => t.tool_use_id)]) {
+        if (!first.has(id)) first.set(id, i)
+        last.set(id, i)
+      }
+    })
+    const idsAt = (at: number): string[] =>
+      apiBlocks(api[at]).flatMap(b => (b.type === 'tool_use' ? [String(b.id)] : b.type === 'tool_result' ? [String(b.tool_use_id)] : []))
+    for (const at of loose) {
+      let lo = -1
+      for (let j = at; j >= 0; j--) {
+        const found = idsAt(j).filter(id => first.has(id))
+        if (!found.length) continue
+        lo = Math.min(...found.map(id => first.get(id)!))
+        break
+      }
+      let hi = rows.length
+      for (let j = at + 1; j < api.length; j++) {
+        const found = idsAt(j).filter(id => last.has(id))
+        if (!found.length) continue
+        hi = Math.max(...found.map(id => last.get(id)!))
+        break
+      }
+      for (let i = lo + 1; i < hi; i++) if (isPlainUserRow(rows[i]!)) unmatchedRows.add(i)
+    }
+  }
+  return { owners: out, unmatched: loose.length, unmatchedRows }
 }

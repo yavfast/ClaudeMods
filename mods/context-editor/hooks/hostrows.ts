@@ -362,6 +362,8 @@ export function detachNote(rec: Pick<HostRowRecord, 'afterKind'>): string {
 
 // [SP_CTX_02_61] The errors of a host drop.
 export const HOST_UNKNOWN = (id: string) => `no host row ${id}; context_list names them`
+// [SP_CTX_02_10] the row before may hold prompt media no row could be tied to: nothing to describe
+export const HOST_UNMATCHED = (id: string) => `the row before ${id} may hold prompt media that cannot be archived; ${id} stays`
 export const HOST_MEDIA = (id: string) => `the row before ${id} holds media that would be lost; describe or summarize it first`
 export const HOST_EXCLUSIVE = 'host excludes tool_use_id and ref'
 export const HOST_TWICE = (id: string) => `host row ${id} is already in this batch`

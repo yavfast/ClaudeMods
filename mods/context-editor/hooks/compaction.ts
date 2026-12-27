@@ -303,7 +303,7 @@ export async function handleCompaction(io: CompactionIO, input: readonly Session
   const refused = [...pins.refused, ...person.refused]
   // [SP_CTX_02_34] the calibration the registry holds: the handler never asks for telemetry
   const ratio = tagsRead.state === 'unreadable' ? undefined : tagsRead.value.charsPerToken
-  const { found, knownResults, unmatchedPromptMedia, apiTruncated, toolRefs } = collectMedia(api, messages)
+  const { found, knownResults, unmatchedPromptMedia, unmatchedRows, apiTruncated, toolRefs } = collectMedia(api, messages)
   // [SP_CTX_02_43] the person's line sizes the conversation by the API form
   // read here (phase 29); none when it may be cut at its window
   const apiSize = api.length > 0 && !apiTruncated ? apiChars(api) : undefined
@@ -320,6 +320,7 @@ export async function handleCompaction(io: CompactionIO, input: readonly Session
   const options = {
     knownResults,
     unmatchedPromptMedia,
+    unmatchedRows,
     apiTruncated,
     toolRefs,
     hostRows,

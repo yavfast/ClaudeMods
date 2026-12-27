@@ -1299,3 +1299,41 @@ test('HandleCompaction — рядки перейменувань: the row before
   expect(written.tags!.title).toEqual({ set: 'B' })
   expect(written.queue!.report).toContain('removed the rows of 1 rename(s) the mod ran')
 })
+
+// [SP_CTX_02_10] [SP_CTX_02_04] UnmatchedRows reach the apply: without them every prompt row would bar the collapse
+test('HandleCompaction — незіставлене медіа: the apply bars only a collapse over a row where that media may lie', async () => {
+  const command = '<command-message>dev-flow</command-message>\n<command-name>/dev-flow</command-name>'
+  const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'cG5n' } }
+  const tx = (t: string) => ({ type: 'text', text: t })
+  const p = (t: string): SessionMessage => ({ role: 'user', text: t, toolUses: [] })
+  const a = (t: string): SessionMessage => ({ role: 'assistant', text: t, toolUses: [] })
+  const call = (id: string): SessionMessage => ({ role: 'assistant', text: '', toolUses: [{ tool_use_id: id, tool: 'Bash', input: {} }] })
+  const res = (id: string): SessionMessage => ({ role: 'user', text: '', toolUses: [], toolResults: [{ tool_use_id: id, text: 'ok', isError: false }] })
+  // the image came in a skill command's prompt, whose turn does not pair (the API form holds the
+  // expanded skill): it may lie in row #0 or #2, not in the rows after the first call
+  const rows = [p('start'), a('ok'), p(command), call('t1'), res('t1'), a('A'), p('short'), call('t2'), res('t2'), a('B')]
+  const form = [
+    { role: 'user', content: [tx('start')] },
+    { role: 'assistant', content: [tx('ok')] },
+    { role: 'user', content: [tx(command), tx('Base directory for this skill: /s'), image] },
+    { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] },
+    { role: 'assistant', content: [tx('A')] },
+    { role: 'user', content: [tx('short')] },
+    { role: 'assistant', content: [{ type: 'tool_use', id: 't2', name: 'Bash', input: {} }] },
+    { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't2', content: 'ok' }] },
+    { role: 'assistant', content: [tx('B')] },
+  ]
+  const run = async (from: number) => {
+    const { io, written } = harness(okRead({ ...EMPTY_QUEUE, edits: prepare(rows, [{ op: 'collapse', from_index: from, to_index: 9, summary: 's' }]).queued }), { readApi: async () => form })
+    const out = await handleCompaction(io, rows)
+    return { out, report: written.queue?.report ?? '' }
+  }
+  const away = await run(3)
+  if (!('messages' in away.out)) throw new Error(away.out.skip)
+  expect(away.report).toContain('collapse #3..#9')
+  expect(away.report).not.toContain('prompt media')
+  expect(away.out.messages.slice(0, 3).map(r => r.text)).toEqual(['start', 'ok', command])
+  const over = await run(1)
+  expect(over.report).toContain('collapse #1..#9: the span may hold prompt media that cannot be archived, in row #2')
+})

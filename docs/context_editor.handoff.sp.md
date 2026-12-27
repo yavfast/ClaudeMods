@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-11
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-27
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 > **Used by:** [курування історії](./context_editor.curation.sp.md) — спирається на [SP_CTX_02_21](#SP_CTX_02_21)
 >
@@ -351,7 +351,7 @@ Processing logic (pseudocode):
                 early += "<edit>: the model no longer sees this row"; remove edit  # collapse, rewrite, describe: Locate finds the anchor in rows, not in visible
         (edits, refused, pinned) = ScreenPinned(visible, edits, tags)                       # SP_CTX_02_03: pin і state, як у SP_CTX_02_07; collapse не відхиляється (PL_FOLD, фаза 3)
         (edits, refused) = ScreenPerson(visible, edits, deliveries, pinned)                 # SP_CTX_02_58
-        (found, unmatched) = CollectMedia(api, visible)                                    # власник {row} — індекс у visible, що закінчується там само, де api
+        (found, unmatched, unmatchedRows) = CollectMedia(api, visible)                                    # власник {row} — індекс у visible, що закінчується там само, де api
         n = 0; items = {}                                                                  # items[owner][k] — шлях k-го медіа власника або відсутній
         FOR owner IN found WHERE owner is {tool_use_id} OR an edit of edits replaces it, FOR k, ref IN found[owner]:   # кожне медіа окремо; медіа промпту — лише для правки, що його замінює
             IF ref.data absent: items[owner][k] = absent; CONTINUE
@@ -359,7 +359,7 @@ Processing logic (pseudocode):
             IF NOT writeMedia(path, ref.data): REFUSE "media of <owner> could not be archived"
             items[owner][k] = path
         media = for each owner, the present paths of items[owner] in order                 # вхід ApplyEdits: шляхи для mediaNote
-        (seed, report, renamed) = ApplyEdits(visible, edits, archive, media, mediaOwners = ∅, knownResults, unmatched, apiTruncated, pinned)   # SP_CTX_02_04; pinned — згортання засіву обходить пін і слот стану, як при застосуванні (SP_FOLD_02_04)
+        (seed, report, renamed) = ApplyEdits(visible, edits, archive, media, mediaOwners = ∅, knownResults, unmatched, unmatchedRows, apiTruncated, pinned)   # SP_CTX_02_04; pinned — згортання засіву обходить пін і слот стану, як при застосуванні (SP_FOLD_02_04)
         report.failed = early + refused + report.failed
         (seed, report.deliveries, _, added) = InsertDeliveries(visible, seed, deliveries, renamed, allRebuilt = true)   # SP_CTX_02_36: у засіві жоден рядок не має handle, тож вставляється кожна доставка, чий якір лишився; {as: 'api'} доставок не має (пункт 43), без вставки передана розмова їх губить; фаза 20
         (seed, report.ownCallsRemoved) = DropOwnCalls(seed, ∅, knownResults)                # зокрема виклик context_handoff і пари операцій доручень context_helper (PL_HELP фаза 7: запису питання не мають) разом з блоком доставки в їхньому результаті; доручення переносить реєстр (SP_CTX_02_21), не засіяні рядки; лічильник — для речення P13 (SP_CTX_01_05)
@@ -478,6 +478,7 @@ Errors:
 
 | Date | Change |
 |------|--------|
+| 2026-12-27 | 02_21 — BuildSeed передає ApplyEdits `unmatchedRows` (UnmatchedRows, SP_CTX_02_10) ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-12-25 | PL_CTX, фаза 50: крок `resources` у HandDocument і серед кроків Seeded ([SP_CTX_02_82](./context_editor.reload.sp.md#SP_CTX_02_82)) |
 | 2026-12-22 | Аудит docs: 02_21 — архів і медіа передачі в каталозі архівів (фаза 35), пояснення PinSummary без вилученого R1; вхід BuildSeed (02_22) — `folder` і `archive` там само |
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_02_14](./context_helper.sp.md#SP_HELP_02_14)): 02_21 — CarryRegistries переносить `errands` і `nextErrand` (CarriedErrands: `running` → `fired` з HANDED_OFF_TEXT); `dropped` способу «документ» додає ` <e> errand(s) were dropped with the old conversation.` за числом доручень старого реєстру, прочитаним на початку запуску (нечитний — 0); промпт Deliver блоку доставки не несе; 02_22 — DropOwnCalls засіву прибирає пари операцій доручень разом з блоком у їхньому результаті |

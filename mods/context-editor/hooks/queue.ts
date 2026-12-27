@@ -395,10 +395,12 @@ export function screenPerson(
 }
 export const PERSON_WORDS_NOW = "would lose the person's words now (a message sent during a tool call, or an answer a drop removes)"
 
-// [SP_CTX_02_02] Whether a context_edit call needs the API form: only a
-// describe asks whether a prompt row has media ([SP_CTX_02_10]).
+// [SP_CTX_02_02] Whether a context_edit call needs the API form: a describe
+// asks whether a prompt row has media, a collapse whether its span may hold
+// prompt media no row could be tied to ([SP_CTX_02_10]).
+const API_OPS: ReadonlySet<unknown> = new Set(['describe', 'collapse'])
 export function needsApi(args: EditArgs): boolean {
-  return Array.isArray(args.edits) && args.edits.some(x => (x as { op?: unknown } | null)?.op === 'describe')
+  return Array.isArray(args.edits) && args.edits.some(x => API_OPS.has((x as { op?: unknown } | null)?.op))
 }
 
 // [SP_CTX_02_10] hasMedia for PrepareEdits from CollectMedia's owners; none
@@ -433,6 +435,8 @@ export function queueEdits(
   recalls: readonly Returnable[] = [],
   // [SP_HELP_01_06] TagRegistry.turn now: deferredSince of a new batch
   turn = 0,
+  // [SP_CTX_02_10] UnmatchedRows, when the API form was read
+  unmatchedRows?: ReadonlySet<number>,
   // [SP_CTX_02_80] `accepted`: the edits of this call that joined the queue
 ): { queue: Queue; queued: number; errors: string[]; warnings: string[]; refLines: string[]; deferred?: string; accepted: QueuedEdit[] } | { deny: string } {
   if (!Array.isArray(args.edits) || args.edits.length === 0 || args.edits.length > MAX_QUEUE_EDITS)
@@ -445,7 +449,7 @@ export function queueEdits(
   // [SP_CTX_02_17] refs resolve on these rows; "last" names its call
   const refs = resolveEditRefs(args.edits, resolve, rows)
   // [SP_CTX_02_67] the queued batch: STATE_CONFLICT and the items a state edit sees
-  const prepared = prepare(rows, refs.edits, hasMedia, pinned, indexError, q.edits, hostRows)
+  const prepared = prepare(rows, refs.edits, hasMedia, pinned, indexError, q.edits, hostRows, unmatchedRows)
   const errors = prepared.errors
   // [SP_CTX_02_58] PERSON_WORDS: no edit over the person's words is queued
   const queued: QueuedEdit[] = []
@@ -619,6 +623,8 @@ export async function contextEdit(
   hasMedia: (owner: MediaOwner) => boolean = () => false,
   delivered: readonly QueuedDelivery[] = [],
   closed?: ClosedSpan,
+  // [SP_CTX_02_10] UnmatchedRows, when the API form was read
+  unmatchedRows?: ReadonlySet<number>,
   // [SP_CTX_02_80] `accepted`: the edits of this call that joined the queue;
   // `earlier`: the edits queued before it
 ): Promise<{ result: string; accepted: readonly QueuedEdit[]; earlier: readonly QueuedEdit[] } | { deny: string }> {
@@ -635,7 +641,7 @@ export async function contextEdit(
   const recalls = io.recalls ? await io.recalls().catch(() => []) : []
   const defer = args.defer === true
   // [SP_HELP_02_10] a deferred call adds no return: the recalls are read only to refuse a summarize of one
-  const out = queueEdits(read.value, rows, args, pinned, resolve, indexError, hasMedia, delivered, hostRows, closed, recalls, io.turn ?? 0)
+  const out = queueEdits(read.value, rows, args, pinned, resolve, indexError, hasMedia, delivered, hostRows, closed, recalls, io.turn ?? 0, unmatchedRows)
   if ('deny' in out) return out
   try {
     await io.writeQueue(out.queue)

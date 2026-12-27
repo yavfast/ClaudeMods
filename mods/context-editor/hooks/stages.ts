@@ -15,6 +15,8 @@ import {
   apiCut,
   carrierIds,
   collectMedia,
+  unmatchedIn,
+  unmatchedLine,
   describeEdit,
   distinctive,
   estimate,
@@ -915,7 +917,9 @@ export async function contextList(io: ListIO, args: ListArgs): Promise<{ result:
   const mode = listMode(args, rows.length)
   if ('bad' in mode) return { deny: mode.bad }
   const form = await io.api()
-  const { found } = collectMedia(form, rows)
+  const { found, unmatchedPromptMedia, unmatchedRows } = collectMedia(form, rows)
+  // [SP_CTX_02_01] where prompt media no row could be tied to may lie
+  const loose = unmatchedIn(rows, [...unmatchedRows].sort((a, b) => a - b), { unmatchedPromptMedia, unmatchedRows })
   const dir = await io.storage()
   const tagged = listLabels(rows, dir ? await io.readTags(dir) : undefined)
   // [SP_CTX_02_01] one row whole: no telemetry, no new listedKey
@@ -964,6 +968,7 @@ export async function contextList(io: ListIO, args: ListArgs): Promise<{ result:
   // [SP_FOLD_02_07] the recalls not yet returned, when there are any
   const recalled = recallsHeader(dir && io.folds ? await io.folds(dir).catch(() => undefined) : undefined, rows)
   if (recalled) tele = `${tele}\n${recalled}`
+  if (loose.length) tele = `${tele}\n${unmatchedLine(loose)}`
   const newest = count >= 1 && Math.min(Math.max(0, Math.trunc(from)), Math.max(0, rows.length - 1)) + Math.min(count, MAX_LIST_COUNT) >= rows.length
   const section = newest ? hostSection(host) : ''
   const text = listRows(rows, from, count, found, tagged.labels, named.aliases, tele, tagged.notes, size) + (section ? `\n${section}` : '')

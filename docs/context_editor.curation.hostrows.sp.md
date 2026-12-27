@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-17
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-27
 > **Umbrella:** [SP_CTX](./context_editor.sp.md); частина [курування історії](./context_editor.curation.sp.md)
 > **Concept:** [C_CTX_06](./context_editor.curation.concept.md#C_CTX_06)
 >
@@ -120,7 +120,7 @@ Processing logic (pseudocode):
         P = the row of e.messages with handle = rec.after
         P rebuilt or removed by an earlier step of this batch → the edit counts as applied: "<id> went with the rows your edits replaced"
         P not in e.messages at all → fails "drop <id>: no such row now"; the record goes in the commit step (SP_CTX_02_60)
-        P ∈ mediaOwners, or P a prompt while unmatchedPromptMedia > 0 → fails HOST_MEDIA   # ті самі перевірки, що в collapse: без handle медіа P пропало б
+        P ∈ mediaOwners → fails HOST_MEDIA; UnmatchedIn([P]) not empty (SP_CTX_02_10) → fails HOST_UNMATCHED   # ті самі перевірки, що в collapse: без handle медіа P пропало б
         P a result outside knownResults, or a prompt before the first known result while the API form is cut by its window → fails "drop <id>: outside the API window; media unknown"
         Detach(P): P comes back without its handle, rebuilt from its text, calls and results; every host row after P goes with it
         the archive of the apply gets the text of each record whose after = P.handle
@@ -140,7 +140,8 @@ Errors:
 | Code | Condition | Guidance |
 |------|-----------|----------|
 | HOST_UNKNOWN | `drop` з `host`, якого немає у файлі | `no host row <id>; context_list names them` |
-| HOST_MEDIA | рядок перед рядком хоста має медіа, чи це промпт при неспівставлених медіа промптів (перевіряється при застосуванні: у перегляді `handle` немає) | `the row before <id> holds media that would be lost; describe or summarize it first` |
+| HOST_MEDIA | рядок перед рядком хоста має медіа (перевіряється при застосуванні: у перегляді `handle` немає) | `the row before <id> holds media that would be lost; describe or summarize it first` |
+| HOST_UNMATCHED | рядок перед рядком хоста — серед UnmatchedRows ([SP_CTX_02_10](./context_editor.apply.sp.md#SP_CTX_02_10)): незіставлене медіа промпту може лежати в ньому, описати його нічим (при застосуванні) | `the row before <id> may hold prompt media that cannot be archived; <id> stays` |
 | HOST_EXCLUSIVE | `drop` має `host` разом із `tool_use_id` чи `ref` | `edit <n>: host excludes tool_use_id and ref` |
 | HOST_TWICE | той самий `id` двічі в пакеті | `edit <n>: host row <id> is already in this batch` |
 
@@ -172,6 +173,8 @@ Transition rules:
 
 | Date | Change |
 |------|--------|
+| 2026-12-27 | 02_61 — Detach: рядок перед рядком хоста блокує незіставлене медіа лише коли він серед UnmatchedRows ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
+| 2026-12-27 | рев'ю раунд 1: HOST_UNMATCHED — окремий текст відмови для рядка з UnmatchedRows (порада HOST_MEDIA «describe or summarize it first» там нездійсненна) ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-12-25 | 01_31: поле `name` запису виду `skill`; речення звіту про рядки хоста називає навичку ([SP_CTX_02_81](./context_editor.reload.sp.md#SP_CTX_02_81)) |
 | 2026-12-22 | 02_60 — спостерігач при обході прибирає записи так само, нечитабельний файл переносить убік (CF2-18, CF2-24, [task_20261222_142256_hostrows-spec-gaps](../.dev_flow/tasks/task_20261222_142256_hostrows-spec-gaps.md)) |
 | 2026-12-22 | 02_60 — копія рядка хоста, навички чи звіту субагента, оновлює свій запис, а не дає другий; у VS Code копії промптів людини закривають вікно; запис черги повідомлень (двері `queue`) не стає попередником ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 4) |

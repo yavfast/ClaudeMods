@@ -1846,6 +1846,21 @@ function listHarness(over: Partial<ListIO> = {}, list: SessionMessage[] = rows()
   return { io, log }
 }
 
+test('contextList — незіставлене медіа: the header names the rows where prompt media no row could be tied to may lie, with rows or without', async () => {
+  const command = '<command-name>/x</command-name>'
+  const list = [prompt(command), reply('A')]
+  const api = [{ role: 'user', content: [{ type: 'text', text: command }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'eA==' } }] }, { role: 'assistant', content: [{ type: 'text', text: 'A' }] }]
+  const line = 'Prompt media the mod could not tie to a row may lie in row #0: a collapse that folds one is refused (name it in "keep", or leave it out of the span).'
+  for (const count of [20, 0]) {
+    const out = await contextList(listHarness({ api: async () => api }, list).io, { count })
+    if (!('result' in out)) throw new Error(out.deny)
+    expect(out.result).toContain(line)
+  }
+  const none = await contextList(listHarness({}, list).io, { count: 20 })
+  if (!('result' in none)) throw new Error(none.deny)
+  expect(none.result).not.toContain('Prompt media')
+})
+
 test('contextList — a page with rows renews listedKey; its aliases, labels and the due reminders go with it', async () => {
   const { io, log } = listHarness({}, rows(), okRead(reg({ tags: [{ kind: 'pin', target: { tool_use_id: 'a' }, created_turn: 0 }] })))
   const out = await contextList(io, { count: 20 })

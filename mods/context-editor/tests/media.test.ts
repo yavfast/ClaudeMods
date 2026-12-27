@@ -2,7 +2,7 @@ import type { SessionMessage } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import { handleCompaction, type CompactionIO } from '../hooks/compaction'
 import { applyEdits, BAD_KEEP, collectMedia, DESCRIBE_DROPS, formatReport, listRows, NO_MEDIA_NOW, ownerKey, prepare, replacedOwners } from '../hooks/edits'
-import { matchPrompts } from '../hooks/media'
+import { matchPrompts, promptMedia } from '../hooks/media'
 import { EMPTY_ALIASES } from '../hooks/aliases'
 import { buildSeed, SUMMARY_OPENER } from '../hooks/handoff'
 import { EMPTY_QUEUE, hasMediaFrom, needsApi, personRefusal, personRow, queueEdits, type Queue } from '../hooks/queue'
@@ -101,6 +101,67 @@ test('PromptMatch — зсув: a row missing from one form stops the pairing th
   expect(matched(loneApi, lone)).toEqual({ '2': 2, '4': 4 })
   expect(matched(loneApi, [lone[0]!, lone[1]!, lone[4]!, lone[5]!])).toEqual({})
   expect(collectMedia(loneApi, [lone[0]!, lone[1]!, lone[4]!, lone[5]!]).unmatchedPromptMedia).toBe(2)
+})
+
+test('UnmatchedRows — де може лежати незіставлене медіа: the user rows between the nearest tool calls around the message; a collapse elsewhere applies', async () => {
+  const where = (api: unknown[], rows: SessionMessage[]) => [...promptMedia(api, rows).unmatchedRows].sort((a, b) => a - b)
+  const call = (id: string): SessionMessage => ({ role: 'assistant', text: '', toolUses: [{ tool_use_id: id, tool: 'Bash', input: {} }] })
+  const res = (id: string): SessionMessage => ({ role: 'user', text: '', toolUses: [], toolResults: [{ tool_use_id: id, text: 'ok', isError: false }] })
+  const apiCall = (id: string) => ({ role: 'assistant', content: [{ type: 'tool_use', id, name: 'Bash', input: {} }] })
+  const apiRes = (id: string, ...more: unknown[]) => ({ role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }, ...more] })
+  // the report's case: an image in a command prompt whose turn does not pair (the API form holds
+  // the expanded skill, the rows do not), then a reminder row and a short prompt
+  const command = '<command-message>dev-flow</command-message>\n<command-name>/dev-flow</command-name>'
+  const rows = [prompt(command), call('t1'), res('t1'), reply('A'), prompt('<system-reminder>\nnote\n</system-reminder>'), prompt('short'), call('t2'), res('t2'), reply('B')]
+  const api = [
+    { role: 'user', content: [text(command), text('Base directory for this skill: /s'), img('cG5n')] },
+    apiCall('t1'),
+    apiRes('t1'),
+    asst('A'),
+    { role: 'user', content: [SR('note'), text('short')] },
+    apiCall('t2'),
+    apiRes('t2'),
+    asst('B'),
+  ]
+  expect(matched(api, rows)).toEqual({})
+  const seen = collectMedia(api, rows)
+  expect(seen.unmatchedPromptMedia).toBe(1)
+  expect([...seen.unmatchedRows]).toEqual([0])
+  const { queued, errors } = prepare(rows, [{ op: 'collapse', from_index: 1, to_index: 8, summary: 's' }], undefined, undefined, undefined, [], [], seen.unmatchedRows)
+  expect(errors).toEqual([])
+  const applied = applyEdits(rows, queued, '/a.json', new Map(), new Set(), { unmatchedPromptMedia: seen.unmatchedPromptMedia, unmatchedRows: seen.unmatchedRows })
+  expect(applied.report.failed).toEqual([])
+  expect(applied.report.applied).toEqual(['collapse #1..#8'])
+  // without the rows every user row without results bars it, as before
+  expect(applyEdits(rows, queued, '/a.json', new Map(), new Set(), { unmatchedPromptMedia: 1 }).report.applied).toEqual([])
+  // an image in a later turn that does not pair: the rows between the calls around it
+  const later = [prompt('a'), call('t1'), res('t1'), reply('A'), prompt('<system-reminder>\nnote\n</system-reminder>'), prompt('b'), call('t2'), res('t2'), reply('B'), prompt('c'), reply('C')]
+  const laterApi = [{ role: 'user', content: [text('a')] }, apiCall('t1'), apiRes('t1'), asst('A'), { role: 'user', content: [SR('note'), text('other words'), img('eA==')] }, apiCall('t2'), apiRes('t2'), asst('B'), { role: 'user', content: [text('c')] }, asst('C')]
+  expect(matched(laterApi, later)).toEqual({})
+  expect(where(laterApi, later)).toEqual([4, 5])
+  // one more in the last message: open to the end of the rows
+  expect(where([...laterApi.slice(0, 8), { role: 'user', content: [text('zzz'), img('eA==')] }, asst('C')], later)).toEqual([4, 5, 9])
+  // an id the rows hold twice (a loaded chain): the widest span
+  const twice = [prompt('a'), call('t1'), res('t1'), prompt('x'), call('t1'), res('t1'), prompt('b'), call('t2'), res('t2'), reply('B')]
+  expect(where([{ role: 'user', content: [text('a')] }, apiCall('t1'), apiRes('t1'), { role: 'user', content: [text('q'), img('eA==')] }, apiCall('t2'), apiRes('t2'), asst('B')], twice)).toEqual([3, 6])
+  // the id after the message stands twice in the rows: up to its last row
+  const after = [prompt('a'), call('t1'), res('t1'), prompt('x'), call('t2'), res('t2'), prompt('y'), call('t2'), res('t2'), reply('B')]
+  expect(where([{ role: 'user', content: [text('a')] }, apiCall('t1'), apiRes('t1'), { role: 'user', content: [text('q'), img('eA==')] }, apiCall('t2'), apiRes('t2'), asst('B')], after)).toEqual([3, 6])
+  // several ids in the message on a side: the first row of any before, the last row of any after
+  const many = [prompt('a'), call('pa'), res('pa'), prompt('m1'), call('pb'), res('pb'), prompt('x'), call('qa'), res('qa'), prompt('m2'), call('qb'), res('qb'), reply('B')]
+  const both = (a: string, b: string) => ({ role: 'assistant', content: [{ type: 'tool_use', id: a, name: 'Bash', input: {} }, { type: 'tool_use', id: b, name: 'Bash', input: {} }] })
+  const bothRes = (a: string, b: string) => ({ role: 'user', content: [{ type: 'tool_result', tool_use_id: a, content: 'ok' }, { type: 'tool_result', tool_use_id: b, content: 'ok' }] })
+  expect(where([{ role: 'user', content: [text('a')] }, both('pa', 'pb'), bothRes('pa', 'pb'), { role: 'user', content: [text('q'), img('eA==')] }, both('qa', 'qb'), bothRes('qa', 'qb'), asst('B')], many)).toEqual([3, 6, 9])
+  // media beside a tool result (a prompt merged behind a result): the rows after that call
+  const turn = [prompt('go'), call('b1'), res('b1'), reply('done'), prompt('next'), reply('ok')]
+  const turnApi = [{ role: 'user', content: [text('go')] }, apiCall('b1'), apiRes('b1', SR('The user sent a new message while you were working'), img('cmVk')), asst('done'), { role: 'user', content: [text('next')] }, asst('ok')]
+  expect(where(turnApi, turn)).toEqual([4])
+  // no tool call at all: every user row without results
+  const lone = [prompt('a'), reply('A'), prompt('b'), reply('B')]
+  const loneApi = [{ role: 'user', content: [text('a')] }, asst('A'), { role: 'user', content: [img('eWVsbG93')] }, asst('Yellow'), { role: 'user', content: [text('b'), img('Yg==')] }, asst('B')]
+  expect(where(loneApi, lone)).toEqual([0, 2])
+  // matched media leaves no row
+  expect(where([{ role: 'user', content: [text('a'), img('eA==')] }, asst('A')], [prompt('a'), reply('A')])).toEqual([])
 })
 
 test('PromptMatch — tool_result у повідомленні: top-level media in a message that carries a tool result (a delivery mid-turn) is "none"', async () => {
@@ -227,6 +288,10 @@ test('DescribePasted — медіа і вставка, нічого заміню
   // a paste beside media the apply could not match is not described: that media would go unarchived
   const unseen = applyEdits(rows, prepare(rows, [{ op: 'describe', index: 0, description: 'd' }]).queued, '/a.json', new Map(), new Set(), { unmatchedPromptMedia: 1 })
   expect(unseen.report.failed[0]).toBe('describe #0: the prompt may hold media that cannot be archived')
+  // [SP_CTX_02_10] UnmatchedRows: only a row where that media may lie
+  const pasted = prepare(rows, [{ op: 'describe', index: 0, description: 'd' }]).queued
+  expect(applyEdits(rows, pasted, '/a.json', new Map(), new Set(), { unmatchedPromptMedia: 1, unmatchedRows: new Set([7]) }).report.failed).toEqual([])
+  expect(applyEdits(rows, pasted, '/a.json', new Map(), new Set(), { unmatchedPromptMedia: 1, unmatchedRows: new Set([0]) }).report.failed[0]).toBe('describe #0: the prompt may hold media that cannot be archived')
 })
 
 test('HandleCompaction — describe: the prompt media is archived from the API form and the row described; an untouched prompt with media keeps its handle', async () => {
@@ -285,7 +350,8 @@ test('BuildSeed — медіа в промптах: a described prompt\'s media 
   expect(out.unmatchedPromptMedia).toBe(1)
 })
 
-test('context_edit — needsApi і hasMediaFrom: the API form is read only for a describe; hasMedia answers from CollectMedia\'s owners', async () => {
+test('context_edit — needsApi і hasMediaFrom: the API form is read only for a describe or a collapse; hasMedia answers from CollectMedia\'s owners', async () => {
+  expect(needsApi({ edits: [{ op: 'collapse', from_index: 1, to_index: 2, summary: 's' }] })).toBe(true)
   expect(needsApi({ edits: [{ op: 'summarize', tool_use_id: 'a', summary: 's' }, { op: 'describe', index: 0, description: 'd' }] })).toBe(true)
   expect(needsApi({ edits: [{ op: 'rewrite', index: 1, text: 't' }, null, 'x'] })).toBe(false)
   expect(needsApi({ edits: 'describe' })).toBe(false)

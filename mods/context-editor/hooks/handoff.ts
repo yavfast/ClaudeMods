@@ -342,7 +342,7 @@ export async function buildSeed(input: SeedInput): Promise<BuiltSeed | { refuse:
   const personScreen = screenPerson(visible, pinScreen.edits, input.deliveries?.state === 'ok' ? input.deliveries.value.items : [], pinScreen.pinned)
   const screened = { edits: personScreen.edits, refused: [...pinScreen.refused, ...personScreen.refused] }
   // [SP_CTX_02_10] prompt rows by their index in `visible`, which ends where the API form ends
-  const { found, unmatchedPromptMedia: unmatched, toolRefs } = collectMedia(api, visible)
+  const { found, unmatchedPromptMedia: unmatched, unmatchedRows, toolRefs } = collectMedia(api, visible)
   // a prompt's media goes to a file only for an edit that replaces it; the rest is not carried
   const willReplace = replacedOwners(visible, screened.edits, pinScreen.pinned)
 
@@ -384,6 +384,7 @@ export async function buildSeed(input: SeedInput): Promise<BuiltSeed | { refuse:
   const applied = applyEdits(visible, toApply, input.archive, media, new Set(), {
     knownResults,
     unmatchedPromptMedia: unmatched,
+    unmatchedRows,
     apiTruncated,
     ...(input.cwd ? { cwd: input.cwd } : {}),
     ...(state ? { state } : {}),

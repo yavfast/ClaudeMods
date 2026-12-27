@@ -52,6 +52,9 @@ Processing logic (pseudocode):
         (conversation, whole, ratio) = Measure(rows, reg)
         freed = (chars(first..last) − chars(keep)) / ratio − STAGE_RECORD
         IF freed < max(HINT_CANDIDATES, HINT_BATCH · conversation): RETURN none
+        suspect = UnmatchedIn(first..last без keep)                          # SP_CTX_02_10: застосування відхилило б згортання, що бере такий рядок
+        IF |suspect| ≥ MAX_KEEP OR some row of suspect is no PersonRow (рядок команди, нагадування): RETURN none   # лишити його нічим; підсумок у журналі — `unmatched-media`
+        keeps = keep ∪ suspect, за зростанням                                # рядки людини лишаються дослівно, решту проміжку згортання бере
         cost = CacheCost(rows, first, freed, whole, ratio, margin = ∞, api)
         rStar = BreakEven(cost.rewrite, freed, STAGE_RECORD, tokens); rHat = Requests(rows, api)
         IF Verdict(rStar, rHat) = not-yet: RETURN none
@@ -60,7 +63,7 @@ Processing logic (pseudocode):
         RETURN StageEndText
     # строк — Bounded(STAGE_WAIT): кінець етапу рідкісний, а завантаженій машині HINT_WAIT замало; підсумок і час перевірки — у журнал налагодження
 
-    StageEndText = SUGGESTION + ' stage "<id>" of your plan ended: rows #<first>..#<last>, not compressed yet (~<freed> of the ~<conversation> conversation) can become one stage record. Call mcp__context-editor__context_edit with {"edits":[{"op":"collapse","from_index":<first>,"to_index":<last>,' + (keep ? '"keep":[<keep>],' : '') + '"summary":"<goal; decisions with their reasons; facts with sources; changed files; open questions; the person\'s words still in force>"}]}, then end the turn with a one-line status: that is no stop for the person, the mod applies the edit and resumes the session by itself at once (when the request is finished, add "resume": false). It rewrites the prompt cache once (~<rewrite>); pays back after ~<rStar> requests, this conversation has made ~<rHat> → <verdict>. A skill or a file read in these rows goes too: the apply report lists what went, with the call to open each again. That the next stage still needs these rows is a reason to decline. ' + AnswerText(Given(s, tokens), reg.guideOpened)   # SP_CTX_02_85
+    StageEndText = SUGGESTION + ' stage "<id>" of your plan ended: rows #<first>..#<last>, not compressed yet (~<freed> of the ~<conversation> conversation) can become one stage record. Call mcp__context-editor__context_edit with {"edits":[{"op":"collapse","from_index":<first>,"to_index":<last>,' + (keeps not empty ? '"keep":[<keeps через кому>],' : '') + '"summary":"<goal; decisions with their reasons; facts with sources; changed files; open questions; the person\'s words still in force>"}]}, then end the turn with a one-line status: that is no stop for the person, the mod applies the edit and resumes the session by itself at once (when the request is finished, add "resume": false). It rewrites the prompt cache once (~<rewrite>); pays back after ~<rStar> requests, this conversation has made ~<rHat> → <verdict>. A skill or a file read in these rows goes too: the apply report lists what went, with the call to open each again. That the next stage still needs these rows is a reason to decline. ' + AnswerText(Given(s, tokens), reg.guideOpened)   # SP_CTX_02_85
 
 Стан. Поле `boundary` стану `hint` ([SP_CTX_01_10](./context_editor.structures.sp.md#SP_CTX_01_10)) — розмір запиту в мить останньої поради цього каналу; ціле ≥ 0 або відсутнє. Решта каналів переносять його без змін, а зменшення контексту (`tokens < state.tokens`) знімає разом з усім станом. Файл попередньої версії поля не має — порада дозволена.
 

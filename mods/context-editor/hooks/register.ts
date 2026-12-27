@@ -2028,8 +2028,9 @@ export const register: Register = on => {
     const out = await stores($, dir).queue.onChain(async held => {
       const snap = snapshot($)
       const { rows, key } = await snap.view()
-      // [SP_CTX_02_10] the API form is read only for a describe
-      const found = needsApi(args) ? collectMedia(await snap.api(), rows).found : undefined
+      // [SP_CTX_02_10] the API form is read only for a describe or a collapse
+      const seen = needsApi(args) ? collectMedia(await snap.api(), rows) : undefined
+      const found = seen?.found
       const tagsRead = await stores($, dir).tags.read()
       const pins = pinsFrom(tagsRead, rows)
       // [SP_FOLD_01_01] the last closed block with a name, for `region`
@@ -2061,7 +2062,7 @@ export const register: Register = on => {
         // [SP_HELP_01_06] deferredSince of a new batch
         turn: tagsRead.state !== 'unreadable' ? tagsRead.value.turn : 0,
       }
-      const done = await contextEdit(io, rows, args, pins, await resolver($, dir, e.tool_use_id), indexRefusal(listed.key, key), hasMediaFrom(found), await deliveredNow($, dir, held), closed)
+      const done = await contextEdit(io, rows, args, pins, await resolver($, dir, e.tool_use_id), indexRefusal(listed.key, key), hasMediaFrom(found), await deliveredNow($, dir, held), closed, seen?.unmatchedRows)
       if ('deny' in done) return done
       // [SP_CTX_02_78] [SP_CTX_02_80] the resources the call names, then what its edits take
       const aliases = await stores($, dir).aliases.cached().catch(() => undefined)

@@ -28,6 +28,7 @@
 | COMMAND_NOTE | `A /compact command row whose args start with "context-editor:" is a service command the mod ran (here: to apply your queued edits); the person did not run it.` | CommandNote ([SP_CTX_01_05](./context_editor.structures.sp.md#SP_CTX_01_05)): речення в кінці кожного звіту застосування, що потрапляє в чергу (будується з PREFIX); [SP_CTX_DEC_26](./context_editor.decisions-21.sp.md#SP_CTX_DEC_26) |
 | OWN_TOOLS | `mcp__context-editor__` | Префікс назв інструментів мода |
 | SUB_CUT_AT / SUB_HEAD / SUB_TAIL | 8000 / 2500 / 1500 | Результат інструмента субагента з текстом ≥ SUB_CUT_AT символів записується головою до SUB_HEAD і хвостом до SUB_TAIL символів (межі — на кінці рядка, коли він у другій половині вікна) з рядком обрізання між ними ([SP_CTX_02_49](./context_editor.subagents.sp.md#SP_CTX_02_49), фаза 34). Під SUB_CUT_AT тримає свої документи навичка мода named-values (GUIDE_MAX, [SP_NVAL_DEC_11](./named_values.sp.md#SP_NVAL_DEC_11)): менша межа потребує зміни й там |
+| UNMATCHED_SHOWN | 8 | Скільки номерів рядків називає відмова `collapse` через незіставлене медіа промпту і рядок заголовка `context_list`; решта — `and <n> more` ([SP_CTX_02_04](./context_editor.apply.sp.md#SP_CTX_02_04), [SP_CTX_02_10](./context_editor.apply.sp.md#SP_CTX_02_10)) |
 | SWEEP_EVERY_MS / SWEEP_DELAY_MS / SWEEP_LOCK_MS | 86 400 000 / 60 000 / 3 600 000 | Прибирання старих сесій — не частіше разу на SWEEP_EVERY_MS на машину, через SWEEP_DELAY_MS після старту сесії; замок, старший за SWEEP_LOCK_MS, вважається завислим ([SP_CTX_02_50](./context_editor.cleanup.sp.md#SP_CTX_02_50)) |
 | PACK_IDLE_MS / SWEEP_GRACE_MS / SWEEP_MAX | 604 800 000 / 86 400 000 / 50 | Сесія, якої не торкались PACK_IDLE_MS (7 діб), пакується; сесія без транскрипту видаляється, коли її не торкались SWEEP_GRACE_MS (транскрипт нової сесії з'являється з першим повідомленням); не більше SWEEP_MAX видалень і пакувань за одне прибирання |
 | SUB_ID | `^[A-Za-z0-9_-]{1,128}$` | Допустимі `agentId` і `tool_use_id` для шляху архіву субагента ([SP_CTX_02_49](./context_editor.subagents.sp.md#SP_CTX_02_49)) |
@@ -206,6 +207,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-27 | UNMATCHED_SHOWN (нова) ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-12-27 | Фаза 51: START_REQUEST, START_REQUEST_MAX, GUIDE_NAME, AnswerText (нові); START_MARK, START_MAX, GUIDE_FRAME, INTRO_TEXT, INTRO_WITH_NAMES вилучено; TOOL_NAMES — речення навички ([SP_CTX_02_85](./context_editor.stageadvice.sp.md#SP_CTX_02_85), [SP_CTX_02_86](./context_editor.stageadvice.sp.md#SP_CTX_02_86)) |
 | 2026-12-25 | Повернення ресурсів: MAX_RESOURCES, RESOURCES_PER_CALL, RESOURCE_HOW_MAX, RESOURCE_PATH_MAX, SKILL_NAME_MAX, NAME_CANDIDATES, RELOAD_MAX, HINT_READS_MAX, HINT_READ_MIN, READ_TOOL, SKILL_TOOL, HINT_HEAD, NAME_EXAMPLE (нові, [context_editor.reload.sp.md](./context_editor.reload.sp.md)) |
 | 2026-12-24 | LAST_MESSAGE_MAX (нова, [SP_CTX_02_77](./context_editor.stages.sp.md#SP_CTX_02_77)); LEADING_SPAN — ще `<ide_selection>`, HOST_ROWS — ще `[Request interrupted by user` |

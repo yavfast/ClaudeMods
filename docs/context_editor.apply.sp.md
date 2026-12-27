@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-27
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 > **Used by:** [курування історії](./context_editor.curation.sp.md) — спирається на [SP_CTX_02_04](#SP_CTX_02_04), [SP_CTX_02_07](#SP_CTX_02_07)
 >
@@ -37,6 +37,7 @@ Input:
 | mediaOwners | set<owner> | yes | усі власники медіа в розмові ([SP_CTX_02_10](#SP_CTX_02_10)) |
 | knownResults | set<string> | yes | `tool_use_id` результатів, які видно в API-поданні ([SP_CTX_02_10](#SP_CTX_02_10)) |
 | unmatchedPromptMedia | int | yes | ≥ 0; кількість повідомлень людини з медіа, не зіставлених з рядками |
+| unmatchedRows | set<int> | no | UnmatchedRows ([SP_CTX_02_10](#SP_CTX_02_10)): індекси вхідних рядків, де таке медіа може лежати; без поля — кожен рядок користувача без результатів |
 | apiTruncated | bool | yes | API-подання обрізане вікном: ApiCut(api) = `len(api) ≥ ROW_WINDOW − 1` ([SP_CTX_02_10](#SP_CTX_02_10); один предикат з калібруванням, [SP_CTX_02_34](./context_editor.telemetry.sp.md#SP_CTX_02_34)); тоді рядки до першого відомого результату можуть лежати поза поданням |
 | freeze | `{ api: list<json> }`? | no | передає лише HandleCompaction ([SP_CTX_02_07](#SP_CTX_02_07)) і лише для пакета з `keepCache`; засів — ні | заморожений префікс (фаза 23, [SP_CTX_DEC_22](./context_editor.decisions-21.sp.md#SP_CTX_DEC_22)): `api` — API-подання тієї самої розмови, з якого ResponseStart бачить межі відповідей |
 | newId | `(id) → string`? | no | фабрика FreshId для змінених викликів (`summarize`, носій `collapse`); без неї — FreshId; передають лише тести, щоб ідентифікатори були детерміновані (аудит PL_AUD_CTX, CF-14) |
@@ -46,7 +47,7 @@ Input:
 Output: `{ rows: list<Row>, report: ApplyReport, renamed: map<string, string>, prefix: int, folded: list<{ id, entry, edit, what }>, kept: map<QueuedEdit, list<int>> }` (`kept` — для кожного застосованого `collapse`, що щось обійшов, індекси рядків, які він лишив на місці, на вхідних рядках застосування; PL_FOLD, фаза 3, нижче; `folded` — застосовані правки-згортки з ідентифікатором: `entry` — індекс їхнього елемента в `report.originals`, `what` — джерело виводу чи перелік згорнутого; читає RecordFolds); `charsAfter` дораховує [SP_CTX_02_07](#SP_CTX_02_07); `renamed` — для кожної застосованої `summarize` її `tool_use_id` → FreshId, з яким пара стоїть у `rows` (читає InsertDeliveries, [SP_CTX_02_36](./context_editor.deliveries.sp.md#SP_CTX_02_36); фаза 20); `prefix` — довжина замороженого префікса: `rows[0..prefix)` — ті самі рядки входу з `handle`; без `freeze` — 0, з `freeze` без застосованої правки — `len(rows)`.
 
 Processing logic (pseudocode):
-    FUNCTION ApplyEdits(rows, edits, archive, media, mediaOwners, knownResults, unmatchedPromptMedia, apiTruncated, freeze):
+    FUNCTION ApplyEdits(rows, edits, archive, media, mediaOwners, knownResults, unmatchedPromptMedia, unmatchedRows, apiTruncated, freeze):
         note = archive ? " (original: " + archive + ", open with Read)" : ""   # заміна сама каже, як повернути оригінал (C_CTX_DEC_18)
         # PL_FOLD, фаза 1: для summarize, collapse і describe з ідентифікатором у foldIds на місці note стоїть FOLD_NOTE(id, archive)
         # (SP_FOLD_01_06), а в folded дописується { id, entry: len(report.originals), edit, what }; без foldIds (засів, тести) — note
@@ -69,8 +70,9 @@ Processing logic (pseudocode):
                     IF the folded rows hold a result whose id is not in knownResults,
                        or (apiTruncated AND the folded rows hold a user row without toolResults before the first row whose result is in knownResults):
                        failed "outside the API window; media unknown"     # без обрізання подання промпт перед першим результатом — звичайний
-                    IF unmatchedPromptMedia > 0 AND the folded rows hold a user row without toolResults:
-                       failed `span may hold prompt media that cannot be archived; describe that media first, or name its prompt rows that have text in "keep"`
+                    loose = UnmatchedIn(folded rows)   # unmatchedPromptMedia > 0: рядки користувача без toolResults, що є в unmatchedRows (без поля — усі такі рядки)
+                    IF loose not empty:
+                       failed `the span may hold prompt media that cannot be archived, in row(s) <#i, …>; name such a row in "keep" (a row of the person with text), or fold a span without it`   # номери — щонайбільше UNMATCHED_SHOWN (8), далі `and <n> more`; ту саму відмову дає PrepareEdits при постановці в чергу (SP_CTX_02_02)
                 rewrite, describe: {at} via anchor; IF not found: failed "the row it named is no longer there"
                     IF describe AND media has no paths for {row: at}: failed ("media could not be archived" IF {row: at} in mediaOwners OR media has the key ELSE NO_MEDIA_NOW)   # медіа цього рядка знайдено (PromptMatch на рядках застосування) і заархівовано саме цим застосуванням; інакше рядок не змінюється
             IF edit replaces media of an owner in mediaOwners AND media has no paths for it: failed "media could not be archived"   # collapse — власники лише згорнутих рядків
@@ -243,7 +245,7 @@ Processing logic (pseudocode):
             RETURN skip "no applicable edits"                                  # до будь-якої перебудови
         (edits, refused, pinned) = ScreenPinned(messages, selected, reg); refused → failed   # SP_CTX_02_03: pin і state одним кроком, як у BuildSeed; collapse не відхиляється — обходить закріплене в ApplyEdits (PL_FOLD, фаза 3)
         (edits, refused) = ScreenPerson(messages, edits, deliveries file, pinned); refused → failed   # SP_CTX_02_58
-        (found, knownResults, unmatchedPromptMedia, apiTruncated) = CollectMedia(api, messages); mediaOwners = keys(found)
+        (found, knownResults, unmatchedPromptMedia, unmatchedRows, apiTruncated) = CollectMedia(api, messages); mediaOwners = keys(found)
         id = now (ms); media = {}; n = 0
         FOR owner IN owners whose media the edits replace:
             FOR ref IN found[owner]:
@@ -251,7 +253,7 @@ Processing logic (pseudocode):
                 IF ref.data absent OR writing fails: drop media[owner]; BREAK      # ApplyEdits fails its edits
                 media[owner] += path
         archive = <archives>/<id>.json
-        (rows, report, renamed, prefix, kept) = ApplyEdits(messages, edits, archive, media, mediaOwners, knownResults, unmatchedPromptMedia, apiTruncated, freeze = q.keepCache ? { api } : none, pinned)   # pinned — від ScreenPinned: FoldSpan на рядках застосування; kept — рядки, які лишило кожне застосоване згортання; SP_CTX_02_04 FrozenPrefix лише на вибір агента (SP_CTX_DEC_22); типово prefix = 0, як до фази 23
+        (rows, report, renamed, prefix, kept) = ApplyEdits(messages, edits, archive, media, mediaOwners, knownResults, unmatchedPromptMedia, unmatchedRows, apiTruncated, freeze = q.keepCache ? { api } : none, pinned)   # pinned — від ScreenPinned: FoldSpan на рядках застосування; kept — рядки, які лишило кожне застосоване згортання; SP_CTX_02_04 FrozenPrefix лише на вибір агента (SP_CTX_DEC_22); типово prefix = 0, як до фази 23
         frozen = messages[0..prefix)                                   # ті самі рядки; кеш промпту тримається до них
         IF report.originals not empty AND writing archive (compact JSON, through a host command) fails:
             IF the dispatch was abandoned: RETURN skip "compaction abandoned; the batch stays queued"
@@ -353,7 +355,7 @@ Processing logic (pseudocode):
         owners = PromptMatch(api, rows)                     # SP_CTX_DEC_06: api index → row index
         FOR msg AT i IN user messages of api WITH top-level image/document blocks:
             IF i IN owners: result[{row: owners[i]}] += MediaRef(each top-level media block of msg)
-            ELSE unmatchedPromptMedia += 1
+            ELSE unmatchedPromptMedia += 1; unmatchedRows += UnmatchedRows(i)
         # фаза 32: результат, який завантажений ланцюжок показує двічі (оригінал і копія), дає медіа і tool_reference лише з першого блоку свого tool_use_id
         FOR block IN tool_result blocks of api WHERE block.content holds tool_reference blocks:   # фаза 32, SP_CTX_02_48 (CF-51)
             toolRefs[block.tool_use_id] = tool_name of each tool_reference block, in order
@@ -397,10 +399,33 @@ Processing logic (pseudocode):
 
 «Немає» (медіа йде в `unmatchedPromptMedia`), коли: пара не перевірилась або стоїть за першою неперевіреною (зсув: рядок, якого немає в одному з подань, а також відрізок, обрізаний вікном читання); наступна старша пара не перевірилась не на першому повідомленні API — тоді й ця пара не довірена (одна пара з порожнім текстом промпту не доводить, що зсуву немає); медіа не в першому повідомленні ходу або в повідомленні з `tool_result` (доставка посеред ходу, навичка plugin-hooks, пункт 43); голова ходу має не один рядок людини (два промпти без відповіді між ними). Помилка правила дає «немає», а не чужий рядок; зсув лишається непоміченим лише тоді, коли в сусідніх ходах однакові і промпт, і відповідь, і виклики. Медіа файлу з `@шлях` у терміналі хост кладе в повідомлення промпту — воно належить рядку промпту і зникає разом із перезібраним рядком (навичка plugin-hooks, пункт 44); так само зникають текстові вкладення цього промпту (вміст файлу з `@шлях`, нагадування) — їх `describe` не архівує, а лише попереджає (DESCRIBE_DROPS). PromptMatch рахується і при постановці (`context_edit`), і при застосуванні — на тодішніх рядках; при застосуванні «немає» відхиляє `describe` ([SP_CTX_02_04](#SP_CTX_02_04)). Еталонна реалізація для фікстур — `match_v3` у `.dev_flow/cache/media-spike/match.py`; код — `matchPrompts` у `hooks/media.ts`.
 
+**UnmatchedRows** — де може лежати медіа повідомлення, якому PromptMatch дав «немає». Лічильник `unmatchedPromptMedia` один на розмову, тож сам він забороняв би згортати будь-який рядок користувача (звіт сесії f25db886: три застосування поспіль відхилили кожен `collapse`; імовірна причина — хід із запитом-командою навички не перевіряється, бо в поданні API стоїть текст розгорнутої навички, якого в рядках немає (навичка plugin-hooks, пункт 46); подання API тієї сесії не збережене, тож причина саме того випадку не спостережена). Місце дають `tool_use_id`: вони стоять в обох поданнях незалежно від того, чи перевірились пари.
+
+    FUNCTION UnmatchedRows(i):                      # i — індекс повідомлення user з медіа верхнього рівня без власника
+        lo = −1; hi = len(rows)
+        FOR j FROM i DOWN TO 0: ids = tool_use і tool_result id повідомлення api[j], які є в rows   # власні tool_result повідомлення i — теж «до»
+            IF ids not empty: lo = min(first row holding id FOR id IN ids); BREAK
+        FOR j FROM i + 1 UP: ids = так само
+            IF ids not empty: hi = max(last row holding id FOR id IN ids); BREAK
+        RETURN rows k, lo < k < hi, role user без toolResults
+
+Рядок, що несе id двічі (завантажений ланцюжок: оригінал і копія), дає найширший проміжок: перший рядок для «до», останній для «після». Без id з одного боку (початок чи кінець розмови, вікно читання, розмова без викликів) цей бік відкритий до краю рядків. Власні `tool_result` повідомлення з медіа лічаться як «до» (промпт, який хост злив із результатом перерваного виклику): проміжок починається після рядка цього виклику. Доставки посеред ходу в поданні API немає (навичка plugin-hooks, пункт 43), її медіа цей набір не стосується: її слова береже правило слів людини ([SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)). Три перевірки ApplyEdits ([SP_CTX_02_04](#SP_CTX_02_04): `collapse`, `describe` лише вставки, `drop` рядка хоста) питають UnmatchedIn своїх рядків; `context_list` називає ці рядки одним рядком заголовка ([SP_CTX_02_01](./context_editor.edits.sp.md#SP_CTX_02_01)); порада на кінці етапу називає такі рядки людини в `keep` і мовчить лише тоді, коли такий рядок лишити не можна ([SP_CTX_02_75](./context_editor.stageadvice.sp.md#SP_CTX_02_75)). Правило 6 PromptMatch не змінюється: медіа й далі ніколи не прив'язується до чужого рядка.
+
+**Припущення UnmatchedRows про хост** (правило SPEC-06). (1) Рядки й подання API несуть ті самі `tool_use_id` в тому самому порядку, і рядок людини не переходить через виклик інструмента. Це припущення, не контракт хоста; на його користь — навичка plugin-hooks, пункти 47–52, і прогін рев'ю раунду 1 над сімома знімками хоста з `tests/media-fixtures.ts` (28 пар «медіа — рядок»: коли кожне повідомлення з медіа вважати незіставленим, справжній рядок-власник щоразу лежить у наборі). (2) Відмова `collapse` при постановці ([SP_CTX_02_02](./context_editor.edits.sp.md#SP_CTX_02_02)) спирається на те, що під час `tool.call` рядки й подання API закінчуються однаково, інакше остання пара не перевіриться й звичайний промпт із зображенням стане незіставленим лише на час виклику. Проба `.dev_flow/cache/live-test/unmatched-media/probe.py` (stream-json, sonnet, 2026-12-27):
+
+| Хост | Середовище | Що спостережено |
+|------|-----------|-----------------|
+| 2.1.358 | stream-json | `context_list` посеред ходу позначає `@` і промпт із зображенням попереднього ходу, і промпт із зображенням поточного ходу; рядка заголовка про незіставлене медіа немає: подання сходяться |
+| 2.1.358 | термінал | не спостережено |
+
+Якщо на іншому хості подання під час `tool.call` розійдуться, відмова при постановці буде зайвою (застосування після ходу те саме згортання прийняло б): ознака — рядок заголовка `context_list` про незіставлене медіа посеред ходу, якого немає між ходами.
+
 ## Changelog
 
 | Date | Change |
 |------|--------|
+| 2026-12-27 | 02_10 — UnmatchedRows: рядки, де може лежати незіставлене медіа промпту (між найближчими викликами інструментів); 02_04 — три перевірки питають про свої рядки, відмова `collapse` називає їх ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
+| 2026-12-27 | рев'ю раунд 1: 02_10 — припущення UnmatchedRows про хост із пробою; причина звіту названа ймовірною; медіа біля `tool_result` — промпт, злитий із результатом, а не доставка; порада на кінці етапу лишає рядки людини в `keep` ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-12-22 | 02_07 — після запису реєстру звіт отримує відкриті області (`report.open`, [SP_CTX_01_05](./context_editor.structures.sp.md#SP_CTX_01_05)) ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md)) |
 | 2026-11-17 | PL_HELP фаза 6 ([SP_HELP_02_12](./context_helper.batches.sp.md#SP_HELP_02_12), код `hooks/compaction.ts`): 02_07 — SKIP_IDLE_OVERTAKEN і для команди StartRun (пам'ять модуля `starting`), текст `start apply overtaken by a turn` |
 | 2026-11-17 | PL_HELP фаза 5 ([SP_HELP_02_11](./context_helper.batches.sp.md#SP_HELP_02_11), код `hooks/compaction.ts`): 02_07 — команда IdleRun, чию позначку хід уже минув, — `skip "idle apply overtaken by a turn"` зі зняттям позначки (SKIP_IDLE_OVERTAKEN); поле `idle` запису `apply` — лише поки позначка діє |

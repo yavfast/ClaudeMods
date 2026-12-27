@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-11
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-27
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 > **Used by:** [курування історії](./context_editor.curation.sp.md) — спирається на [SP_CTX_02_02](#SP_CTX_02_02), [SP_CTX_02_05](#SP_CTX_02_05)
 >
@@ -60,6 +60,8 @@ Errors:
 | BAD_FULL | `full: true` без `index` або з `index` поза `0..len-1`; `index` без `full: true` | дати `index` рядка з переліку |
 | DENIED_FAILURE | збій під час побудови переліку | повторити пізніше; причина в повідомленні |
 
+Незіставлене медіа ([SP_CTX_02_10](./context_editor.apply.sp.md#SP_CTX_02_10), UnmatchedRows). Коли такі рядки є, заголовок (і з `count: 0`) несе рядок `Prompt media the mod could not tie to a row may lie in row(s) <#i, …>: a collapse that folds one is refused (name it in "keep", or leave it out of the span).`; номерів щонайбільше UNMATCHED_SHOWN, далі `and <n> more`.
+
 Згадування (PL_FOLD, фаза 2; [SP_FOLD_02_07](./context_folds.sp.md#SP_FOLD_02_07)). Коли в обліку є неповернуті згадування, заголовок несе рядок `Recalled levels in the conversation: <N> (<ids>)`, а за наявності належних — ще `; <K> return with your next batch of edits`. Перелік `folds` позначає згортку з неповернутим згадуванням словом `recalled`.
 
 ### 02_02. context_edit  {#SP_CTX_02_02}
@@ -103,8 +105,9 @@ Processing logic (pseudocode):
         rows = CurrentRows()                                           # SP_CTX_02_18
         edits = edits with each resolvable `ref` of summarize/drop replaced by its tool_use_id (ResolveRef(ref, rows, callId), SP_CTX_02_17); an unresolved one keeps its reason for PrepareEdits
         lastLine = some edit resolved "last" ? "\"last\" = " + CallLabel(that call) : none   # фаза 21: агент бачить, яку пару назвав last
-        hasMedia = edits hold a describe ? owner ∈ keys(CollectMedia(API form, rows).found) : false   # SP_CTX_02_10; API-подання читається лише для describe
-        (queued, errors) = PrepareEdits(rows, edits, TagRegistry, hasMedia)   # реєстр unreadable → без перевірки pin; HandleCompaction відхилить кожну правку
+        seen = edits hold a describe or a collapse ? CollectMedia(API form, rows) : none   # SP_CTX_02_10; API-подання читається лише для describe і collapse
+        hasMedia = owner ∈ keys(seen.found), без читання — false
+        (queued, errors) = PrepareEdits(rows, edits, TagRegistry, hasMedia, seen.unmatchedRows)   # collapse, чиї згорнуті рядки (FoldSpan) мають рядок з unmatchedRows, відхиляється тут текстом ApplyEdits (SP_CTX_02_04), а не після кінця ходу   # реєстр unreadable → без перевірки pin; HandleCompaction відхилить кожну правку
         deliveries = read QueuedDeliveries (unreadable or missing → none)   # SP_CTX_01_22; лише для правила слів людини
         (queued, errors) = queued without the edits PersonWords refuses (rows, deliveries, pins of the registry), their reasons added to errors   # SP_CTX_02_58: відмова, не попередження; після обходу згортання (SP_CTX_02_03)
         REQUIRE len(q.edits) + len(queued) <= MAX_QUEUE_EDITS AND size of the new file <= MAX_QUEUE_BYTES
@@ -161,7 +164,7 @@ Processing logic (pseudocode):
 
 ### 02_03. PrepareEdits  {#SP_CTX_02_03}
 
-> **Курування:** шоста операція `state` і її винятки з правила `state` і ScreenPinned — [SP_CTX_02_67](./context_editor.curation.slot.sp.md#SP_CTX_02_67); ціль `host` правки `drop` (HOST_EXCLUSIVE, HOST_UNKNOWN, HOST_TWICE; HOST_MEDIA — лише при застосуванні) — [SP_CTX_02_61](./context_editor.curation.hostrows.sp.md#SP_CTX_02_61); описаний промпт — слова людини, [SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58); `describe` вставленого тексту — [SP_CTX_02_59](./context_editor.curation.edits.sp.md#SP_CTX_02_59).
+> **Курування:** шоста операція `state` і її винятки з правила `state` і ScreenPinned — [SP_CTX_02_67](./context_editor.curation.slot.sp.md#SP_CTX_02_67); ціль `host` правки `drop` (HOST_EXCLUSIVE, HOST_UNKNOWN, HOST_TWICE; HOST_MEDIA і HOST_UNMATCHED — лише при застосуванні) — [SP_CTX_02_61](./context_editor.curation.hostrows.sp.md#SP_CTX_02_61); описаний промпт — слова людини, [SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58); `describe` вставленого тексту — [SP_CTX_02_59](./context_editor.curation.edits.sp.md#SP_CTX_02_59).
 
 Purpose: перевірити правки на поточній розмові і поставити якорі. Відхилення однієї правки не зупиняє інших.
 
@@ -175,6 +178,7 @@ Purpose: перевірити правки на поточній розмові 
 | describe | рядок `index` існує, має роль `user`, не має результатів, має медіа за [SP_CTX_02_10](./context_editor.apply.sp.md#SP_CTX_02_10) або вставлені блоки ([SP_CTX_02_59](./context_editor.curation.edits.sp.md#SP_CTX_02_59)) | `index out of range` / `describe applies to a user prompt row; use summarize for tool results` / `no media or pasted text found in that row` |
 | collapse з `keep` (PL_FOLD, фаза 3; [SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)) | `keep` — масив цілих, не більше MAX_KEEP, кожен індекс один раз (форма правки); кожен індекс лежить у `from..to` і називає рядок людини (PersonRow, [SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)) — перевіряється після свіжості індексів і перед рештою правил цілі | `"keep" lists the indexes of the person's message rows inside the range that stay verbatim, each once, at most <MAX_KEEP>; take them from context_list` (BAD_KEEP) |
 | collapse, обхід (FoldSpan; PL_FOLD, фаза 3) | після правил цілі: серед рядків проміжку є хоч один, якого згортання не обходить; обхід не розриває пари виклику; перший згорнутий рядок — не рядок 0 розмови (перевіряються в цьому порядку) | `every row of the range stays (pinned, the state slot or in "keep"); narrow the range` (NOTHING_TO_FOLD) / `a row that stays (pinned, the state slot or one in "keep") would part a tool call from its result; split the range around it or remove the pin` (KEEP_SPLITS_PAIR) / `the range would replace the first row of the conversation, which cannot become your own row; name it in "keep" or start the range after it` (HEAD_ROW) |
+| collapse, незіставлене медіа ([SP_CTX_02_10](./context_editor.apply.sp.md#SP_CTX_02_10), UnmatchedRows) | після обходу: серед згорнутих рядків (FoldSpan) немає рядка з `unmatchedRows`. Перевіряється лише коли `context_edit` прочитав API-подання ([SP_CTX_02_02](#SP_CTX_02_02)); без набору (діапазон тегу `disposable`) таке згортання відхиляє застосування тим самим текстом | `the span may hold prompt media that cannot be archived, in row(s) <#i, …>; name such a row in "keep" (a row of the person with text), or fold a span without it` |
 | collapse, rewrite, describe | межа поточної розмови не змінилась від останнього `context_list` з рядками чи звіту закриття етапу у цьому процесі ([SP_CTX_02_18](./context_editor.tags.sp.md#SP_CTX_02_18)) | `the conversation was compacted since your last context_list; call context_list with a page of rows (count > 0) for current indexes — count 0 and "full" do not renew them` (STALE_INDEXES; перегляд одного рядка `full` теж `listedKey` не оновлює; той самий текст — у відмові INDEXES_STALE `context_tag` і `context_note`; фаза 18: до неї текст радив лише «call context_list again», і haiku в живому прогоні фази 15 після `/compact` викликала `context_list` з `count: 0` і далі отримувала відмову). Коли мод не має жодної сторінки з рядками (`listedKey` немає), причина інша — NO_LISTING ([SP_CTX_01_12](./context_editor.constants.sp.md#SP_CTX_01_12)): `indexes come from a context_list page, and the mod holds none of this session; call context_list with a page of rows (count > 0) first — count 0 and "full" do not count` |
 | будь-яка, крім `collapse` | ціль (пара разом з обома її рядками, рядок) не має тегу `pin`; `collapse` рядки й пари під `pin` у своєму проміжку обходить (FoldSpan нижче) | `target is pinned; remove the pin with context_tag first` |
 | будь-яка, крім `collapse` і крім `rewrite` і `state` рядка з тегом `state` | ціль (як у рядку вище) не містить рядка з тегом `state`; `collapse` рядок слота обходить ([C_CTX_DEC_19](./context_editor.methods.concept.md#C_CTX_DEC_19)) | `target holds the state slot; change it by rewrite of that row, or by the state op once it has items, or remove its state tag first` |
@@ -203,7 +207,7 @@ Purpose: перевірити правки на поточній розмові 
             IF exactly one of c, i is in stays, OR (both are in stays AND c < first < i): reason KEEP_SPLITS_PAIR   # друга умова: запис став би між викликом і його результатом
         IF first = 0: reason HEAD_ROW                                     # розмова не починається рядком асистента
 
-Порядок перевірок правки `collapse`: форма (зокрема форма `keep`) → свіжість індексів (STALE_INDEXES чи NO_LISTING) → `keep` (BAD_KEEP) → межі, кінець лише з thinking, цілісність пар проміжку → обхід (NOTHING_TO_FOLD, KEEP_SPLITS_PAIR, HEAD_ROW) → слова людини (PersonDelivered серед згорнутих рядків, [SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)). Якорі правки в черзі — перший і останній рядок проміжку й по одному на кожен індекс `keep` у порядку `keep` ([SP_CTX_01_03](./context_editor.structures.sp.md#SP_CTX_01_03)). Обхід рахується наново при застосуванні на рядках події ([SP_CTX_02_04](./context_editor.apply.sp.md#SP_CTX_02_04)): пін, поставлений після постановки правки, згортання обходить, а не відхиляється. Діапазон тегу `disposable` проходить ті самі перевірки ([SP_CTX_02_11](./context_editor.tags.sp.md#SP_CTX_02_11)).
+Порядок перевірок правки `collapse`: форма (зокрема форма `keep`) → свіжість індексів (STALE_INDEXES чи NO_LISTING) → `keep` (BAD_KEEP) → межі, кінець лише з thinking, цілісність пар проміжку → обхід (NOTHING_TO_FOLD, KEEP_SPLITS_PAIR, HEAD_ROW) → незіставлене медіа (UnmatchedIn серед згорнутих рядків, коли набір є) → слова людини (PersonDelivered серед згорнутих рядків, [SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)). Якорі правки в черзі — перший і останній рядок проміжку й по одному на кожен індекс `keep` у порядку `keep` ([SP_CTX_01_03](./context_editor.structures.sp.md#SP_CTX_01_03)). Обхід рахується наново при застосуванні на рядках події ([SP_CTX_02_04](./context_editor.apply.sp.md#SP_CTX_02_04)): пін, поставлений після постановки правки, згортання обходить, а не відхиляється. Діапазон тегу `disposable` проходить ті самі перевірки ([SP_CTX_02_11](./context_editor.tags.sp.md#SP_CTX_02_11)), крім незіставленого медіа: набір рядків йому не передається, тож таке згортання відхиляє застосування.
 
 Пари розгортання (PL_FOLD, фаза 2; [SP_FOLD_02_03](./context_folds.sp.md#SP_FOLD_02_03)). QueueEdits отримує неповернуті згадування з обліку згорток. `summarize` пари, для якої є запис згадування, стає в чергу з `via: "return"`. Після виклику, що прийняв хоча б одну правку, AddReturns перераховує правки повернення мода: попередні зникають, і кожне належне згадування отримує одну, якщо його пара є в розмові, не під піном і не є ціллю іншої правки пакета чи частиною її проміжку; черга не росте понад MAX_QUEUE_EDITS, а межа черги для правок агента рахується без правок повернення мода: вони поступаються місцем. Виклик без прийнятої правки правок повернення не додає. Результат `context_edit` рахує `pending` без правок повернення мода й називає їх окремим реченням.
 
@@ -229,6 +233,8 @@ Output: рядки і `removed` — кількість прибраних слу
 
 | Date | Change |
 |------|--------|
+| 2026-12-27 | 02_01 — рядок заголовка про незіставлене медіа; 02_02 — API-подання читається й для `collapse`, який відхиляється при постановці в чергу ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
+| 2026-12-27 | рев'ю раунд 1: 02_03 — рядок таблиці й крок порядку перевірок `collapse` про незіставлене медіа; діапазон тегу `disposable` цієї перевірки при постановці не має ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-12-24 | 02_02 — PersonText знімає провідний `<ide_selection>` і не вважає словами людини рядок хоста `[Request interrupted by user…]` ([SP_CTX_02_77](./context_editor.stages.sp.md#SP_CTX_02_77), рев'ю задачі last-message-note) |
 | 2026-12-22 | 02_02 — опис `resume` радить `false`, коли запит людини завершено; 02_03 — NO_LISTING, коли мод не має переліку цієї сесії ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункти 2–3) |
 | 2026-12-03 | 02_02 — опис полів `summary`, `text`, `description` у схемі радить ADVISED_TEXT; 02_03 — CheckShape не відхиляє довгий текст (відмови `<field> is too long` немає) ([SP_CTX_DEC_47](./context_editor.decisions-21.sp.md#SP_CTX_DEC_47)) |

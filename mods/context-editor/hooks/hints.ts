@@ -305,6 +305,7 @@ function givenSoFar(state: HintState | undefined): { given?: number } {
 
 export type HintOutcome =
   | 'none'
+  | 'unmatched-media'
   | 'no-registry'
   | 'short-run'
   | 'no-size'

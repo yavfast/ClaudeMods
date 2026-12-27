@@ -1,6 +1,6 @@
 import type { SessionMessage } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
-import { prepare, type QueuedEdit } from '../hooks/edits'
+import { collectMedia, prepare, type QueuedEdit } from '../hooks/edits'
 import { answerText, HINT_STEP, newHintMemo, SUGGESTION } from '../hooks/hints'
 import type { QueuedDelivery } from '../hooks/deliveries'
 import { EMPTY_QUEUE, personRefusal } from '../hooks/queue'
@@ -92,6 +92,35 @@ test('StageSpan — повідомлення людини посеред ход�
   expect(takes(thought, early)).toEqual([])
   // the host's own delivery bars nothing
   expect(stageSpan(rows, {}, 9, [{ ...delivered[0]!, kind: 'task' }])).toEqual({ first: 1, last: 8 })
+})
+
+test('StageEndAdvice — незіставлене медіа: no line when a row where prompt media may lie cannot be kept; a person\'s row goes into "keep"; a row outside the span changes nothing', async () => {
+  const rows = session(100, 8_000, [prompt('start'), reply('ready'), prompt('<system-reminder>\nnote\n</system-reminder>')])
+  const loose = harness(rows)
+  // one image no row can be tied to: every user row without results may hold it
+  loose.io.api = async () => [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'eA==' } }] }]
+  expect(await stageEndAdvice(loose.io, newHintMemo(), 's', 'mark')).toEqual({ outcome: 'unmatched-media' })
+  const clean = harness(rows)
+  clean.io.api = async () => []
+  expect((await stageEndAdvice(clean.io, newHintMemo(), 's', 'mark')).outcome).toBe('hint')
+  const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'eA==' } }
+  // the media lies before the first call: row #0 is outside the span, row #2 is the turn's request, kept already
+  const plain = session(100)
+  const outside = harness(plain)
+  outside.io.api = async () => [{ role: 'user', content: [image, { type: 'text', text: 'other words' }] }, { role: 'assistant', content: [{ type: 'tool_use', id: 'a0', name: 'Read', input: {} }] }]
+  const kept = await stageEndAdvice(outside.io, newHintMemo(), 's', 'mark')
+  expect(kept.outcome).toBe('hint')
+  expect(kept.line).toContain('"from_index":1,"to_index":202,"keep":[2],')
+  // an earlier prompt of the person inside the span: the call keeps it beside the request, and PrepareEdits takes that call
+  const earlier = session(100, 8_000, [prompt('start'), reply('ready'), prompt('look at this'), reply('seen')])
+  const inside = harness(earlier)
+  const lone = [{ role: 'user', content: [image] }]
+  inside.io.api = async () => lone
+  const around = await stageEndAdvice(inside.io, newHintMemo(), 's', 'mark')
+  expect(around.outcome).toBe('hint')
+  expect(around.line).toContain('"keep":[2,4],')
+  const call = JSON.parse(/context_edit with (\{.*?\}\]\}), then/.exec(around.line!)![1]!) as { edits: unknown[] }
+  expect(prepare(earlier, call.edits, undefined, undefined, undefined, [], [], collectMedia(lone, earlier).unmatchedRows).errors).toEqual([])
 })
 
 function harness(rows: SessionMessage[], s: { reg?: Partial<TagRegistry>; tokens?: number; window?: number; edits?: QueuedEdit[]; conversation?: number } = {}) {
