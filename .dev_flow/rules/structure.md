@@ -193,7 +193,7 @@ summary: `plan rev ${rev}: ${counted(stages.length, 'stage')} (${kept} kept from
 
 ## STRUCT-08 — Name a mod's own tools by their full host names in a text the agent reads where no call of them stands before it (should)  {#STRUCT-08}
 
-**Applies to:** `mods/*/hooks/**` — texts a mod puts before the agent at a point where the conversation holds no call of the mod's tools: the hidden context of the session's first prompt, an intro after a compaction, the row or report standing where an apply removed the agent's own calls.
+**Applies to:** `mods/*/hooks/**` — texts a mod puts before the agent at a point where the conversation holds no call of the mod's tools: the hidden context of a prompt, a suggestion line (the agent may not have opened the skill that gives the prefix rule), an intro after a compaction, the row or report standing where an apply removed the agent's own calls.
 
 At such a point name the tool as the host lists it, `mcp__<plugin>__<name>` (from the module's prefix constant, e.g. `OWN_TOOLS`), at least in every call example and in one sentence that gives the prefix rule; elsewhere a short name may stay. The host registers a plugin's tool only under the full name, and the model copies the name from the text it read last.
 
@@ -204,8 +204,8 @@ context-editor's guide, INTRO_TEXT, trace row and apply report named `context_ta
 
 **Correct:**
 ```ts
-// mods/context-editor/hooks/stages.ts
-export const TOOL_NAMES = `Call the mod's tools by their full names, as your tool list gives them: ${OWN_TOOLS}context_tag, not context_tag; …`
+// mods/context-editor/hooks/stageadvice.ts (StageEndText), hooks/hints.ts (SuggestionText)
+`… can become one stage record. Call ${OWN_TOOLS}context_edit with ${JSON.stringify(call)}, then end the turn …`
 ```
 
 **Incorrect:**

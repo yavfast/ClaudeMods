@@ -9,7 +9,7 @@ import type { SessionMessage } from 'claude-code'
 import { breakEven, cacheCost, cacheShape, requestsSoFar, verdictOf, type Verdict } from './cache'
 import { personDelivered, type QueuedDelivery } from './deliveries'
 import { indexRows, OWN_TOOLS, personRowKind, thinkingOnly, touchedBy } from './edits'
-import { claim, HINT_BATCH, HINT_CANDIDATES, measure, once, requestsText, stepThreshold, SUGGESTION, verdictText, type Deadline, type HintIO, type HintMemo, type HintOutcome } from './hints'
+import { answerText, claim, given, HINT_BATCH, HINT_CANDIDATES, measure, once, requestsText, stepThreshold, SUGGESTION, verdictText, type Deadline, type HintIO, type HintMemo, type HintOutcome } from './hints'
 import { charsOf, isCollapseRow, resultsOf, rowChars } from './rows'
 import { carrierRow, markIndex, tokensText, turnPrompt } from './stages'
 import type { TagRegistry } from './tags'
@@ -99,13 +99,14 @@ export function stageSpan(rows: readonly SessionMessage[], reg: Pick<TagRegistry
   return { ...best, ...(p >= best.first && p <= best.last && personRowKind(rows[p]) ? { keep: p } : {}) }
 }
 
-export type StageOffer = StageSpan & { stage: string; freed: number; conversation: number; rewrite: number; rStar: number; rHat: number; verdict: Exclude<Verdict, 'not-yet'> }
+// `given`, `opened`: the arguments of AnswerText ([SP_CTX_02_85])
+export type StageOffer = StageSpan & { stage: string; freed: number; conversation: number; rewrite: number; rStar: number; rHat: number; verdict: Exclude<Verdict, 'not-yet'>; given: number; opened: boolean }
 
 // [SP_CTX_02_75] StageEndText: one line; the call in it is JSON as it stands.
 export function stageEndText(o: StageOffer): string {
   const keep = o.keep !== undefined ? `"keep":[${o.keep}],` : ''
   const call = `{"edits":[{"op":"collapse","from_index":${o.first},"to_index":${o.last},${keep}"summary":"<goal; decisions with their reasons; facts with sources; changed files; open questions; the person's words still in force>"}]}`
-  return `${SUGGESTION} stage "${o.stage}" of your plan ended: rows #${o.first}..#${o.last}, not compressed yet (~${tokensText(o.freed)} of the ~${tokensText(o.conversation)} conversation) can become one stage record. Call ${OWN_TOOLS}context_edit with ${call}, then end the turn with a one-line status: the session resumes by itself (when the request is finished, add "resume": false). It rewrites the prompt cache once (~${tokensText(o.rewrite)}); pays back after ~${requestsText(o.rStar)} requests, this conversation has made ~${requestsText(o.rHat)} → ${verdictText(o.verdict)}. Leave it if the next stage still needs these rows; a skill or a file read in them goes too: the apply report lists what went, with the call to open each again. Your call: nothing runs unless you do it.`
+  return `${SUGGESTION} stage "${o.stage}" of your plan ended: rows #${o.first}..#${o.last}, not compressed yet (~${tokensText(o.freed)} of the ~${tokensText(o.conversation)} conversation) can become one stage record. Call ${OWN_TOOLS}context_edit with ${call}, then end the turn with a one-line status: that is no stop for the person, the mod applies the edit and resumes the session by itself at once (when the request is finished, add "resume": false). It rewrites the prompt cache once (~${tokensText(o.rewrite)}); pays back after ~${requestsText(o.rStar)} requests, this conversation has made ~${requestsText(o.rHat)} → ${verdictText(o.verdict)}. A skill or a file read in these rows goes too: the apply report lists what went, with the call to open each again. That the next stage still needs these rows is a reason to decline. ${answerText(o.given, o.opened)}`
 }
 
 export type StageAdviceIO = HintIO & {
@@ -153,9 +154,10 @@ export function stageEndAdvice(io: StageAdviceIO, memo: HintMemo, stage: string,
     const rHat = requestsSoFar(shape)
     const verdict = verdictOf(rStar, rHat)
     if (verdict === 'not-yet') return { outcome: 'not-worth' }
-    const line = stageEndText({ ...span, stage, freed, conversation, rewrite, rStar, rHat, verdict })
+    const n = given(state, tokens)
+    const line = stageEndText({ ...span, stage, freed, conversation, rewrite, rStar, rHat, verdict, given: n, opened: reg.guideOpened === true })
     if (d.expired) return { outcome: 'expired' }
-    const got = await claim(io, state, { ...(state?.proposed !== undefined ? { proposed: state.proposed } : {}), tokens, marks: aliases.value.next, boundary: tokens }, d)
+    const got = await claim(io, state, { ...(state?.proposed !== undefined ? { proposed: state.proposed } : {}), tokens, marks: aliases.value.next, boundary: tokens, given: n }, d)
     if (got === 'late') return { outcome: 'expired' }
     if (got === 'taken') return { outcome: 'not-claimed' }
     memo.checked = undefined

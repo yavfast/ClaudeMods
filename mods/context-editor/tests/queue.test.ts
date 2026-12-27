@@ -24,7 +24,7 @@ import {
   type QueueIO,
 } from '../hooks/queue'
 import type { Read } from '../hooks/store'
-import { adviceFor, adviseWaiting, GUIDE_FRAME, guideText, INTRO_WITH_NAMES, introFor, STAGE_ADVICE, waitingAdvice, withIntroduced } from '../hooks/stages'
+import { adviceFor, adviseWaiting, introWith, STAGE_ADVICE, START_REQUEST, waitingAdvice, withGuideOpened, withIntroduced } from '../hooks/stages'
 import { EMPTY_REGISTRY, type TagRegistry } from '../hooks/tags'
 import type { QueuedDelivery } from '../hooks/deliveries'
 import { AGENT_TEXT, PERSON_TEXT, TASK_TEXT } from './delivery-fixtures'
@@ -324,11 +324,11 @@ test('context_edit — правка знімає очікування: an accept
 
 // A host for DeliverReport: the queue and the registry in memory, bound as
 // register.ts binds them (intro, advice and their writes from stages.ts).
-function deliverHarness(queue: Queue, reg: Read<TagRegistry> = missingRead({ ...EMPTY_REGISTRY }), over: Partial<DeliverIO<{ drop?: unknown }>> = {}, guide?: string) {
-  const log = { queue, reg, seen: [] as (readonly string[])[], inTurn: false }
+function deliverHarness(queue: Queue, reg: Read<TagRegistry> = missingRead({ ...EMPTY_REGISTRY }), over: Partial<DeliverIO<{ drop?: unknown }>> = {}) {
+  const log = { queue, reg, seen: [] as (readonly string[])[], inTurn: false, pointer: null as string | null }
   const io: DeliverIO<{ drop?: unknown }> = {
     readQueue: async () => okRead(log.queue),
-    intro: async () => introFor(log.reg, guide),
+    intro: async () => introWith(log.reg, async () => log.pointer),
     advice: async () => adviceFor(log.reg),
     advised: async () => {
       const next = adviseWaiting(log.reg)
@@ -346,10 +346,11 @@ function deliverHarness(queue: Queue, reg: Read<TagRegistry> = missingRead({ ...
   return { io, log }
 }
 
-const introduced = (): Read<TagRegistry> => okRead({ ...EMPTY_REGISTRY, introduced: true })
+// the intro delivered and the skill opened: no START_REQUEST with a prompt
+const introduced = (): Read<TagRegistry> => okRead({ ...EMPTY_REGISTRY, introduced: true, guideOpened: true })
 const BLOCK_A = { name: 'A', after: null, end: { anchor: 'user|r:a|', hint: 2 }, turn: 1 }
 // [SP_CTX_DEC_37] the mark left block "A" waiting
-const waitingA = (extra: Partial<TagRegistry> = {}): Read<TagRegistry> => okRead({ ...EMPTY_REGISTRY, introduced: true, lastClosed: BLOCK_A, waiting: 'marked', ...extra })
+const waitingA = (extra: Partial<TagRegistry> = {}): Read<TagRegistry> => okRead({ ...EMPTY_REGISTRY, introduced: true, guideOpened: true, lastClosed: BLOCK_A, waiting: 'marked', ...extra })
 const waitingOf = (r: Read<TagRegistry>) => (r.state === 'unreadable' ? undefined : r.value.waiting)
 
 test('deliverReport removes the report only once the prompt entered', async () => {
@@ -390,32 +391,48 @@ test('DeliverReport — один раз: a report in the queue, two prompts in a
   expect(h.log.queue.reportResume).toBe(false)
 })
 
-test('SessionIntro — перший промпт: the hidden context starts with INTRO_TEXT; once entered, introduced; the second prompt goes without it', async () => {
+test('SessionIntro — прохання відкрити навичку: START_REQUEST with every prompt until the skill is opened; once entered, introduced', async () => {
   const h = deliverHarness({ ...EMPTY_QUEUE, report: 'R', reportId: 3 })
   await deliverReport(h.io)
   await deliverReport(h.io)
-  expect(h.log.seen).toEqual([[INTRO_WITH_NAMES, 'R'], []])
+  expect(h.log.seen).toEqual([[START_REQUEST, 'R'], [START_REQUEST]])
   expect(h.log.reg.state === 'ok' && h.log.reg.value.introduced).toBe(true)
-  // a registry with introduced = false gets it too
-  const fresh = deliverHarness({ ...EMPTY_QUEUE }, okRead({ ...EMPTY_REGISTRY }))
-  await deliverReport(fresh.io)
-  expect(fresh.log.seen).toEqual([[INTRO_WITH_NAMES]])
+  // [SP_CTX_02_86] the skill opened: the next prompt goes without the line
+  h.log.reg = okRead(withGuideOpened(h.log.reg)!)
+  await deliverReport(h.io)
+  expect(h.log.seen[2]).toEqual([])
 })
 
-test('SessionIntro — перший промпт (фаза 33): the guide in place of INTRO_TEXT; GUIDE_UNREAD gives INTRO_TEXT', async () => {
-  const guide = guideText('---\nname: x\n---\n\n# Guide\n\nbody\n')!
-  const h = deliverHarness({ ...EMPTY_QUEUE, report: 'R', reportId: 3 }, undefined, {}, guide)
+test("SessionIntro — вказівка на огляд середовища: with the first prompt only, alone when the skill is already opened", async () => {
+  const h = deliverHarness({ ...EMPTY_QUEUE })
+  h.log.pointer = 'POINTER'
   await deliverReport(h.io)
   await deliverReport(h.io)
-  expect(h.log.seen).toEqual([[GUIDE_FRAME + '# Guide\n\nbody', 'R'], []])
-  expect(h.log.reg.state === 'ok' && h.log.reg.value.introduced).toBe(true)
+  expect(h.log.seen).toEqual([[`${START_REQUEST}\n\nPOINTER`], [START_REQUEST]])
+  // after another compaction that stands the pointer rides again, once
+  const again = deliverHarness({ ...EMPTY_QUEUE }, okRead({ ...EMPTY_REGISTRY, introduced: true, reintroduce: true }))
+  again.log.pointer = 'POINTER'
+  await deliverReport(again.io)
+  await deliverReport(again.io)
+  expect(again.log.seen).toEqual([[`${START_REQUEST}\n\nPOINTER`], [START_REQUEST]])
+  // a handed-off session whose own first turn opened the skill: the pointer alone, then nothing
+  const opened = deliverHarness({ ...EMPTY_QUEUE }, okRead({ ...EMPTY_REGISTRY, guideOpened: true }))
+  opened.log.pointer = 'POINTER'
+  await deliverReport(opened.io)
+  await deliverReport(opened.io)
+  expect(opened.log.seen).toEqual([['POINTER'], []])
+  expect(opened.log.reg.state === 'ok' && opened.log.reg.value.introduced).toBe(true)
+  // no inventory yet: the prompt is still the first one, and it is recorded
+  const none = deliverHarness({ ...EMPTY_QUEUE }, okRead({ ...EMPTY_REGISTRY, guideOpened: true }))
+  await deliverReport(none.io)
+  expect(none.log.seen).toEqual([[]])
+  expect(none.log.reg.state === 'ok' && none.log.reg.value.introduced).toBe(true)
 })
 
-test('SessionIntro — після чужої компактизації: reintroduce gives INTRO_TEXT once, then clears; never the guide', async () => {
-  const h = deliverHarness({ ...EMPTY_QUEUE }, okRead({ ...EMPTY_REGISTRY, introduced: true, reintroduce: true }), {}, 'GUIDE')
+test('SessionIntro — після чужої компактизації: reintroduce clears once the prompt entered', async () => {
+  const h = deliverHarness({ ...EMPTY_QUEUE }, okRead({ ...EMPTY_REGISTRY, introduced: true, reintroduce: true }))
   await deliverReport(h.io)
-  await deliverReport(h.io)
-  expect(h.log.seen).toEqual([[INTRO_WITH_NAMES], []])
+  expect(h.log.seen).toEqual([[START_REQUEST]])
   expect(h.log.reg.state === 'ok' && h.log.reg.value).toEqual({ ...EMPTY_REGISTRY, introduced: true })
 })
 
@@ -433,7 +450,7 @@ test('SessionIntro — промпт відхилено / реєстр нечит
   })
   await deliverReport(unwritten.io)
   await deliverReport(unwritten.io)
-  expect(unwritten.log.seen).toEqual([[INTRO_WITH_NAMES], [INTRO_WITH_NAMES]])
+  expect(unwritten.log.seen).toEqual([[START_REQUEST], [START_REQUEST]])
 })
 
 test('DeliverReport — порада про блок, що чекає: WaitingAdvice of block "A" after the report, no indexes; once entered, advised', async () => {
@@ -462,7 +479,7 @@ test('DeliverReport — /compact важливіший: COMPACT_ADVICE and no Wai
 })
 
 test('DeliverReport — OPTIMIZE_LEGACY: a mark request of an older version gives no advice and is cleared once entered', async () => {
-  const h = deliverHarness({ ...EMPTY_QUEUE, optimize: true }, okRead({ ...EMPTY_REGISTRY, introduced: true, lastClosed: BLOCK_A }))
+  const h = deliverHarness({ ...EMPTY_QUEUE, optimize: true }, okRead({ ...EMPTY_REGISTRY, introduced: true, guideOpened: true, lastClosed: BLOCK_A }))
   await deliverReport(h.io)
   expect(h.log.seen).toEqual([[]])
   expect(h.log.queue.optimize).toBe(false)

@@ -1,7 +1,7 @@
 import type { SessionMessage } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 import { prepare, type QueuedEdit } from '../hooks/edits'
-import { HINT_STEP, newHintMemo, SUGGESTION } from '../hooks/hints'
+import { answerText, HINT_STEP, newHintMemo, SUGGESTION } from '../hooks/hints'
 import type { QueuedDelivery } from '../hooks/deliveries'
 import { EMPTY_QUEUE, personRefusal } from '../hooks/queue'
 import { COLLAPSED_OPENER, totalChars } from '../hooks/rows'
@@ -142,7 +142,10 @@ test('StageEndAdvice — вигідно: the line names the rows and the verdict
   expect(done.queued.length).toBe(1)
   expect(log.listed).toEqual(['K'])
   const tokens = log.reg.hint!.tokens
-  expect(log.reg.hint).toEqual({ tokens, marks: 9, proposed: 7, boundary: tokens })
+  expect(log.reg.hint).toEqual({ tokens, marks: 9, proposed: 7, boundary: tokens, given: 1 })
+  // [SP_CTX_02_85] the end of the line: ending the turn is no stop, a reason to decline, what the agent owes
+  expect(line).toContain('that is no stop for the person, the mod applies the edit and resumes the session by itself at once')
+  expect(line.endsWith(`That the next stage still needs these rows is a reason to decline. ${answerText(1, false)}`)).toBe(true)
   expect(parseRegistry(JSON.stringify(log.reg)).state).toBe('ok')
 })
 

@@ -24,7 +24,6 @@ import {
   refreshAndLog,
   rememberDescribed,
   sessionDigest,
-  withPointer,
   type EnvIO,
   type EnvRead,
   type MachineInventory,
@@ -304,9 +303,6 @@ test('EnvPointer — вступ: the intro text gets the pointer after an empty 
   d.files.set(projectFile(DIR, ROOT), JSON.stringify(project()))
   const pointer = await pointerFor(io)
   expect(pointer).toContain('(Claude Code 2.1.337, collected 2026-12-06)')
-  expect(withPointer('INTRO', pointer)).toBe(`INTRO\n\n${pointer}`)
-  expect(withPointer(undefined, pointer)).toBe(undefined)
-  expect(withPointer('INTRO', null)).toBe('INTRO')
 })
 
 test('SkillDelivery — текст при відкритті: the stored files and the lists of this moment; no home folder or no files → not collected', async () => {

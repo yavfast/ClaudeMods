@@ -94,11 +94,15 @@ export function newHostMemory(): HostMemory {
   return { window: false, candidates: [] }
 }
 
+// A skill's name as a Skill call or a command gives it: trimmed, no leading slash.
+function skillNameOf(name: unknown): string {
+  return typeof name === 'string' ? name.trim().replace(/^\//, '') : ''
+}
+
 // [SP_CTX_02_79] A name a skill was opened by: the `skill` of the main
 // agent's Skill call, or the name of a command the person ran.
 export function noteSkillName(mem: HostMemory, name: unknown): void {
-  if (typeof name !== 'string') return
-  const clean = name.trim().replace(/^\//, '')
+  const clean = skillNameOf(name)
   if (!clean || clean.length > SKILL_NAME_MAX || /\s/.test(clean)) return
   mem.candidates = [...mem.candidates.filter(c => c !== clean), clean].slice(-NAME_CANDIDATES)
 }
@@ -174,6 +178,23 @@ export function headOf(kind: AfterKind, text: string, tools: readonly string[]):
 // `<head> "<value>"` in at most MAX_HEAD chars; a cut value ends in "…".
 function quoted(head: string, value: string): string {
   return `${head} "${line(value, MAX_HEAD - head.length - 4)}"`
+}
+
+// [SP_CTX_02_86] OpensGuide: the row opens the skill `guide`: the main agent's
+// Skill call of it, or a prompt of the person whose command names it.
+// `window`: the copy window is open, and a row in it may be a copy an apply
+// returned, so only a person's prompt counts. Call it before observeHostRow,
+// which closes the window. Pure.
+export function opensGuide(e: HostEvent, window: boolean, guide: string): boolean {
+  if (e.agentId || e.door === 'queue') return false
+  const m = e.message
+  if (m.isMeta) return false
+  const blocks = m.content ?? []
+  const names = (name: unknown) => skillNameOf(name) === guide
+  if (m.type === 'assistant') return !window && blocks.some(b => b.type === 'tool_use' && b.name === SKILL_TOOL && names((b.input as { skill?: unknown } | null | undefined)?.skill))
+  if (m.type !== 'user') return false
+  const text = textOf(blocks)
+  return personPrompt(e, text) && names(commandOf(text)?.name)
 }
 
 // [SP_CTX_02_60] The record a host row gives, without its id, or undefined.

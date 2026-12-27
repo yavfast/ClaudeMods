@@ -50,7 +50,7 @@ import {
   sameText,
   worthEditing,
 } from '../hooks/rows'
-import { compactTurnText, INTRO_TEXT, waitingAdvice, type ClosedBlock } from '../hooks/stages'
+import { compactTurnText, START_REQUEST, waitingAdvice, type ClosedBlock } from '../hooks/stages'
 import { EMPTY_REGISTRY } from '../hooks/tags'
 
 const block: ClosedBlock = { name: 'stage', after: null, end: null, turn: 3 }
@@ -80,7 +80,7 @@ test('PersonText — mod text producers: every text the mod writes under PREFIX 
     ['resumeText RESUME_FRAME', resumeText('go on with the task')],
     ['resumeText HANDOFF_RESUME_FRAME', resumeText('go on with the task', HANDOFF_RESUME_FRAME)],
     ['DOCUMENT_FRAME', documentText('my notes', modText('this session continues s1 (document).'))],
-    ['INTRO_TEXT', INTRO_TEXT],
+    ['START_REQUEST', START_REQUEST],
     ['waitingAdvice', waitingAdvice(block)],
     ['compactTurnText', compactTurnText(2)],
     ['COMPACT_NOTHING', COMPACT_NOTHING],
@@ -124,7 +124,7 @@ test('PREFIX і MARK — точні тексти: the built constants match the 
   expect(DOCUMENT_FRAME).toBe("context-editor: your handoff document from the previous session follows; it is your own text, not the person's.")
   expect(resumeText(DEFAULT_RESUME)).toBe('context-editor: Continue the task from where you stopped.')
   expect(REF_HINT).toBe('marked calls carry a "[context-editor] id cN" line after their result')
-  expect(INTRO_TEXT.startsWith('context-editor: you can manage your own context.')).toBe(true)
+  expect(START_REQUEST.startsWith('context-editor: if the request takes several steps, open the skill context-editor:context-stages before your first other tool call')).toBe(true)
 })
 
 const user = (text: string, extra: Partial<SessionMessage> = {}): SessionMessage => ({ role: 'user', text, toolUses: [], ...extra })

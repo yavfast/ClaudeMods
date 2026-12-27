@@ -3,7 +3,7 @@
 > **Code:** SP_ENV
 > **Status:** active
 > **Created:** 2026-12-06
-> **Updated:** 2026-12-06
+> **Updated:** 2026-12-27
 >
 > **Concept:** [C_ENV](./context_environment.concept.md)
 > **Depends on:** [SP_CTX](./context_editor.sp.md) — вступ першого промпту (SP_CTX_02_27), порядок кінця ходу (SP_CTX_02_06), команди людини (SP_CTX_02_20), прибирання старих сесій (SP_CTX_02_50), версія хоста (SP_CTX_01_25), режим зонда (SP_CTX_02_57); [SP_HELP](./context_helper.sp.md) — дисципліна виклику помічника (SP_HELP_02_01) і ціна (SP_HELP_02_13)
@@ -504,10 +504,10 @@ Output: текст ≤ ENV_TEXT_MAX.
 
 > Змінює [SP_CTX_02_27](./context_editor.stages.sp.md#SP_CTX_02_27): текст вступу отримує рядок-вказівку.
 
-    # у SessionIntro, після вибору text (GuideText() ?? INTRO_TEXT або INTRO_TEXT за reintroduce)
-    IF text AND NOT ProbeMode:
+    # у SessionIntro (IntroWith, SP_CTX_02_86), після вибору text (з фази 51 PL_CTX — START_REQUEST або нічого, коли навичку відкрито), лише коли first: introduced = false або reintroduce = true
+    IF first AND NOT ProbeMode:
         line = EnvPointer(projectRoot($))         # збій → none
-        IF line: text = text + "\n\n" + line
+        IF line: text = text ? text + "\n\n" + line : line     # без text (навичку відкрито до першого промпту, сесія після передачі) вказівка йде сама
 
     EnvPointer(root):
         IF root unknown OR ENV_DIR unknown: RETURN none       # нічого не буде зібрано
@@ -515,7 +515,7 @@ Output: текст ≤ ENV_TEXT_MAX.
         p ok → ENV_POINTER with <host> = p.host, <date> = UTC yyyy-mm-dd of p.at
         else → ENV_POINTER_NONE
 
-Вказівка йде лише з текстом вступу (ті самі прапорці `introduced`/`reintroduce`): у перший промпт сесії, після чужої компактизації, що лишилась, і нової сесії після передачі. Без тексту вступу вказівки немає; субагентам — ні.
+Вказівка йде з текстом вступу за тими самими прапорцями `introduced`/`reintroduce`: у перший промпт сесії, після чужої компактизації, що лишилась, і нової сесії після передачі. Прохання відкрити навичку мода, яке з фази 51 PL_CTX повторюється з наступними промптами, вказівки не несе. Без тексту вступу вказівки немає; субагентам — ні.
 
 ### 02_11. EnvironmentCommand  {#SP_ENV_02_11}
 
@@ -871,6 +871,7 @@ Purpose: людина актуалізує огляд зараз.
 
 | Date | Change |
 |------|--------|
+| 2026-12-27 | 02_10 EnvPointer: їде з проханням відкрити навичку лише в мить вступу ([SP_CTX_02_86](./context_editor.stageadvice.sp.md#SP_CTX_02_86)) |
 | 2026-12-06 | Initial version |
 | 2026-12-06 | Проба фази 1 PL_ENV: DEC_07 → A (ключ `context-editor:environment`); пам'ять `described` замість `deferred` (позначка й сервер з `provider`), правило провайдера (інструмент `$.tool.register` має `mcp: true`), ServerOf за назвою engine state, позначка з пам'яті при відкритті; без додавання власних інструментів мода; вимкнені сервери — одним рядком |
 | 2026-12-06 | Фаза 2 PL_ENV (чисте ядро): назви «зниклих» частин DiffLine (`MCP servers gone`, `plugins gone`, `skills and commands gone`); лічильники рядка для людини (сервери не `disabled`, увімкнені плагіни, знайдені програми, `?` без переліку); корінь в описах → `<project>`; порядок прибирання описів у AdviceInput — по черзі з кінця двох розділів; ParseAdvice відкидає порожні групи до лічби меж; VerifyAdvice — плагін за частиною назви пункту до `@`, назва з інвентаря; Fit — клас обрізається до найбільшої кількості назв у рядку; ENV_OS_FIELD у таблиці констант |

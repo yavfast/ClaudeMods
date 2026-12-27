@@ -7,17 +7,18 @@
 // closing the open stage), what it frees, what it costs the prompt cache and
 // the verdict of the break-even ([SP_CTX_02_38]). A verdict `not-yet` gives no line ([C_CTX_DEC_45]); the third
 // moment, a plan's stage end, is stageadvice.ts. It never queues, closes or
-// optimizes anything: the decision stays the agent's. Pure logic behind a
+// optimizes anything: the decision stays the agent's, and the line asks it to
+// say that decision ([SP_CTX_02_85]: the call, or the reason to the person). Pure logic behind a
 // small port; register.ts binds it to `$` and puts the line after the alias
 // line ([SP_CTX_02_16]) or into the prompt's hidden context ([SP_CTX_02_08]).
 import type { SessionMessage } from 'claude-code'
 import { aliasesById, aliasLine, type AliasRegistry } from './aliases'
 import { APPLY_MARGIN, breakEven, CACHE_LOOKBACK, cacheCost, cacheShape, requestsSoFar, summaryTokens, verdictOf, type CacheCost, type Verdict } from './cache'
 import { indexRows, REPRODUCIBLE_TOOLS, touchedBy, type QueuedEdit } from './edits'
-import { isReplacementText, PLAIN_RATIO, resultsOf, rowChars, totalChars } from './rows'
+import { isReplacementText, OWN_TOOLS, PLAIN_RATIO, resultsOf, rowChars, totalChars } from './rows'
 import type { Queue } from './queue'
 import type { Change, Read } from './store'
-import { isTask, telemetry, tokensText, wholeOf, type RegistryUpdate, type UsageInfo } from './stages'
+import { GUIDE_NAME, isTask, telemetry, tokensText, wholeOf, type RegistryUpdate, type UsageInfo } from './stages'
 import { dropLastApply, isActive, resolveTarget, type HintState, type TagRegistry } from './tags'
 
 // ---- [SP_CTX_01_12] constants
@@ -226,9 +227,30 @@ export function verdictText(v: Exclude<Verdict, 'not-yet'>): string {
   return v === 'worth' ? 'worth it now' : 'borderline: worth it only if the work goes on that long'
 }
 
-// [SP_CTX_02_37] SuggestionText: one line; the numbers in thousands as TelemetryText.
-export function suggestionText(p: Proposal): string {
-  const names = p.named.length ? `${p.named.join(', ')}${p.more ? ` +${p.more} more (see context_list)` : ''}` : `${p.more} candidates (see context_list)`
+// [SP_CTX_02_85] Given: the number of the suggestion a channel gives now,
+// counted since the last compression; a request smaller than at the last
+// suggestion means one came between, so the count starts again. Pure.
+export function given(state: HintState | undefined, tokens?: number): number {
+  if (state?.tokens !== undefined && tokens !== undefined && tokens < state.tokens) return 1
+  return (state?.given ?? 0) + 1
+}
+
+// [SP_CTX_02_85] [C_CTX_DEC_49] AnswerText: what the agent owes a suggestion,
+// the end of every suggestion line. `opened`: the skill was opened in this
+// session (TagRegistry.guideOpened). The mod checks none of it. Pure.
+export function answerText(n: number, opened: boolean): string {
+  const read = opened ? '' : `; decline only after reading skill ${GUIDE_NAME}`
+  const count = n >= 2 ? ` This is suggestion ${n} with no compression since the first.` : ''
+  return `Answer this before you go on: make the call, or tell the person in your reply why not and what would make you do it${read}. Nothing runs unless you do it.${count}`
+}
+
+// [SP_CTX_02_37] SuggestionText: one line; the numbers in thousands as
+// TelemetryText; the tools by their full names, since an agent that has not
+// opened the skill has them nowhere else (rule STRUCT-08); it ends with
+// AnswerText ([SP_CTX_02_85]).
+export function suggestionText(p: Proposal, n: number, opened: boolean): string {
+  const answer = answerText(n, opened)
+  const names = p.named.length ? `${p.named.join(', ')}${p.more ? ` +${p.more} more (see ${OWN_TOOLS}context_list)` : ''}` : `${p.more} candidates (see ${OWN_TOOLS}context_list)`
   const what = p.named.length ? `summarize ${names} by ref` : `compress ${names}`
   const pays = (rStar: number) => `pays back after ~${requestsText(rStar)} requests, this conversation has made ~${p.rHat}`
   const said = (v: Verdict) => (v === 'not-yet' ? 'not worth it yet' : verdictText(v))
@@ -236,7 +258,7 @@ export function suggestionText(p: Proposal): string {
   if (p.keep) {
     const k = p.keep
     const without = `Without keep_cache: all the request's messages (~${tokensText(p.cost.rewrite)}), pays back after ~${requestsText(p.rStar)} → ${said(p.verdict)}.`
-    return `${SUGGESTION} ${what} in one context_edit with "keep_cache": true: frees ${gain}; that keeps the prompt cache up to the earliest and rewrites only the rows from it (~${tokensText(k.cost.rewrite)}) if you end the turn within a few calls (edits apply when it ends; the earliest is ~${k.cost.positions} positions back now, and past ~${CACHE_LOOKBACK} the API finds no cache); ${pays(k.rStar)} → ${said(k.verdict)}. ${without}`
+    return `${SUGGESTION} ${what} in one ${OWN_TOOLS}context_edit with "keep_cache": true: frees ${gain}; that keeps the prompt cache up to the earliest and rewrites only the rows from it (~${tokensText(k.cost.rewrite)}) if you end the turn within a few calls (edits apply when it ends; the earliest is ~${k.cost.positions} positions back now, and past ~${CACHE_LOOKBACK} the API finds no cache); ${pays(k.rStar)} → ${said(k.verdict)}. ${without} ${answer}`
   }
   const whole = `rewrites the prompt cache of all the request's messages once (~${tokensText(p.cost.rewrite)})`
   const cache =
@@ -246,9 +268,9 @@ export function suggestionText(p: Proposal): string {
         ? `${whole}: its earliest row is ~${p.cost.positions} positions back, beyond the ~${CACHE_LOOKBACK} the API looks back`
         : whole
   const body = `frees ${gain}; ${cache}; ${pays(p.rStar)} → ${said(p.verdict)}`
-  if (p.channel === 'size') return `${SUGGESTION} ${what} in one context_edit: ${body}.`
-  const close = p.stage !== undefined ? `close ${p.task ? 'task' : 'stage'} "${p.stage}" with context_tag and ` : ''
-  return `${SUGGESTION} before you go on: ${close}${what} in one context_edit? It ${body}. Your call: nothing runs unless you do it.`
+  if (p.channel === 'size') return `${SUGGESTION} ${what} in one ${OWN_TOOLS}context_edit: ${body}. ${answer}`
+  const close = p.stage !== undefined ? `close ${p.task ? 'task' : 'stage'} "${p.stage}" with ${OWN_TOOLS}context_tag and ` : ''
+  return `${SUGGESTION} before you go on: ${close}${what} in one ${OWN_TOOLS}context_edit? It ${body}. ${answer}`
 }
 
 // [SP_CTX_02_16] [SP_CTX_02_37] CallLines: the lines a finished call gets
@@ -273,6 +295,12 @@ export function withHint(read: Read<TagRegistry>, seen: HintState | undefined, n
 // channels keep; a smaller context (`shrunk`) drops it with the rest.
 function stageLine(state: HintState | undefined): { boundary?: number } {
   return state?.boundary !== undefined ? { boundary: state.boundary } : {}
+}
+
+// [SP_CTX_02_85] The count of suggestions given, which a write without a
+// line carries over.
+function givenSoFar(state: HintState | undefined): { given?: number } {
+  return state?.given !== undefined ? { given: state.given } : {}
 }
 
 export type HintOutcome =
@@ -426,9 +454,10 @@ async function sizeCheck(io: HintIO, memo: HintMemo, d: Deadline): Promise<Outco
   if (p.freed < Math.max(HINT_CANDIDATES, HINT_BATCH * conversation)) return settle('small-batch')
   // [C_CTX_DEC_45] not worth it yet: nothing worth saying
   if (p.verdict === 'not-yet' && !p.keep) return settle('not-worth')
-  const line = suggestionText(p)
+  const n = given(state, tokens)
+  const line = suggestionText(p, n, reg.guideOpened === true)
   if (d.expired) return settle('expired')
-  const got2 = await claim(io, state, { tokens, marks: next, proposed: p.freed, ...stageLine(state) }, d)
+  const got2 = await claim(io, state, { tokens, marks: next, proposed: p.freed, ...stageLine(state), given: n }, d)
   if (got2 === 'late') return settle('expired')
   if (got2 === 'taken') return { outcome: 'not-claimed' }
   memo.checked = undefined
@@ -444,7 +473,7 @@ async function turnCheck(io: HintIO, memo: HintMemo, d: Deadline): Promise<Outco
   if (next - (state?.marks ?? 1) < HINT_RUN) return { outcome: 'short-run' }
   // a check that proposes nothing consumes the run: the next turn needs a new one
   const settle = (outcome: HintOutcome): Outcome => {
-    const keep = { ...(state?.tokens !== undefined ? { tokens: state.tokens } : {}), ...(state?.proposed !== undefined ? { proposed: state.proposed } : {}), ...stageLine(state) }
+    const keep = { ...(state?.tokens !== undefined ? { tokens: state.tokens } : {}), ...(state?.proposed !== undefined ? { proposed: state.proposed } : {}), ...stageLine(state), ...givenSoFar(state) }
     void io.changeTags(read => withHint(read, state, { ...keep, marks: next })).catch(() => undefined)
     return { outcome }
   }
@@ -461,9 +490,10 @@ async function turnCheck(io: HintIO, memo: HintMemo, d: Deadline): Promise<Outco
   if (!shrunk && state?.proposed !== undefined && p.freed - state.proposed < Math.max(HINT_CANDIDATES, HINT_BATCH * conversation)) return settle('repeated')
   // [C_CTX_DEC_45] not worth it yet: nothing worth saying
   if (p.verdict === 'not-yet') return settle('not-worth')
-  const line = suggestionText(p)
+  const n = given(state, req.tokens)
+  const line = suggestionText(p, n, reg.guideOpened === true)
   if (d.expired) return settle('expired')
-  const got2 = await claim(io, state, { ...(req.tokens !== undefined ? { tokens: req.tokens } : {}), marks: next, proposed: p.freed, ...stageLine(state) }, d)
+  const got2 = await claim(io, state, { ...(req.tokens !== undefined ? { tokens: req.tokens } : {}), marks: next, proposed: p.freed, ...stageLine(state), given: n }, d)
   if (got2 === 'late') return settle('expired')
   if (got2 === 'taken') return { outcome: 'not-claimed' }
   memo.checked = undefined

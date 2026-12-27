@@ -738,9 +738,10 @@ export const COMPACT_ADVICE = modText(
 // What DeliverReport needs from the host; register.ts binds it to `$`.
 export type DeliverIO<R> = {
   readQueue: () => Promise<Read<Queue>>
-  // [SP_CTX_02_27] INTRO_TEXT while the registry (ok or missing) has not
-  // recorded it in this session; undefined otherwise
-  intro: () => Promise<string | undefined>
+  // [SP_CTX_02_27] [SP_CTX_02_86] START_REQUEST while the skill has not been
+  // opened in this session, and on the `first` prompt the environment's
+  // pointer (IntroWith of stages.ts); undefined from an unreadable registry
+  intro: () => Promise<{ text?: string; first: boolean } | undefined>
   // [SP_CTX_02_29] WaitingAdvice of TagRegistry.lastClosed as it is now,
   // while `waiting = marked`; undefined otherwise (WAIT_NO_BLOCK); a throw is
   // ADVICE_FAILED
@@ -751,7 +752,7 @@ export type DeliverIO<R> = {
   inTurn: () => boolean
   // passes the prompt on with the hidden context; resolves with the host's verdict
   enter: (context: readonly string[]) => Promise<R>
-  // on the registry chain: introduced = true
+  // on the registry chain, once a `first` prompt entered: introduced = true
   markIntroduced: () => Promise<void>
   // on the queue chain, the queue as it is then
   settle: (s: Settle) => Promise<void>
@@ -771,7 +772,7 @@ export type DeliverIO<R> = {
 }
 
 // [SP_CTX_02_08] [SP_CTX_02_27] The person's prompt (or another plugin's)
-// carries the session intro once, the pending report, the advice of the
+// carries the request to open the skill until it is opened, the pending report, the advice of the
 // person's /compact that no compression turn served, and WaitingAdvice of a
 // block the mark left waiting ([SP_CTX_DEC_37]); each leaves only once that
 // prompt entered. Between turns, without any advice, the suggestion of the
@@ -783,7 +784,7 @@ export async function deliverReport<R extends { drop?: unknown }>(io: DeliverIO<
   if (io.cold && !io.inTurn()) await io.cold().catch(() => undefined)
   const context: string[] = []
   const intro = await io.intro().catch(() => undefined)
-  if (intro) context.push(intro)
+  if (intro?.text) context.push(intro.text)
   // [SP_CTX_02_82] what the host's own compaction took, beside the intro
   const whole = io.whole ? await io.whole.text().catch(() => undefined) : undefined
   if (whole) context.push(whole)
@@ -823,7 +824,7 @@ export async function deliverReport<R extends { drop?: unknown }>(io: DeliverIO<
   }
   if (entered.drop !== undefined) return await putBack(), entered
   // INTRO_NOT_RECORDED: the intro comes again with the next prompt
-  if (intro) await io.markIntroduced().catch(() => undefined)
+  if (intro?.first) await io.markIntroduced().catch(() => undefined)
   // [SP_CTX_02_82] a failure gives the list again with the next prompt
   if (whole) await io.whole!.delivered().catch(() => undefined)
   if (q && (q.report || q.optimize || tookOver))

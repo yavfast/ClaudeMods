@@ -19,6 +19,8 @@ import {
   stepThreshold,
   SUGGESTION,
   suggestionText,
+  answerText,
+  given,
   turnSuggestion,
   type HintIO,
   type HintMemo,
@@ -162,10 +164,10 @@ test('SoftHint — розмір, вигідно: a line of its own names the act
   expect(out.outcome).toBe('hint')
   // the default apply rewrites the whole conversation (borderline); with keep_cache the tail alone (worth it): the line names the option
   expect(out.line).toBe(
-    `${SUGGESTION} summarize c1, c2, c3, c4, c5 by ref in one context_edit with "keep_cache": true: frees ~38k of the ~200k conversation; that keeps the prompt cache up to the earliest and rewrites only the rows from it (~13k) if you end the turn within a few calls (edits apply when it ends; the earliest is ~10 positions back now, and past ~20 the API finds no cache); pays back after ~53 requests, this conversation has made ~155 → worth it now. Without keep_cache: all the request's messages (~163k), pays back after ~209 → borderline: worth it only if the work goes on that long.`,
+    `${SUGGESTION} summarize c1, c2, c3, c4, c5 by ref in one mcp__context-editor__context_edit with "keep_cache": true: frees ~38k of the ~200k conversation; that keeps the prompt cache up to the earliest and rewrites only the rows from it (~13k) if you end the turn within a few calls (edits apply when it ends; the earliest is ~10 positions back now, and past ~20 the API finds no cache); pays back after ~53 requests, this conversation has made ~155 → worth it now. Without keep_cache: all the request's messages (~163k), pays back after ~209 → borderline: worth it only if the work goes on that long. ${answerText(1, false)}`,
   )
   // the state of this suggestion: the request now and the alias count
-  expect(log.reg.hint).toEqual({ tokens: 240_000, marks: 6, proposed: 37_500 })
+  expect(log.reg.hint).toEqual({ tokens: 240_000, marks: 6, proposed: 37_500, given: 1 })
   expect(log.usage).toBe(1)
 })
 
@@ -222,7 +224,7 @@ test('SoftHint — глибоко: an earliest output beyond the lookback rewrit
   const { io } = harness(setup({ ...WORTH, after: 15 }))
   const out = await softHint(io, newHintMemo())
   expect(out.line).toContain('rewrites the prompt cache of all the request\'s messages once (~163k): its earliest row is ~40 positions back, beyond the ~20 the API looks back;')
-  expect(out.line!.endsWith('→ borderline: worth it only if the work goes on that long.')).toBe(true)
+  expect(out.line!.endsWith(`→ borderline: worth it only if the work goes on that long. ${answerText(1, false)}`)).toBe(true)
 })
 
 test('SoftHint — невигідно (фаза 49): early in the session no line and no state; the check waits HINT_RECHECK of growth', async () => {
@@ -271,7 +273,7 @@ test('SoftHint — крок: the next size suggestion only after the step of gro
   expect(near.log.rows).toBe(0)
   const far = harness(setup(WORTH, { tokens: 240_000 + HINT_STEP }, { hint: state }))
   expect((await softHint(far.io, newHintMemo())).outcome).toBe('hint')
-  expect(far.log.reg.hint).toEqual({ tokens: 240_000 + HINT_STEP, marks: 6, proposed: 37_500 })
+  expect(far.log.reg.hint).toEqual({ tokens: 240_000 + HINT_STEP, marks: 6, proposed: 37_500, given: 1 })
 })
 
 test('SoftHint — мало кандидатів: under HINT_CANDIDATES freed no line; the next size check waits HINT_RECHECK of growth', async () => {
@@ -314,7 +316,7 @@ test('SoftHint — lastApply лишається: the suggestion\'s telemetry nei
   expect(log.reg.lastApply).toEqual({ at: 1, tokensBefore: 500_000 })
 })
 
-test('SoftHint — назви: at most HINT_NAMES aliases, largest first; the rest and those without an alias as "+n more (see context_list)"', async () => {
+test('SoftHint — назви: at most HINT_NAMES aliases, largest first; the rest and those without an alias as "+n more (see mcp__context-editor__context_list)"', async () => {
   const shape: Shape = { n: 8, chatter: 150, before: 300_000, sizes: [41_000, 42_000, 43_000, 44_000, 45_000, 46_000, 47_000, 48_000] }
   const s = setup(shape)
   const map = { ...(s.aliases as { value: AliasRegistry }).value.map }
@@ -322,7 +324,7 @@ test('SoftHint — назви: at most HINT_NAMES aliases, largest first; the re
   const { io } = harness({ ...s, aliases: aliasRead(map, 9) })
   const out = await softHint(io, newHintMemo())
   const named = /summarize (.*?) by ref/.exec(out.line!)![1]!
-  expect(named).toBe('c7, c6, c5, c4, c3, c2 +2 more (see context_list)')
+  expect(named).toBe('c7, c6, c5, c4, c3, c2 +2 more (see mcp__context-editor__context_list)')
   expect(named.split(', ').length).toBe(HINT_NAMES)
 })
 
@@ -389,21 +391,24 @@ const proposal = (over: Partial<Proposal>): Proposal => ({
 
 const KEEP = { cost: { start: 40, positions: 5, within: true, rewrite: 9_000 }, rStar: 12.2, verdict: 'worth' as const }
 
+// [SP_CTX_02_85] the end of a line: the first suggestion, the skill opened
+const A1 = answerText(1, true)
+
 test('SuggestionText — рядок: the default (whole conversation), the keep_cache form when it makes the verdict better, the turn form, no names', async () => {
-  expect(suggestionText(proposal({}))).toBe(
-    '[context-editor: suggestion] summarize c3, c9 +1 more (see context_list) by ref in one context_edit: frees ~24k of the ~180k conversation; rewrites the prompt cache of all the request\'s messages once (~156k); pays back after ~31 requests, this conversation has made ~210 → worth it now.',
+  expect(suggestionText(proposal({}), 1, true)).toBe(
+    '[context-editor: suggestion] summarize c3, c9 +1 more (see mcp__context-editor__context_list) by ref in one mcp__context-editor__context_edit: frees ~24k of the ~180k conversation; rewrites the prompt cache of all the request\'s messages once (~156k); pays back after ~31 requests, this conversation has made ~210 → worth it now. ' + A1,
   )
-  expect(suggestionText(proposal({ rStar: 400, verdict: 'borderline', keep: KEEP }))).toBe(
-    '[context-editor: suggestion] summarize c3, c9 +1 more (see context_list) by ref in one context_edit with "keep_cache": true: frees ~24k of the ~180k conversation; that keeps the prompt cache up to the earliest and rewrites only the rows from it (~9k) if you end the turn within a few calls (edits apply when it ends; the earliest is ~5 positions back now, and past ~20 the API finds no cache); pays back after ~12 requests, this conversation has made ~210 → worth it now. Without keep_cache: all the request\'s messages (~156k), pays back after ~400 → borderline: worth it only if the work goes on that long.',
+  expect(suggestionText(proposal({ rStar: 400, verdict: 'borderline', keep: KEEP }), 1, true)).toBe(
+    '[context-editor: suggestion] summarize c3, c9 +1 more (see mcp__context-editor__context_list) by ref in one mcp__context-editor__context_edit with "keep_cache": true: frees ~24k of the ~180k conversation; that keeps the prompt cache up to the earliest and rewrites only the rows from it (~9k) if you end the turn within a few calls (edits apply when it ends; the earliest is ~5 positions back now, and past ~20 the API finds no cache); pays back after ~12 requests, this conversation has made ~210 → worth it now. Without keep_cache: all the request\'s messages (~156k), pays back after ~400 → borderline: worth it only if the work goes on that long. ' + A1,
   )
-  expect(suggestionText(proposal({ rStar: 900, verdict: 'not-yet', keep: KEEP }))).toContain('pays back after ~900 → not worth it yet.')
-  expect(suggestionText(proposal({ channel: 'turn', stage: 'research', rStar: 300, verdict: 'borderline' }))).toBe(
-    '[context-editor: suggestion] before you go on: close stage "research" with context_tag and summarize c3, c9 +1 more (see context_list) by ref in one context_edit? It frees ~24k of the ~180k conversation; rewrites the prompt cache of all the request\'s messages once (~156k): edits queued now apply when this turn ends, beyond the ~20 positions the API looks back; pays back after ~300 requests, this conversation has made ~210 → borderline: worth it only if the work goes on that long. Your call: nothing runs unless you do it.',
+  expect(suggestionText(proposal({ rStar: 900, verdict: 'not-yet', keep: KEEP }), 1, true)).toContain('pays back after ~900 → not worth it yet.')
+  expect(suggestionText(proposal({ channel: 'turn', stage: 'research', rStar: 300, verdict: 'borderline' }), 1, true)).toBe(
+    '[context-editor: suggestion] before you go on: close stage "research" with mcp__context-editor__context_tag and summarize c3, c9 +1 more (see mcp__context-editor__context_list) by ref in one mcp__context-editor__context_edit? It frees ~24k of the ~180k conversation; rewrites the prompt cache of all the request\'s messages once (~156k): edits queued now apply when this turn ends, beyond the ~20 positions the API looks back; pays back after ~300 requests, this conversation has made ~210 → borderline: worth it only if the work goes on that long. ' + A1,
   )
-  expect(suggestionText(proposal({ cost: { start: 3, positions: 64, within: false, rewrite: 156_000 } }))).toContain('rewrites the prompt cache of all the request\'s messages once (~156k): its earliest row is ~64 positions back, beyond the ~20 the API looks back;')
-  expect(suggestionText(proposal({ channel: 'turn', verdict: 'worth' }))).toContain('before you go on: summarize c3, c9 +1 more (see context_list) by ref in one context_edit? It frees')
-  expect(suggestionText(proposal({ named: [], more: 3, verdict: 'borderline', rStar: 250_000, rHat: 90_000 }))).toBe(
-    '[context-editor: suggestion] compress 3 candidates (see context_list) in one context_edit: frees ~24k of the ~180k conversation; rewrites the prompt cache of all the request\'s messages once (~156k); pays back after ~100000+ requests, this conversation has made ~90000 → borderline: worth it only if the work goes on that long.',
+  expect(suggestionText(proposal({ cost: { start: 3, positions: 64, within: false, rewrite: 156_000 } }), 1, true)).toContain('rewrites the prompt cache of all the request\'s messages once (~156k): its earliest row is ~64 positions back, beyond the ~20 the API looks back;')
+  expect(suggestionText(proposal({ channel: 'turn', verdict: 'worth' }), 1, true)).toContain('before you go on: summarize c3, c9 +1 more (see mcp__context-editor__context_list) by ref in one mcp__context-editor__context_edit? It frees')
+  expect(suggestionText(proposal({ named: [], more: 3, verdict: 'borderline', rStar: 250_000, rHat: 90_000 }), 1, true)).toBe(
+    '[context-editor: suggestion] compress 3 candidates (see mcp__context-editor__context_list) in one mcp__context-editor__context_edit: frees ~24k of the ~180k conversation; rewrites the prompt cache of all the request\'s messages once (~156k); pays back after ~100000+ requests, this conversation has made ~90000 → borderline: worth it only if the work goes on that long. ' + A1,
   )
 })
 
@@ -415,14 +420,14 @@ test('TurnSuggestion — межа ходу: after a run of HINT_RUN outputs the 
   const { io, log } = harness(s)
   const out = await turnSuggestion(io, newHintMemo())
   expect(out.outcome).toBe('hint')
-  expect(out.line!.startsWith(`${SUGGESTION} before you go on: close stage "read" with context_tag and summarize c1, c2, c3, c4, c5 by ref in one context_edit? It frees ~38k`)).toBe(true)
+  expect(out.line!.startsWith(`${SUGGESTION} before you go on: close stage "read" with mcp__context-editor__context_tag and summarize c1, c2, c3, c4, c5 by ref in one mcp__context-editor__context_edit? It frees ~38k`)).toBe(true)
   expect(out.line).toContain('rewrites the prompt cache of all the request\'s messages once (~163k): edits queued now apply when this turn ends')
-  expect(out.line!.endsWith('→ worth it now. Your call: nothing runs unless you do it.')).toBe(true)
-  expect(log.reg.hint).toEqual({ tokens: 240_000, marks: 6, proposed: 37_500 })
+  expect(out.line!.endsWith(`→ worth it now. ${answerText(1, false)}`)).toBe(true)
+  expect(log.reg.hint).toEqual({ tokens: 240_000, marks: 6, proposed: 37_500, given: 1 })
   expect((await turnSuggestion(io, newHintMemo())).outcome).toBe('short-run')
   // [SP_FOLD_01_04] the deepest open region is a task: the line names it so
   const t = harness(setup({ ...WORTH, chatter: 250 }, {}, { stage: { name: 'fix', after: null, openedTurn: 0, kind: 'task' } }))
-  expect((await turnSuggestion(t.io, newHintMemo())).line).toContain('before you go on: close task "fix" with context_tag and summarize')
+  expect((await turnSuggestion(t.io, newHintMemo())).line).toContain('before you go on: close task "fix" with mcp__context-editor__context_tag and summarize')
 })
 
 test('TurnSuggestion — коротка серія: fewer than HINT_RUN marked outputs since the last suggestion: nothing is read', async () => {
@@ -520,7 +525,7 @@ test('Bounded — строк: a suggestion later than its deadline is dropped an
   }
   const got = await bounded(d => softHint(claimed, newHintMemo(), d).then(o => o.line), () => sleeping)
   expect(got!.startsWith(`${SUGGESTION} summarize`)).toBe(true)
-  expect(fast.log.reg.hint).toEqual({ tokens: 240_000, marks: 6, proposed: 37_500 })
+  expect(fast.log.reg.hint).toEqual({ tokens: 240_000, marks: 6, proposed: 37_500, given: 1 })
 })
 
 test('Bounded — збій роботи: a work that rejects gives no line, before or after its claim, and never rejects itself', async () => {
@@ -632,7 +637,7 @@ test('MarkCall — окремий рядок (фаза 23): the alias line stays
   const alias = await markAlias(io, { denied: false, tool: 'WebFetch', tool_use_id: 'w', size: 9000 })
   expect(alias).toBe('c4')
   expect(aliasLine(alias!)).toBe('[context-editor] id c4: use it as "ref" in context_tag / context_edit')
-  const line = suggestionText(proposal({}))
+  const line = suggestionText(proposal({}), 1, true)
   expect(line.startsWith(`${SUGGESTION} `)).toBe(true)
   expect(line.includes(' id c')).toBe(false)
 })
@@ -659,4 +664,35 @@ test('CallLines — рядки виклику: the alias line, then the suggesti
   expect(callLines(true, undefined, 'S')).toEqual(['S'])
   // MarkCall без пропозицій: an unmarked call (a write included) gets no line even with a suggestion at hand
   expect(callLines(false, undefined, 'S')).toEqual([])
+})
+
+// ---- [SP_CTX_02_85] SuggestionAnswer
+
+test('AnswerText — що агент винен пораді: the skill sentence only while it is unread; the count from the second line on', async () => {
+  expect(answerText(1, true)).toBe('Answer this before you go on: make the call, or tell the person in your reply why not and what would make you do it. Nothing runs unless you do it.')
+  expect(answerText(1, false)).toContain('; decline only after reading skill context-editor:context-stages. Nothing runs')
+  expect(answerText(3, true).endsWith(' This is suggestion 3 with no compression since the first.')).toBe(true)
+  expect(given(undefined)).toBe(1)
+  expect(given({ marks: 1, given: 2 })).toBe(3)
+  // a request smaller than at the last line: a compression came between
+  expect(given({ marks: 1, tokens: 300_000, given: 4 }, 120_000)).toBe(1)
+})
+
+test('SuggestionAnswer — лічба: a line adds one and says which it is; a check without a line carries it; a smaller context drops it', async () => {
+  const second = harness(setup({ ...WORTH, chatter: 250 }, {}, { guideOpened: true, hint: { marks: 1, given: 2 } }))
+  const out = await turnSuggestion(second.io, newHintMemo())
+  expect(out.line!.endsWith(`${answerText(3, true)}`)).toBe(true)
+  expect(second.log.reg.hint!.given).toBe(3)
+  // the turn channel consumed the run without a line
+  const quiet = harness(setup({ ...WORTH, n: 1 }, {}, { hint: { tokens: 100_000, marks: 1, given: 2 } }))
+  expect((await turnSuggestion(quiet.io, newHintMemo())).line).toBeUndefined()
+  await settle()
+  expect(quiet.log.reg.hint!.given).toBe(2)
+  // the size channel sees a smaller request
+  const shrunk = harness(setup(WORTH, { tokens: 90_000 }, { hint: { tokens: 200_000, marks: 3, given: 4 } }))
+  expect((await softHint(shrunk.io, newHintMemo())).outcome).toBe('shrunk')
+  await settle()
+  expect(shrunk.log.reg.hint!.given).toBeUndefined()
+  expect(parseRegistry(JSON.stringify({ ...EMPTY_REGISTRY, hint: { marks: 1, given: 1 } })).state).toBe('ok')
+  for (const bad of [0, -1, 1.5]) expect(parseRegistry(JSON.stringify({ ...EMPTY_REGISTRY, hint: { marks: 1, given: bad } })).state).toBe('unreadable')
 })

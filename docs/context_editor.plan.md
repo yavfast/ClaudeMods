@@ -3,14 +3,14 @@
 > **Code:** PL_CTX
 > **Status:** completed
 > **Created:** 2026-10-08
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-27
 >
 > **Concept:** [C_CTX](./context_editor.concept.md)
 > **Specification:** [SP_CTX](./context_editor.sp.md)
 > **Depends on:** none
 > **Used by:** [PL_FOLD](./context_folds.plan.md) — план згорток у тому самому моді (completed); [PL_HELP](./context_helper.plan.md) — помічник у тому самому моді (completed)
 >
-> План реалізації мода-редактора контексту. Фази 1–50 виконано: фаза 50 — повернення ресурсів після стискання ([PL_CTX_P50](./context_editor.p50.plan.md#PL_CTX_P50)); фаза 49 — порада на кінці етапу плану ([PL_CTX_P49](./context_editor.p49.plan.md#PL_CTX_P49)); фаза 48 — заголовок сесії за темою задачі ([PL_CTX_P48](./context_editor.p48.plan.md#PL_CTX_P48)); фаза 47 — тека архівів від кореня проєкту сесії ([PL_CTX_P47](./context_editor.p47.plan.md#PL_CTX_P47)); фаза 38 — можливості хоста, фази 39–46 — курування історії ([C_CTX_06](./context_editor.curation.concept.md#C_CTX_06), [SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)–[SP_CTX_02_69](./context_editor.curation.edits.sp.md#SP_CTX_02_69)): спершу живі ворота, далі дрібні фази ([PL_CTX_DEC_06](#PL_CTX_DEC_06)). Кожна фаза лежить у своєму дочірньому файлі `context_editor.p<NN>.plan.md`; тут — мета, технологічні рішення, потрібні знання, прогрес, таблиця фаз, backlog, рішення і журнал змін. Читати перед вибором наступної роботи з backlog або перед новою фазою.
+> План реалізації мода-редактора контексту. Фази 1–51 виконано: фаза 51 — відповідь на пораду і прохання відкрити навичку ([PL_CTX_P51](./context_editor.p51.plan.md#PL_CTX_P51)); фаза 50 — повернення ресурсів після стискання ([PL_CTX_P50](./context_editor.p50.plan.md#PL_CTX_P50)); фаза 49 — порада на кінці етапу плану ([PL_CTX_P49](./context_editor.p49.plan.md#PL_CTX_P49)); фаза 48 — заголовок сесії за темою задачі ([PL_CTX_P48](./context_editor.p48.plan.md#PL_CTX_P48)); фаза 47 — тека архівів від кореня проєкту сесії ([PL_CTX_P47](./context_editor.p47.plan.md#PL_CTX_P47)); фаза 38 — можливості хоста, фази 39–46 — курування історії ([C_CTX_06](./context_editor.curation.concept.md#C_CTX_06), [SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)–[SP_CTX_02_69](./context_editor.curation.edits.sp.md#SP_CTX_02_69)): спершу живі ворота, далі дрібні фази ([PL_CTX_DEC_06](#PL_CTX_DEC_06)). Кожна фаза лежить у своєму дочірньому файлі `context_editor.p<NN>.plan.md`; тут — мета, технологічні рішення, потрібні знання, прогрес, таблиця фаз, backlog, рішення і журнал змін. Читати перед вибором наступної роботи з backlog або перед новою фазою.
 
 ## Goal
 
@@ -97,6 +97,7 @@
 - [x] [Phase 48 — Заголовок сесії за темою задачі](./context_editor.p48.plan.md#PL_CTX_P48)
 - [x] [Phase 49 — Порада на кінці етапу плану, мовчання за «невигідно», коротший старт](./context_editor.p49.plan.md#PL_CTX_P49)
 - [x] [Phase 50 — Реєстр ресурсів, підказка перед стисканням, список повернення](./context_editor.p50.plan.md#PL_CTX_P50)
+- [x] [Phase 51 — Відповідь на пораду, прохання відкрити навичку](./context_editor.p51.plan.md#PL_CTX_P51)
 
 Порядок фаз — за [PL_CTX_DEC_02](#PL_CTX_DEC_02), [PL_CTX_DEC_04](#PL_CTX_DEC_04), [PL_CTX_DEC_05](#PL_CTX_DEC_05) і [PL_CTX_DEC_06](#PL_CTX_DEC_06); номери фаз — незмінні ідентифікатори, а не черговість.
 - [backlog] Збереження правок після `--resume`; налаштовувані пороги; поширення через маркетплейс
@@ -157,6 +158,7 @@
 | [Phase 48 — Заголовок сесії за темою задачі](./context_editor.p48.plan.md#PL_CTX_P48) | `context_editor.p48.plan.md` | completed |
 | [Phase 49 — Порада на кінці етапу плану, мовчання за «невигідно», коротший старт](./context_editor.p49.plan.md#PL_CTX_P49) | `context_editor.p49.plan.md` | completed |
 | [Phase 50 — Реєстр ресурсів, підказка перед стисканням, список повернення](./context_editor.p50.plan.md#PL_CTX_P50) | `context_editor.p50.plan.md` | completed |
+| [Phase 51 — Відповідь на пораду, прохання відкрити навичку](./context_editor.p51.plan.md#PL_CTX_P51) | `context_editor.p51.plan.md` | completed |
 
 ## Backlog  {#PL_CTX_BACKLOG}
 
@@ -327,6 +329,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-27 | Фаза 51 — відповідь на пораду і прохання відкрити навичку (задача `task_20261227_122619_suggestion-answer`): виконано, живі S1–S3 на Sonnet 5.6 і Opus 5.6 — pass; план `completed` |
 | 2026-12-25 | Фаза 50 виконана: рецензія, живі прогони L1 (stream-json, термінал), L2, P1; план знову `completed` |
 | — | Старіші 64 записи — у [context_editor.plan.log.md](./context_editor.plan.log.md) |
 | 2026-12-25 | Фаза 50 — повернення ресурсів після стискання (запис беклогу `TD_20261225_093837_reload-after-compact` узято в роботу) |

@@ -26,7 +26,7 @@
 |-----|--------|-----------|
 | L0 | `rows` (ядро рядків: предикати, пошук пари, розміри, префікси тексту мода, відкривачі замін, маркери), `turns` | — |
 | L1 | `media`, `store`, `state` (пункти слоту стану, ф44) | rows |
-| L2 | `deliveries`, `hostrows` (рядки хоста, ф45; назва навички, ф50), `cleanup` (старі сесії, ф36) | deliveries: media, rows, store; hostrows: rows, store; cleanup: store |
+| L2 | `deliveries`, `hostrows` (рядки хоста, ф45; назва навички, ф50; OpensGuide — рядок, що відкриває навичку мода, ф51), `cleanup` (старі сесії, ф36) | deliveries: media, rows, store; hostrows: rows, store; cleanup: store |
 | L2+ | `resources` (повернення ресурсів після стискання, ф50: реєстр названих ресурсів, підказка, список повернення, перегляд) — над `hostrows`, під `edits` (той бере лише тип ReloadData) | hostrows, rows, store |
 | L3 | `edits` (також FoldSpan, PL_FOLD ф3: обхід пінів, слота стану й `keep` у згортанні діапазону; предикат рядка людини `personRowKind`) | deliveries, hostrows, media, rows, state |
 | L4 | `cache`, `hostattach`, `folds` (облік згорток і розгортання, PL_FOLD ф1–2: FoldEntry, FoldLedger, AssignFoldIds, RecordFolds, Recall, MarkDue, AddReturns, перелік; ClosedSpan рахує `stages`), `queue`, `aliases`, `subagents` (обрізання результатів субагента, ф34) | cache: edits, rows; hostattach: edits, rows, store; folds: edits, rows, store; queue: deliveries, edits, folds (той самий шар, без циклу), hostrows, rows, store, t: stages; aliases: edits, rows, store; subagents: edits |
@@ -45,6 +45,8 @@
 Теж після знімка (фаза 48 PL_CTX, 2026-10-29; PL_FOLD, 2026-11-15; PL_HELP, 2026-11-17), за імпортами значень на 76c87c2; «під» називає найнижчий шар, що бере модуль: `helper` (виклик помічника; не імпортує модулів мода) — під `ask`, `environment`, `stages`, `tools`; `title` (заголовок сесії: rows) — під `edits` (L3), а також `tags`, `tools`, `compaction`, `handoff`; `batches` (відкладені пакети: cache, edits) — під `queue` (L4), а також `tags`, `stages`, `capabilities`, `compaction`, `flush`, `handoff`, `errands`, `idle`; `cacheclock` (годинник кешу: store) — під `journal` (L5), а також `tags`, `stages`, `compaction`, `errands`, `idle`; `trailers` (службові вставки: notes, rows) — під `stages`; `ask` (питання до архіву: deliveries, edits, folds, helper, queue, rows; t: store) — під `errands` і `tools`; `errands` (доручення з умовою: ask, batches, cacheclock, edits, notes, queue, rows, stages, store, turns; t: folds, tags) — під `tags`, `stages`, `handoff`, `tools`; `idle` (застосування в простої й на старті: batches, cacheclock, compaction, flush, rows, turns; t: queue, store) — лише під `register`. Цикл L6 відтоді ширший: `stages` → `trailers` → `notes` → `stages` і `stages` ⇄ `errands`.
 
 Фаза 49 PL_CTX (2026-12-24): `stageadvice` (порада на кінці етапу плану, порт `StageAdviceIO` = `HintIO` + Key(), `setListed`, доставки: cache, deliveries, edits, hints, rows, stages, t: tags) — над `hints` (L8), під `register`.
+
+Фаза 51 PL_CTX (2026-12-27): нових модулів та імпортів між модулями немає; `hints` бере зі `stages` ще GUIDE_NAME (текст відповіді на пораду), вступ сесії в `stages` — прохання відкрити навичку (START_REQUEST, `introFor`, `withGuideOpened`) без читання файла навички.
 
 Хаби за fan-in (значення й типи): `rows` (22), `store` (17), `edits` (16), `queue` (12), `tags` (10), `stages`, `notes`, `deliveries` (по 8). Відомі відхилення від шарів:
 

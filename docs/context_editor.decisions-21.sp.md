@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-11
+> **Updated:** 2026-12-27
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Рішення рівня контрактів SP_CTX_DEC_21–DEC_38, DEC_45, DEC_47 і DEC_48 специфікації [SP_CTX](./context_editor.sp.md); покажчик усіх рішень — у [§07 парасольки](./context_editor.sp.md#SP_CTX_DEC). Читати, коли змінюєте контракт, на який посилається рішення.
@@ -331,7 +331,7 @@
 
 > **Status:** resolved — розробник 2026-10-13 («Both»)
 > **Date:** 2026-10-13
-> **Superseded in part by:** [C_CTX_DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45) (2026-12-24) — обсяг посібника першого промпту: частина навички, а не вся
+> **Superseded in part by:** [C_CTX_DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45) (2026-12-24) — обсяг посібника першого промпту: частина навички, а не вся; [C_CTX_DEC_50](./context_editor.methods.concept.md#C_CTX_DEC_50) (2026-12-27) — замість тексту навички з промптом іде прохання її відкрити ([SP_CTX_02_86](./context_editor.stageadvice.sp.md#SP_CTX_02_86))
 
 **Question:** Скарга розробника (2026-10-13): «При старті сесії ai-агента або субагента автоматично не завантажується навичка "/context-editor:context-stages", через що функціонал цього мода взагалі не використовується. Чи можна на початку сесії хуком автоматично завантажити цю навичку?» За [SP_CTX_DEC_11](./context_editor.decisions-01.sp.md#SP_CTX_DEC_11) (C) перший промпт несе лише INTRO_TEXT (~190 токенів) з відсиланням до навички, а агент її не відкриває. Хост не дає плагіну викликати інструмент `Skill` за агента: `session.start` не повертає контексту, `skills` попереднього завантаження є лише в типу агента `$.agent.register`, а `$.command.run` з навичкою запустив би хід моделі до промпту людини. Як дати агенту повний посібник?
 

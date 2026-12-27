@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-25
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-27
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 > **Concept:** [C_CTX_07](./context_editor.reload.concept.md#C_CTX_07)
 > **Depends on:** [SP_CTX_01_31](./context_editor.curation.hostrows.sp.md#SP_CTX_01_31), [SP_CTX_02_60](./context_editor.curation.hostrows.sp.md#SP_CTX_02_60), [SP_CTX_01_05](./context_editor.structures.sp.md#SP_CTX_01_05), [SP_CTX_02_02](./context_editor.edits.sp.md#SP_CTX_02_02), [SP_CTX_02_07](./context_editor.apply.sp.md#SP_CTX_02_07), [SP_CTX_02_11](./context_editor.tags.sp.md#SP_CTX_02_11), [SP_CTX_02_27](./context_editor.stages.sp.md#SP_CTX_02_27), [SP_CTX_02_22](./context_editor.handoff.sp.md#SP_CTX_02_22), [SP_CTX_01_19](./context_editor.records.sp.md#SP_CTX_01_19)
@@ -275,11 +275,11 @@ Purpose: тексти мода, які агент читає до стискан
 | Схема `context_edit` | поле `resources` (≤ RESOURCES_PER_CALL) з описом: що це, три форми, що навички мод записує сам; текст опису інструмента без змін |
 | Схема `context_tag` | операція `resource` з `add` і `remove`; текст опису без змін |
 | Опис і схема `context_list` | `"resources": true` |
-| Навичка `context-editor:context-stages`, частина до START_MARK | одне речення: після стискання звіт несе список ресурсів, що пішли; відкрити потрібне наступному крокові, перш ніж іти далі; правило чи інструкцію, прочитану з файла, назвати в `resources` правки |
-| Навичка, частина після START_MARK | форми ResourceName з прикладом, `context_list` з `"resources": true`, що робити після стискання хостом |
-| INTRO_TEXT | не змінюється: після стискання хостом поруч іде WholeText |
+| Навичка `context-editor:context-stages`, розділ про стискання | одне речення: після стискання звіт несе список ресурсів, що пішли; відкрити потрібне наступному крокові, перш ніж іти далі; правило чи інструкцію, прочитану з файла, назвати в `resources` правки |
+| Навичка, розділ про ресурси | форми ResourceName з прикладом, `context_list` з `"resources": true`, що робити після стискання хостом (з фази 51 PL_CTX без речення про читання файла обрізаної навички: його каже WholeText, [SP_CTX_02_82](#SP_CTX_02_82)) |
+| Вступ сесії | після стискання хостом поруч з проханням відкрити навичку ([SP_CTX_02_86](./context_editor.stageadvice.sp.md#SP_CTX_02_86); до фази 51 — INTRO_TEXT) іде WholeText |
 
-Межі навички (START_MAX, 9 000 символів, опис ≤ 250) чинні; їх перевіряє `tests/skill-limits.sh`.
+Межі навички (9 000 символів, опис ≤ 250) чинні; їх перевіряє `tests/skill-limits.sh`.
 
 ## 03. Validation Rules
 
@@ -436,6 +436,7 @@ Integration scenarios (наживо, sonnet, установлений мод; st
 
 | Date | Change |
 |------|--------|
+| 2026-12-27 | 02_84 — START_MARK і INTRO_TEXT вилучено фазою 51 ([SP_CTX_02_86](./context_editor.stageadvice.sp.md#SP_CTX_02_86)): вимоги до навички названо за розділами |
 | 2026-12-25 | Рецензія, раунд 2: реєстр переноситься й для сесії з самими навичками; передача документом перевіряє сесію; `path` з розривом рядка чи порожній — RESOURCE_FORM; RESOURCE_CALL_MAX; відкат — журнал стара версія пропускає |
 | 2026-12-25 | Рецензія, раунд 1, і живі прогони: файл, названий цілим, тримає будь-яке його читання (код приведено до Matches); список, що чекає промпту, переживає друге стискання; ліміт шляху — для шляху з коренем; винятки списку (навичка, прибрана `drop` з `host`); передача документом несе реєстр і блок; H4, H5 за пробою P1 і новий текст WholeText (HOST_SKILL_KEEP прибрано); відкат — про журнал; DEC_52, DEC_53 — розробник, рівень концепту |
 | 2026-12-25 | Створено: 01_34, 01_35, 02_78–02_84, 03_05, 04_10, перевірка, відкат, DEC_50–DEC_53 (задача `task_20261225_114033_reload-after-compact`) |

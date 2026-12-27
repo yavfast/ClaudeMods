@@ -26,6 +26,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261227_122619_suggestion-answer](task_20261227_122619_suggestion-answer.md) — `775a4b64` — `done` 2026-12-27 — context-editor: агент відповідає на пораду мода, а не оминає її мовчки
 - [task_20261225_114033_reload-after-compact](task_20261225_114033_reload-after-compact.md) — `6596a795` — `done` 2026-12-25 — context-editor: список ресурсів, які повернути в контекст після стискання
 - [task_20261225_083733_stage-resources](task_20261225_083733_stage-resources.md) — `6596a795` — `done` 2026-12-25 — сесійний вигляд: підсумок використаних ресурсів у чаті на кінці етапу й завдання
 - [task_20261224_193355_last-message-note](task_20261224_193355_last-message-note.md) — `129cb79d` — `done` 2026-12-25 — context-editor: після стиснення повторити останнє повідомлення людини: рядок `your last message: …` після власного промпту мода

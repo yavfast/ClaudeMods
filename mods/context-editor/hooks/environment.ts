@@ -1251,7 +1251,3 @@ export async function pointerFor(io: EnvIO): Promise<string | null> {
   return io.dir ? envPointer(await readProject(io, io.dir, io.root)) : null
 }
 
-// [SP_ENV_02_10] The intro text with the pointer after an empty line; no text, no pointer
-export function withPointer(text: string | undefined, pointer: string | null): string | undefined {
-  return text && pointer ? `${text}\n\n${pointer}` : text
-}

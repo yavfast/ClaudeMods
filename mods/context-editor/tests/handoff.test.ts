@@ -2145,8 +2145,9 @@ test('RunHandoff — етапи в новій сесії: marks moved by Relocat
   const read = s.sessions.get('new')!
   const seeded = read.slice(read.findIndex(r => r.text === 'task: find KEY_0042'))
   expect(reg.introduced).toBe(false)
-  // [SP_CTX_DEC_36] the new session's first prompt carries the guide, not INTRO_TEXT
+  // [SP_CTX_02_86] the new session's first prompt asks to open the skill, with the pointer
   expect(reg.reintroduce).toBeUndefined()
+  expect(reg.guideOpened).toBeUndefined()
   const madeAt = seeded.findIndex(r => (r.toolResults ?? []).some(t => t.tool_use_id.startsWith('a_ce')))
   expect(reg.lastClosed!.end).toEqual({ anchor: fingerprint(seeded[madeAt]!), hint: madeAt })
   expect(reg.lastClosed!.after).toEqual({ anchor: fingerprint(seeded[1]!), hint: 1 })

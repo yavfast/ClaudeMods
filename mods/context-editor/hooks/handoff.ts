@@ -887,7 +887,8 @@ export const REGISTRIES_NOT_CARRIED = ' Tags and aliases were not carried over.'
 // into the new session, each on its own. Tags and aliases of edited pairs
 // (FreshId) and of pairs the seed does not hold go. The stage marks move by
 // RelocateMark (s.report.produced; the rows CarryNote changed, s.carried),
-// and `introduced` is false: the new session's first prompt gets the intro.
+// and `introduced` is false: the new session's first prompt gets the intro
+// ([SP_CTX_02_86]: the request to open the skill, with the pointer).
 // A registry the old session lacks is not written and is no failure; any
 // other failure writes nothing for that registry and gives the sentence once.
 export async function carryRegistries(
@@ -912,7 +913,8 @@ export async function carryRegistries(
         open = openWords(out.registry)
         // [SP_CTX_01_10] the old session's apply is nothing to measure in the new one;
         // [SP_HELP_02_14] the new session's cache clock starts unknown
-        const { reintroduce: _, cache: _c, ...copy } = dropLastApply(out.registry)
+        // [SP_CTX_02_86] the new session has not opened the mod's skill
+        const { reintroduce: _, cache: _c, guideOpened: _g, ...copy } = dropLastApply(out.registry)
         // [SP_HELP_02_14] the errands go with the registry; a running one's call can reach no errand
         if (copy.errands) copy.errands = carriedErrands(copy.errands, copy.turn)
         // [SP_CTX_02_67] the registry's copy carries the items the seed's state edits made

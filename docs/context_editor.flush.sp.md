@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-27
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §02 Contracts 02_06, 02_08 специфікації [SP_CTX](./context_editor.sp.md): Flush (`/compact` мода після ходу, продовження) і DeliverReport. Читати, коли змінюєте кінець ходу чи доставку звіту.
@@ -152,7 +152,7 @@ Processing logic (pseudocode):
         IF NOT inTurn: ColdVerdict() on the registry chain                  # PL_HELP фаза 2, SP_HELP_02_09: перший промпт після простою понад CACHE_TTL_MS, один раз на простій; до входу промпту; збій — промпт іде далі
             IF a new verdict: CheckErrands(ColdVerdict, idle = false)       # PL_HELP фаза 7, SP_HELP_02_07: доручення `cold`; блок нижче вже несе те, що вони дали
         context = []
-        IF storage ready (TagRegistry state ok or missing): context += Intro(reg)   # SP_CTX_02_27: introduced = false — GuideText() ?? INTRO_TEXT; reintroduce = true — INTRO_TEXT; інакше нічого
+        IF storage ready (TagRegistry state ok or missing): context += Intro(reg)   # SP_CTX_02_27, SP_CTX_02_86: START_REQUEST, доки guideOpened ≠ true; інакше нічого
         q = read Queue
         IF q.report: context += NoteOnce(q.report)                          # SP_CTX_01_05: COMMAND_NOTE один раз на повідомлення
         IF q.optimize AND q.compact: context += COMPACT_ADVICE              # SP_CTX_02_42: /compact людини, хід стискання не почався (HOST_REFUSED, PERSON_MOVED, OPTIMIZE_PERSON, OPTIMIZE_FAILED, OPTIMIZE_BUILD_FAILED, перезавантаження)
@@ -208,6 +208,7 @@ Errors:
 
 | Date | Change |
 |------|--------|
+| 2026-12-27 | 02_08 — коментар Intro: START_REQUEST ([SP_CTX_02_86](./context_editor.stageadvice.sp.md#SP_CTX_02_86), фаза 51) |
 | 2026-12-24 | 02_06 — ReadLastMessage перед командою і LastMessageNote після промпту продовження чи ходу стискання ([SP_CTX_02_77](./context_editor.stages.sp.md#SP_CTX_02_77)) |
 | 2026-12-22 | 02_06 — Optimize передає CompactTurnText відкриті області ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 3) |
 | 2026-11-17 | PL_HELP фаза 7 ([SP_HELP_02_07](./context_helper.errands.sp.md#SP_HELP_02_07), [SP_HELP_02_08](./context_helper.errands.sp.md#SP_HELP_02_08)): 02_06 — крок `errands` AfterTurn (CheckErrands на TurnEnd після годинника, до ремонту й Flush, лише завершений хід; Size лише за відкритого доручення `size`); обидва промпти Flush — через SubmitWithBlock: блок доставки в кінці тексту, відмова повертає його; 02_08 — новий вердикт «холодний» запускає CheckErrands; блок доставки останнім у прихованому контексті промпту, що проходить хук; відкинутий промпт чи виняток входу повертає блок (BLOCK_PUT_BACK) |

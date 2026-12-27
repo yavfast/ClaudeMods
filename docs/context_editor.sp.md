@@ -3,7 +3,7 @@
 > **Code:** SP_CTX
 > **Status:** active
 > **Created:** 2026-10-08
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-27
 >
 > **Concept:** [C_CTX](./context_editor.concept.md)
 > **Depends on:** none
@@ -72,7 +72,7 @@
 | [context_editor.bypass.sp.md](./context_editor.bypass.sp.md) | §02 Contracts 02_53–02_57: Capabilities (можливості хоста: живі ознаки, зонд, кеш за версією), дії мода при обході, CompactBrief і ObservePassedCompact, RunProbe, ProbeMode | active |
 | [context_editor.curation.sp.md](./context_editor.curation.sp.md) | Курування історії ([C_CTX_06](./context_editor.curation.concept.md#C_CTX_06)): структури 01_27–01_32, контракти 02_58–02_69 (слова людини, `describe` для вставок, рядки хоста, відкривачі з походженням, перевірка залежностей, слід власних викликів, застаріле читання й готові заміни, операція `state`, піни, правила й тексти навички), перевірки 03_03–03_04, стани 04_08–04_09, критерії 05_05–05_08, відкат 06_02, рішення SP_CTX_DEC_39–DEC_44. Парасолька курування тримає 01_32, 03_03–03_04, 06_02 і рішення; решта — у чотирьох файлах `context_editor.curation.<модуль>.sp.md`: [edits](./context_editor.curation.edits.sp.md) (01_27, 01_28, 01_30, 02_58, 02_59, 02_62–02_66, 02_68, 02_69), [slot](./context_editor.curation.slot.sp.md) (01_29, 02_67, 04_08), [hostrows](./context_editor.curation.hostrows.sp.md) (01_31, 02_60, 02_61, 04_09), [verification](./context_editor.curation.verification.sp.md) (05_05–05_08) | active |
 | [context_editor.title.sp.md](./context_editor.title.sp.md) | Заголовок сесії ([C_CTX_03_12](./context_editor.methods.concept.md#C_CTX_03_12)): структура 01_33 TitleState, контракти 02_70–02_74 (TitleOp, PersonRename, RenameAtTurnEnd, DropRenameRows, CarryTitle), рішення DEC_46 | active |
-| [context_editor.stageadvice.sp.md](./context_editor.stageadvice.sp.md) | §02 Contracts 02_75, 02_76: StageEndAdvice (порада на кінці етапу плану), StartText (частина навички на старті) ([C_CTX_DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45)); DEC_49 | active |
+| [context_editor.stageadvice.sp.md](./context_editor.stageadvice.sp.md) | §02 Contracts 02_75, 02_85, 02_86: StageEndAdvice (порада на кінці етапу плану), SuggestionAnswer (відповідь на пораду), StartRequest (прохання відкрити навичку; замінило 02_76 StartText) ([C_CTX_DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45), [C_CTX_DEC_49](./context_editor.methods.concept.md#C_CTX_DEC_49), [C_CTX_DEC_50](./context_editor.methods.concept.md#C_CTX_DEC_50)); DEC_49, DEC_54 | active |
 | [context_editor.reload.sp.md](./context_editor.reload.sp.md) | Повернення ресурсів після стискання ([C_CTX_07](./context_editor.reload.concept.md#C_CTX_07)): структури 01_34–01_35, контракти 02_78–02_84 (NameResource, SkillNames, ReloadHint, ReloadList, WholeReload, ReloadJournal, ReloadTexts), 03_05, 04_10; DEC_50–DEC_53 | active |
 | [context_editor.structures.sp.md](./context_editor.structures.sp.md) | §01 Data Structures 01_01–01_11: рядок, правки, черга, звіт, архів, сховище, медіа, теги, автоправила | active |
 | [context_editor.constants.sp.md](./context_editor.constants.sp.md) | §01_12 Constants: повна таблиця констант | active |
@@ -202,11 +202,13 @@
 | [DEC_51](./context_editor.reload.sp.md#SP_CTX_DEC_51) | Звідки мод знає, чи стоїть текст ресурсу в контексті | resolved (agent) | `context_editor.reload.sp.md` |
 | [DEC_52](./context_editor.reload.sp.md#SP_CTX_DEC_52) | Що несе список після стискання хостом | resolved (agent) | `context_editor.reload.sp.md` |
 | [DEC_53](./context_editor.reload.sp.md#SP_CTX_DEC_53) | Чи перевіряє список файл на диску | resolved (agent) | `context_editor.reload.sp.md` |
+| [DEC_54](./context_editor.stageadvice.sp.md#SP_CTX_DEC_54) | Як мод знає, що навичку відкрито | resolved (agent) | `context_editor.stageadvice.sp.md` |
 
 ## Changelog
 
 | Date | Change |
 |------|--------|
+| 2026-12-27 | Фаза 51: [context_editor.stageadvice.sp.md](./context_editor.stageadvice.sp.md) — 02_85 SuggestionAnswer, 02_86 StartRequest (замінив 02_76), DEC_54; поля `guideOpened`, `hint.given`; відкат — [SP_CTX_STAGEADV_06](./context_editor.stageadvice.sp.md#SP_CTX_STAGEADV_06) |
 | 2026-12-25 | Дочірній файл [context_editor.reload.sp.md](./context_editor.reload.sp.md) — повернення ресурсів після стискання: реєстр ресурсів, назва навички в записі рядка хоста, підказка при постановці правки, список повернення у звіті, після стискання хостом і в передачі ([C_CTX_DEC_47](./context_editor.reload.concept.md#C_CTX_DEC_47), [C_CTX_DEC_48](./context_editor.reload.concept.md#C_CTX_DEC_48)); DEC_50–DEC_53 |
 | 2026-12-24 | [SP_CTX_02_77](./context_editor.stages.sp.md#SP_CTX_02_77) LastMessageNote: після промпту мода — рядок людині з її останнім повідомленням; LAST_MESSAGE_MAX; 02_06 читає повідомлення перед командою ([C_CTX_DEC_46](./context_editor.methods.concept.md#C_CTX_DEC_46)) |
 | — | Старіші 115 записів — у [context_editor.sp.log.md](./context_editor.sp.log.md) |

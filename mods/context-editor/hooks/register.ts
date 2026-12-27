@@ -33,7 +33,7 @@ import { compactFailure, personCompact, type PersonCompactIO } from './personcom
 import { contextHandoff, handleSeed, handoffAfterTurn, handoffCommand, newHandoffMemory, parseSeedNames, type HandoffArgs, type HandoffIO, type SeedIO } from './handoff'
 import { contextEdit, hasMediaFrom, needsApi, resourcesAfterEdit, deliverReport, EMPTY_QUEUE, MAX_QUEUE_BYTES, parseQueue, settledQueue, withoutReport, type EditArgs, type Queue, type QueueIO } from './queue'
 import { queueStatus } from './batches'
-import { adviceFor, adviseWaiting, blockName, calibrateBeforeApply, closedSpan, contextList, recallScope, detectOptimize, endWaiting, guideText, introFor, measure, RULES_FILE, SKILL, tagCallIO, withIntroduced, type BlockHost, type DetectIO, type ListArgs, type ListIO, type UsageInfo } from './stages'
+import { adviceFor, adviseWaiting, blockName, calibrateBeforeApply, closedSpan, contextList, recallScope, detectOptimize, endWaiting, GUIDE_NAME, introWith, measure, RULES_FILE, SKILL, tagCallIO, withGuideOpened, withIntroduced, type BlockHost, type DetectIO, type ListArgs, type ListIO, type UsageInfo } from './stages'
 import { contextNote, remindable, remindsAfter, withReminderLines, type NoteArgs } from './notes'
 import {
   badHelperOp,
@@ -94,7 +94,7 @@ import {
   type HostAttachState,
 } from './hostattach'
 import { ENV_COMMAND, HANDOFF_COMMAND, NOTE, PLUGIN, TAG, TOOLS } from './tools'
-import { ENV_NO_ROOT, envCheck, envDir, envMemory, environmentCommand, openSkill, pointerFor, rememberDescribed, withPointer, type EnvIO } from './environment'
+import { ENV_NO_ROOT, envCheck, envDir, envMemory, environmentCommand, openSkill, pointerFor, rememberDescribed, type EnvIO } from './environment'
 import { collectMachine, collectSession, currentOf, diskFreeOf, type MachinePort, type SessionPort } from './envcollect'
 import type { LockIO } from './lock'
 import { newTurns, turnCompleted, turnStarted } from './turns'
@@ -166,7 +166,7 @@ import { contextAsk, errandAsk, HELPER_SUBAGENT, type AskEntry, type AskIO, type
 import { failureReason } from './helper'
 import { emptyResources, pairsOf, parseResources, reopenAfterCall, reopenAfterSkill, wholeDelivered, wholeText, withListed, withWhole, type NameIO, type Pair, type ResourceRegister } from './resources'
 import type { CompleteRequest, CompleteResult } from './helper'
-import { clearedHostRows, closeWindow, emptyHostRows, keepHostRows, newHostMemory, observeHostRow, openWindow, parseHostRows, recordHostRow, type HostRowRecord, type HostRows } from './hostrows'
+import { clearedHostRows, closeWindow, emptyHostRows, keepHostRows, newHostMemory, observeHostRow, opensGuide, openWindow, parseHostRows, recordHostRow, type HostRowRecord, type HostRows } from './hostrows'
 import { EMPTY_JOURNAL, journalApply, journalAsk, journalCache, journalChanged, journalReload, journalReopen, journalReread, journalSummary, parseJournal, type Journal, type JournalIO, type JournalSummary } from './journal'
 import { clockAfter, coldVerdict, lastRequest, memoryAt, newClockMemory, startCheck, stepEnded, tick, type CacheClock, type ConfirmIO, type StepEnd } from './cacheclock'
 import {
@@ -235,9 +235,6 @@ const anchorMem = newAnchorMemory()
 const hostMem = newHostMemory()
 // [SP_CTX_02_37] The request size of the last size check without a hint.
 const hintMemo = newHintMemo()
-// [SP_CTX_02_27] the skill's guide, read once per module instance; a failed
-// read is tried again with the next intro (GUIDE_UNREAD gives INTRO_TEXT)
-let guide: string | undefined
 // [SP_CTX_02_51] the packer this module instance found, probed once
 let packer: Promise<Packer> | undefined
 // [SP_CTX_01_07] [PL_AUD_CTX_P11] The cache of the tag and alias registries (and [SP_CTX_01_23] hostattach.json):
@@ -1193,12 +1190,6 @@ async function envPointerOf($: EngineInterface): Promise<string | null> {
 // folder or why there is none, and the session they belong to.
 function ensureStorage($: EngineInterface, inCompaction = false): Promise<SessionStorage> {
   return ensureIn(storage, prepareIO($, inCompaction))
-}
-
-// [SP_CTX_02_27] [SP_CTX_DEC_36] GuideText of the mod's skill file, or none.
-async function skillGuide($: EngineInterface): Promise<string | undefined> {
-  if (guide === undefined) guide = await $.fs.read(`${$.plugin.root}/skills/${SKILL}/SKILL.md`).then(guideText, () => undefined)
-  return guide
 }
 
 // The folder of the current session's storage, or undefined.
@@ -2309,6 +2300,14 @@ export const register: Register = on => {
     const row = e.agentId && e.door === 'tool-result' ? await shapeSubagentResult(shapeIO($), e).catch(() => e) : e
     // [SP_CTX_02_60] RecordHostRows: observed synchronously, written in the
     // background in the folder asked for at the event (CONC-01)
+    // [SP_CTX_02_86] the skill opened in the main conversation: no prompt asks for it again
+    if (opensGuide(row, hostMem.window, GUIDE_NAME)) {
+      const at = storageNow($)
+      void (async () => {
+        const dir = await at
+        if (dir) await changeOf(stores($, dir).tags)(withGuideOpened)
+      })().catch(quietFailure($, 'GuideOpened'))
+    }
     const host = observeHostRow(hostMem, row)
     if (host) {
       const at = storageNow($)
@@ -2604,7 +2603,7 @@ export const register: Register = on => {
 
   // [SP_CTX_02_16] After any other tool call of the main loop: the alias line
   // of a call worth editing, then on a marked output the suggestion of the
-  // size channel, a line of its own ([SP_CTX_02_37]; it only informs), then
+  // size channel, a line of its own ([SP_CTX_02_37]; it asks for an answer, [SP_CTX_02_85]), then
   // the due reminders of the agent's own notes ([SP_CTX_02_33]). It never
   // changes the result itself; a failure only drops its line. The alias
   // chain, then the registry's chain, one after the other.
@@ -2672,11 +2671,11 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   // [SP_CTX_02_08] [SP_CTX_02_27] The next prompt of the person (or another
-  // plugin) carries the session intro once, the report, the advice of an
+  // plugin) carries the request to open the skill until it is opened, the report, the advice of an
   // unserved /compact request or WaitingAdvice of a marked block; each leaves only once that prompt has
   // entered. The host skips this hook for prompts the mod submits itself.
   on('prompt.submit', async ($, e, pass) => {
-    // [SP_CTX_02_57] ProbeMode: no guide, advice or hint
+    // [SP_CTX_02_57] ProbeMode: no request line, advice or hint
     if (await isProbe($)) return pass(e)
     // [SP_CTX_02_77] CountEntry: a message that may be the person's, counted
     // before it goes on and once its row is in the session
@@ -2691,12 +2690,9 @@ export const register: Register = on => {
     const s = stores($, dir)
     return deliverReport({
       readQueue: s.queue.read,
-      intro: async () => {
-        const reg = await s.tags.cached()
-        const text = introFor(reg, reg.state !== 'unreadable' && !reg.value.introduced ? await skillGuide($) : undefined)
-        // [SP_ENV_02_10] the pointer to the environment's skill rides with the intro
-        return text ? withPointer(text, await envPointerOf($)) : text
-      },
+      // [SP_CTX_02_86] the request to open the skill, until it is opened;
+      // [SP_ENV_02_10] the pointer to the environment's skill rides with the first prompt
+      intro: async () => introWith(await s.tags.cached(), () => envPointerOf($)),
       // [SP_CTX_02_54] no WaitingAdvice of a tool that refuses; the block stays marked
       advice: async () => (isPassed(caps) ? undefined : adviceFor(await s.tags.cached())),
       advised: async () => void (await changeOf(s.tags)(adviseWaiting)),

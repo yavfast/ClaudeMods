@@ -25,12 +25,10 @@ import {
   carrierRow,
   detectOptimize,
   distinctive,
-  GUIDE_FRAME,
-  START_MARK,
-  TOOL_NAMES,
-  INTRO_WITH_NAMES,
-  guideText,
-  INTRO_TEXT,
+  GUIDE_NAME,
+  START_REQUEST,
+  START_REQUEST_MAX,
+  withGuideOpened,
   TRAILER_ECHO,
   introFor,
   withIntroduced,
@@ -972,62 +970,27 @@ test('WaitingAdvice — лише при waiting = marked: adviceFor; AdviseWaiti
 
 // ---- [SP_CTX_02_27] SessionIntro
 
-test('SessionIntro — GuideText: GUIDE_FRAME and the body after the frontmatter, trimmed; none for an empty body', async () => {
-  expect(guideText('---\nname: a\ndescription: b\n---\n\n# T\n\ntext\n')).toBe(GUIDE_FRAME + '# T\n\ntext')
-  expect(guideText('---\r\nname: a\r\n---\r\nbody')).toBe(GUIDE_FRAME + 'body')
-  expect(guideText('# no frontmatter\n')).toBe(GUIDE_FRAME + '# no frontmatter')
-  expect(guideText('---\nname: a\n---\n \n')).toBeUndefined()
-  expect(guideText('')).toBeUndefined()
-  expect(guideText('---\nname: a\nbody')).toBeUndefined()
-  // [SP_CTX_02_76] only the part before START_MARK goes with the first prompt; nothing before it: none
-  expect(guideText(`---\nname: a\n---\nstart\n\n${START_MARK}\n\nrest\n`)).toBe(GUIDE_FRAME + 'start')
-  expect(guideText(`---\r\nname: a\r\n---\r\nstart\r\n${START_MARK}\r\nrest`)).toBe(GUIDE_FRAME + 'start')
-  expect(guideText(`---\nname: a\n---\n${START_MARK}\nrest`)).toBeUndefined()
-  expect(GUIDE_FRAME.startsWith('context-editor: the start of the guide of skill context-editor:context-stages')).toBe(true)
-  expect(GUIDE_FRAME).toContain('Open that skill for the rest')
-  // [SP_CTX_02_27] the frame names the tools in full before the guide's short names
-  expect(GUIDE_FRAME).toContain(TOOL_NAMES)
-  expect(TOOL_NAMES).toContain('mcp__context-editor__context_tag, not context_tag')
-  // every tool the mod registers is named
-  for (const t of TOOLS) expect(TOOL_NAMES).toContain(t.name)
-  expect(GUIDE_FRAME.endsWith('\n\n')).toBe(true)
-})
-
-test('SessionIntro — introFor and withIntroduced with reintroduce', async () => {
-  expect(introFor(okRead({ ...EMPTY_REGISTRY }), 'G')).toBe('G')
-  expect(introFor(okRead({ ...EMPTY_REGISTRY }))).toBe(INTRO_WITH_NAMES)
-  expect(introFor(okRead({ ...EMPTY_REGISTRY, introduced: true }), 'G')).toBeUndefined()
-  expect(introFor(okRead({ ...EMPTY_REGISTRY, introduced: true, reintroduce: true }), 'G')).toBe(INTRO_WITH_NAMES)
-  // [SP_CTX_02_27] the intro as delivered: INTRO_TEXT, then the tools' full names
-  expect(INTRO_WITH_NAMES).toBe(`${INTRO_TEXT} ${TOOL_NAMES}`)
-  // компактизація до вступу: introduced = false wins, the guide comes
-  expect(introFor(okRead({ ...EMPTY_REGISTRY, reintroduce: true }), 'G')).toBe('G')
+test('SessionIntro — Intro: START_REQUEST until the skill is opened; `first` for the first prompt and after another compaction', async () => {
+  expect(introFor(okRead({ ...EMPTY_REGISTRY }))).toEqual({ text: START_REQUEST, first: true })
+  expect(introFor(missingRead({ ...EMPTY_REGISTRY }))).toEqual({ text: START_REQUEST, first: true })
+  expect(introFor(okRead({ ...EMPTY_REGISTRY, introduced: true }))).toEqual({ text: START_REQUEST, first: false })
+  expect(introFor(okRead({ ...EMPTY_REGISTRY, introduced: true, reintroduce: true }))).toEqual({ text: START_REQUEST, first: true })
+  expect(introFor(okRead({ ...EMPTY_REGISTRY, introduced: true, guideOpened: true }))).toEqual({ first: false })
+  expect(introFor(unreadableRead('x'))).toBeUndefined()
   expect(withIntroduced(okRead({ ...EMPTY_REGISTRY, introduced: true, reintroduce: true }))).toEqual({ ...EMPTY_REGISTRY, introduced: true })
   expect(withIntroduced(okRead({ ...EMPTY_REGISTRY, introduced: true }))).toBeUndefined()
+  // [SP_CTX_02_86] the flag: written once, a missing registry made with defaults
+  expect(withGuideOpened(missingRead({ ...EMPTY_REGISTRY }))).toEqual({ ...EMPTY_REGISTRY, guideOpened: true })
+  expect(withGuideOpened(okRead({ ...EMPTY_REGISTRY, guideOpened: true }))).toBeUndefined()
+  expect(withGuideOpened(unreadableRead('x'))).toBeUndefined()
 })
 
-test('SessionIntro — INTRO_TEXT: at most 1000 chars; holds the mark, open, close, count 0 and the skill', async () => {
-  expect(INTRO_TEXT.length <= 1000).toBe(true)
-  expect(INTRO_TEXT.length).toBe(993)
-  expect(INTRO_TEXT).toContain('Trailers end an answer, each on its own line:')
-  // [SP_FOLD_02_06] the three trailers
-  expect(INTRO_TEXT).toContain('[context-editor: close] (no wait), [context-editor: note <text>]')
-  // [SP_FOLD_02_02] how to get an original back
-  expect(INTRO_TEXT).toContain('context_recall unfolds a fold record')
-  // [SP_CTX_02_69] the curation rules
-  expect(INTRO_TEXT).toContain('curation rules: context_list with "rules":true')
-  // [SP_CTX_02_37] the suggestion line in a few words: it only informs (phase 23)
-  expect(INTRO_TEXT).toContain('A [context-editor: suggestion] line may propose compressing outputs, with gain, cache cost and a verdict; it only informs: decide by the logical state of the work.')
-  expect(INTRO_TEXT.includes('Nothing reminds you by size')).toBe(false)
-  // [SP_CTX_01_12] P13: the sentence about the agent's own calls (keep_cache, which keeps some, is told by its field)
-  expect(INTRO_TEXT).toContain('When edits apply, your own context_* calls leave the conversation; tags and notes stay.')
-  expect(INTRO_TEXT).toContain(OPTIMIZE_MARK)
-  expect(INTRO_TEXT).toContain('"op":"open"')
-  expect(INTRO_TEXT).toContain('"op":"close"')
-  expect(INTRO_TEXT).toContain('"count":0')
-  expect(INTRO_TEXT).toContain(`context-editor:${SKILL}`)
-  // [SP_CTX_02_27] the call example names the tool in full
-  expect(INTRO_TEXT).toContain('call mcp__context-editor__context_tag with {"tags":')
+test('SessionIntro — START_REQUEST: within its limit; names the skill, the order and the suggestion line', async () => {
+  expect(START_REQUEST.length <= START_REQUEST_MAX).toBe(true)
+  expect(GUIDE_NAME).toBe(`context-editor:${SKILL}`)
+  expect(START_REQUEST).toContain(`open the skill ${GUIDE_NAME} before your first other tool call`)
+  expect(START_REQUEST).toContain('tell the person in your reply why and what would make you')
+  expect(START_REQUEST).toContain('[context-editor: suggestion]')
 })
 
 // ---- [SP_CTX_02_30] DetectOptimize

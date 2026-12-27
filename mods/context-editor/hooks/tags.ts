@@ -90,8 +90,8 @@ export function isRange(target: TagTarget): target is RangeTarget {
 // [SP_CTX_01_10] [SP_CTX_01_18] `stage`: the deepest open region ([SP_FOLD_01_04]);
 // `lastClosed`: the last closed block; `introduced`: the session intro was
 // delivered in this session ([SP_CTX_02_27]); `reintroduce`: another
-// compaction that stands took the guide, the next prompt carries INTRO_TEXT
-// (phase 33, [SP_CTX_DEC_36]).
+// compaction that stands took the guide; `guideOpened`: the mod's skill was
+// opened in this session ([SP_CTX_02_86], phase 51), so no prompt asks for it.
 export type TagRegistry = {
   tags: Tag[]
   turn: number
@@ -104,6 +104,7 @@ export type TagRegistry = {
   waiting?: Waiting
   introduced: boolean
   reintroduce?: boolean
+  guideOpened?: boolean
   // [SP_CTX_02_68] PinDocument looked at row 0 of this session
   docChecked?: boolean
   // [SP_CTX_01_29] the items of the state slot and the number of the next
@@ -135,12 +136,13 @@ export type TagRegistry = {
 // the request size at the last suggestion, absent before the first one;
 // `proposed` — the tokens the last suggestion's batch would free (phase 23).
 // `boundary` — the request size at the last stage-end line ([SP_CTX_02_75]).
-export type HintState = { tokens?: number; marks: number; proposed?: number; boundary?: number }
+// `given` — the suggestion lines given since the state was made ([SP_CTX_02_85]).
+export type HintState = { tokens?: number; marks: number; proposed?: number; boundary?: number; given?: number }
 
 export function isHintState(v: unknown): v is HintState {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
   const h = v as Record<string, unknown>
-  return isCount(h.marks, 1) && [h.tokens, h.proposed, h.boundary].every(n => n === undefined || isCount(n, 0))
+  return isCount(h.marks, 1) && [h.tokens, h.proposed, h.boundary].every(n => n === undefined || isCount(n, 0)) && (h.given === undefined || isCount(h.given, 1))
 }
 
 // [SP_CTX_01_33] The registry with `title` set, or without the field when
@@ -255,6 +257,7 @@ export function parseRegistry(text: string): Read<TagRegistry> {
     reg.waiting !== undefined && ((reg.waiting !== 'marked' && reg.waiting !== 'advised') || reg.lastClosed === undefined) && 'waiting',
     typeof reg.introduced !== 'boolean' && 'introduced',
     reg.reintroduce !== undefined && typeof reg.reintroduce !== 'boolean' && 'reintroduce',
+    reg.guideOpened !== undefined && reg.guideOpened !== true && 'guideOpened',
     reg.docChecked !== undefined && typeof reg.docChecked !== 'boolean' && 'docChecked',
     badItemFields(reg.items, reg.nextItem),
     badNoteFields(reg.notes, reg.nextNote),
@@ -1435,13 +1438,15 @@ export function pruneDeadTags(reg: TagRegistry, before: readonly SessionMessage[
 
 // [SP_CTX_02_18] [SP_CTX_02_55] The registry after a compaction that is not
 // the mod's and stands, for both observers of one: the tags of rows it took
-// and left out go with lastApply ([SP_CTX_DEC_31] B, phase 30), and the guide
-// comes again, since the summary took it with the first prompt
-// ([SP_CTX_DEC_36], phase 33). Undefined: no change, nothing to write.
+// and left out go with lastApply ([SP_CTX_DEC_31] B, phase 30), and the
+// request to open the skill comes again, since the mod does not see whether
+// the host put the skill back ([SP_CTX_02_86], phase 51). Undefined: no change, nothing to write.
 export function standingTags(reg: TagRegistry, before: readonly SessionMessage[], after: readonly SessionMessage[]): TagRegistry | undefined {
   const pruned = dropLastApply(pruneDeadTags(reg, before, after))
-  const next = pruned.introduced && !pruned.reintroduce ? { ...pruned, reintroduce: true } : pruned
-  return next === reg ? undefined : next
+  const again = pruned.introduced && !pruned.reintroduce ? { ...pruned, reintroduce: true } : pruned
+  if (again.guideOpened === undefined) return again === reg ? undefined : again
+  const { guideOpened: _, ...next } = again
+  return next
 }
 
 // [SP_CTX_01_12] RegistryFull leaves this room below MAX_REGISTRY_BYTES: an

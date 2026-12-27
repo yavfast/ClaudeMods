@@ -398,6 +398,11 @@ test('ObservePassedCompact — реєстр і черга: lastApply goes, intro
   expect(next.reintroduce).toBe(true)
   expect(next.tags).toEqual([])
   expect(standingTags(reg(), [], [])).toBeUndefined()
+  // [SP_CTX_02_86] the host cuts a long skill it puts back: the request to open it comes again
+  const opened = standingTags(reg({ introduced: true, guideOpened: true }), [], [])!
+  expect(opened.guideOpened).toBeUndefined()
+  expect(opened.reintroduce).toBe(true)
+  expect('guideOpened' in standingTags(reg({ introduced: true, reintroduce: true, guideOpened: true }), [], [])!).toBe(false)
   const q: Queue = { ...EMPTY_QUEUE, edits: [{ op: 'drop', tool_use_id: 'a' }], keepCache: true, resume: false, resumePrompt: 'go', resumeSet: true }
   expect(briefedQueue(q, EMPTY_QUEUE)).toEqual({ ...q, edits: [], keepCache: false, resume: EMPTY_QUEUE.resume, resumePrompt: EMPTY_QUEUE.resumePrompt, resumeSet: false })
   expect(briefedQueue({ ...EMPTY_QUEUE }, EMPTY_QUEUE)).toBeUndefined()

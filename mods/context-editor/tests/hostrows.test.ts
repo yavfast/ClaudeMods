@@ -17,6 +17,7 @@ import {
   nameOf,
   newHostMemory,
   observeHostRow,
+  opensGuide,
   openWindow,
   parseHostRows,
   recordHostRow,
@@ -420,4 +421,28 @@ test("NameOf — назва, якою відкривають навичку: a p
   // a command of the person names the skill it opens
   observeHostRow(mem, ev('prompt', 'u4', 'user', '<command-name>/dev-flow</command-name>\n<command-args>status</command-args>', { origin: { kind: 'composer' } }))
   expect(observeHostRow(mem, ev('note', 'u5', 'user', SKILL, { meta: true }))?.name).toBe('dev-flow')
+})
+
+// ---- [SP_CTX_02_86] OpensGuide
+
+test('OpensGuide — навичку відкрито: a Skill call of the main agent or a command of the person; not another skill, a subagent, a copy in the window', async () => {
+  const G = 'context-editor:context-stages'
+  const call = (skill: unknown, extra: Partial<HostEvent> = {}) => ev('response', 'a1', 'assistant', '', { blocks: [{ type: 'tool_use', id: 't', name: 'Skill', input: { skill } }], ...extra })
+  expect(opensGuide(call(G), false, G)).toBe(true)
+  expect(opensGuide(call(` /${G} `), false, G)).toBe(true)
+  expect(opensGuide(call('context-stages'), false, G)).toBe(false)
+  expect(opensGuide(call('context-editor:environment'), false, G)).toBe(false)
+  expect(opensGuide(call(7), false, G)).toBe(false)
+  expect(opensGuide(call(G, { agentId: 'sub' }), false, G)).toBe(false)
+  // a copy an apply returned while the window is open
+  expect(opensGuide(call(G), true, G)).toBe(false)
+  // another tool with the same input
+  expect(opensGuide(ev('response', 'a2', 'assistant', '', { blocks: [{ type: 'tool_use', id: 't', name: 'Read', input: { skill: G } }] }), false, G)).toBe(false)
+  // the person's command, in the window too: their prompt closes it
+  expect(opensGuide(ev('command', 'u1', 'user', command(G, '')), true, G)).toBe(true)
+  expect(opensGuide(ev('command', 'u2', 'user', command('dev-flow', G)), false, G)).toBe(false)
+  expect(opensGuide(ev('prompt', 'u3', 'user', `open ${G}`), false, G)).toBe(false)
+  // the skill's own row and the mod's command are no opening
+  expect(opensGuide(ev('note', 'u4', 'user', command(G, ''), { meta: true, origin: { kind: 'engine' } }), false, G)).toBe(false)
+  expect(opensGuide(ev('command', 'u5', 'user', command(G, ''), { origin: { kind: 'plugin' } }), false, G)).toBe(false)
 })

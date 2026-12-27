@@ -79,31 +79,18 @@ export const CALIB_MIN = 1.0
 export const CALIB_MAX = 8.0
 export const CALIB_TOKENS = 20_000
 
-// [SP_CTX_02_27] [SP_CTX_DEC_11] The intro in the hidden context of the first prompt of a session.
-// Its call example names the tool in full (TOOL_NAMES).
-export const INTRO_TEXT = modText(
-  `you can manage your own context. At the start of a logical stage call ${OWN_TOOLS}context_tag with {"tags":[{"op":"open","stage":"<name>"}]}; when done, {"tags":[{"op":"close"}]} returns its rows, size, candidates and advice; compress what is processed with ONE context_edit (context_recall unfolds a fold record; quote the person's words still in force; keep rules and skills in use). Trailers end an answer, each on its own line: [context-editor: optimize] (block done: it waits; compress it at the next stage), [context-editor: close] (no wait), [context-editor: note <text>]. context_list with "count":0 shows telemetry. A [context-editor: suggestion] line may propose compressing outputs, with gain, cache cost and a verdict; it only informs: decide by the logical state of the work. When edits apply, your own context_* calls leave the conversation; tags and notes stay. Guide: skill context-editor:context-stages; curation rules: context_list with "rules":true.`,
+// [SP_CTX_02_86] The name the mod's skill is opened by.
+export const GUIDE_NAME = `context-editor:${SKILL}`
+
+// [SP_CTX_02_86] [C_CTX_DEC_50] StartRequest: the one line in the hidden
+// context of every prompt until the skill is opened in the session: a
+// condition, an action and its order, then what the agent owes if it will
+// not ([C_CTX_DEC_49]). The skill's text itself no longer rides with a
+// prompt; the tools' full names are the skill's first sentence.
+export const START_REQUEST_MAX = 500
+export const START_REQUEST = modText(
+  `if the request takes several steps, open the skill ${GUIDE_NAME} before your first other tool call, then work by it: stages, and each finished stage compressed. If, having read it, you will not, tell the person in your reply why and what would make you. Each [context-editor: suggestion] line asks for the same: its call, or your reason.`,
 )
-
-// [SP_CTX_02_27] The tools' full names, where the conversation holds no call
-// of them yet (the session's start): the host lists them as
-// mcp__context-editor__<name>, and a call by the short name the mod's texts
-// use fails with "No such tool available" (seen 2.1.325–2.1.341).
-export const TOOL_NAMES = `Call the mod's tools by their full names, as your tool list gives them: ${OWN_TOOLS}context_tag, not context_tag; the same prefix ${OWN_TOOLS} goes before context_list, context_edit, context_note, context_recall, context_helper and context_handoff.`
-
-// [SP_CTX_02_27] [SP_CTX_DEC_36] The opener of the skill's guide in the
-// hidden context of the first prompt (phase 33), with TOOL_NAMES.
-export const GUIDE_FRAME = modText(
-  `the start of the guide of skill context-editor:${SKILL}: stages and compression. Open that skill for the rest: dead ends, trailers, telemetry, candidates, the state slot, notes, what the mod's rows mean. ${TOOL_NAMES}\n\n`,
-)
-
-// [SP_CTX_02_76] The line of SKILL.md up to which it goes with the first prompt.
-export const START_MARK = '<!-- start text ends here -->'
-
-// [SP_CTX_02_27] The intro as delivered: INTRO_TEXT (≤ 1000 chars) and
-// TOOL_NAMES; after another compaction that stands, no call is left to copy
-// a full name from either.
-export const INTRO_WITH_NAMES = `${INTRO_TEXT} ${TOOL_NAMES}`
 
 // [SP_CTX_02_29] [C_CTX_DEC_04] D: the advice of a closed stage, of a block
 // waiting for compression and of the /compact turn; it names the reproducible pairs by the listing's `~`
@@ -1258,27 +1245,38 @@ export const COMPACT_NOTHING = modText("/compact: the agent compressed nothing; 
 
 // ---- [SP_CTX_02_27] SessionIntro
 
-// [SP_CTX_DEC_36] The skill's guide for the first prompt: GUIDE_FRAME and
-// SKILL.md after its frontmatter up to START_MARK ([SP_CTX_02_76]; the whole
-// body without that line); none for an empty text or a frontmatter left open
-// (GUIDE_UNREAD).
-export function guideText(file: string): string | undefined {
-  const m = /^---\r?\n[\s\S]*?\r?\n---[^\n]*(?:\n|$)/.exec(file)
-  if (!m && /^---\r?\n/.test(file)) return undefined
-  const lines = (m ? file.slice(m[0].length) : file).split('\n')
-  const at = lines.findIndex(l => l.trim() === START_MARK)
-  const body = (at < 0 ? lines : lines.slice(0, at)).join('\n').trim()
-  return body ? GUIDE_FRAME + body : undefined
+// [SP_CTX_02_86] Intro: START_REQUEST while the skill has not been opened in
+// the session (registry ok or missing); `first`: the session's first prompt,
+// or the first after another compaction that stands (`reintroduce`), the one
+// the environment's pointer rides with. None from an unreadable registry:
+// there is nowhere to record the delivery. Pure.
+export type Intro = { text?: string; first: boolean }
+export function introFor(read: Read<TagRegistry>): Intro | undefined {
+  if (read.state === 'unreadable') return undefined
+  const first = !read.value.introduced || read.value.reintroduce === true
+  return read.value.guideOpened === true ? { first } : { text: START_REQUEST, first }
 }
 
-// The guide (or INTRO_WITH_NAMES without one) while the registry (ok or
-// missing) has not recorded the intro; INTRO_WITH_NAMES once another
-// compaction took it (`reintroduce`); none from an unreadable registry: there
-// is nowhere to record the delivery.
-export function introFor(read: Read<TagRegistry>, guide?: string): string | undefined {
+// [SP_CTX_02_86] [SP_ENV_02_10] The intro of a prompt with the environment's
+// pointer: the pointer rides with the `first` prompt, after the request and
+// an empty line, or alone when the skill is already opened (a handed-off
+// session whose first turn opened it). `pointer` is asked only then; its
+// failure gives the intro without it.
+export async function introWith(read: Read<TagRegistry>, pointer: () => Promise<string | null>): Promise<Intro | undefined> {
+  const intro = introFor(read)
+  if (!intro?.first) return intro
+  const line = await pointer().catch(() => null)
+  if (!line) return intro
+  return { first: true, text: intro.text ? `${intro.text}\n\n${line}` : line }
+}
+
+// [SP_CTX_02_86] The registry once the skill was opened: a missing one is
+// made with defaults; an unreadable one, or one that has the flag, is left
+// alone (undefined).
+export function withGuideOpened(read: Read<TagRegistry>): TagRegistry | undefined {
   if (read.state === 'unreadable') return undefined
-  if (!read.value.introduced) return guide ?? INTRO_WITH_NAMES
-  return read.value.reintroduce ? INTRO_WITH_NAMES : undefined
+  const reg = read.state === 'missing' ? { ...EMPTY_REGISTRY, tags: [] } : read.value
+  return reg.guideOpened === true ? undefined : { ...reg, guideOpened: true }
 }
 
 // The registry once the intro entered: a missing one is made with defaults;

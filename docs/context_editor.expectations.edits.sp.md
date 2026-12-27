@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-27
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (перегляд, правки, застосування, Flush, звіт). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -125,7 +125,7 @@
 | DeliverReport | ADVICE_FAILED | побудова WaitingAdvice кидає виняток | промпт без поради; `waiting` лишається `marked` |
 | DeliverReport | збій поради | побудова поради кидає виняток | промпт іде без поради (зі звітом, якщо він є); після входу `optimize` знято [тест: «DeliverReport — ADVICE_FAILED / нічого не чекає»] |
 | DeliverReport | без блоку | `waiting` немає / реєстр `unreadable` | поради немає; `optimize` не чіпається (ADVICE_NO_BLOCK вилучено 2026-10-14) [тест: «DeliverReport — ADVICE_FAILED / нічого не чекає»] |
-| DeliverReport | INTRO_NOT_RECORDED | промпт з INTRO_TEXT увійшов, запис `introduced = true` падає | наступний промпт знову несе INTRO_TEXT [тест: «SessionIntro — промпт відхилено / реєстр нечитабельний / INTRO_NOT_RECORDED»] |
+| DeliverReport | INTRO_NOT_RECORDED | промпт зі вступом увійшов, запис `introduced = true` падає | наступний промпт знову несе вступ з EnvPointer (з фази 51 вступ — START_REQUEST) [тест: «SessionIntro — промпт відхилено / реєстр нечитабельний / INTRO_NOT_RECORDED»] |
 | context_edit | обхід | `passed`; правка `drop` | DENIED_PASSED_OVER, черга не читається і не пишеться; при `unknown` — правку прийнято [live only: the pass-over check sits in the binding (`register.ts`), which no unit test runs; the live scenario «Обхід: виявлення і відмови» of SP_CTX_05_03 is the evidence; the `unknown` case has no test] |
 | Flush | обхід | непорожня черга; `passed` на кінці ходу; окремо — Flush заплановано при `unknown`, на запуску `passed` | не планується; запланований — без команди, `scheduled = false`, черга як є |
 | DeliverReport | обхід | `passed`, блок `marked` | WaitingAdvice немає, `waiting` лишається `marked`; підказки немає [not covered: the pass-over check sits in the binding (`register.ts`: no advice when `passed`), which no unit test runs; the live scenario «Обхід: виявлення і відмови» does not look at WaitingAdvice] |
