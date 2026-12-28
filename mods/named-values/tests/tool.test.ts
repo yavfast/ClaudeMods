@@ -487,7 +487,7 @@ test('[SP_NVAL_05_01] Тексти: вбудовані константи й ф�
       'memory_dir',
       'skill_<name>',
       'skill_dev_flow for dev-flow',
-      "Not expanded: an Agent call's prompt and description, Bash's description, and this tool's own input", // UNEXPANDED_FIELDS
+      "Not expanded: an Agent call's prompt and description, a subagent's final report, Bash's description, this tool's input", // UNEXPANDED_FIELDS
     ].filter(s => !TOOL_DESCRIPTION.includes(s)),
   ).toEqual([])
   expect([BUILTIN_ABSENT.transcripts_dir, BUILTIN_ABSENT.memory_dir, SKILL_ABSENT]).toEqual([
@@ -495,7 +495,7 @@ test('[SP_NVAL_05_01] Тексти: вбудовані константи й ф�
     'this project has no memory folder',
     'no skill folder gives this name',
   ])
-  expect(TOOL_DESCRIPTION.length).toBe(4086) // tool §02_08 Purpose names the length
+  expect(TOOL_DESCRIPTION.length).toBe(4092) // tool §02_08 Purpose names the length
   expect(TOOL_DESCRIPTION.length <= DESCRIPTION_MAX).toBe(true) // the host cuts the rest off (plugin-hooks 14)
   expect([
     line.includes('write the reference instead of the path or command'),

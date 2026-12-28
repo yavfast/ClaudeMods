@@ -342,3 +342,4 @@
 | 2026-12-17 | Фазу 13 виконано (рецензія — 7 раундів; крок J — серія 1 наживо pass, серія 2 — unobserved за рішенням розробника); план — `completed` |
 | 2026-12-28 | TD_20261228_110357_show-references (звіт агента іншого проєкту) виконано поза фазами, task_20261228_111100_show-references: [SP_NVAL_DEC_25](./named_values.sp.md#SP_NVAL_DEC_25) |
 | 2026-12-28 | Пункт беклогу «TOOL_DESCRIPTION довший за межу хоста» виконано поза фазами, task_20261228_115020_values-description: 4 086 символів, межа — в тесті текстів |
+| 2026-12-28 | TD_20261217_155500_handback-references виконано поза фазами, task_20261228_143521_handback-references: [DEC_24](./named_values.concept.md#C_NVAL_DEC_24) |

@@ -4,7 +4,7 @@ The tool is `mcp__named-values__values`.
 
 ## Forms
 
-References work in every string field of every tool input, except in this tool, a subagent launch's `prompt` and `description`, and Bash's `description`.
+References work in every string field of every tool input, except in this tool, a subagent launch's `prompt` and `description`, a subagent's final report, and Bash's `description`.
 
 | Form | Meaning |
 |------|---------|

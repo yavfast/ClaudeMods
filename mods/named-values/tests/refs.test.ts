@@ -162,6 +162,10 @@ test('[SP_NVAL_05_01] Expand: виключені поля й власний ін
   expect(bash.kind === 'ok' ? bash.input : null).toEqual({ command: 'echo A', description: 'print ※a' })
   const agent = await expand('Agent', { prompt: 'use ※a', description: 'about ※a', subagent_type: 'x ※a' }, p, OWN)
   expect(agent.kind === 'ok' ? agent.input : null).toEqual({ prompt: 'use ※a', description: 'about ※a', subagent_type: 'x A' })
+  // [C_NVAL_DEC_24] a subagent's final report: quoted references, a capture mark, a template's call, a doubled mark
+  const report = { message: 'quotes ※a, ※nope, ※→out, ※deploy(target=x) and ※※' }
+  const handed = await expand('SubagentHandback', report, p, OWN)
+  expect(handed).toEqual({ kind: 'ok', input: report, changed: false, capture: null, calls: [] })
   const own = { op: 'write', name: 'b', value: '※nope' }
   const mine = await expand(OWN, own, p, OWN)
   expect(mine.kind === 'ok' && mine.input === own && !mine.changed).toBe(true)
