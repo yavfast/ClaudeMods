@@ -26,6 +26,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20261228_111100_show-references](task_20261228_111100_show-references.md) — `d7114bae` — `done` 2026-12-28 — посилання named-values у `show` і `session_view` мода visual: порядок плагінів і попередження `reference-left`
 - [task_20261227_122619_suggestion-answer](task_20261227_122619_suggestion-answer.md) — `775a4b64` — `done` 2026-12-27 — context-editor: агент відповідає на пораду мода, а не оминає її мовчки
 - [task_20261227_133333_collapse-unmatched-media](task_20261227_133333_collapse-unmatched-media.md) — `775a4b64` — `done` 2026-12-27 — context-editor: незіставлене зображення не блокує згортання всієї розмови
 - [task_20261225_114033_reload-after-compact](task_20261225_114033_reload-after-compact.md) — `6596a795` — `done` 2026-12-25 — context-editor: список ресурсів, які повернути в контекст після стискання

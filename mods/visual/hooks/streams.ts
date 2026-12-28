@@ -118,6 +118,17 @@ export class Streams {
   }
 }
 
+/** [SP_VIS_02_01] «Посилання»: the call's input as the model wrote it, from its whole stream; null when it cannot be read. */
+export function writtenInput(entry: StreamEntry | undefined): Record<string, unknown> | null {
+  if (!entry) return null
+  try {
+    const value: unknown = JSON.parse(entry.json)
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null
+  } catch {
+    return null
+  }
+}
+
 function newStream(id: string, now: number): StreamEntry {
   return {
     id, json: '', startedAt: now, view: 'picture', called: false, tooLarge: false,

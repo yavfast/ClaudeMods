@@ -12,7 +12,10 @@ import { parse } from '../hooks/notation/parse'
 import { NotationStream } from '../hooks/notation/stream'
 import { validate } from '../hooks/notation/validate'
 import { VOCAB_V1 } from '../hooks/notation/vocab'
+import { cardState, endTurn } from '../hooks/places/cards'
+import { PlacesMemory } from '../hooks/places/port'
 import { interruptedRecord, readStream, SHOW_NAME, type StreamEntry, Streams } from '../hooks/streams'
+import { DIR, FakePlaces, shown } from './fakehost'
 
 /** The streamed program of a text as the card reads it (no end of stream). */
 function streamed(text: string) {
@@ -123,4 +126,47 @@ test('two show calls of one response are two streams; the turn end leaves the on
   expect(asRecord(JSON.parse(JSON.stringify(rec)))).toEqual(rec)
   expect([rec.stage, rec.title, rec.source, rec.state.view, rec.createdAt]).toEqual(['interrupted', 'B', 'root = Card("b", [Text("on', 'source', 7])
   expect(left[0]!.picture).not.toBeNull()
+})
+
+test('a call refused above show is a refused card with the error, in its turn, after it and with no stream; no interrupted record; an error over a drawn call keeps its card [SP_VIS_02_18] [SP_VIS_04_01]', async () => {
+  const io = new FakePlaces()
+  const input = { title: 'T', source: 'root = Text("total x")' }
+  const props = (id: string) => ({ tool_use_id: id, input, output: 'Error: named-values: refused before running: x\nmore', isRunning: false, isInterrupted: false, isErrored: true })
+  const refused = ['refused', ['Nothing drawn: named-values: refused before running: x'], null]
+  const seen = async (mem: PlacesMemory, id: string) => {
+    const s = await cardState(io, mem, props(id))
+    return [s.stage, s.status, s.picture]
+  }
+  const written = (id: string, json: string) => {
+    const mem = new PlacesMemory()
+    const open = new Map<number, StreamEntry>()
+    mem.streams.chunk(open, { kind: 'tool', index: 0, id, name: SHOW_NAME }, 0)
+    mem.streams.chunk(open, { kind: 'input', index: 0, json }, 1)
+    return mem
+  }
+  const during = written('toolu_0ABOVE', JSON.stringify(input))
+  expect(await seen(during, 'toolu_0ABOVE')).toEqual(refused)
+  await endTurn(io, during)
+  expect(await seen(during, 'toolu_0ABOVE')).toEqual(refused)
+
+  // The turn ends before the row is drawn: no file; an input cut in the middle still leaves its record.
+  const after = written('toolu_1ABOVE', JSON.stringify(input))
+  await endTurn(io, after)
+  expect(io.host.files.has(`${DIR}/vis/toolu_1ABOVE.json`)).toBe(false)
+  expect(await seen(after, 'toolu_1ABOVE')).toEqual(refused)
+  await endTurn(io, written('toolu_2CUT', JSON.stringify(input).slice(0, -4)))
+  expect(io.host.files.has(`${DIR}/vis/toolu_2CUT.json`)).toBe(true)
+  expect(await seen(new PlacesMemory(), 'toolu_3ABOVE')).toEqual(refused)
+
+  // The error comes while the queued row (no output yet) still reads the record's file.
+  const both = new PlacesMemory()
+  const queued = cardState(io, both, { ...props('toolu_5RACE'), output: undefined, isErrored: false })
+  const errored = seen(both, 'toolu_5RACE')
+  expect((await queued).stage).toBe('writing')
+  expect(await errored).toEqual(refused)
+  expect(await seen(both, 'toolu_5RACE')).toEqual(refused)
+
+  // A hook above withheld the result of a call that drew: the record's file stands.
+  await shown(io, new PlacesMemory(), 'toolu_4DRAWN', 'D', 'root = Text("d")')
+  expect((await cardState(io, new PlacesMemory(), props('toolu_4DRAWN'))).stage).toBe('shown')
 })

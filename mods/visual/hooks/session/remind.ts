@@ -262,13 +262,17 @@ export function remindAnswer<R extends Answer>(tool: string, res: R, s: SessionS
  */
 export const AGENT_BRIEF = `(If your task has several steps, first declare your own plan with the session_view tool (${SESSION_TOOL_NAME}), op plan — the main agent and the session page see it under your node — then mark each stage with op stage as you go and add op note for a finding. The task's plan belongs to the main agent.)`
 
+/** The tool's name as a word of the prompt, short or full, not a part of a path or a longer name. */
+const TOOL_NAMED = /(?:^|[^\w./-])(?:mcp__visual__)?session_view(?![\w/-]|\.\w)/
+
 /**
  * [SP_SESS_02_05] The launch prompt of a subagent with the brief line, or null when it stays: a resumed run
  * (`resume`: the host ignores a rewrite and says so), an empty prompt (a resume without a message, a fork with no
- * text after its command), or a prompt that already names `session_view` (the main agent asked itself).
+ * text after its command), or a prompt that already names `session_view` (the main agent asked itself; a path with
+ * that word is no such name: named-values, above this mod, has put its constants into the prompt).
  */
 export function briefPrompt(prompt: unknown, resumed: boolean): string | null {
-  if (resumed || typeof prompt !== 'string' || prompt.trim() === '' || prompt.includes('session_view')) return null
+  if (resumed || typeof prompt !== 'string' || prompt.trim() === '' || TOOL_NAMED.test(prompt)) return null
   return `${prompt.trimEnd()}\n\n${AGENT_BRIEF}`
 }
 

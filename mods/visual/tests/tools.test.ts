@@ -10,6 +10,7 @@ import { withShown } from '../hooks/model'
 import { loadCard } from '../hooks/places/cards'
 import { show } from '../hooks/show'
 import { Chains, galleryPlace, readOrMissing } from '../hooks/store'
+import { SHOW_NAME, type StreamEntry, Streams, writtenInput } from '../hooks/streams'
 import { SHOW_TOOL } from '../hooks/tools'
 import { contextOf, DIR, FakeHost, gallery, HOME, ROOT, settle, SMALL_SVG } from './fakehost'
 import { PROBE, PROBE_RUNS } from './fixtures/probe'
@@ -55,6 +56,35 @@ test('show answers by the format of §02_01, saves a record without a drawing an
   const odd = await show({ id: 'toolu_05ODD', input: { title: 'O', target: 'side', source: 'root = Text("o")' } }, ctx)
   expect(odd.text.split('\n')).toEqual(['visual: shown vis:05ODD «O» — 1 component; alt generated', 'warnings (1):', '- bad-target /target: target is neither chat nor pane; shown in the chat'])
   expect(odd.record?.target).toBe('chat')
+})
+
+test('a reference of named-values left in the text gives a warning; an input a mod above changed gives none, its literal marks included [SP_VIS_02_01]', async () => {
+  const ctx = contextOf(new FakeHost())
+  const mark = '\u203B'
+  const codes = async (id: string, input: Record<string, unknown>, written?: Record<string, unknown> | null) =>
+    (await show({ id, input, written }, ctx)).record!.warnings.map(w => `${w.code} ${w.path}`)
+  const left = { title: 'T', source: `root = Text("a ${mark}SESSION::pic b")` }
+  const out = await show({ id: 'toolu_0REF', input: left, written: { ...left } }, ctx)
+  expect(out.text.split('\n').slice(1)).toEqual(['warnings (1):',
+    `- reference-left /source: ${mark}SESSION::pic is drawn as written: no mod put a value in its place — a named value gets here only when named-values stands before visual in enabledPlugins; a literal mark needs nothing`])
+  // The description is nothing but a reference: refused by the parse, and the warning says why.
+  const only = await show({ id: 'toolu_6REF', input: { title: 'T', source: `${mark}pic` }, written: { title: 'T', source: `${mark}pic` } }, ctx)
+  expect([only.record!.stage, only.record!.warnings.map(w => w.code).includes('reference-left')]).toEqual(['failed', true])
+  // The input the model wrote is unknown (a subagent's call): the mark alone decides.
+  expect(await codes('toolu_1REF', left)).toEqual(['reference-left /source'])
+  expect(await codes('toolu_2REF', { title: `${mark}name`, source: 'root = Text("a")' })).toEqual(['reference-left /title'])
+  // The doubled mark a mod above turned into a literal one; a mark with no name after it.
+  expect(await codes('toolu_3REF', left, { title: 'T', source: `root = Text("a ${mark}${mark}SESSION::pic b")` })).toEqual([])
+  expect(await codes('toolu_4REF', { title: 'T', source: `root = Text("${mark} 5")` })).toEqual([])
+
+  // The input as written comes from the call's stream.
+  const streams = new Streams()
+  const open = new Map<number, StreamEntry>()
+  streams.chunk(open, { kind: 'tool', index: 0, id: 'toolu_5REF', name: SHOW_NAME }, 0)
+  streams.chunk(open, { kind: 'input', index: 0, json: '{"title":"T","sour' }, 1)
+  expect(writtenInput(streams.get('toolu_5REF'))).toBe(null)
+  streams.chunk(open, { kind: 'input', index: 0, json: 'ce":"x"}' }, 2)
+  expect(writtenInput(streams.get('toolu_5REF'))).toEqual({ title: 'T', source: 'x' })
 })
 
 test('a refusal leaves no record; a fatal description is a failed record outside the gallery; MAX_SOURCE_CHARS is the last size shown [SP_VIS_02_01] [SP_VIS_05_04]', async () => {

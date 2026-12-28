@@ -42,7 +42,7 @@ import { internalText, runOp, SESSION_TOOL } from './session/tool'
 import { onCommandSkill, onUse } from './session/use'
 import { show } from './show'
 import { Chains, firstLine, type Folder, type HostIO, messageOf, openFolder, orMissing, readOrMissing } from './store'
-import { SHOW_NAME, type StreamEntry } from './streams'
+import { SHOW_NAME, type StreamEntry, writtenInput } from './streams'
 import { EXPORT_TOOL, SHOW_TOOL } from './tools'
 
 // [PL_VIS_P6] [PL_VIS_P7] [PL_VIS_P8] [PL_VIS_P9] Binding only: the tools `show` (answered at `tool.call`,
@@ -560,7 +560,7 @@ export const register: Register = (on, options) => {
     const input = e as Record<string, unknown>
     // [SP_VIS_04_01] The stream goes whatever the call gives, a thrown `internal` too: the card then reads the output.
     try {
-      const out = await show({ id: e.tool_use_id, input, startedAt: stream?.startedAt, view: stream?.view, openPane: () => io.openPane() }, io.context(next.signal))
+      const out = await show({ id: e.tool_use_id, input, startedAt: stream?.startedAt, view: stream?.view, written: writtenInput(stream), openPane: () => io.openPane() }, io.context(next.signal))
       settleShow(io, mem, e.tool_use_id, input, out, next.signal.aborted)
       $.ui.log(`visual: show vis:${id8(e.tool_use_id)} ${out.record?.stage ?? 'refused'} in ${Math.round(performance.now() - t0)} ms`, { to: 'debug' })
       return { result: out.text }

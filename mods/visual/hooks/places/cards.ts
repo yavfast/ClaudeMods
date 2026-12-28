@@ -7,7 +7,7 @@ import { CARD_ERROR_LINES, CARD_MEMORY, MAX_TITLE, VOCAB_VERSION, type ViewKind 
 import { draw, type Drawing } from '../draw/draw'
 import { isNativeTable, nativeText } from '../draw/native'
 import { offeredViews, withRep } from '../draw/views'
-import { cutText, type VisError } from '../errors'
+import { clip, cutText, type VisError } from '../errors'
 import { defaultView, id8, isObj, type Stage, type Target, type View, type VisRecord } from '../model'
 import { parse } from '../notation/parse'
 import { validate, type TreeNode } from '../notation/validate'
@@ -16,7 +16,7 @@ import { problemLine, refusalLine, refusalPrefix } from '../result'
 import { type Look, NO_THEME } from '../projecttheme'
 import { checkShowInput, cleanTitle, contextTheme, drawPicture, fatalOf, NO_RECORD_CODES, type ShowOutcome, tooLarge, type ToolContext } from '../show'
 import { readRecord, saveRecord, type Folder } from '../store'
-import { inLook, interruptedRecord, partialPicture, readStream, type CardPicture, type StreamEntry } from '../streams'
+import { inLook, interruptedRecord, partialPicture, readStream, type CardPicture, type StreamEntry, writtenInput } from '../streams'
 import { controlViews, type ControlView, pendingKey } from './forms'
 import type { PlacesIO, PlacesMemory } from './port'
 import { NO_TITLE, UI_DRAWING, UI_INTERRUPTED, uiFailed, uiProblems } from './texts'
@@ -215,6 +215,16 @@ export function refusalOf(output: unknown): string | null {
   if (!first.startsWith(prefix)) return null
   const tail = first.slice(prefix.length)
   return NO_RECORD_CODES.has(tail.split(':', 1)[0] ?? '') ? tail : null
+}
+
+/**
+ * [SP_VIS_02_18] A call another hook or the host refused, so `show` never saw it: the first line of its error; null for
+ * any other row. `show` itself answers with a result, never with an error.
+ */
+function refusedAbove(props: CardProps): string | null {
+  if (props.isErrored !== true || props.isRunning || props.isInterrupted) return null
+  const first = (outputText(props.output).split('\n', 1)[0] ?? '').replace(/^Error: /, '').trim()
+  return clip(first || 'the call was refused')
 }
 
 /**
@@ -439,12 +449,13 @@ export async function writeRecord(io: PlacesIO, record: VisRecord, ctx: ToolCont
 }
 
 /** The props of a `show` row the card reads (ToolUse, structurally). */
-export type CardProps = { tool_use_id: string; input: unknown; output?: unknown; isRunning: boolean; isInterrupted: boolean }
+export type CardProps = { tool_use_id: string; input: unknown; output?: unknown; isRunning: boolean; isInterrupted: boolean; isErrored?: boolean }
 
 /**
  * [SP_VIS_02_12] [SP_VIS_02_18] What a card shows: memory (the call's outcome, the turn's end, a loaded
  * record), else the stream, else a refusal with no record in the row's output, else a call not resolved
- * yet (running; or no output: the record's file, an input `show` would refuse, else waiting), else the
+ * yet (running; or no output: the record's file, an input `show` would refuse, else waiting), else a call refused
+ * above `show` (an error with no record's file), else the
  * record's file or the call's input (loaded once into memory).
  */
 export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProps, signal?: AbortSignal, native: boolean = false): Promise<CardState> {
@@ -452,7 +463,14 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
   const enabled = (control: string): boolean => !mem.pending.has(pendingKey(id, control))
   const entry = mem.cards.get(id)
   if (entry) return asCard(recordState(entry, props.isInterrupted, enabled, io.debug, native), entry.record.target)
+  const above = refusedAbove(props)
   const stream = mem.streams.get(id)
+  if (stream && !stream.called && above !== null) {
+    mem.streams.delete(id)
+    const refused = refusedCard(id, above, props.input, io.now())
+    mem.cards.set(id, refused)
+    return recordState(refused, false)
+  }
   if (stream) return streamState(stream, props.isInterrupted, mem.themes.current(), native)
   const refusal = refusalOf(props.output)
   if (refusal !== null) {
@@ -478,6 +496,17 @@ export async function cardState(io: PlacesIO, mem: PlacesMemory, props: CardProp
       return recordState(refused, false)
     }
     return runningState(id)
+  }
+  if (above !== null) {
+    // The record's file first: an error may also stand over a call that drew (a hook above withheld its result).
+    const ctx = io.context(signal)
+    const filed = await mem.cards.load(id, async () => fileCard(ctx, await ctx.folder(), id))
+    // The load may be the one a draw before the error began; with no file the call is refused, never drawn from its input.
+    const known = filed ?? mem.cards.get(id)
+    if (known) return asCard(recordState(known, false, enabled, io.debug, native), known.record.target)
+    const refused = refusedCard(id, above, props.input, io.now())
+    mem.cards.set(id, refused)
+    return recordState(refused, false)
   }
   const loaded = await mem.cards.load(id, () => loadCard(io.context(signal), id, props.input, props.isInterrupted))
   return loaded ? asCard(recordState(loaded, props.isInterrupted, enabled, io.debug, native), loaded.record.target) : runningState(id)
@@ -505,9 +534,12 @@ export function settleShow(io: PlacesIO, mem: PlacesMemory, id: string, input: u
   if (refusal !== null) mem.cards.set(id, refusedCard(id, refusal, input, io.now()))
 }
 
-/** [SP_VIS_04_01] The end of the main agent's turn: each stream no call took becomes an `interrupted` record. */
+/**
+ * [SP_VIS_04_01] The end of the main agent's turn: each stream no call took becomes an `interrupted` record, but one
+ * whose input is whole: its call was refused above `show` or interrupted before it ran, and the row tells which.
+ */
 export async function endTurn(io: PlacesIO, mem: PlacesMemory): Promise<void> {
-  const left = mem.streams.endTurn()
+  const left = mem.streams.endTurn().filter(entry => writtenInput(entry) === null)
   if (left.length === 0) return
   const ctx = io.context()
   const folder = await ctx.folder()

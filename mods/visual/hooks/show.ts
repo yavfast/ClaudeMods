@@ -37,10 +37,11 @@ export type PaneOpen = { placed: true } | { placed: false; reason: string }
 
 /**
  * A call of `show`: its `tool_use_id`, its arguments, when its input began (the stream's first chunk,
- * §02_06), the view the person picked while it was written (§02_14), and how to open the pane for
- * `target: pane` (none: the pane counts as not placed).
+ * §02_06), the view the person picked while it was written (§02_14), the input as the model wrote it when its
+ * stream was seen (§02_01 «Посилання»), and how to open the pane for `target: pane` (none: the pane counts as
+ * not placed).
  */
-export type ShowCall = { id: string; input: Record<string, unknown>; startedAt?: number; view?: View; openPane?: () => Promise<PaneOpen> }
+export type ShowCall = { id: string; input: Record<string, unknown>; startedAt?: number; view?: View; written?: Record<string, unknown> | null; openPane?: () => Promise<PaneOpen> }
 
 /** What `show` gave: the result text, the record it saved (none for a refusal), the drawing, its tree and the theme it was drawn with. */
 export type ShowOutcome = { text: string; record: VisRecord | null; drawing: Drawing | null; tree: TreeNode | null; converted: Converted; look: Look }
@@ -76,6 +77,28 @@ export function checkShowInput(input: Record<string, unknown>): ShowInput {
     problems.push(toolError('bad-target', 'warning', 'target is neither chat nor pane; shown in the chat', '/target'))
   }
   return { title, target, source, alt, problems }
+}
+
+/** A reference of the named-values mod (its mark is U+203B): a name, a space's name or a capture. */
+const REFERENCE = /\u203B(?:\u2192)?(?:(?:SESSION|PROJECT|GLOBAL|RUNTIME)::)?[A-Za-z_][A-Za-z0-9_]{0,63}/
+/** The fields of `show` that hold the agent's text. */
+const TEXT_FIELDS = ['title', 'source', 'alt'] as const
+
+/**
+ * [SP_VIS_02_01] «Посилання»: the warning of a text that still holds a reference of the named-values mod, which the
+ * picture shows as written. None when the input differs from what the model wrote: a mod above expanded it, and
+ * the mark that is left is a literal one.
+ */
+export function referenceLeft(input: Record<string, unknown>, written: Record<string, unknown> | null): VisError | null {
+  for (const name of TEXT_FIELDS) {
+    const text = input[name]
+    const found = typeof text === 'string' ? REFERENCE.exec(text) : null
+    if (!found) continue
+    if (written && TEXT_FIELDS.some(f => written[f] !== input[f])) return null
+    return toolError('reference-left', 'warning', `${found[0]} is drawn as written: no mod put a value in its place`, `/${name}`,
+      'a named value gets here only when named-values stands before visual in enabledPlugins; a literal mark needs nothing')
+  }
+  return null
 }
 
 /** [SP_VIS_02_01] A title as `show` reads it: newlines become spaces, the edges trimmed (the stream too, §02_06). */
@@ -198,7 +221,8 @@ async function showIn(call: ShowCall, ctx: ToolContext, slot: GalleryPlace): Pro
   if ('refusal' in input) return { text: refusalLine('drawn', input.refusal), record: null, drawing: null, tree: null, converted: new Map(), look: NO_THEME }
 
   const validated = validate(parse(input.source), VOCAB_V1, { sessionOn: ctx.sessionOn === true })
-  const problems = [...input.problems, ...validated.problems]
+  const left = referenceLeft(call.input, call.written ?? null)
+  const problems = [...input.problems, ...(left ? [left] : []), ...validated.problems]
   const folder = await ctx.folder()
   let drawing: Drawing | null = null
   let converted: Converted = new Map()

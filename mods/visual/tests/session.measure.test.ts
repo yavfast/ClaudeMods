@@ -209,6 +209,8 @@ test('the brief line: appended to a subagent\'s launch prompt, the page open or 
     .toEqual([null, null, null, null])
   // A rewritten prompt names the tool: a second pass leaves it.
   expect(briefPrompt(briefPrompt('x', false), false)).toBe(null)
+  // A path with the word is not the tool's name: named-values may have put it into the prompt as a constant.
+  expect(briefPrompt('Read docs/session_view.sp.md and mods/session_view/a.ts.', false)?.endsWith(AGENT_BRIEF)).toBe(true)
 })
 
 test('reminder with no keeper\'s plan: the narrator\'s stages to confirm with one plan call carrying their status; the bare request without any plan; for a finished plan the request for a new one; all name the skill; not again before REMIND_EVERY_MS; the page closed (session 4sharedFlutter) [SP_SESS_05_01] [SP_SESS_02_05] [SP_SESS_DEC_43] [SP_SESS_DEC_52] [SP_SESS_DEC_54] [C_SESS_DEC_35]', () => {
