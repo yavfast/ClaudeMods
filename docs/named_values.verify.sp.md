@@ -3,7 +3,7 @@
 > **Code:** SP_NVAL (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-13
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-28
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
 > Критерії перевірки специфікації [SP_NVAL](./named_values.sp.md): функціональні очікування за контрактами (§05_01), перевірки інваріантів (§05_02), інтеграційні сценарії живого прогону (§05_03) і крайові випадки (§05_04). Читати, коли пишете чи змінюєте тести мода `mods/named-values` або перевірку фази плану [PL_NVAL](./named_values.plan.md).
@@ -106,7 +106,7 @@
 | ConstantHint | збій | ListConstants кидає | результат без нагадування, рядок налагодження без вмісту | unit |
 | Тексти | константи | TOOL_DESCRIPTION, SPAWN_LINE | обидва тексти кажуть записати шлях чи команду, що повторюються, значенням з `readonly` і писати ім'я; TOOL_DESCRIPTION — не класти приховане значення в документацію, і називає поля, яких мод не розгортає ([refs §02_03](./named_values.refs.sp.md#SP_NVAL_02_03)) | unit |
 | Тексти | вбудовані константи й файли | TOOL_DESCRIPTION, SPAWN_LINE, START_LIST | TOOL_DESCRIPTION каже, навіщо аліас (ім'я за змістом, зрозуміле агентові й людині; команда з аргументами перевірена раз), і дає обов'язковий протокол аліасів із трьох кроків (тригер: довгий шлях, команда з аргументами, UUID, хеш, ідентифікатор бази даних, URL, повторюваний параметр; вжиток; жодного повного значення, коли аліас є), називає `project_root`, `scratchpad`, `git_root`, каже, що розгортається й шлях файлу, з прикладами Bash і Write, передачу константи скриптові в команді запуску й робочу теку субагента константою в брифі; SPAWN_LINE і START_LIST кажуть писати посилання замість шляху чи команди, SPAWN_LINE — ще й ім'я за змістом | unit |
-| Тексти | теки навичок і сесії | TOOL_DESCRIPTION; BUILTIN_ABSENT; `SKILL.md` навички мода | TOOL_DESCRIPTION називає `transcripts_dir`, `memory_dir` і `skill_<name>` серед імен RUNTIME і серед готових аліасів (з прикладом `skill_dev_flow`); три нові причини BUILTIN_ABSENT; `SKILL.md` — серед вбудованих констант (скрипт навички) | unit |
+| Тексти | теки навичок і сесії | TOOL_DESCRIPTION; BUILTIN_ABSENT; `SKILL.md` навички мода | TOOL_DESCRIPTION називає `transcripts_dir`, `memory_dir` і `skill_<name>` серед готових аліасів простору RUNTIME (з прикладом `skill_dev_flow`); три нові причини BUILTIN_ABSENT; `SKILL.md` — серед вбудованих констант (скрипт навички) | unit |
 | Тексти | вказівки на навичку | TOOL_DESCRIPTION, SPAWN_LINE з іменами й без, VALUES_SCHEMA | обидва тексти називають `named-values:using-values`; у схемі `guide` серед `op`, `topic` — перелік GUIDE_TOPICS | unit |
 | skill-check.sh | межі й узгодженість навички | тека навички | ім'я й тека — SKILL_NAME; опис ≤ SKILL_DESC_MAX, `SKILL.md` ≤ SKILL_MAX, документи ≤ GUIDE_MAX; кожен файл містить OWN_TOOL; коди, уточнення, простори, операції й теми — з констант мода ([§01_11](./named_values.data.sp.md#SP_NVAL_01_11)) | script |
 | WriteEntry | хірургічний запис | файл із коментарями, зміна одного запису | інші байти незмінні | unit, keep |
@@ -136,6 +136,7 @@
 | StartList, OnAgentSpawn | шаблони | шаблон RO і шаблон RW у PROJECT, прихований шаблон | рядки TemplateRow; Other values і рядки `list` — без шаблонів | unit |
 | ConstantHint | шаблон | команда Bash з буквальним тілом шаблону з правом RO | нагадування немає | unit |
 | ValuesCard | `params` | `write` з `params` | рядок CARD_PARAMS після CARD_NOTE | unit |
+| Тексти | межа хоста | TOOL_DESCRIPTION | опис не довший за DESCRIPTION_MAX | unit |
 | Тексти | шаблони | TOOL_DESCRIPTION, VALUES_SCHEMA, SPAWN_LINE | речення шаблонів; `params` у схемі; частина шаблонів SPAWN_LINE | unit |
 | skill-check.sh | шаблони в навичці | тека навички | `NV_BAD_CALL`, `NV_BAD_PARAMS` — серед ERROR_CODES; `templates.md` ([SP_NVAL_DEC_20](./named_values.sp.md#SP_NVAL_DEC_20)) називає обидва коди, `Help:` і поле `"params"`; `SKILL.md` показує виклик теми `templates` | script |
 
@@ -280,3 +281,4 @@
 | 2026-12-20 | Виправлення TD_20261219_143834, задача task_20261220_085852_named-values-context-mask ([DEC_24](./named_values.sp.md#SP_NVAL_DEC_24)): §05_01 — рядки Mask «помилка без тексту», «помилка з нотатками», «нотатка хука нижче з прихованим», «приховане лише в результаті», «нотатка хука нижче наживо» |
 | 2026-12-20 | Рецензія задачі task_20261220_085852, раунд 1: §05_01 — рядок Mask «приховане лише в `context` помилки» за DEC_24 (нотатки в тексті відмови); «нотатка хука нижче з прихованим» — об'єкт, що не є простим |
 | 2026-12-24 | §05_01, рядок «Тексти — константи»: виключені поля в описі (TD_20261224_150609_agent-prompt-description) |
+| 2026-12-28 | §05_01 — рядок «Тексти — межа хоста»; «теки навичок і сесії»: імена RUNTIME названо в описі один раз (task_20261228_115020_values-description) |

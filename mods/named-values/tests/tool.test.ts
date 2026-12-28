@@ -13,6 +13,7 @@ import {
   BAD_LINES,
   BUILTIN_ABSENT,
   deleted,
+  DESCRIPTION_MAX,
   GUIDE_FAILED,
   GUIDE_TOPICS,
   NEED,
@@ -474,6 +475,7 @@ test('[SP_NVAL_05_01] Тексти: вбудовані константи й ф�
       'a long file path, a command with its arguments, a complex identifier (UUID, hash, database ID), a URL',
       'named by what it means',
       '3. One source',
+      'Names: [A-Za-z_][A-Za-z0-9_]*.', // a name cut at another character captures or expands under a wrong one
       'project_root, scratchpad',
       'git_root',
       'a file path too',
@@ -493,7 +495,8 @@ test('[SP_NVAL_05_01] Тексти: вбудовані константи й ф�
     'this project has no memory folder',
     'no skill folder gives this name',
   ])
-  expect([...TOOL_DESCRIPTION].length).toBe(4358) // tool §02_08 Purpose names the length
+  expect(TOOL_DESCRIPTION.length).toBe(4086) // tool §02_08 Purpose names the length
+  expect(TOOL_DESCRIPTION.length <= DESCRIPTION_MAX).toBe(true) // the host cuts the rest off (plugin-hooks 14)
   expect([
     line.includes('write the reference instead of the path or command'),
     line.includes('named by what it means'),
