@@ -3,7 +3,7 @@
 > **Code:** PL_VIS
 > **Status:** completed
 > **Created:** 2026-11-25
-> **Updated:** 2026-12-23
+> **Updated:** 2026-12-29
 >
 > **Concept:** [C_VIS](./visual.concept.md)
 > **Specification:** [SP_VIS](./visual.sp.md) (парасолька й дочірні [notation](./visual.notation.sp.md), [draw](./visual.draw.sp.md), [places](./visual.places.sp.md))
@@ -89,6 +89,7 @@
 - [x] [Phase 18 — Тема проєкту й правила `dataviz`: палітра мода, файл теми, звіт, навичка](./visual.p18.plan.md#PL_VIS_P18)
 - [x] [Phase 19 — Ширина місця картки й панелі, спостереження ширини, рідна таблиця](./visual.p19.plan.md#PL_VIS_P19)
 - [x] [Phase 20 — Рамка на всю ширину чату, малюнок за шириною вмісту](./visual.p20.plan.md#PL_VIS_P20)
+- [x] [Phase 21 — Відповідь на прохання відкрити навичку вибору малюнка](./visual.p21.plan.md#PL_VIS_P21)
 - [backlog] Малюнок у терміналі; вендорна бібліотека розкладки; іменовані джерела даних; мозаїка складених показів — [Backlog](#PL_VIS_BACKLOG)
 
 ## Phases
@@ -117,6 +118,7 @@
 | [Phase 18 — Тема проєкту й правила `dataviz`: палітра мода, файл теми, звіт, навичка](./visual.p18.plan.md#PL_VIS_P18) | `visual.p18.plan.md` | completed |
 | [Phase 19 — Ширина місця картки й панелі, спостереження ширини, рідна таблиця](./visual.p19.plan.md#PL_VIS_P19) | `visual.p19.plan.md` | completed |
 | [Phase 20 — Рамка на всю ширину чату, малюнок за шириною вмісту](./visual.p20.plan.md#PL_VIS_P20) | `visual.p20.plan.md` | completed |
+| [Phase 21 — Відповідь на прохання відкрити навичку вибору малюнка](./visual.p21.plan.md#PL_VIS_P21) | `visual.p21.plan.md` | completed |
 
 ## Backlog  {#PL_VIS_BACKLOG}
 
@@ -274,3 +276,4 @@ Items deferred from the current implementation cycle (each with a return trigger
 | 2026-12-07 | Фаза 19 — ширина місця картки й панелі, спостереження ширини через `AbovePrompt`, рідна таблиця ([C_VIS_DEC_21](./visual.places.concept.md#C_VIS_DEC_21), [C_VIS_DEC_22](./visual.places.concept.md#C_VIS_DEC_22); задача `task_20261207_132048_adaptive-width`); статус плану — in-progress |
 | 2026-12-22 | Аудит docs: `Used by` — PL_SESS |
 | 2026-12-23 | Нова фаза 20 — рамка картки на всю ширину чату, малюнок і стовпці таблиці за шириною вмісту ([C_VIS_DEC_23](./visual.places.concept.md#C_VIS_DEC_23); задача `task_20261223_123038_content-width`); виконано того ж дня, план знову completed |
+| 2026-12-29 | Нова фаза 21 — правило відповіді на прохання відкрити навичку вибору малюнка: речення в описі й рядок у результаті першого показу без навички ([C_VIS_DEC_24](./visual.look.concept.md#C_VIS_DEC_24), [SP_VIS_02_24](./visual.sp.md#SP_VIS_02_24); `task_20261229_105706_skill-refusal-mods`); фазу виконано того ж дня, статус `completed` |

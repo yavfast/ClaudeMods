@@ -3,7 +3,7 @@
 > **Code:** SP_NVAL
 > **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-28
+> **Updated:** 2026-12-29
 > **Concept:** [C_NVAL](./named_values.concept.md)
 > **Depends on:** —
 > **Used by:** [SP_NEXT](./next_steps.sp.md) — мод `next-steps` (active): посилання в скрипті плану розгортаються у виклику кроку; власний вердикт хоста над дозволом плагіна (SP_NVAL_02_06)
@@ -83,7 +83,7 @@ RefText(space, name) = `※<space>::<name>` — повна форма з про�
 | [named_values.data.sp.md](./named_values.data.sp.md) | §01_08 тексти, §01_09 константи, §01_10 структури розбору й розв'язання, §01_11 навичка мода | active |
 | [named_values.refs.sp.md](./named_values.refs.sp.md) | §01_05 граматика посилань, §02_01 ParseItems, §02_03 Expand | active |
 | [named_values.storage.sp.md](./named_values.storage.sp.md) | §01_03 файл простору людини (підмножина TOML), §01_04 файл простору сесії, §01_06 вбудовані значення, §02_02 Resolve, §02_09 ReadSpace, WriteEntry, TakeLock, §02_10 простір сесії й прибирання, §02_14 ListConstants — константи з вмістом, §02_15 FindSkills — теки навичок | active |
-| [named_values.hooks.sp.md](./named_values.hooks.sp.md) | §02_04 OnToolCall, §02_05 Mask, §02_06 OnToolCheck, §02_07 OnAgentSpawn, OnAgentReport, OnReceive, OnAppend і OnSubmit, §02_12 StartList — перелік на початку сесії, §02_13 ConstantHint — нагадування про буквальний вміст константи | active |
+| [named_values.hooks.sp.md](./named_values.hooks.sp.md) | §02_04 OnToolCall, §02_05 Mask, §02_06 OnToolCheck, §02_07 OnAgentSpawn, OnAgentReport, OnReceive, OnAppend і OnSubmit, §02_12 StartList — перелік на початку сесії, §02_13 ConstantHint — нагадування про буквальний вміст константи, §02_20 SkillAsk — прохання відкрити навичку при першому виклику `values` | active |
 | [named_values.tool.sp.md](./named_values.tool.sp.md) | §02_08 інструмент `values`: операції list, read, write, delete, share, guide, помилки; §02_11 картка виклику `values` для людини | active |
 | [named_values.templates.sp.md](./named_values.templates.sp.md) | §01_12 шаблон команди, §01_13 граматика виклику, §02_16 ParseCall, §02_17 ExpandCall — перевірка й прив'язка, §02_18 TemplateHelp і TemplateRow — довідка, §02_19 TemplateLog — рядок команди шаблону | active |
 | [named_values.verify.sp.md](./named_values.verify.sp.md) | §05_01 функціональні очікування, §05_02 інваріанти, §05_03 інтеграційні сценарії, §05_04 крайові випадки | active |
@@ -682,3 +682,4 @@ stateDiagram-v2
 | 2026-12-20 | Рецензія задачі task_20261220_085852, раунд 1: лід і зміст — DEC_01–DEC_24; [DEC_24](#SP_NVAL_DEC_24) Consequence — межа гілки захоплення (TD_20261220_092210_capture-notes) |
 | 2026-12-23 | task_20261223_085828_guide-size: [DEC_11](#SP_NVAL_DEC_11) — Revised: документ навички ≤ 7 900 символів, щоб субагент отримував його цілим; DEC_20 — наслідок; §04_02 — права через CheckRights |
 | 2026-12-28 | task_20261228_111100_show-references: [DEC_25](#SP_NVAL_DEC_25) (розробник) — `visual` після `named-values`, попередження `reference-left` |
+| 2026-12-29 | task_20261229_105706_skill-refusal-mods: таблиця дочірніх файлів — hooks §02_20 SkillAsk ([SP_NVAL_02_20](./named_values.hooks.sp.md#SP_NVAL_02_20)) |

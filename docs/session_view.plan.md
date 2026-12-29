@@ -3,7 +3,7 @@
 > **Code:** PL_SESS
 > **Status:** completed
 > **Created:** 2026-11-30
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-29
 >
 > **Concept:** [C_SESS](./session_view.concept.md) (набір: [ядро](./session_view.core.concept.md), [сторінка й макет](./session_view.page.concept.md), [взаємодія](./session_view.interaction.concept.md))
 > **Specification:** [SP_SESS](./session_view.sp.md) (парасолька й дочірні [ядро](./session_view.core.sp.md), [сторінка й макет](./session_view.page.sp.md), [взаємодія](./session_view.interaction.sp.md), [підсумок ресурсів](./session_view.summary.sp.md))
@@ -125,6 +125,7 @@
 - [x] [Phase 23 — Час етапів, позначених пізно, і нотатки оповідача](./session_view.p23.plan.md#PL_SESS_P23)
 - [x] [Phase 24 — Ліміти плану підписки в шапці](./session_view.p24.plan.md#PL_SESS_P24)
 - [x] [Phase 25 — Підсумок ресурсів у чаті на кінці етапу й завдання](./session_view.p25.plan.md#PL_SESS_P25)
+- [x] [Phase 26 — Що ведучий винен проханню відкрити навичку](./session_view.p26.plan.md#PL_SESS_P26)
 - [backlog] Масштаб карти, експорт карти, режим на вкладку, зображення сторінки для агента, локальна мережа, аудит безпеки — [Backlog](#PL_SESS_BACKLOG)
 
 ## Phases
@@ -158,6 +159,7 @@
 | [Phase 23 — Час етапів, позначених пізно, і нотатки оповідача](./session_view.p23.plan.md#PL_SESS_P23) | 2, 4, 22 | `session_view.p23.plan.md` | DONE |
 | [Phase 24 — Ліміти плану підписки в шапці](./session_view.p24.plan.md#PL_SESS_P24) | 2, 17 | `session_view.p24.plan.md` | DONE |
 | [Phase 25 — Підсумок ресурсів у чаті на кінці етапу й завдання](./session_view.p25.plan.md#PL_SESS_P25) | 2, 3, 20, 23 | `session_view.p25.plan.md` | DONE |
+| [Phase 26 — Що ведучий винен проханню відкрити навичку](./session_view.p26.plan.md#PL_SESS_P26) | 22 | `session_view.p26.plan.md` | DONE |
 
 **Порядок.** Фази 1–4 дають стан і вимір без сторінки. Фази 5–7 — макет і те, що на ньому малюється. Фаза 8 показує сесію людині й вмикає частину за замовчуванням. Фази 9–10 відкривають шлях від людини до агента. Фаза 5 залежить лише від типів фази 1, тож її можна зробити раніше за 2–4, якщо так зручніше.
 
@@ -236,3 +238,4 @@
 | 2026-12-23 | Додано фазу 23 — час етапів, позначених пізно, і нотатки оповідача (C_SESS_DEC_37, SP_SESS_DEC_55; задача `task_20261223_081743_stage-times`); з беклогу знято «Нотатки оповідача після першого плану ведучого» і «Час етапів» (`TD_20261203_165141_stage-times`) |
 | 2026-12-24 | Додано фазу 24 — ліміти плану підписки в шапці (C_SESS_DEC_38, SP_SESS_DEC_56; задача `task_C_LIM`) |
 | 2026-12-25 | Додано фазу 25 — підсумок ресурсів у чаті на кінці етапу й завдання (C_SESS_DEC_39, SP_SESS_DEC_57–59; задача `task_20261225_083733_stage-resources`); статус плану `active`; беклог: поділ специфікацій ядра й сторінки |
+| 2026-12-29 | Додано фазу 26 — прохання відкрити навичку плану сесії чи карти каже, що ведучий йому винен (C_SESS_DEC_40; `task_20261229_105706_skill-refusal-mods`); фазу виконано того ж дня, статус `completed` |

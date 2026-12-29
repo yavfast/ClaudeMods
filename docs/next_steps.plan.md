@@ -3,7 +3,7 @@
 > **Code:** PL_NEXT
 > **Status:** completed
 > **Created:** 2026-12-18
-> **Updated:** 2026-12-23
+> **Updated:** 2026-12-29
 >
 > **Concept:** [C_NEXT](./next_steps.concept.md)
 > **Specification:** [SP_NEXT](./next_steps.sp.md)
@@ -85,6 +85,7 @@
 - [x] [Phase 7 — Навичка й пакування](#PL_NEXT_P7)
 - [x] [Phase 8 — Живі сценарії](#PL_NEXT_P8)
 - [x] [Phase 9 — Серія verify й установлення](#PL_NEXT_P9)
+- [x] [Phase 10 — Відповідь на прохання відкрити навичку](#PL_NEXT_P10)
 
 ## Phases
 
@@ -359,6 +360,26 @@ Notes:
 
 - 12–20 прогонів на sonnet; за ціною спайку next_steps — ≈ $2.
 
+### Phase 10 — Відповідь на прохання відкрити навичку (`mods/next-steps/hooks/skillask.ts`) [DONE]  {#PL_NEXT_P10}
+
+**Depends on:** Phase 9
+**Implements:** [C_NEXT_DEC_13](./next_steps.concept.md#C_NEXT_DEC_13), [C_NEXT_03_07](./next_steps.concept.md#C_NEXT_03_07); [SP_NEXT_02_12](./next_steps.sp.md#SP_NEXT_02_12) (SkillAsk), [SP_NEXT_02_01](./next_steps.sp.md#SP_NEXT_02_01) (останнє речення TOOL_DESCRIPTION), [SP_NEXT_02_02](./next_steps.sp.md#SP_NEXT_02_02) (результат з `context`); [SP_VIS_DEC_22](./visual.sp.md#SP_VIS_DEC_22)
+**Verify:** [SP_NEXT_02_12](./next_steps.sp.md#SP_NEXT_02_12) «Перевірка»: модульні тести й живий сценарій першого плану
+**Task:** `task_20261229_105706_skill-refusal-mods`; разом з [PL_VIS_P21](./visual.p21.plan.md#PL_VIS_P21) і [PL_NVAL_P14](./named_values.p14.plan.md#PL_NVAL_P14)
+
+- **A — тексти** (`hooks/texts.ts`): речення SKILL_ANSWER, останнє речення TOOL_DESCRIPTION з ним, SKILL_ASK; тест межі опису 1 500 символів і `tests/skill-check.sh`.
+- **B — `hooks/skillask.ts`** (чистий; імпортує лише `texts.ts`): SkillAskMemory, SkillOpened, SkillAsk над HostPort (`session()`, `conversation()`, `debug()`); `asked` і `busy` — до першого очікування (CONC-03); збій порту — запис налагодження й жодного рядка (ERR-01). Тест `tests/skillask.test.ts`.
+- **C — PlanCall і зв'язування** (`hooks/run.ts`, `hooks/register.ts`): HostPort дістає `session` і `conversation`; Memory — `skillAsk`; відповідь PlanCall з результатом для події без `agentId` несе рядок у `context`. Підробки HostPort у наявних тестах дістають нові члени.
+- **D — документи:** таблиця шарів `docs/_framework.md`, карта проєкту, `CLAUDE.md` — абзац мода next-steps.
+- **E — перевірка:** `claude plugin validate mods/next-steps`; тести задачі в тимчасовій теці (`skillask`, `run`, `texts`); `tsc` з тимчасовим tsconfig (`lib: ["es2023"]`); `sh mods/next-steps/tests/skill-check.sh`. Живі прогони — один драйвер на три моди (`.dev_flow/cache/live-test/skill-ask/`, stream-json, як його пускає VS Code; Opus 5.6 і Sonnet 5.6; встановлені моди читаються з робочого дерева, тож `--plugin-dir` не потрібен). Сценарій мода: запит, що веде до першого виклику інструмента; очікування — або агент сам відкрив навичку до виклику (рядка немає), або відповідь першого виклику несе рядок SKILL_ASK, і тоді агент у тому ж ході відкриває навичку чи каже людині причину й умову; другий виклик тієї ж сесії рядка не несе. Результат — таблиця за моделлю й сценарієм (DOC-02).
+
+**Result** (2026-12-29): кроки A–E. Модульні тести задачі — 36 pass у 8 файлах (`skillask`, `run`, `receipt`, `step`, `stops`, `permission`, `invariants`, `texts`); `tsc`, `skill-check.sh` — чисто, `claude plugin validate` — з попередженням, старшим за фазу (TD_20261229_121925_repl-matcher-type). Наживо (драйвер `.dev_flow/cache/live-test/skill-ask/live.py`, два запити в одній сесії; хост CLI 2.1.358, stream-json (`claude -p`, як його пускає VS Code), встановлені моди з робочого дерева. У терміналі, після `--resume` і з субагентом прогонів не було (unobserved): там рядок і його межі тримаються на модульних тестах і типах хоста):
+
+| Сценарій | Sonnet 5.6 | Opus 5.6 |
+|----------|------------|----------|
+| direct — запит просить план першою дією, без навички | pass ×1: рядок SKILL_ASK у відповіді прийнятого плану; перед другим планом агент відкрив навичку; другий план без рядка | pass ×1: те саме, агент сказав людині, що спершу відкриє навичку |
+| natural — запит не називає ні інструмента, ні навички | pass ×1: навичку відкрито до першого плану, рядка немає | pass ×1: те саме |
+
 ## Backlog
 
 Items deferred from the current implementation cycle (each names the trigger that returns it to scope, or the owner who decides):
@@ -509,3 +530,4 @@ Items deferred from the current implementation cycle (each names the trigger tha
 | 2026-12-19 | Рецензія фази 9, раунд 1: Result — дозаміри без `--max-budget-usd`, числа, auto; Backlog — межа зламу, перевірка тригера `Promise.all`, розмір плану |
 | 2026-12-22 | Рішення розробника ([task_20261222_115931_audit-decisions](../.dev_flow/tasks/task_20261222_115931_audit-decisions.md)): поділ парасольки SP_NEXT взято в роботу |
 | 2026-12-23 | [DEC_06](#PL_NEXT_DEC_06): рішення SP_NEXT винесено в дочірній файл; пункт беклогу про поділ виконано ([task_20261223_092818_next-decisions](../.dev_flow/tasks/task_20261223_092818_next-decisions.md)) |
+| 2026-12-29 | Фаза 10 — правило відповіді на прохання відкрити навичку: речення в описі й рядок у результаті першого плану без навички ([C_NEXT_DEC_13](./next_steps.concept.md#C_NEXT_DEC_13), [SP_NEXT_02_12](./next_steps.sp.md#SP_NEXT_02_12); `task_20261229_105706_skill-refusal-mods`); фазу виконано того ж дня, статус `completed` |

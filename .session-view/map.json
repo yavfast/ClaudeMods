@@ -284,6 +284,7 @@
    "bind": [
     "mods/named-values/hooks/mask.ts",
     "mods/named-values/hooks/calls.ts",
+    "mods/named-values/hooks/skillask.ts",
     "mods/named-values/hooks/agents.ts",
     "mods/named-values/hooks/start.ts"
    ]

@@ -8,7 +8,8 @@ import { check, type CheckVerdict } from '../hooks/permission'
 import { type CallResult, receipt } from '../hooks/receipt'
 import { type HostPort, type Memory, newMemory, type PlanAnswer, planCall } from '../hooks/run'
 import { modStep, type StepEvent } from '../hooks/step'
-import { STOP_REASONS, TOOL_FULL_NAME } from '../hooks/texts'
+import type { AskRow } from '../hooks/skillask'
+import { SKILL_NAME, STOP_REASONS, TOOL_FULL_NAME } from '../hooks/texts'
 import { bashOk, readOk } from './steps'
 
 export class FakeHost implements HostPort {
@@ -34,6 +35,15 @@ export class FakeHost implements HostPort {
   readonly engineMode = async (): Promise<unknown> => this.mode
   readonly rows = async (): Promise<readonly unknown[]> => this.lastRows
   readonly root = async (): Promise<string> => '/proj'
+  sessionId = 'sess-1'
+  /** The main conversation SkillAsk reads (SP_NEXT_02_12), or the failure of its read; by default a session that
+   *  opened the skill, so the answers of the other tests carry no request. */
+  talk: readonly AskRow[] | Error = [{ role: 'assistant', toolUses: [{ tool: 'Skill', input: { skill: SKILL_NAME } }] }]
+  readonly session = async (): Promise<string> => this.sessionId
+  readonly conversation = async (): Promise<readonly AskRow[]> => {
+    if (this.talk instanceof Error) throw this.talk
+    return this.talk
+  }
   readonly debug = (label: string): void => {
     this.debugs.push(label)
   }

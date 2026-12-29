@@ -1,13 +1,13 @@
 // [SP_VIS_02_06] TOOL_TEXT: the description of the tool `show`, deterministic from the vocabulary;
 // EXPORT_TEXT: the description of the tool `export`, word for word.
 
-import { SKILL_NAME } from '../constants'
+import { SKILL_ANSWER, SKILL_NAME } from '../constants'
 import { signatureOf, takesViews, type ComponentSpec, type Vocabulary } from './vocab'
 
-/** [SP_VIS_02_06] The opening lines of TOOL_TEXT, before the component lines; the first ends with the picture as the answer (C_VIS_DEC_14), the second names the skill (SP_VIS_DEC_14). */
+/** [SP_VIS_02_06] The opening lines of TOOL_TEXT, before the component lines; the first ends with the picture as the answer (C_VIS_DEC_14), the second names the skill (SP_VIS_DEC_14) and what a request to open it is owed (C_VIS_DEC_24). */
 export const TOOL_TEXT_HEAD = [
   "Show a picture under this call or on the mod's pane (`target`), and in the session gallery: diagrams, charts, tables, metrics, forms. Draw whenever the answer has a visual form (a state, a structure, a process, numbers, a table), not only when asked: a table goes in `Table`, not in Markdown. The picture never enters your context: you see your description and this result only. The picture is the answer: do not retell or introduce it in text; write beside it only what it does not carry.",
-  "Before your first picture in a conversation, open the skill `visual:" + SKILL_NAME + "`: which component fits and how to make the picture readable.",
+  "Before your first picture in a conversation, open the skill `visual:" + SKILL_NAME + "`: which component fits and how to make the picture readable. " + SKILL_ANSWER,
   'Notation: one statement per line, `name = Component(arg, ...)`; arguments are positional in the order shown; `?` marks optional (pass null to skip one); `: a|b` lists the allowed values; strings in double quotes with JSON escapes; numbers; lists [a, b]; a lowercase name refers to another statement and may be defined later; the entry is `root = ...`. No expressions, objects, `$` or `@`. Every statement must be reachable from root.',
   'Components:',
 ].join('\n')

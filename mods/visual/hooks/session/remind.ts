@@ -79,6 +79,12 @@ export function reminderDue(s: SessionState, remindAt: Time | null, now: Time): 
 }
 
 /**
+ * [SP_SESS_02_05] [C_SESS_DEC_40] What the keeper owes a request to open the skill PLAN_SKILL: the sentence that ends
+ * the brief line and the reminder without any plan, verbatim.
+ */
+const PLAN_ANSWER = 'If, having read the skill, you will keep no plan, tell the person in your reply why and what would make you.'
+
+/**
  * [SP_SESS_02_05] [SP_SESS_DEC_43] [SP_SESS_DEC_46] The reminder's text: for the keeper's finished plan, the request
  * for a new one (`new: true`); else the stages of the narrator's current plan, to confirm or correct with one `plan`
  * call that carries their status; without any plan, the bare request. All name the skill PLAN_SKILL
@@ -90,7 +96,7 @@ function noPlanText(s: SessionState): string {
   }
   const stages = (s.view.plan?.stages ?? []).filter(st => !st.earlierPlan)
   if (stages.length === 0) {
-    return `The task has no plan from you. If it takes several steps, open the skill ${PLAN_SKILL} and declare your plan now with one session_view call (op plan, the stages with their status) — it is your working list, and the session page shows it to the person — then mark each stage boundary when it happens.`
+    return `The task has no plan from you. If it takes several steps, open the skill ${PLAN_SKILL} and declare your plan now with one session_view call (op plan, the stages with their status) — it is your working list, and the session page shows it to the person — then mark each stage boundary when it happens. ${PLAN_ANSWER}`
   }
   const list = stages.map(st => `${st.n} "${st.title}" ${st.status}`).join('; ')
   return `The task has no plan from you, so the session page shows stages guessed from events: ${list}. Declare your plan now with one session_view call (op plan, each stage with its status): keep these stages or correct them, then mark each stage boundary when it happens. The skill ${PLAN_SKILL} says how.`
@@ -205,9 +211,10 @@ export function keeperReminder<R extends Answer & { isError?: true }>(
 
 /**
  * [SP_SESS_02_05] «Рядок доручення ведучому»: the text the mod adds to the `context` of the person's prompt while
- * the keeper has declared no plan, verbatim; it names the skill PLAN_SKILL ([SP_SESS_DEC_54]).
+ * the keeper has declared no plan, verbatim; it names the skill PLAN_SKILL ([SP_SESS_DEC_54]) and ends with what the
+ * request is owed, PLAN_ANSWER ([C_SESS_DEC_40]).
  */
-export const KEEPER_BRIEF = `(If the request takes several steps, first open the skill ${PLAN_SKILL}, then declare the task's plan with the session_view tool (${SESSION_TOOL_NAME}), op plan — it is your working list, and the session page shows it to the person — and mark each stage boundary when it happens, in the same step as your other records of it.)`
+export const KEEPER_BRIEF = `(If the request takes several steps, first open the skill ${PLAN_SKILL}, then declare the task's plan with the session_view tool (${SESSION_TOOL_NAME}), op plan — it is your working list, and the session page shows it to the person — and mark each stage boundary when it happens, in the same step as your other records of it. ${PLAN_ANSWER})`
 
 /**
  * [SP_SESS_02_05] [C_SESS_DEC_35] The brief line while the keeper's plan is finished, verbatim: the request for a
@@ -319,8 +326,8 @@ export function markReminded(s: SessionState, at: Time): Changed {
  */
 export type MapHintInput = { clients: number; project: ProjectMap; maps: MapIndex | null; dir: string | null; hintDir: string | null }
 
-/** [SP_SESS_02_25] The hint's text (verbatim in the spec). */
-export const MAP_HINT = `visual mod: the person has the session page open, and this project has no project map (${PROJECT_DIR}/map.json), so the page shows them only the folders you touch. Make the map as a side step of this turn, before your final answer: open the skill ${MAP_SKILL} and follow it, then tell the person in one line that you added the file. The mod asks this once per session.`
+/** [SP_SESS_02_25] The hint's text (verbatim in the spec); it says what the request to open the skill is owed ([C_SESS_DEC_40]). */
+export const MAP_HINT = `visual mod: the person has the session page open, and this project has no project map (${PROJECT_DIR}/map.json), so the page shows them only the folders you touch. Make the map as a side step of this turn, before your final answer: open the skill ${MAP_SKILL} and follow it, then tell the person in one line that you added the file. If, having read the skill, you will not make the map, tell the person in your reply why and what would make you. The mod asks this once per session.`
 
 /**
  * [SP_SESS_02_25] [SP_SESS_DEC_27] The hint that the project has no map file, once per session: the page is open,

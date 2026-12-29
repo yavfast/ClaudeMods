@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooks
 domain: claude-code
 topics: [hooks, session.compact, session.append, prompt.submit, tool.list, process.run, fs, resume, tests, command.run, transcript, headless, stream-json, vscode, prompt-cache, install, prompt.attachment, thinking, auto-mode]
 source: implementation
-updated: 2026-12-25
+updated: 2026-12-29
 kind: procedural
 promotion: established
 freshness:
@@ -280,6 +280,7 @@ freshness:
 | 212 | Ліміти підписки: `$.session.usage().rateLimits` і `session.measure`, безкоштовно, після першої відповіді; відсотків моделі хост не показує, про ліміт каже лише на вичерпаному 5-годинному вікні | [plugin-hooks-steps.md#p212](plugin-hooks-steps.md#p212) |
 | 213 | Промпт плагіна хост показує на місці повідомлення людини: закріплений заголовок ходу у VS Code, `last-prompt` і назва сесії в переліку; `isMeta` для `$.prompt.submit` немає | [plugin-hooks-commands.md#p213](plugin-hooks-commands.md#p213) |
 | 214 | Після власного підсумку хост повертає відкриті навички вкладенням `invoked_skills` (довгу обрізає, зазвичай близько 20 000 символів, з приміткою про файл), і `Skill` такої навички тоді тексту не дає; після компактизації, яку відповів обробник плагіна, — ні, і тоді `Skill` тієї навички дає повний текст знову | [plugin-hooks-compaction.md#p214](plugin-hooks-compaction.md#p214) |
+| 215 | `context` власної відповіді `tool.call` без `next()` і відповіді `tool.run` модель читає (`hook_additional_context`, `PostToolUse`); `$.session.messages()` у хуку виклику несе рядок виклику, що стоїть у поточній відповіді раніше (stream-json; рядок самого виклику — пункти 52, 182) | [plugin-hooks-context.md#p215](plugin-hooks-context.md#p215) |
 
 ## References
 

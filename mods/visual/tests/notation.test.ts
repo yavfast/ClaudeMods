@@ -473,9 +473,9 @@ test('TOOL_TEXT is the same bytes for the same vocabulary and follows §02_06', 
   expect(TOOL_TEXT_VIEWS).toBe('`views` names other kinds the same data reads well in; the person can switch to them, you are not told.')
   expect(toolText(NO_BUDGET)).toBe(text.replace(/; readable up to [^\n]*/g, '').replace(`\n${TOOL_TEXT_BUDGET}`, ''))
   expect(EXPORT_TEXT).toStartWith('Write a picture to an SVG file in the project, for documents.')
-  // C_VIS_DEC_05, C_VIS_DEC_14: the first line says when to draw and that the picture is the answer; SP_VIS_DEC_14: the second names the skill; the model reads TOOL_TEXT_MAX
+  // C_VIS_DEC_05, C_VIS_DEC_14: the first line says when to draw and that the picture is the answer; SP_VIS_DEC_14: the second names the skill, C_VIS_DEC_24: and what a request to open it is owed; the model reads TOOL_TEXT_MAX
   expect(lines[0]).toBe("Show a picture under this call or on the mod's pane (`target`), and in the session gallery: diagrams, charts, tables, metrics, forms. Draw whenever the answer has a visual form (a state, a structure, a process, numbers, a table), not only when asked: a table goes in `Table`, not in Markdown. The picture never enters your context: you see your description and this result only. The picture is the answer: do not retell or introduce it in text; write beside it only what it does not carry.")
-  expect(lines[1]).toBe("Before your first picture in a conversation, open the skill `visual:picture-design`: which component fits and how to make the picture readable.")
+  expect(lines[1]).toBe("Before your first picture in a conversation, open the skill `visual:picture-design`: which component fits and how to make the picture readable. If, having read it, you will not work by it, tell the person in your reply why and what would make you.")
   expect(text.length).toBeLessThanOrEqual(TOOL_TEXT_MAX)
 })
 

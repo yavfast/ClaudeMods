@@ -14,6 +14,12 @@ export const PLUGIN_NAME = 'next-steps'
 export const TOOL_FULL_NAME = `mcp__${PLUGIN_NAME}__${TOOL_NAME}`
 /** The skill that holds the language, the examples and the differences from REPL (SP_NEXT_02_11). */
 export const SKILL_NAME = 'next-steps:writing-plans'
+/** [SP_NEXT_02_01] [SP_NEXT_02_12] [C_NEXT_DEC_13] What the agent owes a request to open the skill: the sentence that
+ *  ends TOOL_DESCRIPTION and stands in SKILL_ASK (STRUCT-01: one home for both). */
+export const SKILL_ANSWER = 'If, having read it, you will not work by it, tell the person in your reply why and what would make you.'
+/** [SP_NEXT_02_12] The line of the main agent's first accepted plan of a session whose conversation shows no opening
+ *  of the skill, verbatim in the spec; it rides in the `context` of the plan's answer. */
+export const SKILL_ASK = `${PLUGIN_NAME}: before your next plan, open the skill ${SKILL_NAME} (the language, examples, what differs from REPL): this conversation shows no opening of it. ${SKILL_ANSWER} The mod says this once per session and blocks nothing.`
 
 /** The length of a script in code points. */
 export const MAX_SCRIPT_CHARS = 20_000
@@ -288,7 +294,7 @@ export const TOOL_DESCRIPTION =
   'you (after the person\'s No in a permission dialog it waits for the person). ' +
   `Limits: ${MAX_SCRIPT_CHARS} characters, ${MAX_CALLS} calls, ${PLAN_TOTAL_MS / 60_000} minutes per plan. If ` +
   'you have the REPL tool (Code Mode), write the same script for REPL instead. Before your first plan, open the ' +
-  `skill ${SKILL_NAME}: the language, examples and what differs from REPL.`
+  `skill ${SKILL_NAME}: the language, examples and what differs from REPL. ${SKILL_ANSWER}`
 
 /** The input schema of PlanInput (SP_NEXT_01_01); the limit is named in the schema and the field (STRUCT-06). */
 export const PLAN_SCHEMA = {

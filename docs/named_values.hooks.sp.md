@@ -3,7 +3,7 @@
 > **Code:** SP_NVAL (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-28
+> **Updated:** 2026-12-29
 > **Umbrella:** [SP_NVAL](./named_values.sp.md)
 >
 > Хук виклику OnToolCall (§02_04), маскування Mask (§02_05), рішення про дозвіл OnToolCheck (§02_06), рядок субагента, маскування звітів, доставок і повідомлень субагента головній розмові (§02_07), перелік значень на початку сесії (§02_12), нагадування про буквальний вміст константи (§02_13) специфікації [SP_NVAL](./named_values.sp.md). Читати, коли змінюєте поведінку мода в подіях хоста (модулі `hooks/mask.ts`, `hooks/calls.ts`, `hooks/agents.ts`, `hooks/start.ts`).
@@ -18,6 +18,7 @@
 - [02_07. OnAgentSpawn, OnAgentReport, OnReceive, OnAppend і OnSubmit](#SP_NVAL_02_07)
 - [02_12. StartList](#SP_NVAL_02_12)
 - [02_13. ConstantHint](#SP_NVAL_02_13)
+- [02_20. SkillAsk](#SP_NVAL_02_20)
 
 ## 02. Contracts — хуки виклику, маскування й субагенти
 
@@ -213,6 +214,50 @@ ConstantHint(e, r):
 
 **Збій.** ListConstants чи пошук кидає → рядок налагодження без вмісту (`named-values: constant hint failed: <error>`), результат як є: нагадування — підказка, а не умова роботи.
 
+### 02_20. SkillAsk — прохання відкрити навичку при першому виклику `values`  {#SP_NVAL_02_20}
+
+> Implements: [C_NVAL_03_09](./named_values.mechanisms.concept.md#C_NVAL_03_09) «Відповідь на прохання відкрити навичку», [C_NVAL_DEC_25](./named_values.concept.md#C_NVAL_DEC_25)
+
+Purpose: агент, що починає працювати зі значеннями без навички мода, чує прохання й правило відповіді в мить використання.
+
+Input: відповідь OnToolCall ([02_04](#SP_NVAL_02_04)) на виклик власного інструмента після Mask; подія виклику; id сесії з Ids виклику; пам'ять модуля `asked` — множина id сесій; порт `rows()` — рядки головної розмови (`$.session.messages()`).
+
+Output: та сама відповідь або вона ж із рядком SKILL_ASK останнім у `context`.
+
+Коли, усе разом: виклик власного інструмента; подія головного агента (`agentId` відсутній); операція не `guide` (посібник — уже читання документів навички); відповідь — результат без помилки (не `deny`, не `isError`). Захоплення й виклики інших інструментів рядка не несуть: відповідь захоплення — картка в `deny`, де `context` не йде.
+
+```
+FUNCTION SkillAsk(memory, session, port):
+    IF session ∈ memory.asked: RETURN none
+    memory.asked.add(session)                    // before the first wait (CONC-03)
+    IF SkillOpened(port.rows(), SKILL): RETURN none
+    RETURN SKILL_ASK
+
+FUNCTION SkillOpened(rows, skill):
+    RETURN any row of rows:
+        role = assistant AND some toolUse: tool = "Skill" AND Name(input.skill) = skill
+        OR role = user AND Name(the command name in the row's text) = skill
+    // Name: a string trimmed, without a leading "/"; anything else gives no name
+```
+
+SKILL_ASK (англійською, дослівно; `SKILL` — `named-values:using-values`, [§01_11](./named_values.data.sp.md#SP_NVAL_01_11)):
+
+> `named-values: before your next call that names, reads or uses a value, open the skill named-values:using-values: this conversation shows no opening of it. If, having read it, you will not work by it, tell the person in your reply why and what would make you. The mod says this once per session and blocks nothing.`
+
+- **Раз на сесію в одному процесі хоста.** `asked` живе в пам'яті модуля. Новий процес (`--resume`, перезавантаження вікна) перший виклик перевіряє знову: рядок приходить ще раз лише тоді, коли відкриття навички в рядках і далі немає.
+- **Що таке відкриття.** Рядок асистента з викликом інструмента `Skill`, поле `skill` якого називає навичку, або рядок людини з командою цієї навички (`<command-name>` у тексті рядка, як його пише хост). Відкриття в тій самій відповіді моделі рахується, коли виклик `Skill` стоїть у ній перед викликом інструмента: його рядок на ту мить уже є в читанні. Зворотний порядок (інструмент, тоді `Skill`) не перевірено; найгірше в ньому — зайвий рядок.
+- **Мод не перевіряє відповіді** й нічого не блокує: рядок — прохання, причину відмови бачить людина в чаті.
+- **Збій** читання сесії чи рядків: рядка немає, у журналі налагодження — запис; відповідь інструмента йде як є.
+- **Межі.** Відкриття, старше за вікно читання хоста (4096 рядків), мод не бачить: рядок тоді приходить, хоч навичку колись відкрито. Після згортки context-editor у тому самому процесі читання дає й оригінали (plugin-hooks 13), тож відкриття видно, хоч тексту навички в контексті вже немає: про неї тоді каже список повернення context-editor ([SP_CTX_02_81](./context_editor.reload.sp.md#SP_CTX_02_81)).
+- **Чому читання рядків, а не облік подій** — рішення [SP_VIS_DEC_22](./visual.sp.md#SP_VIS_DEC_22), одне для трьох модів.
+- **Маскування.** Рядок дописується після Mask і не містить значень; відповідь з `context`, який дописав хук нижче, лишає його записи цілими.
+
+**На що спирається в хості** (SPEC-06): `$.session.messages()` у хуку виклику несе рядки асистента з їхніми викликами (`toolUses`: `tool`, `input`; типи хоста 2.1.358, `SessionMessage`, `ToolUseSummary`), серед них і рядок виклику `Skill`, що стоїть у поточній відповіді перед викликом інструмента (plugin-hooks 215; чи є там рядок самого поточного виклику, контракт не питає: пункти 52 і 182); відповідь хука з `result` несе `context`, який модель читає після результату, а людина не бачить (типи хоста 2.1.358; підказка константи named-values, [SP_NVAL_02_13](./named_values.hooks.sp.md#SP_NVAL_02_13), — для відповіді з `next`). Власну відповідь хука з `context` (без `next()` і з `tool.run`) і рядок попереднього виклику `Skill` тієї самої відповіді в читанні розмови підтвердили живі прогони цієї задачі: CLI 2.1.358, stream-json (plugin-hooks 215, драйвер `.dev_flow/cache/live-test/skill-ask/live.py`); у терміналі й після `--resume` прогонів не було. Форма рядка команди людини (`<command-name>/назва</command-name>`) — та сама розмітка, яку хост дає в `turn.start` (plugin-hooks 150) і яку в рядках розмови читає `commandOf` мода context-editor (`hooks/rows.ts`); прогону цієї задачі з командою людини не було.
+
+**Перевірка.** Модульні тести: рядок на першому виклику головного агента без навички (у тесті — `list`); жодного — субагентові, операції `guide`, відмові, другому виклику сесії, сесії з викликом `Skill` чи командою людини в рядках; збій читання рядків лишає відповідь як є; TOOL_DESCRIPTION у межі DESCRIPTION_MAX. Наживо (Opus 5.6 і Sonnet 5.6): перший виклик `values` без навички дає рядок, агент відкриває навичку або каже людині причину й умову.
+
+**Відкат.** Рядок живе лише в пам'яті модуля й у `context` однієї відповіді.
+
 ## Changelog
 
 | Date | Change |
@@ -246,3 +291,4 @@ ConstantHint(e, r):
 | 2026-12-20 | Виправлення TD_20261219_143834, задача task_20261220_085852_named-values-context-mask ([DEC_24](./named_values.sp.md#SP_NVAL_DEC_24), розробник): §02_04 Output, §02_05 — нотатки хуків нижче, де мод щось замаскував, ідуть у `{ deny }` текстом разом із замаскованим результатом (DenyText, RESULT_AS_TEXT, NOTES_HEAD); помилка без тексту — ERROR_NO_TEXT замість ERROR_NOTES_WITHHELD, і нотатки помилки теж ідуть у текст; хост не бере відповіді, що змінює чи пропускає запис `context` від `next` (зонд `ctx-keep-probe` c1) |
 | 2026-12-20 | Рецензія задачі task_20261220_085852, раунд 1: §02_05 — форми, які хост бере, з номерами варіантів зонда c1 і `ref`; текст результату без `r.text` — ще й MaskText поверх JSON |
 | 2026-12-28 | task_20261228_111100_show-references: §02_04 — виклик, на який плагін вище відповів без `next` ([DEC_25](./named_values.sp.md#SP_NVAL_DEC_25)) |
+| 2026-12-29 | §02_20 SkillAsk — прохання відкрити навичку з правилом відповіді в `context` першого виклику `values` без навички ([C_NVAL_DEC_25](./named_values.concept.md#C_NVAL_DEC_25); `task_20261229_105706_skill-refusal-mods`) |

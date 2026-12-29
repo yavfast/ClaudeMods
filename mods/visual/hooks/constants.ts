@@ -15,6 +15,19 @@ export const MAX_ALT = 2_000
 export const TOOL_TEXT_MAX = 4_096
 /** [SP_VIS_01_11] Folder and name of the picture-choice skill, `visual:<SKILL_NAME>` in the skill listing (§02_19). */
 export const SKILL_NAME = 'picture-design'
+/**
+ * [SP_VIS_02_06] [SP_VIS_02_24] [C_VIS_DEC_24] What the agent owes a request to open the skill: the sentence that ends
+ * the second line of TOOL_TEXT and stands in SKILL_ASK (rule STRUCT-01: one home for both).
+ */
+export const SKILL_ANSWER = 'If, having read it, you will not work by it, tell the person in your reply why and what would make you.'
+/** [SP_SESS_01_21] [SP_VIS_02_24] The host's tool an agent opens a skill with; the name is the field `skill` of its input. */
+export const SKILL_TOOL = 'Skill'
+/**
+ * The host's markup around a slash command's name in a person's row and in a turn's text (plugin-hooks 150); the one
+ * home of these literals (rule STRUCT-01) for `session/text.ts` (commandOf) and `skillask.ts` (SkillOpened).
+ */
+export const COMMAND_NAME = '<command-name>'
+export const COMMAND_NAME_END = '</command-name>'
 /** Statements in one description. */
 export const MAX_STATEMENTS = 400
 /**

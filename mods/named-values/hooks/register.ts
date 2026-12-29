@@ -45,6 +45,7 @@ const mm = newMaskMemory()
 const rewritten = new Set<string>()
 const listed = new Set<string>() // [SP_NVAL_DEC_13] the sessions whose start list this module instance gave
 const hinted = new Map<string, number>() // [SP_NVAL_DEC_14] the constant hints given, by session, agent and RefText
+const asked = new Set<string>() // [SP_NVAL_02_20] the sessions whose first `values` call was checked for the skill
 let ownTool = OWN_TOOL // the name the registration of the session answered (STRUCT-08)
 let callSeq = 0
 let homeOnce: Promise<string> | undefined
@@ -189,6 +190,8 @@ async function callDeps($: EngineInterface): Promise<CallDeps> {
     ids,
     callId,
     hinted,
+    asked,
+    rows: () => $.session.messages(), // [SP_NVAL_02_20] [SP_VIS_DEC_22] the main conversation, read at the call
     guide: topic => $.fs.read(`${$.plugin.root}/${guideFile(topic)}`),
     log: line => $.ui.log(line), // [SP_NVAL_02_19] the person's log: between the call and its result (plugin-hooks 190)
   }

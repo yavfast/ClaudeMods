@@ -3,7 +3,7 @@
 > **Code:** SP_NEXT
 > **Status:** active
 > **Created:** 2026-12-18
-> **Updated:** 2026-12-23
+> **Updated:** 2026-12-29
 >
 > **Concept:** [C_NEXT](./next_steps.concept.md)
 > **Depends on:** [SP_HELP](./context_helper.sp.md) — годинник кешу context-editor ([SP_HELP_02_09](./context_helper.batches.sp.md#SP_HELP_02_09)), правило оновлення якого змінює §02_10; [SP_NVAL](./named_values.sp.md) — розгортання посилань у виклику кроку й власний вердикт хоста над дозволом плагіна ([SP_NVAL_02_06](./named_values.hooks.sp.md#SP_NVAL_02_06)), на які спираються §02_03 і DEC_09; [SP_CTX](./context_editor.sp.md) — рамки доставок посеред ходу ([SP_CTX_01_12](./context_editor.constants.sp.md#SP_CTX_01_12), `DELIVERY_FRAMES`), тексти яких повторює §01_07, бо модуль плагіна не імпортує модуля іншого плагіна
@@ -170,7 +170,7 @@ Purpose: дати агентові інструмент `plan` у кожній �
 
 У `session.start` — `$.tool.register` зі специфікацією: `name` = TOOL_NAME, `description` = TOOL_DESCRIPTION, `inputSchema` — PlanInput (§01_01) з `maxLength`, `isDeferred: false`, `runsCode: true`. `isReadOnly` і `isConcurrencySafe` не задаються: тип хоста бере для них лише `true`. Code Mode реєстрації не скасовує ([DEC_08](./next_steps.decisions.sp.md#SP_NEXT_DEC_08), §02_09). Відмова хоста в реєстрації лишає рядок налагодження, і мод далі пропускає всі події без змін.
 
-TOOL_DESCRIPTION — англійською, до 1 500 символів. Він каже: що скрипт кличе інструменти сесії, кожен виклик — крок з позначкою `next-steps` без запиту до моделі, а повернене приходить з результатом останнього кроку; коли план окупається (ланцюжок між інструментами, та сама зміна в багатьох файлах, фільтр виводу, перевірка після дії) і коли ні; що мова — підмножина мови Code Mode, а подробиці — у навичці `next-steps:writing-plans` (§02_11); межі MAX_SCRIPT_CHARS, MAX_CALLS і PLAN_TOTAL_MS; що кожен крок проходить правила людини, а відмова зупиняє план; що агент, який має `REPL`, пише той самий скрипт для `REPL`.
+TOOL_DESCRIPTION — англійською, до 1 500 символів. Він каже: що скрипт кличе інструменти сесії, кожен виклик — крок з позначкою `next-steps` без запиту до моделі, а повернене приходить з результатом останнього кроку; коли план окупається (ланцюжок між інструментами, та сама зміна в багатьох файлах, фільтр виводу, перевірка після дії) і коли ні; що мова — підмножина мови Code Mode, а подробиці — у навичці `next-steps:writing-plans` (§02_11), яку агент відкриває перед першим планом або, прочитавши її, каже людині причину відмови й умову (останнє речення опису, дослівно: `If, having read it, you will not work by it, tell the person in your reply why and what would make you.`; §02_12); межі MAX_SCRIPT_CHARS, MAX_CALLS і PLAN_TOTAL_MS; що кожен крок проходить правила людини, а відмова зупиняє план; що агент, який має `REPL`, пише той самий скрипт для `REPL`.
 
 ### 02_02. PlanCall  {#SP_NEXT_02_02}
 
@@ -180,7 +180,7 @@ Purpose: прийняти скрипт і виконати його до пер�
 
 Input: PlanInput з події `tool.run`; агент — `agentId` події або `main`.
 
-Output: результат інструмента — ACCEPTED, повернений текст (§02_07) або відмова.
+Output: результат інструмента — ACCEPTED, повернений текст (§02_07) або відмова; результат першого плану головного агента в сесії без відкритої навички несе в `context` рядок SKILL_ASK (§02_12).
 
 | Code | Condition | Guidance |
 |------|-----------|----------|
@@ -204,6 +204,54 @@ FUNCTION PlanCall(input, agent):
 ```
 
 Виклик `plan`, який заборонив класифікатор режиму auto, до `tool.run` не доходить: PlanRun немає, модель читає текст відмови хоста. Вердикт на той самий скрипт різниться між прогонами (спайк [next_steps](./next_steps.spike.md), Q1), і навичка каже про це ([§02_11](./next_steps.lang.sp.md#SP_NEXT_02_11)).
+
+### 02_12. SkillAsk — прохання відкрити навичку при першому плані  {#SP_NEXT_02_12}
+
+> Implements: [C_NEXT_03_07](./next_steps.concept.md#C_NEXT_03_07) «Відповідь на прохання відкрити навичку», [C_NEXT_DEC_13](./next_steps.concept.md#C_NEXT_DEC_13)
+
+Purpose: агент, що пише план без навички мода, чує прохання й правило відповіді в мить використання.
+
+Input: відповідь PlanCall (§02_02); `agentId` події; пам'ять модуля SkillAskMemory `{ asked: множина id сесій, busy: bool }`; порт HostPort: `session()` — id сесії, `conversation()` — рядки головної розмови (`$.session.messages()`).
+
+Output: та сама відповідь або вона ж із рядком SKILL_ASK останнім у `context`.
+
+Коли, усе разом: подія головного агента (`agentId` відсутній); відповідь PlanCall — результат (ACCEPTED або повернений текст), а не відмова. Відмова (PLAN_CODE_MODE серед них: такому агентові мод радить `REPL`) рядка не несе, і сесія лишається без позначки: рядок прийде з першим прийнятим планом.
+
+```
+FUNCTION SkillAsk(memory, port):
+    IF memory.busy: RETURN none                  // a parallel call of the same reply: one line
+    memory.busy = true                           // before the first wait (CONC-03)
+    TRY:
+        id = port.session()
+        IF id ∈ memory.asked: RETURN none
+        memory.asked.add(id)
+        IF SkillOpened(port.conversation(), SKILL): RETURN none
+        RETURN SKILL_ASK
+    FINALLY: memory.busy = false
+
+FUNCTION SkillOpened(rows, skill):
+    RETURN any row of rows:
+        role = assistant AND some toolUse: tool = "Skill" AND Name(input.skill) = skill
+        OR role = user AND Name(the command name in the row's text) = skill
+    // Name: a string trimmed, without a leading "/"; anything else gives no name
+```
+
+SKILL_ASK (англійською, дослівно; `SKILL` — SKILL_NAME, §02_11):
+
+> `next-steps: before your next plan, open the skill next-steps:writing-plans (the language, examples, what differs from REPL): this conversation shows no opening of it. If, having read it, you will not work by it, tell the person in your reply why and what would make you. The mod says this once per session and blocks nothing.`
+
+- **Раз на сесію в одному процесі хоста.** `asked` живе в пам'яті модуля. Новий процес (`--resume`, перезавантаження вікна) перший план перевіряє знову: рядок приходить ще раз лише тоді, коли відкриття навички в рядках і далі немає.
+- **Що таке відкриття.** Рядок асистента з викликом інструмента `Skill`, поле `skill` якого називає навичку, або рядок людини з командою цієї навички (`<command-name>` у тексті рядка, як його пише хост). Відкриття в тій самій відповіді моделі рахується, коли виклик `Skill` стоїть у ній перед викликом інструмента: його рядок на ту мить уже є в читанні. Зворотний порядок (інструмент, тоді `Skill`) не перевірено; найгірше в ньому — зайвий рядок.
+- **Мод не перевіряє відповіді** й нічого не блокує: рядок — прохання, причину відмови бачить людина в чаті.
+- **Збій** читання сесії чи рядків: рядка немає, у журналі налагодження — запис; відповідь інструмента йде як є.
+- **Межі.** Відкриття, старше за вікно читання хоста (4096 рядків), мод не бачить: рядок тоді приходить, хоч навичку колись відкрито. Після згортки context-editor у тому самому процесі читання дає й оригінали (plugin-hooks 13), тож відкриття видно, хоч тексту навички в контексті вже немає: про неї тоді каже список повернення context-editor ([SP_CTX_02_81](./context_editor.reload.sp.md#SP_CTX_02_81)). Відповідь хука вище в ланцюгу, яка замінює результат на `deny` (картка захоплення результату в значення мода named-values), `context` знизу не несе: сесію на ту мить уже позначено, тож рядка в цьому процесі хоста вона не дістане.
+- **Чому читання рядків, а не облік подій** — рішення [SP_VIS_DEC_22](./visual.sp.md#SP_VIS_DEC_22), одне для трьох модів; стану на диску мод не має (§06).
+
+**На що спирається в хості** (SPEC-06): `$.session.messages()` у хуку виклику несе рядки асистента з їхніми викликами (`toolUses`: `tool`, `input`; типи хоста 2.1.358, `SessionMessage`, `ToolUseSummary`), серед них і рядок виклику `Skill`, що стоїть у поточній відповіді перед викликом інструмента (plugin-hooks 215; чи є там рядок самого поточного виклику, контракт не питає: пункти 52 і 182); відповідь хука з `result` несе `context`, який модель читає після результату, а людина не бачить (типи хоста 2.1.358; підказка константи named-values, [SP_NVAL_02_13](./named_values.hooks.sp.md#SP_NVAL_02_13), — для відповіді з `next`). Власну відповідь хука з `context` (без `next()` і з `tool.run`) і рядок попереднього виклику `Skill` тієї самої відповіді в читанні розмови підтвердили живі прогони цієї задачі: CLI 2.1.358, stream-json (plugin-hooks 215, драйвер `.dev_flow/cache/live-test/skill-ask/live.py`); у терміналі й після `--resume` прогонів не було. Форма рядка команди людини (`<command-name>/назва</command-name>`) — та сама розмітка, яку хост дає в `turn.start` (plugin-hooks 150) і яку в рядках розмови читає `commandOf` мода context-editor (`hooks/rows.ts`); прогону цієї задачі з командою людини не було.
+
+**Перевірка.** Модульні тести: рядок на першому прийнятому плані головного агента без навички; жодного — субагентові, відмові, другому планові сесії, сесії з викликом `Skill` чи командою людини в рядках, паралельному викликові; збій читання лишає відповідь як є; TOOL_DESCRIPTION у межі 1 500 символів. Наживо (Opus 5.6 і Sonnet 5.6): перший план без навички дає рядок, агент відкриває навичку або каже людині причину й умову.
+
+**Відкат.** Рядок живе лише в пам'яті модуля й у `context` однієї відповіді.
 
 ## 03. Validation Rules  {#SP_NEXT_03}
 
@@ -322,3 +370,4 @@ FUNCTION PlanCall(input, agent):
 | 2026-12-19 | Рецензія фази 9, раунд 1 (DOC-01): Plan — completed |
 | 2026-12-20 | Виправлення TD_20261219_143834 (задача task_20261220_085852_named-values-context-mask): §03_03 «Межі довіри» — повернене з прихованим значенням при `named-values` вище доходить замаскованим у тексті відмови ([SP_NVAL_DEC_24](./named_values.sp.md#SP_NVAL_DEC_24)) |
 | 2026-12-23 | Поділ за `soft_split` (8 332 слова; [PL_NEXT_DEC_06](./next_steps.plan.md#PL_NEXT_DEC_06)): DEC_01–DEC_18 — у [decisions](./next_steps.decisions.sp.md), якорі без змін; у §07 — покажчик |
+| 2026-12-29 | §02_12 SkillAsk — прохання відкрити навичку з правилом відповіді в `context` першого плану без навички; §02_01 — речення опису ([C_NEXT_DEC_13](./next_steps.concept.md#C_NEXT_DEC_13); `task_20261229_105706_skill-refusal-mods`) |

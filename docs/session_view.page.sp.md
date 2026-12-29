@@ -3,7 +3,7 @@
 > **Code:** SP_SESS (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-11-30
-> **Updated:** 2026-12-24
+> **Updated:** 2026-12-29
 > **Umbrella:** [SP_SESS](./session_view.sp.md)
 > **Concept:** [сторінка й макет C_SESS](./session_view.page.concept.md)
 >
@@ -472,7 +472,7 @@ render():   // не частіше за SNAPSHOT_MIN_MS, коли snapshotDue а
 
 **Підказка** ([C_SESS_DEC_22](./session_view.page.concept.md#C_SESS_DEC_22), [DEC_27](#SP_SESS_DEC_27)). Перевірка — там само, де нагадування ведучому ([02_05](./session_view.core.sp.md#SP_SESS_02_05)): на `tool.call` головного агента, крім `session_view` і `AskUserQuestion`, і не у відповіді-відмові. Умови разом: `clients ≥ 1`; карту проєкту прочитано, індекс карт збудовано, і файлу `map.json` немає (`ProjectMap.status = none`); `keeper.mapHintAt` порожній. Мод дописує текст у `context` відповіді й записує `keeper.mapHintAt ← now`, тож підказка йде раз на сесію; вона може йти разом з нагадуванням. Файл з картою без об'єктів — карта є, підказки немає: так проєкт відмовляється від карти. Текст (англійською, дослівно):
 
-> `visual mod: the person has the session page open, and this project has no project map (.session-view/map.json), so the page shows them only the folders you touch. Make the map as a side step of this turn, before your final answer: open the skill visual:project-map and follow it, then tell the person in one line that you added the file. The mod asks this once per session.`
+> `visual mod: the person has the session page open, and this project has no project map (.session-view/map.json), so the page shows them only the folders you touch. Make the map as a side step of this turn, before your final answer: open the skill visual:project-map and follow it, then tell the person in one line that you added the file. If, having read the skill, you will not make the map, tell the person in your reply why and what would make you. The mod asks this once per session.`
 
 Текст називає, хто просить і до якого моменту: у живому прогоні 2026-12-02 (sonnet) перший варіант без цих слів агент проігнорував під вказівкою людини «відповісти лише одним рядком»; з чинним текстом і завданням без такої вказівки він склав карту у двох прогонах з двох. Вказівка людини про форму відповіді сильніша за підказку — це межа каналу `context`, не помилка.
 
@@ -1332,3 +1332,4 @@ on sess.agentopen(agent, open):
 | 2026-12-23 | 01_13 — `with` у `StageView` і `AttemptView`; 01_14 — «разом з N» у колонці часу списку етапів ([C_SESS_DEC_37](./session_view.core.concept.md#C_SESS_DEC_37), задача `task_20261223_081743_stage-times`) |
 | 2026-12-23 | 02_15 — хук `AbovePrompt` знову реєструється лише з частиною: стеження за шириною місця скасовано ([C_VIS_DEC_23](./visual.places.concept.md#C_VIS_DEC_23)) |
 | 2026-12-24 | Ліміти плану ([C_SESS_DEC_38](./session_view.core.concept.md#C_SESS_DEC_38), задача `task_C_LIM`): 01_13 — джерело `limits`; 01_14 — пари лімітів у вартості шапки; 02_12 — коли знімок новий; 05 — рядок шапки |
+| 2026-12-29 | §02_25 — підказка про карту каже, що ведучий їй винен ([C_SESS_DEC_40](./session_view.core.concept.md#C_SESS_DEC_40); `task_20261229_105706_skill-refusal-mods`) |

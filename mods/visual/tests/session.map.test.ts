@@ -280,6 +280,8 @@ test('the hint about a missing project map goes once, only with the page open an
   // keep — the conditions of the hint: each one alone turns it off.
   expect(mapHintDue(s, input)).toBe(MAP_HINT)
   expect(MAP_HINT.includes('.session-view/map.json') && MAP_HINT.includes('visual:project-map')).toBe(true)
+  // [C_SESS_DEC_40] What the request to open the skill is owed.
+  expect(MAP_HINT.includes('If, having read the skill, you will not make the map, tell the person in your reply why and what would make you. The mod asks this once per session.')).toBe(true)
   expect([
     mapHintDue(s, { ...input, clients: 0 }),
     // The file is there with an empty map: the project's own choice.

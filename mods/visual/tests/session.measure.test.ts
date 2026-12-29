@@ -222,7 +222,7 @@ test('reminder with no keeper\'s plan: the narrator\'s stages to confirm with on
   expect(remindAnswer('Bash', ok, s, null, due)).toEqual({
     answer: {
       result: 'x',
-      context: [`The task has no plan from you. If it takes several steps, open the skill ${PLAN_SKILL} and declare your plan now with one session_view call (op plan, the stages with their status) — it is your working list, and the session page shows it to the person — then mark each stage boundary when it happens.`],
+      context: [`The task has no plan from you. If it takes several steps, open the skill ${PLAN_SKILL} and declare your plan now with one session_view call (op plan, the stages with their status) — it is your working list, and the session page shows it to the person — then mark each stage boundary when it happens. If, having read the skill, you will keep no plan, tell the person in your reply why and what would make you.`],
     },
     kind: 'time',
   })
@@ -344,6 +344,8 @@ test('keeper\'s brief line: beside the person\'s prompt (terminal and VS Code), 
   expect(KEEPER_BRIEF.includes('page is open')).toBe(false)
   // [SP_SESS_DEC_54] It names the skill and the boundary in the same step as the keeper's other records.
   expect([KEEPER_BRIEF.includes(`open the skill ${PLAN_SKILL}`), KEEPER_BRIEF.includes('in the same step as your other records')]).toEqual([true, true])
+  // [C_SESS_DEC_40] It ends with what the request to open the skill is owed.
+  expect(KEEPER_BRIEF.endsWith('in the same step as your other records of it. If, having read the skill, you will keep no plan, tell the person in your reply why and what would make you.)')).toBe(true)
   // A command prompt (`/dev-flow do <URL>` started the 4sharedFlutter session) is the person's words too.
   const command = { text: '/dev-flow do https://tracker/T-1', command: { name: 'dev-flow', args: 'do https://tracker/T-1' }, origin: { kind: 'sdk' } }
   expect(keeperBrief(command, s, DIR, DIR)).toEqual([KEEPER_BRIEF])

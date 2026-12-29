@@ -10,6 +10,7 @@ import { expand, type NvError, refText } from './refs'
 import { listConstants, resolve, type ResolveDeps, type SourceIO } from './resolve'
 import { errorText, flushUsed, type Ids, type Operation, operation, release, reserve, type Store, storeCapture } from './space'
 import { type BoundCall, templateLogLines } from './templates'
+import { type AskRow, skillAskOf } from './skillask'
 import { runValues } from './tool'
 import {
   ALLOW_OWN_REASON,
@@ -20,6 +21,7 @@ import {
   constantHint,
   EVENT_KEYS,
   expandReason,
+  GUIDE_OP,
   type GuideTopic,
   HIDDEN_MIN,
   HINT_COMMAND_MAX,
@@ -57,6 +59,10 @@ export interface CallDeps {
   hinted: Map<string, number>
   // [SP_NVAL_02_19] one entry of the person's log (`$.ui.log`, which keeps no newline); the model never sees it
   log(line: string): void
+  // [SP_NVAL_02_20] the sessions whose first `values` call was checked for the skill, while the mod stays loaded,
+  // and the rows of the main conversation, read at that call
+  asked: Set<string>
+  rows(): Promise<readonly AskRow[]>
 }
 
 // The tool's arguments: the event without the keys of the event itself, keyed by names the model writes in a
@@ -68,6 +74,20 @@ function argsOf(e: CallEvent): Record<string, unknown> {
 }
 
 const reasonOf = (e: NvError): string => expandReason(e.raw, e.code, e.ref, e.reason)
+
+// [SP_NVAL_02_20] SkillAsk on an answer of the mod's own tool, after Mask: the main agent's call, not `guide` (it reads
+// the skill's documents already), answered with a result. The line is appended, so the entries a hook below attached
+// stay whole (plugin-hooks 207); a failed read leaves the answer as it is, with one debug line (ERR-01).
+async function skillAsked(d: CallDeps, ids: Ids, e: CallEvent, r: CallResult): Promise<CallResult> {
+  if (e.agentId !== undefined || e.op === GUIDE_OP || r.deny !== undefined || r.isError) return r
+  try {
+    const line = await skillAskOf(d.asked, ids.session, d.rows)
+    return line === undefined ? r : { ...r, context: [...(r.context ?? []), line] }
+  } catch (err) {
+    d.st.io.debug(`named-values: skill ask not decided: ${errorText(err)}`)
+    return r
+  }
+}
 
 // [SP_NVAL_02_04] OnToolCall. A failure before `next` refuses the call; after `next` (a rejected `next`
 // included) it withholds the result, since an unmasked one could show a hidden value; the reservation of a
@@ -82,7 +102,8 @@ export async function onToolCall(d: CallDeps, e: CallEvent, next: (e: CallEvent)
     if (e.tool === d.ownTool) {
       started = true
       const r = await next(e)
-      return mask(r, await maskSet({ ...md, op: operation(d.st, ids) })) // list, read and guide are masked too (I2)
+      const masked = mask(r, await maskSet({ ...md, op: operation(d.st, ids) })) // list, read and guide are masked too (I2)
+      return await skillAsked(d, ids, e, masked)
     }
     const rd: ResolveDeps = { op, mem: d.st.mem, src: d.src, retire: (c, ref) => retire(d.mm, c, ref) }
     const x = await expand(e.tool, argsOf(e), { resolve: (name, space) => resolve(rd, name, space) }, d.ownTool)

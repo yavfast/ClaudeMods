@@ -2,6 +2,8 @@
 // dropped, a line break made one space; lengths count characters (code points) after that. One pass by
 // index (rule PERF-01). Also the forms of StageId and ObjectId.
 
+import { COMMAND_NAME, COMMAND_NAME_END } from '../constants'
+
 /** True for a control character: C0, DEL, C1. */
 function isControl(code: number): boolean {
   return code < 0x20 || (code >= 0x7f && code <= 0x9f)
@@ -69,10 +71,8 @@ export function isObjectId(id: string): boolean {
 
 // [SP_SESS_02_04] «Запит-команда» [SP_SESS_DEC_47]: the host's markup of a command prompt in `turn.start`
 // (`<command-message>…</command-message> <command-name>/name</command-name> <command-args>…</command-args>`,
-// plugin-hooks 150); the one home of these literals (rule STRUCT-01).
+// plugin-hooks 150); the one home of these literals (rule STRUCT-01), the name's pair in the core's constants.
 const COMMAND_MESSAGE = '<command-message>'
-const COMMAND_NAME = '<command-name>'
-const COMMAND_NAME_END = '</command-name>'
 const COMMAND_ARGS = '<command-args>'
 const COMMAND_ARGS_END = '</command-args>'
 

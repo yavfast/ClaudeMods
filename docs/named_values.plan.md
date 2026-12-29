@@ -3,7 +3,7 @@
 > **Code:** PL_NVAL
 > **Status:** completed
 > **Created:** 2026-12-12
-> **Updated:** 2026-12-28
+> **Updated:** 2026-12-29
 >
 > **Concept:** [C_NVAL](./named_values.concept.md)
 > **Specification:** [SP_NVAL](./named_values.sp.md)
@@ -109,6 +109,7 @@
 - [x] [Phase 11 — Вбудовані константи з вмістом і нагадування](./named_values.p11.plan.md#PL_NVAL_P11)
 - [x] [Phase 12 — Вбудовані константи тек навичок і сесії](./named_values.p12.plan.md#PL_NVAL_P12)
 - [x] [Phase 13 — Шаблони команд](./named_values.p13.plan.md#PL_NVAL_P13)
+- [x] [Phase 14 — Відповідь на прохання відкрити навичку](./named_values.p14.plan.md#PL_NVAL_P14)
 
 ## Phases
 
@@ -129,6 +130,7 @@
 | [Phase 11 — Вбудовані константи з вмістом і нагадування](./named_values.p11.plan.md#PL_NVAL_P11) | `named_values.p11.plan.md` | completed |
 | [Phase 12 — Вбудовані константи тек навичок і сесії](./named_values.p12.plan.md#PL_NVAL_P12) | `named_values.p12.plan.md` | completed |
 | [Phase 13 — Шаблони команд](./named_values.p13.plan.md#PL_NVAL_P13) | `named_values.p13.plan.md` | completed |
+| [Phase 14 — Відповідь на прохання відкрити навичку](./named_values.p14.plan.md#PL_NVAL_P14) | `named_values.p14.plan.md` | completed |
 
 ## Backlog
 
@@ -343,3 +345,4 @@
 | 2026-12-28 | TD_20261228_110357_show-references (звіт агента іншого проєкту) виконано поза фазами, task_20261228_111100_show-references: [SP_NVAL_DEC_25](./named_values.sp.md#SP_NVAL_DEC_25) |
 | 2026-12-28 | Пункт беклогу «TOOL_DESCRIPTION довший за межу хоста» виконано поза фазами, task_20261228_115020_values-description: 4 086 символів, межа — в тесті текстів |
 | 2026-12-28 | TD_20261217_155500_handback-references виконано поза фазами, task_20261228_143521_handback-references: [DEC_24](./named_values.concept.md#C_NVAL_DEC_24) |
+| 2026-12-29 | Фазу 14 додано ([named_values.p14.plan.md](./named_values.p14.plan.md)): правило відповіді на прохання відкрити навичку — речення в описі й рядок у результаті першого виклику `values` без навички ([DEC_25](./named_values.concept.md#C_NVAL_DEC_25), [SP_NVAL_02_20](./named_values.hooks.sp.md#SP_NVAL_02_20); `task_20261229_105706_skill-refusal-mods`); фазу виконано того ж дня, статус `completed` |

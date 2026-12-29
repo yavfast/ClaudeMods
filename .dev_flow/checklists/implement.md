@@ -13,7 +13,7 @@
 - [ ] **8. Start record** — one chat line `▶ implement · chat <language> / docs <language> · style <style> · rules <…> · skills <…> · tools <…> · stage <stage>`, and the same line as the `**Phase start:**` line of your Subtask block, rewritten at each start; the same write opens the phase's work list section (`references/work-list.md` § Open) — `references/phase-start.md` item 8
 
 ## Phase items
-- [ ] **Design sign-off** — the developer's go in the task file, as its design sign-off line; `n/a` for a Trivial change; skipped only under `Autonomy: full` — `phases/implement.md` § Start Checklist
+- [ ] **Design sign-off** — the developer's go in the task file, as its design sign-off line; `n/a` for a Trivial change, whose forks of the zone the request leaves open are asked and recorded in the task file instead; held all the same by a change above Trivial that writes no design document; skipped only under `Autonomy: full` — `phases/implement.md` § Start Checklist
 - [ ] **Plan phase** — the plan phase you are implementing and its `Verify:` field (Implementation Workflow step 1) — `phases/implement.md` § Start Checklist
 - [ ] **Intent** — the task file's `## Intent` re-read: goal / target state / expected result — `phases/implement.md` § Start Checklist
 - [ ] **Reach** — before the first edit, every caller of each symbol whose signature, return value, or behaviour changes, plus the tests, fixtures, config, and exports bound to it — `phases/implement.md` § Start Checklist

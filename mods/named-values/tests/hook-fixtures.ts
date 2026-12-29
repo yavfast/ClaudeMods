@@ -4,10 +4,12 @@
 
 import type { AgentDeps } from '../hooks/agents'
 import type { CallDeps, CallEvent } from '../hooks/calls'
+import type { AskRow } from '../hooks/skillask'
 import { type CallResult, type MaskMemory, newMaskMemory } from '../hooks/mask'
 import type { SourceRun } from '../hooks/resolve'
 import { type Ids, isoTime, personFile, sessionFile, type SpaceIO, type Store, valueFile } from '../hooks/space'
 import { codePoints } from '../hooks/measure'
+import { SKILL } from '../hooks/texts'
 import { FakeFs, FakeSources, ROOT, store } from './fs-fixtures'
 
 export const SID = 'sess-1'
@@ -25,6 +27,10 @@ export class World {
   mm: MaskMemory = newMaskMemory()
   rewritten = new Set<string>()
   hinted = new Map<string, number>() // [SP_NVAL_02_13] the constant hints given
+  asked = new Set<string>() // [SP_NVAL_02_20] the sessions checked for the skill
+  // [SP_NVAL_02_20] the main conversation, or the failure of its read; by default a session that opened the skill,
+  // so the answers of the other tests carry no request
+  rows: readonly AskRow[] | Error = [{ role: 'assistant', toolUses: [{ tool: 'Skill', input: { skill: SKILL } }] }]
   logged: string[] = [] // [SP_NVAL_02_19] the person's log lines (`$.ui.log`)
   logFails = false // the log port throws
   // the skill's documents the binding's port reads ([SP_NVAL_01_11]); a topic left out fails to read
@@ -57,6 +63,11 @@ export class World {
       callId: () => `nv-${++this.seq}`,
       guide: this.guide,
       hinted: this.hinted,
+      asked: this.asked,
+      rows: async () => {
+        if (this.rows instanceof Error) throw this.rows
+        return this.rows
+      },
       log: line => {
         if (this.logFails) throw new Error('log failed')
         this.logged.push(line)

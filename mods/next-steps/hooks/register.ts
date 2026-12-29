@@ -30,6 +30,8 @@ function hostOf($: EngineInterface): HostPort {
       return Array.isArray(r) ? r : []
     },
     root: () => $.session.root(),
+    session: () => $.session.id(),
+    conversation: () => $.session.messages(), // [SP_NEXT_02_12] [SP_VIS_DEC_22] the main conversation, read at the call
     debug: (label, error) => {
       $.ui.log(errorLine(label, error), { to: 'debug' })
     },

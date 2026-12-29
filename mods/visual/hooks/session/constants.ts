@@ -106,8 +106,8 @@ export const OTHER_KIND = 'other'
 /** [SP_SESS_01_21] Skill names in one list, and the characters of one name (a longer one is cut). */
 export const USE_SKILLS = 30
 export const SKILL_NAME_MAX = 80
-/** [SP_SESS_01_21] The host's tool an agent opens a skill with; the name is the field `skill` of its input. */
-export const SKILL_TOOL = 'Skill'
+/** [SP_SESS_01_21] The host's tool an agent opens a skill with: its home is the core's constants (rule STRUCT-01). */
+export { SKILL_TOOL } from '../constants'
 /** [SP_SESS_01_21] Records of `ViewState.ends`, and card texts in the module's memory. */
 export const ENDS_KEPT = 100
 /** [SP_SESS_01_21] Tool names in a cell of a card's row (the task's line shows twice as many); the rest is «+N». */

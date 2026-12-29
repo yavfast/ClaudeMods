@@ -58,8 +58,11 @@
 | TD_20261224_150610_expand-visible-in-prompt | named-values: чи розгортати в промпті субагента видимі значення (секрети лишаються посиланнями) — перегляд C_NVAL_DEC_09, варіант B | Standard | concept | агент після виправленого опису знову чекає вміст значення в промпті субагента, або слово розробника | candidate |
 | TD_20261224_190717_record-hidden-values | usage-limits і named-values: посилання на приховане значення в полях `stop` розгортається, тож значення потрапляє у файл запису й у промпт продовження | Standard | fix | наступна змістовна правка `named-values` чи `usage-limits`, або перша згадка прихованого значення в записі зупинки | candidate |
 | [TD_20261227_123839_collapse-unmatched-media](TD_20261227_123839_collapse-unmatched-media.md) | context-editor: одне незіставлене зображення в запиті людини блокує кожен `collapse`, у діапазоні якого є звичайний рядок користувача, хоч зображень там немає; відмова приходить лише після кінця ходу, а порада на кінці етапу пропонує виклик, який упаде | Standard | fix | наступна задача над `mods/context-editor` після `suggestion-answer`, або слово розробника | promoted → `task_20261227_133333_collapse-unmatched-media` |
-| TD_20261227_124400_skill-refusal-other-mods | Правило розробника від 2026-12-27 для прохань відкрити навичку в модах `visual`, `named-values`, `next-steps`, `usage-limits`: агент, що не хоче працювати за навичкою, каже в чаті причину й умови, прочитавши її SKILL.md; у context-editor зроблено фазою 51 (C_CTX_DEC_49, C_CTX_DEC_50) | Standard | concept | живий результат фази 51 PL_CTX на Opus 5.6 і Sonnet 5.6 (сценарії S1–S3) | candidate |
+| TD_20261227_124400_skill-refusal-other-mods | Правило розробника від 2026-12-27 для прохань відкрити навичку в модах `visual`, `named-values`, `next-steps`, `usage-limits`: агент, що не хоче працювати за навичкою, каже в чаті причину й умови, прочитавши її SKILL.md; у context-editor зроблено фазою 51 (C_CTX_DEC_49, C_CTX_DEC_50) | Standard | concept | живий результат фази 51 PL_CTX на Opus 5.6 і Sonnet 5.6 (сценарії S1–S3) — настав 2026-12-27 | promoted — task_20261229_105706_skill-refusal-mods (was candidate) |
 | TD_20261228_110357_show-references | `show` мода visual малює посилання named-values буквально й без помилки: `visual` стоїть вище й відповідає в `tool.call` без `next` (звіт агента іншого проєкту) — виконано в `task_20261228_111100_show-references` | Standard | fix | вибір розробника (2026-12-28) | promoted |
+| TD_20261229_121925_repl-matcher-type | next-steps: `claude plugin validate` попереджає про `"REPL"` у збігу хука — чи спрацьовує PLAN_CODE_MODE на хості 2.1.358 | Trivial | fix | наступна правка `mods/next-steps/hooks/register.ts` або перша сесія з Code Mode | candidate |
+| TD_20261229_121926_messages-current-call | plugin-hooks: чи є рядок поточного виклику в `$.session.messages()` у хуку `tool.call` плагіна рівня user (пункти 52, 182, 215 розходяться) | Trivial | skill | наступний контракт, що читає розмову в хуку `tool.call`, або звірка навички plugin-hooks на новішому хості | candidate |
+| TD_20261229_121927_framework-visual-count | `docs/_framework.md`: заголовок шарів мода visual каже «HEAD e0df425: 41 модуль, 8 978 рядків» — застарів | Trivial | propagate | наступна правка таблиці шарів мода visual у `docs/_framework.md` | candidate |
 
 ## Entries
 
@@ -331,3 +334,27 @@
 - **Idea:** додати поля `limits` до UNEXPANDED_FIELDS: у записі доречна назва, а не вміст; тоді ж уточнити SP_NVAL_02_03 й опис інструмента `values`.
 - **Scope / suggested phase:** Standard — `fix`.
 - **Return trigger:** наступна змістовна правка одного з двох модів, або перша така згадка в справжньому записі.
+
+### TD_20261229_121925_repl-matcher-type — next-steps: назва інструмента Code Mode у збігу хука
+
+- **What:** `claude plugin validate mods/next-steps` проходить із попередженням `TS2322: Type '"REPL"' is not assignable…` на `mods/next-steps/hooks/register.ts:80` (на HEAD 6d0cc3d — рядок 78, тож попередження старше за задачу): в об'єднанні назв інструментів хоста 2.1.358 немає `REPL`. Якщо інструмент Code Mode названо інакше, хук не бачить його виклику, і агент із Code Mode не дістане PLAN_CODE_MODE.
+- **Evidence:** лише попередження валідатора (рецензія task_20261229_105706_skill-refusal-mods, раунд 1, Spotted); наживо з Code Mode не перевірено.
+- **Idea:** знайти назву інструмента Code Mode в типах хоста (`extract_dts.py`) і в сесії з Code Mode; виправити збіг і SP_NEXT, якщо назва інша.
+- **Scope / suggested phase:** Trivial — `fix`.
+- **Return trigger:** наступна правка `mods/next-steps/hooks/register.ts` або перша сесія з Code Mode.
+
+### TD_20261229_121926_messages-current-call — plugin-hooks: рядок поточного виклику в читанні розмови
+
+- **What:** пункт 182 (2.1.346, stream-json: блока поточного виклику в `$.session.messages()` у `tool.call` немає) і пункт 52 (2.1.358, керований мод бачить його) не зведено для плагіна рівня user на 2.1.358; пункт 215 каже лише про рядок виклику, що стоїть у відповіді раніше. Зворотний порядок (інструмент, тоді `Skill` в одній відповіді) і термінал не перевірено.
+- **Evidence:** рецензія task_20261229_105706_skill-refusal-mods, раунд 1, F2 і Spotted; прогін `show same` драйвера `.dev_flow/cache/live-test/skill-ask/live.py`.
+- **Idea:** зонд-плагін, що в `tool.call` пише, чи є власний `tool_use_id` у читанні, і прогін зі зворотним порядком; тоді звести пункти 52, 182, 215.
+- **Scope / suggested phase:** Trivial — `skill` (проба хоста).
+- **Return trigger:** наступний контракт, що читає розмову в хуку `tool.call`, або звірка навички plugin-hooks на новішому хості.
+
+### TD_20261229_121927_framework-visual-count — `docs/_framework.md`: лік модулів мода visual
+
+- **What:** `docs/_framework.md:93` — заголовок таблиці шарів мода visual називає HEAD e0df425, 41 модуль і 8 978 рядків; відтоді додано модулі (частина `session/`, `need`, `native`, `projecttheme`, `skillask`).
+- **Evidence:** рецензія task_20261229_105706_skill-refusal-mods, раунд 1, Spotted.
+- **Idea:** перерахувати модулі й рядки на поточному HEAD і оновити заголовок.
+- **Scope / suggested phase:** Trivial — `propagate`.
+- **Return trigger:** наступна правка таблиці шарів мода visual у `docs/_framework.md`.

@@ -41,6 +41,7 @@ import { stripBody } from './session/stripbody'
 import { internalText, runOp, SESSION_TOOL } from './session/tool'
 import { onCommandSkill, onUse } from './session/use'
 import { show } from './show'
+import { skillAsk, SkillAskMemory, type SkillAskPort } from './skillask'
 import { Chains, firstLine, type Folder, type HostIO, messageOf, openFolder, orMissing, readOrMissing } from './store'
 import { SHOW_NAME, type StreamEntry, writtenInput } from './streams'
 import { EXPORT_TOOL, SHOW_TOOL } from './tools'
@@ -75,6 +76,14 @@ let lifePlaces: PlacesIO | null = null
 let lifeNarrator: NarratorPort | null = null
 /** [SP_SESS_02_16] The session view part is on (`userConfig.sessionView`, read once per load of the module): `show` and `export` validate with it. */
 let sessionPart = false
+
+/** [SP_VIS_02_24] The sessions whose first `show` was checked for the picture-choice skill, in this host process. */
+const skillAsked = new SkillAskMemory()
+
+/** [SP_VIS_02_24] [SP_VIS_DEC_22] SkillAsk's port: the session and the rows of the main conversation, read at the call. */
+function skillAskPort($: EngineInterface): SkillAskPort {
+  return { session: () => $.session.id(), rows: () => $.session.messages(), debug: text => $.ui.log(text, { to: 'debug' }) }
+}
 
 /** [SP_VIS_01_04] The host's file system and commands as the tools use them. */
 function hostIO($: EngineInterface): HostIO {
@@ -563,7 +572,9 @@ export const register: Register = (on, options) => {
       const out = await show({ id: e.tool_use_id, input, startedAt: stream?.startedAt, view: stream?.view, written: writtenInput(stream), openPane: () => io.openPane() }, io.context(next.signal))
       settleShow(io, mem, e.tool_use_id, input, out, next.signal.aborted)
       $.ui.log(`visual: show vis:${id8(e.tool_use_id)} ${out.record?.stage ?? 'refused'} in ${Math.round(performance.now() - t0)} ms`, { to: 'debug' })
-      return { result: out.text }
+      // [SP_VIS_02_24] The main agent's first show of a session without the skill: one line in the answer's context.
+      const ask = e.agentId === undefined ? await skillAsk(skillAsked, skillAskPort($)) : undefined
+      return ask === undefined ? { result: out.text } : { result: out.text, context: [ask] }
     } finally {
       mem.streams.delete(e.tool_use_id)
       io.invalidate()

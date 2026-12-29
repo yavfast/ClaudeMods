@@ -11,6 +11,7 @@ import { advance, type InterpreterState, settle, start, unawaited } from './inte
 import { checkScript } from './parser'
 import { type PlanEnd, type ReturnInput, returnText, type StopReason, unawaitedLines } from './returntext'
 import { settledValue, type StepResult } from './settle'
+import { type AskRow, newSkillAsk, skillAsk, type SkillAskMemory } from './skillask'
 import {
   ACCEPTED,
   type CallRef,
@@ -53,6 +54,10 @@ export interface HostPort {
   readonly rows: (agentId: string | undefined) => Promise<readonly unknown[]>
   /** The session's project root (`$.session.root()`, STRUCT-03): where the relative paths of `file` start. */
   readonly root: () => Promise<string>
+  /** The session's id (`$.session.id()`): SkillAsk's mark of a session (SP_NEXT_02_12). */
+  readonly session: () => Promise<string>
+  /** The rows of the main conversation (`$.session.messages()`): where SkillAsk looks for an opening of the skill. */
+  readonly conversation: () => Promise<readonly AskRow[]>
   /** One debug line of a swallowed failure: a label and the error, never content (ERR-01). */
   readonly debug: (label: string, error: unknown) => void
 }
@@ -71,6 +76,8 @@ export interface Memory {
    *  the mod yielded and its result. The `.catch` of `turn.step` reads it (SP_NEXT_02_04); agents that step at the same
    *  time do not share it. */
   readonly lastYield: Map<string, GivenStep>
+  /** The sessions whose first plan was checked for the skill (SP_NEXT_02_12). */
+  readonly skillAsk: SkillAskMemory
 }
 
 /** A step the mod gave (SP_NEXT_02_04). */
@@ -83,7 +90,7 @@ export interface GivenStep {
 
 export const MAIN = 'main'
 
-export const newMemory = (): Memory => ({ runs: new Map(), judgedPlans: new Set(), codeModeAgents: new Set(), agentModes: new Map(), lastYield: new Map() })
+export const newMemory = (): Memory => ({ runs: new Map(), judgedPlans: new Set(), codeModeAgents: new Set(), agentModes: new Map(), lastYield: new Map(), skillAsk: newSkillAsk() })
 
 /** The agent of an event: the subagent's `agentId`, or `main`. */
 export const agentOf = (agentId: string | undefined): string => agentId ?? MAIN
@@ -324,9 +331,9 @@ export interface PlanEvent {
   readonly script?: unknown
 }
 
-/** The tool's answer: ACCEPTED or the text of a plan that ended before its first step, or a refusal the model reads
- *  as an error. */
-export type PlanAnswer = { readonly result: string } | { readonly deny: string }
+/** The tool's answer: ACCEPTED or the text of a plan that ended before its first step, with SkillAsk's line in its
+ *  `context` (SP_NEXT_02_12), or a refusal the model reads as an error. */
+export type PlanAnswer = { readonly result: string; readonly context?: readonly string[] } | { readonly deny: string }
 
 /** Takes a script and runs it to its first call. The slot of the agent is taken with no await between its check and
  *  its write (CONC-03). */
@@ -342,7 +349,10 @@ export async function planCall(memory: Memory, e: PlanEvent, host: HostPort): Pr
   startRun(run, checked.program, host, root)
   memory.runs.set(agent, run)
   const out = await advanceRun(memory, run, host)
-  return out.kind === 'done' ? { result: returnText(out.input) } : { result: ACCEPTED }
+  const result = out.kind === 'done' ? returnText(out.input) : ACCEPTED
+  // [SP_NEXT_02_12] The main agent's first accepted plan of a session without the skill: one line in the context.
+  const ask = e.agentId === undefined ? await skillAsk(memory.skillAsk, host) : undefined
+  return ask === undefined ? { result } : { result, context: [ask] }
 }
 
 /** The `.catch` of PlanCall: the run this call made, if it is still there, goes (`failure`); the tool answers

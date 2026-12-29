@@ -124,6 +124,13 @@ outcomes:
     trigger: "10 нових сесій від 30 запитів після коміту фази 51 PL_CTX; разом з OUT_20261224_01"
     state: open
     verdicts: []
+  - id: OUT_20261229_01
+    task: task_20261229_105706_skill-refusal-mods
+    expected: "у нових сесіях розробника агент перед використанням інструмента мода (show, values, plan) відкриває його навичку — сам або після рядка мода при першому виклику — чи каже людині причину відмови й умову."
+    signal: "журнали сесій після коміту: частка сесій, де навичку мода відкрито до другого виклику його інструмента (skill_use.py задачі рахував відкриття до першого виклику: show 5 з 8, values 0 з 5, plan 1 з 4); рядки «this conversation shows no opening of it» у hook_additional_context і те, що йде за ними"
+    trigger: "30 нових сесій з викликами цих інструментів після коміту задачі; нижче за 2 з 3 — варіант B (рядок до промпту), Revisit C_VIS_DEC_24, C_NVAL_DEC_25, C_NEXT_DEC_13"
+    state: open
+    verdicts: []
 entries:
   # Аудит 2026-12-22 відкрив записи правилам, які їх не мали, і дописав спостереження, що рецензії пропустили, бо запису не було;
   # дата спостереження — дата порушення, повний запис рецензії — у файлі задачі (стиснуті — git show 76c87c2:<ref>), а де задача правила не називає — у таблиці вердиктів рецензента: .dev_flow/cache/live-test/outcomes-20261222/verdict_fail_rows.txt.
@@ -367,6 +374,10 @@ entries:
         date: 2026-12-17
         ref: .dev_flow/tasks/task_20261217_162611_command-templates.md
         note: "рецензія, раунд 2, W8 — предикат першого символу імені в `refs.ts` і `templates.ts`"
+      - kind: recurred
+        date: 2026-12-29
+        ref: .dev_flow/tasks/task_20261229_105706_skill-refusal-mods.md
+        note: "рецензія, раунд 1, F1 — `hooks/skillask.ts` мода visual тримав власні копії `Skill` і розмітки `<command-name>`, дім яких уже був у `session/constants.ts` і `session/text.ts`; літерали перенесено в `hooks/constants.ts`"
   - id: LED_20261222_03
     lesson: "порівняння й заміна спільної пам'яті модуля через `await` ідуть одним ланцюгом обіцянок, а довгі чекання — до входу в ланцюг: паралельні побудови маскування затирали новіший стан, а черга, що це виправила, чекала в бюджеті хука (named-values, раунди 17 F1 і 18 N1)"
     artifact: .dev_flow/rules/concurrency.md#CONC-03
@@ -525,6 +536,10 @@ entries:
         date: 2026-12-24
         ref: .dev_flow/tasks/task_20261224_193355_last-message-note.md
         note: "рецензія, раунд 1, F4 — місце рядка відносно промпту мода стверджено для всіх хостів за прогоном лише stream-json; раунд 2, N2 — межі § 02_77 спирались на неперевірене: чи викликає `prompt.submit` локальна команда людини"
+      - kind: recurred
+        date: 2026-12-29
+        ref: .dev_flow/tasks/task_20261229_105706_skill-refusal-mods.md
+        note: "рецензія, раунд 1, F2 — три специфікації SkillAsk і пункт 215 навички казали «рядок поточної відповіді з усіма її викликами» з одного прогону, де `Skill` стояв перед `show`; пункти 52 і 182 не названо; твердження звужено до перевіреного"
   - id: LED_20261219_05
     lesson: "специфікація, що називає інструмент хоста в контракті чи прикладі, спершу перевіряє, що сесії, на які вона розрахована, його мають, і каже, що буде без нього: головні сесії хостів 2.1.337–2.1.352 не мають `Grep` і `Glob` (SP_NEXT lang §02_11, приклад навички; фаза 7 PL_NEXT, ескалація 12:47)"
     artifact: .dev_flow/rules/spec-sweep.md#SPEC-05
@@ -631,6 +646,10 @@ entries:
         date: 2026-12-24
         ref: .dev_flow/tasks/task_20261224_193355_last-message-note.md
         note: "рецензія, раунд 1, F3 — § 02_77 каже, що розширення VS Code малює `$.ui.log`, а § 02_43 того самого файла і пункт беклогу плану — що ні"
+      - kind: recurred
+        date: 2026-12-29
+        ref: .dev_flow/tasks/task_20261229_105706_skill-refusal-mods.md
+        note: "рецензія, раунд 1, F3 — рядок SKILL_ASK мода named-values після живої проби просить ширше («names, reads or uses»), ніж речення Rationale C_NVAL_DEC_25 і опис інструмента («name, capture or hand over»); розвилку подано розробникові"
   - id: LED_20261219_03
     lesson: "рядок налагодження обробника `.catch` хука читає `next.error` як `HookFailure` хоста (прості дані `{ kind, message?, budget }`), а не як `Error`: форматер, що знає лише `Error`, пише `object` (next-steps, рецензія фази 5 PL_NEXT: знахідка 2 раунду 1 повторилася як N1 раунду 2)"
     artifact: .dev_flow/rules/errors.md#ERR-01

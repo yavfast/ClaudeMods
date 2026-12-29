@@ -3,7 +3,7 @@
 > **Code:** C_SESS
 > **Status:** active
 > **Created:** 2026-11-25
-> **Updated:** 2026-12-25
+> **Updated:** 2026-12-29
 > **Author:** `claude-session-a8d9cb89`
 > **Owner:** розробник ClaudeMods; мод `mods/visual`, частина «представлення сесії» з власним перемикачем ([DEC_07](./session_view.core.concept.md#C_SESS_DEC_07))
 > **Complexity:** high — події кількох агентів, сторінка з живими оновленнями, макетом і скриптами секцій від агента з перевіркою мода, карта об'єктів з розкладкою графа й фокусом із викликів, рівні взаємодії, ведучий — головний агент з оповідачем мода ([DEC_02](./session_view.core.concept.md#C_SESS_DEC_02))
@@ -134,6 +134,7 @@
 | [DEC_37](./session_view.core.concept.md#C_SESS_DEC_37) | Час етапів, позначених пізно | ядро |
 | [DEC_38](./session_view.core.concept.md#C_SESS_DEC_38) | Поточні ліміти плану | ядро |
 | [DEC_39](./session_view.core.concept.md#C_SESS_DEC_39) | Підсумок ресурсів у чаті: картка мода під викликом, що завершив етап чи план | ядро |
+| [DEC_40](./session_view.core.concept.md#C_SESS_DEC_40) | Що ведучий винен проханню відкрити навичку плану сесії чи карти проєкту | ядро |
 
 ## Changelog
 
@@ -163,3 +164,4 @@
 | 2026-12-22 | Аудит docs: стани дочірніх файлів у шапці й таблиці — `active`, як у самих файлах |
 | 2026-12-23 | Запит розробника: поточні ліміти плану в представленні ([DEC_38](./session_view.core.concept.md#C_SESS_DEC_38), задача `task_C_LIM`) |
 | 2026-12-25 | Запит розробника: підсумок ресурсів у чаті на кінці етапу й завдання ([DEC_39](./session_view.core.concept.md#C_SESS_DEC_39), задача `task_20261225_083733_stage-resources`); межі — метрики на етап |
+| 2026-12-29 | Правило відповіді на прохання відкрити навичку ([DEC_40](./session_view.core.concept.md#C_SESS_DEC_40); `task_20261229_105706_skill-refusal-mods`) |
