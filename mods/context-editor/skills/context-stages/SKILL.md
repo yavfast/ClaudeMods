@@ -40,7 +40,6 @@ A `[context-editor: suggestion]` line asks for an answer before you go on; nothi
 - A block starts with the response that opens it, a task's with the person's request; with `"index"`, at that row. Close a task, or open the next, before any other call in a new request's turn.
 - Opening a stage closes the open stage first; `"nested": true` opens it inside. Opening a task closes all.
 - To close a block you never opened: `{"tags":[{"op":"open","stage":"<name>","index":<its first row>},{"op":"close"}]}`.
-- `context_list` marks the first row of each open region (`[task ▶ name]`, `[stage ▶ name]`) and the last closed block (`[block ▶ name]` .. `[block end]`).
 
 A closed task becomes a task card, one `collapse` of its whole block: goal; what was done; facts for later tasks with sources, a value others may change as a snapshot ("as read in <file> at turn N; check before use"); instructions, standing or this task only, marked so; open questions.
 
@@ -56,7 +55,7 @@ An apply rewrites the prompt cache once: batch a block's edits. `"keep_cache": t
 
 Curation rules (lessons from failures, corrections, quoting, state items, host rows): `context_list` with `"rules": true`.
 
-A resource is `{"call":"c41"}`, `{"path":"a.md","lines":"1-80"}` or `{"other":"…"}`; `context_tag` `{"op":"resource","add":…}` names one any time, `"remove":"r2"` drops it; `context_list` `"resources": true` shows them.
+`context_tag` `{"op":"resource",…}` names or drops a resource (a call, a path with lines, other words) any time; `context_list` `"resources": true` shows them.
 
 ## Dead ends
 
@@ -74,12 +73,12 @@ Each alone on one of an answer's last non-empty lines (at most 5); elsewhere the
 
 `context_list` with `"count":0` gives the header. Many `reread(s) of compressed content` in `Effect:` mean you compress too much.
 
-- `[review: big]` large output; `[review: search]` search result; `[review: stale]` a read of a file you edited since, `[review: superseded]` one a later read showed changed: outdated, shrink to a pointer; `[review: duplicate]` an earlier copy: drop or shrink it; `[review: agent]` your own marker. A review suggests a look.
+- `[review: <reason>]` suggests a look: `big`, `search`; a `stale` or `superseded` read is outdated, shrink it to a pointer; `duplicate`: drop or shrink the earlier copy; `agent`: your own marker.
 - `[disposable: note]`: your own replacement. The close report lists all.
 
 ## State slot
 
-Keep the task's state (goal, plan, done, next) in ONE of your own text rows tagged `state`: `{"tags":[{"op":"add","kind":"state","index":<row>}]}`. Update it with a `rewrite` of that row, never a new one. Or keep it as items: `context_edit` with `{"op":"state","changes":[{"do":"add","kind":"plan","text":"…"}]}` (`set`, `mark` harmful/outdated, `unmark`, `remove` by id such as `p3`); the apply rebuilds the slot from them, and while it has items only the `state` op changes it. Each update is an apply: batch it with a block's edits.
+Keep the task's state (goal, plan, done, next) in ONE of your own text rows tagged `state`: `{"tags":[{"op":"add","kind":"state","index":<row>}]}`. Update it with a `rewrite` of that row, never a new one. Or keep it as items with the `state` op of `context_edit` (its form: the curation rules); while it has items only that op changes it. Each update is an apply: batch it with a block's edits.
 
 ## Notes
 

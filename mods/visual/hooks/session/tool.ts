@@ -112,7 +112,7 @@ export const SESSION_OPS: readonly OpSpec[] = [
   {
     op: 'layout',
     fields: [],
-    line: 'layout {} — check .session-view/layout.vis with its scripts, draw it with the current data and make it the page\'s layout (refused with the errors per section otherwise); read help part layout before writing it.',
+    line: 'layout {} — check .session-view/layout.vis and make it the page\'s layout (refused with the errors per section otherwise); read help part layout before writing it.',
     keeperCall: false,
   },
   {
@@ -149,7 +149,7 @@ export const TOOL_TEXT_SESS = [
   'Keep your working plan in the session view: the task\'s stages with their status, work items and short progress notes. It is your own todo list, and the mod shows it to the person on the session page and in the strip above the prompt, open or not. The mod measures agents, time, tokens and tool calls itself; you publish what only you know.',
   // [C_SESS_DEC_35] [C_SESS_DEC_36] [SP_SESS_DEC_54] The rules live in the skill PLAN_SKILL; the line names it, the
   // boundary in the same step as the agent's other records, and the stage of a subagent by its launch.
-  `How to keep it: before your first plan in a session, open the skill ${PLAN_SKILL}. Declare the plan as soon as you know the steps; mark each stage boundary when it happens, in the same step as your other records of it (op stage; \`then\` starts the next); start a stage before you launch a subagent for it: a subagent counts in the stage running at its launch. When a check fails, return the stage it sends you back to; when the task itself changes, restart the stages to redo; before you finish, leave no stage planned or running. Add a note on a decision, a result or an obstacle: one or two plain sentences a person outside the task understands; no paths or ids unless the audience needs them. Each plan, stage and note answer ends with the plan's state line; op state shows the whole view.`,
+  `How to keep it: before your first plan in a session, open the skill ${PLAN_SKILL}. Declare the plan as soon as you know the steps; mark each stage boundary when it happens, in the same step as your other records of it (op stage; \`then\` starts the next); start a stage before you launch a subagent for it: a subagent counts in the stage running at its launch. Before you finish, leave no stage planned or running. A note is a decision, a result or an obstacle in one or two plain sentences. Each plan, stage and note answer ends with the plan's state line.`,
   'op (one per call):',
   ...SESSION_OPS.map(spec => `- ${spec.line}`),
   AGENT_LINE,

@@ -28,7 +28,7 @@ Goal: a subagent works with values you named, and its result comes back without 
 
 1. Name what it needs: `repo_dir` as in scenario 1.
 2. Launch it with a prompt that names the values and the result you expect: "Run the linters in ※repo_dir. Capture the full report with ※→lint_report@show in the call that produces it, and answer with a three-line summary."
-3. The prompt is not expanded, so the subagent reads `※repo_dir` as written; the mod adds a line listing the available names. Its calls expand them, and its capture lands in SESSION, which you share with it.
+3. The prompt is not expanded, so the subagent reads `※repo_dir` as written; the mod adds a line listing the available names. Its calls expand them, and its capture lands in SESSION, which you share with it. The line shows a constant's first 300 characters: for a longer text tell it to `read` the value, or give a file.
 4. After it reports: `mcp__named-values__values` with `{"op": "read", "name": "lint_report", "search": "error"}`.
 
 What you see: the subagent's report, masked like every result, and the value it captured. A hidden value you hand over stays hidden from the subagent too.
