@@ -7,7 +7,7 @@
 >
 > **Concept:** [C_LIM](./usage_limits.concept.md) (Criticality: peripheral)
 > **Depends on:** [SP_CTX](./context_editor.sp.md) — ідентичність процесу хоста ([SP_CTX_01_14](./context_editor.records.sp.md#SP_CTX_01_14)), яку мод визначає так само
-> **Used by:** —
+> **Used by:** [SP_MAIL](./agent_mail.sp.md) — мод `agent-mail` (draft): місце під `usage-limits` у порядку плагінів, інструмент `limits` у сесії розбору
 > **Plan:** [PL_LIM](./usage_limits.plan.md)
 > **Children:** [data](./usage_limits.data.sp.md) — структури, файли, тексти й константи; [verify](./usage_limits.verify.sp.md) — критерії перевірки, проби хоста й рішення SP_LIM_DEC
 >

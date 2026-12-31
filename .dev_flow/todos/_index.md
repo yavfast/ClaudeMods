@@ -64,6 +64,7 @@
 | TD_20261229_121926_messages-current-call | plugin-hooks: чи є рядок поточного виклику в `$.session.messages()` у хуку `tool.call` плагіна рівня user (пункти 52, 182, 215 розходяться) | Trivial | skill | наступний контракт, що читає розмову в хуку `tool.call`, або звірка навички plugin-hooks на новішому хості | candidate |
 | TD_20261229_121927_framework-visual-count | `docs/_framework.md`: заголовок шарів мода visual каже «HEAD e0df425: 41 модуль, 8 978 рядків» — застарів | Trivial | propagate | наступна правка таблиці шарів мода visual у `docs/_framework.md` | candidate |
 | TD_20261231_140331_recall-call-input | context-editor: рівень згортки (`context_recall`, помічник `ask`) показує виклик інструмента лише коротким підписом — питання й варіанти `AskUserQuestion` звідти не прочитати | Standard | spec | наступна правка `levelRowText` чи `sourceOf` у `mods/context-editor/hooks/folds.ts`, або другий випадок, коли агентові знадобився вхід згорнутого виклику | candidate |
+| TD_20261231_155602_mail-frames-person-words | context-editor: власні промпти й рамки мода пошти (`[agent-mail]`, походження `plugin`) не мають читатися як слова людини (PersonText, рядок «your last message», правила, що бережуть слова людини) | Standard | spec | перша фаза плану PL_MAIL, що подає власний промпт мода пошти, або наступна правка PersonText у `mods/context-editor/hooks/deliveries.ts` | candidate |
 
 ## Entries
 
@@ -367,3 +368,11 @@
 - **Idea:** для викликів, чий вхід і є змістом (діалог із людиною; можливо, `Write` нового файла), показувати вхід у рядку рівня в межах MAX_RECALL_ROW; або окремий параметр `context_recall` «з входами викликів».
 - **Scope / suggested phase:** Standard — `spec` (SP_FOLD_02_02).
 - **Return trigger:** наступна правка `levelRowText` чи `sourceOf` у `mods/context-editor/hooks/folds.ts`, або другий випадок, коли агентові знадобився вхід згорнутого виклику.
+
+### TD_20261231_155602_mail-frames-person-words — context-editor: рамки й власні промпти мода пошти не є словами людини
+
+- **What:** за SP_MAIL §02_08–§02_09 мод `agent-mail` подає власні промпти (походження `plugin`) з рамками листів і переліком новин, що починаються з `[agent-mail]`, і додає ті самі рамки до прихованого контексту промпту людини та результатів інструментів. PersonText і LastPersonMessage (`mods/context-editor/hooks/deliveries.ts`) пропускають власні тексти context-editor (`modText()` у `rows.ts`); як вони читають промпт іншого плагіна, не перевірено. Рядок листа агента іншого проєкту не має стати «словами людини» для правил, що їх бережуть, і для рядка «your last message».
+- **Evidence:** task_20261231_133740_agent-mail-autonomy, фаза `spec`: C_MAIL §4.1 (сусідство з context-editor), SP_MAIL §03_06.
+- **Idea:** перевірити PersonText на промпті плагіна (`[visual] …`, `[agent-mail] …`) і, якщо треба, додати правило походження: промпт із `origin.kind = 'plugin'` — не слова людини.
+- **Scope / suggested phase:** Standard — `spec` (SP_CTX, доставки).
+- **Return trigger:** перша фаза плану PL_MAIL, що подає власний промпт мода пошти, або наступна правка PersonText.

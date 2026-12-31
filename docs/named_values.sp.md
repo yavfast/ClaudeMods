@@ -6,7 +6,7 @@
 > **Updated:** 2026-12-29
 > **Concept:** [C_NVAL](./named_values.concept.md)
 > **Depends on:** —
-> **Used by:** [SP_NEXT](./next_steps.sp.md) — мод `next-steps` (active): посилання в скрипті плану розгортаються у виклику кроку; власний вердикт хоста над дозволом плагіна (SP_NVAL_02_06)
+> **Used by:** [SP_NEXT](./next_steps.sp.md) — мод `next-steps` (active): посилання в скрипті плану розгортаються у виклику кроку; власний вердикт хоста над дозволом плагіна (SP_NVAL_02_06); [SP_MAIL](./agent_mail.sp.md) — мод `agent-mail` (draft): політика сесії розбору стоїть над дозволом виклику зі зміненим входом; порядок хуків плагінів (SP_NVAL_DEC_25)
 > **Plan:** [PL_NVAL](./named_values.plan.md)
 > **Children:** сім дочірніх файлів — дані (тексти, константи, структури, навичка), п'ять за модулями (шаблони команд серед них) і критерії перевірки; таблиця «Дочірні файли набору» в [§02](#SP_NVAL_02); старіші рядки Changelog — у [named_values.sp.log.md](./named_values.sp.log.md)
 

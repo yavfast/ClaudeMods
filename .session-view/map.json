@@ -401,7 +401,7 @@
    "id": "docs.mail",
    "name": "Документи пошти агентів",
    "kind": "document",
-   "about": "C_MAIL і дослідження обміну повідомленнями між агентами",
+   "about": "C_MAIL, SP_MAIL і дослідження обміну повідомленнями між агентами",
    "bind": [
     "docs/agent_mail.*",
     "docs/agent_messaging.*"
