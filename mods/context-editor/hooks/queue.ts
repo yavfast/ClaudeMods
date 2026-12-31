@@ -453,7 +453,8 @@ export function queueEdits(
   const errors = prepared.errors
   // [SP_CTX_02_58] PERSON_WORDS: no edit over the person's words is queued
   const queued: QueuedEdit[] = []
-  const notes: string[] = []
+  // [SP_CTX_02_02] NARROWED first: the lines after it name the narrowed ranges
+  const notes: string[] = [...prepared.notes]
   let ix: RowIndex | undefined
   for (const edit of prepared.queued) {
     const region = regionOf(edit, closed)

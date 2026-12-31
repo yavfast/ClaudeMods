@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-27
+> **Updated:** 2026-12-30
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (перегляд, правки, застосування, Flush, звіт). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -82,6 +82,9 @@
 | FreshId | повторна правка | id з суфіксом `_ce…` | один суфікс [тест: «freshId replaces its own suffix instead of stacking it»] |
 | PrepareEdits | обов'язкові поля | summarize без summary; rewrite з порожнім text | `summary is required`, `text is required` [тест: «missing or empty required fields are refused»] |
 | PrepareEdits | помилки | невідомий op; невідомий id; індекс поза межами; collapse розриває пару; rewrite рядка з викликом; describe рядка без медіа | відповідні причини з [SP_CTX_02_03](./context_editor.edits.sp.md#SP_CTX_02_03) [тест: «prepare reports unknown ids, bad indexes, split ranges and wrong targets»; «PrepareEdits — форма правки»; «PrepareEdits — ціль правки»] |
+| PrepareEdits | кінець лише з thinking (NarrowEnd) | рядки: промпт; thinking; `tool_use a`; результат a; текст; thinking. collapse 4..5 / collapse 2..5 / collapse 5..5 / collapse 1..4 | у черзі `#4..#4` з якорем рядка #4 і рядок `Narrowed: collapse #4..#5 to #4..#4 (…)` / у черзі `#2..#4`, рядок NARROWED / `row #5 holds only thinking and cannot end a range; …`, рядка NARROWED немає / у черзі без змін і без рядка [тест: «PrepareEdits — рядок лише з thinking»] |
+| PrepareEdits | звуження і пізніша чи раніша відмова | ті самі рядки і ще один thinking у кінці (#6). collapse 3..6 / collapse 4..6 з `keep: [5]` / collapse 4..6 зі застарілими індексами | відмова цілісності пар з назвою `collapse #3..#4` і рядок `Narrowed: collapse #3..#6 to #3..#4 (…)` / BAD_KEEP з назвою `collapse #4..#6`, рядка немає / відмова свіжості з назвою `collapse #4..#6`, рядка немає [тест: «PrepareEdits — звуження і інші перевірки»] |
+| context_edit | відповідь і назва блоку за звуженого кінця | рядки: промпт; thinking; `tool_use a`; результат a; текст; thinking; далі; закритий блок «reading» #1..#4. collapse 1..5 / collapse 1..4 / collapse 2..5 / collapse 1..5 з `defer` | у черзі `#1..#4` з `region` блоку, у відповіді рядок NARROWED / `region` блоку, рядка немає / без `region` / рядок NARROWED [тест: «context_edit — згортання з кінцем лише з thinking», `tags.test.ts`] |
 | PrepareEdits | pin | collapse діапазону з рядком `pin` | `target is pinned` [тест: «prepare refuses every edit that touches a pinned pair or row»] |
 | DropOwnCalls | службові виклики | пара `context_list` | пару прибрано [тест: «the plugin own calls are dropped with their results»] |
 | ApplyEdits | паралельні виклики в окремих рядках | промпт; рядок `tool_use x`; рядок `tool_use y`; рядок результатів `x`, `y` (усі з `handle`); summarize `x` і `y` | один рядок асистента без `handle` з обома викликами (FreshId, по порядку), одразу за ним рядок результатів; `produced` обох правок — цей рядок результатів |
@@ -247,6 +250,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-30 | рядок PrepareEdits «кінець лише з thinking (NarrowEnd)» ([task_20261230_144436_thinking-range-end](../.dev_flow/tasks/task_20261230_144436_thinking-range-end.md)) |
 | 2026-12-27 | рядки UnmatchedRows; ApplyEdits — згортання з `unmatchedRows`; needsApi — і для `collapse` ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-12-27 | рев'ю раунд 1: UnmatchedRows — найширший проміжок з обох боків, набір у HandleCompaction і BuildSeed, порада з `keep` ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-12-22 | Рядки PersonDelivered (результати окремими рядками; рядка з двома результатами хост не дає), «індекси без переліку», FormatReport «відкриті області», «Лічильник ходів» — хід субагента ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md)) |

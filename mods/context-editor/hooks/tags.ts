@@ -17,6 +17,9 @@ import {
   prepare,
   touchedBy,
   thinkingOnly,
+  narrowEnd,
+  NARROWED,
+  UNTRACKED_END,
   touchesPin,
   UNTRACKED_ROW,
   type Edit,
@@ -674,14 +677,19 @@ export function applyTagRequests(
       const to = r.to
       if (!Number.isInteger(to) || (to as number) <= from || (to as number) > rows.length - 1)
         return reject('BAD_RANGE', `"to" is the last row of the range: an integer in ${from + 1}..${rows.length - 1}`)
-      const span = { op: 'collapse' as const, from_index: from, to_index: to as number, summary: '-' }
+      // [SP_CTX_02_11] NarrowEnd: a range that ends on thinking-only rows
+      // ends at the row before them; a range has two rows at least
+      const end = narrowEnd(rows, from, to as number)
+      if (end <= from) return reject('BAD_RANGE', UNTRACKED_END(to as number))
+      if (end !== to) out.lines.push(NARROWED('the range', from, to as number, end))
+      const span = { op: 'collapse' as const, from_index: from, to_index: end, summary: '-' }
       // [SP_FOLD_02_04] the replacement goes around a pin and the state
       // slot (FoldSpan): the range is refused only when nothing would fold,
       // a pair would part, or it would replace the conversation's first row
       const split = prepare(rows, [span], undefined, pinnedTargets(rows, { ...reg, tags }, ix)).errors[0]
       // (a tag has no "keep": the refusals of FoldSpan go without that advice)
       if (split) return reject('BAD_RANGE', rangeRefusal(split))
-      target = { ...(target as { anchor: string; hint: number }), toAnchor: fingerprint(rows[to as number]!), toHint: to as number }
+      target = { ...(target as { anchor: string; hint: number }), toAnchor: fingerprint(rows[end]!), toHint: end }
     } else if (kind === 'disposable' && row && (row.role !== 'assistant' || row.toolUses.length > 0))
       return reject('BAD_TARGET', 'by index without "to" only an assistant text row can be disposable; tag a tool result by its tool_use_id, a span by "index" and "to"')
     // [SP_CTX_01_09] the state slot changes only by a rewrite of its row or the state op: no disposable replaces it

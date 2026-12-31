@@ -46,7 +46,7 @@ import {
   oneLine,
   HEAD_ROW,
   MAX_COLLAPSED_ARG,
-  MAX_COLLAPSED_LIST, unmatchedSpan } from '../hooks/edits'
+  MAX_COLLAPSED_LIST, narrowEnd, unmatchedSpan } from '../hooks/edits'
 import { ASKED_HEAD, findToolResult, findToolUse, isReplacementText, MARK, pulledWords, toolRefWords } from '../hooks/rows'
 import { checkPairs, DEP_MAX, dependencyHits, dependencyNote, fragments, HELPER_CALL, MAX_DEP_FRAGMENTS, MAX_TRACE, toolRefText, TRACE_OPENER, traceText } from '../hooks/edits'
 import { emptyRowBetweenCalls, prompt, reply as replyRow, result, use as useRow } from './row-fixtures'
@@ -1273,18 +1273,51 @@ test('FrozenPrefix — collapse і rewrite: the first row of a collapse span, th
 
 const bare = (text: string, role: 'user' | 'assistant' = 'assistant'): SessionMessage => ({ role, text, toolUses: [] })
 
-test('PrepareEdits — рядок лише з thinking: a rewrite of it and a collapse that ends on it are refused; a collapse that starts on it is queued', async () => {
+test('PrepareEdits — рядок лише з thinking: a rewrite of it is refused; a collapse that ends on it is narrowed to the row before (NarrowEnd) with a NARROWED line; a range of such rows alone is refused; a collapse that starts on it is queued as written', async () => {
   const list = [bare('task', 'user'), bare(''), use('a', 'Read', 'h2'), result('a', 'x', 'h3'), bare('done'), bare('')]
-  const { queued, errors } = prepare(list, [
+  const { queued, errors, notes } = prepare(list, [
     { op: 'rewrite', index: 1, text: 't' },
     { op: 'collapse', from_index: 4, to_index: 5, summary: 's' },
+    { op: 'collapse', from_index: 2, to_index: 5, summary: 's' },
+    { op: 'collapse', from_index: 5, to_index: 5, summary: 's' },
     { op: 'collapse', from_index: 1, to_index: 4, summary: 's' },
   ])
   expect(errors).toEqual([
     'rewrite #1: row #1 cannot be tracked (no text, no tool call); use a neighbouring row',
-    'collapse #4..#5: row #5 holds only thinking and cannot end a range; end it at a row with text or a tool call',
+    'collapse #5..#5: row #5 holds only thinking and cannot end a range; end it at a row with text or a tool call',
   ])
-  expect(queued.map(e => e.op)).toEqual(['collapse'])
+  expect(notes).toEqual([
+    'Narrowed: collapse #4..#5 to #4..#4 (a row that holds only thinking cannot end a range).',
+    'Narrowed: collapse #2..#5 to #2..#4 (a row that holds only thinking cannot end a range).',
+  ])
+  expect(queued.map(e => (e.op === 'collapse' ? [e.from_index, e.to_index] : e.op))).toEqual([[4, 4], [2, 4], [1, 4]])
+  // the end anchor is the narrowed row's
+  expect(queued[0]).toEqual(expect.objectContaining({ anchors: [fingerprint(list[4]!), fingerprint(list[4]!)] }))
+  expect(queued[1]).toEqual(expect.objectContaining({ anchors: [fingerprint(list[2]!), fingerprint(list[4]!)] }))
+  // the narrowed edit is the edit written with that end
+  expect(queued[1]).toEqual(prepare(list, [{ op: 'collapse', from_index: 2, to_index: 4, summary: 's' }]).queued[0])
+})
+
+test('PrepareEdits — звуження і інші перевірки: a later refusal names the narrowed range beside its NARROWED line; BAD_KEEP and stale indexes come first, with the range as written and no line; several thinking rows at the end go together', async () => {
+  const list = [bare('task', 'user'), bare(''), use('a', 'Read', 'h2'), result('a', 'x', 'h3'), bare('done'), bare(''), bare('')]
+  // the narrowed range parts the pair of "a"
+  const split = prepare(list, [{ op: 'collapse', from_index: 3, to_index: 6, summary: 's' }])
+  expect(split.queued).toEqual([])
+  expect(split.errors.length).toBe(1)
+  expect(split.errors[0]).toContain('collapse #3..#4: ')
+  expect(split.notes).toEqual(['Narrowed: collapse #3..#6 to #3..#4 (a row that holds only thinking cannot end a range).'])
+  const keep = prepare(list, [{ op: 'collapse', from_index: 4, to_index: 6, keep: [5], summary: 's' }])
+  expect(keep.errors.length).toBe(1)
+  expect(keep.errors[0]).toContain('collapse #4..#6: ')
+  expect(keep.notes).toEqual([])
+  const stale = prepare(list, [{ op: 'collapse', from_index: 4, to_index: 6, summary: 's' }], undefined, undefined, 'stale')
+  expect(stale.errors).toEqual(['collapse #4..#6: stale'])
+  expect(stale.notes).toEqual([])
+  // out of range: nothing to narrow
+  expect(prepare(list, [{ op: 'collapse', from_index: 4, to_index: 9, summary: 's' }]).notes).toEqual([])
+  expect(narrowEnd(list, 4, 6)).toBe(4)
+  expect(narrowEnd(list, 5, 6)).toBe(4)
+  expect(narrowEnd(list, 2, 4)).toBe(4)
 })
 
 test('LocateSpan — згортання з thinking-початком на зсунутих рядках: the span is found from its last row; Locate alone would take the other thinking row at the old index', async () => {

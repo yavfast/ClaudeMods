@@ -3,7 +3,7 @@
 > **Code:** SP_FOLD
 > **Status:** active
 > **Created:** 2026-11-14
-> **Updated:** 2026-12-27
+> **Updated:** 2026-12-30
 >
 > **Concept:** [C_FOLD](./context_folds.concept.md)
 > **Depends on:** [SP_CTX](./context_editor.sp.md) — структури й контракти мода context-editor, які ця специфікація розширює й у названих місцях змінює (§03_03)
@@ -41,7 +41,7 @@ Fields:
 | kind | `'output' \| 'range' \| 'media'` | yes | — | — | Що згорнуто |
 | call | string | yes | — | одне з: `context_edit summarize call`, `context_edit collapse call`, `context_edit describe call`, `context_tag disposable tag` | Чия дія згорнула, для рядка RECALLED |
 | what | string | yes | — | ≤ `MAX_SOURCE` | Походження для рядка RECALLED: для `output` — джерело виводу (`SourceOf`, [SP_CTX_02_62](./context_editor.curation.edits.sp.md#SP_CTX_02_62)); для `range` — `stage "<назва>"` чи `task "<назва>"`, коли `region` є, інакше перелік згорнутого (`CollapsedList`), обрізаний до межі; для `media` — `media of a <роль> row` |
-| region | `{ name: string, kind: 'task' \| 'stage' }` | no | відсутнє | лише для `range` | Проміжок згортки на мить постановки в чергу збігся з блоком останньої закритої області (`lastClosed`), що має назву: від її початку до кінця. Значення рахується при постановці й лежить у записі черги до застосування; блок без назви області не дає |
+| region | `{ name: string, kind: 'task' \| 'stage' }` | no | відсутнє | лише для `range` | Проміжок згортки на мить постановки в чергу збігся з блоком останньої закритої області (`lastClosed`), що має назву: від її початку до кінця; порівнюється проміжок правки після звуження кінця (NarrowEnd, [SP_CTX_02_03](./context_editor.edits.sp.md#SP_CTX_02_03)): блок на рядку лише з thinking не закінчується (MarkBefore), тож згортка блоку, записана з таким рядком у кінці, дістає його назву. Значення рахується при постановці й лежить у записі черги до застосування; блок без назви області не дає |
 | rows | int | yes | — | ≥ 1 | Скільки рядків у рівні |
 | chars | int | yes | — | ≥ 0 | Розмір рівня в символах тексту |
 | turn | int | yes | — | лічильник ходів реєстру | Хід, після якого згортку застосовано |
@@ -804,6 +804,7 @@ Rule: пара інструмента RECALL_TOOL лишається в розм
 
 | Date | Change |
 |------|--------|
+| 2026-12-30 | 01_01 — `region`: порівнюється проміжок правки після звуження кінця (NarrowEnd) ([task_20261230_144436_thinking-range-end](../.dev_flow/tasks/task_20261230_144436_thinking-range-end.md)) |
 | 2026-12-27 | 02_04 (e) — перевірка медіа промпту бере лише рядки UnmatchedRows; текст невдачі називає їх ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-11-14 | Initial version |
 | 2026-11-15 | Status → active: PL_FOLD виконано, verify пройдено (регресія, живі прогони в терміналі й stream-json) |

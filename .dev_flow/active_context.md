@@ -4,7 +4,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 ## Resume
 
-Активних задач немає. Остання завершена — [task_20261229_105706_skill-refusal-mods](tasks/task_20261229_105706_skill-refusal-mods.md): правило відповіді на прохання відкрити навичку в модах visual, named-values, next-steps.
+Активних задач немає. Остання завершена — [task_20261230_144436_thinking-range-end](tasks/task_20261230_144436_thinking-range-end.md): `context_edit` звужує діапазон із кінцем на рядку із самим thinking (код, специфікація, тести, рецензія). Перед нею — [task_20261229_105706_skill-refusal-mods](tasks/task_20261229_105706_skill-refusal-mods.md): правило відповіді на прохання відкрити навичку в модах visual, named-values, next-steps.
 
 ## Active Tasks
 
@@ -16,17 +16,17 @@ _Активних задач немає._
 
 | Task | Phase | Completed | Contributors | Result |
 |------|-------|-----------|--------------|--------|
+| [task_20261230_144436_thinking-range-end](tasks/task_20261230_144436_thinking-range-end.md) — context-editor: діапазон із кінцем на рядку із самим thinking звужується, а не відхиляється | done | 2026-12-31 | da44d033 | `context_edit` і тег `disposable` звужують діапазон, що закінчується рядком із самим thinking, до попереднього рядка й кажуть про це рядком `Narrowed: …`; відмова лишилась для діапазону без іншого рядка; живого прогону не було |
 | [task_20261229_105706_skill-refusal-mods](tasks/task_20261229_105706_skill-refusal-mods.md) — правило відповіді на прохання відкрити навичку в модах visual, named-values, next-steps, usage-limits | done | 2026-12-29 | 38e3789b | опис кожного інструмента й рядок доручення ведучому кажуть, що агент винен проханню відкрити навичку (працювати за нею або, прочитавши, сказати людині причину й умову); перший виклик `show`, `values` чи `plan` головного агента без навички дістає один рядок мода в `context` відповіді (раз на сесію й процес, нічого не блокує); usage-limits без змін (C_LIM_DEC_13); наживо на Sonnet 5.6 і Opus 5.6 у stream-json — так, термінал і `--resume` — ні |
 | [task_20261228_153305_text-headroom](tasks/task_20261228_153305_text-headroom.md) — запас у текстах модів | done | 2026-12-29 | ea5841c8 | описи `values` (3774), `show` (3612), `session_view` (3649) мають запас до межі хоста 4096, навичка `context-stages` (8514) — до межі проєкту 9000; прибране тримають документи навичок; наживо не перевірено |
 | [task_20261228_143521_handback-references](tasks/task_20261228_143521_handback-references.md) — named-values: підсумковий звіт субагента лишається текстом | done | 2026-12-28 | d7114bae | мод не розгортає `message` інструмента `SubagentHandback`: цитата доходить дослівно, без відмови й тихого захоплення; рішення C_NVAL_DEC_24; перевірено в stream-json, термінал і VS Code — ні |
 | [task_20261228_115020_values-description](tasks/task_20261228_115020_values-description.md) — опис інструмента `values` у межу хоста | done | 2026-12-28 | d7114bae | опис `values` — 4 086 символів замість 4 358, модель читає його цілим; межу 4 096 тримає тест текстів мода; перевірено в терміналі, VS Code і stream-json — ні |
-| [task_20261228_111100_show-references](tasks/task_20261228_111100_show-references.md) — посилання named-values у `show` і `session_view` мода visual | done | 2026-12-28 | d7114bae | `visual` стоїть після `named-values`, тож посилання розгортаються; `show` попереджає `reference-left`, коли посилання лишилося; картка виклику, відмовленого вище `show`, показує причину; перевірено в stream-json і терміналі, VS Code — ні |
 
 ## Deferred (todos)
 
 _[Реєстр todos](todos/_index.md): 18 candidate · 0 queued · 0 contested_
 _Перевірки результату ([журнал](evidence/ledger.yaml), `outcomes`): 5 open — `skill-refusal-mods` — після 30 нових сесій з викликами `show`, `values`, `plan`; `suggestion-answer` — після 10 нових сесій від 30 запитів, разом зі `stage-adoption` (після 10 нових сесій від 30 запитів на Opus 5.6); `narrator-command-request` чекає сесії, початої командою, з планом оповідача; `stage-times` — з 2026-12-30, за новими сесіями розробника_
-_Відкриті пункти беклогів: [PL_CTX](../docs/context_editor.plan.md#PL_CTX_BACKLOG) 46 · [PL_VIS](../docs/visual.plan.md#PL_VIS_BACKLOG) 25 · [PL_SESS](../docs/session_view.plan.md#PL_SESS_BACKLOG) 19 · [PL_FOLD](../docs/context_folds.plan.md#backlog) 16 · [PL_NVAL](../docs/named_values.plan.md#backlog) 14 · [PL_NEXT](../docs/next_steps.plan.md#backlog) 9 · [PL_ENV](../docs/context_environment.plan.md#backlog) 7 · [PL_LIM](../docs/usage_limits.plan.md#backlog) 4 · [PL_HELP](../docs/context_helper.plan.md#backlog) 4. Усі ці плани `completed`: пункт бере наступне планування або `/dev-flow do` за записом_
+_Відкриті пункти беклогів: [PL_CTX](../docs/context_editor.plan.md#PL_CTX_BACKLOG) 49 · [PL_VIS](../docs/visual.plan.md#PL_VIS_BACKLOG) 25 · [PL_SESS](../docs/session_view.plan.md#PL_SESS_BACKLOG) 19 · [PL_FOLD](../docs/context_folds.plan.md#backlog) 16 · [PL_NVAL](../docs/named_values.plan.md#backlog) 14 · [PL_NEXT](../docs/next_steps.plan.md#backlog) 9 · [PL_ENV](../docs/context_environment.plan.md#backlog) 7 · [PL_LIM](../docs/usage_limits.plan.md#backlog) 4 · [PL_HELP](../docs/context_helper.plan.md#backlog) 4. Усі ці плани `completed`: пункт бере наступне планування або `/dev-flow do` за записом_
 
 ## Notes
 

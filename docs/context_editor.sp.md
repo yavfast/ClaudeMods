@@ -3,7 +3,7 @@
 > **Code:** SP_CTX
 > **Status:** active
 > **Created:** 2026-10-08
-> **Updated:** 2026-12-27
+> **Updated:** 2026-12-30
 >
 > **Concept:** [C_CTX](./context_editor.concept.md)
 > **Depends on:** none
@@ -211,6 +211,7 @@
 | 2026-12-27 | [stageadvice](./context_editor.stageadvice.sp.md) 02_75 — порада на кінці етапу мовчить, коли її згортання взяло б рядок з UnmatchedRows ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-12-27 | рев'ю раунд 1: [stageadvice](./context_editor.stageadvice.sp.md) 02_75 — порада лишає рядки людини з UnmatchedRows у `keep`, мовчить лише коли такий рядок лишити не можна; [curation.hostrows](./context_editor.curation.hostrows.sp.md) — HOST_UNMATCHED ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-12-27 | Фаза 51: [context_editor.stageadvice.sp.md](./context_editor.stageadvice.sp.md) — 02_85 SuggestionAnswer, 02_86 StartRequest (замінив 02_76), DEC_54; поля `guideOpened`, `hint.given`; відкат — [SP_CTX_STAGEADV_06](./context_editor.stageadvice.sp.md#SP_CTX_STAGEADV_06) |
+| 2026-12-30 | NarrowEnd: діапазон `collapse` і тегу `disposable` з кінцем на рядку лише з thinking звужується, а не відхиляється — [edits](./context_editor.edits.sp.md) 02_01–02_03, [tags](./context_editor.tags.sp.md) 02_11, [stages](./context_editor.stages.sp.md) 02_32, [stageadvice](./context_editor.stageadvice.sp.md) 02_75 (відсилка), [constants](./context_editor.constants.sp.md) NARROWED, очікування тестів; [SP_FOLD](./context_folds.sp.md) 01_01 ([task_20261230_144436_thinking-range-end](../.dev_flow/tasks/task_20261230_144436_thinking-range-end.md)) |
 | 2026-12-25 | Дочірній файл [context_editor.reload.sp.md](./context_editor.reload.sp.md) — повернення ресурсів після стискання: реєстр ресурсів, назва навички в записі рядка хоста, підказка при постановці правки, список повернення у звіті, після стискання хостом і в передачі ([C_CTX_DEC_47](./context_editor.reload.concept.md#C_CTX_DEC_47), [C_CTX_DEC_48](./context_editor.reload.concept.md#C_CTX_DEC_48)); DEC_50–DEC_53 |
 | 2026-12-24 | [SP_CTX_02_77](./context_editor.stages.sp.md#SP_CTX_02_77) LastMessageNote: після промпту мода — рядок людині з її останнім повідомленням; LAST_MESSAGE_MAX; 02_06 читає повідомлення перед командою ([C_CTX_DEC_46](./context_editor.methods.concept.md#C_CTX_DEC_46)) |
 | — | Старіші 115 записів — у [context_editor.sp.log.md](./context_editor.sp.log.md) |

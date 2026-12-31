@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-22
+> **Updated:** 2026-12-30
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (теги, псевдоніми, поточна розмова). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -60,6 +60,7 @@
 | context_tag | слот стану | `add state` на #5 (текст агента), потім `add state` на #9 | один тег `state` на #9; результат `The state slot moved from #5 to #9.` |
 | context_tag | слот стану не там | `add state` на рядок з викликом / на результат за `tool_use_id` / рядок лише з thinking | BAD_TARGET |
 | context_tag | disposable на слоті стану | `state` на #1; `add disposable` за `index: 1` без `to` / за `index: 4` (інший текстовий рядок агента) | BAD_TARGET, тег `state` лишається / тег поставлено |
+| context_tag | діапазон з кінцем лише з thinking | рядки: промпт; thinking; `tool_use a`; результат a; текст; thinking. `add disposable` з `index: 2`, `to: 5` / `index: 4`, `to: 5` / `index: 3`, `to: 5` | тег-діапазон з `toHint` = 4 і `toAnchor` рядка #4, рядок `Narrowed: the range #2..#5 to #2..#4 (…)` / BAD_RANGE `row #5 holds only thinking and cannot end a range`, рядка NARROWED немає / BAD_RANGE: звужений діапазон `#3..#4` розриває пару `a`, рядок `Narrowed: the range #3..#5 to #3..#4 (…)` лишається [тест: TSTX-6] |
 | context_tag | діапазон | `add disposable` з `index: 4`, `to: 7`, note — пари цілі / `to: 5` розриває пару / у діапазоні `pin` чи слот стану / у діапазоні лише рядки, які заміна обходить / діапазон від рядка 0 розмови | тег-діапазон / BAD_RANGE / тег-діапазон: заміна обійде пін і слот ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)) / BAD_RANGE (NOTHING_TO_FOLD) / BAD_RANGE (HEAD_ROW) [тест: «context_tag — діапазон»] |
 | context_tag | зняття діапазону | `remove` з `index: 4` | тег-діапазон, що починається на #4, знято |
 | context_tag | агентський review | `add review` на пару | `reason = agent` |
@@ -142,6 +143,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-30 | рядок «context_tag — діапазон з кінцем лише з thinking» ([task_20261230_144436_thinking-range-end](../.dev_flow/tasks/task_20261230_144436_thinking-range-end.md)) |
 | 2026-12-22 | Аудит docs: рядок AutoTag «копія промпту» — без вилученого R1 |
 | 2026-11-14 | PL_FOLD, фаза 3 ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)): рядки «context_tag — діапазон» і «слова людини в цілі тегу» — діапазон із піном чи слотом стану ставиться, BAD_RANGE для NOTHING_TO_FOLD і HEAD_ROW, PERSON_TAG лише для доставленого посеред ходу |
 | 2026-10-16 | Фаза 41: рядок «заміна з тегу називає автора» — відкривач з джерелом, без `via` — SUMMARIZED_OF |

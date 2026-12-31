@@ -8,7 +8,7 @@
 import type { SessionMessage } from 'claude-code'
 import { breakEven, cacheCost, cacheShape, requestsSoFar, verdictOf, type Verdict } from './cache'
 import { personDelivered, type QueuedDelivery } from './deliveries'
-import { collectMedia, indexRows, MAX_KEEP, OWN_TOOLS, personRowKind, thinkingOnly, touchedBy, unmatchedIn } from './edits'
+import { collectMedia, indexRows, MAX_KEEP, narrowEnd, OWN_TOOLS, personRowKind, touchedBy, unmatchedIn } from './edits'
 import { answerText, claim, given, HINT_BATCH, HINT_CANDIDATES, measure, once, requestsText, stepThreshold, SUGGESTION, verdictText, type Deadline, type HintIO, type HintMemo, type HintOutcome } from './hints'
 import { charsOf, isCollapseRow, resultsOf, rowChars } from './rows'
 import { carrierRow, markIndex, tokensText, turnPrompt } from './stages'
@@ -57,8 +57,9 @@ function wholePairs(rows: readonly SessionMessage[], a: number, b: number): { fi
     }
     if (first > last) return undefined
     if (first === a && last === b) {
-      // a range cannot end on a row of thinking alone (UNTRACKED_END)
-      while (last >= first && thinkingOnly(rows[last]!)) last--
+      // [SP_CTX_02_03] a range cannot end on a row of thinking alone: the
+      // advice names the end PrepareEdits would narrow it to (NarrowEnd)
+      last = narrowEnd(rows, first, last)
       return first <= last ? { first, last } : undefined
     }
     a = first

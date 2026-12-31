@@ -24,9 +24,9 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 ## Active Tasks
 
 
-
 ## Recently Completed
 
+- [task_20261230_144436_thinking-range-end](task_20261230_144436_thinking-range-end.md) — `da44d033` — `done` 2026-12-31 — context-editor: діапазон із кінцем на рядку із самим thinking звужується, а не відхиляється
 - [task_20261229_105706_skill-refusal-mods](task_20261229_105706_skill-refusal-mods.md) — `38e3789b` — `done` 2026-12-29 — правило відповіді на прохання відкрити навичку в модах visual, named-values, next-steps, usage-limits
 - [task_20261228_153305_text-headroom](task_20261228_153305_text-headroom.md) — `ea5841c8` — `done` 2026-12-29 — запас у текстах модів: описи інструментів і навичка context-stages
 - [task_20261228_143521_handback-references](task_20261228_143521_handback-references.md) — `d7114bae` — `done` 2026-12-28 — named-values: підсумковий звіт субагента лишається текстом

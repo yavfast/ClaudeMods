@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { applyEdits, describeEdit, dropOwnCallsCounted, fingerprint, listRows, MAX_QUEUE_EDITS, prepare, REWRITTEN, STATE_SLOT, SUMMARIZED, SUMMARIZED_OF, TAG_REWRITTEN, TAG_SUMMARIZED_OF, touchedBy, type QueuedEdit } from '../hooks/edits'
 import { BIG_ROW, DOCUMENT_FRAME, isReplacementText } from '../hooks/rows'
 import { insertDeliveries } from '../hooks/deliveries'
-import { EMPTY_QUEUE, MAX_QUEUE_BYTES, queueEdits, type Queue } from '../hooks/queue'
+import { EMPTY_QUEUE, MAX_QUEUE_BYTES, queuedText, queueEdits, type Queue } from '../hooks/queue'
 import type { Read } from '../hooks/store'
 import {
   activeReviews,
@@ -1099,7 +1099,7 @@ function thinkingRows(): SessionMessage[] {
   return [prompt('go'), think(), use('a', 'Read'), result('a', 'x'), reply('done'), think(), use('b', 'Grep'), result('b', 'y'), reply('end')]
 }
 
-test('context_tag — рядок лише з thinking: a pin, a disposable or a review on it alone is TARGET_NOT_FOUND; a remove finds no tag; a range may start there but not end there (BAD_RANGE)', async () => {
+test('context_tag — рядок лише з thinking: a pin, a disposable or a review on it alone is TARGET_NOT_FOUND; a remove finds no tag; a range may start there; one that ends there is narrowed to the row before (NarrowEnd), and with no other row after its first it is BAD_RANGE', async () => {
   const list = thinkingRows()
   for (const raw of [
     { op: 'add', kind: 'pin', index: 1 },
@@ -1113,10 +1113,50 @@ test('context_tag — рядок лише з thinking: a pin, a disposable or a 
   }
   expect(applyTagRequests(reg([]), list, [{ op: 'remove', index: 1 }]).rejected[0]!.code).toBe('NO_TAG')
   expect(applyTagRequests(reg([]), list, [{ op: 'add', kind: 'disposable', index: 1, to: 4, note: 'n' }]).added).toBe(1)
-  // TSTX-6: the last row of a range holds only thinking
+  // TSTX-6: the last row of a range holds only thinking: the range ends at the row before it
+  const narrow = applyTagRequests(reg([]), list, [{ op: 'add', kind: 'disposable', index: 2, to: 5, note: 'n' }])
+  expect(narrow.rejected).toEqual([])
+  expect(narrow.registry.tags.map(t => t.target)).toEqual([{ anchor: fingerprint(list[2]!), hint: 2, toAnchor: fingerprint(list[4]!), toHint: 4 }])
+  expect(narrow.lines).toEqual(['Narrowed: the range #2..#5 to #2..#4 (a row that holds only thinking cannot end a range).'])
+  // a range has two rows at least: nothing but thinking after its first row
   const end = applyTagRequests(reg([]), list, [{ op: 'add', kind: 'disposable', index: 4, to: 5, note: 'n' }])
   expect(end.rejected[0]!.code).toBe('BAD_RANGE')
-  expect(end.rejected[0]!.reason).toContain('holds only thinking')
+  expect(end.rejected[0]!.reason).toContain('row #5 holds only thinking')
+  expect(end.lines).toEqual([])
+  // narrowed, then refused by a later check: the refusal names the narrowed range and the line stays
+  const split = applyTagRequests(reg([]), list, [{ op: 'add', kind: 'disposable', index: 3, to: 5, note: 'n' }])
+  expect(split.added).toBe(0)
+  expect(split.rejected[0]!.code).toBe('BAD_RANGE')
+  expect(split.rejected[0]!.reason).toContain('#3..#4')
+  expect(split.lines).toEqual(['Narrowed: the range #3..#5 to #3..#4 (a row that holds only thinking cannot end a range).'])
+  // a range that ends elsewhere is taken as written
+  expect(applyTagRequests(reg([]), list, [{ op: 'add', kind: 'disposable', index: 1, to: 4, note: 'n' }]).lines).toEqual([])
+})
+
+// [SP_CTX_02_02] [SP_CTX_02_03] [SP_FOLD_01_01] NarrowEnd in the answer of context_edit
+test('context_edit — згортання з кінцем лише з thinking: the queue holds the narrowed range, the answer has the NARROWED line, and a collapse of a closed block written with that row at its end keeps the name of the block', async () => {
+  const list = thinkingRows()
+  // a closed block ends on a distinctive row (MarkBefore): #4, not the thinking row #5
+  const span = { name: 'reading', from: 1, to: 4, kind: 'stage' as const }
+  const queue = (edit: unknown) => {
+    const out = queueEdits({ ...EMPTY_QUEUE }, list, { edits: [edit] }, undefined, undefined, undefined, undefined, [], [], span)
+    if ('deny' in out) throw new Error(out.deny)
+    return out
+  }
+  const line = 'Narrowed: collapse #1..#5 to #1..#4 (a row that holds only thinking cannot end a range).'
+  const whole = queue({ op: 'collapse', from_index: 1, to_index: 5, summary: 'S' })
+  expect(whole.errors).toEqual([])
+  expect(whole.warnings).toEqual([line])
+  expect(whole.queue.edits).toEqual([expect.objectContaining({ op: 'collapse', from_index: 1, to_index: 4, region: { name: 'reading', kind: 'stage' } })])
+  expect(queuedText(whole.queue, whole.queued, whole.errors, whole.warnings)).toContain(line)
+  // the block as it is
+  const exact = queue({ op: 'collapse', from_index: 1, to_index: 4, summary: 'S' })
+  expect(exact.warnings).toEqual([])
+  expect(exact.queue.edits[0]!.region).toEqual({ name: 'reading', kind: 'stage' })
+  expect(queue({ op: 'collapse', from_index: 2, to_index: 5, summary: 'S' }).queue.edits[0]!.region).toBeUndefined()
+  // a deferred call gives the line too
+  const later = queueEdits({ ...EMPTY_QUEUE }, list, { edits: [{ op: 'collapse', from_index: 1, to_index: 5, summary: 'S' }], defer: true })
+  expect('deny' in later ? [] : later.warnings).toEqual([line])
 })
 
 test('LocateSpan — діапазон з thinking-початком: rows shifted by 3 with another thinking row at the old index: the range is found from its last row, not at the old index', async () => {

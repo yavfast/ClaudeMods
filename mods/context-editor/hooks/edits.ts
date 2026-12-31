@@ -59,6 +59,9 @@ export function isFoldRegion(v: unknown): v is FoldRegion {
 // [SP_FOLD_01_01] The region of a collapse being queued: its span is the
 // whole closed block, from its first row to its last; a task's block makes
 // the fold a task card.
+// [SP_CTX_02_03] `e` is the edit PrepareEdits queued, its end narrowed: a
+// block never ends on a thinking-only row (MarkBefore), so a collapse of the
+// block written with such rows at its end matches it.
 export function regionOf(e: Edit, span: ClosedSpan | undefined): FoldRegion | undefined {
   return span && e.op === 'collapse' && e.from_index === span.from && e.to_index === span.to ? { name: span.name, kind: span.kind } : undefined
 }
@@ -1469,9 +1472,11 @@ export function prepare(
   // [SP_CTX_02_10] UnmatchedRows of the rows, when the API form was read: a
   // collapse over one is refused here as the apply would refuse it
   unmatchedRows?: ReadonlySet<number>,
-): { queued: QueuedEdit[]; errors: string[] } {
+  // `notes`: a NARROWED line per collapse whose end NarrowEnd moved
+): { queued: QueuedEdit[]; errors: string[]; notes: string[] } {
   const queued: QueuedEdit[] = []
   const errors: string[] = []
+  const notes: string[] = []
   raws.forEach((raw, n) => {
     const edit = checkShape(raw)
     if (typeof edit === 'string') {
@@ -1485,9 +1490,17 @@ export function prepare(
       if ([...pending, ...queued].some(q => isHostDrop(q) && q.host === edit.host)) return void errors.push(`edit ${n + 1}: ${HOST_TWICE(edit.host)}`)
       return void queued.push(edit)
     }
-    const name = describeEdit(edit)
-    if (indexError && (edit.op === 'collapse' || edit.op === 'rewrite' || edit.op === 'describe')) return void errors.push(`${name}: ${indexError}`)
-    const checked = edit.op === 'state' ? prepareState(rows, edit, pinned, [...pending, ...queued]) : checkTarget(rows, edit, hasMedia)
+    if (indexError && (edit.op === 'collapse' || edit.op === 'rewrite' || edit.op === 'describe')) return void errors.push(`${describeEdit(edit)}: ${indexError}`)
+    // [SP_CTX_02_03] NarrowEnd: every later check, the refusals' texts and
+    // the queued edit name the narrowed range
+    let target: Edit = edit
+    if (edit.op === 'collapse') {
+      const narrow = narrowed(rows, edit)
+      if (narrow !== edit) notes.push(NARROWED('collapse', edit.from_index, edit.to_index, narrow.to_index))
+      target = narrow
+    }
+    const name = describeEdit(target)
+    const checked = target.op === 'state' ? prepareState(rows, target, pinned, [...pending, ...queued]) : checkTarget(rows, target, hasMedia)
     if (typeof checked === 'string') return void errors.push(`${name}: ${checked}`)
     // [SP_FOLD_02_04] the bypass: KEEP_SPLITS_PAIR, NOTHING_TO_FOLD, HEAD_ROW
     if (checked.op === 'collapse') {
@@ -1502,13 +1515,51 @@ export function prepare(
     if (slotError) return void errors.push(`${name}: ${slotError}`)
     queued.push(checked)
   })
-  return { queued, errors }
+  return { queued, errors, notes }
 }
 
 // [SP_CTX_02_03] [SP_CTX_02_11] A thinking-only row cannot be told apart by its
 // anchor: no target of a rewrite or a tag by index, and no last row of a range.
+// A range that ends on such rows is narrowed to the row before them
+// (NarrowEnd); UNTRACKED_END is left for a range that holds no other row.
 export const UNTRACKED_ROW = (i: number) => `row #${i} cannot be tracked (no text, no tool call); use a neighbouring row`
 export const UNTRACKED_END = (i: number) => `row #${i} holds only thinking and cannot end a range; end it at a row with text or a tool call`
+
+// [SP_CTX_02_03] [SP_CTX_02_11] NARROWED: the line of a `context_edit` or a
+// `context_tag` answer about a range whose end NarrowEnd moved; `what` is
+// "collapse" or "the range".
+export const NARROWED = (what: string, from: number, to: number, end: number) =>
+  `Narrowed: ${what} #${from}..#${to} to #${from}..#${end} (a row that holds only thinking cannot end a range).`
+
+// [SP_CTX_02_03] NarrowEnd: the last row of `from..to` that is not an
+// assistant row of thinking alone; below `from` when the range has no other
+// row. Such a row at the end of a range is the start of the model's next
+// response, and its anchor could not end the range (LocateSpan).
+export function narrowEnd(rows: readonly SessionMessage[], from: number, to: number): number {
+  let end = to
+  while (end >= from) {
+    const row = rows[end]
+    if (!row || !thinkingOnly(row)) break
+    end--
+  }
+  return end
+}
+
+// [SP_FOLD_02_04] BAD_KEEP: a row of `keep` outside the range or not the person's.
+function badKeep(rows: readonly SessionMessage[], edit: Extract<Edit, { op: 'collapse' }>): boolean {
+  return (edit.keep ?? []).some(k => k < edit.from_index || k > edit.to_index || !personRowKind(rows[k]))
+}
+
+// [SP_CTX_02_03] The collapse with its end narrowed, or the edit itself when
+// an earlier check refuses it (BAD_KEEP, the bounds), nothing moves, or the
+// range holds only thinking rows (UNTRACKED_END, from checkTarget). `keep`
+// stands: its rows are the person's, so none lies among the rows left out.
+function narrowed<E extends Extract<Edit, { op: 'collapse' }>>(rows: readonly SessionMessage[], edit: E): E {
+  const { from_index: from, to_index: to } = edit
+  if (!(from >= 0 && to >= from && to < rows.length) || badKeep(rows, edit)) return edit
+  const end = narrowEnd(rows, from, to)
+  return end === to || end < from ? edit : { ...edit, to_index: end }
+}
 
 // [SP_CTX_02_03] The target rules of one well-formed edit; the queued edit or
 // the reason.
@@ -1525,9 +1576,10 @@ function checkTarget(rows: readonly SessionMessage[], edit: Edit, hasMedia: (own
       const { from_index: from, to_index: to } = edit
       // [SP_FOLD_02_04] BAD_KEEP before the target's rules
       const keep = edit.keep ?? []
-      if (keep.some(k => k < from || k > to || !personRowKind(rows[k]))) return BAD_KEEP
+      if (badKeep(rows, edit)) return BAD_KEEP
       if (!(from >= 0 && to >= from && to < rows.length)) return `indexes out of range (0..${rows.length - 1})`
-      // [SP_CTX_02_03] the last row anchors the range (LocateSpan)
+      // [SP_CTX_02_03] the last row anchors the range (LocateSpan); prepare
+      // narrowed the end already, so this is a range of thinking rows alone
       if (thinkingOnly(rows[to]!)) return UNTRACKED_END(to)
       return pairingError(rows, from, to) ?? { ...edit, anchors: [fingerprint(rows[from]!), fingerprint(rows[to]!), ...keep.map(k => fingerprint(rows[k]!))] }
     }
