@@ -27,6 +27,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 ## Recently Completed
 
 - [task_20261231_124233_pair-split-narrow](task_20261231_124233_pair-split-narrow.md) — `da44d033` — `done` 2026-12-31 — context-editor: діапазон, що розриває пару виклику, звужується до цілих пар, а не відхиляється
+- [task_20261231_142756_adopt-archflow](task_20261231_142756_adopt-archflow.md) — `e25cebc3` — `done` 2026-12-31 — Аналіз запозичень з narender-rk10/ArchFlow (вебплатформа моделювання архітектури): ArchFlow @ `974183c`: high 0; medium 6 (M1–M6, усі defer); low 10; похідна D1; рецензія: раунд 1 FAIL (2 must) → раунд 2 PASS
 - [task_20261230_144436_thinking-range-end](task_20261230_144436_thinking-range-end.md) — `da44d033` — `done` 2026-12-31 — context-editor: діапазон із кінцем на рядку із самим thinking звужується, а не відхиляється
 - [task_20261229_105706_skill-refusal-mods](task_20261229_105706_skill-refusal-mods.md) — `38e3789b` — `done` 2026-12-29 — правило відповіді на прохання відкрити навичку в модах visual, named-values, next-steps, usage-limits
 - [task_20261228_153305_text-headroom](task_20261228_153305_text-headroom.md) — `ea5841c8` — `done` 2026-12-29 — запас у текстах модів: описи інструментів і навичка context-stages
