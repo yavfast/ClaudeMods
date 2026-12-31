@@ -46,7 +46,7 @@ import {
   oneLine,
   HEAD_ROW,
   MAX_COLLAPSED_ARG,
-  MAX_COLLAPSED_LIST, narrowEnd, unmatchedSpan } from '../hooks/edits'
+  MAX_COLLAPSED_LIST, narrowEnd, narrowSpan, unmatchedSpan } from '../hooks/edits'
 import { ASKED_HEAD, findToolResult, findToolUse, isReplacementText, MARK, pulledWords, toolRefWords } from '../hooks/rows'
 import { checkPairs, DEP_MAX, dependencyHits, dependencyNote, fragments, HELPER_CALL, MAX_DEP_FRAGMENTS, MAX_TRACE, toolRefText, TRACE_OPENER, traceText } from '../hooks/edits'
 import { emptyRowBetweenCalls, prompt, reply as replyRow, result, use as useRow } from './row-fixtures'
@@ -309,7 +309,8 @@ test('prepare reports unknown ids, bad indexes, split ranges and wrong targets',
   const { errors } = run([
     { op: 'drop', tool_use_id: 'nope' },
     { op: 'collapse', from_index: 5, to_index: 99, summary: 's' },
-    { op: 'collapse', from_index: 2, to_index: 4, summary: 's' },
+    // a result without its call and a call without its result: nothing is left to narrow to
+    { op: 'collapse', from_index: 3, to_index: 4, summary: 's' },
     { op: 'rewrite', index: 2, text: 't' },
     { op: 'describe', index: 0, description: 'd' },
   ])
@@ -1300,12 +1301,17 @@ test('PrepareEdits — рядок лише з thinking: a rewrite of it is refus
 
 test('PrepareEdits — звуження і інші перевірки: a later refusal names the narrowed range beside its NARROWED line; BAD_KEEP and stale indexes come first, with the range as written and no line; several thinking rows at the end go together', async () => {
   const list = [bare('task', 'user'), bare(''), use('a', 'Read', 'h2'), result('a', 'x', 'h3'), bare('done'), bare(''), bare('')]
-  // the narrowed range parts the pair of "a"
-  const split = prepare(list, [{ op: 'collapse', from_index: 3, to_index: 6, summary: 's' }])
-  expect(split.queued).toEqual([])
-  expect(split.errors.length).toBe(1)
-  expect(split.errors[0]).toContain('collapse #3..#4: ')
-  expect(split.notes).toEqual(['Narrowed: collapse #3..#6 to #3..#4 (a row that holds only thinking cannot end a range).'])
+  // the narrowed range would replace row 0 of the conversation (HEAD_ROW)
+  const head = prepare(list, [{ op: 'collapse', from_index: 0, to_index: 6, summary: 's' }])
+  expect(head.queued).toEqual([])
+  expect(head.errors.length).toBe(1)
+  expect(head.errors[0]).toContain('collapse #0..#4: ')
+  expect(head.notes).toEqual(['Narrowed: collapse #0..#6 to #0..#4 (a row that holds only thinking cannot end a range).'])
+  // both ends move: the result of "a" without its call, the thinking rows
+  const both = prepare(list, [{ op: 'collapse', from_index: 3, to_index: 6, summary: 's' }])
+  expect(both.errors).toEqual([])
+  expect(both.queued).toEqual([expect.objectContaining({ from_index: 4, to_index: 4 })])
+  expect(both.notes).toEqual(['Narrowed: collapse #3..#6 to #4..#4 (a range holds each tool call together with its result and cannot end on a row that holds only thinking).'])
   const keep = prepare(list, [{ op: 'collapse', from_index: 4, to_index: 6, keep: [5], summary: 's' }])
   expect(keep.errors.length).toBe(1)
   expect(keep.errors[0]).toContain('collapse #4..#6: ')
@@ -1318,6 +1324,50 @@ test('PrepareEdits — звуження і інші перевірки: a later 
   expect(narrowEnd(list, 4, 6)).toBe(4)
   expect(narrowEnd(list, 5, 6)).toBe(4)
   expect(narrowEnd(list, 2, 4)).toBe(4)
+})
+
+// [SP_CTX_02_03] NarrowSpan
+test('PrepareEdits — звуження до цілих пар (NarrowSpan): a call without its result goes with all after it, a result without its call with all before it, to a fixpoint; the range is never widened; nothing left is refused with the pairing text on the range as written; "keep" rows left outside go from the edit', async () => {
+  // 0 task, 1 plan, 2..3 the pair a, 4 call b, 5 call c, 6 result b, 7 result c, 8 done, 9 call d (no result yet: the call that lists the rows)
+  const list = [bare('task', 'user'), bare('plan'), use('a', 'Read', 'ua'), result('a', 'x', 'ra'), use('b', 'Read', 'ub'), use('c', 'Read', 'uc'), result('b', 'x', 'rb'), result('c', 'x', 'rc'), bare('done'), use('d', 'Read', 'ud')]
+  const pairs = 'a range holds each tool call together with its result'
+  const spans = (from: number, to: number) => {
+    const out = prepare(list, [{ op: 'collapse', from_index: from, to_index: to, summary: 's' }])
+    return { range: out.queued.map(e => (e.op === 'collapse' ? [e.from_index, e.to_index] : [])), errors: out.errors, notes: out.notes }
+  }
+  // the end on a call with no result: the most frequent refusal of the closed sessions
+  expect(spans(1, 9)).toEqual({ range: [[1, 8]], errors: [], notes: [`Narrowed: collapse #1..#9 to #1..#8 (${pairs}).`] })
+  // the start on a result whose call lies before the range
+  expect(spans(3, 8)).toEqual({ range: [[4, 8]], errors: [], notes: [`Narrowed: collapse #3..#8 to #4..#8 (${pairs}).`] })
+  // inside a group of parallel calls: c has no result in the range, then b has none in what is left
+  expect(spans(1, 6)).toEqual({ range: [[1, 3]], errors: [], notes: [`Narrowed: collapse #1..#6 to #1..#3 (${pairs}).`] })
+  expect(spans(6, 8)).toEqual({ range: [[8, 8]], errors: [], notes: [`Narrowed: collapse #6..#8 to #8..#8 (${pairs}).`] })
+  // whole pairs: as written, no line
+  expect(spans(1, 8)).toEqual({ range: [[1, 8]], errors: [], notes: [] })
+  expect(spans(4, 7)).toEqual({ range: [[4, 7]], errors: [], notes: [] })
+  // nothing left: the refusal names the range as written, no line
+  expect(spans(9, 9)).toEqual({ range: [], errors: ['collapse #9..#9: range #9..#9 splits a tool call from its result (d); widen or narrow it'], notes: [] })
+  expect(spans(4, 5)).toEqual({ range: [], errors: ['collapse #4..#5: range #4..#5 splits a tool call from its result (b, c); widen or narrow it'], notes: [] })
+  // the narrowed edit is the edit written with those bounds, anchors too
+  expect(prepare(list, [{ op: 'collapse', from_index: 3, to_index: 9, summary: 's' }]).queued).toEqual(prepare(list, [{ op: 'collapse', from_index: 4, to_index: 8, summary: 's' }]).queued)
+  expect(narrowSpan(list, 1, 9)).toEqual({ from: 1, to: 8, pairs: true, thinking: false })
+  expect(narrowSpan(list, 1, 8)).toEqual({ from: 1, to: 8, pairs: false, thinking: false })
+  expect(narrowSpan(list, 9, 9)).toBeUndefined()
+  expect(narrowSpan(list, 5, 4)).toBeUndefined()
+  // thinking before the open call: both reasons; a range of an open call and thinking alone leaves nothing
+  const open = [bare('task', 'user'), bare('plan'), bare(''), use('d', 'Read', 'ud')]
+  expect(narrowSpan(open, 1, 3)).toEqual({ from: 1, to: 1, pairs: true, thinking: true })
+  expect(narrowSpan(open, 2, 3)).toBeUndefined()
+  expect(prepare(open, [{ op: 'collapse', from_index: 2, to_index: 3, summary: 's' }]).errors).toEqual(['collapse #2..#3: range #2..#3 splits a tool call from its result (d); widen or narrow it'])
+  // "keep": checked on the range as written; a kept row left outside goes from the edit
+  const kept = [bare('task', 'user'), bare('plan'), bare('wait', 'user'), use('a', 'Read', 'ua'), result('a', 'x', 'ra'), bare('done'), use('d', 'Read', 'ud'), bare('more', 'user')]
+  const out = prepare(kept, [{ op: 'collapse', from_index: 1, to_index: 7, keep: [2, 7], summary: 's' }])
+  expect(out.errors).toEqual([])
+  expect(out.queued).toEqual([expect.objectContaining({ from_index: 1, to_index: 5, keep: [2], anchors: [fingerprint(kept[1]!), fingerprint(kept[5]!), fingerprint(kept[2]!)] })])
+  const none = prepare(kept, [{ op: 'collapse', from_index: 3, to_index: 7, keep: [7], summary: 's' }])
+  expect(none.errors).toEqual([])
+  expect(none.queued[0]).toEqual(expect.objectContaining({ from_index: 3, to_index: 5 }))
+  expect('keep' in none.queued[0]!).toBe(false)
 })
 
 test('LocateSpan — згортання з thinking-початком на зсунутих рядках: the span is found from its last row; Locate alone would take the other thinking row at the old index', async () => {

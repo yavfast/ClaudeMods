@@ -59,9 +59,10 @@ export function isFoldRegion(v: unknown): v is FoldRegion {
 // [SP_FOLD_01_01] The region of a collapse being queued: its span is the
 // whole closed block, from its first row to its last; a task's block makes
 // the fold a task card.
-// [SP_CTX_02_03] `e` is the edit PrepareEdits queued, its end narrowed: a
-// block never ends on a thinking-only row (MarkBefore), so a collapse of the
-// block written with such rows at its end matches it.
+// [SP_CTX_02_03] `e` is the edit PrepareEdits queued, its bounds narrowed
+// (NarrowSpan): a block is narrowed by the same rule when it closes
+// (BlockBounds), so a collapse written by the block's bounds is queued as
+// written, and one written with thinking-only rows after its end matches it.
 export function regionOf(e: Edit, span: ClosedSpan | undefined): FoldRegion | undefined {
   return span && e.op === 'collapse' && e.from_index === span.from && e.to_index === span.to ? { name: span.name, kind: span.kind } : undefined
 }
@@ -1472,7 +1473,7 @@ export function prepare(
   // [SP_CTX_02_10] UnmatchedRows of the rows, when the API form was read: a
   // collapse over one is refused here as the apply would refuse it
   unmatchedRows?: ReadonlySet<number>,
-  // `notes`: a NARROWED line per collapse whose end NarrowEnd moved
+  // `notes`: a NARROWED line per collapse whose bounds NarrowSpan moved
 ): { queued: QueuedEdit[]; errors: string[]; notes: string[] } {
   const queued: QueuedEdit[] = []
   const errors: string[] = []
@@ -1491,13 +1492,15 @@ export function prepare(
       return void queued.push(edit)
     }
     if (indexError && (edit.op === 'collapse' || edit.op === 'rewrite' || edit.op === 'describe')) return void errors.push(`${describeEdit(edit)}: ${indexError}`)
-    // [SP_CTX_02_03] NarrowEnd: every later check, the refusals' texts and
+    // [SP_CTX_02_03] NarrowSpan: every later check, the refusals' texts and
     // the queued edit name the narrowed range
     let target: Edit = edit
     if (edit.op === 'collapse') {
-      const narrow = narrowed(rows, edit)
-      if (narrow !== edit) notes.push(NARROWED('collapse', edit.from_index, edit.to_index, narrow.to_index))
-      target = narrow
+      const span = narrowing(rows, edit)
+      if (span) {
+        notes.push(NARROWED('collapse', edit.from_index, edit.to_index, span))
+        target = withSpan(edit, span)
+      }
     }
     const name = describeEdit(target)
     const checked = target.op === 'state' ? prepareState(rows, target, pinned, [...pending, ...queued]) : checkTarget(rows, target, hasMedia)
@@ -1525,11 +1528,20 @@ export function prepare(
 export const UNTRACKED_ROW = (i: number) => `row #${i} cannot be tracked (no text, no tool call); use a neighbouring row`
 export const UNTRACKED_END = (i: number) => `row #${i} holds only thinking and cannot end a range; end it at a row with text or a tool call`
 
+// [SP_CTX_02_03] NarrowSpan's answer: the bounds left, and what moved them:
+// `pairs` a call parted from its result, `thinking` rows of thinking alone at
+// the end.
+export type Narrowing = { from: number; to: number; pairs: boolean; thinking: boolean }
+
+const WHY_PAIRS = 'a range holds each tool call together with its result'
+const WHY_THINKING = 'a row that holds only thinking cannot end a range'
+const WHY_BOTH = `${WHY_PAIRS} and cannot end on a row that holds only thinking`
+
 // [SP_CTX_02_03] [SP_CTX_02_11] NARROWED: the line of a `context_edit` or a
-// `context_tag` answer about a range whose end NarrowEnd moved; `what` is
+// `context_tag` answer about a range whose bounds NarrowSpan moved; `what` is
 // "collapse" or "the range".
-export const NARROWED = (what: string, from: number, to: number, end: number) =>
-  `Narrowed: ${what} #${from}..#${to} to #${from}..#${end} (a row that holds only thinking cannot end a range).`
+export const NARROWED = (what: string, from: number, to: number, span: Narrowing) =>
+  `Narrowed: ${what} #${from}..#${to} to #${span.from}..#${span.to} (${span.pairs ? (span.thinking ? WHY_BOTH : WHY_PAIRS) : WHY_THINKING}).`
 
 // [SP_CTX_02_03] NarrowEnd: the last row of `from..to` that is not an
 // assistant row of thinking alone; below `from` when the range has no other
@@ -1545,20 +1557,71 @@ export function narrowEnd(rows: readonly SessionMessage[], from: number, to: num
   return end
 }
 
+// [SP_CTX_02_03] NarrowSpan: a stretch inside `from..to` that holds each call
+// with its result and ends on a row an anchor can find. A call with no result
+// in the range goes with all after it (the result may not exist yet: a call
+// of the response that lists the rows), a result whose call lies before the
+// range goes with all before it, repeated until nothing moves, then
+// NarrowEnd. So the stretch is what lies after the last result without its
+// call and before the first call without its result: the ends of a range
+// are trimmed, the range is never widened, and a whole pair on the far side
+// of such a row is not looked for. Undefined when nothing is left. One rule
+// for PrepareEdits, a `disposable` range, a closed block (BlockBounds) and
+// the stage-end advice. Pure.
+export function narrowSpan(rows: readonly SessionMessage[], from: number, to: number): Narrowing | undefined {
+  let a = from
+  let b = to
+  for (;;) {
+    const answered = new Set<string>()
+    for (let i = a; i <= b; i++) for (const r of resultsOf(rows[i]!)) answered.add(r.tool_use_id)
+    const made = new Set<string>()
+    let first = a
+    let last = b
+    for (let i = a; i <= last; i++) {
+      if (resultsOf(rows[i]!).some(r => !made.has(r.tool_use_id))) first = i + 1
+      if (rows[i]!.toolUses.some(u => !answered.has(u.tool_use_id))) last = i - 1
+      for (const u of rows[i]!.toolUses) made.add(u.tool_use_id)
+    }
+    if (first > last) return undefined
+    if (first === a && last === b) break
+    a = first
+    b = last
+  }
+  // a row of thinking alone holds no call and no result: the pairs stay whole
+  const end = narrowEnd(rows, a, b)
+  return end < a ? undefined : { from: a, to: end, pairs: a !== from || b !== to, thinking: end !== b }
+}
+
+// [SP_CTX_02_03] [SP_CTX_02_11] Why a range NarrowSpan leaves nothing of (or,
+// for a `disposable` range, one row) is refused: the parted pairs of the
+// range as written, or UNTRACKED_END for a range of thinking rows alone.
+export function spanRefusal(rows: readonly SessionMessage[], from: number, to: number): string {
+  return pairingError(rows, from, to) ?? UNTRACKED_END(to)
+}
+
+type CollapseEdit = Extract<Edit, { op: 'collapse' }>
+
 // [SP_FOLD_02_04] BAD_KEEP: a row of `keep` outside the range or not the person's.
-function badKeep(rows: readonly SessionMessage[], edit: Extract<Edit, { op: 'collapse' }>): boolean {
+function badKeep(rows: readonly SessionMessage[], edit: CollapseEdit): boolean {
   return (edit.keep ?? []).some(k => k < edit.from_index || k > edit.to_index || !personRowKind(rows[k]))
 }
 
-// [SP_CTX_02_03] The collapse with its end narrowed, or the edit itself when
-// an earlier check refuses it (BAD_KEEP, the bounds), nothing moves, or the
-// range holds only thinking rows (UNTRACKED_END, from checkTarget). `keep`
-// stands: its rows are the person's, so none lies among the rows left out.
-function narrowed<E extends Extract<Edit, { op: 'collapse' }>>(rows: readonly SessionMessage[], edit: E): E {
+// [SP_CTX_02_03] The narrowing of a collapse, or undefined when an earlier
+// check refuses it (the bounds, BAD_KEEP on the range as written), nothing
+// moves, or nothing is left (checkTarget then refuses with SpanRefusal).
+function narrowing(rows: readonly SessionMessage[], edit: CollapseEdit): Narrowing | undefined {
   const { from_index: from, to_index: to } = edit
-  if (!(from >= 0 && to >= from && to < rows.length) || badKeep(rows, edit)) return edit
-  const end = narrowEnd(rows, from, to)
-  return end === to || end < from ? edit : { ...edit, to_index: end }
+  if (!(from >= 0 && to >= from && to < rows.length) || badKeep(rows, edit)) return undefined
+  const span = narrowSpan(rows, from, to)
+  return span && (span.from !== from || span.to !== to) ? span : undefined
+}
+
+// [SP_CTX_02_03] The collapse over the narrowed range; the rows of `keep`
+// left outside it go from the edit: the collapse does not touch them anyway.
+function withSpan<E extends CollapseEdit>(edit: E, span: Narrowing): E {
+  const keep = edit.keep?.filter(k => k >= span.from && k <= span.to)
+  const { keep: _, ...rest } = edit
+  return { ...rest, from_index: span.from, to_index: span.to, ...(keep?.length ? { keep } : {}) } as E
 }
 
 // [SP_CTX_02_03] The target rules of one well-formed edit; the queued edit or
@@ -1579,9 +1642,11 @@ function checkTarget(rows: readonly SessionMessage[], edit: Edit, hasMedia: (own
       if (badKeep(rows, edit)) return BAD_KEEP
       if (!(from >= 0 && to >= from && to < rows.length)) return `indexes out of range (0..${rows.length - 1})`
       // [SP_CTX_02_03] the last row anchors the range (LocateSpan); prepare
-      // narrowed the end already, so this is a range of thinking rows alone
-      if (thinkingOnly(rows[to]!)) return UNTRACKED_END(to)
-      return pairingError(rows, from, to) ?? { ...edit, anchors: [fingerprint(rows[from]!), fingerprint(rows[to]!), ...keep.map(k => fingerprint(rows[k]!))] }
+      // narrowed the range already (NarrowSpan), so a pair still parted or
+      // an end of thinking alone means nothing was left of it
+      const split = pairingError(rows, from, to)
+      if (split || thinkingOnly(rows[to]!)) return split ?? UNTRACKED_END(to)
+      return { ...edit, anchors: [fingerprint(rows[from]!), fingerprint(rows[to]!), ...keep.map(k => fingerprint(rows[k]!))] }
     }
     case 'rewrite': {
       const row = rows[edit.index]

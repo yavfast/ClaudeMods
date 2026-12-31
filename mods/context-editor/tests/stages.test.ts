@@ -14,6 +14,7 @@ import {
   calibrate,
   calibrateBeforeApply,
   chainOf,
+  closeStage,
   MAX_DEPTH,
   recallScope,
   TASK_CARD,
@@ -303,6 +304,62 @@ test('context_tag — REPORT_FAILED: the stage is closed and written; the result
   expect(text).toContain('Stage "A" closed; its report failed: api down; call context_list')
 })
 
+// [SP_CTX_02_29] [SP_CTX_02_03] CloseStage narrows the block (NarrowSpan)
+test('CloseStage — блок із цілих пар: calls of the same response before the close with no results yet end no block; a result whose call stays before the block starts none; a collapse by the block bounds is queued as written with the region; a block with no whole row is empty; a region opened in the same call starts right after the closed block', async () => {
+  // 0 go, 1 plan, 2..3 the pair a, 4 done, 5..6 calls of the closing response (no results yet), 7 the close
+  const r: SessionMessage[] = [prompt('go'), reply('plan'), callRow('a'), result('a'), reply('done'), callRow('x', 'Bash'), callRow('y', 'mcp__visual__session_view'), callRow('close', 'mcp__context-editor__context_tag')]
+  const open = (after: number) => reg({ stage: { name: 'A', after: markBefore(r, after), openedTurn: 0 } })
+  const bounds = (b: ClosedBlock) => [startOf(r, b.after), markIndex(r, b.end)]
+  const closed = closeStage(open(1), r, 7)!
+  expect(bounds(closed.block)).toEqual([1, 4])
+  expect(closed.block.name).toBe('A')
+  // the bounds the report names are the bounds PrepareEdits takes
+  const out = prepare(r, [{ op: 'collapse', from_index: 1, to_index: 4, summary: 'S' }])
+  expect(out.errors).toEqual([])
+  expect(out.notes).toEqual([])
+  // the block as it stood before: its end parted the calls x and y from their results
+  expect(prepare(r, [{ op: 'collapse', from_index: 1, to_index: 6, summary: 'S' }]).notes.length).toBe(1)
+  // the stage was opened beside the call a: its block starts after the result of a
+  expect(bounds(closeStage(open(3), r, 7)!.block)).toEqual([4, 4])
+  // whole pairs: the block as it was
+  const whole = r.slice(0, 5)
+  const plain = closeStage(reg({ stage: { name: 'A', after: markBefore(whole, 1), openedTurn: 0 } }), whole, 5)!.block
+  expect([plain.after, plain.end]).toEqual([markBefore(whole, 1), markBefore(whole, 5)])
+  // no whole row in the block (the open calls alone): an empty block, its end is its start
+  const none = closeStage(open(5), r, 7)!.block
+  expect([none.after, none.end]).toEqual([markBefore(r, 5), markBefore(r, 5)])
+  // close and open in one call: the calls x and y, left out of A, start B (their results will stand in it)
+  const tagged = (list: SessionMessage[], after: number) => harness(reg({ stage: { name: 'A', after: markBefore(list, after), openedTurn: 0 } }), list)
+  let h = tagged(r, 1)
+  let text = await tagCall(h.io, [{ op: 'close' }, { op: 'open', stage: 'B' }], undefined, 'close')
+  expect(text).toContain('Stage "A" closed: rows #1..#4')
+  expect(text).toContain('Stage "B" opened; its block starts at #5.')
+  // an open that closes A itself does the same
+  h = tagged(r, 1)
+  text = await tagCall(h.io, [{ op: 'open', stage: 'B' }], undefined, 'close')
+  expect(h.log.tags.lastClosed).toEqual(expect.objectContaining({ name: 'A', end: markBefore(r, 5) }))
+  expect(text).toContain('Stage "B" opened; its block starts at #5.')
+  // an index wins; whole pairs up to the call: the next region starts at the call, as before
+  h = tagged(r, 1)
+  expect(await tagCall(h.io, [{ op: 'close' }, { op: 'open', stage: 'B', index: 6 }], undefined, 'close')).toContain('Stage "B" opened; its block starts at #6.')
+  // a region with a start of its own ends the rule: the one nested in it starts at the call's row, not before its parent
+  h = tagged(r, 1)
+  text = await tagCall(h.io, [{ op: 'open', stage: 'P', index: 6 }, { op: 'open', stage: 'Q', nested: true }], undefined, 'close')
+  expect(text).toContain('Stage "P" opened; its block starts at #6.')
+  expect(text).toContain('Stage "Q" opened inside "P"; its block starts at #7.')
+  // a block narrowed to empty: the region opened in the same call starts at that block's start
+  h = tagged(r, 5)
+  text = await tagCall(h.io, [{ op: 'close' }, { op: 'open', stage: 'B' }], undefined, 'close')
+  expect(text).toContain('no rows in it.')
+  expect(text).toContain('Stage "B" opened; its block starts at #5.')
+  const plainRows = [...whole, callRow('close', 'mcp__context-editor__context_tag')]
+  h = tagged(plainRows, 1)
+  expect(await tagCall(h.io, [{ op: 'close' }, { op: 'open', stage: 'B' }], undefined, 'close')).toContain('Stage "B" opened; its block starts at #5.')
+  // an empty block
+  const empty = closeStage(open(7), r, 7)!.block
+  expect([empty.after, empty.end]).toEqual([markBefore(r, 7), markBefore(r, 7)])
+})
+
 test('context_tag — закриття без звіту: io.report absent: the stage closes and the result says only "Stage \"A\" closed."', async () => {
   const r = rows()
   const { io, log } = harness(reg({ stage: { name: 'A', after: mark(r, 3), openedTurn: 0 } }), r, { report: undefined })
@@ -460,7 +517,7 @@ test('Межі завдання від запиту: open task takes the prompt 
   expect(h.log.tags.lastClosed).toEqual(expect.objectContaining({ name: 'S', end: mark(r, 4) }))
   // a task opened in this turn (after its prompt): it ends before the call, the next task starts there
   r = twoTurns([use('w'), result('w')])
-  h = harness(reg({ stage: { name: 'T', after: mark(r, 5), openedTurn: 1, kind: 'task' } }), r)
+  h = harness(reg({ stage: { name: 'T', after: mark(r, 4), openedTurn: 1, kind: 'task' } }), r)
   text = await tagCall(h.io, [{ op: 'open', task: 'U' }])
   expect(h.log.tags.lastClosed!.end).toEqual(mark(r, 6))
   expect(text).toContain('Task "U" opened; its block starts at #7.')
@@ -1351,14 +1408,17 @@ test('markClose: a lost stage start becomes null; a lost lastClosed.end stays as
   expect(staged.lastClosed).toEqual({ name: 'S', after: null, end: mark(list, 20), turn: 1 })
   // [SP_FOLD_01_04] an inner region whose start is lost starts with the region
   // around it, never at the head before it: the block, the marks, the header
-  const task = { name: 'T', after: mark(list, 5), openedTurn: 0, kind: 'task' as const }
+  const task = { name: 'T', after: mark(list, 4), openedTurn: 0, kind: 'task' as const }
   const chained = reg({ turn: 1, outer: [task], stage: { name: 'S', after: gone, openedTurn: 0 } })
-  expect(markClose(chained, list).lastClosed).toEqual({ name: 'S', after: mark(list, 5), end: mark(list, 20), turn: 1 })
-  expect(markLabels(list, chained).get(6)).toEqual(['[task ▶ T]', '[stage ▶ S]'])
+  expect(markClose(chained, list).lastClosed).toEqual({ name: 'S', after: mark(list, 4), end: mark(list, 20), turn: 1 })
+  expect(markLabels(list, chained).get(5)).toEqual(['[task ▶ T]', '[stage ▶ S]'])
   expect(markLabels(list, chained).get(0)).toBeUndefined()
   const head = telemetryText(await telemetry(list, chained, async () => USAGE))
-  expect(head).toContain('stage "S" open from #6 (opened 1 turn(s) ago)')
-  expect(head).toContain('its start row is gone, so it runs from #6')
+  expect(head).toContain('stage "S" open from #5 (opened 1 turn(s) ago)')
+  expect(head).toContain('its start row is gone, so it runs from #5')
+  // [SP_CTX_02_03] BlockBounds: a region that starts on the result of a call left before it (#6, the result of p2) gives a block from the row after
+  const beside = reg({ turn: 1, stage: { name: 'S', after: mark(list, 5), openedTurn: 0 } })
+  expect(markClose(beside, list).lastClosed).toEqual({ name: 'S', after: mark(list, 6), end: mark(list, 20), turn: 1 })
 })
 
 // ---- [SP_CTX_02_14] RelocateMark (RebindTags of the stage marks)

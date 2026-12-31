@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-30
+> **Updated:** 2026-12-31
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (теги, псевдоніми, поточна розмова). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -60,7 +60,7 @@
 | context_tag | слот стану | `add state` на #5 (текст агента), потім `add state` на #9 | один тег `state` на #9; результат `The state slot moved from #5 to #9.` |
 | context_tag | слот стану не там | `add state` на рядок з викликом / на результат за `tool_use_id` / рядок лише з thinking | BAD_TARGET |
 | context_tag | disposable на слоті стану | `state` на #1; `add disposable` за `index: 1` без `to` / за `index: 4` (інший текстовий рядок агента) | BAD_TARGET, тег `state` лишається / тег поставлено |
-| context_tag | діапазон з кінцем лише з thinking | рядки: промпт; thinking; `tool_use a`; результат a; текст; thinking. `add disposable` з `index: 2`, `to: 5` / `index: 4`, `to: 5` / `index: 3`, `to: 5` | тег-діапазон з `toHint` = 4 і `toAnchor` рядка #4, рядок `Narrowed: the range #2..#5 to #2..#4 (…)` / BAD_RANGE `row #5 holds only thinking and cannot end a range`, рядка NARROWED немає / BAD_RANGE: звужений діапазон `#3..#4` розриває пару `a`, рядок `Narrowed: the range #3..#5 to #3..#4 (…)` лишається [тест: TSTX-6] |
+| context_tag | діапазон: звуження меж (NarrowSpan) | рядки: промпт; thinking; `tool_use a`; результат a; текст; thinking; `tool_use b`; результат b; текст. `add disposable` з `index: 2`, `to: 5` / `index: 4`, `to: 5` / `index: 0`, `to: 5` / `index: 3`, `to: 5` / `index: 2`, `to: 6` / `index: 3`, `to: 7` при тегу `review` на рядку #4 / те саме при тегу `pin` чи `state` на рядку #4 | тег-діапазон з `toHint` = 4 і `toAnchor` рядка #4, рядок `Narrowed: the range #2..#5 to #2..#4 (…)` / BAD_RANGE `row #5 holds only thinking and cannot end a range`, рядка NARROWED немає / BAD_RANGE (HEAD_ROW на звуженому `#0..#4`), рядок NARROWED лишається / BAD_RANGE з текстом цілісності пар на `#3..#5` (після звуження лишився один рядок), рядка немає / тег-діапазон `#2..#4`, рядок NARROWED з обома причинами / тег-діапазон з якорем і `hint` рядка #4 та `toHint` = 7 замість тегу `review` того рядка, рядок `Narrowed: the range #3..#7 to #4..#7 (a range holds each tool call together with its result).` / BAD_RANGE `the narrowed range starts at row #4, which carries your <pin\|state> tag; …`, тег лишається [тест: TSTX-6] |
 | context_tag | діапазон | `add disposable` з `index: 4`, `to: 7`, note — пари цілі / `to: 5` розриває пару / у діапазоні `pin` чи слот стану / у діапазоні лише рядки, які заміна обходить / діапазон від рядка 0 розмови | тег-діапазон / BAD_RANGE / тег-діапазон: заміна обійде пін і слот ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)) / BAD_RANGE (NOTHING_TO_FOLD) / BAD_RANGE (HEAD_ROW) [тест: «context_tag — діапазон»] |
 | context_tag | зняття діапазону | `remove` з `index: 4` | тег-діапазон, що починається на #4, знято |
 | context_tag | агентський review | `add review` на пару | `reason = agent` |
@@ -143,6 +143,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-31 | рядок «context_tag — діапазон: звуження меж (NarrowSpan)» замість «діапазон з кінцем лише з thinking»: діапазон, що розриває пару, звужується з обох меж ([task_20261231_124233_pair-split-narrow](../.dev_flow/tasks/task_20261231_124233_pair-split-narrow.md)) |
 | 2026-12-30 | рядок «context_tag — діапазон з кінцем лише з thinking» ([task_20261230_144436_thinking-range-end](../.dev_flow/tasks/task_20261230_144436_thinking-range-end.md)) |
 | 2026-12-22 | Аудит docs: рядок AutoTag «копія промпту» — без вилученого R1 |
 | 2026-11-14 | PL_FOLD, фаза 3 ([SP_FOLD_02_04](./context_folds.sp.md#SP_FOLD_02_04)): рядки «context_tag — діапазон» і «слова людини в цілі тегу» — діапазон із піном чи слотом стану ставиться, BAD_RANGE для NOTHING_TO_FOLD і HEAD_ROW, PERSON_TAG лише для доставленого посеред ходу |

@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-12-24
-> **Updated:** 2026-12-30
+> **Updated:** 2026-12-31
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Контракти 02_75, 02_85, 02_86 специфікації [SP_CTX](./context_editor.sp.md): порада стиснути завершений етап у мить, коли агент позначає його кінець у плані представлення сесії ([C_CTX_DEC_45](./context_editor.methods.concept.md#C_CTX_DEC_45)); що агент винен кожній пораді ([C_CTX_DEC_49](./context_editor.methods.concept.md#C_CTX_DEC_49)); прохання відкрити навичку, яке йде з промптами, доки її не відкрито ([C_CTX_DEC_50](./context_editor.methods.concept.md#C_CTX_DEC_50)). Контракт 02_76 (частина навички з першим промптом) замінено контрактом 02_86. Третя зміна того самого рішення, мовчання за вердикту «невигідно поки», — у [SP_CTX_02_37](./context_editor.telemetry.sp.md#SP_CTX_02_37).
@@ -45,7 +45,7 @@ Processing logic (pseudocode):
                 # рядок 0 згорнути не можна (HEAD_ROW); закритий інструментом блок свою пораду вже мав
         end = carrier less the text rows of its response right before it
         parts = the stretches of from + 1 .. end − 1 between the rows PersonDelivered (SP_CTX_02_58) holds for   # повідомлення людини, доставлене посеред ходу: такий результат context_edit згорнути не дасть
-        each part = WholePairs(part)                                     # без країв, що розривають пару: виклик без результату в частині — з усім після нього, результат без виклику — з усім перед ним; і без рядків самих роздумів у кінці (такий кінець PrepareEdits звузив би сам, NarrowEnd; порада називає вже точні межі)
+        each part = NarrowSpan(part)                                     # SP_CTX_02_03: без країв, що розривають пару (виклик без результату в частині — з усім після нього, результат без виклику — з усім перед ним), і без рядків самих роздумів у кінці; те саме звуження PrepareEdits зробив би сам, порада називає вже точні межі
         first, last = the largest part by chars; none left: RETURN none
         IF a queued edit touches a row of first..last: RETURN none       # агент уже стискає
         keep = p = TurnPrompt(rows, carrier); IF p not in first..last OR PersonRow(p) = no (самі медіа): keep = none   # запит людини цього ходу лишається дослівно

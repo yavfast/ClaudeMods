@@ -1099,7 +1099,7 @@ function thinkingRows(): SessionMessage[] {
   return [prompt('go'), think(), use('a', 'Read'), result('a', 'x'), reply('done'), think(), use('b', 'Grep'), result('b', 'y'), reply('end')]
 }
 
-test('context_tag — рядок лише з thinking: a pin, a disposable or a review on it alone is TARGET_NOT_FOUND; a remove finds no tag; a range may start there; one that ends there is narrowed to the row before (NarrowEnd), and with no other row after its first it is BAD_RANGE', async () => {
+test('context_tag — рядок лише з thinking: a pin, a disposable or a review on it alone is TARGET_NOT_FOUND; a remove finds no tag; a range may start there; one that ends there is narrowed to the row before (NarrowEnd), one that parts a call from its result to whole pairs (NarrowSpan), and with one row left it is BAD_RANGE', async () => {
   const list = thinkingRows()
   for (const raw of [
     { op: 'add', kind: 'pin', index: 1 },
@@ -1123,12 +1123,37 @@ test('context_tag — рядок лише з thinking: a pin, a disposable or a 
   expect(end.rejected[0]!.code).toBe('BAD_RANGE')
   expect(end.rejected[0]!.reason).toContain('row #5 holds only thinking')
   expect(end.lines).toEqual([])
-  // narrowed, then refused by a later check: the refusal names the narrowed range and the line stays
+  // narrowed, then refused by a later check (HEAD_ROW): the line stays
+  const head = applyTagRequests(reg([]), list, [{ op: 'add', kind: 'disposable', index: 0, to: 5, note: 'n' }])
+  expect(head.added).toBe(0)
+  expect(head.rejected[0]!.code).toBe('BAD_RANGE')
+  expect(head.lines).toEqual(['Narrowed: the range #0..#5 to #0..#4 (a row that holds only thinking cannot end a range).'])
+  // [SP_CTX_02_11] NarrowSpan: one row left of the range (the result of "a" goes with all before it, the thinking row from the end)
   const split = applyTagRequests(reg([]), list, [{ op: 'add', kind: 'disposable', index: 3, to: 5, note: 'n' }])
   expect(split.added).toBe(0)
   expect(split.rejected[0]!.code).toBe('BAD_RANGE')
-  expect(split.rejected[0]!.reason).toContain('#3..#4')
-  expect(split.lines).toEqual(['Narrowed: the range #3..#5 to #3..#4 (a row that holds only thinking cannot end a range).'])
+  expect(split.rejected[0]!.reason).toContain('range #3..#5 splits a tool call from its result (a); widen or narrow it')
+  expect(split.lines).toEqual([])
+  // the end on a call with no result in the range, a thinking row before it: both reasons
+  const open = applyTagRequests(reg([]), list, [{ op: 'add', kind: 'disposable', index: 2, to: 6, note: 'n' }])
+  expect(open.rejected).toEqual([])
+  expect(open.registry.tags.map(t => t.target)).toEqual([{ anchor: fingerprint(list[2]!), hint: 2, toAnchor: fingerprint(list[4]!), toHint: 4 }])
+  expect(open.lines).toEqual(['Narrowed: the range #2..#6 to #2..#4 (a range holds each tool call together with its result and cannot end on a row that holds only thinking).'])
+  // the start on a result whose call lies before the range: the tag stands on the narrowed start and replaces that row's tag
+  const review: Tag = { kind: 'review', target: { anchor: fingerprint(list[4]!), hint: 4 }, created_turn: 0, reason: 'agent' }
+  const start = applyTagRequests(reg([review]), list, [{ op: 'add', kind: 'disposable', index: 3, to: 7, note: 'n' }])
+  expect(start.rejected).toEqual([])
+  expect(start.registry.tags.map(t => [t.kind, t.target])).toEqual([['disposable', { anchor: fingerprint(list[4]!), hint: 4, toAnchor: fingerprint(list[7]!), toHint: 7 }]])
+  expect(start.lines).toEqual(['Narrowed: the range #3..#7 to #4..#7 (a range holds each tool call together with its result).'])
+  // a pin or the state slot on the narrowed start is not replaced: the agent did not name that row
+  for (const kind of ['pin', 'state'] as const) {
+    const held: Tag = { kind, target: { anchor: fingerprint(list[4]!), hint: 4 }, created_turn: 0 }
+    const kept = applyTagRequests(reg([held]), list, [{ op: 'add', kind: 'disposable', index: 3, to: 7, note: 'n' }])
+    expect(kept.added).toBe(0)
+    expect(kept.rejected[0]!.code).toBe('BAD_RANGE')
+    expect(kept.rejected[0]!.reason).toContain(`the narrowed range starts at row #4, which carries your ${kind} tag; start the range at another row, or remove that tag first`)
+    expect(kept.registry.tags).toEqual([held])
+  }
   // a range that ends elsewhere is taken as written
   expect(applyTagRequests(reg([]), list, [{ op: 'add', kind: 'disposable', index: 1, to: 4, note: 'n' }]).lines).toEqual([])
 })
@@ -1157,6 +1182,13 @@ test('context_edit — згортання з кінцем лише з thinking: 
   // a deferred call gives the line too
   const later = queueEdits({ ...EMPTY_QUEUE }, list, { edits: [{ op: 'collapse', from_index: 1, to_index: 5, summary: 'S' }], defer: true })
   expect('deny' in later ? [] : later.warnings).toEqual([line])
+  // [SP_CTX_02_03] NarrowSpan: the end on the call "b", whose result lies past the range
+  const open = queue({ op: 'collapse', from_index: 1, to_index: 6, summary: 'S' })
+  const both = 'Narrowed: collapse #1..#6 to #1..#4 (a range holds each tool call together with its result and cannot end on a row that holds only thinking).'
+  expect(open.errors).toEqual([])
+  expect(open.warnings).toEqual([both])
+  expect(open.queue.edits).toEqual([expect.objectContaining({ op: 'collapse', from_index: 1, to_index: 4, region: { name: 'reading', kind: 'stage' } })])
+  expect(queuedText(open.queue, open.queued, open.errors, open.warnings)).toContain(both)
 })
 
 test('LocateSpan — діапазон з thinking-початком: rows shifted by 3 with another thinking row at the old index: the range is found from its last row, not at the old index', async () => {

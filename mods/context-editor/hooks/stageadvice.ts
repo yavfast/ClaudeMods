@@ -8,9 +8,9 @@
 import type { SessionMessage } from 'claude-code'
 import { breakEven, cacheCost, cacheShape, requestsSoFar, verdictOf, type Verdict } from './cache'
 import { personDelivered, type QueuedDelivery } from './deliveries'
-import { collectMedia, indexRows, MAX_KEEP, narrowEnd, OWN_TOOLS, personRowKind, touchedBy, unmatchedIn } from './edits'
+import { collectMedia, indexRows, MAX_KEEP, narrowSpan, OWN_TOOLS, personRowKind, touchedBy, unmatchedIn } from './edits'
 import { answerText, claim, given, HINT_BATCH, HINT_CANDIDATES, measure, once, requestsText, stepThreshold, SUGGESTION, verdictText, type Deadline, type HintIO, type HintMemo, type HintOutcome } from './hints'
-import { charsOf, isCollapseRow, resultsOf, rowChars } from './rows'
+import { charsOf, isCollapseRow, rowChars } from './rows'
 import { carrierRow, markIndex, tokensText, turnPrompt } from './stages'
 import type { TagRegistry } from './tags'
 
@@ -40,33 +40,6 @@ export function planStageEnd(call: { tool: string; input: unknown }, done: { tex
 
 export type StageSpan = { first: number; last: number; keep?: number }
 
-// The rows a..b without the ends that would part a call from its result: a
-// call whose result lies past b goes with all after it, a result whose call
-// lies before a goes with all before it. Undefined when nothing is left.
-function wholePairs(rows: readonly SessionMessage[], a: number, b: number): { first: number; last: number } | undefined {
-  for (;;) {
-    const answered = new Set<string>()
-    for (let i = a; i <= b; i++) for (const r of resultsOf(rows[i]!)) answered.add(r.tool_use_id)
-    const made = new Set<string>()
-    let first = a
-    let last = b
-    for (let i = a; i <= last; i++) {
-      if (resultsOf(rows[i]!).some(r => !made.has(r.tool_use_id))) first = i + 1
-      if (rows[i]!.toolUses.some(u => !answered.has(u.tool_use_id))) last = i - 1
-      for (const u of rows[i]!.toolUses) made.add(u.tool_use_id)
-    }
-    if (first > last) return undefined
-    if (first === a && last === b) {
-      // [SP_CTX_02_03] a range cannot end on a row of thinking alone: the
-      // advice names the end PrepareEdits would narrow it to (NarrowEnd)
-      last = narrowEnd(rows, first, last)
-      return first <= last ? { first, last } : undefined
-    }
-    a = first
-    b = last
-  }
-}
-
 // [SP_CTX_02_75] The rows a stage record would stand for: from after the last
 // collapse record or the block a close reported (never row 0: HEAD_ROW) to
 // the last row before the call at `carrier`, less the text of that response,
@@ -87,10 +60,12 @@ export function stageSpan(rows: readonly SessionMessage[], reg: Pick<TagRegistry
   let at = from + 1
   for (let i = at; i <= end; i++) {
     if (i < end && !personDelivered(rows, i, delivered)) continue
-    const part = wholePairs(rows, at, i - 1)
-    const chars = part ? charsOf(rows, part.first, part.last) : 0
+    // [SP_CTX_02_03] the bounds PrepareEdits would narrow the part to
+    // (NarrowSpan): whole call pairs, no row of thinking alone at the end
+    const part = narrowSpan(rows, at, i - 1)
+    const chars = part ? charsOf(rows, part.from, part.to) : 0
     if (part && chars > size) {
-      best = part
+      best = { first: part.from, last: part.to }
       size = chars
     }
     at = i + 1

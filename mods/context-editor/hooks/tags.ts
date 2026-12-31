@@ -17,9 +17,9 @@ import {
   prepare,
   touchedBy,
   thinkingOnly,
-  narrowEnd,
+  narrowSpan,
   NARROWED,
-  UNTRACKED_END,
+  spanRefusal,
   touchesPin,
   UNTRACKED_ROW,
   type Edit,
@@ -159,6 +159,12 @@ export function withTitle(reg: TagRegistry, title: TitleState | undefined): TagR
 export const EMPTY_REGISTRY: TagRegistry = { tags: [], turn: 0, firstPromptPinned: false, introduced: false, notes: [], nextNote: 1 }
 
 const KINDS: readonly string[] = ['pin', 'disposable', 'review', 'state']
+
+// [SP_CTX_02_11] BAD_RANGE: NarrowSpan moved the start of a `disposable` range
+// onto a row that carries a pin or the state slot; a tag stands for one row,
+// and the mod replaces none the agent did not name.
+export const NARROWED_ONTO = (i: number, kind: 'pin' | 'state') =>
+  `the narrowed range starts at row #${i}, which carries your ${kind} tag; start the range at another row, or remove that tag first`
 
 // [SP_CTX_01_09] Every field of one stored tag, by type and constraint.
 function isTag(raw: unknown): raw is Tag {
@@ -519,6 +525,10 @@ export function applyTagRequests(
   const prompt = turnPrompt(rows, carrier)
   const idle = prompt > 0 && !turnWorked(rows, prompt, carrier)
   let closedFloor = stages.lastClosed ? startOf(rows, stages.lastClosed.end) : 0
+  // [SP_CTX_02_11] the end of the block a request of this call closed before
+  // the call's row: a region opened next starts right after it, so the calls
+  // the narrowed block left out (NarrowSpan) belong to that region
+  let closedHere: RowMark | null | undefined
   raws.forEach((raw, n) => {
     const reject = (code: TagError, why: string) => {
       if (r.op === 'open') openRefused = true
@@ -559,6 +569,7 @@ export function applyTagRequests(
       const closed = closeStage(stages, rows, late ? prompt : carrier, keep)!
       stages = closed.registry
       closedFloor = startOf(rows, closed.block.end)
+      closedHere = late ? undefined : closed.block.end
       out.events.push({ close: closed.block, depth: closed.depth, names: closed.names })
       out.changed = true
       return
@@ -577,9 +588,11 @@ export function applyTagRequests(
       const deepest = chain.at(-1)
       const keep = task ? 0 : r.nested === true || !deepest || isTask(deepest) ? chain.length : chain.length - 1
       if (keep >= MAX_DEPTH) return reject('DEPTH_FULL', `${MAX_DEPTH} regions are open already; close one first`)
-      let after: RowMark | null = markBefore(rows, carrier)
+      let after: RowMark | null = closedHere !== undefined ? closedHere : markBefore(rows, carrier)
       // the row before which the regions this open closes end
       let end = carrier
+      // the start is the default one: the call's row, or the end of a block closed here
+      let plain = r.index === undefined
       if (r.index !== undefined) {
         if (indexError) return reject('INDEXES_STALE', indexError)
         if (!Number.isInteger(r.index) || !rows[r.index as number]) return reject('TARGET_NOT_FOUND', `index out of range (0..${rows.length - 1}); refresh context_list`)
@@ -595,6 +608,7 @@ export function applyTagRequests(
         const at = markBefore(rows, first)
         if (first < carrier && first >= closedFloor && startOf(rows, at) > 0 && (!closing || startOf(rows, closing.after) < prompt)) {
           after = at
+          plain = false
           if (closing) end = prompt
         }
       }
@@ -610,8 +624,13 @@ export function applyTagRequests(
       if (closed) {
         stages = closed.registry
         closedFloor = startOf(rows, closed.block.end)
+        closedHere = end === carrier ? closed.block.end : undefined
+        if (plain && closedHere !== undefined) after = closedHere
         out.events.push({ close: closed.block, depth: closed.depth, names: closed.names })
       }
+      // a region that took a start of its own ends the rule: one opened inside
+      // it next starts at the call's row, never before its parent
+      if (!plain) closedHere = undefined
       openRefused = false
       const name = (named as string).trim()
       stages = withChain(stages, [...chainOf(stages), { name, after, openedTurn: reg.turn, ...(task ? { kind: 'task' as const } : {}) }])
@@ -661,7 +680,7 @@ export function applyTagRequests(
       if (!row) return reject('TARGET_NOT_FOUND', `index out of range (0..${rows.length - 1}); refresh context_list`)
       target = { anchor: fingerprint(row), hint: index }
     }
-    const at = tags.findIndex(t => sameTarget(t.target, target))
+    let at = tags.findIndex(t => sameTarget(t.target, target))
     if (r.op === 'remove') {
       if (at < 0) return reject('NO_TAG', 'that target has no tag')
       size -= bytes(tags[at]) + 1
@@ -677,19 +696,26 @@ export function applyTagRequests(
       const to = r.to
       if (!Number.isInteger(to) || (to as number) <= from || (to as number) > rows.length - 1)
         return reject('BAD_RANGE', `"to" is the last row of the range: an integer in ${from + 1}..${rows.length - 1}`)
-      // [SP_CTX_02_11] NarrowEnd: a range that ends on thinking-only rows
-      // ends at the row before them; a range has two rows at least
-      const end = narrowEnd(rows, from, to as number)
-      if (end <= from) return reject('BAD_RANGE', UNTRACKED_END(to as number))
-      if (end !== to) out.lines.push(NARROWED('the range', from, to as number, end))
-      const span = { op: 'collapse' as const, from_index: from, to_index: end, summary: '-' }
+      // [SP_CTX_02_11] NarrowSpan: the range is narrowed to whole call pairs
+      // and to an end an anchor can find; a range has two rows at least
+      const whole = narrowSpan(rows, from, to as number)
+      if (!whole || whole.to <= whole.from) return reject('BAD_RANGE', spanRefusal(rows, from, to as number))
+      if (whole.from !== from || whole.to !== to) out.lines.push(NARROWED('the range', from, to as number, whole))
+      const span = { op: 'collapse' as const, from_index: whole.from, to_index: whole.to, summary: '-' }
       // [SP_FOLD_02_04] the replacement goes around a pin and the state
       // slot (FoldSpan): the range is refused only when nothing would fold,
       // a pair would part, or it would replace the conversation's first row
       const split = prepare(rows, [span], undefined, pinnedTargets(rows, { ...reg, tags }, ix)).errors[0]
       // (a tag has no "keep": the refusals of FoldSpan go without that advice)
       if (split) return reject('BAD_RANGE', rangeRefusal(split))
-      target = { ...(target as { anchor: string; hint: number }), toAnchor: fingerprint(rows[end]!), toHint: end }
+      target = { anchor: fingerprint(rows[whole.from]!), hint: whole.from, toAnchor: fingerprint(rows[whole.to]!), toHint: whole.to }
+      // a moved start is another target: the tag it replaces is that row's,
+      // but never a pin or the state slot the agent did not name
+      if (whole.from !== from) {
+        at = tags.findIndex(t => sameTarget(t.target, target))
+        const held = at >= 0 ? tags[at]!.kind : undefined
+        if (held === 'pin' || held === 'state') return reject('BAD_RANGE', NARROWED_ONTO(whole.from, held))
+      }
     } else if (kind === 'disposable' && row && (row.role !== 'assistant' || row.toolUses.length > 0))
       return reject('BAD_TARGET', 'by index without "to" only an assistant text row can be disposable; tag a tool result by its tool_use_id, a span by "index" and "to"')
     // [SP_CTX_01_09] the state slot changes only by a rewrite of its row or the state op: no disposable replaces it
@@ -1258,6 +1284,8 @@ export async function queueTagReplacements(io: TagIO): Promise<Replaced> {
   const rows = await io.rows()
   const ix = indexRows(rows)
   const pinned = pinnedTargets(rows, tags.value, ix)
+  // (a tag's range was narrowed when it was set, so NarrowSpan moves nothing
+  // here and the queued anchors stay the tag's: tagKey)
   const prepared = prepare(rows, tagEdits(rows, fresh, ix), undefined, pinned).queued
   // [SP_CTX_02_58] a tag whose replacement would lose the person's words now
   // is not queued but removed; the call's result names it

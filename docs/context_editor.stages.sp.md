@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-11
-> **Updated:** 2026-12-30
+> **Updated:** 2026-12-31
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 > **Used by:** [курування історії](./context_editor.curation.sp.md) — спирається на [SP_CTX_02_27](#SP_CTX_02_27), [SP_CTX_02_29](#SP_CTX_02_29)
 >
@@ -88,9 +88,17 @@ Processing logic (pseudocode):
         chain = Chain(reg)                                              # reg.outer + reg.stage, від зовнішньої до внутрішньої
         IF chain empty: error NO_STAGE
         r = chain[keep]                                                 # зовнішня з тих, що закриваються
-        reg.lastClosed = { name: r.name, after: r.after, end: MarkBefore(rows, carrier), turn: reg.turn, kind: r.kind }
+        after, end = BlockBounds(rows, r.after, carrier)
+        reg.lastClosed = { name: r.name, after, end, turn: reg.turn, kind: r.kind }
         Chain(reg) = chain[0 .. keep − 1]                               # stage = last, outer = the rest; empty → both absent
         RETURN reg.lastClosed
+
+    FUNCTION BlockBounds(rows, after, carrier) → { after, end }:      # SP_CTX_02_03: блок із цілих пар; і для закриття інструментом чи трейлером, і для блоку мітки (SP_CTX_02_30)
+        start = StartOf(rows, after)
+        whole = NarrowSpan(rows, start, min(carrier, len(rows)) − 1)
+        IF whole is none: RETURN { after, end: after }                  # жодного цілого рядка (блок без рядків або самі виклики без результатів): порожній блок, «no rows in it.»
+        RETURN { after: whole.from′ = start ? after : MarkBefore(rows, whole.from′),   # рядок перед зсунутим початком несе результат, що його зсунув
+                 end: MarkBefore(rows, whole.to′ + 1) }
 
     FUNCTION BlockReport(block, replaced?, waiting = false):            # лише виклик context_tag: між ним і звітом компактизації немає; waiting — блок, що чекав стискання (SP_CTX_DEC_37)
         key = Key()                                                     # SP_CTX_02_18, до читання рядків
@@ -126,7 +134,7 @@ Processing logic (pseudocode):
         + ListHint + NotesHint(notes) + "\n" + STAGE_ADVICE + (block.kind = task ? " " + TASK_CARD : "")   # PL_FOLD фаза 6: блок завдання, що чекає, теж просить картку
     # OptimizeText і PersonAdvice вилучено 2026-10-14: мітка не запускає ходу оптимізації (SP_CTX_DEC_37); хід стискання /compact має CompactTurnText (SP_CTX_02_42)
 
-Блок закритого етапу — від рядка після `after` (або від голови) до рядка `end` включно. `block` викликач читає з TagRegistry безпосередньо перед текстом: context_tag — щойно записаний `lastClosed` або, для блоку, що чекав, `lastClosed` до заміни; DeliverReport і Flush — `lastClosed` при `waiting = marked` у момент хука чи відправки. Реєстр `unreadable`, `lastClosed` відсутній або `waiting` не `marked` — поради немає (WAIT_NO_BLOCK). Кінець при закритті інструментом — останній рядок перед рядком із викликом `close` (MarkBefore від `carrier`, [SP_CTX_02_11](./context_editor.tags.sp.md#SP_CTX_02_11)); при закритті міткою — останній рядок ходу ([SP_CTX_02_30](#SP_CTX_02_30)).
+Блок закритого етапу — від рядка після `after` (або від голови) до рядка `end` включно. `block` викликач читає з TagRegistry безпосередньо перед текстом: context_tag — щойно записаний `lastClosed` або, для блоку, що чекав, `lastClosed` до заміни; DeliverReport і Flush — `lastClosed` при `waiting = marked` у момент хука чи відправки. Реєстр `unreadable`, `lastClosed` відсутній або `waiting` не `marked` — поради немає (WAIT_NO_BLOCK). Кінець при закритті інструментом — останній рядок перед рядком із викликом `close` (MarkBefore від `carrier`, [SP_CTX_02_11](./context_editor.tags.sp.md#SP_CTX_02_11)); при закритті міткою — останній рядок ходу ([SP_CTX_02_30](#SP_CTX_02_30)). Блок звужується до цілих пар виклику (BlockBounds над NarrowSpan, [SP_CTX_02_03](./context_editor.edits.sp.md#SP_CTX_02_03)) — і при закритті інструментом чи трейлером `close` (CloseStage), і при закритті міткою ([SP_CTX_02_30](#SP_CTX_02_30)). Виклики тієї самої відповіді, що стоять перед `close` і ще не мають результатів, у блок не входять: він закінчується останнім рядком перед ними. Результат на початку блоку, чий виклик лишився перед блоком (етап відкрито поруч з іншими викликами відповіді або за `index` на рядок результату), з блоку випадає разом з усім перед ним. Так звіт закриття називає межі, за якими `collapse` приймається без звуження і дістає назву блоку (`region`). Блок, у якому немає жодного цілого рядка (самі виклики без результатів або результат без виклику), порожній: його кінець — його початок, звіт каже `no rows in it.`. Рядки, що не ввійшли в блок, не губляться: область, відкрита в тому самому виклику `context_tag` (запитом `open` після `close` або `open`, що сам закрив область) без `index`, починається одразу після закритого блоку, а не з рядка виклику, тож ці виклики з їхніми результатами належать їй ([SP_CTX_02_11](./context_editor.tags.sp.md#SP_CTX_02_11)); коли наступну область відкриває пізніший виклик, вони лишаються між блоками, і їх бере блок без етапу наступної мітки та порада кінця етапу ([SP_CTX_02_75](./context_editor.stageadvice.sp.md#SP_CTX_02_75)), чий проміжок починається після кінця закритого блоку. До 2026-12-31 блок закінчувався рядком перед `close` як є: закриття поруч з `Bash` і `session_view` назвало блок `#22..#186` з двома викликами без результатів у кінці, і `collapse` за цими межами мод відхилив (сесія 02ede1f2; сім таких відмов у закритих сесіях).
 
 Індекси, розмір і кандидатів має лише BlockReport у результаті context_tag: між викликом і звітом компактизації немає, тож індекси правильні, і звіт із рядками блоку оновлює `listedKey`, як перелік, — інакше правка за індексом з нього без окремого `context_list` відхилялась би; звіт «no rows in it.» або з загубленим кінцем індексів рядків не перелічує і `listedKey` не оновлює. Блок, що чекав стискання, отримує той самий звіт з індексами в результаті першого `open` чи `close` після мітки (`waiting = true`): заголовок називає мітку, а порада WAIT_MOVED каже, що агент іде далі і блок більше не чекає. WaitingAdvice індексів, розміру і кандидатів не має ([SP_CTX_DEC_15](./context_editor.decisions-01.sp.md#SP_CTX_DEC_15)): вона йде на початку ходу, а між нею і правками агента можуть бути застосування, тож агент бачить межі блоку в перегляді, який однаково робить перед правками за індексами; WaitingAdvice `listedKey` не оновлює. Перегляд типово показує першу сторінку від рядка 0 (LIST_COUNT рядків), а блок у довгій розмові стоїть далі, тому ListHint просить узяти діапазон з рядка `Last block #a..#b` заголовка і перелічити рядки від `from = a` — один-два виклики `context_list`. Загублений кінець блоку (`lost`) ніколи не показується як порожній блок: звіт каже, що рядка кінця вже немає. У BlockReport порожній блок поради не має: агент нічого не ставить у чергу, а без тегів `disposable` компактизації немає ([C_CTX_03_03](./context_editor.core.concept.md#C_CTX_03_03)). WaitingAdvice не вирішує за агента: вона лише каже, що блок чекає, і що стискати його варто, коли промпт переходить до наступного етапу; промпт, що продовжує етап, лишає блок як є, а друга мітка того етапу зливає блоки ([SP_CTX_02_30](#SP_CTX_02_30)). Заміни з тегів `disposable` у пораді не рахуються: їх ставить у чергу перший `context_edit` з прийнятою правкою або `open`/`close` при очікуванні ([SP_CTX_02_13](./context_editor.tags.sp.md#SP_CTX_02_13)), і результат цього виклику їх називає.
 
@@ -164,7 +172,7 @@ Processing logic (pseudocode):
         IF NOT optimize: (close: CloseAtTurnEnd, нижче; note: нижче); write TagRegistry; status said; MarkDue(len(Chain(reg)), names) when a close closed a region; RETURN   # names — закриті області, від зовнішньої (PL_HELP фаза 7, AreaClosed)
         normalize a lost stage.after or lastClosed.after to null; a lost lastClosed.end stays (SP_CTX_01_18)
         IF NOT (reg.lastClosed present AND reg.lastClosed.turn = reg.turn):    # у цьому ході етап інструментом не закривали
-            end = MarkBefore(rows, len(rows))                                 # останній рядок ходу, разом із відповіддю з міткою
+            end = the end of BlockBounds(rows, <after of the block below>, len(rows)), which also gives the block's after   # останній рядок ходу, разом із відповіддю з міткою; блок із цілих пар (SP_CTX_02_29): початок на результаті виклику, що лишився перед блоком, зсувається за нього
             merge = reg.waiting present                                       # блок, що чекав: людина продовжила його етап — блоки зливаються
             d = last(Chain(reg)); holds = merge AND d AND StartOf(rows, d.after) ≤ StartOf(rows, reg.lastClosed.after)   # PL_FOLD фаза 5: охопна область блоку, що чекав
             IF d AND NOT holds:                                               # мітка закриває лише найглибшу область
@@ -483,6 +491,8 @@ Errors: відмов немає. Збій читання чи запису гу�
 | Date | Change |
 |------|--------|
 | 2026-12-30 | 02_32 — відсилка: кінець `collapse` і діапазону тегу на рядку лише з thinking звужується, діапазон нотатки відхиляється, як досі ([task_20261230_144436_thinking-range-end](../.dev_flow/tasks/task_20261230_144436_thinking-range-end.md)) |
+| 2026-12-31 | 02_29, 02_30 — рев'ю, раунд 1: BlockBounds — те саме звуження для блоку мітки; блок без жодного цілого рядка порожній; область, відкрита в тому самому виклику після закриття, починається одразу після закритого блоку ([task_20261231_124233_pair-split-narrow](../.dev_flow/tasks/task_20261231_124233_pair-split-narrow.md)) |
+| 2026-12-31 | 02_29 — CloseStage звужує закритий блок до цілих пар виклику (NarrowSpan): виклики тієї самої відповіді перед `close` без результатів у блок не входять ([task_20261231_124233_pair-split-narrow](../.dev_flow/tasks/task_20261231_124233_pair-split-narrow.md)) |
 | 2026-12-27 | Фаза 51: 02_27 — з промптом іде START_REQUEST, доки навичку не відкрито ([SP_CTX_02_86](./context_editor.stageadvice.sp.md#SP_CTX_02_86)); GuideText, INTRO_TEXT, GUIDE_UNREAD вилучено; розділ навички «Suggestions» |
 | 2026-12-24 | 02_77 LastMessageNote (нова): рядок людині з її останнім повідомленням після промпту мода; пам'ять відповідає, доки не ввійшло нове повідомлення (CountEntry, NoteDelivery); 02_43 — розширення VS Code від 2.1.334 малює рядок `$.ui.log` ([task_20261224_193355_last-message-note](../.dev_flow/tasks/task_20261224_193355_last-message-note.md)) |
 | 2026-12-24 | Фаза 49: 02_27 — частина навички до START_MARK ([SP_CTX_02_76](./context_editor.stageadvice.sp.md#SP_CTX_02_76)) |

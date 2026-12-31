@@ -29,6 +29,7 @@ import {
   locate,
   MAX_BLOCK_INDEXES,
   MAX_LIST_COUNT,
+  narrowSpan,
   OWN_TOOLS,
   ownerKey,
   REPRO_FLAG,
@@ -208,11 +209,27 @@ export function turnWorked(rows: readonly SessionMessage[], p: number, carrier: 
   return false
 }
 
+// [SP_CTX_02_29] [SP_CTX_02_03] BlockBounds: the marks of a block that starts
+// after `after` and ends before `carrier`, narrowed to whole call pairs
+// (NarrowSpan): the calls of the closing response that have no results yet
+// end no block, and a result whose call stays before the block starts none,
+// so a collapse by the bounds a report names is accepted as written and
+// takes the block's name (`region`). A block with no whole row (no rows, an
+// open call alone) is empty: its end is its start. Pure.
+export function blockBounds(rows: readonly SessionMessage[], after: RowMark | null, carrier: number): { after: RowMark | null; end: RowMark | null } {
+  const start = startOf(rows, after)
+  const whole = narrowSpan(rows, start, Math.min(carrier, rows.length) - 1)
+  if (!whole) return { after, end: after }
+  // the row before a moved start holds the result that moved it: a mark finds it
+  return { after: whole.from !== start ? markBefore(rows, whole.from) : after, end: markBefore(rows, whole.to + 1) }
+}
+
 // [SP_CTX_02_29] [SP_FOLD_02_05] CloseRegions: the regions of the chain from
 // `keep` on close; the outermost of them becomes the last closed block, with
 // its name and kind, ending with the last row before `carrier`: the carrier
 // row of the call, or the prompt of its turn for a task that ends before the
-// turn's request (context_tag). `keep` defaults to the deepest region alone.
+// turn's request (context_tag), narrowed to whole call pairs (BlockBounds).
+// `keep` defaults to the deepest region alone.
 // Undefined when nothing closes (NO_STAGE). `depth`: the length of the chain
 // left; `names`: the regions it closed, outer to inner ([SP_HELP_02_07]
 // AreaClosed). The caller writes the registry. Pure.
@@ -226,7 +243,7 @@ export function closeStage<R extends StageFields>(
   const at = Math.max(0, keep)
   const outermost = chain[at]
   if (!outermost) return undefined
-  const block: ClosedBlock = { name: outermost.name, after: outermost.after, end: markBefore(rows, carrier), turn: reg.turn, ...(isTask(outermost) ? { kind: 'task' as const } : {}) }
+  const block: ClosedBlock = { name: outermost.name, ...blockBounds(rows, outermost.after, carrier), turn: reg.turn, ...(isTask(outermost) ? { kind: 'task' as const } : {}) }
   return { registry: { ...withChain(reg, chain.slice(0, at)), lastClosed: block }, block, depth: at, names: chain.slice(at).map(s => s.name) }
 }
 
@@ -1326,11 +1343,11 @@ export function endWaiting<R extends TagRegistry>(reg: R): { registry: R; block:
 // without a stage from the previous block's end (or the head) to the end of
 // the turn. [SP_CTX_DEC_37] A block still waiting merges with the new one:
 // its start, the new end, its name and kind unless a region closed now. The
+// block is narrowed to whole call pairs as a closed one (BlockBounds). The
 // block then waits (`marked`). Lost starts become null. Pure.
 export function markClose(reg: TagRegistry, rows: readonly SessionMessage[]): TagRegistry {
   const r = normalizeLost(reg, rows)
   if (r.lastClosed && r.lastClosed.turn === r.turn) return { ...r, waiting: 'marked' }
-  const end = markBefore(rows, rows.length)
   const waited = r.waiting && r.lastClosed ? r.lastClosed : undefined
   const chain = chainOf(r)
   // [SP_FOLD_02_05] a region that starts no later than the waiting block
@@ -1340,13 +1357,15 @@ export function markClose(reg: TagRegistry, rows: readonly SessionMessage[]): Ta
   const deepest = chain.at(-1)
   const closes = deepest && !holds(deepest) ? deepest : undefined
   const rest = closes ? withChain(r, chain.slice(0, -1)) : r
+  // [SP_CTX_02_03] the block from its start to the end of the turn, in whole pairs
+  const bounds = blockBounds(rows, waited ? waited.after : closes ? closes.after : r.lastClosed ? r.lastClosed.end : null, rows.length)
   let block: ClosedBlock
   if (closes)
     block = waited
-      ? { after: waited.after, end, turn: r.turn }
-      : { name: closes.name, after: closes.after, end, turn: r.turn, ...(isTask(closes) ? { kind: 'task' as const } : {}) }
-  else if (waited) block = { ...(waited.name !== undefined ? { name: waited.name } : {}), ...(isTask(waited) ? { kind: 'task' as const } : {}), after: waited.after, end, turn: r.turn }
-  else block = { after: r.lastClosed ? r.lastClosed.end : null, end, turn: r.turn }
+      ? { ...bounds, turn: r.turn }
+      : { name: closes.name, ...bounds, turn: r.turn, ...(isTask(closes) ? { kind: 'task' as const } : {}) }
+  else if (waited) block = { ...(waited.name !== undefined ? { name: waited.name } : {}), ...(isTask(waited) ? { kind: 'task' as const } : {}), ...bounds, turn: r.turn }
+  else block = { ...bounds, turn: r.turn }
   return { ...rest, lastClosed: block, waiting: 'marked' }
 }
 

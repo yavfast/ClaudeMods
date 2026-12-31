@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-30
+> **Updated:** 2026-12-31
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > §01_12 Constants специфікації [SP_CTX](./context_editor.sp.md): повна таблиця констант мода (назва, значення, зміст), крім констант курування — вони в [SP_CTX_01_32](./context_editor.curation.sp.md#SP_CTX_01_32). Читати, коли змінюєте межу чи текст мода.
@@ -159,7 +159,8 @@
 | NO_LISTING | `indexes come from a context_list page, and the mod holds none of this session; call context_list with a page of rows (count > 0) first — count 0 and "full" do not count` | Причина відхилення цілі за індексом, коли `listedKey` немає: сторінки з рядками ще не було, або після неї модуль завантажено, сесію перемкнено чи її сховище підготовлено знову ([SP_CTX_02_18](./context_editor.tags.sp.md#SP_CTX_02_18)) |
 | STALE_INDEXES | `the conversation was compacted since your last context_list; call context_list with a page of rows (count > 0) for current indexes — count 0 and "full" do not renew them` | Причина відхилення цілі за індексом після зміни межі ([SP_CTX_02_03](./context_editor.edits.sp.md#SP_CTX_02_03), [SP_CTX_02_18](./context_editor.tags.sp.md#SP_CTX_02_18)) |
 | UNTRACKED_ROW / UNTRACKED_END / UNTRACKABLE | `row #<i> cannot be tracked (no text, no tool call); use a neighbouring row` / `row #<i> holds only thinking and cannot end a range; end it at a row with text or a tool call` / `row #<i> cannot be tracked (no text, no tool call); note a neighbouring row` | Причини відхилення рядка лише з thinking: `rewrite` і тег за індексом / діапазон `collapse` чи тегу, в якому немає рядка іншого виду (кінець на такому рядку звужується, NARROWED) / нотатка ([SP_CTX_02_03](./context_editor.edits.sp.md#SP_CTX_02_03), [SP_CTX_02_11](./context_editor.tags.sp.md#SP_CTX_02_11), [SP_CTX_02_32](./context_editor.stages.sp.md#SP_CTX_02_32)) |
-| NARROWED | `Narrowed: <collapse \| the range> #<from>..#<to> to #<from>..#<to′> (a row that holds only thinking cannot end a range).` | Рядок відповіді `context_edit` і `context_tag` про звужений кінець діапазону: NarrowEnd ([SP_CTX_02_03](./context_editor.edits.sp.md#SP_CTX_02_03), [SP_CTX_02_11](./context_editor.tags.sp.md#SP_CTX_02_11)) |
+| NARROWED | `Narrowed: <collapse \| the range> #<from>..#<to> to #<from′>..#<to′> (<why>).`; `<why>` — `a range holds each tool call together with its result` (пари), `a row that holds only thinking cannot end a range` (thinking у кінці) або `a range holds each tool call together with its result and cannot end on a row that holds only thinking` (обидві) | Рядок відповіді `context_edit` і `context_tag` про звужені межі діапазону: NarrowSpan ([SP_CTX_02_03](./context_editor.edits.sp.md#SP_CTX_02_03), [SP_CTX_02_11](./context_editor.tags.sp.md#SP_CTX_02_11)) |
+| NARROWED_ONTO | `the narrowed range starts at row #<i>, which carries your <pin \| state> tag; start the range at another row, or remove that tag first` | Причина BAD_RANGE: NarrowSpan зсунув початок діапазону `disposable` на рядок з тегом `pin` чи `state` ([SP_CTX_02_11](./context_editor.tags.sp.md#SP_CTX_02_11)) |
 | ALIAS_GONE | `alias <ref> is gone: aliases go when an apply changes their pair or the pair leaves the conversation; name the call by its tool_use_id from context_list` | Причина UNKNOWN_REF для `c<n>` з `n < next`, якого вже немає в `map` ([SP_CTX_02_17](./context_editor.tags.sp.md#SP_CTX_02_17); фаза 31, CF-53) |
 | REF_HINT | `marked calls carry a "[context-editor] id cN" line after their result` | Підказка в причині `unknown ref <ref> (<REF_HINT>)` ([SP_CTX_02_17](./context_editor.tags.sp.md#SP_CTX_02_17)) |
 | DELIVERED | `message sent during this tool call` | Позначка рядка доставки в причині відмови слів людини на правку чи тег ([SP_CTX_02_58](./context_editor.curation.edits.sp.md#SP_CTX_02_58)) |
@@ -209,6 +210,7 @@
 | Date | Change |
 |------|--------|
 | 2026-12-30 | NARROWED (нова); UNTRACKED_END — лише для діапазону без рядка іншого виду ([task_20261230_144436_thinking-range-end](../.dev_flow/tasks/task_20261230_144436_thinking-range-end.md)) |
+| 2026-12-31 | NARROWED називає обидві нові межі й причину: пари, thinking у кінці або обидві; NARROWED_ONTO — відмова діапазону тегу, чий звужений початок стоїть на рядку з `pin` чи `state` ([task_20261231_124233_pair-split-narrow](../.dev_flow/tasks/task_20261231_124233_pair-split-narrow.md)) |
 | 2026-12-27 | UNMATCHED_SHOWN (нова) ([task_20261227_133333_collapse-unmatched-media](../.dev_flow/tasks/task_20261227_133333_collapse-unmatched-media.md)) |
 | 2026-12-27 | Фаза 51: START_REQUEST, START_REQUEST_MAX, GUIDE_NAME, AnswerText (нові); START_MARK, START_MAX, GUIDE_FRAME, INTRO_TEXT, INTRO_WITH_NAMES вилучено; TOOL_NAMES — речення навички ([SP_CTX_02_85](./context_editor.stageadvice.sp.md#SP_CTX_02_85), [SP_CTX_02_86](./context_editor.stageadvice.sp.md#SP_CTX_02_86)) |
 | 2026-12-25 | Повернення ресурсів: MAX_RESOURCES, RESOURCES_PER_CALL, RESOURCE_HOW_MAX, RESOURCE_PATH_MAX, SKILL_NAME_MAX, NAME_CANDIDATES, RELOAD_MAX, HINT_READS_MAX, HINT_READ_MIN, READ_TOOL, SKILL_TOOL, HINT_HEAD, NAME_EXAMPLE (нові, [context_editor.reload.sp.md](./context_editor.reload.sp.md)) |

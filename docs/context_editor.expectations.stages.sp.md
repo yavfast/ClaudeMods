@@ -3,7 +3,7 @@
 > **Code:** SP_CTX (дочірній файл набору)
 > **Status:** active
 > **Created:** 2026-10-15
-> **Updated:** 2026-12-27
+> **Updated:** 2026-12-31
 > **Umbrella:** [SP_CTX](./context_editor.sp.md)
 >
 > Частина §05_01 Functional Expectations специфікації [SP_CTX](./context_editor.sp.md): модульні очікування (етапи, телеметрія, нотатки, доставки, нагадування, кеш). Читати, коли пишете або звіряєте модульні тести цих контрактів.
@@ -57,6 +57,8 @@
 | DetectOptimize | друга мітка зливає блоки | `waiting = advised`, `lastClosed` — етап «A» (#3..#10); наступний хід без етапу, мітка, рядки до #20 / при відкритому етапі «B» | `lastClosed = { name «A», after як у «A», end #20 }` / `{ name відсутня, after як у «A», end #20 }`, `stage` знято; `waiting = marked` |
 | DetectOptimize | запобіжник петлі | `optimizePrompted = true`; хід стискання завершився відповіддю з міткою останнім рядком / без мітки / перерваний | мітку проігноровано (MARK_IN_OPTIMIZATION); у всіх трьох випадках `optimizePrompted = false`; блок не закривається, `waiting` не ставиться |
 | BlockReport | без рядків | `close` одразу після `open` (`no rows in it.`) / кінець блоку загублено | `listedKey` не оновлено; другий випадок — текст `its end row is gone; call context_list.`, а не `no rows in it.` |
+| CloseStage | блок із цілих пар (BlockBounds) | рядки: промпт; текст; пара `a` (#2..#3); текст (#4); виклики тієї самої відповіді без результатів (#5, #6); виклик `context_tag` (#7). Етап від #1 / від #3 (результат `a`, чий виклик лишився перед блоком) / від #5 / ті самі рядки без #5..#7, етап від #1; запити `close` і `open B` в одному виклику / `open B`, що сам закриває етап / `open B` з `index: 6` | блок `#1..#4`, і `collapse 1..4` стає в чергу без рядка NARROWED / блок `#4..#4` / порожній блок: `end` = `after` / `after` і `end` як до звуження; `Stage "A" closed: rows #1..#4` і `Stage "B" opened; its block starts at #5.` / те саме / блок B від #6 [тест: «CloseStage — блок із цілих пар»] |
+| MarkClose | початок на результаті | десять пар після промпту, етап з `after` на рядку виклику `p2` (#5): блок починався б результатом #6 | `lastClosed.after` — рядок #6, блок від #7 до кінця ходу [тест: «markClose: a lost stage start becomes null»] |
 | Telemetry | порожній блок | `lastClosed.end = null` / `start > end` | `Last block … : it is empty` [тест: «Telemetry — stage, blocks and candidates»] |
 | BlockReport | межа індексів | 25 активних `review` з причиною `big` у блоці | `big #i, …` — 20 індексів (MAX_BLOCK_INDEXES), далі `+5 more` |
 | BlockReport | заміни з тегів без продовження (нотатка 2026-11-10 до SP_CTX_DEC_16) | `replaced = { queued: 1, resumes: false }` / `resumes: true` / без `resumes` | рядок замін закінчується TAGS_STOP / без TAGS_STOP / без TAGS_STOP [тест: «BlockReport — заміни з тегів без продовження»] |
@@ -172,6 +174,7 @@
 
 | Date | Change |
 |------|--------|
+| 2026-12-31 | рядки «CloseStage — блок із цілих пар (BlockBounds)» і «MarkClose — початок на результаті» ([task_20261231_124233_pair-split-narrow](../.dev_flow/tasks/task_20261231_124233_pair-split-narrow.md)) |
 | 2026-12-27 | Фаза 51: рядки SessionIntro — START_REQUEST замість посібника й INTRO_TEXT; SuggestionText — закінчення AnswerText; очікування нових контрактів — [SP_CTX_STAGEADV_05](./context_editor.stageadvice.sp.md#SP_CTX_STAGEADV_05) |
 | 2026-12-24 | Фаза 49: SoftHint, TurnSuggestion і SuggestionText — мовчання за `not-yet`; очікування нових контрактів — [SP_CTX_STAGEADV_05](./context_editor.stageadvice.sp.md#SP_CTX_STAGEADV_05) |
 | 2026-12-22 | Рядок CompactTurnText «відкриті області» ([task_20261222_120853_lost-person-words](../.dev_flow/tasks/task_20261222_120853_lost-person-words.md), пункт 3) |
