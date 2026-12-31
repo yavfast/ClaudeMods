@@ -10,7 +10,7 @@
 > **Criticality:** peripheral — збій мода повертає поведінку хоста без нього; розмова й інші моди від мода не залежать
 >
 > **Depends on:** ліміти, простій і субагенти хоста ([спайк](./limits_effort.spike.md), Entry 2, 4, 6, 9, 10); сусідство з [C_CTX](./context_editor.concept.md), [C_HELP](./context_helper.concept.md) (дії в простої), [C_NEXT](./next_steps.concept.md), [C_SESS](./session_view.concept.md) (показ лімітів), dev-flow (пауза)
-> **Used by:** —
+> **Used by:** [C_MAIL](./agent_mail.concept.md) — пошта агентів (draft; сесія розбору витрачає ліміт плану, власні ходи обох модів)
 > **Spike:** [limits_effort.spike.md](./limits_effort.spike.md)
 > **Specification:** [SP_LIM](./usage_limits.sp.md)
 > **Plan:** [PL_LIM](./usage_limits.plan.md)

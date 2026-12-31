@@ -650,6 +650,10 @@ entries:
         date: 2026-12-29
         ref: .dev_flow/tasks/task_20261229_105706_skill-refusal-mods.md
         note: "рецензія, раунд 1, F3 — рядок SKILL_ASK мода named-values після живої проби просить ширше («names, reads or uses»), ніж речення Rationale C_NVAL_DEC_25 і опис інструмента («name, capture or hand over»); розвилку подано розробникові"
+      - kind: recurred
+        date: 2026-12-31
+        ref: .dev_flow/tasks/task_20261231_133740_agent-mail-autonomy.md
+        note: "концепт C_MAIL: рецензія, раунд 1, B4 і B5 — після DEC_16 варіант A в DEC_01 і далі називав «захист від петель»; два види новин пошти з §3.1 не дійшли до рядка сутності, звіту на старті й глосарія"
   - id: LED_20261219_03
     lesson: "рядок налагодження обробника `.catch` хука читає `next.error` як `HookFailure` хоста (прості дані `{ kind, message?, budget }`), а не як `Error`: форматер, що знає лише `Error`, пише `object` (next-steps, рецензія фази 5 PL_NEXT: знахідка 2 раунду 1 повторилася як N1 раунду 2)"
     artifact: .dev_flow/rules/errors.md#ERR-01

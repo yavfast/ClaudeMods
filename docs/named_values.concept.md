@@ -10,7 +10,7 @@
 > **Criticality:** supporting
 >
 > **Depends on:** [C_CTX](./context_editor.concept.md) (порядок у ланцюгу хуків, архіви, передача сесії)
-> **Used by:** —
+> **Used by:** [C_MAIL](./agent_mail.concept.md) — пошта агентів (draft; посилання у вході інструмента пошти, маскування доставок, дозвіл виклику зі зміненим входом)
 > **Spike:** [named_values.spike.md](./named_values.spike.md); шаблони команд — [named_values_command_aliases.spike.md](./named_values_command_aliases.spike.md)
 > **Specification:** [SP_NVAL](./named_values.sp.md)
 > **Plan:** [PL_NVAL](./named_values.plan.md)
