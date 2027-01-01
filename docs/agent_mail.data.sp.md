@@ -35,7 +35,7 @@ Party — хто написав лист:
 
 ### 01_02. Letter  {#SP_MAIL_01_02}
 
-Лист лежить у скриньці проєкту-адресата: `letters/<id>.json`. Пише його мод автора (один раз, цілим), стан далі міняють моди сесій проєкту-адресата й мод автора за переходами [§04_01](./agent_mail.sp.md#SP_MAIL_04_01).
+Лист лежить у скриньці проєкту-адресата: `letters/<id>.json`. Пише його мод автора (один раз, цілим), стан далі міняють моди сесій проєкту-адресата й мод автора за переходами [§04_01](./agent_mail.rules.sp.md#SP_MAIL_04_01).
 
 | Field | Type | Required | Default | Constraints | Description |
 |-------|------|----------|---------|-------------|-------------|
@@ -54,7 +54,7 @@ Party — хто написав лист:
 | chainCut | int | yes | 0 | ≥ 0 | скільки давніших ланок не збережено |
 | needsReply | bool | yes | request: true; reply: false | — | чи автор чекає відповіді |
 | at | Time | yes | now | — | час запису |
-| state | enum(written, sent, taken, waiting, read, refused) | yes | written | [§04_01](./agent_mail.sp.md#SP_MAIL_04_01) | стан доставки моделі |
+| state | enum(written, sent, taken, waiting, read, refused) | yes | written | [§04_01](./agent_mail.rules.sp.md#SP_MAIL_04_01) | стан доставки моделі |
 | stateAt | Time | yes | now | — | час останньої зміни стану |
 | takenBy | string \| null | yes | null | ідентифікатор сесії | хто забрав лист у хуку прийому |
 | tries | int | yes | 0 | 0..DELIVER_TRIES | скільки разів мод пробував доставити лист моделі |
@@ -76,7 +76,7 @@ Invariants:
 | from | Party | yes | — | — | автор першого листа |
 | subject | string | yes | — | як у листі | тема |
 | forRequest | { box: Key, request: Id } \| null | yes | null | копія з першого листа | прохання іншого проєкту, заради якого це написано |
-| state | enum(new, triage, todo, person, asked, closed) | yes | new | [§04_02](./agent_mail.sp.md#SP_MAIL_04_02) | що з проханням зроблено |
+| state | enum(new, triage, todo, person, asked, closed) | yes | new | [§04_02](./agent_mail.rules.sp.md#SP_MAIL_04_02) | що з проханням зроблено |
 | outcome | enum(answered, noted, done, declined) \| null | yes | null | не null ⇔ `state = closed` | чим закінчилося |
 | takenBy | { run: Id, session: string, at: Time } \| null | yes | null | не null ⇔ `state = triage` | сесія розбору, що тримає прохання |
 | thread | list\<{ box: Key, letter: Id }\> | yes | [перший лист] | ≤ THREAD_KEEP; порядок запису | усе, що читає той, хто розбирає прохання: листи його нитки з обох скриньок, листи, якими сесія розбору питала інші проєкти заради нього, і відповіді на них |
@@ -105,7 +105,7 @@ Invariants:
 | run | Id \| null | yes | null | для launchFailed | запуск |
 | text | string \| null | yes | null | ≤ NEWS_TEXT_MAX | причина невдалого запуску чи опис помилки оголошення |
 | at | Time | yes | now | — | — |
-| state | enum(pending, carried, told) | yes | pending | [§04_04](./agent_mail.sp.md#SP_MAIL_04_04) | чи дійшла до основного агента |
+| state | enum(pending, carried, told) | yes | pending | [§04_04](./agent_mail.rules.sp.md#SP_MAIL_04_04) | чи дійшла до основного агента |
 | carriedBy | { session: string, at: Time } \| null | yes | null | не null ⇔ `state = carried` | сесія, що несе новину своїй моделі |
 
 Чинність новини (NewsValid): `todo` чинна, поки прохання в стані `todo`; `person` — поки `person`; `asked` — поки `asked`; `reply` — поки її лист у стані `waiting`; решта — завжди. Нечинну новину мод прибирає, коли збирає новини.
@@ -119,7 +119,7 @@ Invariants:
 | Field | Type | Required | Default | Constraints | Description |
 |-------|------|----------|---------|-------------|-------------|
 | id | Id | yes | new | — | значення змінної оточення AGENT_MAIL_RUN процесу |
-| state | enum(launched, working, finishing, done, failed) | yes | launched | [§04_03](./agent_mail.sp.md#SP_MAIL_04_03) | — |
+| state | enum(launched, working, finishing, done, failed) | yes | launched | [§04_03](./agent_mail.rules.sp.md#SP_MAIL_04_03) | — |
 | launcher | { project: Path, session: string, moment: enum(send, start, turnEnd, successor) } | yes | — | — | хто й коли запустив |
 | session | string \| null | yes | null | не null від `working` | сесія хоста |
 | pid | int \| null | yes | null | не null від `working` | процес хоста |
@@ -128,7 +128,7 @@ Invariants:
 | results | int | yes | 0 | ≥ 0 | скільки результатів записала |
 | failure | string \| null | yes | null | ≤ NEWS_TEXT_MAX | причина для `failed` |
 
-Запуск живий (RunAlive): `launched` і від `launchedAt` минуло не більше LAUNCH_GRACE_MS; або `working` чи `finishing` і сесія `session` жива. Сесія жива (SessionAlive), коли реєстр хоста має рядок із цим ідентифікатором сесії і процес із `pid` рядка існує; реєстр, що не читається, — [§03_03](./agent_mail.sp.md#SP_MAIL_03_03).
+Запуск живий (RunAlive): `launched` і від `launchedAt` минуло не більше LAUNCH_GRACE_MS; або `working` чи `finishing` і сесія `session` жива. Сесія жива (SessionAlive), коли реєстр хоста має рядок із цим ідентифікатором сесії і процес із `pid` рядка існує; реєстр, що не читається, — [§03_03](./agent_mail.rules.sp.md#SP_MAIL_03_03).
 
 ### 01_06. Box і SentEntry  {#SP_MAIL_01_06}
 
@@ -181,6 +181,7 @@ Invariants:
 | askedFor | map\<Id, { box: Key, letter: Id }\> | {} | листи, якими цей запуск спитав інші проєкти, за проханням |
 | deliver | list\<{ box: Key, letter: Id }\> | [] | листи, забрані в хуку прийому й ще не доставлені моделі |
 | liveSends | list\<{ socket: string, letter: { box: Key, letter: Id } \| null, msgId: string \| null, at: Time }\> | [] | живі надсилання цієї сесії, про які ще може прийти сповіщення хоста (§02_10); `letter = null` для службового повідомлення про новини; `msgId` — ідентифікатор повідомлення хоста з першого сповіщення; запис без `msgId` живе NOTICE_MATCH_MS від надсилання, запис із `msgId` — до сповіщення, що закриває повідомлення, або до кінця сесії; щонайбільше LIVE_SENDS_MAX записів |
+| sendQueue | черга | порожня | власні надсилання мода (`$.session.send`) ідуть одне за одним, тож `sending` називає один текст за раз |
 | sending | string \| null | null | текст власного надсилання мода (`$.session.send`), що триває: виклик SendMessage з цим текстом хуки `tool.check` і `tool.call` мода пропускають без змін (§02_02) |
 | turn | { running: bool, answered: bool, person: bool } | — | чи триває хід головної розмови, чи була в ньому відповідь моделі, чи почав його промпт людини |
 | newsTurnUsed | bool | false | чи був хід новин від останнього промпту людини |

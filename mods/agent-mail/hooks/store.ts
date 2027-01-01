@@ -4,7 +4,7 @@
 // writes does so under the mailbox lock (lock.ts); the functions here take no lock themselves.
 
 import { keyOf, shortName } from './project'
-import { FILE_VERSION, ID_LEN, isId, NEWS_MAX, SENT_MAX } from './texts'
+import { FILE_VERSION, ID_LEN, isId, NEWS_MAX, NEWS_TEXT_MAX, SENT_MAX } from './texts'
 import {
   type Box, type Id, type Key, type Letter, LETTER_KINDS, LETTER_STATES, type LetterState, MOMENTS, type News, NEWS_KINDS, NEWS_STATES, type NewsItem, OUTCOMES,
   type Path, type Read, type Request, REQUEST_STATES, type RequestState, ROLES, type Run, RUN_STATES, type Sent, type SentEntry, type Time,
@@ -191,6 +191,18 @@ export async function newId(io: StoreIO, dir: string, kind: 'letters' | 'request
   throw new Error('no free id')
 }
 
+/**
+ * The readable requests of a mailbox, oldest first; an unreadable record is left out (SP_MAIL_03_02: the triage passes
+ * it by). One read per request file: the retention sweep bounds their number.
+ */
+export async function listRequests(io: StoreIO, dir: string): Promise<Request[]> {
+  const names = (await io.list(`${dir}/requests`)).filter(n => n.endsWith('.json') && isId(n.slice(0, -5)))
+  const reads = await Promise.all(names.map(n => readRequest(io, dir, n.slice(0, -5))))
+  const out: Request[] = []
+  for (const r of reads) if (r.kind === 'ok') out.push(r.value)
+  return out.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1))
+}
+
 // --- the box -------------------------------------------------------------------------------------------------------
 
 export const newBox = (project: Path, now: Time): Box => ({
@@ -244,6 +256,12 @@ export async function listBoxes(io: StoreIO, root: string): Promise<{ key: Key; 
 // --- news ----------------------------------------------------------------------------------------------------------
 
 export const emptyNews = (): News => ({ items: [], dropped: 0 })
+
+/** A new pending news item; the fields its kind does not have stay null. */
+export const newNews = (io: StoreIO, kind: NewsItem['kind'], fields: Partial<Pick<NewsItem, 'request' | 'letter' | 'run' | 'text'>>): NewsItem => ({
+  id: io.random(ID_LEN), kind, request: fields.request ?? null, letter: fields.letter ?? null, run: fields.run ?? null,
+  text: fields.text === undefined || fields.text === null ? null : fields.text.slice(0, NEWS_TEXT_MAX), at: io.now(), state: 'pending', carriedBy: null,
+})
 
 /** [SP_MAIL_03_02] The news of a mailbox; an unreadable `news.json` goes aside and the news start empty. Under the box lock. */
 export async function loadNews(io: StoreIO, dir: string): Promise<News> {

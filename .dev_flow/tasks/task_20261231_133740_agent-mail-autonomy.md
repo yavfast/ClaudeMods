@@ -176,7 +176,7 @@
 - [x] Рецензія C1 (чистий контекст, 09:41): WARNINGS — 0 must, 5 should, 5 prefer; усе виправлено (fix records нижче), C2 — confirm у головному контексті, PASS; після правок 22 тести, `tsc` і `validate` чисті
 - [x] Фаза плану 2 — `[DONE]` з Result; у беклог плану — рядок про рідкісні випадки зі звіту рецензента (замок третього, адреса з `~`, вказівники `box`)
 - [x] Коміт фази 2 (10:02): розробник — «Ок. Продовжуй в автономному режимі»; `[PL_MAIL][SP_MAIL]`, одним комітом, без push; далі задача йде з `Autonomy: full`
-- [ ] **Next:** PL_MAIL фаза 3 — надсилання, запуск, сесія розбору, результат: перед кодом поділ `docs/agent_mail.sp.md` (понад 8000 слів), перейменування `Deliver(route, letter)` у Send, рядки §05_01 для TRIAGE_ONLY, NO_REQUEST, STORE_FAILED — phases/implement.md § Start Checklist
+- [x] **Next (передано у фазу 3):** PL_MAIL фаза 3 — надсилання, запуск, сесія розбору, результат: перед кодом поділ `docs/agent_mail.sp.md` (понад 8000 слів), перейменування `Deliver(route, letter)` у Send, рядки §05_01 для TRIAGE_ONLY, NO_REQUEST, STORE_FAILED — phases/implement.md § Start Checklist
 
 - [x] Work list `implement` walked — end items 7 (— 0) · check 0 · report 5 · open 0
 
@@ -193,5 +193,46 @@
 - C1 · registry-format-change, registry-silent-failure — рядки є, жоден не читається → «не читається»; порт `RegistryIO.debug` і рядок журналу в обох відмовах (ERR-01); тест · new facts: — · other places: —
 - C1 · plan-implements-01_08 — рядок «Поза фазою» у фазі 2 плану: §01_08 і складені тексти §01_10 з фазами, що їх беруть · other places: —
 - C1 · prefer: `emptyNews()` замість спільної константи; з тесту ResolveProject прибрано перевірки, що не могли впасти; `keep` у §05_02 для «скринька поза репозиторіями»; PERSON_PREFIX у причинах DROP_*, `ROLES` у types.ts, LOCK_POLL_MS у блоці констант; тест `newId` на вісім однакових випадкових прибрано
+
+### Subtask: Реалізація — фаза 3 (надсилання, запуск, сесія розбору, результат)
+> Author: `4770743b` — Created: 2027-01-01 10:04 — Last updated: 2027-01-01 10:36 — Status: `done`
+
+**Goal:** PL_MAIL, фаза 3: модулі `send.ts`, `launch.ts`, `triage.ts`, `result.ts`, `tool.ts` (і спільні `live.ts`, `moves.ts`, `memory.ts`) над портами скриньки, реєстру, живого надсилання й запуску процесу, з тестами за §02_03–02_06, §03_01, §04_01–04_03; хуків подій фаза не реєструє (фаза 6).
+
+**Phase start:** `▶ implement · chat українська / docs українська · style formal · rules CONC-01..03, STRUCT-01..09, ERR-01, PERF-01..03, TEST-01..02, DOC-01..02, PROC-01 · skills claude-code/plugin-hooks (api, dev, messaging — пункти 108–115, 219–221) · tools — · stage prototype`
+
+**Progress:**
+- [x] Старт фази (2027-01-01 10:04): перелік `implement` чинний; `Autonomy: full` (розробник, 10:02: «Ок. Продовжуй в автономному режимі») — погодження дизайну й коміту закриваються як `resolved (delegated)`; фаза плану 3, `Verify`: рядки Send, Route, WriteReply, LaunchTriage, Reclaim, Take, Result (§05_01), п'ять інваріантів (§05_02), межі §05_04; Reach — нові файли модулів і тестів, з наявного коду зміняться `store.ts` (перелік прохань) і `texts.ts` (тексти фази); точка відновлення — git (дерево чисте на 54303bd)
+- [x] Правки специфікації перед кодом (10:07): §03, §04, §06 винесено в `docs/agent_mail.rules.sp.md` (парасолька 10069 → 8068 слів), посилання в п'яти файлах переведено, `_index.md` оновлено; операція в Send — `Dispatch(route, letter)`; у §05_01 — рядки NO_REQUEST, STORE_FAILED (Result, Send), TRIAGE_ONLY (Take); посилання — 316, зламаних 0
+- [x] Код (10:17): `memory.ts` (пам'ять модуля §01_08 і порти хоста), `moves.ts` (таблиці переходів §04_01–04_03 і єдині функції зміни стану), `live.ts` (Refuses, Holds, живий текст, LiveSend, Notify), `launch.ts` (LaunchTriage, Reclaim, RunAlive, команда запуску), `send.ts` (Send, Route, Attach, спільне ядро відповіді для Send і WriteReply), `triage.ts` (заява запуску на старті, Take з TAKE_VIEW, кінець ходу з наступником), `result.ts` (Result, WriteReply), `tool.ts` (розбір входу §03_01 і виклик операції); у `store.ts` — перелік прохань і творець новини, у `texts.ts` — коди відповідей
+- [x] Перевірки (10:17): `claude plugin test mods/agent-mail` — 58 тестів у 8 файлах, усі пройшли (36 нових: `send.test.ts`, `triage.test.ts`, `result.test.ts`; спільний світ — `tests/world.ts`); `tsc` з типами хоста 2.1.358 — чисто; `claude plugin validate mods/agent-mail` — пройшла; сценарій команди запуску виконано насправді з підставним виконуваним файлом: повертається одразу (0,00 с), процес від'єднано, `AGENT_MAIL_RUN` дійшла, змінні `CLAUDE*`/`CC_*` прибрано, `CLAUDE_CONFIG_DIR` лишилась, тека без доступу — код 1, файла немає — код 3
+- [x] Docs sync (10:17): §02_03 — рядок стану для листа, що лише доповнює нитку, і причини `waiting`; §02_06 — результат без написаної відповіді, `request` сесії розбору, прохання, яке вона вже не тримає; §01_08 — `sendQueue`; план — рядок «Поза фазою» у фазі 3; CLAUDE.md, README, `_framework.md`, мапа проєкту — за планом у фазі 6
+- [x] Рецензія D1 (10:19–10:27, чистий контекст): FAIL — 1 must · 3 should · 7 prefer; три перші відтворено пробними тестами рецензента. Виправлено все, крім D1-5 (межа THREAD_VIEW_MAX для нитки із сотень листів — рядок беклогу плану: розробник, 2027-01-01, рідкісні випадки до робочої версії не чіпаємо). За пунктом `Spotted` додано поведінку: результат `asked`, коли відповідь на лист уже є в нитці, повертає прохання в `new` (рішення виконавця рівня специфікації; §02_03, §02_06).
+- [x] Перевірки після виправлень (10:30): 66 тестів у 8 файлах пройшли (8 нових); `tsc` чисто; `claude plugin validate` пройшла; посилання 317, 0 хибних. Фазу плану 3 позначено `[DONE]` з `Result`, поточна — фаза 4.
+- [x] Тертя рецензента D1: у брифі не було рядка `Stage` і критичності (додано в бриф D2); план не називав, яка фаза пише новину `declaration` (тепер її пише Take, §01_07); `docs.diff` не знадобився. Альтернатива від рецензента: мутаційний прохід над копією мода для рядків `keep` — дешевий крок перед рецензією (узято в бриф D2).
+- [x] Рецензія D2 (10:31–10:35, дельта, чистий контекст): WARNINGS без must; виправлення D1 підтверджено мутаціями (D1-1, D1-2, D1-3, D1-6, D1-7 — по одному тесту падає). Її 3 should і дешеві prefer виправлено; D3 (confirm, головний контекст, 10:36) — PASS: 67 тестів, `tsc`, validate, посилання 317/0.
+- [x] Коміт фази (`Autonomy: full`: погодження коміту — `resolved (delegated)`, «Ок. Продовжуй в автономному режимі»).
+- [x] Work list `implement` walked — end items 7 (— 0) · check 0 · report 3 · open 0
+- [ ] **Next:** PL_MAIL фаза 4 — права сесії розбору, живі відповіді, сповіщення хоста (`policy.ts`, `receive.ts`, `notices.ts`; §02_07, §02_08, §02_10; зважити `origin.plugin` / `from-plugin` як ознаку власного листа мода; перед правками §02_07–02_13 винести їх із парасольки — 8382 слова) — phases/implement.md § Start Checklist
+
+**Review Rounds — реалізація, фаза 3:**
+
+| Round | Scope | Mode | Level | Baseline | Verdict | Carry-over |
+|-------|-------|------|-------|----------|---------|------------|
+| D1 | full | full | standard — новий виконуваний код | b8b074b5982166b7ba370b3daf678f1e8bea8837 | FAIL (1 must · 3 should · 7 prefer) | — (усе виправлено; D1-5 — беклог плану) |
+| D2 | правки D1 | delta, чистий контекст (виправлення must) | standard | 573e6faa5c0bad57739cc8e14bac07e41342c8d3 | WARNINGS (0 must · 3 should · 4 prefer) | — (виправлено; prefer 5 — тест запису скриньки за порожньої черги після новини оголошення — не додано) |
+| D3 | правки D2 | confirm | standard | 676d3d99661beb6e1f648c1658fa18e6905290af | PASS | — |
+
+**Fix records — реалізація, фаза 3:**
+
+- D1 · must, R2 пише прохання, прочитане до замка — `reply()` у `send.ts` читає прохання нитки знову під замком скриньки й додає вказівник до нього · new facts: кожне читання-запис під замком скриньки ← docs/agent_mail.data.sp.md §01_09 · other places: гілка R1/R3 уже читала під замком; вказівник у чужій скриньці читає під її замком
+- D1 · should, `held` скидався на будь-якому BAD_STATE — `result.ts` скидає `mem.held` лише за позначкою `lost` (сесія вже не тримає прохання) · new facts: — · other places: —
+- D1 · should (CONC-03), `held` перевірявся до замка — `take()` перевіряє й ставить `mem.held` у роботі під замком; псевдокод Take §02_05 · new facts: — · other places: `triageEnd` читає `held` до замка, але він один на хід
+- D1 · should, тести без сили — чотири твердження: лист услід листові живої сесії розбору (без живого надсилання; файл листа раніше за подію надсилання), CHAIN_SHOW у TAKE_VIEW, неправильний результат лишає прохання в руках сесії · new facts: — · other places: —
+- D1 · prefer 6–11 — новина `declaration` в Take з Notify; `asker` у `reply()` для WriteReply (ознака R1 з прохання, §02_06); три речення специфікації за кодом (StatusLine `no new request waits`; відповіді R1, R3, R5 одразу `waiting` — §02_03, rules §04_01; Take без `run ← null`); рядки debug у чотирьох пропусках; Notify для `launchFailed` кінця ходу; `ownDir` — один експорт `memory.ts`, `errorText` зі `store.ts` · new facts: — · other places: —
+- D1 · Spotted, відповідь на питання розбору раніше за `asked` — результат `asked` дає `new`, коли в нитці вже є відповідь на лист `askedLetter`: рішення виконавця (agent (implementer), рівень специфікації) · new facts: перехід `triage → new` ← docs/agent_mail.rules.sp.md §04_02 · other places: таблиця Attach §02_03 (рядок `triage`), таблиця результатів §02_06 (рядок `asked`)
+- D2 · should, відповідь на пізніший лист нитки питання не впізнавалась — `result.ts` шукає відповідь за ниткою листа `askedLetter` (`threadBox`, `thread`), не за `replyTo`; тест · new facts: лист-прохання має `thread` = власний ідентифікатор ← docs/agent_mail.data.sp.md §01_02 · other places: рядок `asked` таблиці §02_06
+- D2 · should, `askedFor` лишався після `asked → new` — запис прибрано, другий `asked` вимагає нового листа (NO_ASKED_LETTER); тест · new facts: — · other places: —
+- D2 · should і prefer, документи й дрібне — rules §04_02 (рядок `triage → new`), рядок `triage` таблиці Attach один, `Result` фази плану; `mem.held` скидається лише для того самого прохання; Notify про оголошення після складання TAKE_VIEW; рядок debug для запуску не в стані `launched` · new facts: — · other places: —
 
 ## Coordination Notes

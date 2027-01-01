@@ -58,8 +58,8 @@
 - [x] Design sign-off — розробник, команда `/dev-flow implement`, 2027-01-01 08:03
 - [x] [Phase 1 — Проби припущень хоста](#PL_MAIL_P1)
 - [x] [Phase 2 — Дані, скринька, проєкт і оголошення](#PL_MAIL_P2)
-- [ ] [Phase 3 — Надсилання, запуск, сесія розбору, результат (current)](#PL_MAIL_P3)
-- [ ] [Phase 4 — Права, живі відповіді, сповіщення хоста](#PL_MAIL_P4)
+- [x] [Phase 3 — Надсилання, запуск, сесія розбору, результат](#PL_MAIL_P3)
+- [ ] [Phase 4 — Права, живі відповіді, сповіщення хоста (current)](#PL_MAIL_P4)
 - [ ] [Phase 5 — Новини, адресна книга, прибирання](#PL_MAIL_P5)
 - [ ] [Phase 6 — Хуки, інструмент, навичка](#PL_MAIL_P6)
 - [ ] [Phase 7 — Установлення й живі сценарії](#PL_MAIL_P7)
@@ -82,7 +82,7 @@
 ### Phase 2 — Дані, скринька, проєкт і оголошення [DONE]  {#PL_MAIL_P2}
 
 **Depends on:** 1, погодження дизайну
-**Implements:** [§01_01–01_11](./agent_mail.data.sp.md#SP_MAIL_01), [§03_02](./agent_mail.sp.md#SP_MAIL_03_02), [§03_04](./agent_mail.sp.md#SP_MAIL_03_04), з [§03_03](./agent_mail.sp.md#SP_MAIL_03_03) — пункт про реєстр хоста
+**Implements:** [§01_01–01_11](./agent_mail.data.sp.md#SP_MAIL_01), [§03_02](./agent_mail.rules.sp.md#SP_MAIL_03_02), [§03_04](./agent_mail.rules.sp.md#SP_MAIL_03_04), з [§03_03](./agent_mail.rules.sp.md#SP_MAIL_03_03) — пункт про реєстр хоста
 **Verify:** рядки Key, ResolveProject, Pattern, Declaration і SessionAlive ([§05_01](./agent_mail.verify.sp.md#SP_MAIL_05_01)); інваріанти «один процес не тримає двох замків скриньок» і «скринька поза репозиторіями» ([§05_02](./agent_mail.verify.sp.md#SP_MAIL_05_02)); зіпсований `box.json` (перенесено вбік, створено новий, `triageRun = null`), покинутий і зайнятий замок, зразок із `..`, шлях понад PATH_MAX, новин понад NEWS_MAX ([§05_04](./agent_mail.verify.sp.md#SP_MAIL_05_04)); `validate` і `tsc` проходять.
 
 - `types.ts`, `texts.ts` (константи §01_11, тексти §01_10), `project.ts`, `store.ts` з `lock.ts`, `declaration.ts`, `registry.ts`; скелет плагіна без хуків подій.
@@ -91,13 +91,16 @@
 
 **Result:** 2027-01-01 — скелет плагіна без хуків і сім модулів у `mods/agent-mail/hooks/`; 22 тести в п'яти файлах (`claude plugin test mods/agent-mail`) пройшли, `tsc` з типами хоста 2.1.358 і `claude plugin validate` чисті; кожен рядок `Verify` має тест. Рецензія C1 (чистий контекст): 0 must, 5 should, 5 prefer — усе виправлено; C2 (confirm) — PASS.
 
-### Phase 3 — Надсилання, запуск, сесія розбору, результат [TODO]  {#PL_MAIL_P3}
+### Phase 3 — Надсилання, запуск, сесія розбору, результат [DONE]  {#PL_MAIL_P3}
 
 **Depends on:** 2; проби H1, H2, H6, H13
-**Implements:** [§02_03–02_06](./agent_mail.sp.md#SP_MAIL_02_03), [§03_01](./agent_mail.sp.md#SP_MAIL_03_01), [§04_01–04_03](./agent_mail.sp.md#SP_MAIL_04_01)
+**Implements:** [§02_03–02_06](./agent_mail.sp.md#SP_MAIL_02_03), [§03_01](./agent_mail.rules.sp.md#SP_MAIL_03_01), [§04_01–04_03](./agent_mail.rules.sp.md#SP_MAIL_04_01)
 **Verify:** рядки Send, Route, WriteReply, LaunchTriage, Reclaim, Take і Result ([§05_01](./agent_mail.verify.sp.md#SP_MAIL_05_01)); інваріанти «лист записано раніше, ніж надіслано чи запущено розбір», «прохання не йде моделі основної сесії листом», «щонайбільше одна сесія розбору на проєкт», «між порожньою чергою й кінцем розбору немає вікна», «стан листа лише просувається» ([§05_02](./agent_mail.verify.sp.md#SP_MAIL_05_02)); тека-адресат зникла, прохання `triage` зіпсованої скриньки повертає Reclaim, ланцюжок понад CHAIN_KEEP, нитка понад THREAD_KEEP, лист услід власному, відповідь у зниклу нитку, сесія без SendMessage ([§05_04](./agent_mail.verify.sp.md#SP_MAIL_05_04)).
 
 - `send.ts`, `launch.ts`, `triage.ts`, `result.ts` над портами скриньки, реєстру, живого надсилання й запуску процесу; `tool.ts` — розбір входу операцій `send`, `take`, `result`.
+- Поза фазою: схема й опис інструмента та його реєстрація — фаза 6; операція `book` — фаза 5 (до неї `tool.ts` віддає її портові, який дає виклик); хуки подій, що викликають `claimRun`, `triageEnd` і LaunchTriage з моментами `start` і `turnEnd`, — фаза 6.
+
+**Result:** 2027-01-01 — вісім модулів (`memory.ts`, `moves.ts`, `live.ts`, `launch.ts`, `send.ts`, `triage.ts`, `result.ts`, `tool.ts`); 67 тестів у восьми файлах пройшли, `tsc` з типами хоста 2.1.358 і `claude plugin validate` чисті; команду запуску виконано насправді з підставним виконуваним файлом. Рецензія D1 (чистий контекст): 1 must (відповідь за R2 переписувала прохання, прочитане до замка), 3 should, 7 prefer — виправлено все, крім межі THREAD_VIEW_MAX для нитки із сотень листів (беклог); D2 (дельта, чистий контекст) — WARNINGS без must: 3 should і дешеві prefer виправлено; D3 (confirm) — PASS. Додано за рецензією: результат `asked` після відповіді, що вже є в нитці, повертає прохання в `new`.
 - Переходи станів листа, прохання й запуску — таблиці в коді, які тест-властивість звіряє з §04.
 - Порядок у `Send`: запис під замком, замок знято, далі живе надсилання або запуск ([SP_MAIL_01_09](./agent_mail.data.sp.md#SP_MAIL_01_09)).
 - До коду фази — правка специфікації: операція `Deliver(route, letter)` у Send дістає інше ім'я, бо контракт Deliver §02_08 — інша операція; §05_01 дістає рядки для кодів TRIAGE_ONLY, NO_REQUEST і STORE_FAILED.
@@ -105,7 +108,7 @@
 ### Phase 4 — Права, живі відповіді, сповіщення хоста [TODO]  {#PL_MAIL_P4}
 
 **Depends on:** 3; проби H3, H4, H5, H7, H8, H11, H12
-**Implements:** [§02_07](./agent_mail.sp.md#SP_MAIL_02_07), [§02_08](./agent_mail.sp.md#SP_MAIL_02_08), [§02_10](./agent_mail.sp.md#SP_MAIL_02_10), з [§03_03](./agent_mail.sp.md#SP_MAIL_03_03) — живий текст, конверт і сповіщення хоста
+**Implements:** [§02_07](./agent_mail.sp.md#SP_MAIL_02_07), [§02_08](./agent_mail.sp.md#SP_MAIL_02_08), [§02_10](./agent_mail.sp.md#SP_MAIL_02_10), з [§03_03](./agent_mail.rules.sp.md#SP_MAIL_03_03) — живий текст, конверт і сповіщення хоста
 **Verify:** рядки TriagePolicy, Receive, Deliver і HostNotice ([§05_01](./agent_mail.verify.sp.md#SP_MAIL_05_01)); інваріант «сесія розбору не пише поза оголошеними шляхами й не виконує команд, що змінюють» — таблицею політики ([§05_02](./agent_mail.verify.sp.md#SP_MAIL_05_02)).
 
 - `policy.ts` — чиста функція `(роль, виклик, внутрішній вердикт, оголошення, прохання в руках) → вердикт`; `.catch` хука в ролі `triage` відповідає `deny`.
@@ -114,7 +117,7 @@
 ### Phase 5 — Новини, адресна книга, прибирання [TODO]  {#PL_MAIL_P5}
 
 **Depends on:** 3; проба H10
-**Implements:** [§02_09](./agent_mail.sp.md#SP_MAIL_02_09), [§02_11–02_12](./agent_mail.sp.md#SP_MAIL_02_11), [§04_04](./agent_mail.sp.md#SP_MAIL_04_04)
+**Implements:** [§02_09](./agent_mail.sp.md#SP_MAIL_02_09), [§02_11–02_12](./agent_mail.sp.md#SP_MAIL_02_11), [§04_04](./agent_mail.rules.sp.md#SP_MAIL_04_04)
 **Verify:** рядки News, Book і Housekeeping ([§05_01](./agent_mail.verify.sp.md#SP_MAIL_05_01)); інваріант «новину сказано лише після ходу з відповіддю моделі» ([§05_02](./agent_mail.verify.sp.md#SP_MAIL_05_02)); процес проби іншого мода в теці проєкту — новини лишаються `pending` ([§05_04](./agent_mail.verify.sp.md#SP_MAIL_05_04)).
 
 - `news.ts` (звіт на старті з рядком HOLD_LINE, перший промпт, NewsCheck, утримані новини сесії з `holds`, кінець ходу, що ніс новини), `book.ts` (книга, нитка, один лист), `housekeeping.ts` (п'ять кроків, позначки відмови й утримання проєкту, терміни зберігання); операція `book` у `tool.ts`.
@@ -122,7 +125,7 @@
 ### Phase 6 — Хуки, інструмент, навичка [TODO]  {#PL_MAIL_P6}
 
 **Depends on:** 4, 5; проби H7, H13
-**Implements:** [§02_01–02_02](./agent_mail.sp.md#SP_MAIL_02_01), [§02_13](./agent_mail.sp.md#SP_MAIL_02_13), з [§03_03](./agent_mail.sp.md#SP_MAIL_03_03) — форма `AGENT_MAIL_RUN`, [§03_05–03_06](./agent_mail.sp.md#SP_MAIL_03_05), [§06](./agent_mail.sp.md#SP_MAIL_06)
+**Implements:** [§02_01–02_02](./agent_mail.sp.md#SP_MAIL_02_01), [§02_13](./agent_mail.sp.md#SP_MAIL_02_13), з [§03_03](./agent_mail.rules.sp.md#SP_MAIL_03_03) — форма `AGENT_MAIL_RUN`, [§03_05–03_06](./agent_mail.rules.sp.md#SP_MAIL_03_05), [§06](./agent_mail.rules.sp.md#SP_MAIL_06)
 **Verify:** рядки Role і Hooks ([§05_01](./agent_mail.verify.sp.md#SP_MAIL_05_01)); сесія змінила ідентифікатор ([§05_04](./agent_mail.verify.sp.md#SP_MAIL_05_04)); відмова субагентові MAIL_MAIN_ONLY — рядок §05_01, який додає ця фаза (STRUCT-05); `skill-check.sh`: межі опису й файла, повне ім'я інструмента, межі й коди помилок проти `texts.ts`; `validate`, `tsc`; прогін однієї сесії з `--plugin-dir mods/agent-mail`: інструмент у переліку, `book` відповідає, навичка відкривається.
 
 - `role.ts`, `events.ts`, `register.ts`, `hooks/hooks.json`; навичка `agent-mail:letters`; рядки людині; `userConfig.triageModel`.
@@ -134,9 +137,9 @@
 **Implements:** [§05_03](./agent_mail.verify.sp.md#SP_MAIL_05_03)
 **Verify:** L1–L11 з вердиктами за хостом (stream-json для всіх; термінал для L4 і L5; виконуваний файл розширення VS Code для L4 і L5, якщо його версія інша); H7 підтверджено на встановленому моді (L3).
 
-- Установлення в user scope — за словом розробника; порядок `enabledPlugins`: `usage-limits`, `agent-mail`, `next-steps`, `named-values`, `visual` ([SP_MAIL_03_06](./agent_mail.sp.md#SP_MAIL_03_06)).
+- Установлення в user scope — за словом розробника; порядок `enabledPlugins`: `usage-limits`, `agent-mail`, `next-steps`, `named-values`, `visual` ([SP_MAIL_03_06](./agent_mail.rules.sp.md#SP_MAIL_03_06)).
 - Оголошення цього репозиторію — за словом розробника ([C_MAIL_DEC_20](./agent_mail.concept.md#C_MAIL_DEC_20): межу запису задає той, чий проєкт): `.claude/agent-mail.json`; пропозиція — `todoPaths` `.dev_flow/todos/**` і `.dev_flow/active_context.md`.
-- За словом розробника: правило «Messages to agents of other projects» у `~/.claude/CLAUDE.md` і запис пам'яті `message-other-agents` замінюють правилом пошти (лист проєктові — інструментом `mail`; названій живій сесії — як раніше, каналом хоста); відкат повертає старий текст ([SP_MAIL_06_01](./agent_mail.sp.md#SP_MAIL_06_01)).
+- За словом розробника: правило «Messages to agents of other projects» у `~/.claude/CLAUDE.md` і запис пам'яті `message-other-agents` замінюють правилом пошти (лист проєктові — інструментом `mail`; названій живій сесії — як раніше, каналом хоста); відкат повертає старий текст ([SP_MAIL_06_01](./agent_mail.rules.sp.md#SP_MAIL_06_01)).
 - Статуси C_MAIL і SP_MAIL — `active`, план — `completed`; todo `TD_20261223_095655_agent-mailbox` закрито.
 
 ## Backlog  {#backlog}
@@ -144,11 +147,12 @@
 | Item | Trigger |
 |------|---------|
 | context-editor: власні промпти й рамки пошти не мають читатися як слова людини (todo `TD_20261231_155602_mail-frames-person-words`) | прогін L4 чи L6 показав рядок «your last message» з текстом пошти, або правка PersonText |
-| Узгодження ходу новин пошти з власним ходом `usage-limits` після скидання ([SP_MAIL_03_06](./agent_mail.sp.md#SP_MAIL_03_06)) | хід новин зачепив зупинку в справжній сесії |
+| Узгодження ходу новин пошти з власним ходом `usage-limits` після скидання ([SP_MAIL_03_06](./agent_mail.rules.sp.md#SP_MAIL_03_06)) | хід новин зачепив зупинку в справжній сесії |
 | Відрізняти сесію людини від сесії скрипта, щоб новину не забирав скрипт ([SP_MAIL_DEC_09](./agent_mail.verify.sp.md#SP_MAIL_DEC_09)); рядок реєстру розрізняє їх полем `entrypoint` (проба H9) | новину вперше забрала сесія скрипта |
 | Виконуваний файл хоста там, де немає `/proc` | мод ставлять на машину без Linux |
 | Не знято у фазі 1: власний промпт мода з `session.receive` у виконуваному файлі розширення VS Code (H3); пауза хоста «сесія лише відповідає іншим» (H6); чому `dialogExpiry` з прапорця `--settings` не діє на діалог утримання (H5); віддача листа після явного `hold`, коли налаштування стало `accept` (H11); хід, який перервала людина (H10) | перше — L4 фази 7; віддача після `hold` — коли мод почне лишати лист хостові; решта — коли завадить у справжній сесії |
 | Замок скриньки: повернення перейменуванням у `takeLock` може лягти на свіжий замок третього (той самий код у `mods/context-editor/hooks/lock.ts`); адреса `~/x` рахується від власного проєкту й дає NO_PROJECT; вказівники `box` у записах читаються як будь-який текст (до аудиту безпеки) | збій замка в журналі налагодження; агент написав адресу з `~`; аудит безпеки |
+| TAKE_VIEW не тримає THREAD_VIEW_MAX для нитки із сотень листів: кожен старий лист обрізано до THREAD_HEAD, але кроку «… N листів пропущено» (§01_11) немає | нитка прохання на справжніх сесіях перейшла кілька десятків листів |
 | Утримані новини за довгого `hold` упираються в NEWS_MAX: найдавніші `pending` прибрано, лист лишається в скриньці й в адресній книзі | звіт на старті показав `dropped` у проєкті з `hold` |
 | Поза межами мода — таблиця меж [C_MAIL_01_02](./agent_mail.core.concept.md#C_MAIL_01_02) (аудит безпеки, виконання todo без людини, межі нитки й запуску, пошта на сторінці сесії, інша машина, вкладення) | названі там |
 

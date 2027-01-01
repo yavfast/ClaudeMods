@@ -112,3 +112,26 @@ export const DROP_NOTICE = `${PERSON_PREFIX} a host notice about a mail letter; 
 /** HOLD_LINE: the start report's line of a session whose project holds letters (C_MAIL_DEC_24). */
 export const holdLine = (n: number): string =>
   `${PERSON_PREFIX} ${n} ${n === 1 ? 'reply is' : 'replies are'} waiting: this project holds letters between sessions (crossSessionInbound: hold)`
+
+// --- [SP_MAIL_02_02] the tool's answers -----------------------------------------------------------------------------
+
+export const CODES = [
+  'MAIL_MAIN_ONLY', 'BAD_INPUT', 'TOO_LONG', 'BOX_BUSY', 'STORE_FAILED', 'NO_PROJECT', 'AMBIGUOUS', 'SAME_PROJECT', 'NO_LETTER', 'TRIAGE_SCOPE',
+  'TRIAGE_ONLY', 'RESULT_FIRST', 'NO_REQUEST', 'BAD_STATE', 'NO_ASKED_LETTER',
+] as const
+export type Code = (typeof CODES)[number]
+
+/** What an operation of the tool answers: a text for the model, an error with its code first. */
+export type Answer = { ok: true; text: string } | { ok: false; code: Code; text: string }
+
+export const done = (text: string): Answer => ({ ok: true, text })
+export const fail = (code: Code, guidance: string): Answer => ({ ok: false, code, text: `${code}: ${guidance}` })
+
+export const BOX_BUSY = (): Answer => fail('BOX_BUSY', 'the mailbox is busy with another session; repeat the call')
+
+/** The number of characters a limit counts: code points. */
+export function chars(text: string): number {
+  let n = 0
+  for (const _ of text) n++
+  return n
+}
