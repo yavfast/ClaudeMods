@@ -12,7 +12,6 @@ import { LETTER_STATES, REQUEST_STATES, RUN_STATES } from '../hooks/types'
 import { T0 } from './disk'
 import { A, B, C, idsOf, runOf, World } from './world'
 
-const noBook = async () => ({ ok: true as const, text: 'book' })
 
 /** A's main session asked B; B's triage session holds the request. */
 async function held(w: World) {
@@ -132,7 +131,7 @@ test('The tool checks its input before anything is written', async () => {
   const w = new World()
   w.session('sA', A)
   const a = w.mail(A, 'sA')
-  const call = (input: unknown, subagent = false) => runTool(a, input, subagent, noBook)
+  const call = (input: unknown, subagent = false) => runTool(a, input, subagent)
   expect(await call({ op: 'send', to: B, subject: 'S', text: 'x'.repeat(LETTER_MAX + 1) })).toMatchObject({ ok: false, code: 'TOO_LONG' })
   expect(await call({ op: 'send', to: B, subject: 's'.repeat(SUBJECT_MAX + 1), text: 'T' })).toMatchObject({ ok: false, code: 'TOO_LONG' })
   expect(await call({ op: 'send', to: B, subject: 'two\nlines', text: 'T' })).toMatchObject({ ok: false, code: 'BAD_INPUT' })
@@ -149,7 +148,8 @@ test('The tool checks its input before anything is written', async () => {
   expect(w.disk.written).toEqual([])
   expect(await call({ op: 'take' })).toMatchObject({ ok: false, code: 'TRIAGE_ONLY' })
   expect(w.disk.written).toEqual([])
-  expect((await call({ op: 'book', thread: null })).text).toBe('book')
+  expect((await call({ op: 'book', thread: null })).ok).toBe(true)
+  expect(w.disk.written).toEqual([])
   expect((await call({ op: 'send', to: B, subject: 'S', text: 'T', replyTo: null, needsReply: false })).ok).toBe(true)
   // a reply ignores the subject it is given; a triage session need not name the request it holds
   expect(parseInput({ op: 'send', replyTo: 'aaaaaaaaaaaa', subject: 'x\ny', text: 'T' }, 'main')).toMatchObject({ ok: true, op: { input: { subject: null } } })
@@ -161,7 +161,7 @@ test('A failed write of a mailbox file is STORE_FAILED, never a success', async 
   w.session('sA', A)
   const a = w.mail(A, 'sA')
   a.store = { ...w.disk, read: w.disk.read, list: w.disk.list, rename: w.disk.rename, random: w.disk.random, now: w.disk.now, debug: w.disk.debug, write: async () => { throw new Error('disk full') } }
-  expect(await runTool(a, { op: 'send', to: B, subject: 'S', text: 'T' }, false, noBook)).toMatchObject({ ok: false, code: 'STORE_FAILED' })
+  expect(await runTool(a, { op: 'send', to: B, subject: 'S', text: 'T' }, false)).toMatchObject({ ok: false, code: 'STORE_FAILED' })
   expect(w.commands).toEqual([])
 })
 

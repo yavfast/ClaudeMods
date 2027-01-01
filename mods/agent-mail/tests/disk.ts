@@ -61,6 +61,7 @@ export class FakeDisk implements StoreIO, LockIO, DeclarationIO {
   }
   remove = async (path: string): Promise<boolean> => {
     if (this.folders.delete(path)) this.events.push(`unlock ${path}`)
+    else this.files.delete(path)
     return true
   }
   note = async (): Promise<void> => undefined

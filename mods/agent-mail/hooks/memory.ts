@@ -33,12 +33,14 @@ export type Memory = {
   turn: { running: boolean; answered: boolean; person: boolean }
   newsTurnUsed: boolean
   carrying: Id[]
+  /** The takings of news by other sessions of the project this session told its person of: `<session>:<time>`. */
+  seenTakes: Set<string>
   reported: boolean
 }
 
 export const newMemory = (): Memory => ({
   role: 'main', refuses: false, holds: false, run: null, held: null, askedFor: new Map(), deliver: [], liveSends: [], sending: null,
-  sendQueue: Promise.resolve(), turn: { running: false, answered: false, person: false }, newsTurnUsed: false, carrying: [], reported: false,
+  sendQueue: Promise.resolve(), turn: { running: false, answered: false, person: false }, newsTurnUsed: false, carrying: [], seenTakes: new Set(), reported: false,
 })
 
 /** The host's setting `crossSessionInbound` of a session. */

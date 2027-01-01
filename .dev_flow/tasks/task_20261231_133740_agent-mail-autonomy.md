@@ -215,6 +215,40 @@
 - [x] Work list `implement` walked — end items 7 (— 0) · check 0 · report 3 · open 0
 - [ ] **Next:** PL_MAIL фаза 4 — права сесії розбору, живі відповіді, сповіщення хоста (`policy.ts`, `receive.ts`, `notices.ts`; §02_07, §02_08, §02_10; зважити `origin.plugin` / `from-plugin` як ознаку власного листа мода; перед правками §02_07–02_13 винести їх із парасольки — 8382 слова) — phases/implement.md § Start Checklist
 
+### Subtask: Реалізація — фаза 5 (новини, адресна книга, прибирання)
+
+- **Author:** 4770743b
+- **Status:** done
+- **Goal:** PL_MAIL_P5 — news.ts (§02_09), book.ts (§02_11), housekeeping.ts (§02_12) з тестами; операція `book` у tool.ts; рядки News, Book, Housekeeping §05_01
+- **Phase start:** `▶ implement · chat українська / docs українська · style formal · rules CONC-01..03, STRUCT-01..09, ERR-01, PERF-01..03, TEST-01..02, DOC-01..02, PROC-01 · skills claude-code/plugin-hooks-messaging · tools — · stage prototype` (11:02; Autonomy: full)
+
+**Progress:**
+- [x] Старт фази (11:02): текст фази плану, §02_09, §02_11–02_12, §04_04, §01_04, §01_08 прочитано
+- [x] Код (11:08): news.ts (gather з NewsValid, NEWS_LIST, NEWS_TURN, START_SUMMARY, personPrompt, newsCheck, turnEnd, startReport), housekeeping.ts (позначки відмови й утримання, п'ять кроків, sweep терміну зберігання), book.ts (огляд, нитка, лист); tool.ts викликає book напряму; StoreIO.remove; Memory.seenTakes
+- [x] Тести (11:08): news.test.ts 9, housekeeping.test.ts 8, book.test.ts 6 — усього 119 проходять; tsc чистий; validate пройшов; синхронізація документів (session.sp.md §02_09, §02_12; data.sp.md §01_08, §01_10; Changelog парасольки; «Поза фазою» в плані); посилання 332, 0 хибних
+- [x] Рецензія F1 (11:21): WARNINGS, 0 must · 6 should · 6 prefer; виправлення й 6 нових тестів — 125 проходять, tsc чистий; раунд F2 confirm — PASS
+- [x] Закриття фази (11:27): фаза 5 плану `[DONE]` з Result, рядок беклогу, рядки §05_01, Changelog; коміт на main
+- [x] Work list `implement` walked — end items 7 (— 1: E4 ворота Code→Test — тести написано в цій же фазі) · check 0 · report 1 · open 0
+- [ ] **Next:** PL_MAIL фаза 6 — хуки, інструмент, навичка (role.ts, events.ts, register.ts, навичка agent-mail:letters, схема й опис інструмента, userConfig triageModel; marketplace.json, CLAUDE.md, README.md, docs/_framework.md, .session-view/map.json) — phases/implement.md § Start Checklist
+
+**Review Rounds — реалізація, фаза 5:**
+
+| Round | Scope | Mode | Level | Baseline | Verdict | Carry-over |
+|-------|-------|------|-------|----------|---------|------------|
+| F1 | full | full (чистий контекст) | standard | 0536af211b9e24c2153345d32155049ec82b8286 | WARNINGS (0 must · 6 should · 6 prefer) | — |
+| F2 | fixes of F1 | confirm (основний контекст) | standard | 86803d9e1daaa24e8a1d33534220702203e97f3b | PASS | беклог плану: знахідки 3, 7, 11, 12 |
+
+**Fix records — реалізація, фаза 5:**
+- F1 · 1 book.ts нитка понад THREAD_VIEW_MAX — перший лист і найновіші цілими, старші урізано, далі пропущено (бюджет від найновішого назад) · new facts: порядок ← docs/agent_mail.data.sp.md §01_11 · other places: takeView у triage.ts уже так; тест book.test.ts переписано
+- F1 · 2 sweep вилучав закрите прохання з нерозказаною новиною — прохання, яке називає новина не `told` його скриньки, лишається; листи таких новин у `pointed` · new facts: речення в docs/agent_mail.session.sp.md §02_12 · other places: рядок Sweep §05_01, тест
+- F1 · 4 кроки 3 і 4 прибирання без захисту власної сесії — `takenBy !== self`, `carriedBy.session !== self` · new facts: два уточнення в §02_12 · other places: тест «registry row is missing»
+- F1 · 5 тести — шість нових (власна сесія без рядка реєстру; Reclaim і Notify у прибиранні; sweep і нерозказана новина; sweep і проєкт із живою сесією; `refuses`; дві перевірки новин водночас)
+- F1 · 6 рядки §05_01 — Book `keep`, нові рядки Housekeeping, Sweep, News
+- F1 · 8 startReport: `reported` скидається, коли робота під замком кинула · 9 turnEnd передає копію `carrying` · 10 `newsTurnUsed` ставиться в самому рішенні під замком · 12 (частина) debug-рядок про скриньку не свого проєкту; уточнення «у власній скриньці прохання» в §02_12
+- F1 · 3, 7, 11, 12 (решта) — не виправлено: рядок беклогу плану (рідкісні випадки; слова розробника від 2027-01-01)
+
+- 11:21 [4770743b] — рецензія F1: WARNINGS. Friction: у §05 немає рядків терміну зберігання — що sweep не має права вилучати, рецензент виводив із прози §02_12 (рядки додано); бриф не сказав, що означає «—» у стовпці Test; факт хоста «рядок реєстру може відставати від Id сесії» бриф не ніс. Alternatives: мутаційний прохід скриптом зі списком замін JSON (78 прогонів за 2 хв) і пробні тести на незміненій копії — взяти у бриф рецензії фази 6
+
 ### Subtask: Реалізація — фаза 4 (права, живі відповіді, сповіщення хоста)
 
 - **Author:** 4770743b
@@ -229,7 +263,7 @@
 - [x] Рецензія E1 (WARNINGS, 0 must) і підтвердження E2 (PASS), виправлення з записами нижче; 96 тестів проходять, tsc чистий, validate пройшов, посилання 328, 0 хибних (10:59)
 - [x] Фазу плану закрито (`[DONE]` з Result), коміт на main без push (Autonomy: full)
 - [x] Work list `implement` walked — end items 7 (— 1: E4 ворота Code→Test — тести написано в цій же фазі) · check 0 · report 2 · open 0
-- [ ] **Next:** PL_MAIL фаза 5 — новини, адресна книга, прибирання (`news.ts`, `book.ts`, `housekeeping.ts`; §02_09, §02_11–02_12, §04_04; тексти NEWS_LIST, NEWS_TURN, START_SUMMARY, HOLD_LINE; операція `book` інструмента) — phases/implement.md § Start Checklist
+- [x] Далі — фаза 5 (блок вище)
 
 **Activity:**
 - 10:59 [4770743b] — рецензія E1: WARNINGS. Friction: підказка named-values після кожного Bash просить писати знак посилання, а бриф рецензента забороняє — у наступному брифі сказати, що підказку слід оминати; поведінку хоста для `~`, відносного шляху й невідомих ключів входу не знято пробою — політика такого шляху не порівнює

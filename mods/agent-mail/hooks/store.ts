@@ -20,6 +20,8 @@ export type StoreIO = {
   list(dir: string): Promise<string[]>
   /** An atomic rename: false when `from` is gone. */
   rename(from: string, to: string): Promise<boolean>
+  /** Removes a file; nothing happens when there is none. */
+  remove(path: string): Promise<unknown>
   /** `n` random characters of `[a-z0-9]`. */
   random(n: number): string
   now(): Time

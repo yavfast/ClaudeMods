@@ -1,6 +1,7 @@
 // [SP_MAIL_02_02] [SP_MAIL_03_01] The tool `mail`: the check of its input and the operation it runs. References to
 // named values are expanded before the input gets here, so every limit counts the expanded text.
 
+import { book, type BookInput } from './book'
 import type { Mail } from './memory'
 import { result, RESULT_OUTCOMES, type ResultInput, type ResultOutcome } from './result'
 import { send, type SendInput } from './send'
@@ -10,7 +11,6 @@ import { take } from './triage'
 import type { Id, Role } from './types'
 
 export const OPS = ['send', 'take', 'result', 'book'] as const
-export type BookInput = { thread: Id | null; letter: Id | null }
 export type Op = { op: 'send'; input: SendInput } | { op: 'take' } | { op: 'result'; input: ResultInput } | { op: 'book'; input: BookInput }
 
 /** The fields each operation has; any other field is BAD_INPUT. `subject` in a reply is ignored. */
@@ -106,14 +106,11 @@ export function parseInput(raw: unknown, role: Role): Parsed {
   return { ok: true, op: { op, input: { request, outcome, text, todoRef } } }
 }
 
-/** The address book comes with its module; until then the operation answers through this port. */
-export type Book = (mail: Mail, input: BookInput) => Promise<Answer>
-
 /**
  * One call of the tool. A subagent is refused: letters are written and read by the session's main agent (STRUCT-05).
  * A failed write of a mailbox file is STORE_FAILED: the model never gets a partly written operation as a success.
  */
-export async function runTool(mail: Mail, raw: unknown, subagent: boolean, book: Book): Promise<Answer> {
+export async function runTool(mail: Mail, raw: unknown, subagent: boolean): Promise<Answer> {
   if (subagent) return fail('MAIL_MAIN_ONLY', "letters are written and read by the session's main agent; hand the matter back to it")
   const parsed = parseInput(raw, mail.mem.role)
   if (!parsed.ok) return parsed.answer
