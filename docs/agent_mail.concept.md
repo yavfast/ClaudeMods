@@ -1,7 +1,7 @@
 # Пошта агентів  {#C_MAIL}
 
 > **Code:** C_MAIL
-> **Status:** draft
+> **Status:** active
 > **Created:** 2026-11-26
 > **Updated:** 2027-01-01
 > **Author:** `claude-session-a8d9cb89`

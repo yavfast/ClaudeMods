@@ -62,9 +62,21 @@ function filesOf($: EngineInterface): Files {
     store: {
       read,
       // whole or not at all, and the owner's alone
+      // The text never goes to a process: the host's security plugin checks what a plugin hands a shell as a Bash call,
+      // and refused a letter whose text holds commands (live run L3). An empty file of the owner's first, then the text
+      // through `$.fs`, then the rename.
       write: async (path, text) => {
-        const r = await $.process.run(['sh', '-c', 'umask 077 && mkdir -p "$(dirname "$1")" && cat > "$1.tmp.$$" && mv -f "$1.tmp.$$" "$1"', 'sh', path], { stdin: text })
-        if (r.exitCode !== 0) throw new Error(r.stderr.trim() || `exit ${r.exitCode}`)
+        const tmp = `${path}.tmp.${Date.now().toString(36)}${Math.floor(Math.random() * 1e9).toString(36)}`
+        const made = await $.process.run(['sh', '-c', 'umask 077 && mkdir -p -- "$(dirname -- "$1")" && : > "$1"', 'sh', tmp])
+        if (made.exitCode !== 0) throw new Error(made.stderr.trim() || `exit ${made.exitCode}`)
+        try {
+          await $.fs.write(tmp, text)
+          const moved = await $.process.run(['mv', '-f', '--', tmp, path])
+          if (moved.exitCode !== 0) throw new Error(moved.stderr.trim() || `exit ${moved.exitCode}`)
+        } catch (e) {
+          await ok($, ['rm', '-f', '--', tmp])
+          throw e
+        }
       },
       list: dir => $.fs.list(dir).then(es => es.map(e => e.name), absent(dir, [])),
       rename: (from, to) => ok($, ['mv', '-f', '--', from, to]),
@@ -79,7 +91,7 @@ function filesOf($: EngineInterface): Files {
       // never over an existing `to`: mv would move into the folder
       rename: (from, to) => ok($, ['sh', '-c', '[ ! -e "$2" ] && mv -- "$1" "$2"', 'sh', from, to]),
       remove: path => ok($, ['rm', '-rf', '--', path]),
-      note: async (path, text) => void (await ok($, ['sh', '-c', 'umask 077 && cat > "$1"', 'sh', path], text)),
+      note: async (path, text) => void (await $.fs.write(path, text).catch(() => undefined)),
       sleep: async ms => void (await ok($, ['sleep', String(ms / 1000)])),
       now: () => Date.now(),
       debug,

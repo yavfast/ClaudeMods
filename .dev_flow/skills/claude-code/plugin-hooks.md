@@ -287,6 +287,7 @@ freshness:
 | 219 | Утримання листа: явне `hold` без діалогу й терміну, через клас режиму — діалог на 5 хв; слова чотирьох сповіщень; схвалений лист — промпт `peer`, який хук відкидає або доповнює | [plugin-hooks-messaging.md#p219](plugin-hooks-messaging.md#p219) |
 | 220 | Власний промпт із `session.receive`; контекст результату повз плагін вище; named-values розгортає власне `$.session.send` плагіна; ліміт частоти 33; `entrypoint` реєстру | [plugin-hooks-messaging.md#p220](plugin-hooks-messaging.md#p220) |
 | 221 | `-p`: `{ drop }` промпту запуску; `turn.complete` пише файли, запускає від'єднаний процес, несе `reason` і `answer`; установлений плагін над named-values; `isReadOnly` інструмента MCP; проба в окремому `HOME` | [plugin-hooks-messaging.md#p221](plugin-hooks-messaging.md#p221) |
+| 222 | `$.process.run` з текстом від моделі (stdin чи argv) захисний плагін перевіряє як Bash і відхиляє: текст пишуть через `$.fs.write` | [plugin-hooks-dev.md#p222](plugin-hooks-dev.md#p222) |
 
 ## References
 

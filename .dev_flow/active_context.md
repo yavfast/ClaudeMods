@@ -4,23 +4,22 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 ## Resume
 
-Активна задача — [task_20261231_133740_agent-mail-autonomy](tasks/task_20261231_133740_agent-mail-autonomy.md): концепт пошти агентів (C_MAIL) за новим запитом розробника: концепт і специфікацію (SP_MAIL) закомічено; план PL_MAIL написано (сім фаз, перша — проби припущень H1–H13), закомічено; далі `implement`, фаза 1 (погодження дизайну — на її старті). Остання завершена — [task_20261231_124233_pair-split-narrow](tasks/task_20261231_124233_pair-split-narrow.md): `context_edit` і тег `disposable` звужують діапазон, що розриває пару виклику, до цілих пар, а закритий блок складається з цілих пар (код, специфікація, тести, рецензія в два раунди; наживо не перевірено). Перед нею — [task_20261230_144436_thinking-range-end](tasks/task_20261230_144436_thinking-range-end.md). Наступне з розбору закритих сесій — пункти беклогу PL_CTX `TD_20261230_142349_idle-compaction`, `TD_20261230_142351_reload-resume-lost`, `TD_20261231_124400_collapse-around-delivery`.
+Активної задачі немає. Остання завершена — [task_20261231_133740_agent-mail-autonomy](tasks/task_20261231_133740_agent-mail-autonomy.md): мод `agent-mail` написано, установлено й перевірено живими сценаріями L1–L6, L11; незняте (L7–L10, термінал, VS Code) — у беклозі [PL_MAIL](../docs/agent_mail.plan.md#backlog).
 
 ## Active Tasks
 
 | Task | Phase | Status | Contributors | Updated |
 |------|-------|--------|--------------|---------|
-| [task_20261231_133740_agent-mail-autonomy](tasks/task_20261231_133740_agent-mail-autonomy.md) — пошта агентів: скринька, обробка листів без відкритої сесії, todo і звіт на старті | implement | in-progress | 4770743b | 2027-01-01 |
 
 ## Recently Completed
 
 | Task | Phase | Completed | Contributors | Result |
 |------|-------|-----------|--------------|--------|
+| [task_20261231_133740_agent-mail-autonomy](tasks/task_20261231_133740_agent-mail-autonomy.md) — пошта агентів: скринька, обробка листів без відкритої сесії, todo і звіт на старті | done | 2027-01-01 | 4770743b | мод `agent-mail` (C_MAIL, SP_MAIL `active`, PL_MAIL `completed`): лист проєктові розбирає окрема сесія без людини, відповідає або робить todo; новини й звіт на старті; установлено в user scope після `usage-limits`; живі сценарії L1–L6, L11 пройдено на справжній моделі, L7–L10 — у беклозі плану |
 | [task_20261231_142756_adopt-archflow](tasks/task_20261231_142756_adopt-archflow.md) — аналіз запозичень з narender-rk10/ArchFlow | done | 2026-12-31 | e25cebc3 | ArchFlow @ `974183c` відносно мода `visual` і карти C_SESS: high 0; medium 6 (усі defer до тригерів, здебільшого вже записаних у беклозі PL_VIS); low 10; похідна D1; документи `docs/ext_adoption/archflow*.md` |
 | [task_20261231_124233_pair-split-narrow](tasks/task_20261231_124233_pair-split-narrow.md) — context-editor: діапазон, що розриває пару виклику, звужується до цілих пар | done | 2026-12-31 | da44d033 | `context_edit` і тег `disposable` обрізають краї діапазону, що розриває пару виклику, до цілих пар і кажуть про це рядком `Narrowed: …`; блок закритого етапу (закриття й мітка) складається з цілих пар, а етап, відкритий у тому самому виклику, починається одразу після нього; 1292 тести, рецензія в два раунди; наживо не перевірено |
 | [task_20261230_144436_thinking-range-end](tasks/task_20261230_144436_thinking-range-end.md) — context-editor: діапазон із кінцем на рядку із самим thinking звужується, а не відхиляється | done | 2026-12-31 | da44d033 | `context_edit` і тег `disposable` звужують діапазон, що закінчується рядком із самим thinking, до попереднього рядка й кажуть про це рядком `Narrowed: …`; відмова лишилась для діапазону без іншого рядка; живого прогону не було |
 | [task_20261229_105706_skill-refusal-mods](tasks/task_20261229_105706_skill-refusal-mods.md) — правило відповіді на прохання відкрити навичку в модах visual, named-values, next-steps, usage-limits | done | 2026-12-29 | 38e3789b | опис кожного інструмента й рядок доручення ведучому кажуть, що агент винен проханню відкрити навичку (працювати за нею або, прочитавши, сказати людині причину й умову); перший виклик `show`, `values` чи `plan` головного агента без навички дістає один рядок мода в `context` відповіді (раз на сесію й процес, нічого не блокує); usage-limits без змін (C_LIM_DEC_13); наживо на Sonnet 5.6 і Opus 5.6 у stream-json — так, термінал і `--resume` — ні |
-| [task_20261228_153305_text-headroom](tasks/task_20261228_153305_text-headroom.md) — запас у текстах модів | done | 2026-12-29 | ea5841c8 | описи `values` (3774), `show` (3612), `session_view` (3649) мають запас до межі хоста 4096, навичка `context-stages` (8514) — до межі проєкту 9000; прибране тримають документи навичок; наживо не перевірено |
 
 ## Deferred (todos)
 

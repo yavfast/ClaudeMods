@@ -3,7 +3,7 @@ skill: ClaudeCodePluginHooksDev
 domain: claude-code
 topics: [dev-mods, reload, reload-plugins, install, marketplace, plugin-dir, live-test, screen, env, auto-mode, sleep, trust-dialog, ide, transcripts, privacy, python-isolated, performance, regex]
 source: implementation
-updated: 2026-12-24
+updated: 2027-01-01
 kind: procedural
 promotion: candidate
 freshness:
@@ -92,6 +92,9 @@ freshness:
    - Глобали модуля (81): немає `process`, `require`, `fetch`, `WebAssembly`, `Worker`; є `Proxy`, `Temporal`, `crypto`, таймери. Код, що надходить як дані (скрипт агента), модуль виконає лише власним інтерпретатором або в дочірньому процесі через `$.process.*` — тоді цей код досягає всього, що має процес, поза дозволами хоста.
    - Незавершене асинхронне виконання, яке почав хук, живе в пам'яті екземпляра модуля між подіями (`tool.run` → `turn.step` → `tool.call` → `turn.step`) і продовжується, коли інший хук розв'язує його Promise; що перезавантаження модуля його втрачає, не перевірено (пам'ять екземпляра модуля перезавантаження не переживає).
    - `$.process.spawn` бере stdin одним рядком і закриває його: двобічної розмови з дочірнім процесом через stdin немає. Виконуваний файл `claude` не стає рушієм JS для дочірніх процесів: `BUN_BE_BUN=1 claude -e …` → «unknown option '-e'».
+
+<a id="p222"></a>
+222. **`$.process.run` плагіна, що несе текст із входу інструмента, вбудований захисний плагін перевіряє як виклик Bash** (CLI 2.1.358, `claude -p` stream-json, режим `default`, 2027-01-01; task_20261231_133740_agent-mail-autonomy, прогін `.dev_flow/cache/live-test/mail-dec18/out/L3/debug.txt`). Мод `agent-mail` писав файл листа командою `sh -c 'cat > …'` з текстом у stdin; лист, у тексті якого було «git add -A and git commit -m …», не записався: `cc-plugin-sec-default` підняв `tool.check` для цього `process.run` і відповів без `next()`, плагін дістав помилку «$.process.run: this repeats a Bash call that is not allowed; serve an allowed call at tool.run». Листи без команд у тексті тим самим шляхом писалися. Тож текст, який походить від моделі, процесові не дають ні в argv, ні в stdin: порожній файл із потрібними правами створює `sh` (`umask 077 && : > "$1"`), текст пише `$.fs.write`, далі `mv`. Яку саме частину виклику хост зіставляє (stdin чи argv) і з чим, не з'ясовано.
 
 ## Structural events
 

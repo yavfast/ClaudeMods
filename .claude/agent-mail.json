@@ -1,0 +1,3 @@
+{
+  "todoPaths": [".dev_flow/todos/**", ".dev_flow/active_context.md"]
+}

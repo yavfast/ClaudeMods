@@ -2,8 +2,8 @@
 
 > **Task ID:** `task_20261231_133740_agent-mail-autonomy`
 > **Created:** 2026-12-31 13:37
-> **Last updated:** 2027-01-01 09:23
-> **Status:** `in-progress`
+> **Last updated:** 2027-01-01 12:20
+> **Status:** `done`
 > **Contributors:** `4770743b`
 > **Autonomy:** `full` — розробник, 2027-01-01 10:02: «Ок. Продовжуй в автономному режимі» (до того — `checkpoints`)
 > **Decision zone:** `concept` — always the developer's
@@ -12,7 +12,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `implement` — фаза 1 плану [PL_MAIL](../../docs/agent_mail.plan.md) (проби припущень хоста H1–H13) за специфікацією [SP_MAIL](../../docs/agent_mail.sp.md) і концептом [C_MAIL](../../docs/agent_mail.concept.md) |
+| **Document** | `implement` — фази 1–7 плану [PL_MAIL](../../docs/agent_mail.plan.md) (завершено) за специфікацією [SP_MAIL](../../docs/agent_mail.sp.md) і концептом [C_MAIL](../../docs/agent_mail.concept.md) |
 | **Pipeline phase** | `implement` |
 | **Role style** | `formal` — default |
 | **Stage** | `prototype` — мода пошти ще немає, є лише концепт і спайк |
@@ -215,6 +215,30 @@
 - [x] Work list `implement` walked — end items 7 (— 0) · check 0 · report 3 · open 0
 - [ ] **Next:** PL_MAIL фаза 4 — права сесії розбору, живі відповіді, сповіщення хоста (`policy.ts`, `receive.ts`, `notices.ts`; §02_07, §02_08, §02_10; зважити `origin.plugin` / `from-plugin` як ознаку власного листа мода; перед правками §02_07–02_13 винести їх із парасольки — 8382 слова) — phases/implement.md § Start Checklist
 
+### Subtask: Реалізація — фаза 7 (установлення й живі сценарії)
+
+- **Author:** 4770743b
+- **Status:** done
+- **Goal:** PL_MAIL_P7 — мод установлено в user scope, оголошення цього репозиторію, правило користувача й пам'ять, живі сценарії SP_MAIL §05_03 на справжній моделі
+- **Phase start:** `▶ implement · chat українська / docs українська · style formal · rules CONC-01..03, STRUCT-01..09, ERR-01, DOC-01..02, PROC-01 · skills claude-code/plugin-hooks-messaging · tools — · stage prototype` (12:01; Autonomy: full; слово розробника про дії поза репозиторієм: «Так, даю дозволи на всі необхідні дії для роботи цього функціоналу. Продовжуй згідно плану.»)
+
+**Progress:**
+- [x] Установлення (12:02): `claude plugin install agent-mail@claudemods` (user scope); у `~/.claude/settings.json` мод переставлено після `usage-limits` (копія файла до зміни — у тимчасовій теці сесії); `.claude/agent-mail.json` цього репозиторію: `.dev_flow/todos/**`, `.dev_flow/active_context.md`. Відкриті сесії проєкту dev-flow завантажили мод у мить установлення (їхня скринька з'явилась о 12:02)
+- [x] Живі сценарії на справжній моделі (12:03–12:15; `.dev_flow/cache/live-test/mail-dec18/run.py` з `RUN_STAY=1`, проєкти `proj/a`, `proj/b`, stream-json, CLI 2.1.358): L1, L2, L5, L11, L6 пройдено з першого разу; перший L3 — STORE_FAILED: захисний плагін хоста відхилив `$.process.run` із текстом листа, де були команди; запис файлів скриньки перероблено (порожній файл через `sh`, текст через `$.fs.write`, `mv`), L3 і L4 пройдено
+- [x] Права на встановленому моді (12:17; локальна імітація API, `mail-live/out/p7r`, `p7n`): запис у `src/`, файла оголошення, `git commit`, `touch`, запис через посилання на іменоване значення поза `todo/` відхилено; запис у `todo/` виконано
+- [x] Правило `~/.claude/CLAUDE.md` і пам'ять `message-other-agents` замінено правилом пошти (12:20)
+- [x] Документи (12:2x): verify.sp.md §05_03 «Результат прогонів», data.sp.md §01_09, статуси C_MAIL і SP_MAIL `active`, PL_MAIL `completed`, CLAUDE.md, README.md, навичка plugin-hooks п. 222
+- [x] Рецензія H1 (light, основний контекст) і закриття задачі (12:20)
+- [x] Work list `implement` walked — end items 7 (— 0) · check 0 · report 4 · open 0
+
+**Review Rounds — реалізація, фаза 7:**
+
+| Round | Scope | Mode | Level | Baseline | Verdict | Carry-over |
+|-------|-------|------|-------|----------|---------|------------|
+| H1 | full (1 функція коду, документи, оголошення) | full (основний контекст) | light — зміна коду одна: порт запису файла в register.ts, її показали живі прогони L3, L4, p7r, p7n | f899a13a4738808c594e072776a43d11b4e080f5 | PASS | беклог плану: L7–L10, термінал і VS Code |
+
+- 12:20 [4770743b] — subtask "Реалізація — фаза 7" → done; задачу закрито: мод `agent-mail` установлено, L1–L6 і L11 пройдено
+
 ### Subtask: Реалізація — фаза 6 (хуки, інструмент, навичка)
 
 - **Author:** 4770743b
@@ -233,7 +257,6 @@
 - [x] Рецензія G2 (дельта, чистий контекст): WARNINGS — 0 must, 1 should, 5 prefer; виправлення 1, 3, 5 раунду G1 закрито; мутації 10, убито 9
 - [x] Виправлення G2 і підтвердження G3 (11:59): `hostIdles` бере стан і мовчить до старту мода; специфікація називає всі місця, що планують відкладену перевірку, і правило про промпт, що не ввійшов; 149 тестів, tsc, validate, skill-check, посилання чисті
 - [x] Фазу плану закрито (11:59): `[DONE]` з Result, Progress плану на фазі 7
-- [ ] **Next:** PL_MAIL фаза 7 — установлення й живі сценарії L1–L11 (за словом розробника: установлення в user scope, порядок у `enabledPlugins`, `.claude/agent-mail.json` цього репозиторію, правило в ~/.claude/CLAUDE.md і пам'ять) — phases/implement.md § Start Checklist
 
 - [x] Work list `implement` walked — end items 7 (— 0) · check 0 · report 3 · open 0
 
