@@ -16,6 +16,7 @@
 - [ ] **Specification** — the specification and the spec sections each phase will implement (No orphaned phases) — `phases/plan.md` § Start Checklist
 - [ ] **Intent** — the task's recorded intent (goal / target state / expected result) the Goal restates (Goal restates the intent) — `phases/plan.md` § Start Checklist
 - [ ] **Refactor or full plan** — `refactor` (Refactoring Protocol) when the change restructures modules, files, or internal organization without changing the specification contracts; otherwise the full plan — `phases/plan.md` § Start Checklist
+- [ ] **Foreign edits** — a design document of the task this phase writes again, which the agent already wrote in the task: the changes the agent did not make, each the initiator's decision and a zone extension, or `—` (`references/decision-levels.md` § Foreign edits) — `phases/plan.md` § Start Checklist
 - [ ] **Recovery points** — before the first operation on each existing file the change touches: its recovery point, or the route that gives one (`references/recovery-points.md` § Routes) — `phases/plan.md` § Start Checklist
 
 ## Project knowledge

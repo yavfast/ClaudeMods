@@ -23,7 +23,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Active Tasks
 
-- [task_20261231_133740_agent-mail-autonomy](task_20261231_133740_agent-mail-autonomy.md) — `4770743b` — `in-progress` (plan) — Пошта агентів: скринька, обробка листів без відкритої сесії, todo і звіт на старті (C_MAIL)
+- [task_20261231_133740_agent-mail-autonomy](task_20261231_133740_agent-mail-autonomy.md) — `4770743b` — `in-progress` (implement) — Пошта агентів: скринька, обробка листів без відкритої сесії, todo і звіт на старті (C_MAIL)
 
 ## Recently Completed
 

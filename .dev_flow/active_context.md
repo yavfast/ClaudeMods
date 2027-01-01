@@ -4,13 +4,13 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 ## Resume
 
-Активна задача — [task_20261231_133740_agent-mail-autonomy](tasks/task_20261231_133740_agent-mail-autonomy.md): концепт пошти агентів (C_MAIL) за новим запитом розробника: текст готовий, концепт закомічено (DEC_19 — рішення розробника); далі фаза `spec`, що починається з проби DEC_18. Остання завершена — [task_20261231_124233_pair-split-narrow](tasks/task_20261231_124233_pair-split-narrow.md): `context_edit` і тег `disposable` звужують діапазон, що розриває пару виклику, до цілих пар, а закритий блок складається з цілих пар (код, специфікація, тести, рецензія в два раунди; наживо не перевірено). Перед нею — [task_20261230_144436_thinking-range-end](tasks/task_20261230_144436_thinking-range-end.md). Наступне з розбору закритих сесій — пункти беклогу PL_CTX `TD_20261230_142349_idle-compaction`, `TD_20261230_142351_reload-resume-lost`, `TD_20261231_124400_collapse-around-delivery`.
+Активна задача — [task_20261231_133740_agent-mail-autonomy](tasks/task_20261231_133740_agent-mail-autonomy.md): концепт пошти агентів (C_MAIL) за новим запитом розробника: концепт і специфікацію (SP_MAIL) закомічено; план PL_MAIL написано (сім фаз, перша — проби припущень H1–H13), закомічено; далі `implement`, фаза 1 (погодження дизайну — на її старті). Остання завершена — [task_20261231_124233_pair-split-narrow](tasks/task_20261231_124233_pair-split-narrow.md): `context_edit` і тег `disposable` звужують діапазон, що розриває пару виклику, до цілих пар, а закритий блок складається з цілих пар (код, специфікація, тести, рецензія в два раунди; наживо не перевірено). Перед нею — [task_20261230_144436_thinking-range-end](tasks/task_20261230_144436_thinking-range-end.md). Наступне з розбору закритих сесій — пункти беклогу PL_CTX `TD_20261230_142349_idle-compaction`, `TD_20261230_142351_reload-resume-lost`, `TD_20261231_124400_collapse-around-delivery`.
 
 ## Active Tasks
 
 | Task | Phase | Status | Contributors | Updated |
 |------|-------|--------|--------------|---------|
-| [task_20261231_133740_agent-mail-autonomy](tasks/task_20261231_133740_agent-mail-autonomy.md) — пошта агентів: скринька, обробка листів без відкритої сесії, todo і звіт на старті | plan | in-progress | 4770743b | 2026-12-31 |
+| [task_20261231_133740_agent-mail-autonomy](tasks/task_20261231_133740_agent-mail-autonomy.md) — пошта агентів: скринька, обробка листів без відкритої сесії, todo і звіт на старті | implement | in-progress | 4770743b | 2027-01-01 |
 
 ## Recently Completed
 

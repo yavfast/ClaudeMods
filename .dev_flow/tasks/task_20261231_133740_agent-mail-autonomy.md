@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261231_133740_agent-mail-autonomy`
 > **Created:** 2026-12-31 13:37
-> **Last updated:** 2026-12-31 19:24
+> **Last updated:** 2027-01-01 07:59
 > **Status:** `in-progress`
 > **Contributors:** `4770743b`
 > **Autonomy:** `checkpoints`
@@ -12,17 +12,17 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `spec` — [SP_MAIL](../../docs/agent_mail.sp.md) (парасолька з `agent_mail.data.sp.md` і `agent_mail.verify.sp.md`) за концептом [C_MAIL](../../docs/agent_mail.concept.md) |
-| **Pipeline phase** | `spec` |
+| **Document** | `plan` — [PL_MAIL](../../docs/agent_mail.plan.md) за специфікацією [SP_MAIL](../../docs/agent_mail.sp.md) і концептом [C_MAIL](../../docs/agent_mail.concept.md) |
+| **Pipeline phase** | `plan` |
 | **Role style** | `deliberate` — default |
 | **Stage** | `prototype` — мода пошти ще немає, є лише концепт і спайк |
-| **Traceable ID** | SP_MAIL |
+| **Traceable ID** | PL_MAIL |
 
 ## Intent
 
 - **Goal (why):** запит розробника, 2026-12-31: «Обмін повідомленнями між агентами різних сесій з різних проєктів, перевірка та обробка наявних повідомлень на старті сесії, автономний запуск агентів для обробки запитів та автоматичним формуванням todo задач та звітом про їх наявність при старті сесії користувачем». Це тригер повернення todo `TD_20261223_095655_agent-mailbox` («розробник попросить»): чинне правило (C_MAIL_DEC_10) лишає лист закритій сесії на людині, яка має відкрити проєкт.
-- **Target state:** концепт описує пошту, в якій лист проєктові доходить і без відкритої сесії: його обробляє агент, запущений без людини, з листа-прохання постає запис todo в проєкті одержувача, а людина на старті своєї сесії бачить звіт про листи й утворені з них todo.
-- **Expected result:** документ концепту зі статусом, що пропускає до специфікації: межі, сутності, механізми (скринька, перевірка на старті, автономна обробка, todo, звіт), точки інтеграції, рішення розробника щодо кожної суттєвої розвилки.
+- **Target state:** мод `agent-mail` (концепт C_MAIL, специфікація SP_MAIL, план PL_MAIL, код) дає пошту, в якій лист проєктові доходить і без відкритої сесії: його обробляє агент, запущений без людини, з листа-прохання постає запис todo в проєкті одержувача, а людина на старті своєї сесії бачить звіт про листи й утворені з них todo.
+- **Expected result:** концепт, специфікація й план із рішеннями розробника щодо кожної суттєвої розвилки; далі — мод, що проходить живі сценарії L1–L11 (SP_MAIL §05_03) і встановлений за словом розробника.
 
 ## Description
 
@@ -112,6 +112,28 @@
 - 16:14 — рецензент раунду S1: у його бриф потрапила стара константа сесії з текою попереднього раунду (named-values додає константи сесії до промпту субагента) — прибираю застарілі константи перед наступним запуском; бриф мав назвати ще пункти навички 76, 90, 163, 201 і форму вердикту `tool.check`
 - 15:56 — робочий каталог Bash двічі зсунув `cd` у тому самому виклику (запис профілю вже є): команди починаю з `cd <корінь проєкту>`
 
+### Subtask: План
+> Author: `4770743b` — Created: 19:27 — Last updated: 2027-01-01 07:59 — Status: `done`
+
+**Goal:** план реалізації мода `agent-mail` за SP_MAIL: технологічні рішення, фази з `Implements` і `Verify`, перша фаза — живі проби припущень H1–H13.
+
+**Phase start:** `▶ plan · chat українська / docs українська · style deliberate · rules DOC-01..02, PROC-01 (для плану: STRUCT, CONC, ERR, PERF, TEST — у Required Knowledge) · skills claude-code/plugin-hooks-messaging (stale; пункти 216–218 свіжі) · tools — · stage prototype`
+
+**Progress:**
+- [x] Старт фази (19:27): перелік `plan` перегенеровано (`phases/implement.md` новіший; додано пункт «Foreign edits»); брама Specification → Plan пройдена (самоперевірка кінця специфікації, рецензія S1–S4; відкритих рішень немає, припущення H1–H13 мають проби); повний план, не refactor; чужих правок немає; точки відновлення — git (дерево чисте після fe8c8d7); зона рішень без змін (`concept`)
+- [x] Текст PL_MAIL (19:30): `docs/agent_mail.plan.md` — сім фаз (проби H1–H13; дані, скринька, проєкт і оголошення; надсилання, запуск, сесія розбору, результат; права, живі відповіді, сповіщення хоста; новини, книга, прибирання; хуки, інструмент, навичка; установлення й L1–L11), таблиця технологій, Required Knowledge, Backlog із тригерами, DEC_01 (H7 перевіряє фаза 1 плагіном-пробою, встановленим у user scope на час проби; зміна налаштувань — за словом розробника); рядок і діапазон ідентифікаторів у `docs/_index.md`, `Plan:` у шапках SP_MAIL і C_MAIL, опис об'єкта в `.session-view/map.json`; перевірка посилань: 276, зламаних 0
+- [x] Кінець фази (19:30): брама Plan → Code — самоперевірка: план покриває §01–§06 специфікації (§05_01, §05_02, §05_04 — полями `Verify`), рішення технологій з обґрунтуванням, розвилка одна й вирішена (DEC_01), залежності фаз названо, кожна фаза має `Verify`; Transition Checkpoint — уроків немає; межа робочої теки: скрипти правок фази прибрано, лишаються `links.py` і скрипти попередніх фаз
+- [x] Рецензія плану, раунд P1 (19:42): WARNINGS — `must` немає; 8 `should` і 6 `prefer`, deferrable за criticality peripheral, виправлено в документах (fix records P1); раунд P2 `confirm` у головному контексті — PASS, посилань 285, зламаних 0. Головне: `tp` без своєї змінної не мовчить (DEC_01 переглянуто: спершу окрема тека налаштувань, user scope — лише за словом розробника); сесію розбору мод запускає без `--plugin-dir`, тож сценарії з розбором — лише з установленим модом (фаза 7); новини зі скринькою — у фазі 2
+- [x] Згода розробника на коміт плану (2027-01-01 07:59, команда `/dev-flow commit` у відповідь на питання про погодження плану й коміт); рядок погодження дизайну пише старт `implement` за словом розробника
+- [ ] **Next:** `/dev-flow implement`, фаза 1 плану: проби H1–H13, спершу H7 в окремій теці налаштувань — phases/implement.md § Gate Check
+- [x] Далі за планом (запис 2026-12-31): після коміту — `/dev-flow implement`, фаза 1 плану (проби H1–H13) — phases/implement.md § Gate Check
+
+- [x] Work list `plan` walked — end items 11 (— 0) · check 0 · report 5 · open 0
+
+**Activity:**
+- 19:30 [4770743b] {s:pin} — план PL_MAIL написано: сім фаз, перша — проби H1–H13; H7 (порядок хуків установленого плагіна) перевіряється до коду, бо від нього залежить політика прав сесії розбору; стан `review-pending`, чекає погодження дизайну
+- 19:42 [4770743b] — рецензія плану, раунд P1: WARNINGS. Friction: у бриф знову потрапила стара константа сесії `rv_ws` з текою першого раунду (named-values додає її до промпту субагента; вона лише для читання, агент її не знімає); бриф не назвав файлів, на які спирається твердження запису рішення (`tp/hooks/register.ts`), і твердження виявилося хибним; формат звіту ролі рецензента — покажчик на `phases/review.md` (ще один захід читання; дефект навички dev-flow, її власникові). Alternatives рецензента: перевірка посилань одного документа — скрипт на 20 рядків замість grep за кожним якорем
+
 ## Review Rounds
 
 | Round | Scope | Mode | Level | Baseline | Verdict | Carry-over (identity → severity, recurrence, prescribed fix[, bypassed list]) |
@@ -151,6 +173,8 @@
 | S2 | delta від f984af19 | full | standard — та сама зміна; у S1 була знахідка must, виправлення заявляють нові факти | b7e94c193448a1339a348aa4b0bec9da34706299 | FAIL | docs/agent_mail.sp.md §02_08 + contract-contradiction → must, recurrence 2; prescribed fix: лист `waiting`, чию новину `reply` несе жива сесія, — як `read` (промпт відкинути), сказати про `taken` і `refused`, рядки §05_01. Решта: 9 should і 10 prefer — deferrable за criticality peripheral; виправлено в документах (fix records S2) |
 | S3 | delta від b7e94c19 | delta | standard — must-виправлення S2-B1 і нові факти виправлень | e48860740cfb3f81cea09172da6e3db78d2e3966 | WARNINGS | — (must немає; S2-B1 закрито; 7 should і 4 prefer — deferrable за criticality peripheral: S3-3…S3-11 виправлено в документах, S3-1 і S3-2 — питання розробникові) |
 | S4 | виправлення S3 | confirm | standard | 076bf0034c1c56591711f7df23fb917a0909a076 | PASS | — |
+| P1 | full (план PL_MAIL) | full | standard — новий план без коду; criticality peripheral, stage prototype | 631cf0344f71cc5c9f0d4b4b30f8728d30854aab | WARNINGS | — (must немає; 8 should і 6 prefer — deferrable, виправлено в документах) |
+| P2 | виправлення P1 | confirm | standard | 0773435532807bf4302ee22efe2da046e1271fa2 | PASS | — |
 
 **Fix records — специфікація:**
 - S1 · B1 sp §02_10/§02_08/§04_01 + contract-contradiction — wider than prescribed: зіставлення сповіщень за `msg_id`, новина `reply` чинна лише для листа `waiting` · new facts: промпт після утримання — `peer` з LIVE_HEAD, його можна відкинути ← own (припущення H11); SENT_GRACE_MS = 600 000 більше за 5 хв утримання в сесії без вікна ← .dev_flow/skills/claude-code/plugin-hooks-messaging.md:42; сповіщення несе `msg_id` ← той самий файл:84 і docs/agent_mail.core.concept.md §1.2 (plugin-hooks 111); правило «не схвалений вчасно лист стає новиною» ← docs/agent_mail.mechanisms.concept.md §3.2 `hold`, C_MAIL DEC_09 · other places: changed — data §01_04 NewsValid, §01_08 `liveSends`, §01_11 SENT_GRACE_MS і NOTICE_MATCH_MS, verify §05_01, H5
@@ -187,5 +211,10 @@
 - S3 · 3 DEC_23, позначка `refusesAt` + contract-contradiction — as prescribed: позначка чинна, поки жива сесія, що її поставила (`Box.refusesBy`), і REFUSES_TTL_MS після неї · other places: sp §02_01, §02_03 Route, §02_12, data Box і REFUSES_TTL_MS, DEC_23 Consequence, verify (Role, Route)
 - S3 · 4 sp §02_10 `waiting → refused` + state-gap — as prescribed · S3 · 5 «діалог терміну не має» + fix_records — as prescribed: записано припущенням H5 (виправляє new fact запису S2 · B2: пункт 112 терміну діалогу в терміналі не називає) · S3 · 6 Notify у V5 і §04_01 — as prescribed · S3 · 7 діаграма листа концепту і «Сповіщення хоста» в mech §3.1 + rule:DOC-01 — as prescribed
 - S3 · 8–11 (prefer) — as prescribed: «новину не несе жива сесія» в §02_08 і §04_01; сім рядків verify §05_01, NEWS_LIST несе Id листа; H13 і §02_02 за plugin-hooks-messaging.md:34 (хуки `tool.call` інших плагінів надсилання бачать); запис позначки під замком. Spotted, у цій зміні: лист після утримання стає `read`, коли промпт увійшов; глосарій «Новини пошти»; `lastSessionAt` оновлює й кінець ходу
+
+- P1 · S1 PL_MAIL DEC_01 + decision-flaw — wider than prescribed: запис переглянуто (варіант D першим, A за словом розробника, B без згоди), перший крок фази 1 робить `tp` німим без `TP_DIR`, встановлення — з локального маркетплейсу в теці проби · new facts: `tp` реєструє інструмент і таймер у кожній сесії ← .dev_flow/cache/live-test/mail-dec18/tp/hooks/register.ts:135-154 (за рецензентом); чи працює сесія в окремій теці налаштувань — не перевірено ← own · other places: Verify фази 1
+- P1 · S2 живий прогін фази 6 + infeasible-verify — as prescribed (сценарії з розбором — у фазі 7; у фазі 6 прогін однієї сесії) · new facts: LaunchCommand не несе `--plugin-dir` ← docs/agent_mail.sp.md §02_04 · other places: рядок «Живі прогони»
+- P1 · S3 новини до фази 5 + order-forces-rework — as prescribed: читання, додавання й чинність новин — у `store.ts` (фаза 2) з випадком NEWS_MAX; випадок `box.json` поділено між фазами 2 і 3 · P1 · S4 H6, H13 → фаза 3, H13 і H7 → фаза 6 — as prescribed · P1 · S5 випадок «процес проби іншого мода» → Verify фази 5 — as prescribed · P1 · S6 рядок H7 у docs/agent_mail.verify.sp.md + rule:DOC-01 — as prescribed · P1 · S7 примітки CONC-01–03 — as prescribed (порядок замка — за SP_MAIL_01_09) · P1 · S8 оголошення цього репозиторію — as prescribed («за словом розробника», шляхи — пропозиція)
+- P1 · prefer P1–P6 — as prescribed: без «Contract» і «решта інваріантів»; §03_03 поділено між фазами 2, 4, 6; H9 знято з фази 2, шов «сесія людини чи скрипта» — у Backlog; `README.md` і запис кешу; `lock.ts`, `role.ts` у розкладі модулів; пункт 108 — з фази 2. Spotted: Intent задачі оновлено; ім'я `Deliver` у Send і рядки §05_01 для кодів помилок — правка специфікації перед кодом фаз 3 і 6 (записано в плані)
 
 ## Coordination Notes
