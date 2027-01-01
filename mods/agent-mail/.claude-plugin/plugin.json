@@ -1,0 +1,8 @@
+{
+  "name": "agent-mail",
+  "version": "0.1.0",
+  "description": "Mail between agents of different projects: a letter waits in the project's mailbox, a request is triaged by a separate session without a person, and the person gets a report of what came.",
+  "author": {
+    "name": "Alexandr Yavorsky"
+  }
+}
