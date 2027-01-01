@@ -41,6 +41,9 @@ export const newMemory = (): Memory => ({
   sendQueue: Promise.resolve(), turn: { running: false, answered: false, person: false }, newsTurnUsed: false, carrying: [], reported: false,
 })
 
+/** The host's setting `crossSessionInbound` of a session. */
+export type Inbound = 'accept' | 'hold' | 'refuse'
+
 /** What the operations need from the host beside the mailbox files; bound in register.ts. Every call resolves. */
 export type HostIO = {
   /** The id of this session now (`/clear` and `/resume` change it). */
@@ -52,6 +55,8 @@ export type HostIO = {
   send(session: string, text: string): Promise<boolean>
   /** Whether this session has the named-values plugin; true when the plugin list cannot be read (SP_MAIL_DEC_17). */
   namedValues(): Promise<boolean>
+  /** The `crossSessionInbound` setting as the host reads it now; null when it cannot be read. */
+  inbound(): Promise<Inbound | null>
   /** Runs a short command and waits for it. */
   run(argv: string[]): Promise<{ exitCode: number; stderr: string }>
   /** The host executable of this process; `claude` when it cannot be found. */

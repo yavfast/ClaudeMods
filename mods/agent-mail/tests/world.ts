@@ -30,6 +30,8 @@ export class World {
   exitCode = 0
   logs: string[] = []
   namedValues = false
+  /** The `crossSessionInbound` setting by session; `accept` without an entry. */
+  inbound = new Map<string, 'accept' | 'hold' | 'refuse'>()
   /** The order of what left the mailbox files: `send <session>` and `spawn <folder>`, beside the disk's own events. */
   events: string[] = []
 
@@ -56,6 +58,7 @@ export class World {
           return !this.deaf.has(to) && this.rows.some(r => r.session === to)
         },
         namedValues: async () => this.namedValues,
+        inbound: async () => this.inbound.get(session) ?? 'accept',
         run: async argv => {
           this.events.push(`spawn ${argv[4] ?? ''} files=${this.disk.written.length}`)
           this.commands.push(argv)

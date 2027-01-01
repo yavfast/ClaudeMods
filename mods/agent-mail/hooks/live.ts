@@ -1,11 +1,13 @@
 // [SP_MAIL_02_03] What goes to a live session over the host's channel: the live text of a letter (LiveSend) and the
 // service message about mail news (Notify), with the marks of a mailbox that takes no live letters.
 
-import type { Mail } from './memory'
+import type { Inbound, Mail } from './memory'
+import { letterTo } from './moves'
+import { keyOf } from './project'
 import { type Live, sessionAlive } from './registry'
-import { boxFile, errorText, parseBox } from './store'
+import { appendNews, boxFile, errorText, loadNews, newNews, parseBox, writeBox, writeLetter, writeNews } from './store'
 import { LIVE_SENDS_MAX, liveHead, newsPing, NOTICE_SESSIONS_MAX, REFUSES_TTL_MS } from './texts'
-import type { Box, Key, Letter, NewsItem, Time } from './types'
+import type { Box, Id, Key, Letter, News, NewsItem, Time } from './types'
 
 /** The reference mark of named-values, spelled by its code so this file never holds a reference. */
 const MARK = '\u203B'
@@ -84,4 +86,48 @@ export async function notify(mail: Mail, dir: string, item: Pick<NewsItem, 'id' 
     .sort((a, b) => (box.sessions[b]?.at ?? 0) - (box.sessions[a]?.at ?? 0))
     .slice(0, NOTICE_SESSIONS_MAX)
   for (const session of targets) await ownSend(mail, session, newsPing(item.id), null, live)
+}
+
+/**
+ * [SP_MAIL_02_08] HoldCheck, the part under the own mailbox's lock: sets or lifts the mark of a project that holds
+ * letters (`Box.holdsAt`, `Box.holdsBy`) and the session's `holds` by the host's setting as just read. A setting that
+ * could not be read changes nothing.
+ */
+export async function applyHold(mail: Mail, dir: string, setting: Inbound | null): Promise<boolean> {
+  const { store, mem } = mail
+  if (setting === null) return mem.holds
+  const hold = setting === 'hold'
+  const read = parseBox(await store.read(boxFile(dir)))
+  if (read.kind === 'ok') {
+    const box = read.value
+    const self = mail.host.session()
+    if (hold && box.holdsBy !== self) await writeBox(store, dir, { ...box, holdsAt: store.now(), holdsBy: self })
+    else if (!hold && box.holdsAt !== null) await writeBox(store, dir, { ...box, holdsAt: null, holdsBy: null })
+  }
+  mem.holds = hold
+  return hold
+}
+
+/** A `reply` news of the letter that a live session carries: its model has the text, or gets it in a turn that runs. */
+export const replyCarried = (news: News, letter: Id, live: Live): boolean =>
+  news.items.some(
+    item => item.kind === 'reply' && item.letter?.letter === letter && item.state === 'carried' && item.carriedBy !== null && sessionAlive(live, item.carriedBy.session),
+  )
+
+/**
+ * A reply that reaches no session live waits in its mailbox: the letter becomes `waiting`, leaves `Box.transit`, and a
+ * `reply` news names it. Under the lock of the letter's mailbox. Null when the letter's state has no such move.
+ */
+export async function shelve(mail: Mail, dir: string, letter: Letter): Promise<NewsItem | null> {
+  const { store } = mail
+  const next = letterTo(letter, 'waiting', store.now())
+  if (next === null) return null
+  await writeLetter(store, dir, next)
+  const box = parseBox(await store.read(boxFile(dir)))
+  if (box.kind === 'ok' && box.value.transit.includes(letter.id)) {
+    await writeBox(store, dir, { ...box.value, transit: box.value.transit.filter(id => id !== letter.id) })
+  }
+  const news = newNews(store, 'reply', { letter: { box: keyOf(letter.to.project), letter: letter.id } })
+  await writeNews(store, dir, appendNews(await loadNews(store, dir), news))
+  return news
 }

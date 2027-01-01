@@ -101,9 +101,10 @@ export const BRIEF = [
 export const TAKE_NONE = `${PREFIX} No more requests wait in this project's mailbox. End your turn now.`
 
 const PERSON_RESULT = `If the request needs this, record the result "person" for it with ${TOOL}.`
-export const DENY_WRITE = `${PREFIX} A triage session writes only into the todo paths its project declared, and never the declaration itself. ${PERSON_RESULT}`
+export const DENY_WRITE = `${PREFIX} A triage session writes only into the todo paths its project declared, and never the declaration itself; name the file by its absolute path, with no ".." in it. ${PERSON_RESULT}`
 export const DENY_SHELL = `${PREFIX} A triage session runs only read-only commands. ${PERSON_RESULT}`
 export const DENY_TOOL = `${PREFIX} A triage session does not use this tool. ${PERSON_RESULT}`
+export const DENY_FAILED = `${PREFIX} The rights check of this triage session failed, so the call was not allowed. If it keeps failing, end your turn: the request returns to the queue.`
 
 export const DROP_BRIEF = `${PERSON_PREFIX} this launch has no work of its own`
 export const DROP_HELD = `${PERSON_PREFIX} this letter is in the mail already: the agent got it, or gets it with the mail`

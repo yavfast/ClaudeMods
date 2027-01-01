@@ -4,7 +4,7 @@
 // lock released, then the live send or the launch (SP_MAIL_01_09).
 
 import { launchLine, launchTriage } from './launch'
-import { holds, liveSend, notify, refuses } from './live'
+import { holds, liveSend, notify, refuses, shelve } from './live'
 import { type Mail, ownDir } from './memory'
 import { letterTo, requestTo, withPointer } from './moves'
 import { keyOf, resolveProject, shortName } from './project'
@@ -245,14 +245,12 @@ export async function reply(
     const read = await readLetter(store, dir, letter.id)
     if (read.kind !== 'ok' || read.value.state !== 'written') return
     // the recipient's receive hook may have taken the letter before the sender learns of the delivery
-    const next = letterTo(read.value, taken ? 'sent' : 'waiting', now)
-    if (next === null) return
-    await writeLetter(store, dir, next)
-    if (taken) return
-    const ensured = await ensureBox(store, mail.root, target)
-    if (ensured.ok) await writeBox(store, dir, { ...ensured.box, transit: ensured.box.transit.filter(x => x !== letter.id) })
-    told.news = newNews(store, 'reply', { letter: ref })
-    await writeNews(store, dir, appendNews(await loadNews(store, dir), told.news))
+    if (!taken) {
+      told.news = await shelve(mail, dir, read.value)
+      return
+    }
+    const next = letterTo(read.value, 'sent', now)
+    if (next !== null) await writeLetter(store, dir, next)
   })
   if (!moved.ok) mail.host.debug('agent-mail: send: letter state not moved, the mailbox is busy')
   if (told.news !== null) await notify(mail, dir, told.news, live)

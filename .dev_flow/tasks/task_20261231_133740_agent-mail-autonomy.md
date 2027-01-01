@@ -215,6 +215,42 @@
 - [x] Work list `implement` walked — end items 7 (— 0) · check 0 · report 3 · open 0
 - [ ] **Next:** PL_MAIL фаза 4 — права сесії розбору, живі відповіді, сповіщення хоста (`policy.ts`, `receive.ts`, `notices.ts`; §02_07, §02_08, §02_10; зважити `origin.plugin` / `from-plugin` як ознаку власного листа мода; перед правками §02_07–02_13 винести їх із парасольки — 8382 слова) — phases/implement.md § Start Checklist
 
+### Subtask: Реалізація — фаза 4 (права, живі відповіді, сповіщення хоста)
+
+- **Author:** 4770743b
+- **Status:** done
+- **Goal:** PL_MAIL_P4 — policy.ts (§02_07), receive.ts (§02_08), notices.ts (§02_10) з тестами; рядки TriagePolicy, Receive, Deliver, HostNotice §05_01
+- **Phase start:** `▶ implement · chat українська / docs українська · style formal · rules CONC-01..03, STRUCT-01..09, ERR-01, PERF-01..03, TEST-01..02, DOC-01..02, PROC-01 · skills claude-code/plugin-hooks-messaging · tools — · stage prototype` (10:38; Autonomy: full)
+
+**Progress:**
+- [x] Старт фази (10:38); §02_07–02_13 винесено з парасольки в docs/agent_mail.session.sp.md (парасолька 5102 слова, посилання 327, 0 хибних), рядок і карта ID в docs/_index.md
+- [x] Код (10:44): policy.ts (TriagePolicy P1–P6, canonical, triageFacts), receive.ts (V1–V7, FRAME, collect/delivered/undelivered, heldPrompt), notices.ts (parseNotice, hostNotice); live.ts: applyHold (HoldCheck), shelve (лист → waiting + новина reply; send.ts користується ним); HostIO.inbound
+- [x] Тести (10:44): policy.test.ts 7, receive.test.ts 11, notices.test.ts 8 — усього 93 проходять; tsc чистий; validate пройшов; синхронізація документів: session.sp.md §02_07, §02_08, §02_10, Changelog парасольки, «Поза фазою» в плані
+- [x] Рецензія E1 (WARNINGS, 0 must) і підтвердження E2 (PASS), виправлення з записами нижче; 96 тестів проходять, tsc чистий, validate пройшов, посилання 328, 0 хибних (10:59)
+- [x] Фазу плану закрито (`[DONE]` з Result), коміт на main без push (Autonomy: full)
+- [x] Work list `implement` walked — end items 7 (— 1: E4 ворота Code→Test — тести написано в цій же фазі) · check 0 · report 2 · open 0
+- [ ] **Next:** PL_MAIL фаза 5 — новини, адресна книга, прибирання (`news.ts`, `book.ts`, `housekeeping.ts`; §02_09, §02_11–02_12, §04_04; тексти NEWS_LIST, NEWS_TURN, START_SUMMARY, HOLD_LINE; операція `book` інструмента) — phases/implement.md § Start Checklist
+
+**Activity:**
+- 10:59 [4770743b] — рецензія E1: WARNINGS. Friction: підказка named-values після кожного Bash просить писати знак посилання, а бриф рецензента забороняє — у наступному брифі сказати, що підказку слід оминати; поведінку хоста для `~`, відносного шляху й невідомих ключів входу не знято пробою — політика такого шляху не порівнює
+
+**Review Rounds — реалізація, фаза 4:**
+
+| Round | Scope | Mode | Level | Baseline | Verdict | Carry-over |
+|-------|-------|------|-------|----------|---------|------------|
+| E1 | full | full, чистий контекст | standard — новий виконуваний код | 588e58b94118a887e843c4b7d4533c466134c39c | WARNINGS (0 must · 5 should · 8 prefer) | — (виправлено; рідкісні випадки — рядок беклогу плану) |
+| E2 | правки E1 | confirm | standard | 928001a1b86de521c16478da93d790b221fc8903 | PASS | — |
+
+**Fix records — реалізація, фаза 4:**
+
+- E1 · should S1, лист міг піти в модель двічі — `collect()` забирає віддані листи з черги доставки; `undelivered()` повертає на початок черги ті, що лишилися `taken` (і всі неопрацьовані за зайнятого замка), і каже «стало новиною» лише за справжньої новини; тест другого збору · new facts: — · other places: речення в §02_08 (session.sp.md)
+- E1 · should S2, шлях запису розв'язувався інакше, ніж в інструменті — `canonical()` відмовляє шляху, що не абсолютний або має `..` (для запису P2 і читання P4); вхід з обома полями шляху — `deny`; DENY_WRITE просить абсолютний шлях · new facts: поведінку хоста для `~` і відносного шляху проба не знімала — мод такого шляху не порівнює (безпечний бік) · other places: рядок P2 §02_07, рядок DENY_* data.sp.md §01_10
+- E1 · should S3 (STRUCT-01) — один предикат `replyCarried` у `live.ts` для `receive.ts` і `notices.ts` · new facts: — · other places: —
+- E1 · should S4, прогалини тестів — V4 для листа `written`; межа THREAD_VIEW_MAX і «перший лист іде завжди»; зайнятий замок у хуку прийому й у промпті після утримання; прострочка для листа не `sent` і Notify після неї; відмова, коли новину несе сесія, якої вже немає; заголовок лише в першому рядку тіла; тека-сусід відправника в P4 · new facts: Notify сам лишає запис живого надсилання без листа ← mods/agent-mail/hooks/live.ts (liveSend) · other places: —
+- E1 · should S5 (DOC-01) — виняток зайнятого замка у рядку V7 і в rules §03_03; речення «один раз» названо з винятком; рядок беклогу плану розширено · new facts: — · other places: —
+- E1 · prefer — P1 вік запису перевіряє лише прибирання перед зіставленням; P2 Notify після прострочки — у §02_10; P4 вхід з обома полями шляху; P5 THREAD_VIEW_MAX для рамок у data.sp.md; P7 DENY_FAILED для збою перевірки прав; P8 rules §04: `transit` чистить прибирання; P3, P6 і «Alternatives» — рядок беклогу плану · new facts: — · other places: —
+- E1 · Spotted — «рішення DEC_01–DEC_23» у шапці концепту й рядку docs/_index.md виправлено на DEC_24; порядок записів у `shelve` — рядок беклогу плану
+
 **Review Rounds — реалізація, фаза 3:**
 
 | Round | Scope | Mode | Level | Baseline | Verdict | Carry-over |
