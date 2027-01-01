@@ -29,6 +29,11 @@
       "name": "usage-limits",
       "source": "./mods/usage-limits",
       "description": "Watches the plan's usage limits: warns the agent when a window runs out before its reset, asks it and its subagents to stop softly in time, and has unfinished work go on after the reset."
+    },
+    {
+      "name": "agent-mail",
+      "source": "./mods/agent-mail",
+      "description": "Mail between the agents of different projects: a letter to another project is triaged by a separate session with no person in it, which answers or records a todo; the person gets a report of what waits when a session starts."
     }
   ]
 }

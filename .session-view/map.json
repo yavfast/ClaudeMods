@@ -538,6 +538,35 @@
    "bind": [
     "mods/usage-limits/skills/**"
    ]
+  },
+  {
+   "id": "mail",
+   "name": "Мод agent-mail",
+   "kind": "component",
+   "about": "Пошта агентів різних проєктів: лист-прохання розбирає окрема сесія без людини, todo з листів, новини й звіт на старті; інструмент mail",
+   "bind": [
+    "mods/agent-mail/hooks/**",
+    "mods/agent-mail/tsconfig.json",
+    "mods/agent-mail/.claude-plugin/**"
+   ]
+  },
+  {
+   "id": "mail.tests",
+   "name": "Тести agent-mail",
+   "kind": "module",
+   "about": "Тести agent-mail на підставному диску й реєстрі сесій: скринька, надсилання, розбір, права, живі відповіді, новини, прибирання, події",
+   "bind": [
+    "mods/agent-mail/tests/**"
+   ]
+  },
+  {
+   "id": "mail.skill",
+   "name": "Навичка agent-mail",
+   "kind": "document",
+   "about": "Навичка letters: лист чи живий канал, як написати прохання, рамка й відповідь, todo з листів, оголошення шляхів",
+   "bind": [
+    "mods/agent-mail/skills/**"
+   ]
   }
  ],
  "links": [
@@ -934,6 +963,26 @@
   {
    "from": "lim.skill",
    "to": "lim",
+   "kind": "partOf"
+  },
+  {
+   "from": "mail",
+   "to": "host",
+   "kind": "uses"
+  },
+  {
+   "from": "mail",
+   "to": "docs.mail",
+   "kind": "refines"
+  },
+  {
+   "from": "mail.tests",
+   "to": "mail",
+   "kind": "partOf"
+  },
+  {
+   "from": "mail.skill",
+   "to": "mail",
    "kind": "partOf"
   }
  ]

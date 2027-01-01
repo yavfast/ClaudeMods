@@ -1,9 +1,9 @@
-# Архітектурна карта: context-editor, visual, named-values, next-steps і usage-limits
+# Архітектурна карта: context-editor, visual, named-values, next-steps, usage-limits і agent-mail
 
 > **Status:** active
-> **Updated:** 2026-12-24 (мод usage-limits)
+> **Updated:** 2027-01-01 (мод agent-mail)
 >
-> Жива карта шарів модів `mods/context-editor`, `mods/visual` (розділ [Мод visual](#мод-visual)), `mods/named-values` (розділ [Мод named-values](#мод-named-values)), `mods/next-steps` (розділ [Мод next-steps](#мод-next-steps)) і `mods/usage-limits` (розділ [Мод usage-limits](#мод-usage-limits)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її `onboard`, `audit code` і синхронізація документів наприкінці задачі, що змінила шари мода.
+> Жива карта шарів модів `mods/context-editor`, `mods/visual` (розділ [Мод visual](#мод-visual)), `mods/named-values` (розділ [Мод named-values](#мод-named-values)), `mods/next-steps` (розділ [Мод next-steps](#мод-next-steps)), `mods/usage-limits` (розділ [Мод usage-limits](#мод-usage-limits)) і `mods/agent-mail` (розділ [Мод agent-mail](#мод-agent-mail)) — огляд і посилання, не правила. Деталі й обов'язкові обмеження живуть у джерелах нижче; ця карта їх не повторює. Підтримують її `onboard`, `audit code` і синхронізація документів наприкінці задачі, що змінила шари мода.
 
 ## Джерела
 
@@ -168,3 +168,22 @@
 | Зв'язування | `register` | `events`, `tool`, `state`, основа |
 
 **Де живе стан.** Диск, `$HOME/.claude/usage-limits/`: `sessions/<session_id>.json` і `shared.json` ([SP_LIM_01_06](./usage_limits.data.sp.md#SP_LIM_01_06)). Пам'ять модуля (`Memory` у `events.ts`): останній вимір, сховища сесій процесу, таймер і RESUME у дорозі, ідентичність процесу; перезавантаження модуля бере стан із файла й ставить таймер знову.
+
+## Мод agent-mail
+
+Джерела: [CLAUDE.md](../CLAUDE.md) (розділ «The agent-mail mod»), концепт [agent_mail.concept.md](./agent_mail.concept.md) з дочірніми `agent_mail.core.concept.md` і `agent_mail.mechanisms.concept.md`, специфікація [agent_mail.sp.md](./agent_mail.sp.md) з дочірніми `agent_mail.data.sp.md` (структури, тексти, константи), `agent_mail.session.sp.md` (права, живі відповіді, новини, прибирання), `agent_mail.rules.sp.md` (правила, переходи станів, відкат) і `agent_mail.verify.sp.md` (критерії, проби, рішення), план [agent_mail.plan.md](./agent_mail.plan.md), пастки хоста — пункти 108–115 і 216–221.
+
+**Порти.** `Mail` (`hooks/memory.ts`) — усе, над чим працює одна операція: `StoreIO` (`store.ts`: файли скриньки), `BoxLocks` над `LockIO` (`lock.ts`: замок скриньки, один ланцюг на процес), `HostIO` (`memory.ts`: сесія, реєстр сесій хоста, надсилання, налаштування `crossSessionInbound`, запуск процесу, виконуваний файл хоста, канонічний шлях, рядки людині й у журнал), `DeclarationReader` над `DeclarationIO` (`declaration.ts`) і пам'ять модуля `Memory`. `EventIO` (`events.ts`) — те, що потрібне лише подіям: власний промпт, відкладена дія, стан сесії, ознака перезавантаження модуля, теки навичок. `register.ts` прив'язує їх до `$` і нічого не вирішує.
+
+**Шари.** Нижчий шар не імпортує значень вищого; імпорти типів не враховано.
+
+| Шар | Модулі | Імпортують |
+|-----|--------|-----------|
+| Основа | `types` (структури §01), `texts` (тексти, константи, схема інструмента) | — |
+| Скринька | `lock`, `store` (файли, читачі, новини, журнал надісланого), `project` (ключ і адреса проєкту), `declaration` (оголошення шляхів todo), `registry` (живі сесії), `moves` (таблиці переходів станів) | основа |
+| Пам'ять і живий канал | `memory` (пам'ять процесу, порти операції), `live` (позначки відмови й утримання, живий текст, надсилання, Notify) | основа, скринька |
+| Операції | `launch` (Reclaim, LaunchTriage), `send` (Send, маршрут, спільне ядро відповіді), `triage` (старт, Take, кінець сесії розбору), `result`, `book`, `news`, `housekeeping`, `receive`, `notices`, `policy` (права сесії розбору) | усе нижче; усередині: `launch` → `send` → `triage`, `result` |
+| Інструмент і події | `tool` (розбір входу, операції), `role` (роль, вердикт власного інструмента, власне надсилання, що зв'язування читає з хоста: налаштування прийому, список плагінів, виконуваний файл), `events` (що мод робить на кожній події) | усе нижче |
+| Зв'язування | `register` | `events`, `role`, порти, основа |
+
+**Де живе стан.** Диск, `$HOME/.claude/agent-mail/`: `boxes/<ключ проєкту>/` з `box.json`, `letters/`, `requests/`, `runs/` (запис і журнал кожного запуску сесії розбору), `news.json`, `sent.json`, тека-замок `box.lock`; `.sweep` — час останнього прибирання за терміном ([SP_MAIL_01_09](./agent_mail.data.sp.md#SP_MAIL_01_09)). Пам'ять модуля (`Memory`): роль сесії, запуск і прохання сесії розбору, черга доставки листів, новини, які несе сесія, записи живих надсилань; після перезавантаження модуля чергу й новини мод бере зі скриньки.

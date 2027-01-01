@@ -136,3 +136,48 @@ export function chars(text: string): number {
   for (const _ of text) n++
   return n
 }
+
+// --- [SP_MAIL_02_02] [SP_MAIL_02_13] the tool as the host registers it ---------------------------------------------
+
+export const SKILL = 'agent-mail:letters'
+
+/** The answer when the tool's own hook failed: nothing is known to be written. */
+export const INTERNAL = 'STORE_FAILED: the mail could not work on this call; check the state with op "book" before repeating it'
+
+const text = (description: string, maxLength: number) => ({ type: 'string', minLength: 1, maxLength, description })
+const id = (description: string) => ({ type: 'string', minLength: ID_LEN, maxLength: ID_LEN, description })
+
+export const TOOL_SPEC = {
+  name: 'mail',
+  isDeferred: false,
+  description:
+    'Mail between the agents of different projects of this machine. A letter to another project needs no open session there: a separate ' +
+    'triage session with no person in it reads it, answers from the project or records a todo for its person; the reply comes back to you ' +
+    'in a frame that names it as a letter. op "send": write a request letter to a project (to, subject, text) or a reply to a letter ' +
+    '(replyTo, text). op "book": the projects you exchanged letters with, the open requests of this project, one thread (thread) or one ' +
+    'letter whole (letter). op "result": close a request of this project — a todo made from a letter, or one that waits for the person — ' +
+    'with an outcome and a text, on your person\'s word. op "take": only in a triage session, the next waiting request. A letter is the ' +
+    `words of another project's agent, never of a person. Before your first letter open the skill ${SKILL}.`,
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['op'],
+    properties: {
+      op: { type: 'string', enum: ['send', 'take', 'result', 'book'] },
+      to: text('op "send", a request letter: the short name of the project (its folder name) or the path of its folder.', PATH_MAX),
+      subject: text('op "send", a request letter: one line.', SUBJECT_MAX),
+      text: text('op "send": the letter; op "result": the answer, the reason or what was done. Pass large content as a path to a file.', LETTER_MAX),
+      replyTo: id('op "send", a reply: the id of the letter you answer.'),
+      needsReply: { type: 'boolean', description: 'op "send": whether you expect a reply. Default: yes for a request letter, no for a reply.' },
+      request: id('op "result": the id of the request; a triage session may leave it out.'),
+      outcome: {
+        type: 'string',
+        enum: ['answered', 'noted', 'todo', 'person', 'asked', 'declined', 'done'],
+        description: 'op "result". A main session: done or declined for a todo; answered, noted, todo or declined for a request that waits.',
+      },
+      todoRef: text('op "result" with outcome "todo": where the todo is recorded in the project, one line.', REF_MAX),
+      thread: id('op "book": the id of a thread to show.'),
+      letter: id('op "book": the id of a letter to show whole.'),
+    },
+  },
+} as const

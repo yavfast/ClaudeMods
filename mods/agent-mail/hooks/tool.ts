@@ -21,6 +21,18 @@ const FIELDS: { readonly [op in (typeof OPS)[number]]: readonly string[] } = {
   book: ['thread', 'letter'],
 }
 
+/**
+ * The input of a call out of a `tool.run` event, which carries the input's fields beside the host's own (`tool`,
+ * `tool_use_id`, `agentId`): the fields the tool has, and no other.
+ */
+export function inputOf(event: unknown): Record<string, unknown> {
+  const out: Record<string, unknown> = Object.create(null)
+  if (typeof event !== 'object' || event === null) return out
+  const e = event as Record<string, unknown>
+  for (const field of ['op', ...new Set(Object.values(FIELDS).flat())]) if (e[field] !== undefined) out[field] = e[field]
+  return out
+}
+
 /** The outcomes of `result` that need a text. */
 const NEEDS_TEXT: readonly ResultOutcome[] = ['answered', 'person', 'declined', 'done']
 

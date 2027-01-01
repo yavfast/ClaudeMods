@@ -215,6 +215,51 @@
 - [x] Work list `implement` walked — end items 7 (— 0) · check 0 · report 3 · open 0
 - [ ] **Next:** PL_MAIL фаза 4 — права сесії розбору, живі відповіді, сповіщення хоста (`policy.ts`, `receive.ts`, `notices.ts`; §02_07, §02_08, §02_10; зважити `origin.plugin` / `from-plugin` як ознаку власного листа мода; перед правками §02_07–02_13 винести їх із парасольки — 8382 слова) — phases/implement.md § Start Checklist
 
+### Subtask: Реалізація — фаза 6 (хуки, інструмент, навичка)
+
+- **Author:** 4770743b
+- **Status:** done
+- **Goal:** PL_MAIL_P6 — role.ts, events.ts, register.ts (прив'язка до `$`), схема й опис інструмента `mail`, навичка `agent-mail:letters` зі `skill-check.sh`, `userConfig.triageModel`; рядки Role, Hooks, Tool §05_01; marketplace.json, CLAUDE.md, README.md, docs/_framework.md, .session-view/map.json
+- **Phase start:** `▶ implement · chat українська / docs українська · style formal · rules CONC-01..03, STRUCT-01..09, ERR-01, PERF-01..03, TEST-01..02, DOC-01..02, PROC-01 · skills claude-code/plugin-hooks-messaging · tools — · stage prototype` (11:24; Autonomy: full)
+
+**Progress:**
+- [x] Старт фази (11:24): текст фази плану, §02_01–02_02, §02_13, §03_03, §03_05–03_06, §06, зразок прив'язки mods/usage-limits/hooks/register.ts прочитано; форми хоста звірено з типами 2.1.358
+- [x] Код (11:31): role.ts (roleOf, mainVerdict, isOwnSend, isPerson, answered), events.ts (sessionStarts, promptComes, turnBegins, turnEnds, idleWork, lightVerdict, triageChecked, checkFailed, toolResulted, toolRuns, received; EventIO, EventState), register.ts (порти над `$`: файли, замок, реєстр, HostIO, EventIO; хуки session.start, prompt.submit, turn.start, turn.complete, tool.check, tool.run, tool.call, session.receive), TOOL_SPEC і SKILL у texts.ts, inputOf у tool.ts, userConfig.triageModel, навичка skills/letters/SKILL.md, tests/skill-check.sh
+- [x] Тести (11:34): events.test.ts 19 — усього 144 проходять; tsc чистий; validate пройшов; skill-check ok (опис 220, файл 4802 символи)
+- [x] Живі прогони проти локальної імітації API (11:34; `.dev_flow/cache/live-test/mail-live/out/`, HOME проби, справжніх налаштувань не зачеплено): p6a — сесія з `--plugin-dir mods/agent-mail`: інструмент у переліку, `book` відповідає, навичка відкривається, `send` запускає розбір; p6b — мод установлено в теці проби (порядок usage-limits, agent-mail, tp, named-values): лист із `b` → сесія розбору в `a` взяла прохання й відповіла (`FK_TRIAGE` — сценарій моделі) → відповідь живцем → власний промпт мода в сесії відправника → лист `read`; прохання `closed/answered`, запуск `done`; помилок мода в журналі немає
+- [x] Синхронізація документів (11:36): sp.md §02_01 (абзац «Прив'язка до подій»), §02_02; verify.sp.md §05_01 (рядки Role, Tool, Hooks); README, CLAUDE.md, _framework.md, карта проєкту, marketplace.json
+- [x] Рецензія G1 (11:48): FAIL — 1 must (перевірка черги й новин наприкінці ходу не спрацьовувала в справжньому хості), 4 should, 6 prefer; мутації 94, убито 62
+- [x] Виправлення G1 (11:53): хук `session.state` (idle) → `hostIdles`; `toolResulted` з `denied`; `finally` у хуку промпту; `inboundOf`, `hasNamedValues`, `exeOf` у role.ts; тести events.test.ts 24 — усього 149 проходять; tsc чистий; validate, skill-check, посилання (335, 0) пройшли; живий прогін p6c: відповідь прийшла під час ходу відправника (останній запит моделі затримано на 8 с), по кінці ходу власний промпт мода почав хід, лист `read`
+- [x] Рецензія G2 (дельта, чистий контекст): WARNINGS — 0 must, 1 should, 5 prefer; виправлення 1, 3, 5 раунду G1 закрито; мутації 10, убито 9
+- [x] Виправлення G2 і підтвердження G3 (11:59): `hostIdles` бере стан і мовчить до старту мода; специфікація називає всі місця, що планують відкладену перевірку, і правило про промпт, що не ввійшов; 149 тестів, tsc, validate, skill-check, посилання чисті
+- [x] Фазу плану закрито (11:59): `[DONE]` з Result, Progress плану на фазі 7
+- [ ] **Next:** PL_MAIL фаза 7 — установлення й живі сценарії L1–L11 (за словом розробника: установлення в user scope, порядок у `enabledPlugins`, `.claude/agent-mail.json` цього репозиторію, правило в ~/.claude/CLAUDE.md і пам'ять) — phases/implement.md § Start Checklist
+
+- [x] Work list `implement` walked — end items 7 (— 0) · check 0 · report 3 · open 0
+
+**Review Rounds — реалізація, фаза 6:**
+
+| Round | Scope | Mode | Level | Baseline | Verdict | Carry-over |
+|-------|-------|------|-------|----------|---------|------------|
+| G1 | full | full (чистий контекст) | standard | 4f224d99c68318244e2560b065be958e53507d41 | FAIL (1 must · 4 should · 6 prefer) | — |
+| G2 | fixes of G1 | delta (чистий контекст) | standard | 849375c9447999be1f4502e279b33aaac7e5e63f | WARNINGS (0 must · 1 should · 5 prefer) | — |
+| G3 | fixes of G2 | confirm (основний контекст) | standard | 1add654eab315b008ceee1470488437f822914e1 | PASS | беклог плану: G1 8, 9, 11; G2 2, 4 і питання про обірваний хід |
+
+**Fix records — реалізація, фаза 6:**
+- G1 · 1 (must) перевірка черги й новин наприкінці ходу — хук `session.state` зі станом `idle` кличе `hostIdles` (events.ts), той планує одну відкладену перевірку; план у `turn.complete` лишився · new facts: у `turn.complete` хост каже `busy`, `idle` приходить подією стану ← .dev_flow/skills/claude-code/plugin-hooks-commands.md п. 139; прогін mail-live/out/p6c · other places: sp.md §02_01 (рядок `session.state`), session.sp.md §02_08 п. 3 і §02_09, verify.sp.md §05_01, CLAUDE.md
+- G1 · 2 рядки `keep` без перевірок — тести: лист у черзі на промпті людини (відкинутий і прийнятий промпт), новини `carried` після перезавантаження модуля у скриньці зі звітом, результат виклику з відмовою, сповіщення хоста справді відкинуто, промпт після утримання, кінець ходу → прибирання й запуск; `>= before` замінено рівністю · new facts: — · other places: verify.sp.md §05_01 (4 нові рядки Hooks)
+- G1 · 3 лист губився, коли безпечний момент падав — хук промпту розраховується у `finally`; `toolResulted` віддає рамки й тоді, коли позначити листи не вдалося (рядок журналу) · new facts: — · other places: sp.md Changelog
+- G1 · 4 специфікація називала порт доставки, якого код не має — sp.md §02_01 рядок `session.start`, session.sp.md §02_08 п. 3 · new facts: — · other places: CLAUDE.md уже каже про `$` події
+- G1 · 5 рішення в register.ts — `denied` передано в `toolResulted`; `inboundOf`, `hasNamedValues`, `exeOf` — чисті функції role.ts із тестом · new facts: — · other places: docs/_framework.md (шар зв'язування імпортує `role`)
+- G1 · 6, 7, 10 (prefer) — `planIdle` скидає позначку, коли планування кинуло помилку (тест); речення про звіт на старті під зайнятим замком; таблиця шарів · other places: —
+- G1 · 8, 9, 11 і Spotted — рядок беклогу плану «Дрібниці прив'язки до подій»
+- G2 · 1 специфікація називала два місця планування відкладеної перевірки з чотирьох — session.sp.md §02_08 п. 3 називає всі, sp.md §02_01 рядок `turn.complete` · new facts: — · other places: коментар NewsCheck у news.ts
+- G2 · 3, 6 `hostIdles` бере стан події (рішення не в register.ts) і мовчить, доки мод не пройшов `session.start`; правило про промпт, що не ввійшов, — у рядку `prompt.submit` §02_01; заголовок тесту · new facts: подія стану приходить і до `session.start` мода ← mail-live/out/p6c/debug.txt · other places: —
+- G2 · 2, 4 і питання про обірваний хід — рядок беклогу плану
+
+- 11:48 [4770743b] — рецензія G1: FAIL. Friction: контракт не сказав, які безпечні моменти зачепили живі прогони (p6b — лише прийом простійною сесією) — у контракті наступної фази перелічити, що саме кожен прогін показав; причини `keep` для тестів ніде не записано, рецензент брав стовпець Test; glob zsh без збігу обриває всю команду (сказано в брифі G2)
+- 11:59 [4770743b] — рецензія G2: WARNINGS. Friction: журнал хуків проби не пише `session.state`, стани рецензент виводив із часу в debug.txt — додати подію в плагін проби перед прогонами фази 7
+
 ### Subtask: Реалізація — фаза 5 (новини, адресна книга, прибирання)
 
 - **Author:** 4770743b

@@ -1,8 +1,16 @@
 {
   "name": "agent-mail",
   "version": "0.1.0",
-  "description": "Mail between agents of different projects: a letter waits in the project's mailbox, a request is triaged by a separate session without a person, and the person gets a report of what came.",
+  "description": "Mail between the agents of different projects: a letter to another project is triaged by a separate session with no person in it, which answers or records a todo; the person gets a report of what waits when a session starts.",
   "author": {
     "name": "Alexandr Yavorsky"
+  },
+  "userConfig": {
+    "triageModel": {
+      "type": "string",
+      "title": "Model of triage sessions",
+      "description": "The model a triage session runs on. Empty: the host's default model.",
+      "default": ""
+    }
   }
 }

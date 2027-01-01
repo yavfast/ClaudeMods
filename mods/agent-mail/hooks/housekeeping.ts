@@ -14,7 +14,7 @@ import {
 import { BOX_SESSIONS_MAX, isId, KEEP_DAYS, SENT_GRACE_MS, WAIT_KEEP_DAYS } from './texts'
 import type { Box, Id, Key, Letter, NewsItem, Request, Run } from './types'
 
-const idsIn = async (io: StoreIO, dir: string, kind: 'letters' | 'requests' | 'runs'): Promise<Id[]> =>
+export const idsIn = async (io: StoreIO, dir: string, kind: 'letters' | 'requests' | 'runs'): Promise<Id[]> =>
   (await io.list(`${dir}/${kind}`)).filter(n => n.endsWith('.json') && isId(n.slice(0, -5))).map(n => n.slice(0, -5))
 
 /**

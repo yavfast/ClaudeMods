@@ -223,7 +223,7 @@ async function giveBack(mail: Mail, ids: readonly Id[]): Promise<void> {
 }
 
 /**
- * [SP_MAIL_02_09] NewsCheck: after a news ping and at the end of a turn. When news wait and this session is free, it
+ * [SP_MAIL_02_09] NewsCheck: after a news ping and when the host turns idle after a turn. When news wait and this session is free, it
  * takes them and starts one turn of the mod with NEWS_TURN; at most one such turn between two prompts of the person.
  * `submit` resolves true when the prompt entered.
  */
