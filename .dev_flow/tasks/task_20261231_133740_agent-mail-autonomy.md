@@ -2,7 +2,7 @@
 
 > **Task ID:** `task_20261231_133740_agent-mail-autonomy`
 > **Created:** 2026-12-31 13:37
-> **Last updated:** 2027-01-01 07:59
+> **Last updated:** 2027-01-01 09:23
 > **Status:** `in-progress`
 > **Contributors:** `4770743b`
 > **Autonomy:** `checkpoints`
@@ -12,9 +12,9 @@
 
 | Field | Value |
 |-------|-------|
-| **Document** | `plan` — [PL_MAIL](../../docs/agent_mail.plan.md) за специфікацією [SP_MAIL](../../docs/agent_mail.sp.md) і концептом [C_MAIL](../../docs/agent_mail.concept.md) |
-| **Pipeline phase** | `plan` |
-| **Role style** | `deliberate` — default |
+| **Document** | `implement` — фаза 1 плану [PL_MAIL](../../docs/agent_mail.plan.md) (проби припущень хоста H1–H13) за специфікацією [SP_MAIL](../../docs/agent_mail.sp.md) і концептом [C_MAIL](../../docs/agent_mail.concept.md) |
+| **Pipeline phase** | `implement` |
+| **Role style** | `formal` — default |
 | **Stage** | `prototype` — мода пошти ще немає, є лише концепт і спайк |
 | **Traceable ID** | PL_MAIL |
 
@@ -125,7 +125,7 @@
 - [x] Кінець фази (19:30): брама Plan → Code — самоперевірка: план покриває §01–§06 специфікації (§05_01, §05_02, §05_04 — полями `Verify`), рішення технологій з обґрунтуванням, розвилка одна й вирішена (DEC_01), залежності фаз названо, кожна фаза має `Verify`; Transition Checkpoint — уроків немає; межа робочої теки: скрипти правок фази прибрано, лишаються `links.py` і скрипти попередніх фаз
 - [x] Рецензія плану, раунд P1 (19:42): WARNINGS — `must` немає; 8 `should` і 6 `prefer`, deferrable за criticality peripheral, виправлено в документах (fix records P1); раунд P2 `confirm` у головному контексті — PASS, посилань 285, зламаних 0. Головне: `tp` без своєї змінної не мовчить (DEC_01 переглянуто: спершу окрема тека налаштувань, user scope — лише за словом розробника); сесію розбору мод запускає без `--plugin-dir`, тож сценарії з розбором — лише з установленим модом (фаза 7); новини зі скринькою — у фазі 2
 - [x] Згода розробника на коміт плану (2027-01-01 07:59, команда `/dev-flow commit` у відповідь на питання про погодження плану й коміт); рядок погодження дизайну пише старт `implement` за словом розробника
-- [ ] **Next:** `/dev-flow implement`, фаза 1 плану: проби H1–H13, спершу H7 в окремій теці налаштувань — phases/implement.md § Gate Check
+- [x] Design sign-off — розробник, 2027-01-01 08:03: після показаного погодження дизайну (план PL_MAIL із переглянутим DEC_01) дав команду `/dev-flow implement`; схвалено план із сімох фаз, проба H7 спершу в окремій теці налаштувань; зміна `~/.claude/settings.json` і встановлення мода — окремим словом розробника, коли до них дійде
 - [x] Далі за планом (запис 2026-12-31): після коміту — `/dev-flow implement`, фаза 1 плану (проби H1–H13) — phases/implement.md § Gate Check
 
 - [x] Work list `plan` walked — end items 11 (— 0) · check 0 · report 5 · open 0
@@ -133,6 +133,34 @@
 **Activity:**
 - 19:30 [4770743b] {s:pin} — план PL_MAIL написано: сім фаз, перша — проби H1–H13; H7 (порядок хуків установленого плагіна) перевіряється до коду, бо від нього залежить політика прав сесії розбору; стан `review-pending`, чекає погодження дизайну
 - 19:42 [4770743b] — рецензія плану, раунд P1: WARNINGS. Friction: у бриф знову потрапила стара константа сесії `rv_ws` з текою першого раунду (named-values додає її до промпту субагента; вона лише для читання, агент її не знімає); бриф не назвав файлів, на які спирається твердження запису рішення (`tp/hooks/register.ts`), і твердження виявилося хибним; формат звіту ролі рецензента — покажчик на `phases/review.md` (ще один захід читання; дефект навички dev-flow, її власникові). Alternatives рецензента: перевірка посилань одного документа — скрипт на 20 рядків замість grep за кожним якорем
+
+### Subtask: Реалізація — фаза 1 (проби хоста)
+> Author: `4770743b` — Created: 2027-01-01 08:04 — Last updated: 2027-01-01 09:23 — Status: `done`
+
+**Goal:** PL_MAIL, фаза 1: відповіді на припущення H1–H13 наживо; контракти, які відповідь міняє, виправити в специфікації, концепті й навичці тією самою правкою.
+
+**Phase start:** `▶ implement · chat українська / docs українська · style formal · rules DOC-01..02, PROC-01 (коду мода фаза не пише) · skills claude-code/plugin-hooks-messaging (stale — звіряють проби), plugin-hooks-dev, plugin-hooks-steps · tools — · stage prototype`
+
+**Progress:**
+- [x] Старт фази (2027-01-01 08:04): перелік `implement` чинний; брама Plan → Code пройдена (самоперевірка кінця плану, рецензія P1–P2, рядок погодження дизайну); фаза плану 1, `Verify`: відповідь за хостом на кожне H або `unobserved` з причиною; хост CLI 2.1.358 — той самий, що в пробах a2–st2; файлів репозиторію поза `docs/`, навичкою й `.dev_flow/` фаза не чіпає, точки відновлення — git (дерево чисте після 7a4559d). Розробник (08:03): повідомлення агентові проєкту dev-flow надсилати самому, без додаткових дозволів — дефекти ролі рецензента надіслано сесії `dev-flow-b2`
+- [x] Тека проби `.dev_flow/cache/live-test/mail-live/` (2027-01-01 08:25): `market/tp` — плагін-проба, німий без `TP_DIR` (локальний маркетплейс `mailprobe`); `fk.py` — сесії проти `fake.py` (локальна імітація API зі сценарієм викликів) у мережевому просторі лише з loopback, `HOME = mail-live/home` з вигаданим обліковим записом, тож установлення плагінів у user scope там не чіпає жодного налаштування користувача; `pairlib.py` і сценарії `h13.py`, `h34.py`, `h3t.py`, `h5.py`; `ro_mcp.py` — сервер MCP з інструментом `readOnlyHint`. Модель у прогонах не справжня (сценарій), хост 2.1.358, хуки, дозволи й листування — справжні
+- [x] H7 — так (варіант D, прогони h7a, h7b): установлений у user scope `tp` над `named-values` бачить розгорнутий вхід і `allow` named-values; його `deny` перемагає (запис із посиланням у `src/` відхилено, у `todo/` виконано). З оберненим порядком `deny` теж тримається, але плагін бачить `ask` ядра, а не остаточний вердикт
+- [x] H1 — так (h1): `{ drop }` промпту запуску `-p`: 0 ходів, жодного запиту до API, код 0. H2 — так (h2a–h2c): хук `turn.complete` записав два файли з секундою між ними й запустив від'єднаний процес, який пережив запуск; так само після обриву `--max-turns`. Знахідка для фази 3: `cd … && setsid … &` тримає `$.process.run` до кінця дитини — фонова команда має стояти окремо після `cd … || exit 1;`. H12 — так (h12): `allow` плагіна виконує `Read` поза текою; шлях із `..` проходить перевірку префікса, тож порівнювати лише канонічний шлях (у специфікації так і є). H8 (h8): `isReadOnly: true` має інструмент MCP з `readOnlyHint`, без анотації й інструмент `$.tool.register` — ні; вердикт ядра для такого інструмента MCP однаково `ask`
+- [x] H3 — так (h34 stream-json, h3t термінал): власний промпт із `$.clock.after`, планованого в `session.receive`, починає хід. H4 — так (h34): контекст хука `tool.call` дійшов до моделі з `usage-limits` над пробою. H13 — так (h13): named-values розгортає текст власного `$.session.send` плагіна (посилання → значення, подвоєний знак → один). H6 (h13): 10 однакових листів за секунду доставлено всі; 35-й лист поспіль дістав `isDelivered: false` з причиною «Too many messages to this session just now: 33 were sent recently…». H9: `entrypoint` рядка реєстру — `cli` термінал, `sdk-cli` запуск `-p`, `claude-vscode` VS Code. H10 (h2a, h2b, h10): `turn.complete` несе `reason` і `answer`; відповідь моделі — `reason = answer` з непорожнім `answer` (обрив `--max-turns` дає `answer` порожній, помилка API — `reason = error`)
+- [x] H5, H11 (t5-b, t5-c, t5-d, термінал під tmux): явний `hold` — рядок у розмові, без діалогу й без терміну; утримання за класом режиму — діалог Deny / Deliver, термін 5 хв рівно (`dialogExpiry`; значення з `--settings` на діалог не вплинуло); сповіщення відправникові: «…was held by that session (recipient: …; msg_id: …)…», «…was approved and released to that session (…)», «…was denied by the recipient user (…)…»; схвалений лист — `prompt.submit` з `origin { kind: peer }`, `isMeta: true`, текст — конверт із першим рядком тіла LIVE_HEAD; `{ drop }` його прибирає без ходу (людина бачить «Prompt dropped by a hook: <причина>»), доданий контекст доходить до моделі
+- [x] Прострочка (h5-six, 08:32): сповіщення «…was not approved before expiry (recipient: …; msg_id: …)…» рівно через 5 хв після утримання. Усі тринадцять припущень мають відповідь; не знято: H3 у виконуваному файлі розширення VS Code, пауза хоста «сесія лише відповідає іншим», чому `dialogExpiry` з `--settings` не діє на діалог
+- [x] Документи за відповідями (08:32): специфікація — припущення в контрактах замінено результатами проб (§02_01, §02_03–02_05, §02_07–02_10, §03_05), форма команди запуску, причини DROP_HELD і DROP_NOTICE, ознака відповіді моделі з `turn.complete`, таблиця проб §05_05 з вердиктами за хостом, SP_MAIL_DEC_17 (подвоєння знака посилання лише з `named-values` у сесії); концепт — §1.2 про утримання й запобіжники хоста, рядок Flaw на C_MAIL_DEC_09 (статус `proposed`): з явним `hold` хост діалогу схвалення не показує; план — Result фази 1, форма запуску, беклог; навичка — пункти 219–221; `Used by` у SP_ENV; тека проби в `.dev_flow/cache/_index.yaml`. Посилання: 289, зламаних 0
+- [x] Рецензія I1 (чистий контекст, 08:48): WARNINGS — 0 must, 12 should, 8 prefer; усі виправлено в документах (fix records нижче); раунд I2 — confirm у головному контексті
+- [x] Нотатки до фази 4 (з рецензії): проба віддачі листа після явного `hold` → `accept` не потрібна (C_MAIL_DEC_24: мод забирає лист сам); драйвер наступної проби пише `meta.json` прогону (аргументи, змінні `TP_*`/`FK_*`, код виходу) і знімок панелі після кожного кроку термінала; лист від `$.session.send` плагіна несе `origin.plugin` і `from-plugin` у конверті — розглянути як ознаку власного листа мода у §02_08
+- [x] Відповідь розробника на ваду C_MAIL_DEC_09 (09:01, діалог): «C — лист чекає, новиною не стає» (рекомендацію A відхилено) → новий запис C_MAIL_DEC_24 (Replaces DEC_09), DEC_09 — `resolved` з рядками Replaced і Flaw `revised`; концепт (core §1.2 інваріант і §2.1, mechanisms §3.1 «Сповіщення хоста» і §3.2) та специфікацію (§02_01, §02_03 Route і StatusLine, §02_08 V4/V5, §02_09, §02_12, §04_01, data Box `holdsAt`/`holdsBy`, пам'ять `holds`, verify §05_01) вирівняно. Деталі виконавця в Consequence DEC_24: утримання стосується лише новин `reply`; мод забирає лист сам; адресна книга листа не ховає
+- [x] Рецензія I3 (чистий контекст, delta): WARNINGS — 0 must, 8 should, 4 prefer; усе виправлено; раунд I4 — confirm
+- [x] Уточнення розробника до C_MAIL_DEC_24 (09:21, діалог): рядок людині у звіті — «Так, лише кількість (Recommended)»; адресна книга — «Не ховати» (рекомендацію «Ховати» відхилено). Механізм — новий запис SP_MAIL_DEC_18 (resolved (agent))
+- [x] Коміт фази 1 (09:23): розробник — «Ок. Продовжуй»; `[PL_MAIL][SP_MAIL][C_MAIL]`, одним комітом, без push. Слово розробника (09:2x): «Не фіксуйся на екзотичних сценаріях, поки нема робочої версії на стандартних сценаріях» — рідкісні випадки далі йдуть рядком беклогу плану
+- [ ] **Next:** PL_MAIL фаза 2 — дані, скринька, проєкт і оголошення (`mods/agent-mail`: types.ts, texts.ts, project.ts, store.ts, lock.ts, declaration.ts, registry.ts) — phases/implement.md § Start Checklist
+
+- [x] Work list `implement` walked — end items 7 (— 1: E4, коду у фазі немає) · check 0 · report 9 · open 1: C_MAIL_DEC_09 → DEC C_MAIL_DEC_24 (answered C)
+
+**Activity:**
 
 ## Review Rounds
 
@@ -216,5 +244,27 @@
 - P1 · S2 живий прогін фази 6 + infeasible-verify — as prescribed (сценарії з розбором — у фазі 7; у фазі 6 прогін однієї сесії) · new facts: LaunchCommand не несе `--plugin-dir` ← docs/agent_mail.sp.md §02_04 · other places: рядок «Живі прогони»
 - P1 · S3 новини до фази 5 + order-forces-rework — as prescribed: читання, додавання й чинність новин — у `store.ts` (фаза 2) з випадком NEWS_MAX; випадок `box.json` поділено між фазами 2 і 3 · P1 · S4 H6, H13 → фаза 3, H13 і H7 → фаза 6 — as prescribed · P1 · S5 випадок «процес проби іншого мода» → Verify фази 5 — as prescribed · P1 · S6 рядок H7 у docs/agent_mail.verify.sp.md + rule:DOC-01 — as prescribed · P1 · S7 примітки CONC-01–03 — as prescribed (порядок замка — за SP_MAIL_01_09) · P1 · S8 оголошення цього репозиторію — as prescribed («за словом розробника», шляхи — пропозиція)
 - P1 · prefer P1–P6 — as prescribed: без «Contract» і «решта інваріантів»; §03_03 поділено між фазами 2, 4, 6; H9 знято з фази 2, шов «сесія людини чи скрипта» — у Backlog; `README.md` і запис кешу; `lock.ts`, `role.ts` у розкладі модулів; пункт 108 — з фази 2. Spotted: Intent задачі оновлено; ім'я `Deliver` у Send і рядки §05_01 для кодів помилок — правка специфікації перед кодом фаз 3 і 6 (записано в плані)
+
+**Review Rounds — реалізація, фаза 1:**
+
+| Round | Scope | Mode | Level | Baseline | Verdict | Carry-over |
+|---|---|---|---|---|---|---|
+| I1 | full | full | standard (документи й навичка за пробами; коду немає) | e0322458981ca6d22d603fc4f5dce71e4fcc8b31 | WARNINGS — 0 must · 12 should · 8 prefer | — (усе виправлено) |
+| I2 | delta | confirm (головний контекст) | standard | 03730ae10db66fc1fce8eebffd83948298e5f102 | PASS | — |
+| I3 | delta (правка за C_MAIL_DEC_24) | full | standard | 03730ae10db66fc1fce8eebffd83948298e5f102 → 2b207472b39361ec35af2e40055a9173b948eb77 | WARNINGS — 0 must · 8 should · 4 prefer | — (усе виправлено) |
+| I4 | delta | confirm (головний контекст) | standard | 84d10df849235e8ace4889de27b61e89808ef104 | PASS | — |
+
+**Fix records — реалізація, фаза 1:**
+
+- I1 · explicit-hold-evidence + rule:DOC-02 — as prescribed: «без діалогу, без терміну, віддача після `accept`» названо словами сторінки хоста, прогін h5-one — лише сповіщення про утримання · new facts: `hold` shows a notice and doesn't deliver; explicit `hold` doesn't expire; at most 100 held ← .dev_flow/cache/live-test/agent-messaging-20261223/cross-session-messaging.md:209,219,229,240 · other places: changed — sp §02_10, verify H5, core §1.2, Flaw-рядок C_MAIL_DEC_09, навичка 219
+- I1 · pane-texts-not-kept + rule:SPEC-06 — other form (без повторного прогону): §05_05 і навичка 219 кажуть, що тексти панелі, `status: waiting`, значення `dialogExpiry` і коди виходу читано з екрана й запису немає; коди виходу з рядків H1, H2 і навички 221 прибрано · new facts: — · other places: —
+- I1 · h11-release-path — as prescribed: вердикт H11 звужено до листа, схваленого в діалозі; віддача після явного `hold` — у «Не знято», Result і беклозі плану, проба перед кодом фази 4 · other places: sp §02_08
+- I1 · h12-cause — as prescribed · I1 · result-per-host + rule:DOC-02 — as prescribed (verify §05_05, план Result; H9 має хост) · I1 · leftover-assumption-sp, leftover-h6-mechanisms, limit-31-vs-33, hold-bullet-contradiction + rule:DOC-01 — as prescribed · new facts: 33 на 2.1.358 ← out/h13.txt (mail-live)
+- I1 · dec17-no-verify-row — as prescribed: три рядки LiveSend у §05_01 · I1 · answer-sign-abort — as prescribed: ознака вимагає `isAborted = false`, перерваний людиною хід — у «Не знято» · I1 · verify-safe-side-column — as prescribed: «Не знято» називає безпечний бік кожного пункту · new facts: DELIVER_TRIES = 3 ← docs/agent_mail.data.sp.md:260
+- I1 · prefer (8) — as prescribed: «чи доставку» прибрано й названо нерозпізнане сповіщення; h2b/h2c розведено; 35-й лист; час заголовка; опис в індексі й заголовок §05_05; `Used by` у docs/context_environment.sp.md повернуто до попереднього (мод читає стан рушія, не контракт SP_ENV); рядок 114 навички; h7b — висновок із C_NVAL_DEC_02. Spotted, у цій зміні: причина DROP_BRIEF у випадку `refuse` (sp §02_05); 100 утриманих листів (core §1.2); `from-plugin` — нотатка до фази 4
+
+- I3 · hold-threadreply-leak — as prescribed: утримані новини — `reply` і `threadReply` (sp §02_01, §02_09, data `holds`, verify, StatusLine для R3, концепт) · I3 · hold-writereply-route + rule:DOC-01 — as prescribed · I3 · hold-news-pseudocode — as prescribed (перший промпт і NewsCheck без утриманих) · I3 · hold-setting-source + rule:SPEC-02 — as prescribed у формі HoldCheck: прийом V4/V5, доставка з черги (листи `taken` → `waiting` з новиною), промпт людини, NewsCheck, прибирання
+- I3 · dec24-option-c-text — as prescribed: варіант C процитовано як показано; рядок людині й адресну книгу запитано в розробника (відповіді в Progress) · I3 · dec24-executor-forks-unrecorded — as prescribed: SP_MAIL_DEC_18 · I3 · hold-leftover-03-05 + rule:DOC-01 — as prescribed · I3 · plan-p5-holds-mark — as prescribed (фази 4 і 5)
+- I3 · prefer (4) — as prescribed: NEWS_PING про утриману новину не шлють; діаграма й речення core §2.1; DEC_17 без «чи з утриманням»; рядки verify для `hold` між ходами й застарілої позначки. «For the developer»: рядок з числом — рішення розробника; межа NEWS_MAX — рядок беклогу. Spotted, у цій зміні: StatusLine каже причину й для проєкту, що листів не приймає. Friction рецензента: контракт раунду не мав рядка зони рішень і fix records
 
 ## Coordination Notes

@@ -86,7 +86,7 @@ skills:
     skill: ClaudeCodePluginHooksMessaging
     topics: [session.send, session.receive, SendMessage, ListAgents, peer, cross-session, crossSessionInbound, sessions-registry, rename, rate-limit, prompt.submit, session.append, agent-teams, TeamCreate]
     source: implementation
-    updated: 2026-12-22
+    updated: 2027-01-01
     written_against: Claude Code 2.1.332
     state: stale
     promotion: candidate

@@ -179,7 +179,7 @@ freshness:
 | 111 | `isDelivered: true` — лише «в черзі»; утримання, відмова, прострочка — пізніше ходом моделі відправника; відсутньому — відмова одразу, черги немає | [plugin-hooks-messaging.md#p111](plugin-hooks-messaging.md#p111) |
 | 112 | Лист від іншого класу режиму (`prompting`/`bypass`) утримується: термінал — діалог, headless — 5 хв і скидання | [plugin-hooks-messaging.md#p112](plugin-hooks-messaging.md#p112) |
 | 113 | `session.receive` раніше за утримання: `{ consumed }` без ходу, діалогу й сповіщення відправникові | [plugin-hooks-messaging.md#p113](plugin-hooks-messaging.md#p113) |
-| 114 | Ліміт 31 лист до сесії; петлю автовідповідей хост на 2.1.332 зупинив лише ним, документація називає ще запобіжники | [plugin-hooks-messaging.md#p114](plugin-hooks-messaging.md#p114) |
+| 114 | Ліміт 31 лист до сесії (2.1.358: 33, пункт 220); петлю автовідповідей хост на 2.1.332 зупинив лише ним, документація називає ще запобіжники | [plugin-hooks-messaging.md#p114](plugin-hooks-messaging.md#p114) |
 | 115 | `session.append` без матчера на рядку піра — `task-notification` про пропуск sec-default у розмові одержувача; сирий сокет без `from` | [plugin-hooks-messaging.md#p115](plugin-hooks-messaging.md#p115) |
 | 116 | Рядок виклику під час входу: термінал малює, VS Code — лише після входу; вхід у терміналі — пізнім пакетом | [plugin-hooks-ui.md#p116](plugin-hooks-ui.md#p116) |
 | 117 | `ToolUse` без `output` і не в роботі — після `--resume` зі стисненнями; Escape до входу відкочує хід | [plugin-hooks-ui.md#p117](plugin-hooks-ui.md#p117) |
@@ -284,6 +284,9 @@ freshness:
 | 216 | Хук мода запускає від'єднаний `claude -p` у теці іншого проєкту: моди машини, листи, рядок реєстру `sdk-cli`, розмова на диску й `--resume` | [plugin-hooks-messaging.md#p216](plugin-hooks-messaging.md#p216) |
 | 217 | `-p --permission-prompts none`: `ask` ядра — відмова без діалогу, `deny` плагіна тримається й над `allow` named-values, `allow` виконує; `claude --bg` чекає людину | [plugin-hooks-messaging.md#p217](plugin-hooks-messaging.md#p217) |
 | 218 | `crossSessionInbound`: `hold` після `session.receive`, `refuse` до нього; сповіщення хоста відкидає `{ drop }`; `$.settings.read` читає налаштування | [plugin-hooks-messaging.md#p218](plugin-hooks-messaging.md#p218) |
+| 219 | Утримання листа: явне `hold` без діалогу й терміну, через клас режиму — діалог на 5 хв; слова чотирьох сповіщень; схвалений лист — промпт `peer`, який хук відкидає або доповнює | [plugin-hooks-messaging.md#p219](plugin-hooks-messaging.md#p219) |
+| 220 | Власний промпт із `session.receive`; контекст результату повз плагін вище; named-values розгортає власне `$.session.send` плагіна; ліміт частоти 33; `entrypoint` реєстру | [plugin-hooks-messaging.md#p220](plugin-hooks-messaging.md#p220) |
+| 221 | `-p`: `{ drop }` промпту запуску; `turn.complete` пише файли, запускає від'єднаний процес, несе `reason` і `answer`; установлений плагін над named-values; `isReadOnly` інструмента MCP; проба в окремому `HOME` | [plugin-hooks-messaging.md#p221](plugin-hooks-messaging.md#p221) |
 
 ## References
 
