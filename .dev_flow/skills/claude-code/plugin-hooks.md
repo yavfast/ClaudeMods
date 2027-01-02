@@ -288,6 +288,7 @@ freshness:
 | 220 | Власний промпт із `session.receive`; контекст результату повз плагін вище; named-values розгортає власне `$.session.send` плагіна; ліміт частоти 33; `entrypoint` реєстру | [plugin-hooks-messaging.md#p220](plugin-hooks-messaging.md#p220) |
 | 221 | `-p`: `{ drop }` промпту запуску; `turn.complete` пише файли, запускає від'єднаний процес, несе `reason` і `answer`; установлений плагін над named-values; `isReadOnly` інструмента MCP; проба в окремому `HOME` | [plugin-hooks-messaging.md#p221](plugin-hooks-messaging.md#p221) |
 | 222 | `$.process.run` з текстом від моделі (stdin чи argv) захисний плагін перевіряє як Bash і відхиляє: текст пишуть через `$.fs.write` | [plugin-hooks-dev.md#p222](plugin-hooks-dev.md#p222) |
+| 223 | Інструмент плагіна відповідає зображенням: `content` з блоком `image` у `tool.run`; переживає правки context-editor і `--resume` | [plugin-hooks-views.md#p223](plugin-hooks-views.md#p223) |
 
 ## References
 

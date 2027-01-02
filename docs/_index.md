@@ -78,6 +78,7 @@
 | [guarded_steps.spike.md](guarded_steps.spike.md) | concluded | Крок без запиту до моделі: відповідь хука `turn.step` без `next` — чи виконає рушій інструмент, чи прийме API наступний запит з мисленням, скільки це заощаджує на Claude (M4 [HarnessMM](ext_adoption/harness-mm.md)); → концепт [C_NEXT](next_steps.concept.md) |
 | [next_steps.spike.md](next_steps.spike.md) | concluded | Мод `next-steps`: чи дасть класифікатор режиму auto вердикт на виклик плану без діалогу людини в інших режимах, і чи пропустить `allow` мода в `tool.judge` його кроки ([C_NEXT_DEC_04](next_steps.concept.md#C_NEXT_DEC_04)); чи виконає модуль хуків скрипт агента з паузою на кожному виклику інструмента ([C_NEXT_DEC_12](next_steps.concept.md#C_NEXT_DEC_12)); → обидва рішення закрито: кроки з дозволом у `tool.check`, власний інтерпретатор |
 | [limits_effort.spike.md](limits_effort.spike.md) | concluded | Ліміти підписки й effort: мод читає вікна 5 годин і 7 днів (`$.session.usage().rateLimits`, `session.measure`); агент змінює свій effort посеред ходу навичкою з полем `effort`, кеш цілий; рівень і модель субагентів; виміри витрат за рівнями |
+| [context_infographic.spike.md](context_infographic.spike.md) | concluded | Інфографіка в контексті агента замість тексту: ціна зображення в токенах, точність читання на Opus 5.6 і Sonnet 5.6, шлях зображення в контекст через мод |
 
 ## ID prefixes
 
