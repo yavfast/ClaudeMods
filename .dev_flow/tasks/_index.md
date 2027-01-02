@@ -26,6 +26,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20270102_125438_loop-label](task_20270102_125438_loop-label.md) — `4c243c26` — `done` 2027-01-02 — Підпис петлі у `Flow` мода visual: власне місце в шарі вузла (PL_VIS фаза 24)
 - [task_20270102_113459_flow-readability-rest](task_20270102_113459_flow-readability-rest.md) — `4c243c26` — `done` 2027-01-02 — Мод `visual`: залишок читабельності потоку (PL_VIS фаза 23)
 - [task_20270102_090406_flow-group-bands](task_20270102_090406_flow-group-bands.md) — `4c243c26` — `done` 2027-01-02 — Мод `visual`: група потоку однією смугою, перевірена порада про читабельність (H1, M1 з archify; PL_VIS фаза 22)
 - [task_20270102_082309_adopt-archify](task_20270102_082309_adopt-archify.md) — `4c243c26` — `done` 2027-01-02 — Аналіз запозичень з tt-a1i/archify (навичка агента: інтерактивні діаграми)

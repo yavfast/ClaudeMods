@@ -41,7 +41,8 @@ function reaches(end: Point, away: Point, r: Rect): boolean {
 /**
  * [SP_VIS_05_02] Flow: nodes do not overlap; no label covers a node; no edge or loop goes through a node;
  * a group's frame holds no node from outside it and overlaps no other frame; its label covers no node or
- * edge label and stays inside its frame; a label over a foreign line lies on its own one too. And the bar of §05_05, every label seen whole: no two labels overlap.
+ * edge label and stays inside its frame; a label over a foreign line lies on its own one too, and a loop's label lies on no line
+ * and on no loop's arc. And the bar of §05_05, every label seen whole: no two labels overlap.
  */
 export function flowViolations(layout: FlowLayout): string[] {
   const nodes = layout.nodes.map(n => ({ name: n.id, rect: n.rect }))
@@ -52,9 +53,10 @@ export function flowViolations(layout: FlowLayout): string[] {
     const name = nameOf(edge)
     if (edge.labelRect) {
       for (const n of nodes) if (overlaps(inner(edge.labelRect), inner(n.rect))) out.push(`label of ${name} covers ${n.name}`)
-      // A loop has no straight line of its own to stand by.
       const on = (e: RoutedEdge): boolean => e.kind !== 'loop' && e.points.some((p, i) => i > 0 && crosses(e.points[i - 1]!, p, inner(edge.labelRect!)))
-      if (edge.kind !== 'loop' && !on(edge)) for (const e of layout.edges) if (on(e)) out.push(`label of ${name} lies only on ${nameOf(e)}`)
+      if (edge.kind === 'loop' || !on(edge)) for (const e of layout.edges) if (on(e)) out.push(`label of ${name} lies only on ${nameOf(e)}`)
+      const arcs = edge.kind === 'loop' ? layout.edges.filter(e => e.kind === 'loop') : []
+      for (const e of arcs) if (loopSamples(e).some(p => inside(p, inner(edge.labelRect!)))) out.push(`label of loop ${name} covers the arc of ${nameOf(e)}`)
     }
     if (edge.kind === 'loop') {
       const samples = loopSamples(edge)

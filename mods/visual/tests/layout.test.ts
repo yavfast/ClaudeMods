@@ -60,10 +60,10 @@ function flowProblems(name: string, flow: TreeNode): { violations: string[]; rea
   return { violations, readability }
 }
 
-/** [SP_VIS_05_02] The shares measured at the end of phase 23 (backlog PL_VIS «Залишок читабельності потоку»). */
+/** [SP_VIS_05_02] The shares measured at the end of phase 24 (backlog PL_VIS «Підписи й петлі потоку»). */
 const READABLE = {
   examples: 0,
-  random: { 'right under': 5, 'down under': 17, 'right bend': 7, 'down bend': 14, 'right shared': 0, 'down shared': 2, 'right group': 0, 'down group': 1 },
+  random: { 'right under': 1, 'down under': 13, 'right bend': 7, 'down bend': 13, 'right shared': 0, 'down shared': 0, 'right group': 0, 'down group': 1 },
 }
 
 /** The kind of a readability problem of `flowReadability`, after its direction. */
@@ -135,7 +135,7 @@ function randomFlows(seed: number, runs: number): string[] {
   return out
 }
 
-test('random flows keep the invariants: cycles, loops, long edges, groups, labels, both directions; readability within the shares measured in phase 23 [SP_VIS_05_02] [SP_VIS_05_05]', { timeoutMs: 20000 }, () => {
+test('random flows keep the invariants: cycles, loops, long edges, groups, labels, both directions; readability within the shares measured in phase 24 [SP_VIS_05_02] [SP_VIS_05_05]', { timeoutMs: 20000 }, () => {
   const problems: string[] = []
   // Layouts (of 300) with each kind of readability problem; before phase 11 most of them had them.
   const kinds: Record<string, number> = {}
@@ -259,13 +259,95 @@ test('a label with no free place takes the one of the least fault, over no node 
   expect(flowViolations(layout)).toEqual([])
 })
 
-test('the label of a loop stands by its loop when its first place is taken [SP_VIS_02_08]', () => {
+test('the label of a loop has its own place in the layer of its node: by the loop, on no line, its neighbours kept off, for every shape and direction [SP_VIS_02_08] [SP_VIS_DEC_26]', () => {
+  const long = 'a label much longer than its node'
   for (const direction of ['right', 'down'] as const) {
-    const layout = boxes('n0 n1', '["n0", "n1"], ["n1", "n1", "a much longer edge label"], ["n1", "n1", "retry"], ["n0", "n1"]', direction)
-    expect([direction, flowReadability(layout), flowViolations(layout)]).toEqual([direction, [], []])
-    const node = layout.nodes.find(n => n.id === 'n1')!.rect
-    const corner = { x: node.x + node.w - 12, y: node.y }
-    for (const edge of layout.edges.filter(e => e.kind === 'loop')) expect(away(edge.labelRect!, corner)).toBeLessThan(40)
+    for (const shape of ['box', 'round', 'diamond', 'cylinder', 'cloud']) {
+      // v stands between two neighbours and the point of a long edge, under an edge that comes in.
+      const source = `root = Flow(["s", "u", Node("v", "V", "${shape}"), "w", "e"], [["s", "u"], ["s", "v", "paid"], ["s", "w"], ["v", "v", "${long}"], ["v", "v", "retry"], ["s", "e", "direct"], ["v", "e"], ["e", "s", "back"]], "${direction}")`
+      const layout = laid(find(treeOf(source), 'Flow')[0]!, 1e6)
+      const name = `${shape} ${direction}`
+      expect([name, flowViolations(layout)]).toEqual([name, []])
+      const loops = layout.edges.filter(e => e.kind === 'loop')
+      expect(loops.length).toBe(2)
+      for (const { points, labelRect: r } of loops) {
+        // Two labels stand one by another: the farther one is a label's height away.
+        expect(Math.min(away(r!, points[0]!), away(r!, points[3]!))).toBeLessThan(45)
+        for (const n of layout.nodes.filter(n => n.id !== 'v')) {
+          const gap = Math.max(n.rect.x - r!.x - r!.w, r!.x - n.rect.x - n.rect.w, n.rect.y - r!.y - r!.h, r!.y - n.rect.y - n.rect.h)
+          expect([name, n.id, gap >= 11.9]).toEqual([name, n.id, true])
+        }
+      }
+    }
+  }
+})
+
+test('a group frame holds the labels of its members\' loops, and a stranger beside it stays out; the members stay centred [SP_VIS_02_08] [SP_VIS_DEC_26]', () => {
+  for (const direction of ['right', 'down'] as const) {
+    const source = `root = Flow(["a", "b", "x", "c"], [["a", "b"], ["a", "x"], ["b", "b", "retry: item missing"], ["b", "c"], ["x", "c"]], "${direction}", [Group("G", ["b", "c"])])`
+    const layout = laid(find(treeOf(source), 'Flow')[0]!, 1e6)
+    expect([direction, flowViolations(layout)]).toEqual([direction, []])
+    const label = layout.edges.find(e => e.kind === 'loop')!.labelRect!
+    const frame = layout.frames[0]!.rect
+    expect([label.x >= frame.x, label.y >= frame.y, label.x + label.w <= frame.x + frame.w, label.y + label.h <= frame.y + frame.h]).toEqual([true, true, true, true])
+    const middle = (id: string): number => {
+      const { rect } = layout.nodes.find(n => n.id === id)!
+      return direction === 'right' ? rect.y + rect.h / 2 : rect.x + rect.w / 2
+    }
+    expect(Math.abs(middle('b') - middle('c'))).toBeLessThan(0.01)
+  }
+})
+
+test('a column of loop labels taller than its node stays within its layer [SP_VIS_02_08] [SP_VIS_DEC_26]', () => {
+  const loops = Array.from({ length: 5 }, (_, i) => `["v", "v", "retry number ${i}"]`).join(', ')
+  const layout = boxes('s v w e', `["s", "v"], ["s", "w"], ["v", "e", "paid"], ["w", "e", "a much longer edge label here"], ["w", "v"], ["e", "s"], ${loops}`, 'down')
+  expect(flowViolations(layout)).toEqual([])
+  const labels = layout.edges.filter(e => e.kind === 'loop').map(e => e.labelRect!)
+  const node = layout.nodes.find(n => n.id === 'v')!.rect
+  const tall = labels.reduce((sum, r) => sum + r.h, 0)
+  expect(tall).toBeGreaterThan(node.h)
+  const middle = node.y + node.h / 2
+  for (const r of labels) expect(Math.max(middle - r.y, r.y + r.h - middle)).toBeLessThan(tall / 2 + 0.01)
+})
+
+test('for `right` a loop label that fits stands left of the loop, a longer one over its arc [SP_VIS_02_08]', () => {
+  const labelOf = (label: string): { r: Rect; top: number } => {
+    const loop = boxes('n0 n1 n2', `["n0", "n1"], ["n1", "n2"], ["n1", "n1", "${label}"]`, 'right').edges.find(e => e.kind === 'loop')!
+    return { r: loop.labelRect!, top: loop.points[3]!.x }
+  }
+  const short = labelOf('retry')
+  expect(short.r.x + short.r.w).toBeLessThan(short.top)
+  const long = labelOf('a label longer than the node')
+  expect(long.r.x < long.top && long.r.x + long.r.w > long.top).toBe(true)
+  // In a column with room on both sides the label stands over the middle of the arc, which reaches 12 out of the node.
+  const wide = 'Node("w", "a node with a label of several words, much wider than the other", "diamond")'
+  const layout = laid(find(treeOf(`root = Flow(["n0", Node("n1", "n1", "round"), ${wide}], [["n0", "n1"], ["n0", "w"], ["n1", "n1", "a label as long as half the column"]], "right")`), 'Flow')[0]!, 1e6)
+  const { points, labelRect } = layout.edges.find(e => e.kind === 'loop')!
+  const column = layout.nodes.find(n => n.id === 'w')!.rect
+  expect(labelRect!.x + labelRect!.w).toBeLessThan(column.x + column.w - 1)
+  expect(Math.abs(labelRect!.x + labelRect!.w / 2 - (points[3]!.x + points[0]!.x + 12) / 2)).toBeLessThan(0.01)
+})
+
+test('a back edge runs beyond the frame that a loop label makes wider than its members [SP_VIS_02_08] [SP_VIS_DEC_26]', () => {
+  const layout = laid(find(treeOf('root = Flow(["a", "b", "c", "d"], [["a", "b"], ["b", "c"], ["c", "d"], ["c", "b"], ["d", "d", "retry: item missing, wait for it"]], "down", [Group("G", ["b", "c", "d"])])'), 'Flow')[0]!, 1e6)
+  const { rect } = layout.frames[0]!
+  const lane = Math.max(...layout.edges.find(e => e.kind === 'back')!.points.map(p => p.x))
+  expect(lane).toBeGreaterThan(rect.x + rect.w)
+})
+
+test('the label of an edge keeps off the label of a loop when it leaves its middle [SP_VIS_02_08] [SP_VIS_DEC_26]', () => {
+  const edges = '["n2", "n5"], ["n3", "n2", "on failure, back"], ["n4", "n0", "a much longer edge label"], ["n1", "n5", "on failure, back"], ["n0", "n0", "on failure, back"], ["n3", "n0", "on failure, back"], ["n1", "n4", "retry"], ["n0", "n4"]'
+  const layout = laid(find(treeOf(`root = Flow(["n0", Node("n1", "n1", "cylinder"), Node("n2", "n2 with a label of several words", "cylinder"), "n3", Node("n4", "n4", "round"), Node("n5", "n5", "diamond")], [${edges}], "down")`), 'Flow')[0]!, 1e6)
+  expect(flowViolations(layout)).toEqual([])
+})
+
+test('a node with a labelled loop stays in line with its neighbours, alone or in a group: the label takes room only from the next node [SP_VIS_02_08]', () => {
+  for (const direction of ['right', 'down'] as const) {
+    const edges = (label: string): string => `["n0", "n1"], ["n1", "n2"], ["n1", "n1"${label}]`
+    const at = (layout: FlowLayout): number[] => layout.nodes.map(n => (direction === 'right' ? n.rect.y - layout.nodes[0]!.rect.y : n.rect.x - layout.nodes[0]!.rect.x))
+    expect(at(boxes('n0 n1 n2', edges(', "retry: item missing"'), direction))).toEqual(at(boxes('n0 n1 n2', edges(''), direction)))
+    const group = laid(find(treeOf(`root = Flow(["n0", "n1", "n2"], [${edges(', "retry: item missing"')}], "${direction}", [Group("G", ["n1"])])`), 'Flow')[0]!, 1e6)
+    for (const c of at(group)) expect(Math.abs(c)).toBeLessThan(0.01)
   }
 })
 
