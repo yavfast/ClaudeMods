@@ -805,7 +805,7 @@ export const register: Register = (on, options) => {
     return paneBody(kitOf($, e), state, { act: pressOf($), place: 'pane' })
   })
 
-  // [SP_VIS_02_17] `/visual [page | stop]`.
+  // [SP_VIS_02_17] `/visual [page | lan | stop]`.
   on('command.run', { command: 'visual' }, async ($, e, next) => ({ text: await visualCommand(placesIO($), mem, e.args) }))
 
   // [SP_VIS_02_17] [C_VIS_DEC_17] A `/visual` answer with the page's address: its text, `Open` and `Copy`; else the host's row.

@@ -11,7 +11,7 @@ import { PAGE_PARTS } from '../notation/vocab'
 import type { BudgetEntry } from './budget'
 import { mapKind } from '../draw/session'
 import {
-  GRID_MAX, GRID_MIN, GRID_STEP, MAP_INFO_REM, MAP_STACK_REM, NARROW_FIT, NARROW_SHARES, PAGE_WIDTH, PRESENTATION_WIDTH,
+  GRID_MAX, GRID_MIN, GRID_STEP, MAP_INFO_REM, MAP_STACK_REM, NARROW_FIT, NARROW_SHARES, PAGE_WIDTH, PHONE_REM, PRESENTATION_WIDTH,
   REM_UNITS, SECTION_GAP, STAGE_BAND_MAX, STAGE_LIST_MAX,
 } from './constants'
 import { renderSection, SECTION_FAILED, sectionWidths, type SessionDraw } from './expand'
@@ -131,6 +131,16 @@ export function narrowWidths(width: number, grid: number): number[] {
   return taken
 }
 
+/**
+ * [SP_SESS_DEC_24] [SP_SESS_02_41] Every width a section is drawn at once more: the ladder, then the phone's width when
+ * it is narrower than the ladder's last step.
+ */
+export function ladderWidths(width: number, grid: number, mode: Mode): number[] {
+  const steps = narrowWidths(width, grid)
+  const phone = Math.round(PHONE_REM * remUnits(mode))
+  return phone < (steps[steps.length - 1] ?? width) ? [...steps, phone] : steps
+}
+
 /** True when a section of `show` is visible in `mode`. */
 export function visibleIn(section: LayoutSection, mode: Mode): boolean {
   return section.show === 'both' || section.show === mode
@@ -163,7 +173,7 @@ export function drawPage(layout: ActiveLayout, view: SessionDraw, mode: Mode, gr
       const weights = shown.map(column => Math.max(...column.map(s => s.weight)))
       const widths = sectionWidths(weights, grid)
       return shown.flatMap((column, i) => column.map(section => ({
-        ...drawOne(layout, section, view, widths[i]!, narrowWidths(widths[i]!, grid), scripts.get(section.name), budget),
+        ...drawOne(layout, section, view, widths[i]!, ladderWidths(widths[i]!, grid, mode), scripts.get(section.name), budget),
         weight: weights[i]!, column: i,
       })))
     }
@@ -235,7 +245,7 @@ export function drawMapTab(view: SessionDraw, mode: Mode, grid: number, size?: P
     const reason = drawing.error.startsWith(SECTION_FAILED) ? drawing.error.slice(SECTION_FAILED.length) : drawing.error
     return { ...base, error: `${MAP_FAILED}${reason}` }
   }
-  const narrows = narrowDrawings(MAP_TAB_NODE.statement, MAP_TAB_NODE, view, narrowWidths(width, grid))
+  const narrows = narrowDrawings(MAP_TAB_NODE.statement, MAP_TAB_NODE, view, ladderWidths(width, grid, mode))
   return { ...base, svg: drawing.svg, narrows, alt: drawing.alt }
 }
 

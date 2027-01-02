@@ -26,6 +26,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20270102_141300_phone-lan-page](task_20270102_141300_phone-lan-page.md) — `4c243c26` — `done` 2027-01-02 — Сторінка сесії на телефоні й у локальній мережі (PL_SESS фаза 27); поділ специфікації visual
 - [task_20270102_141535_context-infographic](task_20270102_141535_context-infographic.md) — `911c870e` — `done` 2027-01-02 — Спайк: інфографіка в контексті агента замість тексту
 - [task_20270102_125438_loop-label](task_20270102_125438_loop-label.md) — `4c243c26` — `done` 2027-01-02 — Підпис петлі у `Flow` мода visual: власне місце в шарі вузла (PL_VIS фаза 24)
 - [task_20270102_113459_flow-readability-rest](task_20270102_113459_flow-readability-rest.md) — `4c243c26` — `done` 2027-01-02 — Мод `visual`: залишок читабельності потоку (PL_VIS фаза 23)

@@ -249,6 +249,11 @@ export const NARROW_SHARES: readonly number[] = [0.55, 0.46, 0.365]
  * narrowest one whenever it is narrower than that width.
  */
 export const NARROW_FIT = 0.8
+/**
+ * [SP_SESS_02_41] The width of a section's drawing for a phone, in rem: the last step of the ladder, drawn always, since
+ * a phone never tells its width and the mod never knows one is there.
+ */
+export const PHONE_REM = 24
 /** The gap between sections of a row, in units of the grid. */
 export const SECTION_GAP = 8
 /** [SP_SESS_02_33] The width of the map tab's info panel, in rem: the main panel's drawing takes the rest of the grid. */

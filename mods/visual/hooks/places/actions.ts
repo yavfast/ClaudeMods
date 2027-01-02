@@ -10,10 +10,10 @@ import { offeredReps, repPicture, setLast, withRepChoice, withSent, withValue, w
 import { choiceRequest, controlViews, cutValue, formRequest, pendingKey, type Place } from './forms'
 import { stepped, withSelected } from './gallery'
 import { openUrl } from './opener'
-import { ANOTHER_SESSION, asPageRecord, checkPageSession, type PageEvents, type PageRun, pagePath, startPage, stopPage } from './page'
+import { ANOTHER_SESSION, asPageRecord, checkPageSession, closeLan, openLan, type PageEvents, type PageRun, pagePath, startPage, stopPage } from './page'
 import type { PlacesIO, PlacesMemory } from './port'
 import {
-  CMD_LEVEL_FAILED, CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_SESSION_OFF, CMD_STRIP_FAILED, CMD_STRIP_SHOWN, CMD_USAGE, CMD_USAGE_SESSION, cmdLevel, cmdPage, cmdPageFailed, cmdPaneNotOpened,
+  CMD_LAN_CLOSED, CMD_LAN_NOT_CLOSED, CMD_LEVEL_FAILED, CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_SESSION_OFF, CMD_STRIP_FAILED, CMD_STRIP_SHOWN, CMD_USAGE, CMD_USAGE_SESSION, cmdLan, cmdLanFailed, cmdLevel, cmdPage, cmdPageFailed, cmdPaneNotOpened,
   SESSION_LEVELS, UI_PENDING, UI_SENDING, UI_SENT, uiActionFailed, uiNotSent, uiSaved,
 } from './texts'
 
@@ -343,7 +343,7 @@ export async function openPageOutside(io: PlacesIO, mem: PlacesMemory): Promise<
   return openUrl(io, run.address)
 }
 
-/** [SP_VIS_02_17] `/visual [page | stop]` (and `level <level>` of the session view part, [SP_SESS_02_23]): the line the command answers. */
+/** [SP_VIS_02_17] `/visual [page | lan | lan off | stop]` (and `level <level>` of the session view part, [SP_SESS_02_23]): the line the command answers. */
 export async function visualCommand(io: PlacesIO, mem: PlacesMemory, args: string): Promise<string> {
   const arg = args.trim()
   if (arg === '') {
@@ -354,6 +354,21 @@ export async function visualCommand(io: PlacesIO, mem: PlacesMemory, args: strin
     const run = await openPage(io, mem, null, false)
     if ('reason' in run) return cmdPageFailed(run.reason)
     return run.record.status === 'running' && run.address !== null ? cmdPage(run.address) : cmdPageFailed(run.record.reason ?? run.record.status)
+  }
+  // [SP_SESS_02_40] The page for the other devices of the local network, until `lan off` or `stop`.
+  if (arg === 'lan') {
+    const run = await openPage(io, mem, null, false)
+    if ('reason' in run) return cmdLanFailed(run.reason)
+    if (run.record.status !== 'running') return cmdLanFailed(run.record.reason ?? run.record.status)
+    const lan = await openLan(io, mem, run)
+    return 'address' in lan ? cmdLan(lan.address) : cmdLanFailed(lan.reason)
+  }
+  if (/^lan\s+off$/.test(arg)) {
+    const closed = await closeLan(io, mem).catch((err: unknown) => {
+      io.debug(`visual: page not closed to the local network: ${err instanceof Error ? err.message : String(err)}`)
+      return false
+    })
+    return closed ? CMD_LAN_CLOSED : CMD_LAN_NOT_CLOSED
   }
   // [SP_SESS_02_15] The strip the person closed for the session comes back.
   if (arg === 'strip') {

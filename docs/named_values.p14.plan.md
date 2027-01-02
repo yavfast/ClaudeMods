@@ -8,7 +8,7 @@
 ### Phase 14 — Відповідь на прохання відкрити навичку (`hooks/texts.ts`, `hooks/skillask.ts`, `hooks/calls.ts`, `hooks/register.ts`)  {#PL_NVAL_P14}
 
 **Depends on:** Phase 13
-**Implements:** [C_NVAL_DEC_25](./named_values.concept.md#C_NVAL_DEC_25), [3.9 концепту](./named_values.mechanisms.concept.md#C_NVAL_03_09); [SP_NVAL_02_20](./named_values.hooks.sp.md#SP_NVAL_02_20) (SkillAsk), [data §01_08](./named_values.data.sp.md#SP_NVAL_01_08) (TOOL_DESCRIPTION), [SP_VIS_DEC_22](./visual.sp.md#SP_VIS_DEC_22)
+**Implements:** [C_NVAL_DEC_25](./named_values.concept.md#C_NVAL_DEC_25), [3.9 концепту](./named_values.mechanisms.concept.md#C_NVAL_03_09); [SP_NVAL_02_20](./named_values.hooks.sp.md#SP_NVAL_02_20) (SkillAsk), [data §01_08](./named_values.data.sp.md#SP_NVAL_01_08) (TOOL_DESCRIPTION), [SP_VIS_DEC_22](./visual.decisions.sp.md#SP_VIS_DEC_22)
 **Verify:** [SP_NVAL_02_20](./named_values.hooks.sp.md#SP_NVAL_02_20) «Перевірка»: модульні тести й живий сценарій першого виклику `values`
 **Task:** `task_20261229_105706_skill-refusal-mods`; разом з [PL_VIS_P21](./visual.p21.plan.md#PL_VIS_P21) і [PL_NEXT_P10](./next_steps.plan.md#PL_NEXT_P10)
 

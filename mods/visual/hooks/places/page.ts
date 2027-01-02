@@ -5,7 +5,7 @@
 // register.tsx. The actions an event leads to come in as `onEvent`, so this module imports only a type
 // from actions.ts (rule STRUCT-02).
 
-import { PAGE_EVENT_MAX_BYTES, PAGE_PING_MS, PAGE_POLL_MS, PAGE_READY_MS, viewKindOf, type ViewKind } from '../constants'
+import { LAN_READY_MS, PAGE_EVENT_MAX_BYTES, PAGE_PING_MS, PAGE_POLL_MS, PAGE_READY_MS, viewKindOf, type ViewKind } from '../constants'
 import { alternative, textAlternative } from '../draw/alt'
 import { id8, isObj } from '../model'
 import { contextTheme, type ToolContext } from '../show'
@@ -29,7 +29,15 @@ export type PageRecord = {
   stopped?: boolean
   /** [SP_VIS_01_09] [SP_SESS_02_28] The address the mod already showed the person; absent in older records — null. */
   announced?: string | null
+  /**
+   * [SP_SESS_01_22] The person opened the page to the local network: the network address last shown, or `''` while none
+   * was; null or absent — closed.
+   */
+  lan?: string | null
 }
+
+/** [SP_SESS_01_22] What the server said of its listener in the local network. */
+export type PageLan = { address: string } | { reason: string }
 
 /**
  * [SP_SESS_02_28] Who asked for a start: `person` (`/visual page`, `open-page`, the strip's `strip-open`) shows the
@@ -76,10 +84,16 @@ export type PageRun = {
   stopped: boolean
   /** [SP_SESS_02_28] Nobody asked for it in person: its address goes to the chat once it runs. */
   announce: boolean
+  /** [SP_SESS_01_22] The server's last word on its listener in the local network; null — none yet, or closed. */
+  lan: PageLan | null
+  /** [SP_SESS_01_22] The number of the opening the snapshot carries: a new one has the server answer again. */
+  lanTurn: number
+  /** [SP_SESS_02_40] Commands waiting for the server's line `LAN`. */
+  lanWaiters: ((lan: PageLan) => void)[]
 }
 
 /** [SP_VIS_01_12] A snapshot without its `seq`. */
-export type Snapshot = { gallery: GalleryItem[]; selected: string | null; vis: VisView | null; status: PageStatus }
+export type Snapshot = { gallery: GalleryItem[]; selected: string | null; vis: VisView | null; status: PageStatus; /** [SP_SESS_01_22] The opening of the local network; absent — closed. */ lan?: number }
 
 /** [SP_VIS_01_12] What the page shows of the selected visualization. */
 export type VisView = {
@@ -137,17 +151,19 @@ export function asPageRecord(value: unknown): PageRecord | null {
     // [SP_VIS_01_09] Optional: a record written before PL_SESS phase 16 has neither.
     && (value.stopped === undefined || typeof value.stopped === 'boolean')
     && (value.announced === undefined || value.announced === null || (typeof value.announced === 'string' && addressIn(value.announced) === value.announced))
+    // [SP_SESS_01_22] Optional: a record written before PL_SESS phase 27 has none.
+    && (value.lan === undefined || value.lan === null || value.lan === '' || (typeof value.lan === 'string' && addressIn(value.lan) === value.lan))
   return ok ? (value as PageRecord) : null
 }
 
-/** [SP_VIS_01_09] The page's address. */
-export function pageAddress(port: number, token: string): string {
-  return `http://127.0.0.1:${port}/?t=${token}`
+/** [SP_VIS_01_09] The page's address: of this machine, or [SP_SESS_01_22] of the local network with its `host`. */
+export function pageAddress(port: number, token: string, host = '127.0.0.1'): string {
+  return `http://${host}:${port}/?t=${token}`
 }
 
 /** [SP_VIS_01_09] [SP_VIS_02_17] The form of `pageAddress` in a text (the first one), or null: one home with it (rule STRUCT-01). */
 export function addressIn(text: string): string | null {
-  return /http:\/\/127\.0\.0\.1:\d{1,5}\/\?t=[0-9a-f]{32}/.exec(text)?.[0] ?? null
+  return /http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}\/\?t=[0-9a-f]{32}/.exec(text)?.[0] ?? null
 }
 
 /** [SP_VIS_01_09] A token from 16 random bytes: 32 lower-case hex digits. */
@@ -248,8 +264,10 @@ async function startOnce(caller: PlacesIO, mem: PlacesMemory, onEvent: PageEvent
     record: {
       port: before?.port ?? 0, token: before?.token ?? tokenOf(host.random()), wanted: true, status: 'starting', reason: null, startedAt: null,
       stopped: person ? false : before?.stopped ?? false, announced: before?.announced ?? null,
+      lan: before?.lan ?? null,
     },
     address: null, stream: null, ready, settle: () => settle(), stopped: false, announce: !person,
+    lan: null, lanTurn: 1, lanWaiters: [],
   }
   page.run = run
   try {
@@ -344,6 +362,15 @@ async function serverLine(io: PlacesIO, mem: PlacesMemory, ctx: ToolContext, run
     io.invalidate()
     return
   }
+  if (kind === 'LAN') {
+    const lan = lanOf(body, run.record.token)
+    if (lan === null) {
+      io.debug(`visual: page server line ignored: LAN ${firstLine(body, 80)}`)
+      return
+    }
+    await lanSaid(io, ctx, run, lan)
+    return
+  }
   if (kind === 'CLIENTS') {
     // [SP_SESS_02_16] The count of the server's open event streams; a run another one replaced counts nothing.
     if (!/^[0-9]{1,6}$/.test(body)) {
@@ -379,11 +406,103 @@ async function serverLine(io: PlacesIO, mem: PlacesMemory, ctx: ToolContext, run
 async function announced(io: PlacesIO, run: PageRun, address: string): Promise<string | null> {
   const before = run.record.announced ?? null
   if (!run.announce) return address
-  if (before === address || !io.announce) return before
+  return before !== address && (await showAddress(io, address)) ? address : before
+}
+
+/** [SP_SESS_02_39] The body of a line `LAN` (`{"host","port"}` or `{"error"}`) as the run keeps it; null — another form. */
+export function lanOf(body: string, token: string): PageLan | null {
+  let value: unknown
+  try {
+    value = JSON.parse(body)
+  } catch {
+    return null
+  }
+  if (!isObj(value)) return null
+  if (typeof value.error === 'string' && value.error !== '') return { reason: firstLine(value.error, REASON_MAX) }
+  if (typeof value.host !== 'string' || typeof value.port !== 'number') return null
+  const address = pageAddress(value.port, token, value.host)
+  return addressIn(address) === address ? { address } : null
+}
+
+/**
+ * [SP_SESS_02_39] What the server said of its listener: the commands waiting for it get it; an address no command asked
+ * for (a page that came back, a new address of the machine) goes to the chat once. Said after the person closed the
+ * access, it changes nothing.
+ */
+async function lanSaid(io: PlacesIO, ctx: ToolContext, run: PageRun, lan: PageLan): Promise<void> {
+  const before = run.record.lan ?? null
+  if (before === null) return
+  run.lan = lan
+  const waiters = run.lanWaiters.splice(0)
+  if ('address' in lan && lan.address !== before) {
+    const shown = waiters.length > 0 || (await showAddress(io, lan.address))
+    // The showing awaits the host: a close or a stop meanwhile wrote its own record, kept.
+    if (shown && run.record.lan !== null && !run.stopped) {
+      run.record = { ...run.record, lan: lan.address }
+      await writeJson(ctx.io, pagePath(run.dir), run.record).catch((e: unknown) => io.debug(`visual: page.json not saved: ${message(e)}`))
+    }
+  }
+  for (const settle of waiters) settle(lan)
+}
+
+/**
+ * [SP_SESS_02_40] `/visual lan`: the page of a running server opens to the local network. Resolves with the network
+ * address, or why there is none — then the access is closed again. An open access answers its address at once.
+ */
+export async function openLan(io: PlacesIO, mem: PlacesMemory, run: PageRun): Promise<PageLan> {
+  if (typeof run.record.lan === 'string' && run.lan !== null && 'address' in run.lan) return run.lan
+  let settle = (_: PageLan): void => {}
+  const said = new Promise<PageLan>(resolve => {
+    settle = resolve
+  })
+  run.lanWaiters.push(settle)
+  run.lanTurn += 1
+  const turn = run.lanTurn
+  await setLan(io, mem, run, run.record.lan ?? '')
+  io.later(LAN_READY_MS, () => {
+    run.lanWaiters = run.lanWaiters.filter(w => w !== settle)
+    settle({ reason: `no answer in ${LAN_READY_MS / 1000} s` })
+  })
+  const lan = await said
+  // Another command meanwhile opened the access anew, or closed it: that one answers for it.
+  if ('reason' in lan && !run.stopped && run.lanTurn === turn && typeof run.record.lan === 'string') await setLan(io, mem, run, null)
+  return lan
+}
+
+/**
+ * [SP_SESS_02_40] `/visual lan off`: the access closes; with no server running the session's record alone forgets it.
+ * False when the snapshot that tells the server was not written: it still listens.
+ */
+export async function closeLan(io: PlacesIO, mem: PlacesMemory): Promise<boolean> {
+  const ctx = io.context()
+  const folder = await ctx.folder()
+  if ('reason' in folder) return true
+  const run = mem.page.run
+  if (live(run) && run.dir === folder.dir) {
+    for (const settle of run.lanWaiters.splice(0)) settle({ reason: 'closed' })
+    await setLan(io, mem, run, null)
+    // A page stopped meanwhile writes no snapshot any more, and its server listens nowhere.
+    return !live(run) || mem.page.last?.lan === undefined
+  }
+  const before = await readJson(ctx.io, pagePath(folder.dir), asPageRecord)
+  if (before && typeof before.lan === 'string') await writeJson(ctx.io, pagePath(folder.dir), { ...before, lan: null })
+  return true
+}
+
+/** [SP_SESS_01_22] The run's `lan`: into the record, `page.json` and the snapshot the server reads. */
+async function setLan(io: PlacesIO, mem: PlacesMemory, run: PageRun, lan: string | null): Promise<void> {
+  run.record = { ...run.record, lan }
+  if (lan === null) run.lan = null
+  await writeJson(io.context().io, pagePath(run.dir), run.record).catch((e: unknown) => io.debug(`visual: page.json not saved: ${message(e)}`))
+  await refreshPage(io, mem)
+}
+
+/** [SP_SESS_02_39] An address nobody asked for, shown in the chat (`PlacesIO.announce`); false with a debug line when it was not. */
+async function showAddress(io: PlacesIO, address: string): Promise<boolean> {
+  if (!io.announce) return false
   const shown = await io.announce(address).catch((e: unknown) => ({ shown: false as const, reason: message(e) }))
-  if (shown.shown) return address
-  io.debug(`visual: page address not shown in the chat: ${shown.reason}`)
-  return before
+  if (!shown.shown) io.debug(`visual: page address not shown in the chat: ${shown.reason}`)
+  return shown.shown
 }
 
 /** [SP_VIS_04_02] A run's new state: `page.json` written (its `wanted` kept), the waiters released, a redraw. */
@@ -391,6 +510,8 @@ async function finish(io: PlacesIO, ctx: ToolContext, run: PageRun, status: 'fai
   run.record = { ...run.record, status, reason: reason === null ? null : firstLine(reason, REASON_MAX) }
   run.address = null
   run.settle()
+  run.lan = null
+  for (const settle of run.lanWaiters.splice(0)) settle({ reason: reason ?? `page ${status}` })
   await writeJson(ctx.io, pagePath(run.dir), run.record).catch((e: unknown) => io.debug(`visual: page.json not saved: ${message(e)}`))
   io.invalidate()
 }
@@ -438,10 +559,10 @@ export async function stopPage(io: PlacesIO, mem: PlacesMemory): Promise<void> {
   if (mem.page.run) await stopRun(io, mem, mem.page.run)
   if ('reason' in folder) return
   const before = await readJson(ctx.io, pagePath(folder.dir), asPageRecord)
-  if (before && !before.wanted && before.status === 'stopped' && before.stopped === true) return
+  if (before && !before.wanted && before.status === 'stopped' && before.stopped === true && (before.lan ?? null) === null) return
   // [SP_VIS_01_09] [SP_SESS_02_28] `stopped`: the part starts no server of this session by itself until a person's start.
   const record: PageRecord = before
-    ? { ...before, wanted: false, status: 'stopped', reason: null, stopped: true }
+    ? { ...before, wanted: false, status: 'stopped', reason: null, stopped: true, lan: null }
     : { port: 0, token: tokenOf(io.page?.random() ?? new Uint8Array(16)), wanted: false, status: 'stopped', reason: null, startedAt: null, stopped: true }
   await writeJson(ctx.io, pagePath(folder.dir), record)
 }
@@ -487,7 +608,8 @@ async function writeSnapshot(io: PlacesIO, mem: PlacesMemory): Promise<void> {
   const folder = await ctx.folder()
   if ('reason' in folder || folder.dir !== run.dir) return
   await contextTheme(ctx)
-  const snapshot = snapshotOf(await paneState(io, mem, ctx), mem, run.record.status)
+  const pane = await paneState(io, mem, ctx)
+  const snapshot: Snapshot = { ...snapshotOf(pane, mem, run.record.status), ...(typeof run.record.lan === 'string' ? { lan: run.lanTurn } : {}) }
   const written = await writeSnapshotFile(page, ctx.io, run.dir, snapshotPath(run.dir), snapshot, undefined, () => live(run) && page.run === run)
   if (written) page.last = snapshot
 }

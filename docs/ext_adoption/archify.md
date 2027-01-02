@@ -59,7 +59,7 @@ Archify розв'язує ту саму задачу, що й мод `visual`: �
 
 ### H1. Група потоку — неподільний блок розкладки
 
-- **Стан:** зроблено у [фазі 22 PL_VIS](../visual.p22.plan.md#PL_VIS_P22) (2027-01-02) смугою, а не блоком: рамка одна, а циклу між групами блок коштував би зворотної стрілки ([SP_VIS_DEC_23](../visual.sp.md#SP_VIS_DEC_23)). D1 стала непотрібною.
+- **Стан:** зроблено у [фазі 22 PL_VIS](../visual.p22.plan.md#PL_VIS_P22) (2027-01-02) смугою, а не блоком: рамка одна, а циклу між групами блок коштував би зворотної стрілки ([SP_VIS_DEC_23](../visual.decisions.sp.md#SP_VIS_DEC_23)). D1 стала непотрібною.
 
 - **Концепт:** §2.26 «Група — неподільний блок розкладки».
 - **Де в джерелі:** [automatic-placement.mjs](../../ext_repos/archify/archify/renderers/architecture/automatic-placement.mjs), [layered-placement.mjs](../../ext_repos/archify/archify/renderers/architecture/layered-placement.mjs), [architecture-validation.mjs](../../ext_repos/archify/archify/renderers/architecture/architecture-validation.mjs).

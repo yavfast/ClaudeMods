@@ -363,7 +363,7 @@ Notes:
 ### Phase 10 — Відповідь на прохання відкрити навичку (`mods/next-steps/hooks/skillask.ts`) [DONE]  {#PL_NEXT_P10}
 
 **Depends on:** Phase 9
-**Implements:** [C_NEXT_DEC_13](./next_steps.concept.md#C_NEXT_DEC_13), [C_NEXT_03_07](./next_steps.concept.md#C_NEXT_03_07); [SP_NEXT_02_12](./next_steps.sp.md#SP_NEXT_02_12) (SkillAsk), [SP_NEXT_02_01](./next_steps.sp.md#SP_NEXT_02_01) (останнє речення TOOL_DESCRIPTION), [SP_NEXT_02_02](./next_steps.sp.md#SP_NEXT_02_02) (результат з `context`); [SP_VIS_DEC_22](./visual.sp.md#SP_VIS_DEC_22)
+**Implements:** [C_NEXT_DEC_13](./next_steps.concept.md#C_NEXT_DEC_13), [C_NEXT_03_07](./next_steps.concept.md#C_NEXT_03_07); [SP_NEXT_02_12](./next_steps.sp.md#SP_NEXT_02_12) (SkillAsk), [SP_NEXT_02_01](./next_steps.sp.md#SP_NEXT_02_01) (останнє речення TOOL_DESCRIPTION), [SP_NEXT_02_02](./next_steps.sp.md#SP_NEXT_02_02) (результат з `context`); [SP_VIS_DEC_22](./visual.decisions.sp.md#SP_VIS_DEC_22)
 **Verify:** [SP_NEXT_02_12](./next_steps.sp.md#SP_NEXT_02_12) «Перевірка»: модульні тести й живий сценарій першого плану
 **Task:** `task_20261229_105706_skill-refusal-mods`; разом з [PL_VIS_P21](./visual.p21.plan.md#PL_VIS_P21) і [PL_NVAL_P14](./named_values.p14.plan.md#PL_NVAL_P14)
 

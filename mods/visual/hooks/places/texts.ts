@@ -163,9 +163,9 @@ export function uiPageLink(address: string): string {
 
 /** [SP_VIS_02_17] The command `/visual`: its registration and its answers. The host writes an answer
  * after the plugin's name (`visual: <answer>`, plugin-hooks 60), so the answers carry no prefix. */
-export const COMMAND = { name: 'visual', description: 'Show the visualizations of this session in a pane', argumentHint: '[page | stop]' } as const
+export const COMMAND = { name: 'visual', description: 'Show the visualizations of this session in a pane', argumentHint: '[page | lan | stop]' } as const
 export const CMD_PANE_OPENED = 'pane opened'
-export const CMD_USAGE = 'usage: /visual [page | stop]'
+export const CMD_USAGE = 'usage: /visual [page | lan | stop]'
 export const CMD_PAGE_STOPPED = 'page stopped'
 
 /**
@@ -173,7 +173,7 @@ export const CMD_PAGE_STOPPED = 'page stopped'
  * argument hint and usage while the part is on, and the answer with the part off ([SP_SESS_01_03]).
  */
 export const SESSION_LEVELS = ['presentation', 'choice', 'full'] as const
-export const COMMAND_HINT_SESSION = `[page | stop | strip | level <${SESSION_LEVELS.join('|')}>]`
+export const COMMAND_HINT_SESSION = `[page | lan | stop | strip | level <${SESSION_LEVELS.join('|')}>]`
 export const CMD_USAGE_SESSION = `usage: /visual ${COMMAND_HINT_SESSION}`
 export const CMD_SESSION_OFF = 'session view is off (/config → Session view)'
 export const CMD_LEVEL_FAILED = 'session level not changed (see the debug log)'
@@ -200,6 +200,20 @@ export function cmdPage(address: string): string {
 /** [SP_VIS_02_17] `page`: the server did not start. */
 export function cmdPageFailed(reason: string): string {
   return `page failed: ${reason}`
+}
+
+/** [SP_SESS_02_40] `lan off`: the page is for this machine alone again. */
+export const CMD_LAN_CLOSED = 'page closed to the local network'
+export const CMD_LAN_NOT_CLOSED = 'page not closed to the local network (see the debug log)'
+
+/** [SP_SESS_02_40] `lan`: the network address on a line of its own, as `page` gives its address. */
+export function cmdLan(address: string): string {
+  return `page open to the local network\n${address}`
+}
+
+/** [SP_SESS_02_40] `lan`: the page did not open to the network. */
+export function cmdLanFailed(reason: string): string {
+  return `page not open to the local network: ${reason}`
 }
 
 /** [SP_VIS_02_17] The pane was opened but not placed. */

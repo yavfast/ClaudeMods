@@ -148,6 +148,45 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 @keyframes sv-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 .sv-blink { animation: sv-blink 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .sv-blink { animation: none; } }
+/* [SP_SESS_02_41] A phone: a window of at most PHONE_PX (600). The tabs take one row of finger-high buttons, the mode
+   and the level stand behind «⋯», every control is at least 40 px high, and the gallery is one column. */
+#menu { display: none; }
+.opt small { display: none; }
+@media (hover: none) { .opt small { display: block; font-size: 0.92em; font-weight: 400; color: var(--muted); } }
+@media (max-width: 600px) {
+  #chrome { padding: 0 4px 0 12px; gap: 0; font-size: 15px; }
+  #views { flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  #views button { min-height: 44px; margin: 0 16px 0 0; padding: 0 2px; white-space: nowrap; }
+  #menu { display: block; order: 3; width: 44px; height: 44px; border: 0; background: none; color: inherit; font: inherit; font-size: 20px; cursor: pointer; }
+  #conn { order: 2; }
+  #modes, #levels { display: none; order: 4; }
+  #chrome.open #modes, #chrome.open #levels { display: flex; flex: 1 0 100%; margin: 0; padding: 4px 8px 4px 0; }
+  .seg small { flex: 0 0 6em; }
+  #modes button, #level { min-height: 40px; flex: 1 1 0; font-size: 15px; }
+  #sess { padding: 8px 8px 24px; }
+  .sv { padding: 10px; }
+  .row > *, .col > * { flex: 1 1 100% !important; }
+  .ctl button { min-height: 40px; padding: 6px 14px; }
+  .ctl .more, #mapInfo dd .link { min-height: 40px; }
+  .ctl .opt { display: block; width: 100%; margin: 0 0 8px; text-align: left; }
+  .attn .offer { display: block; }
+  .attn .ctl .q { margin: 0 0 8px; }
+  .attn .ctl .opt { margin: 0 0 8px; }
+  .ctl textarea, .ctl .own { font-size: 16px; min-height: 40px; }
+  .ctl-requests .line textarea { min-height: 40px; }
+  .ctl .send { width: 100%; }
+  #zoom { inset: 52px 0 0; border-radius: 0; }
+  .over .x { width: 40px; height: 40px; }
+  main { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-height: 0; }
+  main[hidden] { display: none; }
+  nav { border-right: 0; border-top: 1px solid var(--line); }
+  nav button { min-height: 44px; }
+  main > section { padding: 8px; }
+  header h2 { flex: 1 0 100%; margin: 0; }
+  .tab, #save { min-height: 40px; padding: 6px 12px; }
+  #reps select { min-height: 40px; font-size: 16px; }
+  #picture.real img { max-width: none; }
+}
 ]]></style>
 </head>
 <body>
@@ -157,6 +196,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   <span class="seg" id="modes"><small id="modeCaption"></small><button type="button" data-m="presentation"></button><button type="button" data-m="working"></button></span>
   <label class="seg" id="levels"><small id="levelCaption"></small><select id="level"><option value="presentation"></option><option value="choice"></option><option value="full"></option></select></label>
   <span id="conn"></span>
+  <button type="button" id="menu" aria-expanded="false" aria-controls="modes levels">⋯</button>
 </div>
 <div id="remProbe" aria-hidden="true"></div>
 <div id="sess" hidden="hidden">
@@ -226,6 +266,11 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     return fetch('/event?t=' + encodeURIComponent(T), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) })
       .then(function (r) { if (r.status !== 204) throw new Error('the page server answered ' + r.status); return r; });
   }
+  // [SP_SESS_02_41] A phone: a window of the width the styles name (PHONE_PX).
+  var phone = window.matchMedia('(max-width: 600px)');
+  // A phone held on its side is wider than that and still no measure for the other tabs: a touch screen whose lesser
+  // side is no wider (a small screen with a mouse is a computer's).
+  function setsGrid() { return !phone.matches && !(window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 600); }
   function shown() { return chosen || (snap ? 'session' : 'visuals'); }
   // [SP_SESS_DEC_41] The px in 1 rem of this tab, from the element 10 rem wide.
   function remPx() { var w = $('remProbe').getBoundingClientRect().width; return w > 0 ? w / 10 : 16; }
@@ -242,7 +287,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   function reportSize() {
     sizeTimer = null;
     var width = Math.round(viewWidth());
-    if (snap === null || $('sess').hidden || !(width > 0)) return;
+    // [SP_SESS_02_41] A phone never sets the grid: the other tabs of the session keep theirs.
+    if (!setsGrid() || snap === null || $('sess').hidden || !(width > 0)) return;
     var rem = Math.round(remPx() * 100) / 100, key = width + ' ' + rem;
     if (key === sentSize) return;
     sentSize = key;
@@ -290,6 +336,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     if ($('level').value !== snap.level) $('level').value = snap.level;
     $('modeCaption').textContent = L('mode').toLowerCase();
     $('levelCaption').textContent = L('level').toLowerCase();
+    $('menu').setAttribute('aria-label', L('mode') + ', ' + L('level').toLowerCase());
     // The connection is a dot; the word shows only while there is none.
     $('conn').textContent = online ? '' : L('disconnected');
     $('conn').setAttribute('title', online ? L('connected') : L('disconnected'));
@@ -433,9 +480,9 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   // the mod. A snapshot with the same SVG keeps the element.
   // [SP_SESS_DEC_24] A section shows the widest of its drawings (the wide one, then `narrows`, widest first) whose box
   // is at least `narrowFit` of the drawing's width in grid units, px per unit; with none, the narrowest: a wider one
-  // would be shrunk past reading.
+  // would be shrunk past reading. [SP_SESS_02_41] A phone shrinks none it can help and fills the section's width.
   function drawingOf(slot, s) {
-    var w = slot.body.clientWidth, fit = snap.narrowFit > 0 ? snap.narrowFit : 1;
+    var w = slot.body.clientWidth, fit = !phone.matches && snap.narrowFit > 0 ? snap.narrowFit : 1;
     var list = [{ width: slot.units, svg: s.svg }].concat(s.narrows || []);
     if (!(w > 0) || !(slot.units > 0)) return list[0];
     for (var i = 0; i < list.length; i++) if (w >= fit * list[i].width) return list[i];
@@ -448,7 +495,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     // section alone on a wrapped row keeps the type size of its neighbours instead of filling the row.
     var units = drawing.width;
     var scale = Math.max(1, viewWidth() / (snap.width || 1200));
-    slot.body.style.setProperty('--fit', units > 0 ? Math.ceil(units * scale) + 'px' : 'none');
+    slot.body.style.setProperty('--fit', units > 0 && !phone.matches ? Math.ceil(units * scale) + 'px' : 'none');
     if (slot.svgText === text) {
       var shown = slot.body.querySelector('svg');
       if (shown) shown.setAttribute('aria-label', slot.alt);
@@ -579,7 +626,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
           (q.options || []).forEach(function (opt, i) {
             var b = el('button', 'opt', opt.label);
             b.type = 'button';
-            if (opt.about) b.title = opt.about;
+            if (opt.about) { b.title = opt.about; b.appendChild(el('small', null, opt.about)); }
             b.addEventListener('click', function () {
               var cid = newCid();
               send({ type: 'sess.request', cid: cid, kind: 'choice', target: { kind: 'offer', id: o.id, rev: o.rev }, option: i })
@@ -636,7 +683,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
       (q.options || []).forEach(function (opt, i) {
         var b = el('button', 'opt', opt.label);
         b.type = 'button';
-        if (opt.about) b.title = opt.about;
+        if (opt.about) { b.title = opt.about; b.appendChild(el('small', null, opt.about)); }
         b.setAttribute('aria-pressed', picks[qi].indexOf(i) >= 0 ? 'true' : 'false');
         b.addEventListener('click', function () {
           var at = picks[qi].indexOf(i);
@@ -900,6 +947,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     renderChrome();
     repick();
     drawInfo();
+    // [SP_SESS_02_41] On a phone the panel stands under the map, maybe out of sight.
+    if (phone.matches) $('mapInfo').scrollIntoView({ block: 'nearest' });
     sizeSoon();
   }
 
@@ -941,11 +990,16 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   Array.prototype.forEach.call($('views').querySelectorAll('button'), function (b) {
     b.addEventListener('click', function () { chosen = b.getAttribute('data-v'); renderChrome(); repick(); sizeSoon(); });
   });
+  // [SP_SESS_02_41] On a phone the mode and the level stand behind this button; a choice closes them.
+  function closeMenu() { $('chrome').classList.remove('open'); $('menu').setAttribute('aria-expanded', 'false'); }
+  $('menu').addEventListener('click', function () {
+    $('menu').setAttribute('aria-expanded', $('chrome').classList.toggle('open') ? 'true' : 'false');
+  });
   Array.prototype.forEach.call($('modes').querySelectorAll('button'), function (b) {
-    b.addEventListener('click', function () { send({ type: 'sess.mode', mode: b.getAttribute('data-m') }).catch(noop); });
+    b.addEventListener('click', function () { closeMenu(); send({ type: 'sess.mode', mode: b.getAttribute('data-m') }).catch(noop); });
   });
   // A level that did not reach the server is not in force: the select goes back to the snapshot's level.
-  $('level').addEventListener('change', function () { send({ type: 'sess.level', level: $('level').value }).catch(function () { renderChrome(); }); });
+  $('level').addEventListener('change', function () { closeMenu(); send({ type: 'sess.level', level: $('level').value }).catch(function () { renderChrome(); }); });
 
   document.addEventListener('sv-session', function (e) {
     var s;
@@ -999,6 +1053,8 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   var T = new URLSearchParams(location.search).get('t') || '';
   var seq = -1;
   var current = null;
+  // The visualization shown at its own size on a phone, by id; null — none.
+  var real = null;
   function $(id) { return document.getElementById(id); }
   function el(tag, text) { var e = document.createElementNS('http://www.w3.org/1999/xhtml', tag); if (text !== undefined) e.textContent = text; return e; }
   var REP_LABELS = { bar: 'Bars', line: 'Line', pie: 'Pie', table: 'Table' };
@@ -1053,6 +1109,9 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     else {
       var box = el('div'), img = el('img');
       box.id = 'picture';
+      // [SP_SESS_02_41] On a phone a tap shows the picture at its own size, another one fits it again.
+      if (real === current.id) box.className = 'real';
+      box.addEventListener('click', function () { real = box.classList.toggle('real') ? current.id : null; });
       img.setAttribute('alt', current.alt);
       img.setAttribute('src', 'data:image/svg+xml;base64,' + base64(current.svg));
       box.appendChild(img);
@@ -1071,8 +1130,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     if (current) send({ type: 'rep', id: current.id, rep: v === 'drawn' ? null : v });
   });
   function online(on) { document.dispatchEvent(new CustomEvent('sv-online', { detail: on })); }
+  var es = null;
   function connect() {
-    var es = new EventSource('/events?t=' + encodeURIComponent(T));
+    if (es !== null) es.close();
+    es = new EventSource('/events?t=' + encodeURIComponent(T));
     es.addEventListener('snapshot', function (e) {
       var s;
       try { s = JSON.parse(e.data); } catch (err) { return; }
@@ -1087,6 +1148,14 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     es.onerror = function () { $('band').className = 'on'; online(false); };
   }
   connect();
+  // [SP_SESS_02_41] A device that slept keeps a dead event stream its browser does not know of: a tab hidden for at
+  // least 10 s connects again when it shows.
+  var hiddenAt = null;
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+    if (hiddenAt !== null && Date.now() - hiddenAt >= 10000) connect();
+    hiddenAt = null;
+  });
 })();
 ]]></script>
 </body>

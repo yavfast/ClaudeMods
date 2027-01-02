@@ -14,7 +14,7 @@ import { LAYOUT_VOCAB } from '../hooks/notation/vocab'
 import { MAIN, onTurnStart } from '../hooks/session/measure'
 import type { PageStatus, SessionIO } from '../hooks/session/port'
 import { render, requestRender, sessionSnapshotPath } from '../hooks/session/render'
-import { drawMapTab, drawPage, gridWidth, pendingWarnings } from '../hooks/session/snapshot'
+import { drawMapTab, drawPage, gridWidth, ladderWidths, pendingWarnings } from '../hooks/session/snapshot'
 import { sessionEventOf, setPageSize } from '../hooks/session/events'
 import { SessionMemory } from '../hooks/session/state'
 import { STRIP_FIELDS } from '../hooks/session/strip'
@@ -304,14 +304,15 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   // [SP_SESS_05_05] «01_10 вузькі малюнки»: a section carries a drawing per step of the narrow ladder it takes — a
   // middle step no wider than NARROW_FIT of the width before it, the narrowest whenever it is narrower: the header the
   // first and the last step, the plan the last two, the side column the last.
+  // [SP_SESS_02_41] Then the phone's width, PHONE_REM of the mode, for every section.
   const unitsOf = (svg: string) => /viewBox="0 0 (\d+)/.exec(svg)?.[1]
   const ladder = (rows: Rows) => rows.flatMap(r => r.sections).filter(s => s.kind === 'svg').map(s => [s.name, unitsOf(s.svg!), s.narrows.map(n => [n.width, unitsOf(n.svg)])])
-  expect([first?.narrowFit, ladder(first?.rows as Rows)]).toEqual([0.8, [['task', '1200', [[660, '660'], [438, '438']]], ['plan', '715', [[552, '552'], [438, '438']]], ['side', '477', [[438, '438']]]]])
+  expect([first?.narrowFit, ladder(first?.rows as Rows)]).toEqual([0.8, [['task', '1200', [[660, '660'], [438, '438'], [312, '312']]], ['plan', '715', [[552, '552'], [438, '438'], [312, '312']]], ['side', '477', [[438, '438'], [312, '312']]]]])
   // [SP_SESS_05_05] «02_33 карта вкладки»: the main panel takes the grid less the info panel and a gap, with the
   // sections' ladder; the view switch in the working mode.
   type Tab = { svg: string | null; width: number; narrows: { width: number; svg: string }[]; info: number; stack: number; error: string | null }
   const tabOf = (tab: Tab) => [tab.width, unitsOf(tab.svg!), tab.narrows.map(n => [n.width, unitsOf(n.svg)]), tab.info, tab.stack, tab.error]
-  expect(tabOf(first?.mapTab as Tab)).toEqual([672, '672', [[438, '438']], MAP_INFO_REM, MAP_STACK_REM, null])
+  expect(tabOf(first?.mapTab as Tab)).toEqual([672, '672', [[438, '438'], [312, '312']], MAP_INFO_REM, MAP_STACK_REM, null])
   expect((first?.mapTab as Tab).svg!.includes('mapview')).toBe(true)
 
   // Nothing changed: not written again (the data's durations follow the clock, so a later moment is a new snapshot).
@@ -340,13 +341,16 @@ test('the snapshot is written only when it changed and at most every SNAPSHOT_MI
   t.host.clock += SNAPSHOT_MIN_MS
   await t.draw()
   expect([names(t.snapshot()?.rows as Rows), t.snapshot()?.width, t.snapshot()?.remUnits]).toEqual([[['task'], ['attention'], ['plan']], PRESENTATION_WIDTH, 9.75])
+  // [SP_SESS_02_41] The phone's step in units of the mode; none for a ladder that is narrower already.
+  const last = (rows: Rows) => rows.flatMap(r => r.sections).filter(s => s.kind === 'svg').map(s => s.narrows.at(-1)!.width)
+  expect([last(t.snapshot()?.rows as Rows), ladderWidths(480, 800, 'working')]).toEqual([[234, 234], [368, 292]])
   // The plan takes the whole row there.
   const wide = (t.snapshot()?.rows as { sections: { name: string; svg: string | null }[] }[]).flatMap(r => r.sections).find(s => s.name === 'plan')!
   expect(wide.svg?.includes(`viewBox="0 0 ${PRESENTATION_WIDTH} `)).toBe(true)
   // The ladder follows the grid of the mode.
-  expect(ladder(t.snapshot()?.rows as Rows)).toEqual([['task', '900', [[495, '495'], [329, '329']]], ['plan', '900', [[495, '495'], [329, '329']]]])
+  expect(ladder(t.snapshot()?.rows as Rows)).toEqual([['task', '900', [[495, '495'], [329, '329'], [234, '234']]], ['plan', '900', [[495, '495'], [329, '329'], [234, '234']]]])
   // The map tab on the grid of the mode, its info panel at the mode's scale; no view switch in the presentation.
-  expect(tabOf(t.snapshot()?.mapTab as Tab)).toEqual([502, '502', [[329, '329']], MAP_INFO_REM, MAP_STACK_REM, null])
+  expect(tabOf(t.snapshot()?.mapTab as Tab)).toEqual([502, '502', [[329, '329'], [234, '234']], MAP_INFO_REM, MAP_STACK_REM, null])
   expect((t.snapshot()?.mapTab as Tab).svg!.includes('mapview')).toBe(false)
   t.mem.state.view.mode = 'working'
 

@@ -5,10 +5,10 @@
 // transitions of §04_02 and of what the page receives.
 
 import { expect, test } from 'claude-code/testing'
-import { PAGE_READY_MS } from '../hooks/constants'
+import { LAN_READY_MS, PAGE_READY_MS } from '../hooks/constants'
 import { act, resumePage, visualCommand } from '../hooks/places/actions'
 import { paneState } from '../hooks/places/gallery'
-import { pageAction, pagePath, refreshPage, snapshotPath } from '../hooks/places/page'
+import { addressIn, pageAction, pagePath, refreshPage, snapshotPath } from '../hooks/places/page'
 import { PlacesMemory } from '../hooks/places/port'
 import { DIR, FakePlaces, FakeServer, HOME, settle, shown } from './fakehost'
 
@@ -39,7 +39,7 @@ test('the page: /visual page starts the server with the mod constants, READY put
   const answer = visualCommand(io, mem, 'page')
   await settle(400)
   expect(server.argv).toEqual([['python3', '-u', '/mod/page/server.py', DIR, '0', TOKEN, '200', '15000', '16384', '0']])
-  expect(json(io, pagePath(DIR))).toEqual({ port: 0, token: TOKEN, wanted: true, status: 'starting', reason: null, startedAt: null, stopped: false, announced: null })
+  expect(json(io, pagePath(DIR))).toEqual({ port: 0, token: TOKEN, wanted: true, status: 'starting', reason: null, startedAt: null, stopped: false, announced: null, lan: null })
   expect([json(io, snapshotPath(DIR)).seq, json(io, snapshotPath(DIR)).selected, json(io, snapshotPath(DIR)).status]).toEqual([1, B, 'starting'])
 
   server.push('stdout', 'READY {"port":')
@@ -49,7 +49,7 @@ test('the page: /visual page starts the server with the mod constants, READY put
   expect(await answer).toBe(`page running\n${address}`)
   expect(io.opens).toBe(0)
   await settle(400)
-  expect(json(io, pagePath(DIR))).toEqual({ port: 40123, token: TOKEN, wanted: true, status: 'running', reason: null, startedAt: io.now(), stopped: false, announced: address })
+  expect(json(io, pagePath(DIR))).toEqual({ port: 40123, token: TOKEN, wanted: true, status: 'running', reason: null, startedAt: io.now(), stopped: false, announced: address, lan: null })
   expect((await paneState(io, mem)).page).toEqual({ line: `Page: ${address}`, address })
   expect(json(io, snapshotPath(DIR)).status).toBe('running')
 
@@ -83,7 +83,7 @@ test('the page: /visual page starts the server with the mod constants, READY put
 
   expect(await visualCommand(io, mem, 'stop')).toBe('page stopped')
   expect(server.returned).toBe(1)
-  expect(json(io, pagePath(DIR))).toEqual({ port: 40123, token: TOKEN, wanted: false, status: 'stopped', reason: null, startedAt: io.now(), stopped: true, announced: address })
+  expect(json(io, pagePath(DIR))).toEqual({ port: 40123, token: TOKEN, wanted: false, status: 'stopped', reason: null, startedAt: io.now(), stopped: true, announced: address, lan: null })
   const final = json(io, snapshotPath(DIR))
   expect([final.status, final.selected]).toEqual(['stopped', B])
   expect((await paneState(io, mem)).page).toEqual({ line: 'Page: stopped', address: null })
@@ -97,7 +97,7 @@ test('a start that fails: the last stderr line of an exit before READY, no READY
   server.end(1)
   expect(await first).toBe('page failed: FileNotFoundError: page.xhtml')
   await settle(200)
-  expect(json(io, pagePath(DIR))).toEqual({ port: 0, token: TOKEN, wanted: true, status: 'failed', reason: 'FileNotFoundError: page.xhtml', startedAt: null, stopped: false, announced: null })
+  expect(json(io, pagePath(DIR))).toEqual({ port: 0, token: TOKEN, wanted: true, status: 'failed', reason: 'FileNotFoundError: page.xhtml', startedAt: null, stopped: false, announced: null, lan: null })
   expect((await paneState(io, mem)).page).toEqual({ line: 'Page failed: FileNotFoundError: page.xhtml', address: null })
 
   const second = visualCommand(io, mem, 'page')
@@ -174,4 +174,96 @@ test('phase 10: an open with no session folder fails with its reason on the pane
   await settle(200)
   expect([server.returned, json(io, pagePath(DIR))]).toMatchObject([1, { wanted: true, status: 'stopped' }])
   expect(io.host.files.has(pagePath(`${HOME}/.claude/visual/sess2`))).toBe(false)
+})
+
+test('the local network: /visual lan opens it and answers with the address, a new opening is a new number, lan off and stop close it, a failure closes it with its reason [SP_SESS_02_39] [SP_SESS_02_40] [SP_SESS_01_22]', async () => {
+  const { io, server, mem } = pageHost()
+  const announced: string[] = []
+  io.announce = async address => {
+    announced.push(address)
+    return { shown: true }
+  }
+  const lan = (host: string) => `http://${host}:40123/?t=${TOKEN}`
+  const first = visualCommand(io, mem, 'lan')
+  await settle(400)
+  server.push('stdout', 'READY {"port":40123}\n')
+  await settle(400)
+  const opened = json(io, snapshotPath(DIR)).lan as number
+  expect([typeof opened, json(io, pagePath(DIR)).lan]).toEqual(['number', ''])
+  server.push('stdout', 'LAN {"host":"192.168.1.100","port":40123}\n')
+  expect(await first).toBe(`page open to the local network\n${lan('192.168.1.100')}`)
+  expect([json(io, pagePath(DIR)).lan, announced]).toEqual([lan('192.168.1.100'), []])
+  // Open already: the address at once, nothing asked of the server.
+  expect(await visualCommand(io, mem, 'lan')).toBe(`page open to the local network\n${lan('192.168.1.100')}`)
+  expect(json(io, snapshotPath(DIR)).lan).toBe(opened)
+
+  // The machine's address changed: nobody asked, so the chat gets it once; lines of another form change nothing.
+  server.push('stdout', 'LAN {"error":"no local network address"}\nLAN {"host":"10.0.0.7","port":40123}\nLAN {"host":"10.0.0.7","port":40123}\nLAN {"host":"evil/","port":1}\nLAN null\n')
+  await settle(200)
+  expect([json(io, pagePath(DIR)).lan, announced]).toEqual([lan('10.0.0.7'), [lan('10.0.0.7')]])
+  expect(io.host.debugs.filter(d => d.startsWith('visual: page server line ignored: LAN')).length).toBe(2)
+
+  expect(await visualCommand(io, mem, ' lan off ')).toBe('page closed to the local network')
+  expect([json(io, pagePath(DIR)).lan, 'lan' in json(io, snapshotPath(DIR)), json(io, pagePath(DIR)).status]).toEqual([null, false, 'running'])
+  // A line said before the server saw the close changes nothing.
+  server.push('stdout', 'LAN {"host":"10.0.0.8","port":40123}\n')
+  await settle(200)
+  expect([json(io, pagePath(DIR)).lan, announced.length]).toEqual([null, 1])
+
+  // The server cannot listen there, then says nothing at all: the reason, and the access is closed again.
+  const failed = visualCommand(io, mem, 'lan')
+  await settle(400)
+  expect(json(io, snapshotPath(DIR)).lan > opened).toBe(true)
+  server.push('stdout', 'LAN {"error":"no local network address"}\n')
+  expect(await failed).toBe('page not open to the local network: no local network address')
+  expect([json(io, pagePath(DIR)).lan, 'lan' in json(io, snapshotPath(DIR))]).toEqual([null, false])
+  const silent = visualCommand(io, mem, 'lan')
+  await settle(400)
+  io.advance(LAN_READY_MS)
+  expect(await silent).toBe(`page not open to the local network: no answer in ${LAN_READY_MS / 1000} s`)
+
+  // `lan off` answers a command that waits; that command's own end closes nothing a later one opened.
+  const early = visualCommand(io, mem, 'lan')
+  await settle(400)
+  expect(await visualCommand(io, mem, 'lan off')).toBe('page closed to the local network')
+  const late = visualCommand(io, mem, 'lan')
+  expect(await early).toBe('page not open to the local network: closed')
+  await settle(400)
+  server.push('stdout', 'LAN {"host":"10.0.0.9","port":40123}\n')
+  expect(await late).toBe(`page open to the local network\n${lan('10.0.0.9')}`)
+  io.advance(LAN_READY_MS)
+  await settle(200)
+  expect([json(io, pagePath(DIR)).lan, 'lan' in json(io, snapshotPath(DIR))]).toEqual([lan('10.0.0.9'), true])
+  await visualCommand(io, mem, 'lan off')
+
+  // `stop` ends the access with the page, also while the command waits for the server.
+  const cut = visualCommand(io, mem, 'lan')
+  await settle(400)
+  await visualCommand(io, mem, 'stop')
+  expect((await cut).startsWith('page not open to the local network: ')).toBe(true)
+  expect(json(io, pagePath(DIR)).lan).toBe(null)
+})
+
+test('the local network after a module load: a page that comes back opens it again, its known address stays out of the chat, lan off with no server forgets it [SP_SESS_02_39] [SP_SESS_01_22]', async () => {
+  const { io, server, mem } = pageHost()
+  const announced: string[] = []
+  io.announce = async address => {
+    announced.push(address)
+    return { shown: true }
+  }
+  const known = `http://192.168.1.100:40123/?t=${TOKEN}`
+  const record = { port: 40123, token: TOKEN, wanted: true, status: 'running', reason: null, startedAt: 1, stopped: false, announced: `http://127.0.0.1:40123/?t=${TOKEN}`, lan: known }
+  io.host.files.set(pagePath(DIR), JSON.stringify(record))
+  void resumePage(io, mem)
+  await settle(400)
+  expect(typeof json(io, snapshotPath(DIR)).lan).toBe('number')
+  server.push('stdout', 'READY {"port":40123}\nLAN {"host":"192.168.1.100","port":40123}\n')
+  await settle(400)
+  expect([announced, json(io, pagePath(DIR)).lan]).toEqual([[], known])
+
+  const idle = pageHost()
+  idle.io.host.files.set(pagePath(DIR), JSON.stringify(record))
+  expect(await visualCommand(idle.io, idle.mem, 'lan off')).toBe('page closed to the local network')
+  expect(json(idle.io, pagePath(DIR))).toEqual({ ...record, lan: null })
+  expect([addressIn(`x ${known} y`), addressIn('http://host:1/?t=1')]).toEqual([known, null])
 })

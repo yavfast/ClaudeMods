@@ -8,7 +8,7 @@
 ### Phase 22 — Смуга групи потоку й перевірена порада про читабельність (`hooks/draw/flow.ts`, `hooks/draw/readability.ts`, `hooks/draw/draw.ts`, навичка)  {#PL_VIS_P22}
 
 **Depends on:** [Phase 21](./visual.p21.plan.md#PL_VIS_P21)
-**Implements:** [C_VIS_DEC_25](./visual.core.concept.md#C_VIS_DEC_25); [SP_VIS_02_08](./visual.draw.sp.md#SP_VIS_02_08) (кроки 5, 7, 8, 10, «Смуга групи», «Перевірена порада»), [SP_VIS_02_19](./visual.notation.sp.md#SP_VIS_02_19) (рядки «Readable», «After the call»), [SP_VIS_01_11](./visual.sp.md#SP_VIS_01_11) (EDGE_LABEL_READABLE), [SP_VIS_DEC_23](./visual.sp.md#SP_VIS_DEC_23), [SP_VIS_DEC_24](./visual.sp.md#SP_VIS_DEC_24)
+**Implements:** [C_VIS_DEC_25](./visual.core.concept.md#C_VIS_DEC_25); [SP_VIS_02_08](./visual.draw.sp.md#SP_VIS_02_08) (кроки 5, 7, 8, 10, «Смуга групи», «Перевірена порада»), [SP_VIS_02_19](./visual.notation.sp.md#SP_VIS_02_19) (рядки «Readable», «After the call»), [SP_VIS_01_11](./visual.sp.md#SP_VIS_01_11) (EDGE_LABEL_READABLE), [SP_VIS_DEC_23](./visual.decisions.sp.md#SP_VIS_DEC_23), [SP_VIS_DEC_24](./visual.decisions.sp.md#SP_VIS_DEC_24)
 **Verify:** [SP_VIS_05_01](./visual.expectations.sp.md#SP_VIS_05_01) «Смуга групи», «Перевірена порада»; [SP_VIS_05_02](./visual.expectations.sp.md#SP_VIS_05_02) одна рамка на групу, читабельність, детермінізм
 **Task:** `task_20270102_090406_flow-group-bands` (H1 і M1 аналізу [archify](./ext_adoption/archify.md))
 

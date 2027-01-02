@@ -6,7 +6,9 @@
 # `stopped` snapshot and when the parent process is gone. [SP_SESS_02_16] [PL_SESS_P8]: no SSE `session` while
 # `page/session.json` is missing, the event after the file is written and after its change, `CLIENTS <n>` lines on
 # a connection and a disconnection of the event stream. [SP_SESS_02_31] [SP_SESS_DEC_41]: the blinking dot's style —
-# the period BLINK_PERIOD_MS of hooks/session/constants.ts and the reduced-motion rule.
+# the period BLINK_PERIOD_MS of hooks/session/constants.ts and the reduced-motion rule. [SP_SESS_02_39] [PL_SESS_P27]:
+# the listener of the local network, opened and closed by the snapshot's `lan` (on a machine with no such address —
+# its error line); [SP_SESS_02_41]: the phone's width is one number in the styles and the script.
 
 import http.client
 import json
@@ -88,8 +90,8 @@ def ready(proc):
     return json.loads(line[6:])['port']
 
 
-def request(port, method, path, body=None, headers=None):
-    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+def request(port, method, path, body=None, headers=None, host='127.0.0.1'):
+    conn = http.client.HTTPConnection(host, port, timeout=5)
     conn.request(method, path, body=body, headers=headers or {})
     resp = conn.getresponse()
     data = resp.read() if path.split('?')[0] != '/events' else b''
@@ -112,6 +114,65 @@ def sse_events(resp, want, timeout=3.0):
     return blocks
 
 
+def refused(host, port):
+    try:
+        request(port, 'GET', '/?t=' + TOKEN, host=host)
+        return False
+    except OSError:
+        return True
+
+
+def check_lan(folder, port, lines):
+    # [SP_SESS_02_39] `lan` in the snapshot opens the listener, a new number has it said again, no `lan` closes it with
+    # its event streams; the listener of this machine stays.
+    write_state(folder, {**snapshot(10), 'lan': 1})
+    line = next_line(lines)
+    check('LAN line on `lan`', line.startswith('LAN {'), repr(line))
+    said = json.loads(line[4:]) if line.startswith('LAN {') else {}
+    if 'error' in said:
+        check('LAN: no address of a local network here, said so', said['error'] != '')
+        print('      (the checks over the network address are left out)')
+        write_state(folder, snapshot(11))
+        return
+    host, lan_port = said['host'], said['port']
+    check('LAN: the same port at another address', lan_port == port and host != '127.0.0.1', repr(said))
+    check('LAN: 403 without the token', request(lan_port, 'GET', '/', host=host)[0].status == 403)
+    check('LAN: the document', request(lan_port, 'GET', '/?t=' + TOKEN, host=host)[0].status == 200)
+    resp, _, _ = request(lan_port, 'POST', '/event?t=' + TOKEN, json.dumps({'type': 'sess.request', 'id': 'session'}), host=host)
+    line = next_line(lines)
+    check('LAN: POST /event gives an EVENT line', resp.status == 204 and line == 'EVENT {"type":"sess.request","id":"session"}\n', repr(line))
+    resp, _, conn = request(lan_port, 'GET', '/events?t=' + TOKEN, host=host)
+    check('LAN: its event stream counts', next_line(lines) == 'CLIENTS 1\n')
+    check('LAN: SSE snapshot at once', any(b.startswith('event: snapshot') for b in sse_events(resp, 1)))
+    # A connection the browser keeps for its next request.
+    kept = http.client.HTTPConnection(host, lan_port, timeout=5)
+    kept.request('GET', '/?t=' + TOKEN)
+    kept.getresponse().read()
+    write_state(folder, {**snapshot(11), 'lan': 2})
+    line = next_line(lines)
+    check('LAN: a new number says the address again', line == 'LAN ' + json.dumps(said, separators=(',', ':')) + '\n', repr(line))
+    write_state(folder, snapshot(12))
+    line = next_line(lines)
+    check('LAN closed: its event stream ends', line == 'CLIENTS 0\n', repr(line))
+    resp.close()
+    conn.close()
+    kept.sock.settimeout(3)
+    try:
+        over = kept.sock.recv(1) == b''
+    except OSError as e:
+        over = not isinstance(e, TimeoutError)
+    check('LAN closed: a kept connection ends', over)
+    kept.close()
+    check('LAN closed: no connection', refused(host, lan_port))
+    check('LAN closed: this machine still served', request(port, 'GET', '/?t=' + TOKEN)[0].status == 200)
+
+
+def check_phone(page):
+    # [SP_SESS_02_41] One width makes a phone for the styles and for the script.
+    widths = re.findall(r'\(max-width: (\d+)px\)', page)
+    check('the phone is one width in the styles and the script', len(widths) >= 2 and set(widths) == {'600'}, repr(widths))
+
+
 def main():
     folder = tempfile.mkdtemp(prefix='visual-smoke-')
     write_state(folder, snapshot(1))
@@ -129,6 +190,7 @@ def main():
     except ET.ParseError as e:
         check('the document is well-formed XML', False, str(e))
     check_blink(data.decode('utf-8'))
+    check_phone(data.decode('utf-8'))
 
     lines = lines_of(proc)
     resp, _, conn = request(port, 'GET', '/events?t=' + TOKEN)
@@ -168,6 +230,8 @@ def main():
     check('POST /event: over the limit is 413', request(port, 'POST', '/event?t=' + TOKEN, 'x' * (MAX_BYTES + 1))[0].status == 413)
     check('POST /event: no token is 403', request(port, 'POST', '/event', '{"type":"select","id":"x"}')[0].status == 403)
 
+    check_lan(folder, port, lines)
+
     other = tempfile.mkdtemp(prefix='visual-smoke-')
     write_state(other, snapshot(1))
     # The second server runs with the session view part off: a page/session.json there is never served.
@@ -188,7 +252,7 @@ def main():
         busy.kill()
         check('exit on a stopped snapshot (second server)', False, 'still running')
 
-    write_state(folder, snapshot(3, 'stopped'))
+    write_state(folder, snapshot(20, 'stopped'))
     try:
         proc.wait(timeout=3)
         check('exit on a stopped snapshot', True)

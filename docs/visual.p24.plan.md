@@ -8,7 +8,7 @@
 ### Phase 24 — Підпис петлі (`hooks/draw/flow.ts`)  {#PL_VIS_P24}
 
 **Depends on:** [Phase 23](./visual.p23.plan.md#PL_VIS_P23)
-**Implements:** [SP_VIS_02_08](./visual.draw.sp.md#SP_VIS_02_08) (кроки 7, 9, 10, «Смуга групи»), [SP_VIS_DEC_26](./visual.sp.md#SP_VIS_DEC_26)
+**Implements:** [SP_VIS_02_08](./visual.draw.sp.md#SP_VIS_02_08) (кроки 7, 9, 10, «Смуга групи»), [SP_VIS_DEC_26](./visual.decisions.sp.md#SP_VIS_DEC_26)
 **Verify:** [SP_VIS_05_01](./visual.expectations.sp.md#SP_VIS_05_01) «Підпис петлі»; [SP_VIS_05_02](./visual.expectations.sp.md#SP_VIS_05_02) інваріанти, читабельність
 **Task:** `task_20270102_125438_loop-label` (беклог «Підписи й петлі потоку», пункт 4)
 

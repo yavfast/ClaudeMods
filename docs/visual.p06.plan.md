@@ -8,7 +8,7 @@
 ### Phase 6 — Записи, тека сесії, інструменти show і export, перетворювачі (`hooks/`) [DONE]  {#PL_VIS_P6}
 
 **Depends on:** Phases 2, 4, 5
-**Implements:** [SP_VIS_01_01](./visual.sp.md#SP_VIS_01_01), [SP_VIS_01_02](./visual.sp.md#SP_VIS_01_02), [SP_VIS_01_03](./visual.sp.md#SP_VIS_01_03), [SP_VIS_01_04](./visual.sp.md#SP_VIS_01_04), [SP_VIS_02_01](./visual.sp.md#SP_VIS_02_01), [SP_VIS_02_02](./visual.sp.md#SP_VIS_02_02) з [SP_VIS_DEC_10](./visual.sp.md#SP_VIS_DEC_10), [SP_VIS_02_09](./visual.draw.sp.md#SP_VIS_02_09), [SP_VIS_03_01](./visual.sp.md#SP_VIS_03_01), [SP_VIS_03_03](./visual.sp.md#SP_VIS_03_03), [SP_VIS_04_01](./visual.sp.md#SP_VIS_04_01) (переходи до `shown` і `failed`)
+**Implements:** [SP_VIS_01_01](./visual.sp.md#SP_VIS_01_01), [SP_VIS_01_02](./visual.sp.md#SP_VIS_01_02), [SP_VIS_01_03](./visual.sp.md#SP_VIS_01_03), [SP_VIS_01_04](./visual.sp.md#SP_VIS_01_04), [SP_VIS_02_01](./visual.sp.md#SP_VIS_02_01), [SP_VIS_02_02](./visual.sp.md#SP_VIS_02_02) з [SP_VIS_DEC_10](./visual.decisions.sp.md#SP_VIS_DEC_10), [SP_VIS_02_09](./visual.draw.sp.md#SP_VIS_02_09), [SP_VIS_03_01](./visual.sp.md#SP_VIS_03_01), [SP_VIS_03_03](./visual.sp.md#SP_VIS_03_03), [SP_VIS_04_01](./visual.sp.md#SP_VIS_04_01) (переходи до `shown` і `failed`)
 **Verify:** [SP_VIS_05_01](./visual.expectations.sp.md#SP_VIS_05_01) — рядки `show` і `export` (зокрема «За посиланням» байт у байт, «Поза коренем»); [SP_VIS_05_04](./visual.expectations.sp.md#SP_VIS_05_04) — «Опис рівно MAX_SOURCE_CHARS», «Опис більший», «Потік більший за межу», «Тека сесії пошкоджена»; [SP_VIS_05_02](./visual.expectations.sp.md#SP_VIS_05_02) — «Запис ніколи не містить малюнка»; плюс: текст результату точно за форматом §02_01 (порожні частини пункту пропущено, `… and <n> more`); без `mmdc` — `converter-missing` і джерело як код; власний час обробника `show` на найбільшому описі проби — менше 1 с без перетворювачів
 
 What to create:
@@ -20,7 +20,7 @@ What to create:
 | Експорт | `hooks/export.ts` | Логіка `Export` §02_02: аргументи, нормалізація шляху в межах кореня, `.svg`, запис файлу |
 | Перетворювачі | `hooks/converters.ts` | Наявність програм, запуск у `tmp/` з бюджетом, кеш `conv/<sha256>.svg`, коди `converter-*` |
 | Метадані інструментів | `hooks/tools.ts` | Імена, описи (TOOL_TEXT із фази 2), JSON-схеми з порядком `title`, `source`, `alt` |
-| Прив'язка | `hooks/register.tsx` | Хук `tool.call` для `show` з `.catch` (`visual: nothing drawn — internal: <kind>`), хук `tool.run` для `export` з `.catch` (`visual: nothing exported — internal: <kind>`) — після перевірки дозволів хоста ([SP_VIS_DEC_10](./visual.sp.md#SP_VIS_DEC_10)); порти до `$.fs`, `$.process.run`, `$.session.root()`, `$.session.id()` |
+| Прив'язка | `hooks/register.tsx` | Хук `tool.call` для `show` з `.catch` (`visual: nothing drawn — internal: <kind>`), хук `tool.run` для `export` з `.catch` (`visual: nothing exported — internal: <kind>`) — після перевірки дозволів хоста ([SP_VIS_DEC_10](./visual.decisions.sp.md#SP_VIS_DEC_10)); порти до `$.fs`, `$.process.run`, `$.session.root()`, `$.session.id()` |
 | Тести | `tests/tools.test.ts` | Показ і експорт над фейковими портами, межі, `.bad`, текст результату, бюджет перетворювачів |
 
 Notes:
