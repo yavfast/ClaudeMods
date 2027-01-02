@@ -36,24 +36,24 @@ function defects(source: string): number {
 test('a flow hard to read whose trial with short labels is better gets one warning with both counts and the long labels; the picture is the same [SP_VIS_02_08]', () => {
   const cut = `${LONG.slice(0, EDGE_LABEL_READABLE - 1)}…`
   const [before, after] = [defects(`root = ${app(LONG)}`), defects(`root = ${app(cut)}`)]
-  expect(before).toBeGreaterThan(after)
+  expect([before, after]).toEqual([1, 0])
   expect(advice(`root = ${app(LONG)}`)).toEqual([{
     source: 'draw', code: 'hard-to-read', severity: 'warning', statement: 'root', component: 'Flow', path: null,
-    message: `${before} places of this Flow are hard to read (a line under a label, a shared line); with edge labels of at most 24 characters: ${after}`,
+    message: '1 place of this Flow is hard to read (a line under a label, a shared line); with edge labels of at most 24 characters: 0',
     hint: `shorten: "${LONG.slice(0, 24)}…" (${LONG.length})`,
   }])
   // Used twice, a statement is advised once.
   expect(advice(`root = Card("twice", [f, f])\nf = ${app(LONG)}`).length).toBe(1)
   // Two flows written in one statement, with the same long labels: each has its own advice.
   const L = 'a label of this edge that is long'
-  const two = `root = Column([Flow([], [["a", "d", "${L}"], ["b", "a", "${L}"], ["a", "b", "${L}"], ["c", "b"]], "down"), Flow([], [["c", "d", "${L}"], ["a", "b"], ["a", "d", "${L}"], ["c", "d", "${L}"]], "down")])`
+  const two = `root = Column([Flow([], [["d", "b", "${L}"], ["a", "b", "${L}"], ["c", "b", "${L}"], ["c", "b", "${L}"]], "down"), Flow([], [["c", "b", "${L}"], ["a", "b"], ["d", "b", "${L}"], ["d", "b", "${L}"]], "down")])`
   expect(advice(two).length).toBe(2)
 })
 
 test('many long labels: the hint names those that fit in its limit and counts the rest [SP_VIS_02_08]', () => {
   const label = 'a label of this edge that is long'
-  const edges = [['d', 'c', label], ['c', 'a', label], ['d', 'b', label], ['d', 'b'], ['c', 'd', label]]
-  const source = (name: string): string => `root = Flow([], ${JSON.stringify(edges.map(([a, b, l]) => (l ? [a, b, name + l] : [a, b])))}, "down")`
+  const edges = [['d', 'b', label], ['a', 'b', label], ['c', 'b', label], ['c', 'b', label]]
+  const source = (name: string): string => `root = Flow([], ${JSON.stringify(edges.map(([a, b, l]) => [a, b, name + l]))}, "down")`
   const [found] = advice(source(''))
   expect(found!.hint).toBe(`shorten: ${Array.from({ length: 4 }, () => '"a label of this edge tha…" (33)').join(', ')}`)
   // Wide characters outside the BMP count as one each and are never halved.
@@ -62,6 +62,9 @@ test('many long labels: the hint names those that fit in its limit and counts th
   expect(advice(source('two\n'))[0]!.hint).toContain('"two a label of this edge…" (37)')
   const fan = `root = Flow([], ${JSON.stringify([...edges, ...edges.slice(0, 3)])}, "down")`
   const wide = advice(fan)[0]
+  const shown = defects(fan)
+  expect(shown).toBeGreaterThan(1)
+  expect(wide!.message.startsWith(`${shown} places of this Flow are hard to read (`)).toBe(true)
   expect(wide!.hint!.length).toBeLessThanOrEqual(MAX_MESSAGE)
   expect(wide!.hint).toMatch(/^shorten: ("a label of this edge tha…" \(33\)(, )?)+ and \d+ more$/)
 })

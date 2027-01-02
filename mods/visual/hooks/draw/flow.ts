@@ -3,7 +3,7 @@
 // both directions: the main axis runs along the layers (x for `right`, y for `down`), the cross axis
 // along the order inside a layer. One direction's layout runs as steps over `Steps`, each a function.
 
-import { CONTENT_MAX, EDGE_LABEL_READABLE, MAX_LAYOUT_ITEMS } from '../constants'
+import { CONTENT_MAX, EDGE_LABEL_READABLE, MAX_LABEL_PLACES, MAX_LAYOUT_ITEMS } from '../constants'
 import { MAX_MESSAGE } from '../errors'
 import { budgetCounts, type TreeNode } from '../notation/validate'
 import { VOCAB_V1 } from '../notation/vocab'
@@ -13,7 +13,7 @@ import { exactly, type Needer, NOTICE_NEED, once, roomy } from './need'
 import { listOf, nodesOf, optText, textOf } from './nodes'
 import { flowReadability } from './readability'
 import {
-  LABEL_H, arrowSvg, bounds, cornersOf, crosses, dist, inside, labelRect, labelSvg, labelWidth, lineSvg, nodeLook, nodeSvg, overlaps, pointAt,
+  LABEL_H, arrowSvg, bounds, cornersOf, crosses, dist, inside, labelRect, labelSvg, labelWidth, lineSvg, nodeLook, nodeSvg, outlineDepth, overlaps, ownMarks,
   roundedPath, shapeOf, toneOf, type NodeLook, type Point, type Rect, type Shape,
 } from './shapes'
 import { el, num, translate } from './svg'
@@ -53,6 +53,8 @@ const LAYER_GAP = { right: 64, down: 56 } as const
 const LABEL_EXTRA_DOWN = 24
 const LABEL_MARGIN = 16
 const NODE_GAP = 24
+/** [SP_VIS_02_08] Step 6: neighbouring ports of a node stand at least this far apart; a side too short for them grows. */
+const PORT_STEP = 12
 /** A point of a long edge keeps half the gap of a node from its neighbours. */
 const POINT_GAP = 12
 /** [SP_VIS_02_08] Step 7: the zones of a gap — padding, the free turns 6 apart. */
@@ -77,9 +79,11 @@ const MARGIN = 4
 const LOOP = 24
 /** Labels of one track keep this apart across. */
 const LABEL_SPACE = 4
-/** [SP_VIS_02_08] Step 9: a label beside a bend stands this far past it; the shifts along the edge tried. */
+/** [SP_VIS_02_08] Step 9: a label beside its line stands this far from it, and at least APART from any other line. */
 const BESIDE = 4
-const LABEL_SHIFTS = [0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.4, -0.4]
+const APART = 6
+/** The places along an edge tried for its label stand this far apart at most. */
+const LABEL_STEP = 12
 /** The cell of the grid the label search looks things up in. */
 const CELL = 64
 
@@ -435,6 +439,7 @@ type Steps = {
   base: number
   look(item: number): NodeLook | null
   mainSize(item: number): number
+  /** A node's side its ports stand on: step 6 makes room for them. */
   crossSize(item: number): number
   /** A point from its main and cross coordinates. */
   pt(main: number, cross: number): Point
@@ -448,6 +453,13 @@ type Steps = {
 function stepsOf(g: Graph, items: Items, order: Order, back: readonly boolean[], direction: Direction): Steps {
   const right = direction === 'right'
   const look = (item: number): NodeLook | null => (item < items.n ? g.looks[item]! : null)
+  const outs = g.ids.map(() => 0)
+  const ins = g.ids.map(() => 0)
+  for (const e of g.edges) {
+    if (e.from === e.to) continue
+    outs[e.from]!++
+    ins[e.to]!++
+  }
   const widths = new Map<string, number>()
   const width = (text: string): number => {
     let w = widths.get(text)
@@ -462,7 +474,7 @@ function stepsOf(g: Graph, items: Items, order: Order, back: readonly boolean[],
     },
     crossSize: item => {
       const l = look(item)
-      return l ? (right ? l.h : l.w) : 0
+      return l ? Math.max(right ? l.h : l.w, PORT_STEP * (Math.max(outs[item]!, ins[item]!) + 1)) : 0
     },
     pt: (m, c) => (right ? { x: m, y: c } : { x: c, y: m }),
     labelWidth: width,
@@ -837,6 +849,35 @@ function mainAt(s: Steps, gaps: Gaps, item: number): number {
   return gaps.start[l]! + (gaps.thick[l]! - s.mainSize(item)) / 2
 }
 
+/**
+ * [SP_VIS_02_08] Step 8: the free turns of a gap in order: a link that leaves at the place across (± 1) another comes
+ * in at turns before it, so the two share no stretch; for the rest the order of `list` stays. One pair of a ring of such
+ * links is out of order.
+ */
+function leaveFirst(list: readonly Link[]): Link[] {
+  const leaving = new Map<number, Link[]>()
+  for (const link of list) {
+    const key = Math.round(link.a)
+    const same = leaving.get(key)
+    if (same) same.push(link)
+    else leaving.set(key, [link])
+  }
+  const seen = new Set<Link>()
+  const out: Link[] = []
+  // As deep as the links of one gap at most: one of each edge, MAX_FLOW_EDGES.
+  const put = (link: Link): void => {
+    if (seen.has(link)) return
+    seen.add(link)
+    const key = Math.round(link.b)
+    for (const other of [key - 1, key, key + 1].flatMap(k => leaving.get(k) ?? [])) {
+      if (Math.abs(other.a - link.b) <= 1) put(other)
+    }
+    out.push(link)
+  }
+  list.forEach(put)
+  return out
+}
+
 /** [SP_VIS_02_08] Step 8: where each link turns — a labelled one in its label's track, the others spread over the zone of free turns. */
 function channelsOf(s: Steps, links: readonly Link[], tracks: ReadonlyMap<number, Tracks>, gaps: Gaps): Map<Link, number> {
   const channel = new Map<Link, number>()
@@ -853,23 +894,88 @@ function channelsOf(s: Steps, links: readonly Link[], tracks: ReadonlyMap<number
   for (const [gap, list] of free) {
     const [lo, size] = gaps.free(gap)
     list.sort((p, q) => Math.min(p.a, p.b) - Math.min(q.a, q.b) || Math.max(p.a, p.b) - Math.max(q.a, q.b) || p.edge - q.edge)
-    list.forEach((link, i) => channel.set(link, lo + (size * (i + 1)) / (list.length + 1)))
+    leaveFirst(list).forEach((link, i) => channel.set(link, lo + (size * (i + 1)) / (list.length + 1)))
   }
   return channel
 }
 
+/** [SP_VIS_02_08] Step 8: where a line at a port meets the outline of its node, along the main axis: on the far side (`out`) or the near one. */
+function meetsAt(s: Steps, rects: readonly Rect[], v: number, port: number, out: boolean): number {
+  const r = rects[v]!
+  const depth = outlineDepth(s.g.looks[v]!.shape, r, s.right, port)
+  const near = s.right ? r.x : r.y
+  return out ? near + s.mainSize(v) - depth : near + depth
+}
+
+/** [SP_VIS_02_08] Step 9: a place for a label: its middle, and whether the label stands beside its line, not on it. */
+type Place = { at: Point; beside: boolean }
+
+/** Pays a cost from a label's share of the budget; false — the share does not hold it. */
+type Pay = (cost: number) => boolean
+
 /**
- * A label to place (step 9): its edge, its home in the track, the other places to try in order (made only
- * when the search reaches them), its own line.
+ * A label to place (step 9): its edge, its home in the track, the places to try first in order (its home among them),
+ * then the places along its edge (made only when the search reaches them), its own line.
  */
-type LabelJob = { edge: number; text: string; home: Point; tries: () => Point[]; path: Point[]; loop: boolean }
+type LabelJob = { edge: number; text: string; home: Point; first: Place[]; along: (pay: Pay) => Place[]; path: Point[] }
+
+/**
+ * [SP_VIS_02_08] Step 9: the places along an edge for a label of width `w`, the nearest to its home first, at most
+ * MAX_LABEL_PLACES: on every stretch at even steps of LABEL_STEP or less, ends included, on the line and on both sides
+ * of it. They are paid before they are made; none when the label's share does not hold them.
+ */
+function placesAlong(path: readonly Point[], home: Point, w: number, pay: Pay): Place[] {
+  const ps = cornersOf(path)
+  const stepsOn = (i: number): number => Math.ceil(dist(ps[i - 1]!, ps[i]!) / LABEL_STEP)
+  let count = 0
+  for (let i = 1; i < ps.length; i++) count += 3 * (stepsOn(i) + 1)
+  if (!pay(count)) return []
+  const places: { place: Place; far: number }[] = []
+  const add = (x: number, y: number, beside: boolean): void => {
+    places.push({ place: { at: { x, y }, beside }, far: dist({ x, y }, home) })
+  }
+  for (let i = 1; i < ps.length; i++) {
+    const a = ps[i - 1]!
+    const b = ps[i]!
+    const steps = stepsOn(i)
+    const upright = Math.abs(a.x - b.x) < 0.01
+    const dx = upright ? w / 2 + BESIDE : 0
+    const dy = upright ? 0 : LABEL_H / 2 + BESIDE
+    for (let k = 0; k <= steps; k++) {
+      const x = a.x + ((b.x - a.x) * k) / steps
+      const y = a.y + ((b.y - a.y) * k) / steps
+      add(x, y, false)
+      add(x + dx, y + dy, true)
+      add(x - dx, y - dy, true)
+    }
+  }
+  return places.sort((p, q) => p.far - q.far).slice(0, MAX_LABEL_PLACES).map(p => p.place)
+}
+
+/**
+ * [SP_VIS_02_08] Step 9: the places near a loop on the node `r` for a label of width `w`; `top` is where the loop comes
+ * in: right of the loop by its top, above that, right of the node, over the node left of the loop, above the loop twice.
+ */
+function placesAtLoop(top: Point, side: Point, r: Rect, w: number): Place[] {
+  const right = Math.max(side.x + LOOP * 0.75, r.x + r.w) + 4 + w / 2
+  const crest = top.y - LOOP * 0.75
+  const above = crest - LABEL_H / 2 - 1
+  return [
+    { x: right, y: crest },
+    { x: right, y: crest - LABEL_H / 2 },
+    { x: right, y: r.y + r.h / 2 },
+    { x: top.x - 2 - w / 2, y: top.y - LABEL_H / 2 - 0.5 },
+    { x: top.x + LOOP / 2, y: above },
+    { x: top.x + LOOP - w / 2, y: above },
+  ].map(at => ({ at, beside: false }))
+}
 
 /**
  * [SP_VIS_02_08] Step 8: forward edges from the source's far side through the gaps and the points to the
- * target's near side; a labelled one gets its label job: the middle of its turn, beside its far and near
- * bend, then shifts along the edge.
+ * target's near side; a labelled one gets its label job: the middle of its turn, then beside the far and the near bend of
+ * the turn, then the places along the edge.
  */
-function forwardRoutes(s: Steps, links: readonly Link[], ports: Ports, tracks: ReadonlyMap<number, Tracks>, gaps: Gaps, channel: ReadonlyMap<Link, number>):
+function forwardRoutes(s: Steps, rects: readonly Rect[], links: readonly Link[], ports: Ports, tracks: ReadonlyMap<number, Tracks>, gaps: Gaps, channel: ReadonlyMap<Link, number>):
   { edges: RoutedEdge[]; jobs: LabelJob[] } {
   const edges: RoutedEdge[] = []
   const jobs: LabelJob[] = []
@@ -878,9 +984,9 @@ function forwardRoutes(s: Steps, links: readonly Link[], ports: Ports, tracks: R
   s.g.edges.forEach((e, k) => {
     const chain = s.items.chains[k]
     if (!chain) return
-    const pts: Point[] = [s.pt(mainAt(s, gaps, e.from) + s.mainSize(e.from), ports.out.get(k)!)]
+    const pts: Point[] = [s.pt(meetsAt(s, rects, e.from, ports.out.get(k)!, true), ports.out.get(k)!)]
     let home: Point | null = null
-    let beside: Point[] = []
+    let bends: Place[] = []
     for (let i = 1; i < chain.length; i++) {
       const link = links[linkAt++]!
       const before = chain[i - 1]!
@@ -892,20 +998,16 @@ function forwardRoutes(s: Steps, links: readonly Link[], ports: Ports, tracks: R
         pts.push(s.pt(ch, link.a), s.pt(ch, link.b))
         if (e.label !== null && tracks.get(l)?.edges.has(k)) {
           home = s.pt(ch, (link.a + link.b) / 2)
-          const half = s.labelCross(e.label) / 2
-          beside = [s.pt(ch, Math.max(link.a, link.b) + BESIDE + half), s.pt(ch, Math.min(link.a, link.b) - BESIDE - half)]
+          const off = BESIDE + s.labelCross(e.label) / 2
+          bends = [Math.max(link.a, link.b) + off, Math.min(link.a, link.b) - off].map(c => ({ at: s.pt(ch, c), beside: true }))
         }
       }
-      pts.push(s.pt(after >= n ? gaps.start[l + 1]! : mainAt(s, gaps, after), link.b))
+      pts.push(s.pt(after >= n ? gaps.start[l + 1]! : meetsAt(s, rects, after, link.b, false), link.b))
     }
     if (home && e.label !== null) {
       const at: Point = home
-      const sides = beside
-      const tries = (): Point[] => {
-        const share = shareOf(pts, at)
-        return [...sides, ...LABEL_SHIFTS.map(d => share + d).filter(x => x >= 0 && x <= 1).map(x => pointAt(pts, x))]
-      }
-      jobs.push({ edge: edges.length, text: e.label, home, tries, path: pts, loop: false })
+      const w = s.labelWidth(e.label)
+      jobs.push({ edge: edges.length, text: e.label, home, first: [{ at, beside: false }, ...bends], along: pay => placesAlong(pts, at, w, pay), path: pts })
     }
     edges.push(routed(s.g, e, 'forward', pts))
   })
@@ -914,8 +1016,8 @@ function forwardRoutes(s: Steps, links: readonly Link[], ports: Ports, tracks: R
 
 /**
  * [SP_VIS_02_08] Step 8: self-loops — a small arc at the top right corner of the shape, out of the right
- * side and into the top, the arrowhead pointing down; the label beside it, else in its track after the
- * layer (`right`) or before it (`down`).
+ * side and into the top, the arrowhead pointing down; the label near it, else in its track after the layer
+ * (`right`) or before it (`down`).
  */
 function loopRoutes(s: Steps, rects: readonly Rect[], crossAt: readonly number[], tracks: ReadonlyMap<number, Tracks>, gaps: Gaps, edges: RoutedEdge[], jobs: LabelJob[]): void {
   s.g.edges.forEach((e, k) => {
@@ -925,9 +1027,9 @@ function loopRoutes(s: Steps, rects: readonly Rect[], crossAt: readonly number[]
     if (e.label !== null) {
       const gap = s.items.layerOf[e.from]! - (s.right ? 0 : 1)
       const r = rects[e.from]!
-      const near = { x: Math.max(side.x + LOOP * 0.75, r.x + r.w) + 4 + s.labelWidth(e.label) / 2, y: top.y - LOOP * 0.75 }
+      const w = s.labelWidth(e.label)
       const home = s.pt(gaps.trackAt(gap, tracks.get(gap)!.edges.get(k)!), loopCross(s, crossAt, e.from))
-      jobs.push({ edge: edges.length, text: e.label, home, tries: () => [near], path: [], loop: true })
+      jobs.push({ edge: edges.length, text: e.label, home, first: [...placesAtLoop(top, side, r, w), { at: home, beside: false }], along: () => [], path: [] })
     }
     edges.push(routed(s.g, e, 'loop', pts))
   })
@@ -947,7 +1049,7 @@ function backOrder(s: Steps): { e: Edge; k: number }[] {
  * the target, 8 from the layer, then 6 apart — known before the labels, which keep off them: each as a
  * line from the port to the far side of the drawing (`far`), where the lane will lie.
  */
-function backLegs(s: Steps, ports: Ports, gaps: Gaps, far: number): { at: Map<number, [number, number]>; paths: Point[][] } {
+function backLegs(s: Steps, rects: readonly Rect[], ports: Ports, gaps: Gaps, far: number): { at: Map<number, [number, number]>; paths: Point[][] } {
   const counts = new Map<string, number>()
   const leg = (key: string): number => {
     const k = counts.get(key) ?? 0
@@ -962,8 +1064,8 @@ function backLegs(s: Steps, ports: Ports, gaps: Gaps, far: number): { at: Map<nu
     const legA = gaps.start[lu]! + gaps.thick[lu]! + leg(`a${lu}`)
     const legB = gaps.start[lv]! - gaps.band[lv]! - leg(`b${lv}`)
     at.set(k, [legA, legB])
-    paths.push([s.pt(mainAt(s, gaps, e.from) + s.mainSize(e.from), ports.out.get(k)!), s.pt(legA, ports.out.get(k)!), s.pt(legA, far)])
-    paths.push([s.pt(legB, far), s.pt(legB, ports.in.get(k)!), s.pt(mainAt(s, gaps, e.to), ports.in.get(k)!)])
+    paths.push([s.pt(meetsAt(s, rects, e.from, ports.out.get(k)!, true), ports.out.get(k)!), s.pt(legA, ports.out.get(k)!), s.pt(legA, far)])
+    paths.push([s.pt(legB, far), s.pt(legB, ports.in.get(k)!), s.pt(meetsAt(s, rects, e.to, ports.in.get(k)!, false), ports.in.get(k)!)])
   }
   return { at, paths }
 }
@@ -1049,12 +1151,15 @@ class Grid {
 }
 
 /**
- * [SP_VIS_02_08] Step 9: each label at the first free place among its home (the middle of its turn, or
- * for a loop its track place) and its other places; free — over no node, placed label, group label,
- * foreign segment (an edge or a back edge's leg), the home of a label still to place, and none of its
- * own bends. None free — its home, which keeps off nodes and other homes by its track. The search pays
- * from the drawing's budget the cells of its grid (none fit — no search, every label goes home), the
- * cells it looks near and each test; once spent, the labels left go home without a search.
+ * [SP_VIS_02_08] Step 9: each label at the first free place among its home (the middle of its turn, or for a loop its
+ * track place) and its other places — a loop's home comes last. A place over a node, a placed label, a group label or
+ * the home of a label still to place is none, and so is a place beside its line that lies on a foreign segment (an edge
+ * or a back edge's leg): the label would read as that line's. The fault of a place: 2 for each foreign segment under the
+ * label and for its own arrowhead, 1 for each of its own bends and for each foreign segment nearer than APART to a label
+ * beside its line. Free is a fault of 0; none free — the first of the least fault. The search pays from the drawing's
+ * budget the cells of its grid (none fit — no search, every label goes home), the cells it looks near, each test and
+ * the places it makes along an edge. A label has an equal share of what the labels before it left; with its share
+ * spent it takes the best place it looked at, its home when that is none.
  */
 function placeLabels(jobs: readonly LabelJob[], edges: RoutedEdge[], obstacles: { rects: Rect[]; paths: Point[][] }, width: (text: string) => number, budget: LayoutBudget): Rect[] {
   // Each label measured once: its plate's width, the rectangle centred at a point.
@@ -1094,48 +1199,53 @@ function placeLabels(jobs: readonly LabelJob[], edges: RoutedEdge[], obstacles: 
   const out: Rect[] = []
   jobs.forEach((job, j) => {
     const own = pathOfEdge.get(job.edge)
-    const bends = cornersOf(job.path).slice(1, -1)
-    // Looking near a place pays its cells, and each test of what is there.
-    const clear = (r: Rect): boolean | null => {
-      budget.tests -= cellsOf(r)
-      if (budget.tests < 0) return null
-      for (const id of grid.near(r)) {
-        if (--budget.tests < 0) return null
-        if (id === homes[j] || released.has(id)) continue
-        if (id >= 0) {
-          if (overlaps(grid.rects[id]!, r)) return false
-        } else {
-          const [a, b] = grid.segs[-1 - id]!
-          if (owner[-1 - id] !== own && crosses(a, b, r)) return false
-        }
-      }
-      for (const p of bends) {
-        if (--budget.tests < 0) return null
-        if (inside(p, r)) return false
-      }
+    const marks = ownMarks(job.path)
+    let share = Math.min(1, 2 / (jobs.length - j)) * budget.tests
+    const pay: Pay = cost => {
+      if (cost > share) return false
+      share -= cost
+      budget.tests -= cost
       return true
     }
-    let r = homeRects[j]!
-    // A loop tries beside it first, then home; a forward edge home first, then the other places.
-    const tryAt = (at: Point): boolean | null => {
-      const candidate = rectAt(j, at)
-      const verdict = clear(candidate)
-      if (verdict) r = candidate
-      return verdict
-    }
-    if (budget.tests > 0) {
-      const first = job.loop ? null : tryAt(job.home)
-      if (first === false) {
-        for (const at of job.tries()) if (tryAt(at) !== false) break
-      } else if (job.loop) {
-        let verdict: boolean | null = false
-        for (const at of job.tries()) if ((verdict = tryAt(at)) !== false) break
-        if (verdict === false) tryAt(job.home)
+    /** The fault of a place, Infinity for none, counted no further than `least`; null — the share is spent. */
+    const faultOf = (r: Rect, apart: number, least: number): number | null => {
+      const wide = { x: r.x - apart, y: r.y - apart, w: r.w + 2 * apart, h: r.h + 2 * apart }
+      if (!pay(cellsOf(wide))) return null
+      let fault = 0
+      for (const id of grid.near(wide)) {
+        if (!pay(1)) return null
+        if (id === homes[j] || released.has(id)) continue
+        if (id >= 0) {
+          if (overlaps(grid.rects[id]!, r)) return Infinity
+        } else if (owner[-1 - id] !== own) {
+          const [a, b] = grid.segs[-1 - id]!
+          if (crosses(a, b, wide)) fault += apart === 0 ? 2 : crosses(a, b, r) ? Infinity : 1
+        }
+        if (fault >= least) return fault
       }
+      for (const [i, p] of marks.entries()) {
+        if (!pay(1)) return null
+        if (inside(p, r)) fault += i === marks.length - 1 ? 2 : 1
+      }
+      return fault
     }
+    const home = homeRects[j]!
+    let r = home
+    let least = Infinity
+    /** Looks at a place; true — the search is over. */
+    const look = (place: Place): boolean => {
+      const candidate = rectAt(j, place.at)
+      const fault = faultOf(candidate, place.beside ? APART : 0, least)
+      if (fault !== null && fault < least) {
+        least = fault
+        r = candidate
+      }
+      return fault === null || fault === 0
+    }
+    if (!job.first.some(look)) job.along(pay).some(look)
     out.push(r)
     // Placed at home, the reserved rectangle is the label; placed elsewhere, the home is free again.
-    if (r !== homeRects[j] && (r.x !== homeRects[j]!.x || r.y !== homeRects[j]!.y)) {
+    if (r.x !== home.x || r.y !== home.y) {
       released.add(homes[j]!)
       grid.rect(r)
     }
@@ -1149,7 +1259,7 @@ function placeLabels(jobs: readonly LabelJob[], edges: RoutedEdge[], obstacles: 
  * nodes, group frames and labels of the layers they span (and of any layer their label reaches), up a leg
  * in the gap before the target; the label in the middle of the lane.
  */
-function backRoutes(s: Steps, ports: Ports, gaps: Gaps, crossEnd: readonly number[], legs: Map<number, [number, number]>, placed: readonly Rect[], edges: RoutedEdge[]): void {
+function backRoutes(s: Steps, rects: readonly Rect[], ports: Ports, gaps: Gaps, crossEnd: readonly number[], legs: Map<number, [number, number]>, placed: readonly Rect[], edges: RoutedEdge[]): void {
   const mainOfRect = (r: Rect): [number, number] => (s.right ? [r.x, r.x + r.w] : [r.y, r.y + r.h])
   const crossOfRect = (r: Rect): number => (s.right ? r.y + r.h : r.x + r.w)
   const lanes: { lo: number; hi: number; at: number; half: number }[] = []
@@ -1177,12 +1287,12 @@ function backRoutes(s: Steps, ports: Ports, gaps: Gaps, crossEnd: readonly numbe
     }
     lanes.push({ lo, hi, at, half })
     const pts = [
-      s.pt(mainAt(s, gaps, e.from) + s.mainSize(e.from), ports.out.get(k)!),
+      s.pt(meetsAt(s, rects, e.from, ports.out.get(k)!, true), ports.out.get(k)!),
       s.pt(legA, ports.out.get(k)!),
       s.pt(legA, at),
       s.pt(legB, at),
       s.pt(legB, ports.in.get(k)!),
-      s.pt(mainAt(s, gaps, e.to), ports.in.get(k)!),
+      s.pt(meetsAt(s, rects, e.to, ports.in.get(k)!, false), ports.in.get(k)!),
     ]
     routes.set(k, { pts, anchor: e.label === null ? null : s.pt(mid, at) })
   }
@@ -1225,19 +1335,19 @@ function place(g: Graph, items: Items, order: Order, back: readonly boolean[], d
   const gaps = gapsOf(s, links.list, tracks)
   const rects = g.ids.map((_, v) => {
     const p = s.pt(mainAt(s, gaps, v), crossAt[v]!)
-    return { x: p.x, y: p.y, w: g.looks[v]!.w, h: g.looks[v]!.h }
+    return s.right ? { ...p, w: s.mainSize(v), h: s.crossSize(v) } : { ...p, w: s.crossSize(v), h: s.mainSize(v) }
   })
   const channel = channelsOf(s, links.list, tracks, gaps)
-  const { edges, jobs } = forwardRoutes(s, links.list, ports, tracks, gaps, channel)
+  const { edges, jobs } = forwardRoutes(s, rects, links.list, ports, tracks, gaps, channel)
   loopRoutes(s, rects, crossAt, tracks, gaps, edges, jobs)
   const frames = framesOf(s, rects, gaps, theme)
   // The far side of the drawing across, beyond any node, loop and label: where the lanes of back edges lie.
   const crossMax = Math.max(0, ...rects.map(r => (s.right ? r.y + r.h : r.x + r.w)))
   const far = crossMax + LOOP + Math.max(0, ...jobs.map(job => s.labelWidth(job.text))) + 2 * LANE_GAP
-  const legs = backLegs(s, ports, gaps, far)
+  const legs = backLegs(s, rects, ports, gaps, far)
   const groupLabels = frames.flatMap(f => (f.labelRect ? [f.labelRect] : []))
   const placed = placeLabels(jobs, edges, { rects: [...rects, ...groupLabels], paths: legs.paths }, s.labelWidth, budget)
-  backRoutes(s, ports, gaps, ends, legs.at, placed, edges)
+  backRoutes(s, rects, ports, gaps, ends, legs.at, placed, edges)
   const nodes: PlacedNode[] = g.ids.map((id, v) => ({ id, label: g.labels[v]!, look: g.looks[v]!, rect: rects[v]!, layer: items.layerOf[v]! }))
   return normalized(direction, nodes, edges, frames)
 }
@@ -1252,7 +1362,7 @@ function loopEnds(r: Rect, shape: Shape): [Point, Point] {
   const cy = r.y + r.h / 2
   switch (shape) {
     case 'round':
-      return [{ x: r.x + r.w - r.h / 2, y: r.y }, { x: r.x + r.w, y: cy }]
+      return [{ x: r.x + r.w - Math.min(r.h, r.w) / 2, y: r.y }, { x: r.x + r.w, y: cy }]
     case 'diamond':
       return [{ x: cx + r.w / 8, y: r.y + r.h / 8 }, { x: cx + (3 * r.w) / 8, y: r.y + (3 * r.h) / 8 }]
     case 'cloud': {
@@ -1260,7 +1370,7 @@ function loopEnds(r: Rect, shape: Shape): [Point, Point] {
       return [at(70), at(20)]
     }
     case 'cylinder':
-      return [{ x: r.x + r.w - 12, y: r.y + 5 - 5 * Math.sqrt(Math.max(0, 1 - ((r.w / 2 - 12) / (r.w / 2)) ** 2)) }, { x: r.x + r.w, y: r.y + 17 }]
+      return [{ x: r.x + r.w - 12, y: r.y + outlineDepth('cylinder', r, false, r.x + r.w - 12) }, { x: r.x + r.w, y: r.y + 17 }]
     default:
       return [{ x: r.x + r.w - 12, y: r.y }, { x: r.x + r.w, y: r.y + 12 }]
   }
@@ -1268,27 +1378,6 @@ function loopEnds(r: Rect, shape: Shape): [Point, Point] {
 
 function routed(g: Graph, e: Edge, kind: RoutedEdge['kind'], points: Point[]): RoutedEdge {
   return { from: g.ids[e.from]!, to: g.ids[e.to]!, label: e.label, labelRect: null, dashed: e.dashed, kind, points }
-}
-
-/** The share (0–1) of a line's length at its point nearest to `p`. */
-function shareOf(points: readonly Point[], p: Point): number {
-  let total = 0
-  let best = Infinity
-  let at = 0
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]!
-    const b = points[i]!
-    const len = dist(a, b)
-    const t = len === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (len * len)))
-    const q = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
-    const d = dist(p, q)
-    if (d < best) {
-      best = d
-      at = total + len * t
-    }
-    total += len
-  }
-  return total === 0 ? 0.5 : at / total
 }
 
 /** No limit: what a layout outside a drawing (a test) works with. */
@@ -1317,12 +1406,17 @@ export function layoutFlow(flow: TreeNode, width: number, theme: Theme, budget: 
   const depth = g.ids.length === 0 ? 0 : Math.max(...layer) + 1
   const order = orderOf(g, items, depth)
   const asked: Direction = flow.args.direction === 'down' ? 'down' : 'right'
-  const first = place(g, items, order, back, asked, theme, budget)
   const scaleOf = (l: FlowLayout): number => (l.w > width ? width / l.w : 1)
-  if (scaleOf(first) >= TURN_BELOW || count > budget.items) return first
-  budget.items -= count
-  const other = place(g, items, order, back, asked === 'right' ? 'down' : 'right', theme, budget)
-  return scaleOf(other) > scaleOf(first) ? other : first
+  // The direction is chosen with the labels at home, so the search is paid only for the layout that is drawn.
+  const plain = (direction: Direction): FlowLayout => place(g, items, order, back, direction, theme, { items: 0, tests: 0, need: 0 })
+  let chosen = plain(asked)
+  if (scaleOf(chosen) < TURN_BELOW && count <= budget.items) {
+    budget.items -= count
+    const other = plain(asked === 'right' ? 'down' : 'right')
+    if (scaleOf(other) > scaleOf(chosen)) chosen = other
+  }
+  const searched = g.edges.some((e, k) => e.label !== null && (!back[k] || e.from === e.to))
+  return searched ? place(g, items, order, back, chosen.direction, theme, budget) : chosen
 }
 
 /**
@@ -1340,8 +1434,8 @@ function marked(attrs: Record<string, string> | null | undefined, body: string):
 }
 
 /**
- * [SP_VIS_02_08] Flow drawn: frames under the nodes, edges, group labels on their plates, nodes, edge
- * labels; centred when narrower than the width. Beyond the drawing's budget — the frame `too large to
+ * [SP_VIS_02_08] Flow drawn: frames under the nodes, lines of edges, group labels on their plates, nodes, arrowheads,
+ * edge labels; centred when narrower than the width. Beyond the drawing's budget — the frame `too large to
  * lay out` and `limit-exceeded`.
  */
 export const drawFlow: Drawer = (node, width, ctx) => flowBlock(node, width, ctx, null)
@@ -1388,10 +1482,10 @@ export function flowBlock(node: TreeNode, width: number, ctx: DrawCtx, marks: Fl
     // A marked edge keeps its label in its own group, so the page lights both.
     for (const edge of layout.edges) {
       const label = edge.labelRect && edge.label !== null ? labelSvg(edge.label, edge.labelRect, t) : ''
-      svg += marked(marks.edge(edge.from, edge.to), edgeSvg(edge, t) + label)
+      svg += marked(marks.edge(edge.from, edge.to), edgeLine(edge, t) + edgeHead(edge, t) + label)
     }
   } else {
-    for (const edge of layout.edges) svg += edgeSvg(edge, t)
+    for (const edge of layout.edges) svg += edgeLine(edge, t)
   }
   for (const frame of layout.frames) {
     const r = frame.labelRect
@@ -1401,6 +1495,8 @@ export function flowBlock(node: TreeNode, width: number, ctx: DrawCtx, marks: Fl
   }
   for (const placed of layout.nodes) svg += marked(marks?.node(placed.id), nodeSvg(placed.rect, placed.look, t))
   if (!marks) {
+    // Over the nodes: where an outline slopes, a wing of the arrowhead lies inside the shape.
+    for (const edge of layout.edges) svg += edgeHead(edge, t)
     for (const edge of layout.edges) if (edge.labelRect && edge.label !== null) svg += labelSvg(edge.label, edge.labelRect, t)
   }
   const nodes: NodeBox[] = layout.nodes.map(p => ({
@@ -1451,16 +1547,15 @@ function shortenHint(labels: readonly string[]): string {
   return hint(shown)
 }
 
-/** [SP_VIS_02_08] Step 8: a line with rounded bends and a filled arrowhead of 8 at the target; a loop is a curve. */
-function edgeSvg(edge: RoutedEdge, theme: Theme): string {
-  const color = theme.muted
+/** [SP_VIS_02_08] Step 8: the line of an edge, its bends rounded; a loop is a curve. */
+function edgeLine(edge: RoutedEdge, theme: Theme): string {
   const ps = edge.points
-  if (edge.kind === 'loop') {
-    const [s, c1, c2, e] = ps as [Point, Point, Point, Point]
-    const d = `M${num(s.x)},${num(s.y)}C${num(c1.x)},${num(c1.y)} ${num(c2.x)},${num(c2.y)} ${num(e.x)},${num(e.y)}`
-    return lineSvg(d, color, edge.dashed) + arrowSvg(e, c2, color)
-  }
-  const tip = ps[ps.length - 1]!
-  const from = ps[ps.length - 2] ?? tip
-  return lineSvg(roundedPath(ps), color, edge.dashed) + arrowSvg(tip, from, color)
+  const [a, b, c, d] = ps.map(p => `${num(p.x)},${num(p.y)}`)
+  return lineSvg(edge.kind === 'loop' ? `M${a}C${b} ${c} ${d}` : roundedPath(ps), theme.muted, edge.dashed)
+}
+
+/** [SP_VIS_02_08] Step 8: the arrowhead of an edge, a filled triangle of 8 at the target. */
+function edgeHead(edge: RoutedEdge, theme: Theme): string {
+  const tip = edge.points[edge.points.length - 1]!
+  return arrowSvg(tip, edge.points[edge.points.length - 2] ?? tip, theme.muted)
 }

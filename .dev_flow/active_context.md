@@ -4,7 +4,7 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 ## Resume
 
-Активної задачі немає. Остання завершена — [task_20270102_090406_flow-group-bands](tasks/task_20270102_090406_flow-group-bands.md): група потоку однією смугою й перевірена порада `hard-to-read` у моді `visual` (PL_VIS фаза 22).
+Активної задачі немає. Остання завершена — [task_20270102_113459_flow-readability-rest](tasks/task_20270102_113459_flow-readability-rest.md): залишок читабельності потоку в моді `visual` (PL_VIS фаза 23).
 
 ## Active Tasks
 
@@ -15,11 +15,11 @@ A thin index over the task files in [`tasks/`](tasks/) — active and recently c
 
 | Task | Phase | Completed | Contributors | Result |
 |------|-------|-----------|--------------|--------|
+| [task_20270102_113459_flow-readability-rest](tasks/task_20270102_113459_flow-readability-rest.md) — visual: залишок читабельності потоку | done | 2027-01-02 | 4c243c26 | підпис ребра стоїть біля своєї лінії й ніколи лише на чужій, стрілки торкаються контуру фігур, порти не тісніше за 12, лінії не зливаються; вад на 1 800 випадкових розкладках 894 → 471 (мета 325, розробник прийняв), на прикладах 21 → 0; PL_VIS фаза 23 `completed`; 147 тестів, рецензія в 3 раунди PASS, живий показ на Opus 5.6 і Sonnet 5.6; залишок — у беклозі |
 | [task_20270102_090406_flow-group-bands](tasks/task_20270102_090406_flow-group-bands.md) — visual: група потоку однією смугою, перевірена порада про читабельність (H1, M1 archify) | done | 2027-01-02 | 4c243c26 | група `Flow` має одну рамку без чужих вузлів (розірваних 5 → 0 із 12 записів), порада `hard-to-read` — лише коли проба з підписами до 24 символів має менше вад; PL_VIS фаза 22 `completed`; 137 тестів, рецензія WARNINGS → виправлено, живий показ на Opus 5.6 і Sonnet 5.6; найбільший потік з групою на 35–50 % повільніший |
 | [task_20270102_082309_adopt-archify](tasks/task_20270102_082309_adopt-archify.md) — аналіз запозичень з tt-a1i/archify | done | 2027-01-02 | 4c243c26 | archify @ `faace4a` відносно мода `visual`: high 1 (H1), medium 2 (M1 зроблено, M2 defer); low 19; похідна D1 не потрібна; документи `docs/ext_adoption/archify*.md` |
 | [task_20261231_133740_agent-mail-autonomy](tasks/task_20261231_133740_agent-mail-autonomy.md) — пошта агентів: скринька, обробка листів без відкритої сесії, todo і звіт на старті | done | 2027-01-01 | 4770743b | мод `agent-mail` (C_MAIL, SP_MAIL `active`, PL_MAIL `completed`): лист проєктові розбирає окрема сесія без людини, відповідає або робить todo; новини й звіт на старті; установлено в user scope після `usage-limits`; живі сценарії L1–L6, L11 пройдено на справжній моделі, L7–L10 — у беклозі плану |
 | [task_20261231_142756_adopt-archflow](tasks/task_20261231_142756_adopt-archflow.md) — аналіз запозичень з narender-rk10/ArchFlow | done | 2026-12-31 | e25cebc3 | ArchFlow @ `974183c` відносно мода `visual` і карти C_SESS: high 0; medium 6 (усі defer до тригерів, здебільшого вже записаних у беклозі PL_VIS); low 10; похідна D1; документи `docs/ext_adoption/archflow*.md` |
-| [task_20261231_124233_pair-split-narrow](tasks/task_20261231_124233_pair-split-narrow.md) — context-editor: діапазон, що розриває пару виклику, звужується до цілих пар | done | 2026-12-31 | da44d033 | `context_edit` і тег `disposable` обрізають краї діапазону, що розриває пару виклику, до цілих пар і кажуть про це рядком `Narrowed: …`; блок закритого етапу (закриття й мітка) складається з цілих пар, а етап, відкритий у тому самому виклику, починається одразу після нього; 1292 тести, рецензія в два раунди; наживо не перевірено |
 
 ## Deferred (todos)
 

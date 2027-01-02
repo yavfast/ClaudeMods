@@ -26,6 +26,7 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20270102_113459_flow-readability-rest](task_20270102_113459_flow-readability-rest.md) — `4c243c26` — `done` 2027-01-02 — Мод `visual`: залишок читабельності потоку (PL_VIS фаза 23)
 - [task_20270102_090406_flow-group-bands](task_20270102_090406_flow-group-bands.md) — `4c243c26` — `done` 2027-01-02 — Мод `visual`: група потоку однією смугою, перевірена порада про читабельність (H1, M1 з archify; PL_VIS фаза 22)
 - [task_20270102_082309_adopt-archify](task_20270102_082309_adopt-archify.md) — `4c243c26` — `done` 2027-01-02 — Аналіз запозичень з tt-a1i/archify (навичка агента: інтерактивні діаграми)
 - [task_20261231_133740_agent-mail-autonomy](task_20261231_133740_agent-mail-autonomy.md) — `4770743b` — `done` 2027-01-01 — Пошта агентів: мод `agent-mail` (C_MAIL, SP_MAIL, PL_MAIL): лист проєктові без відкритої сесії розбирає сесія без людини, todo й звіт на старті; установлено; L1–L6, L11 пройдено

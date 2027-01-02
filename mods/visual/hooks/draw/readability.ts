@@ -2,7 +2,7 @@
 // `hard-to-read` (C_VIS_DEC_25) and the measure of the tests (rule STRUCT-01: one home for both). Pure.
 
 import type { FlowLayout, RoutedEdge } from './flow'
-import { cornersOf, crosses, inside, type Point, type Rect } from './shapes'
+import { cornersOf, crosses, inside, ownMarks, type Point, type Rect } from './shapes'
 
 /** A rectangle shrunk by half a unit: touching edges and rounding are not an overlap. */
 export function inner(r: Rect): Rect {
@@ -14,8 +14,8 @@ export const nameOf = (e: RoutedEdge): string => `${e.from}→${e.to}`
 
 /**
  * [SP_VIS_05_05] FlowDefects, each named: a segment under the label of another edge or under a group's label
- * (an edge's last segment into a member of that group passes under it by design); a label over a bend of
- * its own line; a stretch longer than 2 that segments of two edges share.
+ * (an edge's last segment into a member of that group passes under it by design); a label over a bend
+ * or the arrowhead of its own line; a stretch longer than 2 that segments of two edges share.
  */
 export function flowReadability(layout: FlowLayout): string[] {
   const out: string[] = []
@@ -44,7 +44,7 @@ export function flowReadability(layout: FlowLayout): string[] {
         }
       }
     }
-    if (edge.labelRect && ps.slice(1, -1).some(p => inside(p, inner(edge.labelRect!)))) out.push(`the label of ${name} covers its own bend`)
+    if (edge.labelRect && edge.kind !== 'loop' && ownMarks(ps).some(p => inside(p, inner(edge.labelRect!)))) out.push(`the label of ${name} covers its own bend or arrowhead`)
   })
   type Seg = { edge: number; a: Point; b: Point; vertical: boolean; at: number; lo: number; hi: number }
   const segs: Seg[] = []

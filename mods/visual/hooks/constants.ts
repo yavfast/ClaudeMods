@@ -44,8 +44,10 @@ export const MAX_FLOW_NODES = 150
 export const MAX_FLOW_EDGES = 400
 /** [SP_VIS_01_11] Items of flow layouts per drawing: nodes, edges and points of long edges of each layout, a turned one again (§02_08 of visual.draw.sp.md). */
 export const MAX_LAYOUT_ITEMS = 100_000
-/** [SP_VIS_01_11] Work of the label search per drawing: the cells of its grid, the cells of each place it looks at, each test (§02_08 step 9); spent — the labels left go home. */
-export const MAX_LABEL_TESTS = 1_000_000
+/** [SP_VIS_01_11] Work of the label search per drawing: the cells of its grid, the cells of each place it looks at, the places it makes along an edge, each test, shared out between the labels (§02_08 step 9). */
+export const MAX_LABEL_TESTS = 500_000
+/** [SP_VIS_01_11] Places along its edge the search tries for one label, the nearest to its home first (§02_08 step 9). */
+export const MAX_LABEL_PLACES = 160
 /** [SP_VIS_01_11] The longest edge label of a flow that reads well, in characters: the trial of `hard-to-read` cuts to it (§02_08), the skill names it. */
 export const EDGE_LABEL_READABLE = 24
 /** Messages of one sequence. */

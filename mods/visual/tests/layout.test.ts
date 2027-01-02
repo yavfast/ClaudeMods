@@ -9,7 +9,7 @@ import { layoutFlow, type Direction, type FlowLayout } from '../hooks/draw/flow'
 import { flowReadability } from '../hooks/draw/readability'
 import { layoutSequence } from '../hooks/draw/sequence'
 import { THEME } from '../hooks/draw/theme'
-import { nodeLook } from '../hooks/draw/shapes'
+import { crosses, nodeLook, type Point, type Rect } from '../hooks/draw/shapes'
 import { textWidth } from '../hooks/draw/text'
 import { layoutTree } from '../hooks/draw/tree'
 import { parse } from '../hooks/notation/parse'
@@ -60,10 +60,10 @@ function flowProblems(name: string, flow: TreeNode): { violations: string[]; rea
   return { violations, readability }
 }
 
-/** [SP_VIS_05_02] The shares measured at the end of phase 22 (backlog PL_VIS «Залишок читабельності потоку»). */
+/** [SP_VIS_05_02] The shares measured at the end of phase 23 (backlog PL_VIS «Залишок читабельності потоку»). */
 const READABLE = {
-  examples: 21,
-  random: { 'right under': 18, 'down under': 21, 'right bend': 9, 'down bend': 15, 'right shared': 1, 'down shared': 2, 'right group': 0, 'down group': 1 },
+  examples: 0,
+  random: { 'right under': 5, 'down under': 17, 'right bend': 7, 'down bend': 14, 'right shared': 0, 'down shared': 2, 'right group': 0, 'down group': 1 },
 }
 
 /** The kind of a readability problem of `flowReadability`, after its direction. */
@@ -135,7 +135,7 @@ function randomFlows(seed: number, runs: number): string[] {
   return out
 }
 
-test('random flows keep the invariants: cycles, loops, long edges, groups, labels, both directions; readability within the shares measured in phase 22 [SP_VIS_05_02] [SP_VIS_05_05]', { timeoutMs: 20000 }, () => {
+test('random flows keep the invariants: cycles, loops, long edges, groups, labels, both directions; readability within the shares measured in phase 23 [SP_VIS_05_02] [SP_VIS_05_05]', { timeoutMs: 20000 }, () => {
   const problems: string[] = []
   // Layouts (of 300) with each kind of readability problem; before phase 11 most of them had them.
   const kinds: Record<string, number> = {}
@@ -200,6 +200,184 @@ test('a port moved off a line of another edge stays apart from its neighbours on
   expect(entries.length).toBe(6)
   expect(Math.min(...entries.slice(1).map((y, i) => y - entries[i]!))).toBeGreaterThan(1.9)
   expect(flowReadability(layout).filter(p => p.includes('share a segment')).length).toBeLessThanOrEqual(1)
+})
+
+/** A flow of boxes laid out at any width with no budget, or with the label search's budget given. */
+function boxes(ids: string, edges: string, direction: Direction, tests = Infinity): FlowLayout {
+  const flow = find(treeOf(`root = Flow([${ids.split(' ').map(id => `"${id}"`).join(', ')}], [${edges}], "${direction}")`), 'Flow')[0]!
+  return layoutFlow(flow, 1e6, THEME, { items: Infinity, tests, need: 0 })!
+}
+
+/** The forward edges, but the label's own, that pass a label nearer than `apart` (0: under it). */
+function passing(layout: FlowLayout, label: string, apart: number): string[] {
+  const own = layout.edges.find(e => e.label === label)!
+  const r = own.labelRect!
+  const wide = { x: r.x - apart, y: r.y - apart, w: r.w + 2 * apart, h: r.h + 2 * apart }
+  return layout.edges.filter(e => e !== own && e.kind === 'forward' && e.points.some((p, i) => i > 0 && crosses(e.points[i - 1]!, p, wide))).map(e => `${e.from}→${e.to}`)
+}
+
+test('a label whose middle is taken goes beside its own line, and nearer to it than to any other; with no budget it stays in the middle [SP_VIS_02_08] [SP_VIS_DEC_25]', () => {
+  const fan = ['a b c', '["a", "c"], ["b", "c", "a much longer edge label"]', 'down'] as const
+  const placed = boxes(...fan)
+  expect(flowReadability(placed)).toEqual([])
+  expect(passing(placed, 'a much longer edge label', 5.9)).toEqual([])
+  // The plate stands 4 from a stretch of its own line.
+  const own = placed.edges.find(e => e.label !== null)!
+  const r = own.labelRect!
+  expect(own.points.some((p, i) => i > 0 && crosses(own.points[i - 1]!, p, { x: r.x - 4.1, y: r.y, w: r.w + 8.2, h: r.h }))).toBe(true)
+  expect(own.points.some((p, i) => i > 0 && crosses(own.points[i - 1]!, p, { x: r.x - 3.9, y: r.y, w: r.w + 7.8, h: r.h }))).toBe(false)
+  // A short label too: beside the bend of its turn, in the turn's own row, though places on the line are nearer.
+  const short = boxes('a b c', '["a", "c"], ["b", "c", "on failure"]', 'down').edges.find(e => e.label !== null)!
+  const turn = short.points.find((p, i) => i > 0 && p.x !== short.points[i - 1]!.x && p.y === short.points[i - 1]!.y)!
+  expect(Math.round(short.labelRect!.y + short.labelRect!.h / 2)).toBe(Math.round(turn.y))
+  // No search: the middle of the turn, over a line and its own bend.
+  expect(flowReadability(boxes(...fan, 0)).length).toBe(2)
+  // A nearer place beside the line is free, but another line passes it closer than 6.
+  expect(passing(boxes('n2 n3 n4', '["n3", "n2"], ["n4", "n2", "go"], ["n3", "n2"]', 'right'), 'go', 5.9)).toEqual([])
+  expect(passing(boxes('n2 n5 n6 n7', '["n6", "n7"], ["n2", "n5"], ["n5", "n7", "x"]', 'down'), 'x', 5.9)).toEqual([])
+})
+
+test('a label leaves the arrowhead of its own line open [SP_VIS_02_08]', () => {
+  for (const layout of [
+    boxes('n0 n2 n3 n4 n6', '["n4", "n0", "on failure, back"], ["n3", "n2"], ["n6", "n0"]', 'down'),
+    boxes('n0 n1 n2', '["n0", "n1"], ["n2", "n1", "retry"], ["n0", "n2"], ["n2", "n1"]', 'right'),
+  ]) {
+    const own = layout.edges.find(e => e.label !== null)!
+    const r = own.labelRect!
+    const [before, tip] = own.points.slice(-2) as [Point, Point]
+    // The 8 units of the arrowhead before its tip.
+    const back = { x: tip.x - 8 * Math.sign(tip.x - before.x), y: tip.y - 8 * Math.sign(tip.y - before.y) }
+    expect(crosses(back, tip, { x: r.x + 0.5, y: r.y + 0.5, w: r.w - 1, h: r.h - 1 })).toBe(false)
+  }
+})
+
+test('a label with no free place takes the one of the least fault, over no node and no label [SP_VIS_02_08] [SP_VIS_DEC_25]', () => {
+  const tight = ['n1 n3 n6 n7', '["n1", "n7", "go"], ["n6", "n3"], ["n1", "n3", "a much longer edge label"]', 'down'] as const
+  expect(flowReadability(boxes(...tight, 0)).length).toBeGreaterThan(1)
+  const layout = boxes(...tight)
+  expect(flowReadability(layout).length).toBe(1)
+  expect(flowViolations(layout)).toEqual([])
+})
+
+test('the label of a loop stands by its loop when its first place is taken [SP_VIS_02_08]', () => {
+  for (const direction of ['right', 'down'] as const) {
+    const layout = boxes('n0 n1', '["n0", "n1"], ["n1", "n1", "a much longer edge label"], ["n1", "n1", "retry"], ["n0", "n1"]', direction)
+    expect([direction, flowReadability(layout), flowViolations(layout)]).toEqual([direction, [], []])
+    const node = layout.nodes.find(n => n.id === 'n1')!.rect
+    const corner = { x: node.x + node.w - 12, y: node.y }
+    for (const edge of layout.edges.filter(e => e.kind === 'loop')) expect(away(edge.labelRect!, corner)).toBeLessThan(40)
+  }
+})
+
+/** How far a point is from a rectangle. */
+function away(r: Rect, p: Point): number {
+  return Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h))
+}
+
+test('ports of one side stand 12 apart or more: a node with many edges grows across [SP_VIS_02_08]', () => {
+  for (const direction of ['right', 'down'] as const) {
+    const layout = boxes('hub', Array.from({ length: 9 }, (_, i) => `["n${i}", "hub"], ["hub", "m${i}"]`).join(', '), direction)
+    const across = (p: Point): number => (direction === 'right' ? p.y : p.x)
+    for (const side of [layout.edges.filter(e => e.to === 'hub').map(e => e.points[e.points.length - 1]!), layout.edges.filter(e => e.from === 'hub').map(e => e.points[0]!)]) {
+      const ports = side.map(across).sort((a, b) => a - b)
+      expect(ports.length).toBe(9)
+      // Step 8 may move an entry by 4 (a third of the step) off a line that leaves at its place.
+      expect(Math.min(...ports.slice(1).map((c, i) => c - ports[i]!))).toBeGreaterThan(3.9)
+      expect((ports[8]! - ports[0]!) / 8).toBeGreaterThan(11)
+    }
+    const hub = layout.nodes.find(n => n.id === 'hub')!.rect
+    expect(Math.round(direction === 'right' ? hub.h : hub.w)).toBe(120)
+    const small = layout.nodes.find(n => n.id === 'm0')!.rect
+    expect([small.w, small.h]).toEqual([96, 40])
+  }
+})
+
+/** How far a point is off the outline of a shape in its rectangle, by the outline's own equation (0: on it), in shares of its size. */
+function offOutline(shape: string, r: Rect, p: Point): number {
+  const u = Math.abs(p.x - r.x - r.w / 2) / (r.w / 2)
+  const v = Math.abs(p.y - r.y - r.h / 2) / (r.h / 2)
+  if (shape === 'diamond') return Math.abs(u + v - 1)
+  if (shape === 'cloud') return Math.abs(u * u + v * v - 1)
+  const side = Math.min(Math.abs(u - 1), Math.abs(v - 1))
+  if (shape === 'cylinder') return v > 1 - 10 / r.h ? Math.abs(u * u + ((v * r.h) / 2 - r.h / 2 + 5) ** 2 / 25 - 1) : side
+  if (shape === 'round') {
+    const radius = Math.min(r.h, r.w) / 2
+    const x = (u * r.w) / 2 - (r.w / 2 - radius)
+    return x > 0 ? Math.abs((x / radius) ** 2 + v * v - 1) : side
+  }
+  return side
+}
+
+test('an edge begins and ends on the outline of its nodes, whatever their shape: forward and back, both directions [SP_VIS_02_08]', () => {
+  let ends = 0
+  for (const shape of ['box', 'round', 'diamond', 'cylinder', 'cloud']) {
+    for (const many of [2, 3, 9]) {
+      const edges = Array.from({ length: many }, (_, i) => `["a${i}", "x"], ["x", "b${i}"]`).join(', ')
+      const flow = find(treeOf(`root = Flow([Node("x", "x", "${shape}")], [${edges}, ["x", "a0"]])`), 'Flow')[0]!
+      for (const direction of ['right', 'down'] as const) {
+        const layout = laid(turned(flow, direction), 1e6)
+        const x = layout.nodes.find(n => n.id === 'x')!
+        const points = layout.edges.flatMap(e => [...(e.from === 'x' ? [e.points[0]!] : []), ...(e.to === 'x' ? [e.points[e.points.length - 1]!] : [])])
+        ends += points.length
+        expect([shape, many, direction, points.filter(p => offOutline(shape, x.rect, p) > 1e-6)]).toEqual([shape, many, direction, []])
+        expect(flowViolations(layout)).toEqual([])
+      }
+    }
+  }
+  expect(ends).toBe(2 * 5 * (5 + 7 + 19))
+})
+
+test('an edge that leaves where another comes in turns before it: no shared stretch [SP_VIS_02_08]', () => {
+  for (const direction of ['right', 'down'] as const) {
+    const layout = boxes('n3 n4 n5 n6 n7 n8 n9', '["n7", "n3", "a much longer edge label"], ["n8", "n5"], ["n3", "n9"], ["n6", "n4"], ["n9", "n4"]', direction)
+    expect([direction, flowReadability(layout)]).toEqual([direction, []])
+  }
+  // Each of these turns gives way to the next: no order by passes over them in turn is done in a few.
+  expect(flowReadability(boxes('n0 n1 n2 n3', '["n2", "n3"], ["n1", "n2"], ["n0", "n3"], ["n0", "n3"], ["n0", "n3"], ["n0", "n3"], ["n0", "n2"]', 'right'))).toEqual([])
+})
+
+test('arrowheads are drawn over the nodes: where an outline slopes, no wing is hidden [SP_VIS_02_08]', () => {
+  const d = draw(treeOf('root = Flow(["a", "b", Node("x", "ready?", "diamond")], [["a", "x"], ["b", "x"]])'))
+  const heads = [...d.svg.matchAll(/<polygon points="(?:[^" ]+ ){2}[^" ]+"/g)].map(m => m.index)
+  expect(heads.length).toBe(2)
+  expect(Math.min(...heads)).toBeGreaterThan(d.svg.indexOf('ready?'))
+})
+
+/** The centres of the edge labels. */
+function centres(layout: FlowLayout): string[] {
+  return layout.edges.flatMap(e => (e.labelRect ? [`${Math.round(e.labelRect.x + e.labelRect.w / 2)},${Math.round(e.labelRect.y + e.labelRect.h / 2)}`] : []))
+}
+
+test('a short budget of the label search is shared: later labels are looked for too, places along an edge are paid, a spent share keeps the best place found [SP_VIS_02_08] [SP_VIS_01_11]', () => {
+  const next = rng(5)
+  const id = (): string => `n${Math.floor(next() * 30)}`
+  const many = [Array.from({ length: 30 }, (_, i) => `n${i}`).join(' '), Array.from({ length: 60 }, () => `["${id()}", "${id()}", "go on"]`).join(', '), 'down'] as const
+  const bad = (tests: number): string[] => flowReadability(boxes(...many, tests)).filter(p => p.includes('under the label') || p.includes('covers its own'))
+  const none = bad(0)
+  const short = bad(4000)
+  expect(short.length).toBeLessThan(none.length * 0.8)
+  // Labels of the last third of the edges left their lines too.
+  const late = boxes(...many, 0).edges.filter(e => e.kind === 'forward').slice(-17).map(e => `${e.from}→${e.to}`)
+  const ofLate = (list: string[]): number => list.filter(p => late.some(name => p.includes(`label of ${name}`))).length
+  expect(ofLate(short)).toBeLessThan(ofLate(none))
+  // The free place is along the edge: it takes 219 to get there, 45 of them for the places made.
+  const along = ['n0 n2 n3 n4 n6', '["n4", "n0", "on failure, back"], ["n3", "n2"], ["n6", "n0"]', 'down'] as const
+  expect(centres(boxes(...along, 240))).toEqual(centres(boxes(...along)))
+  expect(centres(boxes(...along, 200))).not.toEqual(centres(boxes(...along)))
+  // No free place, and the search ends before it has looked at all of them: the best one it met stays.
+  const tight = ['n1 n3 n6 n7', '["n1", "n7", "go"], ["n6", "n3"], ["n1", "n3", "a much longer edge label"]', 'down'] as const
+  expect(centres(boxes(...tight, 600))).not.toEqual(centres(boxes(...tight)))
+  expect([0, 600, Infinity].map(tests => flowReadability(boxes(...tight, tests)).length)).toEqual([4, 2, 1])
+})
+
+test('a flow turned to fit spends the search on the layout it is drawn in: the same one as when it was asked for [SP_VIS_02_08]', () => {
+  const next = rng(3)
+  const id = (): string => `n${Math.floor(next() * 30)}`
+  const edges = Array.from({ length: 60 }, () => `["${id()}", "${id()}", "an edge label"]`).join(', ')
+  const flow = find(treeOf(`root = Flow([], [${edges}])`), 'Flow')[0]!
+  const [asked, given] = (['right', 'down'] as const).map(d => layoutFlow(turned(flow, d), 1600, THEME, { items: Infinity, tests: 8000, need: 0 })!)
+  expect(asked!.direction).toBe('down')
+  expect(asked).toEqual(given!)
 })
 
 test('random flows with one to four groups of scattered members keep the invariants [SP_VIS_05_02] [SP_VIS_DEC_23]', { timeoutMs: 20000 }, () => {
@@ -319,7 +497,7 @@ function labelledFans(count: number, label: string): string {
 }
 
 test('labelled fans take bounded time: the label search pays its grid, its looks and its tests; a long label is measured once [SP_VIS_02_07] [SP_VIS_02_08]', { timeoutMs: 20000 }, () => {
-  // Phase 11 review, F1: one fan with a 4 000-character shared label took 10.4 s, three with 1 000 characters 6.8 s; ≈ 0.45 s and 0.7 s alone now.
+  // Phase 11 review, F1: one fan with a 4 000-character shared label took 10.4 s, three with 1 000 characters 6.8 s; ≈ 1.2 s and 2.4 s alone now.
   for (const [count, length] of [[1, 4000], [3, 1000]] as const) {
     const tree = treeOf(labelledFans(count, 'x'.repeat(length)))
     const t0 = Date.now()

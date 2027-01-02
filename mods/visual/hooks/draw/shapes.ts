@@ -21,6 +21,8 @@ const NODE_MIN_W = 96
 const NODE_MIN_H = 40
 /** The least scale of a diamond over the rectangle of its text. */
 const DIAMOND = 1.4
+/** The half height of a cylinder's top and bottom ellipses. */
+const CYLINDER_RY = 5
 /** Text size of an edge label, its plate's padding, and the label's height with the plate. */
 export const LABEL_SIZE = 12
 const LABEL_PAD = 3
@@ -91,11 +93,12 @@ export function nodeSvg(r: Rect, look: NodeLook, theme: Theme): string {
       break
     case 'cylinder': {
       const rx = r.w / 2
-      const body = `M${num(r.x)},${num(r.y + 5)}v${num(r.h - 10)}a${num(rx)},5 0 0 0 ${num(r.w)},0v${num(-(r.h - 10))}`
-      shape = el('path', { d: `${body}a${num(rx)},5 0 0 0 ${num(-r.w)},0z`, ...paint }) +
-        el('ellipse', { cx, cy: r.y + 5, rx, ry: 5, ...paint })
-      top = r.y + 10
-      inner = r.h - 10
+      const ry = CYLINDER_RY
+      const body = `M${num(r.x)},${num(r.y + ry)}v${num(r.h - 2 * ry)}a${num(rx)},${ry} 0 0 0 ${num(r.w)},0v${num(-(r.h - 2 * ry))}`
+      shape = el('path', { d: `${body}a${num(rx)},${ry} 0 0 0 ${num(-r.w)},0z`, ...paint }) +
+        el('ellipse', { cx, cy: r.y + ry, rx, ry, ...paint })
+      top = r.y + 2 * ry
+      inner = r.h - 2 * ry
       break
     }
     case 'cloud':
@@ -107,6 +110,33 @@ export function nodeSvg(r: Rect, look: NodeLook, theme: Theme): string {
   const fill = look.tone === 'muted' ? theme.muted : theme.text
   const textTop = top + (inner - look.lines.length * NODE_LINE) / 2
   return shape + textLines(cx, textTop, look.lines, { size: NODE_SIZE, fill, anchor: 'middle', lineHeight: NODE_LINE })
+}
+
+/**
+ * [SP_VIS_02_08] Flow step 8: how far inside its rectangle the outline of a shape (as `nodeSvg` draws it) lies where a
+ * line along the main axis meets it at `across`: on the left and right sides for `right`, on the top and bottom else.
+ */
+export function outlineDepth(shape: Shape, r: Rect, right: boolean, across: number): number {
+  const half = (right ? r.h : r.w) / 2
+  const off = Math.min(half, Math.abs(across - (right ? r.y : r.x) - half))
+  const main = (right ? r.w : r.h) / 2
+  /** A quarter of an ellipse: its depth `share` of the way from the middle to the end. */
+  const arc = (depth: number, share: number): number => depth * (1 - Math.sqrt(Math.max(0, 1 - share * share)))
+  switch (shape) {
+    case 'diamond':
+      return (main * off) / half
+    case 'cloud':
+      return arc(main, off / half)
+    case 'cylinder':
+      return right ? 0 : arc(CYLINDER_RY, off / half)
+    case 'round': {
+      // The corner radii of the rectangle: half its height, along x at most half its width.
+      const rx = Math.min(r.h, r.w) / 2
+      return right ? arc(rx, off / half) : arc(main, Math.max(0, off - (half - rx)) / rx)
+    }
+    default:
+      return 0
+  }
 }
 
 /** The corners of an orthogonal line: its points without repeats and without middle points on a straight run. */
@@ -121,6 +151,18 @@ export function cornersOf(points: readonly Point[]): Point[] {
     out.push(p)
   }
   return out
+}
+
+/**
+ * [SP_VIS_02_08] Flow step 9: the points of an orthogonal line its own label must not cover: the bends and the base of
+ * the arrowhead.
+ */
+export function ownMarks(points: readonly Point[]): Point[] {
+  const ps = cornersOf(points)
+  if (ps.length < 2) return []
+  const tip = ps[ps.length - 1]!
+  const before = ps[ps.length - 2]!
+  return [...ps.slice(1, -1), toward(tip, before, Math.min(ARROW, dist(tip, before)))]
 }
 
 /** [SP_VIS_02_08] Flow step 8: a line through the points, its bends rounded. */
@@ -220,19 +262,6 @@ export function crosses(p: Point, q: Point, r: Rect): boolean {
     if (t0 >= t1) return false
   }
   return true
-}
-
-/** The point at a share (0–1) of a line's length. */
-export function pointAt(points: readonly Point[], share: number): Point {
-  let total = 0
-  for (let i = 1; i < points.length; i++) total += dist(points[i - 1]!, points[i]!)
-  let left = total * Math.min(1, Math.max(0, share))
-  for (let i = 1; i < points.length; i++) {
-    const d = dist(points[i - 1]!, points[i]!)
-    if (left <= d) return toward(points[i - 1]!, points[i]!, left)
-    left -= d
-  }
-  return points[points.length - 1] ?? { x: 0, y: 0 }
 }
 
 /** The smallest rectangle around rectangles and points; null for none. */
