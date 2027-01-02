@@ -9,15 +9,15 @@
 
 **Depends on:** [Phase 2](./session_view.p02.plan.md#PL_SESS_P2), [Phase 3](./session_view.p03.plan.md#PL_SESS_P3) (групи тек «з подій» для назв)
 **Implements:**
-- [SP_SESS_02_04](./session_view.core.sp.md#SP_SESS_02_04): умови й відкладена перевірка, вхід, інструкція, вихід, дія, збої, робота без відповіді, події оповідача.
+- [SP_SESS_02_04](./session_view.keeper.sp.md#SP_SESS_02_04): умови й відкладена перевірка, вхід, інструкція, вихід, дія, збої, робота без відповіді, події оповідача.
 - [01_06](./session_view.core.sp.md#SP_SESS_01_06): `narration`, `planDraft`, план `events` / `planmode`.
-- [01_08](./session_view.core.sp.md#SP_SESS_01_08): `narrator`.
+- [01_08](./session_view.measure.sp.md#SP_SESS_01_08): `narrator`.
 - [02_02](./session_view.core.sp.md#SP_SESS_02_02): план ведучого замінює план оповідача, метрики етапів плану оповідача — у кошик `""`.
 - [02_06](./session_view.core.sp.md#SP_SESS_02_06): відкладена перевірка після відновлення.
-- [02_03](./session_view.core.sp.md#SP_SESS_02_03): `narration.firstPrompt` з першого ходу.
+- [02_03](./session_view.measure.sp.md#SP_SESS_02_03): `narration.firstPrompt` з першого ходу.
 
 **Verify:**
-- [SP_SESS_05_01](./session_view.core.sp.md#SP_SESS_05_01), рядки «02_04»:
+- [SP_SESS_05_01](./session_view.core_checks.sp.md#SP_SESS_05_01), рядки «02_04»:
   - оповідач без сторінки;
   - план з подій (і заміна планом ведучого без `PLAN_DROPS_RUNNING`);
   - відкладена перевірка;

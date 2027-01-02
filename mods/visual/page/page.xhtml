@@ -151,6 +151,14 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
 /* [SP_SESS_02_41] A phone: a window of at most PHONE_PX (600). The tabs take one row of finger-high buttons, the mode
    and the level stand behind «⋯», every control is at least 40 px high, and the gallery is one column. */
 #menu { display: none; }
+/* [SP_SESS_02_43] The strip of a device nobody confirmed yet: what it may do, and the way to the code. */
+#remote { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 12px 0; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+#remote p { margin: 0; }
+#remoteWhy { color: var(--warn); }
+#pairForm { display: flex; gap: 8px; align-items: center; }
+#pairCode { width: 9ch; font: inherit; font-size: 16px; letter-spacing: 0.12em; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; }
+#cert { color: var(--accent); }
+#save:disabled, #level:disabled { opacity: 0.55; cursor: default; }
 .opt small { display: none; }
 @media (hover: none) { .opt small { display: block; font-size: 0.92em; font-weight: 400; color: var(--muted); } }
 @media (max-width: 600px) {
@@ -159,7 +167,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   #views button { min-height: 44px; margin: 0 16px 0 0; padding: 0 2px; white-space: nowrap; }
   #menu { display: block; order: 3; width: 44px; height: 44px; border: 0; background: none; color: inherit; font: inherit; font-size: 20px; cursor: pointer; }
   #conn { order: 2; }
-  #modes, #levels { display: none; order: 4; }
+  #modes, #levels, #cert { display: none; order: 4; }
+  #chrome.open #cert { display: flex; align-items: center; flex: 1 0 100%; min-height: 44px; }
+  #remote { margin: 8px 8px 0; }
+  #remote button, #pairCode { min-height: 40px; }
   #chrome.open #modes, #chrome.open #levels { display: flex; flex: 1 0 100%; margin: 0; padding: 4px 8px 4px 0; }
   .seg small { flex: 0 0 6em; }
   #modes button, #level { min-height: 40px; flex: 1 1 0; font-size: 15px; }
@@ -195,9 +206,11 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   <span class="seg" id="views"><button type="button" data-v="session"></button><button type="button" data-v="map"></button><button type="button" data-v="visuals"></button></span>
   <span class="seg" id="modes"><small id="modeCaption"></small><button type="button" data-m="presentation"></button><button type="button" data-m="working"></button></span>
   <label class="seg" id="levels"><small id="levelCaption"></small><select id="level"><option value="presentation"></option><option value="choice"></option><option value="full"></option></select></label>
+  <a id="cert" hidden="hidden"></a>
   <span id="conn"></span>
   <button type="button" id="menu" aria-expanded="false" aria-controls="modes levels">⋯</button>
 </div>
+<div id="remote" hidden="hidden"><p id="remoteText"></p><button type="button" id="pair" class="tab"></button><form id="pairForm" hidden="hidden"><input id="pairCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"/><button type="submit" id="pairSend" class="tab"></button></form><p id="remoteWhy" hidden="hidden"></p></div>
 <div id="remProbe" aria-hidden="true"></div>
 <div id="sess" hidden="hidden">
   <p id="layoutError" hidden="hidden"></p>
@@ -253,7 +266,60 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
   }
   function noop() {}
   function L(key) { return (snap && snap.labels && snap.labels[key]) || key; }
-  function atLeast(level) { return snap !== null && LEVELS.indexOf(snap.level) >= LEVELS.indexOf(level); }
+  // [SP_SESS_02_43] What this tab may do, from the SSE event `you`; the server checks it, the page only shows it. A
+  // server that sends no such event confirms every tab. `code`: a code is good, its field shows; `why`: a word's key.
+  var you = { remote: false, control: true, tls: false }, pairing = { code: false, why: null };
+  // The strip's words before a session snapshot brings the labels (a page of the gallery alone has none).
+  var WORDS = { viewOnly: 'View only', control: 'Take control', codeAsk: 'The code is in the Claude Code chat on the computer', codeSend: 'Confirm', codeWrong: 'Wrong code', codeOver: 'The code is no longer good', codeWait: 'A new code in half a minute', codeFailed: 'Not done' };
+  function W(key) { return (snap && snap.labels && snap.labels[key]) || WORDS[key] || key; }
+  function renderRemote() {
+    $('remote').hidden = you.control;
+    $('remoteText').textContent = W(pairing.code ? 'codeAsk' : 'viewOnly');
+    $('pair').textContent = W('control');
+    $('pair').hidden = pairing.code;
+    $('pairForm').hidden = !pairing.code;
+    $('pairCode').setAttribute('aria-label', W('codeAsk'));
+    $('pairSend').textContent = W('codeSend');
+    $('remoteWhy').textContent = pairing.why === null ? '' : W(pairing.why);
+    $('remoteWhy').hidden = pairing.why === null;
+  }
+  // `{}` asks for a code, `{code}` gives the one read in the chat.
+  function pair(body) {
+    $('pair').disabled = $('pairSend').disabled = true;
+    return fetch('/pair?t=' + encodeURIComponent(T), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.status; }, function () { return 0; })
+      .then(function (status) {
+        $('pair').disabled = $('pairSend').disabled = false;
+        if (status === 204) {
+          // The cookie counts from the next request: the event stream opens anew and says `control`.
+          pairing = { code: false, why: null };
+          $('pairCode').value = '';
+          document.dispatchEvent(new CustomEvent('sv-reconnect'));
+        } else if (status === 202) pairing = { code: true, why: null };
+        else if (status === 429) pairing = { code: false, why: 'codeWait' };
+        else if (status === 410) pairing = { code: false, why: 'codeOver' };
+        else pairing = { code: pairing.code, why: status === 403 && body.code ? 'codeWrong' : 'codeFailed' };
+        if (status === 403 || status === 410 || status === 202) $('pairCode').value = '';
+        renderRemote();
+        if (pairing.code) $('pairCode').focus();
+      });
+  }
+  $('pair').addEventListener('click', function () { pair({}); });
+  $('pairCode').addEventListener('input', function () { $('pairCode').value = $('pairCode').value.replace(/[^0-9]/g, ''); });
+  $('pairForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (/^[0-9]{6}$/.test($('pairCode').value)) pair({ code: $('pairCode').value });
+  });
+  document.addEventListener('sv-you', function (e) {
+    var v = e.detail || {};
+    you = { remote: v.remote === true, control: v.control !== false, tls: v.tls === true };
+    renderRemote();
+    if (snap === null) return;
+    renderChrome();
+    renderRows();
+    drawInfo();
+  });
+  function atLeast(level) { return you.control && snap !== null && LEVELS.indexOf(snap.level) >= LEVELS.indexOf(level); }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
   function newCid() {
     var b = new Uint8Array(8);
@@ -334,6 +400,11 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     var levelText = { presentation: L('levelPresentation'), choice: L('levelChoice'), full: L('levelFull') };
     Array.prototype.forEach.call($('level').options, function (o) { if (o.textContent !== levelText[o.value]) o.textContent = levelText[o.value]; });
     if ($('level').value !== snap.level) $('level').value = snap.level;
+    $('level').disabled = !you.control;
+    // [SP_SESS_02_42] For a device whose owner wants no warning of the browser.
+    $('cert').hidden = !(you.remote && you.tls);
+    $('cert').textContent = L('certificate');
+    $('cert').setAttribute('href', '/ca.crt?t=' + encodeURIComponent(T));
     $('modeCaption').textContent = L('mode').toLowerCase();
     $('levelCaption').textContent = L('level').toLowerCase();
     $('menu').setAttribute('aria-label', L('mode') + ', ' + L('level').toLowerCase());
@@ -658,7 +729,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     open.forEach(function (o) { byId[o.id] = o; });
     box.svButtons.forEach(function (x) { x.button.disabled = !can || (x.kind === 'dialog' && !(byId[x.id] && byId[x.id].answerable)); });
     box.svDialogs.forEach(function (d) { d.update(byId[d.id]); });
-    box.svNote.textContent = L('needChoice');
+    box.svNote.textContent = L(you.control ? 'needChoice' : 'needDevice');
     box.svNote.hidden = can || open.length === 0;
   }
   // [SP_SESS_02_22] An open dialog of AskUserQuestion: its questions with their options (several for `multi`), the
@@ -707,14 +778,15 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     function textOf(qi) { return cur.freeText ? texts[qi].value.trim() : ''; }
     function complete() { return picks.every(function (p, qi) { return p.length > 0 || textOf(qi) !== ''; }); }
     function state() {
-      var can = !!cur.answerable;
+      var can = you.control && !!cur.answerable;
+      note.textContent = L(you.control ? 'dialogInChat' : 'needDevice');
       // The own answer shows only at the level «full» (`freeText`).
       texts.forEach(function (x) { x.hidden = !cur.freeText; x.disabled = !can; });
       go.disabled = !can || !complete();
       note.hidden = can;
     }
     go.addEventListener('click', function () {
-      if (!cur.answerable || !complete()) return;
+      if (!you.control || !cur.answerable || !complete()) return;
       var answers = picks.map(function (p, qi) {
         var own = textOf(qi);
         return own !== '' ? { text: own } : { options: p.slice().sort(function (a, b) { return a - b; }) };
@@ -767,7 +839,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     r.line.hidden = !can;
     r.button.disabled = !can;
     r.button.textContent = L('send');
-    r.note.textContent = can ? '' : L('messagePlaceholder') + ' — ' + L('needFull');
+    r.note.textContent = can ? '' : L('messagePlaceholder') + ' — ' + L(you.control ? 'needFull' : 'needDevice');
     r.note.hidden = can;
     var list = (snap.requests || []).filter(function (q) { return q && typeof q === 'object'; }).reverse();
     var rest = r.all ? 0 : Math.max(0, list.length - 3);
@@ -900,7 +972,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     $('infoText').disabled = !can;
     $('infoSend').disabled = !can;
     $('infoSend').textContent = L('send');
-    $('infoNote').textContent = can ? '' : mapped ? L('needFull') : L('askNeedsMap');
+    $('infoNote').textContent = can ? '' : mapped ? L(you.control ? 'needFull' : 'needDevice') : L('askNeedsMap');
     $('infoNote').hidden = can;
     var q = askCid[o.id] ? requestByCid(askCid[o.id]) : null;
     $('infoState').textContent = q ? reqLine(q) : '';
@@ -1007,6 +1079,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     if (!s || typeof s.seq !== 'number' || s.seq <= seq || !s.data || !Array.isArray(s.rows)) return;
     seq = s.seq;
     snap = s;
+    renderRemote();
     // [SP_SESS_02_27] The tab's title: a mark while the session waits for the person or it is their turn.
     var task = snap.data.task || {};
     var mark = task.state === 'waiting' ? '⚠ ' : task.state === 'turn' ? '● ' : '';
@@ -1088,7 +1161,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     $('vis').hidden = current === null;
     if (current === null) return;
     $('title').textContent = current.title;
-    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
+    Array.prototype.forEach.call(document.querySelectorAll('.tab[data-view]'), function (tab) {
       tab.className = tab.getAttribute('data-view') === current.view ? 'tab on' : 'tab';
     });
     // [SP_VIS_02_15] The list of representations (§02_20): «As drawn» and the offered kinds, the drawn one chosen.
@@ -1119,7 +1192,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     }
     $('status').textContent = current.status || '';
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
+  Array.prototype.forEach.call(document.querySelectorAll('.tab[data-view]'), function (tab) {
     tab.addEventListener('click', function () {
       if (current) send({ type: 'view', id: current.id, view: tab.getAttribute('data-view') });
     });
@@ -1144,9 +1217,17 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--panel); b
     });
     // [SP_SESS_02_16] The session view's snapshot and the connection go to its own script above.
     es.addEventListener('session', function (e) { document.dispatchEvent(new CustomEvent('sv-session', { detail: e.data })); });
+    // [SP_SESS_02_43] What this tab may do: the strip and the controls of the script above, and «Save» here.
+    es.addEventListener('you', function (e) {
+      var you;
+      try { you = JSON.parse(e.data); } catch (err) { return; }
+      $('save').disabled = you.control === false;
+      document.dispatchEvent(new CustomEvent('sv-you', { detail: you }));
+    });
     es.onopen = function () { $('band').className = ''; online(true); };
     es.onerror = function () { $('band').className = 'on'; online(false); };
   }
+  document.addEventListener('sv-reconnect', connect);
   connect();
   // [SP_SESS_02_41] A device that slept keeps a dead event stream its browser does not know of: a tab hidden for at
   // least 10 s connects again when it shows.

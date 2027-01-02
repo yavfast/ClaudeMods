@@ -9,13 +9,13 @@
 
 **Depends on:** [Phase 2](./session_view.p02.plan.md#PL_SESS_P2)
 **Implements:**
-- [SP_SESS_01_02](./session_view.sp.md#SP_SESS_01_02) (`.session-view/map.json` — лише читання), [01_15](./session_view.page.sp.md#SP_SESS_01_15), [01_19](./session_view.interaction.sp.md#SP_SESS_01_19) (ревізія об'єкта).
-- [02_02](./session_view.core.sp.md#SP_SESS_02_02) (`focus`), [02_10](./session_view.page.sp.md#SP_SESS_02_10).
-- [02_14](./session_view.page.sp.md#SP_SESS_02_14): шляхи з викликів, стан об'єкта, показані об'єкти, групи «з подій».
-- [03_01](./session_view.sp.md#SP_SESS_03_01) (`.session-view/` лише читання; `LAYOUT_OUTSIDE` для `map.json`), [03_04](./session_view.page.sp.md#SP_SESS_03_04) (`MAP_INVALID`, `BAD_BIND`, помилки `map`), [DEC_02](./session_view.sp.md#SP_SESS_DEC_02) (тека `.session-view/` у корені проєкту), [DEC_12](./session_view.page.sp.md#SP_SESS_DEC_12).
+- [SP_SESS_01_02](./session_view.sp.md#SP_SESS_01_02) (`.session-view/map.json` — лише читання), [01_15](./session_view.map.sp.md#SP_SESS_01_15), [01_19](./session_view.interaction.sp.md#SP_SESS_01_19) (ревізія об'єкта).
+- [02_02](./session_view.core.sp.md#SP_SESS_02_02) (`focus`), [02_10](./session_view.map.sp.md#SP_SESS_02_10).
+- [02_14](./session_view.map.sp.md#SP_SESS_02_14): шляхи з викликів, стан об'єкта, показані об'єкти, групи «з подій».
+- [03_01](./session_view.sp.md#SP_SESS_03_01) (`.session-view/` лише читання; `LAYOUT_OUTSIDE` для `map.json`), [03_04](./session_view.layout.sp.md#SP_SESS_03_04) (`MAP_INVALID`, `BAD_BIND`, помилки `map`), [DEC_02](./session_view.sp.md#SP_SESS_DEC_02) (тека `.session-view/` у корені проєкту), [DEC_12](./session_view.page_decisions.sp.md#SP_SESS_DEC_12).
 
 **Verify:**
-- [SP_SESS_05_05](./session_view.page.sp.md#SP_SESS_05_05):
+- [SP_SESS_05_05](./session_view.page_checks.sp.md#SP_SESS_05_05):
   - «01_15 без збігу»;
   - «02_14» — фокус субагента, без збігу, велика карта, прив'язка `id:`;
   - «02_10 `id` з карти проєкту».

@@ -10,10 +10,10 @@ import { offeredReps, repPicture, setLast, withRepChoice, withSent, withValue, w
 import { choiceRequest, controlViews, cutValue, formRequest, pendingKey, type Place } from './forms'
 import { stepped, withSelected } from './gallery'
 import { openUrl } from './opener'
-import { ANOTHER_SESSION, asPageRecord, checkPageSession, closeLan, openLan, type PageEvents, type PageRun, pagePath, startPage, stopPage } from './page'
+import { ANOTHER_SESSION, asPageRecord, checkPageSession, closeLan, forgetDevices, openLan, type PageEvents, type PageRun, pagePath, startPage, stopPage } from './page'
 import type { PlacesIO, PlacesMemory } from './port'
 import {
-  CMD_LAN_CLOSED, CMD_LAN_NOT_CLOSED, CMD_LEVEL_FAILED, CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_SESSION_OFF, CMD_STRIP_FAILED, CMD_STRIP_SHOWN, CMD_USAGE, CMD_USAGE_SESSION, cmdLan, cmdLanFailed, cmdLevel, cmdPage, cmdPageFailed, cmdPaneNotOpened,
+  CMD_LAN_CLOSED, CMD_LAN_FORGOTTEN, CMD_LAN_NOT_CLOSED, CMD_LEVEL_FAILED, CMD_PAGE_STOPPED, CMD_PANE_OPENED, CMD_SESSION_OFF, CMD_STRIP_FAILED, CMD_STRIP_SHOWN, CMD_USAGE, CMD_USAGE_SESSION, cmdLan, cmdLanFailed, cmdLanNotForgotten, cmdLevel, cmdPage, cmdPageFailed, cmdPaneNotOpened,
   SESSION_LEVELS, UI_PENDING, UI_SENDING, UI_SENT, uiActionFailed, uiNotSent, uiSaved,
 } from './texts'
 
@@ -343,7 +343,7 @@ export async function openPageOutside(io: PlacesIO, mem: PlacesMemory): Promise<
   return openUrl(io, run.address)
 }
 
-/** [SP_VIS_02_17] `/visual [page | lan | lan off | stop]` (and `level <level>` of the session view part, [SP_SESS_02_23]): the line the command answers. */
+/** [SP_VIS_02_17] `/visual [page | lan | lan off | lan forget | stop]` (and `level <level>` of the session view part, [SP_SESS_02_23]): the line the command answers. */
 export async function visualCommand(io: PlacesIO, mem: PlacesMemory, args: string): Promise<string> {
   const arg = args.trim()
   if (arg === '') {
@@ -361,7 +361,12 @@ export async function visualCommand(io: PlacesIO, mem: PlacesMemory, args: strin
     if ('reason' in run) return cmdLanFailed(run.reason)
     if (run.record.status !== 'running') return cmdLanFailed(run.record.reason ?? run.record.status)
     const lan = await openLan(io, mem, run)
-    return 'address' in lan ? cmdLan(lan.address) : cmdLanFailed(lan.reason)
+    return 'address' in lan ? cmdLan(lan.address, lan.plain) : cmdLanFailed(lan.reason)
+  }
+  // [SP_SESS_02_43] Every confirmed device asks for a code again.
+  if (/^lan\s+forget$/.test(arg)) {
+    const failed = await forgetDevices(io)
+    return failed === null ? CMD_LAN_FORGOTTEN : cmdLanNotForgotten(failed)
   }
   if (/^lan\s+off$/.test(arg)) {
     const closed = await closeLan(io, mem).catch((err: unknown) => {

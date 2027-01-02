@@ -8,7 +8,7 @@
 ### Phase 26 — Що ведучий винен проханню відкрити навичку (`session/remind.ts`, `session/tool.ts`) [DONE]  {#PL_SESS_P26}
 
 **Depends on:** [Phase 22](./session_view.p22.plan.md#PL_SESS_P22)
-**Implements:** [C_SESS_DEC_40](./session_view.core.concept.md#C_SESS_DEC_40); [SP_SESS_02_01](./session_view.core.sp.md#SP_SESS_02_01) (рядок «How to keep it»), [SP_SESS_02_05](./session_view.core.sp.md#SP_SESS_02_05) (рядок доручення ведучому, нагадування «немає жодного плану»), [SP_SESS_02_34](./session_view.core.sp.md#SP_SESS_02_34) «Де названо», [SP_SESS_02_25](./session_view.page.sp.md#SP_SESS_02_25) (підказка про карту)
+**Implements:** [C_SESS_DEC_40](./session_view.core.concept.md#C_SESS_DEC_40); [SP_SESS_02_01](./session_view.core.sp.md#SP_SESS_02_01) (рядок «How to keep it»), [SP_SESS_02_05](./session_view.keeper.sp.md#SP_SESS_02_05) (рядок доручення ведучому, нагадування «немає жодного плану»), [SP_SESS_02_34](./session_view.keeper.sp.md#SP_SESS_02_34) «Де названо», [SP_SESS_02_25](./session_view.map.sp.md#SP_SESS_02_25) (підказка про карту)
 **Verify:** тести текстів (дослівні рядки специфікації, межа опису 4000 символів); `sh mods/visual/tests/skill-check.sh`
 **Task:** `task_20261229_105706_skill-refusal-mods`; разом з [PL_VIS_P21](./visual.p21.plan.md#PL_VIS_P21)
 

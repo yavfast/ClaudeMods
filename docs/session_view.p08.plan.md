@@ -14,14 +14,14 @@
   - документ: хром, вид «Сесія», вигляд елементів керування `Offers` і `RequestBox`, картка об'єкта, скрипти, `prefers-color-scheme`;
   - події `sess.mode` і `sess.level`;
   - `smoke.py`.
-- [02_13](./session_view.page.sp.md#SP_SESS_02_13): середовище скриптів `(view, el)` на сторінці.
+- [02_13](./session_view.layout.sp.md#SP_SESS_02_13): середовище скриптів `(view, el)` на сторінці.
 - [02_18](./session_view.interaction.sp.md#SP_SESS_02_18): `sess.mode`; `sess.level` — зміна рівня, а її наслідки для черги — фаза 9.
-- [01_08](./session_view.core.sp.md#SP_SESS_01_08): рядки сервера `CLIENTS` живлять лічильник `clients()` фази 2.
+- [01_08](./session_view.measure.sp.md#SP_SESS_01_08): рядки сервера `CLIENTS` живлять лічильник `clients()` фази 2.
 - [01_03](./session_view.sp.md#SP_SESS_01_03) і [SP_SESS_DEC_01](./session_view.sp.md#SP_SESS_DEC_01): default `true` — за [PL_SESS_DEC_01](./session_view.plan.md#PL_SESS_DEC_01).
-- [DEC_03](./session_view.sp.md#SP_SESS_DEC_03), [DEC_08](./session_view.page.sp.md#SP_SESS_DEC_08), [DEC_11](./session_view.page.sp.md#SP_SESS_DEC_11), [DEC_18](./session_view.page.sp.md#SP_SESS_DEC_18).
+- [DEC_03](./session_view.sp.md#SP_SESS_DEC_03), [DEC_08](./session_view.page_decisions.sp.md#SP_SESS_DEC_08), [DEC_11](./session_view.page_decisions.sp.md#SP_SESS_DEC_11), [DEC_18](./session_view.page_decisions.sp.md#SP_SESS_DEC_18).
 
 **Verify:**
-- [SP_SESS_05_05](./session_view.page.sp.md#SP_SESS_05_05) «02_16 сервер і подія `session`» — `python3 -I mods/visual/page/smoke.py`; кроки smoke SP_VIS лишаються зеленими.
+- [SP_SESS_05_05](./session_view.page_checks.sp.md#SP_SESS_05_05) «02_16 сервер і подія `session`» — `python3 -I mods/visual/page/smoke.py`; кроки smoke SP_VIS лишаються зеленими.
 - [SP_SESS_05_02](./session_view.sp.md#SP_SESS_05_02):
   - «Мод не пише в `.session-view/`» — тест: усі записи йдуть через порт теки сесії;
   - «Збій … сервера … не змінює ведення й виміру» — тест з падінням порту сервера.

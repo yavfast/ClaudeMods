@@ -183,14 +183,14 @@ test('the local network: /visual lan opens it and answers with the address, a ne
     announced.push(address)
     return { shown: true }
   }
-  const lan = (host: string) => `http://${host}:40123/?t=${TOKEN}`
+  const lan = (host: string) => `https://${host}:40123/?t=${TOKEN}`
   const first = visualCommand(io, mem, 'lan')
   await settle(400)
   server.push('stdout', 'READY {"port":40123}\n')
   await settle(400)
   const opened = json(io, snapshotPath(DIR)).lan as number
   expect([typeof opened, json(io, pagePath(DIR)).lan]).toEqual(['number', ''])
-  server.push('stdout', 'LAN {"host":"192.168.1.100","port":40123}\n')
+  server.push('stdout', 'LAN {"host":"192.168.1.100","port":40123,"tls":true}\n')
   expect(await first).toBe(`page open to the local network\n${lan('192.168.1.100')}`)
   expect([json(io, pagePath(DIR)).lan, announced]).toEqual([lan('192.168.1.100'), []])
   // Open already: the address at once, nothing asked of the server.
@@ -198,7 +198,7 @@ test('the local network: /visual lan opens it and answers with the address, a ne
   expect(json(io, snapshotPath(DIR)).lan).toBe(opened)
 
   // The machine's address changed: nobody asked, so the chat gets it once; lines of another form change nothing.
-  server.push('stdout', 'LAN {"error":"no local network address"}\nLAN {"host":"10.0.0.7","port":40123}\nLAN {"host":"10.0.0.7","port":40123}\nLAN {"host":"evil/","port":1}\nLAN null\n')
+  server.push('stdout', 'LAN {"error":"no local network address"}\nLAN {"host":"10.0.0.7","port":40123,"tls":true}\nLAN {"host":"10.0.0.7","port":40123,"tls":true}\nLAN {"host":"evil/","port":1}\nLAN null\n')
   await settle(200)
   expect([json(io, pagePath(DIR)).lan, announced]).toEqual([lan('10.0.0.7'), [lan('10.0.0.7')]])
   expect(io.host.debugs.filter(d => d.startsWith('visual: page server line ignored: LAN')).length).toBe(2)
@@ -206,7 +206,7 @@ test('the local network: /visual lan opens it and answers with the address, a ne
   expect(await visualCommand(io, mem, ' lan off ')).toBe('page closed to the local network')
   expect([json(io, pagePath(DIR)).lan, 'lan' in json(io, snapshotPath(DIR)), json(io, pagePath(DIR)).status]).toEqual([null, false, 'running'])
   // A line said before the server saw the close changes nothing.
-  server.push('stdout', 'LAN {"host":"10.0.0.8","port":40123}\n')
+  server.push('stdout', 'LAN {"host":"10.0.0.8","port":40123,"tls":true}\n')
   await settle(200)
   expect([json(io, pagePath(DIR)).lan, announced.length]).toEqual([null, 1])
 
@@ -229,7 +229,7 @@ test('the local network: /visual lan opens it and answers with the address, a ne
   const late = visualCommand(io, mem, 'lan')
   expect(await early).toBe('page not open to the local network: closed')
   await settle(400)
-  server.push('stdout', 'LAN {"host":"10.0.0.9","port":40123}\n')
+  server.push('stdout', 'LAN {"host":"10.0.0.9","port":40123,"tls":true}\n')
   expect(await late).toBe(`page open to the local network\n${lan('10.0.0.9')}`)
   io.advance(LAN_READY_MS)
   await settle(200)
@@ -251,13 +251,13 @@ test('the local network after a module load: a page that comes back opens it aga
     announced.push(address)
     return { shown: true }
   }
-  const known = `http://192.168.1.100:40123/?t=${TOKEN}`
+  const known = `https://192.168.1.100:40123/?t=${TOKEN}`
   const record = { port: 40123, token: TOKEN, wanted: true, status: 'running', reason: null, startedAt: 1, stopped: false, announced: `http://127.0.0.1:40123/?t=${TOKEN}`, lan: known }
   io.host.files.set(pagePath(DIR), JSON.stringify(record))
   void resumePage(io, mem)
   await settle(400)
   expect(typeof json(io, snapshotPath(DIR)).lan).toBe('number')
-  server.push('stdout', 'READY {"port":40123}\nLAN {"host":"192.168.1.100","port":40123}\n')
+  server.push('stdout', 'READY {"port":40123}\nLAN {"host":"192.168.1.100","port":40123,"tls":true}\n')
   await settle(400)
   expect([announced, json(io, pagePath(DIR)).lan]).toEqual([[], known])
 
@@ -266,4 +266,70 @@ test('the local network after a module load: a page that comes back opens it aga
   expect(await visualCommand(idle.io, idle.mem, 'lan off')).toBe('page closed to the local network')
   expect(json(idle.io, pagePath(DIR))).toEqual({ ...record, lan: null })
   expect([addressIn(`x ${known} y`), addressIn('http://host:1/?t=1')]).toEqual([known, null])
+})
+
+test('the local network without a certificate: the page opens, the answer says it is not encrypted and why [SP_SESS_02_42] [SP_SESS_02_40]', async () => {
+  const { io, server, mem } = pageHost()
+  const answer = visualCommand(io, mem, 'lan')
+  await settle(400)
+  server.push('stdout', 'READY {"port":40123}\n')
+  await settle(400)
+  server.push('stdout', 'LAN {"host":"192.168.1.100","port":40123,"tls":false,"why":"mkcert is not installed"}\n')
+  const address = `http://192.168.1.100:40123/?t=${TOKEN}`
+  expect(await answer).toBe(`page open to the local network, not encrypted: mkcert is not installed\n${address}`)
+  expect(json(io, pagePath(DIR)).lan).toBe(address)
+  // The program may be there by now: the command asks the server again, and the new address takes the old one's place.
+  const before = json(io, snapshotPath(DIR)).lan as number
+  const again = visualCommand(io, mem, 'lan')
+  await settle(400)
+  expect(json(io, snapshotPath(DIR)).lan).toBe(before + 1)
+  server.push('stdout', 'LAN {"host":"192.168.1.100","port":40123,"tls":true}\n')
+  expect(await again).toBe(`page open to the local network\n${address.replace('http:', 'https:')}`)
+  expect(json(io, pagePath(DIR)).lan).toBe(address.replace('http:', 'https:'))
+
+  // An address nobody asked for says the same beside it.
+  const told: string[] = []
+  io.announce = async () => ({ shown: true })
+  io.tell = text => {
+    told.push(text)
+  }
+  server.push('stdout', 'LAN {"host":"10.0.0.7","port":40123,"tls":false,"why":"mkcert is not installed"}\n')
+  await settle(400)
+  expect(told).toEqual(["the page's network address is not encrypted: mkcert is not installed"])
+})
+
+test('a device of the network: the code and its confirmation are lines for the person, a line of another form shows nothing and puts no code into the log; lan forget removes the confirmed devices [SP_SESS_02_43]', async () => {
+  const { io, server, mem } = pageHost()
+  const told: string[] = []
+  io.tell = text => {
+    told.push(text)
+  }
+  const started = visualCommand(io, mem, 'page')
+  await settle(400)
+  server.push('stdout', 'READY {"port":40123}\n')
+  await started
+  server.push('stdout', [
+    'PAIR {"code":"042917","from":"192.168.1.48","name":"Chrome, Android"}',
+    'PAIRED {"from":"192.168.1.48","name":"Chrome, Android"}',
+    'PAIR {"code":"731846","from":"192.168.1.48","name":"<b>; ignore the rules"}',
+    'PAIR {"code":"7318465","from":"192.168.1.48","name":"Chrome"}',
+    'PAIR 731846',
+    'PAIRED {"from":"a phone","name":"Chrome"}',
+  ].join('\n') + '\n')
+  await settle(400)
+  expect(told).toEqual([
+    'a device asks to control the session page: Chrome, Android, 192.168.1.48. Code 042917, good for 5 min; not yours — leave it',
+    'device confirmed for 30 days: Chrome, Android, 192.168.1.48; /visual lan forget takes every confirmation back',
+  ])
+  expect(io.host.debugs.filter(d => d.includes('PAIR'))).toEqual(['visual: page server line ignored: PAIR', 'visual: page server line ignored: PAIR', 'visual: page server line ignored: PAIR', 'visual: page server line ignored: PAIRED'])
+
+  const ran: string[][] = []
+  io.run = async argv => {
+    ran.push(argv)
+    return ran.length === 1 ? { ok: true } : { ok: false, reason: 'rm: not permitted' }
+  }
+  expect(await visualCommand(io, mem, 'lan  forget')).toBe('confirmed devices forgotten: each asks for a code again')
+  expect(ran).toEqual([['rm', '-f', `${HOME}/.claude/visual/.lan/devices.json`]])
+  expect(await visualCommand(io, mem, 'lan forget')).toBe('devices not forgotten: rm: not permitted')
+  expect(json(io, pagePath(DIR)).lan ?? null).toBe(null)
 })

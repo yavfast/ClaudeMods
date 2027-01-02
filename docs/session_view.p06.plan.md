@@ -9,17 +9,17 @@
 
 **Depends on:** [Phase 2](./session_view.p02.plan.md#PL_SESS_P2) (вимір), [Phase 3](./session_view.p03.plan.md#PL_SESS_P3) (карта й фокус), [Phase 5](./session_view.p05.plan.md#PL_SESS_P5) (мова макета й каталог)
 **Implements:**
-- [SP_SESS_01_11](./session_view.page.sp.md#SP_SESS_01_11): підписи мовою `lang`, ширина секції.
-- [01_12](./session_view.page.sp.md#SP_SESS_01_12): розгортання шляхів і шаблонів.
-- [01_13](./session_view.page.sp.md#SP_SESS_01_13): побудова ViewData зі стану.
-- [01_14](./session_view.page.sp.md#SP_SESS_01_14): малювання компонентів класу `session`, граматика й згортання смуги етапів, кольори агентів.
-- [02_03](./session_view.core.sp.md#SP_SESS_02_03): прогрес, рядок «зараз», словесний підсумок часу — як поля ViewData.
+- [SP_SESS_01_11](./session_view.layout.sp.md#SP_SESS_01_11): підписи мовою `lang`, ширина секції.
+- [01_12](./session_view.layout.sp.md#SP_SESS_01_12): розгортання шляхів і шаблонів.
+- [01_13](./session_view.layout.sp.md#SP_SESS_01_13): побудова ViewData зі стану.
+- [01_14](./session_view.layout.sp.md#SP_SESS_01_14): малювання компонентів класу `session`, граматика й згортання смуги етапів, кольори агентів.
+- [02_03](./session_view.measure.sp.md#SP_SESS_02_03): прогрес, рядок «зараз», словесний підсумок часу — як поля ViewData.
 - [02_12](./session_view.page.sp.md#SP_SESS_02_12): розгортання, форматування значень, атрибути `data-sv`, `data-sv-node`, `data-sv-edge`, лічильники бюджету секції.
-- [02_14](./session_view.page.sp.md#SP_SESS_02_14): `ObjectView` — тон і прив'язки за режимом; стан об'єкта, `more` і `lit` рахує фаза 3.
-- [DEC_08](./session_view.page.sp.md#SP_SESS_DEC_08).
+- [02_14](./session_view.map.sp.md#SP_SESS_02_14): `ObjectView` — тон і прив'язки за режимом; стан об'єкта, `more` і `lit` рахує фаза 3.
+- [DEC_08](./session_view.page_decisions.sp.md#SP_SESS_DEC_08).
 
 **Verify:**
-- [SP_SESS_05_05](./session_view.page.sp.md#SP_SESS_05_05):
+- [SP_SESS_05_05](./session_view.page_checks.sp.md#SP_SESS_05_05):
   - «02_07 шлях і шаблон» — розгортання: рядок таблиці на етап, статуси за даними;
   - «01_14 смуга понад межу» — `✓ ×6 · 7 · 8 · 9 · 10` і `✓ ×2 · 3 · 4 · 5 · 6 · 7 · +13`;
   - «02_12 збій секції» — і збій розгортання, і малювальник, що кидає (секція `kind: error`, а не рамка `draw failed`).
@@ -52,7 +52,7 @@ What to do:
 - `hooks/session/expand.ts`:
   - розгортання тіла секції: шляхи → значення, `_template` → списки;
   - форматування 02_12 за `lang` — одна функція `format`: її беруть і розгортання шляхів, і малювальники через `DrawCtx.view`;
-  - власні перевірки компонентів C_VIS над розгорнутим деревом — `Flow` і `Sequence` (неявні вузли, повтори), а також `Tree`, графіки й `PieChart` (у режимі `layout` перевірка фази 5 їх не робить, [SP_SESS_02_07](./session_view.page.sp.md#SP_SESS_02_07) «Уточнення реалізації») — до `draw` і підрахунку бюджету: список `_template` може назвати в ребрах вузол, якого немає серед вузлів;
+  - власні перевірки компонентів C_VIS над розгорнутим деревом — `Flow` і `Sequence` (неявні вузли, повтори), а також `Tree`, графіки й `PieChart` (у режимі `layout` перевірка фази 5 їх не робить, [SP_SESS_02_07](./session_view.layout.sp.md#SP_SESS_02_07) «Уточнення реалізації») — до `draw` і підрахунку бюджету: список `_template` може назвати в ребрах вузол, якого немає серед вузлів;
   - збій розгортання → помилка секції.
 - `hooks/draw/session.ts` (смуга етапів — окремим `hooks/draw/stageband.ts`, якщо так легше читати): малювальники
   - `TaskHeader`;

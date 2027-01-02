@@ -120,6 +120,8 @@ export type PageLabel =
   | 'dialogOwn' | 'dialogInChat'
   // [SP_SESS_02_33] The info panel of the map tab: its links, the links to objects not shown (`{n}`), the hint with nothing picked (PL_SESS phase 18).
   | 'links' | 'moreLinks' | 'mapPick'
+  // [SP_SESS_02_43] The strip of a device nobody confirmed: what it may do, the code, why it was refused; the authority's certificate (PL_SESS phase 28).
+  | 'viewOnly' | 'control' | 'codeAsk' | 'codeSend' | 'codeWrong' | 'codeOver' | 'codeWait' | 'codeFailed' | 'needDevice' | 'certificate'
 
 /** «1 object», «5 objects». */
 const enObjects = (n: number): string => `${n} ${n === 1 ? 'object' : 'objects'}`
@@ -167,6 +169,9 @@ const EN: Labels = {
     askNeedsMap: 'a request about an object needs a map (.session-view/map.json or the task map)',
     dialogOwn: 'Your own answer', dialogInChat: 'answer in the chat',
     links: 'Links', moreLinks: '{n} more with objects not shown', mapPick: 'Pick an object on the map to see its details',
+    viewOnly: 'View only', control: 'Take control', codeAsk: 'The code is in the Claude Code chat on the computer', codeSend: 'Confirm',
+    codeWrong: 'Wrong code', codeOver: 'The code is no longer good', codeWait: 'A new code in half a minute', codeFailed: 'Not done',
+    needDevice: 'confirm this device first', certificate: 'Certificate',
   },
   request: {
     choice: label => `Option "${label}"`, message: 'Message',
@@ -246,6 +251,9 @@ const UK: Labels = {
     askNeedsMap: 'запит про об\'єкт потребує карти (.session-view/map.json чи карти завдання)',
     dialogOwn: 'Своя відповідь', dialogInChat: 'відповісти в чаті',
     links: "Зв'язки", moreLinks: "ще {n} з непоказаними об'єктами", mapPick: "Виберіть об'єкт на карті, щоб побачити його деталі",
+    viewOnly: 'Лише перегляд', control: 'Керувати', codeAsk: "Код — у чаті Claude Code на комп'ютері", codeSend: 'Підтвердити',
+    codeWrong: 'Код не підходить', codeOver: 'Код більше не діє', codeWait: 'Новий код — за пів хвилини', codeFailed: 'Не вдалося',
+    needDevice: 'спершу підтвердьте пристрій', certificate: 'Сертифікат',
   },
   request: {
     choice: label => `Варіант «${label}»`, message: 'Повідомлення',

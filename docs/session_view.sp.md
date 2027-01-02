@@ -9,7 +9,7 @@
 > **Used by:** —
 > **Plan:** [PL_SESS](./session_view.plan.md)
 > **Criticality:** peripheral — збій забирає сторінку й смужку, розмова й робота агентів від них не залежать; запити зі сторінки ([SP_SESS_02_19](./session_view.interaction.sp.md#SP_SESS_02_19)–[02_21](./session_view.interaction.sp.md#SP_SESS_02_21)) — `supporting`
-> **Children:** [ядро](./session_view.core.sp.md) — стан, інструмент ведучого, вимір, оповідач, нагадування, збереження; [сторінка й макет](./session_view.page.sp.md) — знімок, мова макета, джерела даних, компоненти, карта, смужка, зміни SP_VIS; [підсумок ресурсів](./session_view.summary.sp.md) — використання агента в спробі етапу, запис кінця етапу, картка в чаті; [локальна мережа й телефон](./session_view.remote.sp.md) — слухач мережі, команда `/visual lan`, сторінка на телефоні; [взаємодія](./session_view.interaction.sp.md) — рівні, пропозиції, запити зі сторінки, черга й рамка, діалог вибору
+> **Children:** [ядро](./session_view.core.sp.md) — стан, інструмент ведучого, збереження; [вимір](./session_view.measure.sp.md) — агенти, токени, нотатки дій, ліміти; [супровід ведення](./session_view.keeper.sp.md) — оповідач, нагадування, план субагента, навичка плану; [перевірки](./session_view.core_checks.sp.md) й [рішення ядра](./session_view.core_decisions.sp.md); [сторінка](./session_view.page.sp.md) — знімок, малювання секцій, смужка, зміни SP_VIS; [макет](./session_view.layout.sp.md) — мова макета, джерела даних, компоненти, довідка; [карта](./session_view.map.sp.md) — об'єкти, фокус, вкладка; [перевірки](./session_view.page_checks.sp.md) й [рішення сторінки](./session_view.page_decisions.sp.md); [підсумок ресурсів](./session_view.summary.sp.md) — використання агента в спробі етапу, запис кінця етапу, картка в чаті; [локальна мережа й телефон](./session_view.remote.sp.md) — слухач мережі, команда `/visual lan`, сторінка на телефоні; [взаємодія](./session_view.interaction.sp.md) — рівні, пропозиції, запити зі сторінки, черга й рамка, діалог вибору
 >
 > Контракти частини «представлення сесії» мода `visual`. Головний агент як ведучий веде план, етапи зі спробами, пункти й нотатки інструментом `session_view`; субагент тим самим інструментом веде лише план власної роботи. Мод вимірює агентів, час, нові токени, контекст головного агента, виклики з їхніми нотатками дій і фокус на об'єктах карти з подій хоста, переказує нотатки оповідачем і нагадує ведучому. Стан мод тримає на диску й малює на тій самій сторінці, що й галерея C_VIS, за макетом проєкту з `.session-view/`, а в чаті показує смужку. Запити зі сторінки мод тримає у власній черзі, поки триває хід. До агента вони доходять у рамці зовнішнього запиту, прив'язані до ревізії цілі, яку бачила людина. Парасолька тримає спільне: типи, сховище, перемикач, факти хоста з живих проб, константи, наскрізну перевірку, відкат і покажчик рішень.
 
@@ -50,14 +50,14 @@
 | Шлях | Що | Хто пише | Формат |
 |------|----|----------|--------|
 | `<тека сесії мода>/sess/view.json` | `ViewState`: завдання, план, етапи зі спробами, пункти, нотатки, пропозиції, діалоги, карта завдання, рівень, режим ([01_06](./session_view.core.sp.md#SP_SESS_01_06)) | мод, після кожної зміни | JSON, атомарно |
-| `<тека сесії мода>/sess/measure.json` | `MeasureState`: агенти, метрики етапів, активність, фокус ([01_07](./session_view.core.sp.md#SP_SESS_01_07)) | мод, не частіше за `MEASURE_SAVE_MS` | JSON, атомарно |
+| `<тека сесії мода>/sess/measure.json` | `MeasureState`: агенти, метрики етапів, активність, фокус ([01_07](./session_view.measure.sp.md#SP_SESS_01_07)) | мод, не частіше за `MEASURE_SAVE_MS` | JSON, атомарно |
 | `<тека сесії мода>/sess/requests.json` | `RequestLog`: запити зі сторінки, черга ([01_18](./session_view.interaction.sp.md#SP_SESS_01_18)) | мод, після кожної зміни | JSON, атомарно |
 | `<тека сесії мода>/page/session.json` | `SessionSnapshot` для сторінки ([01_10](./session_view.page.sp.md#SP_SESS_01_10)) | мод, поки сервер `starting` або `running`, не частіше за `SNAPSHOT_MIN_MS` | JSON, атомарно |
-| `<корінь проєкту>/.session-view/layout.vis` | макет проєкту ([01_11](./session_view.page.sp.md#SP_SESS_01_11)) | агент чи людина; мод лише читає | нотація, ≤ `LAYOUT_MAX_CHARS` |
-| `<корінь проєкту>/.session-view/map.json` | карта проєкту ([01_15](./session_view.page.sp.md#SP_SESS_01_15)) | агент чи людина; мод лише читає | JSON, ≤ `MAP_FILE_MAX` байт |
-| `<корінь мода>/skills/project-map/SKILL.md` | навичка `visual:project-map` ([02_25](./session_view.page.sp.md#SP_SESS_02_25)) | частина мода | Markdown, опис ≤ 250, файл ≤ 9000 знаків |
-| `<корінь мода>/skills/session-plan/SKILL.md` | навичка `visual:session-plan` ([02_34](./session_view.core.sp.md#SP_SESS_02_34)) | частина мода | Markdown, опис ≤ 250, файл ≤ 9000 знаків |
-| `<корінь проєкту>/.session-view/scripts/<ім'я>.js` | скрипти секцій ([02_13](./session_view.page.sp.md#SP_SESS_02_13)) | агент за запитом розробника; мод лише читає | текст, ≤ `SCRIPT_MAX_CHARS` |
+| `<корінь проєкту>/.session-view/layout.vis` | макет проєкту ([01_11](./session_view.layout.sp.md#SP_SESS_01_11)) | агент чи людина; мод лише читає | нотація, ≤ `LAYOUT_MAX_CHARS` |
+| `<корінь проєкту>/.session-view/map.json` | карта проєкту ([01_15](./session_view.map.sp.md#SP_SESS_01_15)) | агент чи людина; мод лише читає | JSON, ≤ `MAP_FILE_MAX` байт |
+| `<корінь мода>/skills/project-map/SKILL.md` | навичка `visual:project-map` ([02_25](./session_view.map.sp.md#SP_SESS_02_25)) | частина мода | Markdown, опис ≤ 250, файл ≤ 9000 знаків |
+| `<корінь мода>/skills/session-plan/SKILL.md` | навичка `visual:session-plan` ([02_34](./session_view.keeper.sp.md#SP_SESS_02_34)) | частина мода | Markdown, опис ≤ 250, файл ≤ 9000 знаків |
+| `<корінь проєкту>/.session-view/scripts/<ім'я>.js` | скрипти секцій ([02_13](./session_view.layout.sp.md#SP_SESS_02_13)) | агент за запитом розробника; мод лише читає | текст, ≤ `SCRIPT_MAX_CHARS` |
 | `<корінь проєкту>/.session-view/README.md` | документ макета: секції й для кого вони, джерела, скрипти й навіщо | агент; мод не читає | Markdown |
 | `<корінь проєкту>/.session-view/theme.json` | тема проєкту — палітра рядів усіх малюнків мода ([SP_VIS_01_14](./visual.draw.sp.md#SP_VIS_01_14)); мод читає її й з вимкненою частиною представлення сесії | агент чи людина; мод лише читає | JSON, ≤ `THEME_MAX_BYTES` байт ([SP_VIS_01_11](./visual.sp.md#SP_VIS_01_11)) |
 | `<корінь проєкту>/.session-view/recipes.md` | рецепти малюнків проєкту: як проєкт малює свій повторюваний зміст ([SP_VIS_02_19](./visual.notation.sp.md#SP_VIS_02_19)) | агент за навичкою `visual:picture-design`; мод не читає | Markdown |
@@ -74,7 +74,7 @@
 
 Значення мод читає під час завантаження модуля (`register(on, options)`). Коли `false`, мод не реєструє інструмент `session_view` і хуки частини, не пише `sess/` і `page/session.json`, а сторінка показує лише галерею. Тоді `/visual level` відповідає `visual: session view is off (/config → Session view)`. Зміна значення діє з наступного завантаження модуля: перезавантаження плагінів або нова сесія.
 
-Поки частину ввімкнено, а сторінки не відкрито, мод не викликає оповідача; прохання й нагадування ведучому й субагентам ідуть і без сторінки ([C_SESS_DEC_34](./session_view.core.concept.md#C_SESS_DEC_34), [DEC_52](./session_view.core.sp.md#SP_SESS_DEC_52)). Ціна частини тоді — виклики ведучого й ці рядки ([DEC_01](#SP_SESS_DEC_01)).
+Поки частину ввімкнено, а сторінки не відкрито, мод не викликає оповідача; прохання й нагадування ведучому й субагентам ідуть і без сторінки ([C_SESS_DEC_34](./session_view.core.concept.md#C_SESS_DEC_34), [DEC_52](./session_view.core_decisions.sp.md#SP_SESS_DEC_52)). Ціна частини тоді — виклики ведучого й ці рядки ([DEC_01](#SP_SESS_DEC_01)).
 
 ### 01_04. Факти хоста, на яких стоять контракти  {#SP_SESS_01_04}
 
@@ -82,25 +82,25 @@
 
 | Факт | Звідки | Де використано |
 |------|--------|----------------|
-| `tool.call` субагента доходить до хука плагіна з `agentId`; поля входу лежать у події пласко (`file_path`, `path`, `pattern`); у викликів головного агента `agentId` немає | проба Q1 | фокус і лічильники субагентів ([02_03](./session_view.core.sp.md#SP_SESS_02_03), [02_14](./session_view.page.sp.md#SP_SESS_02_14)) |
+| `tool.call` субагента доходить до хука плагіна з `agentId`; поля входу лежать у події пласко (`file_path`, `path`, `pattern`); у викликів головного агента `agentId` немає | проба Q1 | фокус і лічильники субагентів ([02_03](./session_view.measure.sp.md#SP_SESS_02_03), [02_14](./session_view.map.sp.md#SP_SESS_02_14)) |
 | `turn.start`, `turn.step` і `turn.complete` субагента несуть `agentId` | проба Q1, типи | вимір за агентом |
-| `turn.complete.usage` головного агента не містить токенів субагентів, лише власні запити його циклу | проба Q2 | підсумок етапу — сума без віднімання ([02_03](./session_view.core.sp.md#SP_SESS_02_03)) |
+| `turn.complete.usage` головного агента не містить токенів субагентів, лише власні запити його циклу | проба Q2 | підсумок етапу — сума без віднімання ([02_03](./session_view.measure.sp.md#SP_SESS_02_03)) |
 | Кінець кожного запиту в `turn.step` несе `usage` цього запиту (`TurnUsage`, `null` без відповіді) | типи | токени за етапом, активним на кінець запиту |
-| `$.agent.list()`: фоновий агент є, зі станом `pending \| running \| waiting \| idle \| completed \| failed \| killed`; субагента переднього плану після його ходу в списку немає (під час ходу не перевірено); `tokenCount` — вхід останнього запиту агента (поза кешем, запис і читання кешу) плюс увесь його вихід (типи 2.1.334: це число рядка агента й підсумку субагента «· N tokens»), а не витрата; `usage` (запити агента) з'являється в записі, коли агент завершився | проба Q2, типи | дерево агентів — з подій ([DEC_05](./session_view.core.sp.md#SP_SESS_DEC_05)) |
-| `agent.spawn`: вхід `{ prompt, description, subagentType, provider, model?, parentModel, tool_use_id, parentAgentId?, background, fork, permissionMode?, resume?, isTeammate?, workflow?, name?, cwd? }` — частина читає `description`, `subagentType`, `parentAgentId`, `background` і переписує `prompt` (рядок доручення [02_05](./session_view.core.sp.md#SP_SESS_02_05); переписаний промпт — той, з яким субагент працює; у `resume` хост зміну ігнорує й каже про це); `resume` — повторний запуск того самого агента, тож вузол у кінцевому стані знову стає `running` ([04_02](./session_view.core.sp.md#SP_SESS_04_02)); `background` — чи субагент іде у фон (визначення агента може ввімкнути його без `run_in_background`: Explore у пробі); `next(e)` — `{ model, agentId? }` і розв'язується, коли субагент уже стартував: його `turn.start` приходить раніше (6,654 с проти 6,677 с і 6,981 с проти 6,990 с); `agent.report`: `{ agentId, parentAgentId?, subagentType, provider, status: completed \| failed \| stopped, text }` | типи, проба Q1 | вузли дерева, «Поява субагента» ([02_03](./session_view.core.sp.md#SP_SESS_02_03)) |
-| `ExitPlanMode`: схвалений план — у результаті виклику (`plan: string \| null`); вхід несе лише застаріле `allowedPrompts` | типи | чернетка плану ([02_03](./session_view.core.sp.md#SP_SESS_02_03)) |
+| `$.agent.list()`: фоновий агент є, зі станом `pending \| running \| waiting \| idle \| completed \| failed \| killed`; субагента переднього плану після його ходу в списку немає (під час ходу не перевірено); `tokenCount` — вхід останнього запиту агента (поза кешем, запис і читання кешу) плюс увесь його вихід (типи 2.1.334: це число рядка агента й підсумку субагента «· N tokens»), а не витрата; `usage` (запити агента) з'являється в записі, коли агент завершився | проба Q2, типи | дерево агентів — з подій ([DEC_05](./session_view.core_decisions.sp.md#SP_SESS_DEC_05)) |
+| `agent.spawn`: вхід `{ prompt, description, subagentType, provider, model?, parentModel, tool_use_id, parentAgentId?, background, fork, permissionMode?, resume?, isTeammate?, workflow?, name?, cwd? }` — частина читає `description`, `subagentType`, `parentAgentId`, `background` і переписує `prompt` (рядок доручення [02_05](./session_view.keeper.sp.md#SP_SESS_02_05); переписаний промпт — той, з яким субагент працює; у `resume` хост зміну ігнорує й каже про це); `resume` — повторний запуск того самого агента, тож вузол у кінцевому стані знову стає `running` ([04_02](./session_view.measure.sp.md#SP_SESS_04_02)); `background` — чи субагент іде у фон (визначення агента може ввімкнути його без `run_in_background`: Explore у пробі); `next(e)` — `{ model, agentId? }` і розв'язується, коли субагент уже стартував: його `turn.start` приходить раніше (6,654 с проти 6,677 с і 6,981 с проти 6,990 с); `agent.report`: `{ agentId, parentAgentId?, subagentType, provider, status: completed \| failed \| stopped, text }` | типи, проба Q1 | вузли дерева, «Поява субагента» ([02_03](./session_view.measure.sp.md#SP_SESS_02_03)) |
+| `ExitPlanMode`: схвалений план — у результаті виклику (`plan: string \| null`); вхід несе лише застаріле `allowedPrompts` | типи | чернетка плану ([02_03](./session_view.measure.sp.md#SP_SESS_02_03)) |
 | Запити плагіна (`$.prompt.submit`) під час ходу хост зливає в один хід після його кінця. Текст ходу — тексти запитів по рядку в рамці `The <plugin> plugin sent a message:`. Розв'язується лише останній проміс, ранішні — ніколи. Без ходу запит починає хід за ≈0,1 с, і проміс розв'язується на `turn.start` | проба Q3 | власна черга мода ([DEC_13](./session_view.interaction.sp.md#SP_SESS_DEC_13)) |
 | Власний хук `prompt.submit` плагіна не бачить його ж `$.prompt.submit`: відкликати поданий запит нема як | проба Q4 | скасування лише неподаних запитів ([02_20](./session_view.interaction.sp.md#SP_SESS_02_20)) |
-| Хук `prompt.submit` дописує `context: string[]` до події перед `next(e)` — блоки, які модель читає біля запиту, а людина не бачить; `origin.kind` каже, звідки запит: `composer` (Enter людини в терміналі), `bridge` (Remote Control), `sdk` (хід SDK-хоста — так приходить запит людини у VS Code), `task-notification`, `scheduled-trigger`, `peer`, `plugin`; `isMeta` — запит, якого людина не бачила набраним. Що `context` плагіна користувацького рівня доходить до моделі поруч з `cc-plugin-sec-default`, і для запиту-команди (`command` задано) теж, перевіряє L14 | типи 2.1.339 | рядок доручення ведучому ([02_05](./session_view.core.sp.md#SP_SESS_02_05)) |
-| Текст `turn.start` запиту-команди — розмітка `<command-message>…</command-message>`, `<command-name>/<назва></command-name>`, `<command-args>…</command-args>` (між ними пробіл чи перенос рядка; аргументи можуть мати переноси), розгорнутий текст команди — окремий рядок `user` з `isMeta` (для навички — увесь її `SKILL.md` з `ARGUMENTS:` у кінці); `$.command.list()` дає `{ name, description, source, plugin? }`, де `description` — рядок підказки команди (для навички — `description` її frontmatter як у файлі, напр. `-&gt;`) | L14 (VS Code 2.1.340), `sess/view.json` сесії 4sharedFlutter 5ef52528 (`/dev-flow do <URL>`), plugin-hooks 72 і 150, типи 2.1.339, інвентар середовища context-editor | запит-команда оповідача ([02_04](./session_view.core.sp.md#SP_SESS_02_04), [DEC_47](./session_view.core.sp.md#SP_SESS_DEC_47)) |
-| Відповідь хука `tool.call` може нести `context: string[]` — текст, який модель читає після результату інструмента, а людина не бачить; відповідь-відмова (`deny`) `context` не несе | типи | нагадування ведучому ([02_05](./session_view.core.sp.md#SP_SESS_02_05)) |
-| Субагент бачить MCP-інструменти плагіна й викликає їх; його `tool.call` несе `agentId`. `$.session.append({ agentId, message })` дає рядок, який бачить лише цей субагент. `context` відповіді `tool.call` субагент бачить: рядок `hook_additional_context` у його транскрипті, і наступний запит його несе; пораду з нього субагент не виконав (L12 r1, r2) — тому канал прохання вести план — рядок доручення | пастка 67 навички `claude-code`; живий прогін L12 2026-12-05 (2.1.334, `.dev_flow/cache/live-test/sess-p17/`) | план субагента й нагадування йому ([02_29](./session_view.core.sp.md#SP_SESS_02_29), [02_05](./session_view.core.sp.md#SP_SESS_02_05), [DEC_35](./session_view.core.sp.md#SP_SESS_DEC_35)) |
-| `tool.call` несе `tool_use_id` виклику; поле входу `description` (оболонка, запуск агента) лежить у події пласко, як шляхи; хук, що чекає `next(e)`, дістає відповідь, коли виклик скінчився: результатом, помилкою чи відмовою | типи 2.1.334; проба Q1 (пласкі поля) | нотатки дій ([02_30](./session_view.core.sp.md#SP_SESS_02_30)) |
-| `$.session.usage().context`: `tokens?` — вхідна частина останньої відповіді (поза кешем, запис і читання кешу; `total_input_tokens` статус-рядка), немає до першої відповіді після компактизації; `window` — вікно моделі сесії (`context_window_size`); `percent?` — частка. `/cost` — накопичені чотири поля за моделями й оцінка вартості | типи 2.1.334 | контекст головного агента, міра токенів ([02_03](./session_view.core.sp.md#SP_SESS_02_03), [C_SESS_DEC_30](./session_view.core.concept.md#C_SESS_DEC_30)) |
-| Ліміти підписки: `$.session.usage().rateLimits` і `rateLimits` події `session.measure` — список `{ kind: five_hour \| seven_day \| spend_limit, percentUsed: 0–100, resetsAt?: ISO 8601 }` з останньої відповіді API; до першої відповіді процесу й поза підпискою порожній. `session.measure` приходить після ходу головного агента й тоді, коли вікно зрушило на цілий відсоток, посеред ходу теж; `changed` називає, що змінилося. Відсоток спільний для облікового запису, але оновлюється лише відповідями цієї сесії; відповіді субагента теж його оновлюють. Вікно, що скинулося, хост у простої прибирає зі списку без події | типи 2.1.355; жива сесія й прогони `limit-probe` 2.1.355 ([спайк](./limits_effort.spike.md), пункт 212 навички `claude-code`) | ліміти плану ([02_35](./session_view.core.sp.md#SP_SESS_02_35)) |
+| Хук `prompt.submit` дописує `context: string[]` до події перед `next(e)` — блоки, які модель читає біля запиту, а людина не бачить; `origin.kind` каже, звідки запит: `composer` (Enter людини в терміналі), `bridge` (Remote Control), `sdk` (хід SDK-хоста — так приходить запит людини у VS Code), `task-notification`, `scheduled-trigger`, `peer`, `plugin`; `isMeta` — запит, якого людина не бачила набраним. Що `context` плагіна користувацького рівня доходить до моделі поруч з `cc-plugin-sec-default`, і для запиту-команди (`command` задано) теж, перевіряє L14 | типи 2.1.339 | рядок доручення ведучому ([02_05](./session_view.keeper.sp.md#SP_SESS_02_05)) |
+| Текст `turn.start` запиту-команди — розмітка `<command-message>…</command-message>`, `<command-name>/<назва></command-name>`, `<command-args>…</command-args>` (між ними пробіл чи перенос рядка; аргументи можуть мати переноси), розгорнутий текст команди — окремий рядок `user` з `isMeta` (для навички — увесь її `SKILL.md` з `ARGUMENTS:` у кінці); `$.command.list()` дає `{ name, description, source, plugin? }`, де `description` — рядок підказки команди (для навички — `description` її frontmatter як у файлі, напр. `-&gt;`) | L14 (VS Code 2.1.340), `sess/view.json` сесії 4sharedFlutter 5ef52528 (`/dev-flow do <URL>`), plugin-hooks 72 і 150, типи 2.1.339, інвентар середовища context-editor | запит-команда оповідача ([02_04](./session_view.keeper.sp.md#SP_SESS_02_04), [DEC_47](./session_view.core_decisions.sp.md#SP_SESS_DEC_47)) |
+| Відповідь хука `tool.call` може нести `context: string[]` — текст, який модель читає після результату інструмента, а людина не бачить; відповідь-відмова (`deny`) `context` не несе | типи | нагадування ведучому ([02_05](./session_view.keeper.sp.md#SP_SESS_02_05)) |
+| Субагент бачить MCP-інструменти плагіна й викликає їх; його `tool.call` несе `agentId`. `$.session.append({ agentId, message })` дає рядок, який бачить лише цей субагент. `context` відповіді `tool.call` субагент бачить: рядок `hook_additional_context` у його транскрипті, і наступний запит його несе; пораду з нього субагент не виконав (L12 r1, r2) — тому канал прохання вести план — рядок доручення | пастка 67 навички `claude-code`; живий прогін L12 2026-12-05 (2.1.334, `.dev_flow/cache/live-test/sess-p17/`) | план субагента й нагадування йому ([02_29](./session_view.keeper.sp.md#SP_SESS_02_29), [02_05](./session_view.keeper.sp.md#SP_SESS_02_05), [DEC_35](./session_view.core_decisions.sp.md#SP_SESS_DEC_35)) |
+| `tool.call` несе `tool_use_id` виклику; поле входу `description` (оболонка, запуск агента) лежить у події пласко, як шляхи; хук, що чекає `next(e)`, дістає відповідь, коли виклик скінчився: результатом, помилкою чи відмовою | типи 2.1.334; проба Q1 (пласкі поля) | нотатки дій ([02_30](./session_view.measure.sp.md#SP_SESS_02_30)) |
+| `$.session.usage().context`: `tokens?` — вхідна частина останньої відповіді (поза кешем, запис і читання кешу; `total_input_tokens` статус-рядка), немає до першої відповіді після компактизації; `window` — вікно моделі сесії (`context_window_size`); `percent?` — частка. `/cost` — накопичені чотири поля за моделями й оцінка вартості | типи 2.1.334 | контекст головного агента, міра токенів ([02_03](./session_view.measure.sp.md#SP_SESS_02_03), [C_SESS_DEC_30](./session_view.core.concept.md#C_SESS_DEC_30)) |
+| Ліміти підписки: `$.session.usage().rateLimits` і `rateLimits` події `session.measure` — список `{ kind: five_hour \| seven_day \| spend_limit, percentUsed: 0–100, resetsAt?: ISO 8601 }` з останньої відповіді API; до першої відповіді процесу й поза підпискою порожній. `session.measure` приходить після ходу головного агента й тоді, коли вікно зрушило на цілий відсоток, посеред ходу теж; `changed` називає, що змінилося. Відсоток спільний для облікового запису, але оновлюється лише відповідями цієї сесії; відповіді субагента теж його оновлюють. Вікно, що скинулося, хост у простої прибирає зі списку без події | типи 2.1.355; жива сесія й прогони `limit-probe` 2.1.355 ([спайк](./limits_effort.spike.md), пункт 212 навички `claude-code`) | ліміти плану ([02_35](./session_view.measure.sp.md#SP_SESS_02_35)) |
 | Гонка з діалогом вибору: хук пропускає `next(e)` до діалогу хоста; відповідь мода першою закриває діалог; примітку `annotations` модель бачить | спайк session_view, Entry 4; пастка 100 | діалог на сторінці ([02_22](./session_view.interaction.sp.md#SP_SESS_02_22)) |
-| Реєстрації одного плагіна вкладаються в порядку реєстрації, перша — зовнішня; хук, що кидає після `next(e)`, віддає те, що відповів `next` | типи (`on`, `agent.report`); живий прогін фази 2 PL_SESS: виклик `show` вимір порахував один раз | хук виміру `tool.call` без матчера стоїть раніше за хук `show`, що відповідає без `next` ([02_03](./session_view.core.sp.md#SP_SESS_02_03)) |
-| `TaskCreate` і `TaskUpdate` у типах не названо серед інструментів головного агента (лише у звіті субагента); у `claude -p` 2.1.332 головний агент не мав ні їх, ні `TodoWrite` | типи; живий прогін фази 2 PL_SESS | дзеркало списку задач ([02_03](./session_view.core.sp.md#SP_SESS_02_03)) працює лише там, де хост дає ці інструменти |
+| Реєстрації одного плагіна вкладаються в порядку реєстрації, перша — зовнішня; хук, що кидає після `next(e)`, віддає те, що відповів `next` | типи (`on`, `agent.report`); живий прогін фази 2 PL_SESS: виклик `show` вимір порахував один раз | хук виміру `tool.call` без матчера стоїть раніше за хук `show`, що відповідає без `next` ([02_03](./session_view.measure.sp.md#SP_SESS_02_03)) |
+| `TaskCreate` і `TaskUpdate` у типах не названо серед інструментів головного агента (лише у звіті субагента); у `claude -p` 2.1.332 головний агент не мав ні їх, ні `TodoWrite` | типи; живий прогін фази 2 PL_SESS | дзеркало списку задач ([02_03](./session_view.measure.sp.md#SP_SESS_02_03)) працює лише там, де хост дає ці інструменти |
 | Дочірній процес бачить лише змінні середовища, передані явно | проба (побічна знахідка) | сервер сторінки отримує все аргументами, як у [SP_VIS_02_15](./visual.places.sp.md#SP_VIS_02_15) |
 | `/reload-plugins` перевантажує лише змінені модулі хуків: незмінений модуль лишається тим самим екземпляром (пам'ять, таймери, сервер сторінки); змінений — новий екземпляр, сервер сторінки старого закрито | живий прогін фази 11 PL_SESS (прогони B і D); пастка 134 | L7 ([05_03](#SP_SESS_05_03)): перепідключення сторінки й проміжок без виміру бувають лише після зміни коду мода чи в новому процесі; відновлення стану ([02_06](./session_view.core.sp.md#SP_SESS_02_06)) |
 
@@ -117,14 +117,14 @@
 | `MEASURE_SAVE_MS` | 2000 | найменший проміжок між записами `measure.json` |
 | `LAYOUT_POLL_MS` | 2000 | як часто мод звіряє час зміни файлів `.session-view/` |
 | `GAP_MIN_MS` | 60000 | проміжок без виміру, коротший за цей, не позначено |
-| `SHARED_MS` | 10000 | закінчена спроба без власної роботи, коротша за це, ділить час з попередньою ([02_03](./session_view.core.sp.md#SP_SESS_02_03) «Спільний час») |
-| `KEEPER_STALE_MS` | 600000 | час роботи (без очікування людини) від останнього виклику ведучого, від якого мод нагадує оголосити план, поки плану ведучого немає або його завершено ([DEC_52](./session_view.core.sp.md#SP_SESS_DEC_52), [DEC_54](./session_view.core.sp.md#SP_SESS_DEC_54)) |
-| `REMIND_EVERY_MS` | 900000 | найменший проміжок між нагадуваннями «немає плану» ([02_05](./session_view.core.sp.md#SP_SESS_02_05)) |
-| `LIMIT_WARN_PERCENT` | 90 | використаний відсоток вікна ліміту, від якого пара в шапці має тон `warn` ([02_35](./session_view.core.sp.md#SP_SESS_02_35)) |
-| `LIMIT_STALE_MS` | 900000 | вік виміру лімітів, від якого шапка показує його час ([02_35](./session_view.core.sp.md#SP_SESS_02_35)) |
-| `LIMIT_CLOCK_MS` | 86400000 | мить (скидання чи виміру), ближчу за це, шапка показує часом, дальшу — датою; найбільша затримка таймера лімітів ([02_35](./session_view.core.sp.md#SP_SESS_02_35)) |
-| `EVENT_REMIND_MS` | 60000 | найменший проміжок від попереднього нагадування до нагадування за подіями ([02_05](./session_view.core.sp.md#SP_SESS_02_05)) |
-| `KEEPER_EVENTS_MAX` | 5 | подій ведучого, що чекають нагадування ([01_08](./session_view.core.sp.md#SP_SESS_01_08)) |
+| `SHARED_MS` | 10000 | закінчена спроба без власної роботи, коротша за це, ділить час з попередньою ([02_03](./session_view.measure.sp.md#SP_SESS_02_03) «Спільний час») |
+| `KEEPER_STALE_MS` | 600000 | час роботи (без очікування людини) від останнього виклику ведучого, від якого мод нагадує оголосити план, поки плану ведучого немає або його завершено ([DEC_52](./session_view.core_decisions.sp.md#SP_SESS_DEC_52), [DEC_54](./session_view.core_decisions.sp.md#SP_SESS_DEC_54)) |
+| `REMIND_EVERY_MS` | 900000 | найменший проміжок між нагадуваннями «немає плану» ([02_05](./session_view.keeper.sp.md#SP_SESS_02_05)) |
+| `LIMIT_WARN_PERCENT` | 90 | використаний відсоток вікна ліміту, від якого пара в шапці має тон `warn` ([02_35](./session_view.measure.sp.md#SP_SESS_02_35)) |
+| `LIMIT_STALE_MS` | 900000 | вік виміру лімітів, від якого шапка показує його час ([02_35](./session_view.measure.sp.md#SP_SESS_02_35)) |
+| `LIMIT_CLOCK_MS` | 86400000 | мить (скидання чи виміру), ближчу за це, шапка показує часом, дальшу — датою; найбільша затримка таймера лімітів ([02_35](./session_view.measure.sp.md#SP_SESS_02_35)) |
+| `EVENT_REMIND_MS` | 60000 | найменший проміжок від попереднього нагадування до нагадування за подіями ([02_05](./session_view.keeper.sp.md#SP_SESS_02_05)) |
+| `KEEPER_EVENTS_MAX` | 5 | подій ведучого, що чекають нагадування ([01_08](./session_view.measure.sp.md#SP_SESS_01_08)) |
 | `STATE_NOTES` | 8 | найновіших нотаток у відповіді `state` ([02_02](./session_view.core.sp.md#SP_SESS_02_02)) |
 | `STATE_STAGE_NOTES` | 20 | нотаток етапу у відповіді `state` з етапом |
 | `STATE_ITEMS` | 20 | пунктів етапу, що виконується, у відповіді `state` без етапу |
@@ -135,7 +135,7 @@
 | `NARRATOR_MAX_TOKENS` | 2500 | токенів однієї відповіді оповідача (`maxTokens`; без нього хост бере 1024); за ~100 токенів/с — у межах `NARRATOR_TIMEOUT_MS` |
 | `RETELL_MAX` | 400 | символів у переказі однієї нотатки |
 | `EVENTS_PLAN_AFTER` | 3 | викликів інструментів головного агента, після яких оповідач складає план із подій |
-| `NARRATOR_ACTIVITY_CALLS` | 15 | позначок дій головного агента від `activityAt`, після яких мод дописує подію дій ([SP_SESS_02_04](./session_view.core.sp.md#SP_SESS_02_04), [DEC_44](./session_view.core.sp.md#SP_SESS_DEC_44)) |
+| `NARRATOR_ACTIVITY_CALLS` | 15 | позначок дій головного агента від `activityAt`, після яких мод дописує подію дій ([SP_SESS_02_04](./session_view.keeper.sp.md#SP_SESS_02_04), [DEC_44](./session_view.core_decisions.sp.md#SP_SESS_DEC_44)) |
 | `NARRATOR_ACTIVITY_MAX` | 8 | текстів дій в одній події дій |
 | `NARRATOR_HISTORY` | 12 | розказаних подій у `narration.told`, що йдуть оповідачеві історією |
 | `FOCUS_HOT_MS` | 180000 | «у роботі зараз»: вік останньої позначки об'єкта в активному етапі |
@@ -143,14 +143,14 @@
 | `FOCUS_MARKS_DRAWN` | 200 | найновіших позначок, які малює `Timeline(kind: focus)` |
 | `OUTSIDE_PATHS` | 200 | шляхів у групі «поза картою» |
 | `STAGE_BAND_MAX` | 7 | етапів у смузі без згортання ([C_SESS 3.3](./session_view.page.concept.md#C_SESS_03_03), джерело — 3–7) |
-| `STAGE_LIST_MAX` | 12 | рядків етапів у списку `StageList` без згортання ([01_14](./session_view.page.sp.md#SP_SESS_01_14)) |
-| `STAGE_DESC_LINES` | 2 | рядків опису згорнутого етапу в списку `StageList` ([02_26](./session_view.page.sp.md#SP_SESS_02_26)) |
-| `MAP_ROWS_MAX` | 30 | рядків дерева карти, понад які воно згортає й об'єкти сесії в станах `read`, `named`, `idle` ([02_24](./session_view.page.sp.md#SP_SESS_02_24)) |
+| `STAGE_LIST_MAX` | 12 | рядків етапів у списку `StageList` без згортання ([01_14](./session_view.layout.sp.md#SP_SESS_01_14)) |
+| `STAGE_DESC_LINES` | 2 | рядків опису згорнутого етапу в списку `StageList` ([02_26](./session_view.layout.sp.md#SP_SESS_02_26)) |
+| `MAP_ROWS_MAX` | 30 | рядків дерева карти, понад які воно згортає й об'єкти сесії в станах `read`, `named`, `idle` ([02_24](./session_view.map.sp.md#SP_SESS_02_24)) |
 | `MAP_CLOSED_MAX` | 8 | рядків згорнутих груп кореня в дереві й плитках карти |
 | `MAP_TILES_IDLE_MAX` | 12 | плиток без звернень на групу в поданні `tiles` |
 | `MAP_AGENT_DOTS` | 3 | кольорів агентів у рядку дерева карти (у плитці — два) |
-| `MAP_SKILL` | `visual:project-map` | навичка складання карти проєкту, яку називає підказка ведучому ([02_25](./session_view.page.sp.md#SP_SESS_02_25)) |
-| `PLAN_SKILL` | `visual:session-plan` | навичка плану сесії: правила ведення плану; її називають опис інструмента, рядок доручення ведучому й нагадування «немає плану» ([02_34](./session_view.core.sp.md#SP_SESS_02_34)) |
+| `MAP_SKILL` | `visual:project-map` | навичка складання карти проєкту, яку називає підказка ведучому ([02_25](./session_view.map.sp.md#SP_SESS_02_25)) |
+| `PLAN_SKILL` | `visual:session-plan` | навичка плану сесії: правила ведення плану; її називають опис інструмента, рядок доручення ведучому й нагадування «немає плану» ([02_34](./session_view.keeper.sp.md#SP_SESS_02_34)) |
 | `CHAPTER_LABEL_MIN` | 84 | найменша ширина сегмента смуги-розділів шапки, за якої кожен сегмент має підпис |
 | `MAX_STAGES` | 40 | етапів у плані |
 | `MAX_ITEMS` | 50 | пунктів в одному етапі |
@@ -165,7 +165,7 @@
 | `MAP_FILE_MAX` | 1048576 | байтів файлу карти проєкту |
 | `MAP_FILES_MAX` | 50000 | файлів у переліку git для позначки «без збігу» |
 | `MAP_RUN_MS` | 5000 | межа часу одного процесу читання карти (`realpath`, `git ls-files`, `grep`), мс |
-| `MAP_MATCH_WORK` | 10000000 | кроків перевірок глобів за один прохід «без збігу» ([01_15](./session_view.page.sp.md#SP_SESS_01_15)); понад межу позначку вимкнено; ≈1 с у найгіршому заміряному випадку |
+| `MAP_MATCH_WORK` | 10000000 | кроків перевірок глобів за один прохід «без збігу» ([01_15](./session_view.map.sp.md#SP_SESS_01_15)); понад межу позначку вимкнено; ≈1 с у найгіршому заміряному випадку |
 | `MAX_OPEN_OFFERS` | 5 | відкритих пропозицій |
 | `QUESTION_MAX` | 300 | питання пропозиції |
 | `OPTION_MAX` | 120 | підпис варіанта |
@@ -183,7 +183,7 @@
 | `DESCRIPTION_MAX` | 200 | опис доручення субагента |
 | `PLAN_DRAFT_MAX` | 8000 | символів чернетки плану режиму планування |
 | `FIRST_PROMPT_MAX` | 1000 | символів першого ходу для оповідача |
-| `COMMAND_LIST_MS` | 500 | мс, які хук `turn.start` головного агента чекає списку команд хоста для запиту-команди ([SP_SESS_02_04](./session_view.core.sp.md#SP_SESS_02_04) «Запит-команда», [DEC_47](./session_view.core.sp.md#SP_SESS_DEC_47)) |
+| `COMMAND_LIST_MS` | 500 | мс, які хук `turn.start` головного агента чекає списку команд хоста для запиту-команди ([SP_SESS_02_04](./session_view.keeper.sp.md#SP_SESS_02_04) «Запит-команда», [DEC_47](./session_view.core_decisions.sp.md#SP_SESS_DEC_47)) |
 | `NARRATOR_EVENTS` | 40 | подій оповідача між викликами |
 | `NARRATOR_NOTES` | 3 | нотаток оповідача за один виклик |
 | `MINUTES_KEPT` | 720 | хвилинних кошиків метрик |
@@ -191,36 +191,36 @@
 | `LAYOUT_MAX_CHARS` | 60000 | символів файлу макета (= `MAX_SOURCE_CHARS` SP_VIS) |
 | `MAX_SECTIONS` | 16 | секцій у макеті |
 | `PAGE_WIDTH` | 1200 | ширина сітки сторінки в одиницях SVG у робочому режимі, з якої мод рахує ширину секції |
-| `PRESENTATION_WIDTH` | 900 | ширина сітки в режимі презентації ([DEC_21](./session_view.page.sp.md#SP_SESS_DEC_21)) |
+| `PRESENTATION_WIDTH` | 900 | ширина сітки в режимі презентації ([DEC_21](./session_view.page_decisions.sp.md#SP_SESS_DEC_21)) |
 | `SECTION_GAP` | 8 | проміжок між секціями рядка в одиницях SVG |
-| `REM_UNITS` | 13 | одиниць сітки, які сторінка показує в 1 rem у робочому режимі: основний кегль малюнків ([DEC_41](./session_view.page.sp.md#SP_SESS_DEC_41)) |
+| `REM_UNITS` | 13 | одиниць сітки, які сторінка показує в 1 rem у робочому режимі: основний кегль малюнків ([DEC_41](./session_view.page_decisions.sp.md#SP_SESS_DEC_41)) |
 | `GRID_STEP` | 40 | крок ширини сітки за розміром сторінки, одиниць |
 | `GRID_MIN`, `GRID_MAX` | 800, 3200 | межі робочої ширини сітки за розміром сторінки, одиниць |
 | `PAGE_SIZE_MAX` | 20000 | найбільша ширина рядків події `sess.width`, CSS px |
 | `REM_MIN`, `REM_MAX` | 4, 96 | межі px в 1 rem події `sess.width` |
-| `SECTION_HEIGHT_MIN`, `SECTION_HEIGHT_MAX` | 80, 1600 | межі `Section.height` в одиницях сітки ([01_11](./session_view.page.sp.md#SP_SESS_01_11), [DEC_40](./session_view.page.sp.md#SP_SESS_DEC_40)) |
-| `MAP_STACK_REM` | 76 (`MAP_INFO_REM` + 36) | вкладка «Карта проєкту», вужча за стільки rem (за розміром сторінки), ставить інформаційну панель під карту, а карта бере всю ширину сітки ([02_33](./session_view.page.sp.md#SP_SESS_02_33)) |
-| `MAP_INFO_REM` | 40 | ширина інформаційної панелі вкладки «Карта проєкту» в rem; карта вкладки має ширину сітки без панелі й проміжку `SECTION_GAP` ([02_33](./session_view.page.sp.md#SP_SESS_02_33)) |
-| `NARROW_SHARES` | 0,55; 0,46; 0,365 | частки ширини сітки — драбина ширин вузьких малюнків широкої секції ([DEC_24](./session_view.page.sp.md#SP_SESS_DEC_24)) |
-| `NARROW_FIT` | 0,8 | найменший масштаб малюнка секції, поки є вужчий; проміжний щабель драбини береться, коли він не ширший за цю частку попередньої ширини, найвужчий — коли вужчий за неї ([DEC_24](./session_view.page.sp.md#SP_SESS_DEC_24)) |
+| `SECTION_HEIGHT_MIN`, `SECTION_HEIGHT_MAX` | 80, 1600 | межі `Section.height` в одиницях сітки ([01_11](./session_view.layout.sp.md#SP_SESS_01_11), [DEC_40](./session_view.page_decisions.sp.md#SP_SESS_DEC_40)) |
+| `MAP_STACK_REM` | 76 (`MAP_INFO_REM` + 36) | вкладка «Карта проєкту», вужча за стільки rem (за розміром сторінки), ставить інформаційну панель під карту, а карта бере всю ширину сітки ([02_33](./session_view.map.sp.md#SP_SESS_02_33)) |
+| `MAP_INFO_REM` | 40 | ширина інформаційної панелі вкладки «Карта проєкту» в rem; карта вкладки має ширину сітки без панелі й проміжку `SECTION_GAP` ([02_33](./session_view.map.sp.md#SP_SESS_02_33)) |
+| `NARROW_SHARES` | 0,55; 0,46; 0,365 | частки ширини сітки — драбина ширин вузьких малюнків широкої секції ([DEC_24](./session_view.page_decisions.sp.md#SP_SESS_DEC_24)) |
+| `NARROW_FIT` | 0,8 | найменший масштаб малюнка секції, поки є вужчий; проміжний щабель драбини береться, коли він не ширший за цю частку попередньої ширини, найвужчий — коли вужчий за неї ([DEC_24](./session_view.page_decisions.sp.md#SP_SESS_DEC_24)) |
 | `SCRIPT_MAX_CHARS` | 60000 | символів одного скрипта секції |
 | `MAX_SCRIPTS` | 8 | скриптів у макеті |
 | `HELP_MAX_CHARS` | 20000 | символів відповіді «Довідки» |
 | `STRIP_MAX` | 120 | символів смужки |
-| `GOAL_LINES` | 2 | рядків мети в шапці завдання ([01_14](./session_view.page.sp.md#SP_SESS_01_14)) |
-| `ACTION_MAX` | 80 | символів нотатки дії ([02_30](./session_view.core.sp.md#SP_SESS_02_30)) |
+| `GOAL_LINES` | 2 | рядків мети в шапці завдання ([01_14](./session_view.layout.sp.md#SP_SESS_01_14)) |
+| `ACTION_MAX` | 80 | символів нотатки дії ([02_30](./session_view.measure.sp.md#SP_SESS_02_30)) |
 | `ACTION_ARG_MAX` | 40 | символів шаблону пошуку в підписі мода |
 | `ACTIONS_KEPT` | 200 | нотаток дій у журналі виміру; найстаріші йдуть першими |
 | `ACTION_TRAIL` | 6 | нотаток дій у сліді етапу, що виконується |
-| `NOW_LINES` | 4 | рядків агентів у рядку «зараз» ([01_14](./session_view.page.sp.md#SP_SESS_01_14)) |
-| `AGENT_STAGES_MAX` | 12 | етапів у плані субагента ([02_29](./session_view.core.sp.md#SP_SESS_02_29)) |
+| `NOW_LINES` | 4 | рядків агентів у рядку «зараз» ([01_14](./session_view.layout.sp.md#SP_SESS_01_14)) |
+| `AGENT_STAGES_MAX` | 12 | етапів у плані субагента ([02_29](./session_view.keeper.sp.md#SP_SESS_02_29)) |
 | `AGENT_PLANS_KEPT` | 50 | планів субагентів у стані; іде план, оновлений найдавніше |
-| `AGENT_PLAN_AFTER` | 3 | викликів субагента без плану, після яких мод один раз нагадує йому оголосити план ([02_05](./session_view.core.sp.md#SP_SESS_02_05); було 5 — живий прогін L12 2026-12-05: нагадування після 5-го з 9 викликів субагент, що доробляв розписані кроки, не виконав) |
+| `AGENT_PLAN_AFTER` | 3 | викликів субагента без плану, після яких мод один раз нагадує йому оголосити план ([02_05](./session_view.keeper.sp.md#SP_SESS_02_05); було 5 — живий прогін L12 2026-12-05: нагадування після 5-го з 9 викликів субагент, що доробляв розписані кроки, не виконав) |
 | `AGENT_HINTS_KEPT` | 200 | субагентів, яким уже нагадано; найстаріші йдуть першими |
-| `AGENT_NOTES_SHOWN` | 8 | нотаток субагента в розгорнутому вузлі дерева ([02_32](./session_view.page.sp.md#SP_SESS_02_32)) |
-| `AGENT_NAME_MAX` | 24 | символів опису доручення, коли він називає субагента (`agentName`) без типу ([01_13](./session_view.page.sp.md#SP_SESS_01_13)) |
-| `AGENT_ID_MAX` | 200 | символів `agent` події `sess.agentopen` ([02_32](./session_view.page.sp.md#SP_SESS_02_32)) |
-| `BLINK_PERIOD_MS` | 1200 | період блимання крапки на сторінці ([02_31](./session_view.page.sp.md#SP_SESS_02_31); до [DEC_41](./session_view.page.sp.md#SP_SESS_DEC_41) — `DOTS_PERIOD_MS`, період трьох крапок) |
+| `AGENT_NOTES_SHOWN` | 8 | нотаток субагента в розгорнутому вузлі дерева ([02_32](./session_view.layout.sp.md#SP_SESS_02_32)) |
+| `AGENT_NAME_MAX` | 24 | символів опису доручення, коли він називає субагента (`agentName`) без типу ([01_13](./session_view.layout.sp.md#SP_SESS_01_13)) |
+| `AGENT_ID_MAX` | 200 | символів `agent` події `sess.agentopen` ([02_32](./session_view.layout.sp.md#SP_SESS_02_32)) |
+| `BLINK_PERIOD_MS` | 1200 | період блимання крапки на сторінці ([02_31](./session_view.page.sp.md#SP_SESS_02_31); до [DEC_41](./session_view.page_decisions.sp.md#SP_SESS_DEC_41) — `DOTS_PERIOD_MS`, період трьох крапок) |
 
 Межі довжини окремих полів, які ніде більше не використано (назва об'єкта 60, ім'я секції й скрипта 32, прив'язка 10 × 200, `focus` 1–10, `weight` 1–4), стоять у таблицях полів. Числа порогів часу (`KEEPER_STALE_MS`, `REMIND_EVERY_MS`, `NARRATOR_MIN_MS`, `FOCUS_HOT_MS`, `REQUEST_START_MS`) і `REQUEST_STALE_TURNS` — стартові; живий прогін фази 11 PL_SESS їх підтвердив (розробник: «Підтвердити (Recommended)», 2026-12-01). `AGENT_PLAN_AFTER`, `ACTION_TRAIL` і `NOW_LINES` — стартові; їх звіряє живий прогін фази 17 (L12, L13).
 
@@ -230,10 +230,18 @@
 
 | Файл | Розділи | Концепт |
 |------|---------|---------|
-| [Ядро](./session_view.core.sp.md) | 01_06–01_09 стан, вимір, оповідь; 02_01–02_06 інструмент `session_view` і операції ведення, вимір, оповідач, нагадування, збереження й відновлення; 02_29–02_30 план субагента, нотатки дій; 02_34 навичка плану сесії; 02_35 ліміти плану підписки; 03_03; 04_01–04_02, 04_06; 05_01; DEC_04–DEC_07, DEC_19, DEC_33–DEC_36, DEC_43–DEC_56 | [ядро](./session_view.core.concept.md) |
-| [Сторінка й макет](./session_view.page.sp.md) | 01_10–01_16 знімок, макет, шляхи й шаблони, каталог джерел, компоненти представлення, карта, смужка; 02_07–02_16, 02_24–02_28 мова макета, «Макет», «Довідка», «Карта», типовий макет, малювання секцій, скрипти, фокус, смужка, зміни SP_VIS, подання карти, навичка карти, опис і розгортання етапу, очікування сесії, сторінка на старті й адреса в чаті; 02_31–02_33 крапка, що блимає, розгортання вузла агента, вкладка «Карта проєкту»; 03_04; 04_03; 05_05; DEC_08–DEC_12, DEC_16–DEC_18, DEC_20–DEC_32, DEC_37–DEC_42 | [сторінка й макет](./session_view.page.concept.md) |
+| [Ядро](./session_view.core.sp.md) | 01_06 стан представлення, 01_09 відповідь інструмента й коди відмов; 02_01–02_02 інструмент `session_view` і операції ведення, 02_06 збереження й відновлення; 03_03 вхід ведучого; 04_01 етап | [ядро](./session_view.core.concept.md) |
+| [Вимір](./session_view.measure.sp.md) | 01_07–01_08 стан виміру, пам'ять модуля; 02_03 вимір, 02_30 нотатки дій, 02_35 ліміти плану підписки; 04_02 вузол агента | [ядро](./session_view.core.concept.md) |
+| [Супровід ведення](./session_view.keeper.sp.md) | 02_04–02_05 оповідач, нагадування; 02_29 план субагента; 02_34 навичка плану сесії; 04_06 етап плану субагента | [ядро](./session_view.core.concept.md) |
+| [Перевірки ядра](./session_view.core_checks.sp.md) | 05_01 — для ядра, виміру й супроводу ведення | [ядро](./session_view.core.concept.md) |
+| [Рішення ядра](./session_view.core_decisions.sp.md) | DEC_04–DEC_07, DEC_19, DEC_33–DEC_36, DEC_43–DEC_56 | [ядро](./session_view.core.concept.md) |
+| [Сторінка](./session_view.page.sp.md) | 01_10 знімок, 01_16 смужка; 02_12 малювання секцій, 02_15–02_16 смужка, зміни SP_VIS, 02_27–02_28 очікування сесії, сторінка на старті й адреса в чаті, 02_31 крапка, що блимає | [сторінка й макет](./session_view.page.concept.md) |
+| [Макет](./session_view.layout.sp.md) | 01_11–01_14 макет, шляхи й шаблони, каталог джерел, компоненти представлення; 02_07–02_09 мова макета, «Макет», «Довідка», 02_11 типовий макет, 02_13 скрипти, 02_26 опис і розгортання етапу, 02_32 розгортання вузла агента; 03_04 коди макета, карти й довідки; 04_03 чинний макет | [сторінка й макет](./session_view.page.concept.md) |
+| [Карта](./session_view.map.sp.md) | 01_15 карта; 02_10 «Карта», 02_14 фокус, 02_24–02_25 подання карти, навичка карти, 02_33 вкладка «Карта проєкту» | [сторінка й макет](./session_view.page.concept.md) |
+| [Перевірки сторінки](./session_view.page_checks.sp.md) | 05_05 — для сторінки, макета й карти | [сторінка й макет](./session_view.page.concept.md) |
+| [Рішення сторінки](./session_view.page_decisions.sp.md) | DEC_08–DEC_12, DEC_16–DEC_18, DEC_20–DEC_32, DEC_37–DEC_42 | [сторінка й макет](./session_view.page.concept.md) |
 | [Підсумок ресурсів](./session_view.summary.sp.md) | 01_20–01_21 використання агента в спробі, запис кінця етапу, константи; 02_36–02_38 вимір використання, запис кінця етапу, картка підсумку; 05_07; DEC_57–DEC_60 | [ядро](./session_view.core.concept.md), 3.2 і [C_SESS_DEC_39](./session_view.core.concept.md#C_SESS_DEC_39) |
-| [Локальна мережа й телефон](./session_view.remote.sp.md) | 01_22–01_23 стан доступу, константи; 02_39–02_41 слухач локальної мережі, команда, сторінка на телефоні; 05_08; DEC_61–DEC_62 | [взаємодія](./session_view.interaction.concept.md), [C_SESS_DEC_04](./session_view.interaction.concept.md#C_SESS_DEC_04); [C_SESS_DEC_41](./session_view.page.concept.md#C_SESS_DEC_41) |
+| [Локальна мережа й телефон](./session_view.remote.sp.md) | 01_22–01_24 стан доступу, константи, сертифікати й пристрої; 02_39–02_43 слухач локальної мережі, команда, сторінка на телефоні, HTTPS, підтвердження пристрою; 05_08–05_09; DEC_61–DEC_64 | [взаємодія](./session_view.interaction.concept.md), [C_SESS_DEC_04](./session_view.interaction.concept.md#C_SESS_DEC_04); [C_SESS_DEC_41](./session_view.page.concept.md#C_SESS_DEC_41) |
 | [Взаємодія](./session_view.interaction.sp.md) | 01_17–01_19 пропозиції й діалоги, запит зі сторінки, рамка; 02_17–02_23 «Пропозиція», події сторінки, перевірка запиту, черга й доставка, текст рамки, діалог вибору, рівень; 03_05; 04_04–04_05; 05_06; DEC_13–DEC_15 | [взаємодія](./session_view.interaction.concept.md) |
 
 ## 03. Validation Rules  {#SP_SESS_03}
@@ -241,19 +249,19 @@
 ### 03_01. Хто пише й де лежить  {#SP_SESS_03_01}
 
 - Файли `sess/` і `page/session.json` пише лише мод цієї сесії. Чужу теку сесії мод не чіпає, як у [SP_VIS_03_03](./visual.sp.md#SP_VIS_03_03).
-- Теку `.session-view/` мод лише читає. Файл поза нею мод за макет не бере: імена скриптів мають форму `[a-z][a-z0-9-]*` (`SCRIPT_NAME`), а символьне посилання з `.session-view/` назовні кореня проєкту — помилка `LAYOUT_OUTSIDE` ([03_04](./session_view.page.sp.md#SP_SESS_03_04)). Справжній шлях мод бере одним `realpath -m` кореня й файлу до читання: файл поза коренем мод не відкриває.
-- Ведучий змінює стан лише інструментом `session_view`. Субагент — лише план власної роботи й власні нотатки тим самим інструментом; агента мод бере з `agentId` події хоста, а не з входу, тож субагент не змінює ні плану завдання, ні плану іншого агента ([02_29](./session_view.core.sp.md#SP_SESS_02_29)). Людина — лише подіями сторінки й командою `/visual level`. Мод — лише вимір, оповідь і доставка запитів. Поле, яке пише не той, хто має право, відхилено. Наприклад, ведучий не змінює рівня сесії, а сторінка не змінює статусу етапу ([03_05](./session_view.interaction.sp.md#SP_SESS_03_05)).
+- Теку `.session-view/` мод лише читає. Файл поза нею мод за макет не бере: імена скриптів мають форму `[a-z][a-z0-9-]*` (`SCRIPT_NAME`), а символьне посилання з `.session-view/` назовні кореня проєкту — помилка `LAYOUT_OUTSIDE` ([03_04](./session_view.layout.sp.md#SP_SESS_03_04)). Справжній шлях мод бере одним `realpath -m` кореня й файлу до читання: файл поза коренем мод не відкриває.
+- Ведучий змінює стан лише інструментом `session_view`. Субагент — лише план власної роботи й власні нотатки тим самим інструментом; агента мод бере з `agentId` події хоста, а не з входу, тож субагент не змінює ні плану завдання, ні плану іншого агента ([02_29](./session_view.keeper.sp.md#SP_SESS_02_29)). Людина — лише подіями сторінки й командою `/visual level`. Мод — лише вимір, оповідь і доставка запитів. Поле, яке пише не той, хто має право, відхилено. Наприклад, ведучий не змінює рівня сесії, а сторінка не змінює статусу етапу ([03_05](./session_view.interaction.sp.md#SP_SESS_03_05)).
 - Рівень сесії підвищує лише людина. Інструмент ведучого операції рівня не має.
 
 ### 03_02. Сумісність  {#SP_SESS_03_02}
 
-Словник компонентів представлення й каталог джерел даних підлягають правилу [SP_VIS_03_04](./visual.sp.md#SP_VIS_03_04). Аргументи й поля лише додаються, нові — необов'язкові; компоненти й джерела не видаляються й не перейменовуються; значення переліків лише додаються. Порушення — нова `SESSION_VOCAB_VERSION` і нова версія специфікації. Макет проєкту, написаний для старої версії, читається й далі. Секція з компонентом чи полем, якого вже немає, у робочому режимі показує «недоступно» з причиною, а в режимі презентації прихована; агент дістає одне попередження на секцію ([SP_SESS_02_07](./session_view.page.sp.md#SP_SESS_02_07), [C_SESS 3.9](./session_view.core.concept.md#C_SESS_03_09)).
+Словник компонентів представлення й каталог джерел даних підлягають правилу [SP_VIS_03_04](./visual.sp.md#SP_VIS_03_04). Аргументи й поля лише додаються, нові — необов'язкові; компоненти й джерела не видаляються й не перейменовуються; значення переліків лише додаються. Порушення — нова `SESSION_VOCAB_VERSION` і нова версія специфікації. Макет проєкту, написаний для старої версії, читається й далі. Секція з компонентом чи полем, якого вже немає, у робочому режимі показує «недоступно» з причиною, а в режимі презентації прихована; агент дістає одне попередження на секцію ([SP_SESS_02_07](./session_view.layout.sp.md#SP_SESS_02_07), [C_SESS 3.9](./session_view.core.concept.md#C_SESS_03_09)).
 
 Файли стану несуть `version: 1`. Файл іншої версії мод не читає, а відкладає як `.bad`, і стан починається порожнім. Файли проєкту версії не мають, крім `map.json` (`version: 1`).
 
 ## 05. Verification  {#SP_SESS_05}
 
-Функціональні перевірки — у дочірніх файлах: [ядро 05_01](./session_view.core.sp.md#SP_SESS_05_01), [сторінка 05_05](./session_view.page.sp.md#SP_SESS_05_05), [взаємодія 05_06](./session_view.interaction.sp.md#SP_SESS_05_06), [підсумок ресурсів 05_07](./session_view.summary.sp.md#SP_SESS_05_07), [локальна мережа й телефон 05_08](./session_view.remote.sp.md#SP_SESS_05_08).
+Функціональні перевірки — у дочірніх файлах: [перевірки ядра 05_01](./session_view.core_checks.sp.md#SP_SESS_05_01), [перевірки сторінки 05_05](./session_view.page_checks.sp.md#SP_SESS_05_05), [взаємодія 05_06](./session_view.interaction.sp.md#SP_SESS_05_06), [підсумок ресурсів 05_07](./session_view.summary.sp.md#SP_SESS_05_07), [локальна мережа й телефон 05_08](./session_view.remote.sp.md#SP_SESS_05_08), [HTTPS і підтвердження 05_09](./session_view.remote.sp.md#SP_SESS_05_09).
 
 ### 05_02. Інваріанти  {#SP_SESS_05_02}
 
@@ -264,8 +272,8 @@
 | До агента не доходить жоден запит, що не пройшов перевірку рівня, форми й ревізії | тест взаємодії: кожна відмова лишає запит у журналі без подання |
 | Підсумок токенів етапу = сума нових токенів запитів головного агента й субагентів у його спробах, без віднімання; читання кешу в сумі немає ([C_SESS_DEC_30](./session_view.core.concept.md#C_SESS_DEC_30)) | тест ядра на події з проби Q2 |
 | Виклик субагента не змінює плану завдання, пунктів, пропозицій, карти, макета й обліку ведучого | тест ядра: кожна операція субагента поза `plan`, `stage`, `note`, `state`, `help` — `NOT_KEEPER`, стан без змін |
-| `state` нічого не змінює ([DEC_51](./session_view.core.sp.md#SP_SESS_DEC_51)) | тест ядра: стан, `keeper` і позначка знімка до й після `state` однакові |
-| Етап, закритий модом, відкривається лише тим, що закрив мод ([DEC_48](./session_view.core.sp.md#SP_SESS_DEC_48)) | тест ядра: `open_a` змінює лише етапи з `auto` |
+| `state` нічого не змінює ([DEC_51](./session_view.core_decisions.sp.md#SP_SESS_DEC_51)) | тест ядра: стан, `keeper` і позначка знімка до й після `state` однакові |
+| Етап, закритий модом, відкривається лише тим, що закрив мод ([DEC_48](./session_view.core_decisions.sp.md#SP_SESS_DEC_48)) | тест ядра: `open_a` змінює лише етапи з `auto` |
 | Вимкнена частина нічого не реєструє й не пише | тест реєстрації з `sessionView: false` |
 | Збій оповідача, сервера чи файлу макета не змінює ведення й виміру | тести ядра й сторінки з падінням порту |
 | Мод не пише в `.session-view/` | тест сторінки: усі записи йдуть через порт теки сесії |
@@ -285,18 +293,19 @@
 | L7 | Перезавантаження плагінів зі зміненим кодом мода посеред задачі ([01_04](#SP_SESS_01_04)); відповідь зі старої вкладки на закриту пропозицію | Сторінка перепідключилась, стан той самий, проміжок без виміру позначено; стара відповідь — «відхилено: застаріла» |
 | L8 | Агент проєктує макет із помилкою, потім справний | Перша спроба — відмова з помилками за секціями, діє попередній макет; друга — новий вигляд, текстовий план у результаті |
 | L9 | Режим презентації на окремому вікні | Розробник оцінює читабельність і мову; переказ оповідача замість нотаток |
-| L10 | Ведучий без плану (або із завершеним планом) мовчить 10 хв, сторінка відкрита | Одне нагадування «немає плану» в `context` наступного результату інструмента головного агента; вік нотатки на сторінці. З фази 22 ведучий з незавершеним планом нагадування за часом не дістає ([DEC_54](./session_view.core.sp.md#SP_SESS_DEC_54)) |
-| L12 | Головний агент запускає субагента з завданням на кілька кроків (рецензія чи дослідження), сторінка відкрита | Промпт запуску субагента має рядок доручення ([02_05](./session_view.core.sp.md#SP_SESS_02_05)); субагент бачить `session_view` і без плану після `AGENT_PLAN_AFTER` викликів дістає нагадування (`context`, [DEC_35](./session_view.core.sp.md#SP_SESS_DEC_35)); оголошений план — під вузлом у дереві й під пунктом запуску в етапі; нотатки субагента — серед нотаток етапу з позначкою агента; операція головного агента від субагента — `NOT_KEEPER` |
-| L13 | Робота з викликами оболонки з описом, читанням і пошуком; порівняти числа з Claude Code | Рядок «зараз» і дерево показують поточну дію; кружок агента, що працює, блимає лише на сторінці (системне зменшення руху його зупиняє; до [DEC_41](./session_view.page.sp.md#SP_SESS_DEC_41) — три крапки); слід етапу — останні дії; токени етапу й підсумку — того самого порядку, що рядок агента Claude Code, а не сотні мільйонів; «контекст» шапки збігається з `/context` у межах останнього запиту |
-| L14 | Тихий ведучий на довгій задачі з субагентами-рецензентами (як сесія 4sharedFlutter 2026-12-09): запит людини — звичайний і команда (`/<команда> <аргументи>`, як `/dev-flow do <URL>` тієї сесії), сторінка відкрита; робота одним ходом з викликами оболонки з описами; рецензент закінчує, лишивши етап `planned` ([DEC_43](./session_view.core.sp.md#SP_SESS_DEC_43)–[DEC_46](./session_view.core.sp.md#SP_SESS_DEC_46)) | Обидва запити несуть рядок доручення (`hook_additional_context`; у VS Code — запит `sdk`); ведучий оголошує план зі статусами одним викликом, або план оповідача йде за подіями дій і запусками рецензентів далі за етап пошуку; вузол рецензента показує «виконано N з N» з етапом `skipped` і причиною; `narration.firstPrompt` запиту-команди — рядок команди з описом, без розмітки ([DEC_47](./session_view.core.sp.md#SP_SESS_DEC_47)) |
-| L15 | Ведучий і фоновий субагент за закритої сторінки, потім з відкритою (як сесія 4sharedFlutter 2026-12-10): запит-команда; фоновий субагент чекає своєї фонової задачі й прокидається; ведучий наздоганяє план; коміт ([DEC_48](./session_view.core.sp.md#SP_SESS_DEC_48)–[DEC_52](./session_view.core.sp.md#SP_SESS_DEC_52)) | Запит несе рядок доручення без вкладки, ведучий оголошує план; субагент, розбуджений після кінцевого статусу, продовжує свій план без відмов (`open_a`); `done` етапу `planned` і план зі статусами вперед — без відмов; після кінця субагента й після коміту — нагадування за подіями з рядком стану (з фази 22 — лише з незавершеним планом ведучого, [DEC_54](./session_view.core.sp.md#SP_SESS_DEC_54)); `state` показує той самий стан, що й сторінка, відкрита наприкінці |
+| L10 | Ведучий без плану (або із завершеним планом) мовчить 10 хв, сторінка відкрита | Одне нагадування «немає плану» в `context` наступного результату інструмента головного агента; вік нотатки на сторінці. З фази 22 ведучий з незавершеним планом нагадування за часом не дістає ([DEC_54](./session_view.core_decisions.sp.md#SP_SESS_DEC_54)) |
+| L12 | Головний агент запускає субагента з завданням на кілька кроків (рецензія чи дослідження), сторінка відкрита | Промпт запуску субагента має рядок доручення ([02_05](./session_view.keeper.sp.md#SP_SESS_02_05)); субагент бачить `session_view` і без плану після `AGENT_PLAN_AFTER` викликів дістає нагадування (`context`, [DEC_35](./session_view.core_decisions.sp.md#SP_SESS_DEC_35)); оголошений план — під вузлом у дереві й під пунктом запуску в етапі; нотатки субагента — серед нотаток етапу з позначкою агента; операція головного агента від субагента — `NOT_KEEPER` |
+| L13 | Робота з викликами оболонки з описом, читанням і пошуком; порівняти числа з Claude Code | Рядок «зараз» і дерево показують поточну дію; кружок агента, що працює, блимає лише на сторінці (системне зменшення руху його зупиняє; до [DEC_41](./session_view.page_decisions.sp.md#SP_SESS_DEC_41) — три крапки); слід етапу — останні дії; токени етапу й підсумку — того самого порядку, що рядок агента Claude Code, а не сотні мільйонів; «контекст» шапки збігається з `/context` у межах останнього запиту |
+| L14 | Тихий ведучий на довгій задачі з субагентами-рецензентами (як сесія 4sharedFlutter 2026-12-09): запит людини — звичайний і команда (`/<команда> <аргументи>`, як `/dev-flow do <URL>` тієї сесії), сторінка відкрита; робота одним ходом з викликами оболонки з описами; рецензент закінчує, лишивши етап `planned` ([DEC_43](./session_view.core_decisions.sp.md#SP_SESS_DEC_43)–[DEC_46](./session_view.core_decisions.sp.md#SP_SESS_DEC_46)) | Обидва запити несуть рядок доручення (`hook_additional_context`; у VS Code — запит `sdk`); ведучий оголошує план зі статусами одним викликом, або план оповідача йде за подіями дій і запусками рецензентів далі за етап пошуку; вузол рецензента показує «виконано N з N» з етапом `skipped` і причиною; `narration.firstPrompt` запиту-команди — рядок команди з описом, без розмітки ([DEC_47](./session_view.core_decisions.sp.md#SP_SESS_DEC_47)) |
+| L15 | Ведучий і фоновий субагент за закритої сторінки, потім з відкритою (як сесія 4sharedFlutter 2026-12-10): запит-команда; фоновий субагент чекає своєї фонової задачі й прокидається; ведучий наздоганяє план; коміт ([DEC_48](./session_view.core_decisions.sp.md#SP_SESS_DEC_48)–[DEC_52](./session_view.core_decisions.sp.md#SP_SESS_DEC_52)) | Запит несе рядок доручення без вкладки, ведучий оголошує план; субагент, розбуджений після кінцевого статусу, продовжує свій план без відмов (`open_a`); `done` етапу `planned` і план зі статусами вперед — без відмов; після кінця субагента й після коміту — нагадування за подіями з рядком стану (з фази 22 — лише з незавершеним планом ведучого, [DEC_54](./session_view.core_decisions.sp.md#SP_SESS_DEC_54)); `state` показує той самий стан, що й сторінка, відкрита наприкінці |
 | L16 | Запит людини з кількох кроків із фоновим субагентом за закритої сторінки (як сесія 4sharedFlutter ANDROID-7987 2026-12-11): звичайний запит без `session_view`; окремо — запит, що просить позначити межу лише після запуску фонового субагента, а потім запустити субагента на передньому плані й позначити межу після його кінця ([C_SESS_DEC_35](./session_view.core.concept.md#C_SESS_DEC_35), [C_SESS_DEC_36](./session_view.core.concept.md#C_SESS_DEC_36)) | Перелік навичок хоста має `visual:session-plan`; рядок доручення називає навичку; відкрита навичка повертає тіло; позначка межі одразу після фонового запуску переносить субагента в новий етап (відповідь `moved to <id>: subagent "…"`, вузол, пункт і метрики в новому етапі); субагент на передньому плані, що вже скінчився, лишається в етапі запуску |
-| L17 | Сесія на підписці з відкритою сторінкою: перша відповідь; довгий хід; хід із довгим фоновим субагентом, коли головний агент чекає; `/usage` поруч; простій понад `LIMIT_STALE_MS`; `/reload-plugins`; продовження закритої сесії (`--resume`) ([02_35](./session_view.core.sp.md#SP_SESS_02_35)) | До першої відповіді пар лімітів немає; далі дві пари, числа ті самі, що в `/usage` (±1 за округленням); відсоток росте посеред ходу, зокрема від роботи самого субагента; у простої з'являється «станом на»; після перезавантаження плагінів пари лишаються; після `--resume` їх немає до першої відповіді |
+| L17 | Сесія на підписці з відкритою сторінкою: перша відповідь; довгий хід; хід із довгим фоновим субагентом, коли головний агент чекає; `/usage` поруч; простій понад `LIMIT_STALE_MS`; `/reload-plugins`; продовження закритої сесії (`--resume`) ([02_35](./session_view.measure.sp.md#SP_SESS_02_35)) | До першої відповіді пар лімітів немає; далі дві пари, числа ті самі, що в `/usage` (±1 за округленням); відсоток росте посеред ходу, зокрема від роботи самого субагента; у простої з'являється «станом на»; після перезавантаження плагінів пари лишаються; після `--resume` їх немає до першої відповіді |
 | L18 | Підсумок ресурсів у чаті: сесію почато командою навички, два етапи, субагент працює через межу першого ([05_07](./session_view.summary.sp.md#SP_SESS_05_07)) | Картка під кожним викликом, що завершив етап, з рядками агентів, файлами, інструментами й навичкою команди; під останнім — таблиця завдання; у відповіді інструмента чисел немає |
 | L19 | Телефон розробника в тій самій мережі: `/visual lan`, посилання відкрито на телефоні; відповідь на діалог і повідомлення з телефона; поряд відкрито вкладку на комп'ютері; телефон засинає на хвилину й прокидається; `/visual lan off`, знову `/visual lan` ([05_08](./session_view.remote.sp.md#SP_SESS_05_08)) | Сторінка відкрилась і читається без збільшення; запити дійшли агентові в рамці; вкладка комп'ютера сітки не змінила; після сну сторінка оновилась сама; після закриття телефон показує розрив, після повторного відкриття підключається сам. Пройдено 2027-01-02: Pixel 4a, Sonnet 5.6, термінал |
+| L20 | Телефон розробника: `/visual lan`, посилання `https://…` відкрито на телефоні, попередження пройдено; спроба змінити рівень; «Керувати», код із чату, хибний і правильний; повідомлення агентові з телефона; сторінка другої сесії; `/visual lan forget` ([05_09](./session_view.remote.sp.md#SP_SESS_05_09)) | До коду телефон лише дивиться; код видно в чаті, а модель його не бачить; після коду запит дійшов агентові в рамці; друга сесія не питає ні про сертифікат, ні про код; після `forget` телефон знову лише дивиться |
 | L11 | Нова сесія в терміналі й у VS Code; запит дозволу посеред ходу; кінець ходу; вкладку відкрито кнопкою смужки; смужку закрито й повернуто | Адреса в чаті з `Open`/`Copy` (термінал) чи рядком журналу хоста (VS Code); на сторінці «чекає на вас: дозвіл» зі смугою уваги, далі «ваш хід», вкладка з позначкою; з відкритою вкладкою кнопок смужки немає; закрита смужка не повертається після перезавантаження мода, `/visual strip` повертає ([02_27](./session_view.page.sp.md#SP_SESS_02_27), [02_28](./session_view.page.sp.md#SP_SESS_02_28)) |
 
-Стан (фаза 11 PL_SESS): L1–L10 пройдено в терміналі (L3 і L5 — ще у фазах 9 і 10); L9 розробник оцінив як прийнятний. L3–L5 у VS Code і сторінка в Simple Browser — `unobserved`: розробник відклав їх у беклог PL_SESS «Живий прогін у VS Code» (2026-12-01). L11 (фаза 16, 2026-12-03): термінал — пройдено повністю (driver `strip-l11`); VS Code 2.1.334 (знімок вікна) — смужка з кнопками одним рядком, старт сторінки без дії людини, адреса рядком журналу хоста; натискання кнопок смужки, «чекає на вас: дозвіл» і «ваш хід» у VS Code — `unobserved` (той самий код, перевірено в терміналі). L12, L13 (фаза 17, 2026-12-05, термінал 2.1.334, sonnet, driver `sess-p17`, сторінка в headless Chromium): пройдено після двох змін за прогоном — рядок доручення ([DEC_35](./session_view.core.sp.md#SP_SESS_DEC_35) C, r3) і старт етапу субагента дією `done` (r4); контекст 86 952 = `/context` 87k/1m; токени субагента того ж порядку, що в Claude Code (його число — розмір останнього запиту субагента). VS Code — не запускався: фаза 17 не змінює поверхонь чату й смужки, сторінка та сама, що в Chromium. L17 (фаза 24, 2026-12-24; stream-json, 2.1.357, sonnet, `.dev_flow/cache/live-test/sess-p24/`) — пройдено: до першої відповіді й після `--resume` пар немає; далі 16 % і 10 % проти 17 % і 10 % у `/usage` через 7 с; «as of» через 15 хв простою. Відсоток від роботи субагента й зникле вікно у простої — на локальній імітації (`limit-probe`, `grow1`, `reset1`). Термінал, панель VS Code, `/reload-plugins` і `/login` — `unobserved`.
+Стан (фаза 11 PL_SESS): L1–L10 пройдено в терміналі (L3 і L5 — ще у фазах 9 і 10); L9 розробник оцінив як прийнятний. L3–L5 у VS Code і сторінка в Simple Browser — `unobserved`: розробник відклав їх у беклог PL_SESS «Живий прогін у VS Code» (2026-12-01). L11 (фаза 16, 2026-12-03): термінал — пройдено повністю (driver `strip-l11`); VS Code 2.1.334 (знімок вікна) — смужка з кнопками одним рядком, старт сторінки без дії людини, адреса рядком журналу хоста; натискання кнопок смужки, «чекає на вас: дозвіл» і «ваш хід» у VS Code — `unobserved` (той самий код, перевірено в терміналі). L12, L13 (фаза 17, 2026-12-05, термінал 2.1.334, sonnet, driver `sess-p17`, сторінка в headless Chromium): пройдено після двох змін за прогоном — рядок доручення ([DEC_35](./session_view.core_decisions.sp.md#SP_SESS_DEC_35) C, r3) і старт етапу субагента дією `done` (r4); контекст 86 952 = `/context` 87k/1m; токени субагента того ж порядку, що в Claude Code (його число — розмір останнього запиту субагента). VS Code — не запускався: фаза 17 не змінює поверхонь чату й смужки, сторінка та сама, що в Chromium. L17 (фаза 24, 2026-12-24; stream-json, 2.1.357, sonnet, `.dev_flow/cache/live-test/sess-p24/`) — пройдено: до першої відповіді й після `--resume` пар немає; далі 16 % і 10 % проти 17 % і 10 % у `/usage` через 7 с; «as of» через 15 хв простою. Відсоток від роботи субагента й зникле вікно у простої — на локальній імітації (`limit-probe`, `grow1`, `reset1`). Термінал, панель VS Code, `/reload-plugins` і `/login` — `unobserved`.
 
 ### 05_04. Крайові випадки  {#SP_SESS_05_04}
 
@@ -311,6 +320,7 @@
 - **Проєкт:** `.session-view/` — файли розробника під git; відкат мода їх не чіпає.
 - **Код:** відкат комітів плану прибирає частину цілком. Зміни SP_VIS ([02_16](./session_view.page.sp.md#SP_SESS_02_16)) лише додають: сервер без `page/session.json` поводиться як зараз.
 - **Фаза 27** (локальна мережа й телефон): `/visual lan off` закриває доступ; відкат коміту фази прибирає слухача, команду й телефонний вигляд. Поле `lan` у `page.json` старіша версія мода не читає.
+- **Фаза 28** (HTTPS і підтвердження): відкат коміту фази повертає `http` і керування за посиланням; тека `.lan` лишається й нічому не заважає.
 - **Фаза 25** (підсумок ресурсів у чаті): відкат коміту фази прибирає картку й нові лічильники; поля `AttemptMetric.main`, `AgentNode.files`, `AgentNode.skills`, `measure.turn.use` і `view.ends` старий код не читає (перевірка полів пропускає незнайомі поля), тож файли сесій лишаються придатними; новий код читає файли без цих полів як без використання.
 - **Фаза 24** (ліміти плану): відкат коміту фази прибирає пари лімітів і джерело `limits`; на диску вона нічого не зберігає. Макет проєкту, що посилається на `$/limits`, після відкату дістає помилку шляху в тій секції.
 - **Фаза 22** (поточний етап: навичка плану сесії, переприв'язка субагента, без нагадування за часом з планом, завершений план для прохань — як відсутній): відкат коміту фази повертає колишні опис інструмента, рядок доручення й нагадування; навичка `skills/session-plan/` іде разом із комітом. Формати `view.json` і `measure.json` не змінюються: вікно запуску живе лише в пам'яті модуля, а вузол, перенесений в інший етап, старий код читає як запущений у ньому.
@@ -380,82 +390,73 @@
 
 | Рішення | Питання | Файл |
 |---------|---------|------|
-| [DEC_04](./session_view.core.sp.md#SP_SESS_DEC_04) | Скільки етапів виконується водночас | ядро |
-| [DEC_05](./session_view.core.sp.md#SP_SESS_DEC_05) | Звідки дерево агентів | ядро |
-| [DEC_06](./session_view.core.sp.md#SP_SESS_DEC_06) | Куди йдуть метрики між етапами | ядро |
-| [DEC_07](./session_view.core.sp.md#SP_SESS_DEC_07) | Як нагадування доходить до ведучого | ядро |
-| [DEC_19](./session_view.core.sp.md#SP_SESS_DEC_19) | Як ділиться час ходу головного агента між етапами | ядро |
-| [DEC_08](./session_view.page.sp.md#SP_SESS_DEC_08) | Хто малює секції | сторінка |
-| [DEC_09](./session_view.page.sp.md#SP_SESS_DEC_09) | Форма шляху й шаблону | сторінка |
-| [DEC_10](./session_view.page.sp.md#SP_SESS_DEC_10) | Чи отримує агент знімок сторінки | сторінка |
-| [DEC_11](./session_view.page.sp.md#SP_SESS_DEC_11) | Режим — на сесію чи на вкладку | сторінка |
-| [DEC_12](./session_view.page.sp.md#SP_SESS_DEC_12) | Формат карти проєкту й прив'язки | сторінка |
+| [DEC_04](./session_view.core_decisions.sp.md#SP_SESS_DEC_04) | Скільки етапів виконується водночас | рішення ядра |
+| [DEC_05](./session_view.core_decisions.sp.md#SP_SESS_DEC_05) | Звідки дерево агентів | рішення ядра |
+| [DEC_06](./session_view.core_decisions.sp.md#SP_SESS_DEC_06) | Куди йдуть метрики між етапами | рішення ядра |
+| [DEC_07](./session_view.core_decisions.sp.md#SP_SESS_DEC_07) | Як нагадування доходить до ведучого | рішення ядра |
+| [DEC_19](./session_view.core_decisions.sp.md#SP_SESS_DEC_19) | Як ділиться час ходу головного агента між етапами | рішення ядра |
+| [DEC_08](./session_view.page_decisions.sp.md#SP_SESS_DEC_08) | Хто малює секції | рішення сторінки |
+| [DEC_09](./session_view.page_decisions.sp.md#SP_SESS_DEC_09) | Форма шляху й шаблону | рішення сторінки |
+| [DEC_10](./session_view.page_decisions.sp.md#SP_SESS_DEC_10) | Чи отримує агент знімок сторінки | рішення сторінки |
+| [DEC_11](./session_view.page_decisions.sp.md#SP_SESS_DEC_11) | Режим — на сесію чи на вкладку | рішення сторінки |
+| [DEC_12](./session_view.page_decisions.sp.md#SP_SESS_DEC_12) | Формат карти проєкту й прив'язки | рішення сторінки |
 | [DEC_13](./session_view.interaction.sp.md#SP_SESS_DEC_13) | Хто тримає запити, поки триває хід | взаємодія |
 | [DEC_14](./session_view.interaction.sp.md#SP_SESS_DEC_14) | Рівень сесії за замовчуванням | взаємодія |
 | [DEC_15](./session_view.interaction.sp.md#SP_SESS_DEC_15) | Коли ставиться позначка «прийнято» (`deprecated`: позначку прибрано у фазі 15) | взаємодія |
-| [DEC_16](./session_view.page.sp.md#SP_SESS_DEC_16) | Що діє, коли файл макета зламано | сторінка |
-| [DEC_17](./session_view.page.sp.md#SP_SESS_DEC_17) | Де рекомендації й приклади макетів | сторінка |
-| [DEC_18](./session_view.page.sp.md#SP_SESS_DEC_18) | Перемикачі людини: компоненти макета чи хром | сторінка |
-| [DEC_20](./session_view.page.sp.md#SP_SESS_DEC_20) | Список етапів: новий компонент чи новий вигляд смуги | сторінка |
-| [DEC_21](./session_view.page.sp.md#SP_SESS_DEC_21) | Більший шрифт презентації й вузьке вікно | сторінка |
-| [DEC_22](./session_view.page.sp.md#SP_SESS_DEC_22) | Хто ховає порожню смугу уваги | сторінка |
-| [DEC_23](./session_view.page.sp.md#SP_SESS_DEC_23) | Широка секція у вузькому вікні | сторінка |
-| [DEC_24](./session_view.page.sp.md#SP_SESS_DEC_24) | Скільки вузьких малюнків і коли сторінка бере кожен | сторінка |
-| [DEC_25](./session_view.page.sp.md#SP_SESS_DEC_25) | Де живе вибране подання карти | сторінка |
-| [DEC_26](./session_view.page.sp.md#SP_SESS_DEC_26) | Що показують дерево й плитки і звідки структура | сторінка |
-| [DEC_27](./session_view.page.sp.md#SP_SESS_DEC_27) | Як ведучий дізнається, що карти немає | сторінка |
-| [DEC_28](./session_view.page.sp.md#SP_SESS_DEC_28) | Де живе стан розгорнутих етапів | сторінка |
-| [DEC_29](./session_view.page.sp.md#SP_SESS_DEC_29) | З чого складається повний опис етапу | сторінка |
-| [DEC_30](./session_view.page.sp.md#SP_SESS_DEC_30) | Де живе закрита смужка | сторінка |
-| [DEC_31](./session_view.page.sp.md#SP_SESS_DEC_31) | Як мод знає, що стартувати сторінку можна | сторінка |
-| [DEC_32](./session_view.page.sp.md#SP_SESS_DEC_32) | Звідки «ваш хід» | сторінка |
-| [DEC_33](./session_view.core.sp.md#SP_SESS_DEC_33) | Що забирає з собою попереднє завдання і як мод ловить забуту позначку | ядро |
-| [DEC_34](./session_view.core.sp.md#SP_SESS_DEC_34) | Де живе план субагента і чим він простіший за план завдання | ядро |
-| [DEC_35](./session_view.core.sp.md#SP_SESS_DEC_35) | Як нагадування доходить до субагента | ядро |
-| [DEC_36](./session_view.core.sp.md#SP_SESS_DEC_36) | Звідки контекст головного агента | ядро |
-| [DEC_37](./session_view.page.sp.md#SP_SESS_DEC_37) | Поточна дія: у рядку «зараз» і в дереві агентів | сторінка |
-| [DEC_38](./session_view.page.sp.md#SP_SESS_DEC_38) | Чим рухаються крапки дії | сторінка |
-| [DEC_39](./session_view.page.sp.md#SP_SESS_DEC_39) | Остання дія замість слова стану; тема субагента у два рядки | сторінка |
-| [DEC_40](./session_view.page.sp.md#SP_SESS_DEC_40) | Стовпець секцій у рядку, висота секції, активні й нові субагенти першими | сторінка |
-| [DEC_41](./session_view.page.sp.md#SP_SESS_DEC_41) | Сітка за розміром сторінки, текст у rem, крапка, що блимає, дерево агентів без стану | сторінка |
-| [DEC_42](./session_view.page.sp.md#SP_SESS_DEC_42) | Як малюється вкладка карти й де живе вибір | сторінка |
-| [DEC_43](./session_view.core.sp.md#SP_SESS_DEC_43) | Як мод просить ведучого оголосити план | ядро |
-| [DEC_44](./session_view.core.sp.md#SP_SESS_DEC_44) | Що бачить оповідач у довгому ході | ядро |
-| [DEC_45](./session_view.core.sp.md#SP_SESS_DEC_45) | Чим закінчується план субагента | ядро |
-| [DEC_46](./session_view.core.sp.md#SP_SESS_DEC_46) | Як ведучий ставить план зі статусами одним викликом | ядро |
-| [DEC_47](./session_view.core.sp.md#SP_SESS_DEC_47) | Що оповідач дістає як запит, коли сесію почато командою | ядро |
-| [DEC_48](./session_view.core.sp.md#SP_SESS_DEC_48) | План субагента, що працює після кінцевого статусу | ядро |
-| [DEC_49](./session_view.core.sp.md#SP_SESS_DEC_49) | Одна таблиця переходів і виправлення етапу | ядро |
-| [DEC_50](./session_view.core.sp.md#SP_SESS_DEC_50) | Статус збережених етапів у плані | ядро |
-| [DEC_51](./session_view.core.sp.md#SP_SESS_DEC_51) | Як агент бачить і виправляє стан | ядро |
-| [DEC_52](./session_view.core.sp.md#SP_SESS_DEC_52) | Прохання й нагадування без сторінки, за часом роботи й за подіями (доповнено 2026-12-11: без нагадування за часом з планом ведучого) | ядро |
-| [DEC_53](./session_view.core.sp.md#SP_SESS_DEC_53) | Вікно запуску й що переходить разом із субагентом | ядро |
-| [DEC_54](./session_view.core.sp.md#SP_SESS_DEC_54) | Навичка плану сесії: зміст, де названо, що лишається від нагадувань | ядро |
-| [DEC_55](./session_view.core.sp.md#SP_SESS_DEC_55) | Як мод рахує час етапів, позначених пізно | ядро |
-| [DEC_56](./session_view.core.sp.md#SP_SESS_DEC_56) | Де живуть ліміти плану й коли їх показано давніми | ядро |
+| [DEC_16](./session_view.page_decisions.sp.md#SP_SESS_DEC_16) | Що діє, коли файл макета зламано | рішення сторінки |
+| [DEC_17](./session_view.page_decisions.sp.md#SP_SESS_DEC_17) | Де рекомендації й приклади макетів | рішення сторінки |
+| [DEC_18](./session_view.page_decisions.sp.md#SP_SESS_DEC_18) | Перемикачі людини: компоненти макета чи хром | рішення сторінки |
+| [DEC_20](./session_view.page_decisions.sp.md#SP_SESS_DEC_20) | Список етапів: новий компонент чи новий вигляд смуги | рішення сторінки |
+| [DEC_21](./session_view.page_decisions.sp.md#SP_SESS_DEC_21) | Більший шрифт презентації й вузьке вікно | рішення сторінки |
+| [DEC_22](./session_view.page_decisions.sp.md#SP_SESS_DEC_22) | Хто ховає порожню смугу уваги | рішення сторінки |
+| [DEC_23](./session_view.page_decisions.sp.md#SP_SESS_DEC_23) | Широка секція у вузькому вікні | рішення сторінки |
+| [DEC_24](./session_view.page_decisions.sp.md#SP_SESS_DEC_24) | Скільки вузьких малюнків і коли сторінка бере кожен | рішення сторінки |
+| [DEC_25](./session_view.page_decisions.sp.md#SP_SESS_DEC_25) | Де живе вибране подання карти | рішення сторінки |
+| [DEC_26](./session_view.page_decisions.sp.md#SP_SESS_DEC_26) | Що показують дерево й плитки і звідки структура | рішення сторінки |
+| [DEC_27](./session_view.page_decisions.sp.md#SP_SESS_DEC_27) | Як ведучий дізнається, що карти немає | рішення сторінки |
+| [DEC_28](./session_view.page_decisions.sp.md#SP_SESS_DEC_28) | Де живе стан розгорнутих етапів | рішення сторінки |
+| [DEC_29](./session_view.page_decisions.sp.md#SP_SESS_DEC_29) | З чого складається повний опис етапу | рішення сторінки |
+| [DEC_30](./session_view.page_decisions.sp.md#SP_SESS_DEC_30) | Де живе закрита смужка | рішення сторінки |
+| [DEC_31](./session_view.page_decisions.sp.md#SP_SESS_DEC_31) | Як мод знає, що стартувати сторінку можна | рішення сторінки |
+| [DEC_32](./session_view.page_decisions.sp.md#SP_SESS_DEC_32) | Звідки «ваш хід» | рішення сторінки |
+| [DEC_33](./session_view.core_decisions.sp.md#SP_SESS_DEC_33) | Що забирає з собою попереднє завдання і як мод ловить забуту позначку | рішення ядра |
+| [DEC_34](./session_view.core_decisions.sp.md#SP_SESS_DEC_34) | Де живе план субагента і чим він простіший за план завдання | рішення ядра |
+| [DEC_35](./session_view.core_decisions.sp.md#SP_SESS_DEC_35) | Як нагадування доходить до субагента | рішення ядра |
+| [DEC_36](./session_view.core_decisions.sp.md#SP_SESS_DEC_36) | Звідки контекст головного агента | рішення ядра |
+| [DEC_37](./session_view.page_decisions.sp.md#SP_SESS_DEC_37) | Поточна дія: у рядку «зараз» і в дереві агентів | рішення сторінки |
+| [DEC_38](./session_view.page_decisions.sp.md#SP_SESS_DEC_38) | Чим рухаються крапки дії | рішення сторінки |
+| [DEC_39](./session_view.page_decisions.sp.md#SP_SESS_DEC_39) | Остання дія замість слова стану; тема субагента у два рядки | рішення сторінки |
+| [DEC_40](./session_view.page_decisions.sp.md#SP_SESS_DEC_40) | Стовпець секцій у рядку, висота секції, активні й нові субагенти першими | рішення сторінки |
+| [DEC_41](./session_view.page_decisions.sp.md#SP_SESS_DEC_41) | Сітка за розміром сторінки, текст у rem, крапка, що блимає, дерево агентів без стану | рішення сторінки |
+| [DEC_42](./session_view.page_decisions.sp.md#SP_SESS_DEC_42) | Як малюється вкладка карти й де живе вибір | рішення сторінки |
+| [DEC_43](./session_view.core_decisions.sp.md#SP_SESS_DEC_43) | Як мод просить ведучого оголосити план | рішення ядра |
+| [DEC_44](./session_view.core_decisions.sp.md#SP_SESS_DEC_44) | Що бачить оповідач у довгому ході | рішення ядра |
+| [DEC_45](./session_view.core_decisions.sp.md#SP_SESS_DEC_45) | Чим закінчується план субагента | рішення ядра |
+| [DEC_46](./session_view.core_decisions.sp.md#SP_SESS_DEC_46) | Як ведучий ставить план зі статусами одним викликом | рішення ядра |
+| [DEC_47](./session_view.core_decisions.sp.md#SP_SESS_DEC_47) | Що оповідач дістає як запит, коли сесію почато командою | рішення ядра |
+| [DEC_48](./session_view.core_decisions.sp.md#SP_SESS_DEC_48) | План субагента, що працює після кінцевого статусу | рішення ядра |
+| [DEC_49](./session_view.core_decisions.sp.md#SP_SESS_DEC_49) | Одна таблиця переходів і виправлення етапу | рішення ядра |
+| [DEC_50](./session_view.core_decisions.sp.md#SP_SESS_DEC_50) | Статус збережених етапів у плані | рішення ядра |
+| [DEC_51](./session_view.core_decisions.sp.md#SP_SESS_DEC_51) | Як агент бачить і виправляє стан | рішення ядра |
+| [DEC_52](./session_view.core_decisions.sp.md#SP_SESS_DEC_52) | Прохання й нагадування без сторінки, за часом роботи й за подіями (доповнено 2026-12-11: без нагадування за часом з планом ведучого) | рішення ядра |
+| [DEC_53](./session_view.core_decisions.sp.md#SP_SESS_DEC_53) | Вікно запуску й що переходить разом із субагентом | рішення ядра |
+| [DEC_54](./session_view.core_decisions.sp.md#SP_SESS_DEC_54) | Навичка плану сесії: зміст, де названо, що лишається від нагадувань | рішення ядра |
+| [DEC_55](./session_view.core_decisions.sp.md#SP_SESS_DEC_55) | Як мод рахує час етапів, позначених пізно | рішення ядра |
+| [DEC_56](./session_view.core_decisions.sp.md#SP_SESS_DEC_56) | Де живуть ліміти плану й коли їх показано давніми | рішення ядра |
 | [DEC_57](./session_view.summary.sp.md#SP_SESS_DEC_57) | Де живе використання агента в етапі | підсумок ресурсів |
 | [DEC_58](./session_view.summary.sp.md#SP_SESS_DEC_58) | Як картка знає свій етап і звідки бере числа | підсумок ресурсів |
 | [DEC_59](./session_view.summary.sp.md#SP_SESS_DEC_59) | Звідки мод знає навичку, відкриту командою людини (замінено DEC_60) | підсумок ресурсів |
 | [DEC_60](./session_view.summary.sp.md#SP_SESS_DEC_60) | Які команди людини названі серед навичок | підсумок ресурсів |
 | [DEC_61](./session_view.remote.sp.md#SP_SESS_DEC_61) | Як сервер відкривається для мережі | локальна мережа й телефон |
 | [DEC_62](./session_view.remote.sp.md#SP_SESS_DEC_62) | Звідки малюнки телефона | локальна мережа й телефон |
+| [DEC_63](./session_view.remote.sp.md#SP_SESS_DEC_63) | Звідки сертифікат | локальна мережа й телефон |
+| [DEC_64](./session_view.remote.sp.md#SP_SESS_DEC_64) | Хто перевіряє права й де пам'ять про пристрій | локальна мережа й телефон |
 
 ## Changelog
 
 | Date | Change |
 |------|--------|
-| — | Старіші 18 записів — у [session_view.sp.log.md](./session_view.sp.log.md) |
-| 2026-12-02 | Тема проєкту C_VIS ([C_VIS_DEC_18](./visual.look.concept.md#C_VIS_DEC_18)): 01_02 — рядки `.session-view/theme.json` (мод лише читає, і з вимкненою частиною) і `.session-view/recipes.md` (мод не читає); [сторінка й макет](./session_view.page.sp.md) 01_14 — кольори агентів з палітри теми проєкту |
-| 2026-12-03 | Фаза 16 PL_SESS ([C_SESS_DEC_24](./session_view.page.concept.md#C_SESS_DEC_24)–[DEC_26](./session_view.page.concept.md#C_SESS_DEC_26)): покажчик — розділи 02_27, 02_28 і DEC_30–DEC_32 у [сторінці й макеті](./session_view.page.sp.md); 05_03 — L11; 06_01 — відкат фази 16 |
-| 2026-12-03 | Нове завдання в тій самій сесії ([C_SESS_DEC_27](./session_view.core.concept.md#C_SESS_DEC_27)): покажчик — DEC_33 і зміни 02_01, 02_02, 05_01 у [ядрі](./session_view.core.sp.md) |
-| 2026-12-05 | Плани субагентів, нотатки дій, крапки дії, міра токенів, шапка ([C_SESS_DEC_28](./session_view.core.concept.md#C_SESS_DEC_28)–[DEC_31](./session_view.page.concept.md#C_SESS_DEC_31)): 01_04 — `tokenCount`, субагент і MCP-інструменти, `tool_use_id` і `description`, `$.session.usage().context`; 01_05 — `GOAL_LINES`, `ACTION_*`, `NOW_LINES`, `AGENT_*`, `DOTS_PERIOD_MS`; 03_01 — субагент пише лише свій план; 05_02 — нові токени, виклик субагента; 05_03 — L12, L13; 06_01 — відкат фази 17; покажчик — DEC_34–DEC_38, розділи 02_29, 02_30 у [ядрі](./session_view.core.sp.md), 02_31, 02_32 у [сторінці й макеті](./session_view.page.sp.md) |
-| 2026-12-05 | Живий прогін L12, L13 фази 17: `AGENT_PLAN_AFTER` 5 → 3; L12 — рядок доручення ([DEC_35](./session_view.core.sp.md#SP_SESS_DEC_35) C); константи `AGENT_NAME_MAX`, `AGENT_ID_MAX` (рецензія r1) |
-| 2026-12-07 | Остання дія агента замість слова стану, тема субагента у два рядки ([C_SESS_DEC_29](./session_view.core.concept.md#C_SESS_DEC_29), доповнення): 02_30 у [ядрі](./session_view.core.sp.md); NowLine, граматика дерева, пункти етапу в [сторінці й макеті](./session_view.page.sp.md); покажчик — DEC_39 |
-| 2026-12-07 | Карта проєкту окремим блоком у правій колонці, блок агентів фіксованої висоти, активні й нові субагенти першими (запит розробника, `/dev-flow fix`): 01_05 — `SECTION_HEIGHT_MIN`, `SECTION_HEIGHT_MAX`; покажчик — DEC_40 |
-| 2026-12-07 | Вміст на всю ширину, текст у rem, дерево агентів без колонки стану, крапка, що блимає (запит розробника, `/dev-flow fix`, [DEC_41](./session_view.page.sp.md#SP_SESS_DEC_41)): 01_05 — `REM_UNITS`, `GRID_STEP`, `GRID_MIN`, `GRID_MAX`, `PAGE_SIZE_MAX`, `REM_MIN`, `REM_MAX`, `BLINK_PERIOD_MS` замість `DOTS_PERIOD_MS`, `SECTION_HEIGHT_*` в одиницях; покажчик — DEC_41; зміни 01_10, 01_11, 01_14, 02_12, 02_16, 02_31, 05_05 у [сторінці](./session_view.page.sp.md), 01_06 у [ядрі](./session_view.core.sp.md), 01_19, 02_18 у [взаємодії](./session_view.interaction.sp.md) |
-| 2026-12-09 | 01_05 — `MAP_INFO_REM` 40, `MAP_STACK_REM` 76 (розробник після перегляду сторінки, до коміту фази 18) |
-| 2026-12-09 | Вкладка «Карта проєкту» з інформаційною панеллю (запит розробника, `/dev-flow do`, [C_SESS_DEC_33](./session_view.page.concept.md#C_SESS_DEC_33)): 01_05 — `MAP_INFO_REM`; 02 — розділ 02_33 і DEC_37–DEC_42 у переліку файлу сторінки; 06_01 — відкат фази 18; покажчик — [DEC_42](./session_view.page.sp.md#SP_SESS_DEC_42) |
-| 2026-12-09 | 01_04 — факт хоста про `context` і `origin` хука `prompt.submit`; 01_05 — `NARRATOR_ACTIVITY_CALLS`, `NARRATOR_ACTIVITY_MAX`, `NARRATOR_HISTORY`; 05_03 — L14 (сесія 4sharedFlutter, задача `task_20261209_120957_progress-statuses`, [DEC_43](./session_view.core.sp.md#SP_SESS_DEC_43)–[DEC_46](./session_view.core.sp.md#SP_SESS_DEC_46)) |
+| — | Старіші 29 записів — у [session_view.sp.log.md](./session_view.sp.log.md) |
 | 2026-12-09 | Рецензія раунду 1 задачі `task_20261209_120957_progress-statuses`: покажчик рішень — DEC_43–DEC_46; рядок «Ядро» таблиці дочірніх — 02_29–02_30, 04_06, DEC_33–DEC_36, DEC_43–DEC_46; 01_04 і L14 — запит-команда |
 | 2026-12-09 | Задача `task_20261209_134449_narrator-command-request`: 01_04 — факт хоста про розмітку запиту-команди в `turn.start` і опис у `$.command.list()`; 01_05 — `COMMAND_LIST_MS`; покажчик рішень — DEC_47; L14 — `firstPrompt` запиту-команди |
 | 2026-12-10 | Робочий список агента ([C_SESS_DEC_34](./session_view.core.concept.md#C_SESS_DEC_34), задача `task_20261210_110818_keeper-transitions`): 01_05 — `KEEPER_STALE_MS` рахує час роботи, `EVENT_REMIND_MS`, `KEEPER_EVENTS_MAX`, `STATE_NOTES`, `STATE_STAGE_NOTES`, `STATE_ITEMS`, `STATE_MAX`; 05_02 — інваріанти `state` і `open_a`; 05_03 — L15; 06_01 — відкат фази 21; покажчик — DEC_48–DEC_52, рядок «Ядро» таблиці дочірніх |
@@ -464,3 +465,5 @@
 | 2026-12-24 | Ліміти плану ([C_SESS_DEC_38](./session_view.core.concept.md#C_SESS_DEC_38), задача `task_C_LIM`): 01_04 — факт хоста; 01_05 — `LIMIT_WARN_PERCENT`, `LIMIT_STALE_MS`, `LIMIT_CLOCK_MS`; 05_03 — L17; 06_01 — відкат фази 24; покажчик — DEC_55, DEC_56 |
 | 2026-12-25 | Підсумок ресурсів у чаті ([C_SESS_DEC_39](./session_view.core.concept.md#C_SESS_DEC_39), задача `task_20261225_083733_stage-resources`): новий дочірній файл [session_view.summary.sp.md](./session_view.summary.sp.md) (01_20–01_21, 02_36–02_38, 05_07, DEC_57–DEC_59); 01_05 — вказівник на константи підсумку; 05_03 — L18; 06_01 — фаза 25 |
 | 2027-01-02 | Сторінка в локальній мережі й на телефоні ([C_SESS_DEC_04](./session_view.interaction.concept.md#C_SESS_DEC_04), [C_SESS_DEC_41](./session_view.page.concept.md#C_SESS_DEC_41), задача `task_20270102_141300_phone-lan-page`): новий дочірній файл [session_view.remote.sp.md](./session_view.remote.sp.md) (01_22–01_23, 02_39–02_41, 05_08, DEC_61–DEC_62); 05_03 — L19; 06_01 — фаза 27 |
+| 2027-01-02 | structural-event: [ядро](./session_view.core.sp.md) і [сторінку](./session_view.page.sp.md) поділено за `hard_split` за відповідальністю (`TD_20261225_085734_sess-spec-split`): нові дочірні — [measure](./session_view.measure.sp.md), [keeper](./session_view.keeper.sp.md), [core_checks](./session_view.core_checks.sp.md), [core_decisions](./session_view.core_decisions.sp.md), [layout](./session_view.layout.sp.md), [map](./session_view.map.sp.md), [page_checks](./session_view.page_checks.sp.md), [page_decisions](./session_view.page_decisions.sp.md); ID, якорі й тексти розділів без змін; рядок Children, таблиця §02, §05 і покажчик рішень |
+| 2027-01-02 | HTTPS і підтвердження пристрою ([C_SESS_DEC_04](./session_view.interaction.concept.md#C_SESS_DEC_04) D, задача `task_20270102_150500_lan-access`): [session_view.remote.sp.md](./session_view.remote.sp.md) 01_24, 02_42, 02_43, 05_09, DEC_63–DEC_64; 05_03 — L20; 06_01 — фаза 28 |

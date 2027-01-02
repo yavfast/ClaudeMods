@@ -10,13 +10,13 @@
 **Depends on:** [Phase 9](./session_view.p09.plan.md#PL_SESS_P9) (запити зі сторінки, позначка «прийнято»), [Phase 12](./session_view.p12.plan.md#PL_SESS_P12) (список етапів), [Phase 14](./session_view.p14.plan.md#PL_SESS_P14) (стан подання й подія сторінки як зразок)
 **Implements:**
 - [C_SESS_DEC_18](./session_view.interaction.concept.md#C_SESS_DEC_18) (переглянуто: позначки «прийнято» немає), [C_SESS_DEC_23](./session_view.page.concept.md#C_SESS_DEC_23) (опис етапу під назвою, розгортання).
-- [SP_SESS_02_26](./session_view.page.sp.md#SP_SESS_02_26): текст опису, згорнутий і розгорнутий етап, дія розгортання, стан `view.openStages` ([DEC_28](./session_view.page.sp.md#SP_SESS_DEC_28), [DEC_29](./session_view.page.sp.md#SP_SESS_DEC_29)).
-- [01_13](./session_view.page.sp.md#SP_SESS_01_13), [01_14](./session_view.page.sp.md#SP_SESS_01_14): `StageView.open`, дані й граматики списку та смуги без прийняття; [02_13](./session_view.page.sp.md#SP_SESS_02_13): дія `stage` в SVG.
+- [SP_SESS_02_26](./session_view.layout.sp.md#SP_SESS_02_26): текст опису, згорнутий і розгорнутий етап, дія розгортання, стан `view.openStages` ([DEC_28](./session_view.page_decisions.sp.md#SP_SESS_DEC_28), [DEC_29](./session_view.page_decisions.sp.md#SP_SESS_DEC_29)).
+- [01_13](./session_view.layout.sp.md#SP_SESS_01_13), [01_14](./session_view.layout.sp.md#SP_SESS_01_14): `StageView.open`, дані й граматики списку та смуги без прийняття; [02_13](./session_view.layout.sp.md#SP_SESS_02_13): дія `stage` в SVG.
 - [01_18](./session_view.interaction.sp.md#SP_SESS_01_18), [01_19](./session_view.interaction.sp.md#SP_SESS_01_19), [02_18](./session_view.interaction.sp.md#SP_SESS_02_18)–[02_21](./session_view.interaction.sp.md#SP_SESS_02_21): запит без виду `accept` і цілі `stage`, читання журналу попередніх версій, подія `sess.stageopen`.
 - [01_06](./session_view.core.sp.md#SP_SESS_01_06): `view.openStages`, спроба без `accepted`; [01_05](./session_view.sp.md#SP_SESS_01_05): `STAGE_DESC_LINES`.
 
 **Verify:**
-- [SP_SESS_05_05](./session_view.page.sp.md#SP_SESS_05_05): рядки 01_14 («список етапів», «без прийняття»), 02_12 («рядок списку на вузькій ширині») і 02_26 («опис під назвою», «розгорнутий етап», «дія розгортання», «стан розгорнутих етапів») — unit.
+- [SP_SESS_05_05](./session_view.page_checks.sp.md#SP_SESS_05_05): рядки 01_14 («список етапів», «без прийняття»), 02_12 («рядок списку на вузькій ширині») і 02_26 («опис під назвою», «розгорнутий етап», «дія розгортання», «стан розгорнутих етапів») — unit.
 - [SP_SESS_05_06](./session_view.interaction.sp.md#SP_SESS_05_06): «вид `accept` прибрано», «журнал попередньої версії» — unit.
 - Переглядач `.dev_flow/cache/live-test/` зі зразковим станом: план зі згорнутими етапами, з розгорнутим виконаним і розгорнутим поточним, у світлій і темній темі на 1300 і 450 px та в презентації.
 - Сторінка в браузері: натискання рядка етапу розгортає й згортає його без ходу агента; кнопки «прийняти» немає.
@@ -48,4 +48,4 @@ Risks:
 
 | Date | Change |
 |------|--------|
-| 2026-12-02 | Створено: фаза 15 плану PL_SESS — позначку «прийнято» прибрано ([C_SESS_DEC_18](./session_view.interaction.concept.md#C_SESS_DEC_18)), опис етапу під назвою з розгортанням ([C_SESS_DEC_23](./session_view.page.concept.md#C_SESS_DEC_23), [SP_SESS_02_26](./session_view.page.sp.md#SP_SESS_02_26)) |
+| 2026-12-02 | Створено: фаза 15 плану PL_SESS — позначку «прийнято» прибрано ([C_SESS_DEC_18](./session_view.interaction.concept.md#C_SESS_DEC_18)), опис етапу під назвою з розгортанням ([C_SESS_DEC_23](./session_view.page.concept.md#C_SESS_DEC_23), [SP_SESS_02_26](./session_view.layout.sp.md#SP_SESS_02_26)) |

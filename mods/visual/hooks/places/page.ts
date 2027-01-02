@@ -15,7 +15,7 @@ import type { Action } from './actions'
 import type { ControlView } from './forms'
 import { type PaneState, paneState } from './gallery'
 import type { GalleryItem, PlacesIO, PlacesMemory } from './port'
-import type { PageStatus } from './texts'
+import { deviceAsks, devicePaired, lanPlain, type PageStatus } from './texts'
 
 /** [SP_VIS_01_09] The page server's record, `page.json` of the session folder. */
 export type PageRecord = {
@@ -37,7 +37,7 @@ export type PageRecord = {
 }
 
 /** [SP_SESS_01_22] What the server said of its listener in the local network. */
-export type PageLan = { address: string } | { reason: string }
+export type PageLan = { address: string; /** [SP_SESS_02_42] Why it is not encrypted. */ plain?: string } | { reason: string }
 
 /**
  * [SP_SESS_02_28] Who asked for a start: `person` (`/visual page`, `open-page`, the strip's `strip-open`) shows the
@@ -156,14 +156,14 @@ export function asPageRecord(value: unknown): PageRecord | null {
   return ok ? (value as PageRecord) : null
 }
 
-/** [SP_VIS_01_09] The page's address: of this machine, or [SP_SESS_01_22] of the local network with its `host`. */
-export function pageAddress(port: number, token: string, host = '127.0.0.1'): string {
-  return `http://${host}:${port}/?t=${token}`
+/** [SP_VIS_01_09] The page's address: of this machine, or [SP_SESS_01_22] of the local network with its `host`, over TLS with a certificate. */
+export function pageAddress(port: number, token: string, host = '127.0.0.1', tls = false): string {
+  return `${tls ? 'https' : 'http'}://${host}:${port}/?t=${token}`
 }
 
 /** [SP_VIS_01_09] [SP_VIS_02_17] The form of `pageAddress` in a text (the first one), or null: one home with it (rule STRUCT-01). */
 export function addressIn(text: string): string | null {
-  return /http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}\/\?t=[0-9a-f]{32}/.exec(text)?.[0] ?? null
+  return /https?:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}\/\?t=[0-9a-f]{32}/.exec(text)?.[0] ?? null
 }
 
 /** [SP_VIS_01_09] A token from 16 random bytes: 32 lower-case hex digits. */
@@ -371,6 +371,14 @@ async function serverLine(io: PlacesIO, mem: PlacesMemory, ctx: ToolContext, run
     await lanSaid(io, ctx, run, lan)
     return
   }
+  if (kind === 'PAIR' || kind === 'PAIRED') {
+    const text = pairText(kind, body)
+    // The code is for the person alone: neither it nor an unknown line goes to the log.
+    if (text === null) io.debug(`visual: page server line ignored: ${kind}`)
+    else if (!io.tell) io.debug(`visual: page server line ${kind} not shown: this host has no line for the person`)
+    else io.tell(text)
+    return
+  }
   if (kind === 'CLIENTS') {
     // [SP_SESS_02_16] The count of the server's open event streams; a run another one replaced counts nothing.
     if (!/^[0-9]{1,6}$/.test(body)) {
@@ -409,7 +417,7 @@ async function announced(io: PlacesIO, run: PageRun, address: string): Promise<s
   return before !== address && (await showAddress(io, address)) ? address : before
 }
 
-/** [SP_SESS_02_39] The body of a line `LAN` (`{"host","port"}` or `{"error"}`) as the run keeps it; null — another form. */
+/** [SP_SESS_02_39] The body of a line `LAN` (`{"host","port","tls","why"?}` or `{"error"}`) as the run keeps it; null — another form. */
 export function lanOf(body: string, token: string): PageLan | null {
   let value: unknown
   try {
@@ -420,8 +428,36 @@ export function lanOf(body: string, token: string): PageLan | null {
   if (!isObj(value)) return null
   if (typeof value.error === 'string' && value.error !== '') return { reason: firstLine(value.error, REASON_MAX) }
   if (typeof value.host !== 'string' || typeof value.port !== 'number') return null
-  const address = pageAddress(value.port, token, value.host)
-  return addressIn(address) === address ? { address } : null
+  const address = pageAddress(value.port, token, value.host, value.tls === true)
+  if (addressIn(address) !== address) return null
+  // [SP_SESS_02_42] Without a certificate the page is open and not encrypted: the person hears why.
+  return value.tls === true ? { address } : { address, plain: firstLine(typeof value.why === 'string' ? value.why : '', REASON_MAX) || 'no certificate' }
+}
+
+/** [SP_SESS_02_43] The person's line of `PAIR {"code","from","name"}` or `PAIRED {"from","name"}`; null — another form. */
+export function pairText(kind: 'PAIR' | 'PAIRED', body: string): string | null {
+  let value: unknown
+  try {
+    value = JSON.parse(body)
+  } catch {
+    return null
+  }
+  if (!isObj(value)) return null
+  const { code, from, name } = value
+  if (typeof from !== 'string' || !/^[0-9.]{7,15}$/.test(from) || typeof name !== 'string' || !/^[A-Za-z, ]{1,40}$/.test(name)) return null
+  if (kind === 'PAIRED') return devicePaired(name, from)
+  return typeof code === 'string' && /^[0-9]{6}$/.test(code) ? deviceAsks(name, from, code) : null
+}
+
+/**
+ * [SP_SESS_02_43] `/visual lan forget`: the devices confirmed on this machine, of every session's page, are forgotten
+ * (the servers read the file again by themselves). Resolves with why not, or null.
+ */
+export async function forgetDevices(io: PlacesIO): Promise<string | null> {
+  const folder = await io.context().folder()
+  if ('reason' in folder) return folder.reason
+  const ran = await io.run(['rm', '-f', `${folder.dir.slice(0, folder.dir.lastIndexOf('/'))}/.lan/devices.json`])
+  return ran.ok ? null : ran.reason
 }
 
 /**
@@ -436,6 +472,7 @@ async function lanSaid(io: PlacesIO, ctx: ToolContext, run: PageRun, lan: PageLa
   const waiters = run.lanWaiters.splice(0)
   if ('address' in lan && lan.address !== before) {
     const shown = waiters.length > 0 || (await showAddress(io, lan.address))
+    if (shown && waiters.length === 0 && lan.plain !== undefined) io.tell?.(lanPlain(lan.plain))
     // The showing awaits the host: a close or a stop meanwhile wrote its own record, kept.
     if (shown && run.record.lan !== null && !run.stopped) {
       run.record = { ...run.record, lan: lan.address }
@@ -447,10 +484,11 @@ async function lanSaid(io: PlacesIO, ctx: ToolContext, run: PageRun, lan: PageLa
 
 /**
  * [SP_SESS_02_40] `/visual lan`: the page of a running server opens to the local network. Resolves with the network
- * address, or why there is none — then the access is closed again. An open access answers its address at once.
+ * address, or why there is none — then the access is closed again. An open access answers its address at once;
+ * [SP_SESS_02_42] one without a certificate asks the server again: the person may have installed the program since.
  */
 export async function openLan(io: PlacesIO, mem: PlacesMemory, run: PageRun): Promise<PageLan> {
-  if (typeof run.record.lan === 'string' && run.lan !== null && 'address' in run.lan) return run.lan
+  if (typeof run.record.lan === 'string' && run.lan !== null && 'address' in run.lan && run.lan.plain === undefined) return run.lan
   let settle = (_: PageLan): void => {}
   const said = new Promise<PageLan>(resolve => {
     settle = resolve

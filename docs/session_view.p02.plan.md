@@ -9,15 +9,15 @@
 
 **Depends on:** [Phase 1](./session_view.p01.plan.md#PL_SESS_P1)
 **Implements:**
-- [SP_SESS_01_02](./session_view.sp.md#SP_SESS_01_02) (`sess/measure.json`), [01_07](./session_view.core.sp.md#SP_SESS_01_07), [01_08](./session_view.core.sp.md#SP_SESS_01_08).
-- [02_03](./session_view.core.sp.md#SP_SESS_02_03): вузли агентів, метрики спроб, хвилинні кошики, активність, пункти й `planDraft`. Решту 02_03 реалізують інші фази: прогрес — фаза 1 (рахує) і фаза 6 (поле ViewData); фокус зі шляхів — фаза 3; `firstPrompt` і події оповідача — фаза 4; рядок «зараз» і словесний підсумок часу — фаза 6; звірку запитів на `turn.start` і `turn.complete` — фаза 9; діалог вибору — фаза 10.
-- [02_05](./session_view.core.sp.md#SP_SESS_02_05).
+- [SP_SESS_01_02](./session_view.sp.md#SP_SESS_01_02) (`sess/measure.json`), [01_07](./session_view.measure.sp.md#SP_SESS_01_07), [01_08](./session_view.measure.sp.md#SP_SESS_01_08).
+- [02_03](./session_view.measure.sp.md#SP_SESS_02_03): вузли агентів, метрики спроб, хвилинні кошики, активність, пункти й `planDraft`. Решту 02_03 реалізують інші фази: прогрес — фаза 1 (рахує) і фаза 6 (поле ViewData); фокус зі шляхів — фаза 3; `firstPrompt` і події оповідача — фаза 4; рядок «зараз» і словесний підсумок часу — фаза 6; звірку запитів на `turn.start` і `turn.complete` — фаза 9; діалог вибору — фаза 10.
+- [02_05](./session_view.keeper.sp.md#SP_SESS_02_05).
 - [02_06](./session_view.core.sp.md#SP_SESS_02_06): запис виміру, відновлення — `gap`, вузли `waiting`, пам'ять модуля.
-- [04_02](./session_view.core.sp.md#SP_SESS_04_02), [DEC_05](./session_view.core.sp.md#SP_SESS_DEC_05), [DEC_06](./session_view.core.sp.md#SP_SESS_DEC_06), [DEC_07](./session_view.core.sp.md#SP_SESS_DEC_07), [DEC_19](./session_view.core.sp.md#SP_SESS_DEC_19) (рішення розробника посеред фази: час ходу головного агента ділиться на межах етапу; частку відносить `runOp` у `tool.ts`).
+- [04_02](./session_view.measure.sp.md#SP_SESS_04_02), [DEC_05](./session_view.core_decisions.sp.md#SP_SESS_DEC_05), [DEC_06](./session_view.core_decisions.sp.md#SP_SESS_DEC_06), [DEC_07](./session_view.core_decisions.sp.md#SP_SESS_DEC_07), [DEC_19](./session_view.core_decisions.sp.md#SP_SESS_DEC_19) (рішення розробника посеред фази: час ходу головного агента ділиться на межах етапу; частку відносить `runOp` у `tool.ts`).
 - Факти хоста [01_04](./session_view.sp.md#SP_SESS_01_04): проби Q1–Q2, `agent.spawn`, `ExitPlanMode`, `context` без `deny`.
 
 **Verify:**
-- [SP_SESS_05_01](./session_view.core.sp.md#SP_SESS_05_01):
+- [SP_SESS_05_01](./session_view.core_checks.sp.md#SP_SESS_05_01):
   - рядки «02_03» — токени без подвійного обліку, хід через межу етапу, порядок подій запуску, метрики субагента в етапі запуску, план режиму планування, фоновий агент, метрики поза етапами;
   - рядки «02_05» — нагадування, відмова інструмента; `AskUserQuestion` нагадування не несе, `ExitPlanMode` — несе;
   - рядки «02_06» — зміна двох файлів і зміна одного; компактизація.

@@ -174,7 +174,7 @@ summary: { type: 'string' }   // while checkShape refuses `summary is too long (
 When a call keeps part of what was there before (statuses, attempts, items), the answer names each kept entry with the value it kept, e.g. `kept from the earlier plan with their status: a done, b running`. A bare count (`5 kept`) lets the agent read the word as "kept the definitions" and act on a state it does not know it has.
 
 ### Why
-In 4sharedFlutter (2026-12-03) the keeper declared the plan of a new task and got `6 stages (5 kept from the earlier plan)`; it read "kept" as kept stage definitions, not statuses, and worked on with five stages already done until a refusal two calls later ([C_SESS_DEC_27](../../docs/session_view.core.concept.md#C_SESS_DEC_27), [SP_SESS_DEC_33](../../docs/session_view.core.sp.md#SP_SESS_DEC_33)).
+In 4sharedFlutter (2026-12-03) the keeper declared the plan of a new task and got `6 stages (5 kept from the earlier plan)`; it read "kept" as kept stage definitions, not statuses, and worked on with five stages already done until a refusal two calls later ([C_SESS_DEC_27](../../docs/session_view.core.concept.md#C_SESS_DEC_27), [SP_SESS_DEC_33](../../docs/session_view.core_decisions.sp.md#SP_SESS_DEC_33)).
 
 ### Examples
 
@@ -189,7 +189,7 @@ const statuses = keptStages.length === 0 ? '' : ` with their status: ${keptStage
 summary: `plan rev ${rev}: ${counted(stages.length, 'stage')} (${kept} kept from the earlier plan)`
 ```
 
-**Provenance:** task `task_20261203_160950_new-task-stages` (fix), [SP_SESS_DEC_33](../../docs/session_view.core.sp.md#SP_SESS_DEC_33).
+**Provenance:** task `task_20261203_160950_new-task-stages` (fix), [SP_SESS_DEC_33](../../docs/session_view.core_decisions.sp.md#SP_SESS_DEC_33).
 
 ## STRUCT-08 — Name a mod's own tools by their full host names in a text the agent reads where no call of them stands before it (should)  {#STRUCT-08}
 

@@ -195,6 +195,7 @@ export class FakePlaces implements PlacesIO {
   session?: (event: Record<string, unknown>) => Promise<boolean>
   announce?: (address: string) => Promise<{ shown: true } | { shown: false; reason: string }>
   showStrip?: () => Promise<boolean>
+  tell?: (text: string) => void
   invalidate() {
     this.onInvalidate?.()
   }

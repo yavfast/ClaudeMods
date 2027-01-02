@@ -11,13 +11,17 @@
 # the server and the page behave as before.
 # [SP_SESS_02_39] While the snapshot `page/state.json` carries `lan` (a number, new at each opening), a second listener
 # serves the same page with the same token on the machine's address in the local network; stdout says
-# `LAN {"host":"<IPv4>","port":<n>}` or `LAN {"error":"<why>"}` when that changes.
+# `LAN {"host":"<IPv4>","port":<n>,"tls":true}` (`"tls":false` with `why` — no certificate, [SP_SESS_02_42]) or
+# `LAN {"error":"<why>"}` when that changes.
+# [SP_SESS_02_43] A device of the network only looks until the person confirms it with a code from the chat:
+# `PAIR {"code","from","name"}` gives the mod the code to show, `PAIRED {"from","name"}` says it was typed.
 # It exits when its parent process is gone (the host), or once the snapshot says `"status":"stopped"`.
 
 import hmac
 import ipaddress
 import json
 import os
+import re
 import socket
 import socketserver
 import sys
@@ -25,6 +29,11 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+
+# No __pycache__ in the mod's folder.
+sys.dont_write_bytecode = True
+from certs import NoCertificate, certificate, shared_folder  # noqa: E402
+from devices import DEVICE_S, Codes, Devices, cookie_name, key_in, name_of  # noqa: E402
 
 SESSION_DIR, WANTED_PORT, TOKEN = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 POLL_S, PING_S, MAX_BYTES = int(sys.argv[4]) / 1000, int(sys.argv[5]) / 1000, int(sys.argv[6])
@@ -37,6 +46,11 @@ STATE = os.path.join(SESSION_DIR, 'page', 'state.json')
 SESSION = os.path.join(SESSION_DIR, 'page', 'session.json')
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'page.xhtml'), 'rb') as f:
     DOCUMENT = f.read()
+
+# [SP_SESS_02_43] What a device no one confirmed may send: the events that change only how the page looks.
+VIEW_EVENTS = {'select', 'view', 'rep', 'sess.mode', 'sess.mapview', 'sess.stageopen', 'sess.agentopen', 'sess.width'}
+SHARED = shared_folder(SESSION_DIR)
+DEVICES, CODES = Devices(SHARED), Codes()
 
 OUT = threading.Lock()
 CLIENTS = [0]
@@ -103,9 +117,18 @@ class Handler(BaseHTTPRequestHandler):
         given = parse_qs(urlparse(self.path).query).get('t', [''])[0]
         return hmac.compare_digest(given.encode(), TOKEN.encode())
 
-    def plain(self, code, close=False):
+    def control(self):
+        """[SP_SESS_02_43] Whether the request may do more than look: this machine's, or a confirmed device's."""
+        return self.server.local or DEVICES.knows(key_in(self.headers.get('Cookie'), self.server.authority is not None))
+
+    def you(self):
+        return json.dumps({'remote': not self.server.local, 'control': self.control(), 'tls': self.server.authority is not None})
+
+    def plain(self, code, close=False, cookie=None):
         self.send_response(code)
         self.send_header('Content-Length', '0')
+        if cookie is not None:
+            self.send_header('Set-Cookie', cookie)
         if close:
             self.send_header('Connection', 'close')
             self.close_connection = True
@@ -125,7 +148,23 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == '/events':
             return self.events()
+        if path == '/ca.crt' and self.server.authority is not None:
+            return self.authority()
         self.plain(404)
+
+    def authority(self):
+        """[SP_SESS_02_42] The certificate of the local authority, for a device whose owner wants no warning."""
+        try:
+            with open(self.server.authority, 'rb') as f:
+                text = f.read()
+        except OSError:
+            return self.plain(404)
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/x-x509-ca-cert')
+        self.send_header('Content-Disposition', 'attachment; filename="session-page-ca.crt"')
+        self.send_header('Content-Length', str(len(text)))
+        self.end_headers()
+        self.wfile.write(text)
 
     def events(self):
         self.send_response(200)
@@ -136,10 +175,17 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
         sent = None
         sent_session = None
+        sent_you = None
         pinged = time.monotonic()
         connected(1)
         try:
             while not self.server.closed:
+                # [SP_SESS_02_43] First what this tab may do, then again when that changed.
+                you = self.you()
+                if you != sent_you:
+                    sent_you = you
+                    self.wfile.write(sse('you', you))
+                    self.wfile.flush()
                 ident, text = read_state()
                 if ident is not None and ident != sent:
                     sent = ident
@@ -166,7 +212,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed():
             return self.plain(403, close=True)
-        if urlparse(self.path).path != '/event':
+        path = urlparse(self.path).path
+        if path not in ('/event', '/pair'):
             return self.plain(404, close=True)
         try:
             length = int(self.headers.get('Content-Length') or '0')
@@ -179,16 +226,49 @@ class Handler(BaseHTTPRequestHandler):
             value = json.loads(body.decode('utf-8'))
         except (UnicodeDecodeError, ValueError):
             return self.plain(400)
-        if not isinstance(value, dict) or not isinstance(value.get('type'), str) or not isinstance(value.get('id'), str):
+        if not isinstance(value, dict):
             return self.plain(400)
+        if path == '/pair':
+            return self.pair(value)
+        if not isinstance(value.get('type'), str) or not isinstance(value.get('id'), str):
+            return self.plain(400)
+        if value['type'] not in VIEW_EVENTS and not self.control():
+            return self.plain(403)
         emit('EVENT', value)
         self.plain(204)
+
+    def pair(self, value):
+        """[SP_SESS_02_43] A device asks for a code (`{}`) or gives the one the person read in the chat (`{"code"}`)."""
+        code = value.get('code')
+        if value and not (len(value) == 1 and isinstance(code, str) and re.fullmatch('[0-9]{6}', code)):
+            return self.plain(400)
+        if self.control():
+            return self.plain(204)
+        address, name = self.client_address[0], name_of(self.headers.get('User-Agent') or '')
+        if not value:
+            status, made = CODES.ask(address)
+            if made is not None:
+                emit('PAIR', {'code': made, 'from': address, 'name': name})
+            return self.plain(status)
+        try:
+            status, key = CODES.answer(address, code, lambda: DEVICES.add(name))
+        except OSError:
+            return self.plain(500)
+        if key is None:
+            return self.plain(status)
+        emit('PAIRED', {'from': address, 'name': name})
+        tls = self.server.authority is not None
+        secure = '; Secure' if tls else ''
+        self.plain(status, cookie=cookie_name(tls) + '=' + key + '; Path=/; Max-Age=' + str(DEVICE_S) + '; HttpOnly; SameSite=Strict' + secure)
 
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
     closed = False
+    # [SP_SESS_02_43] The listener of this machine; [SP_SESS_02_42] the authority's certificate file of one with TLS.
+    local = True
+    authority = None
 
     def server_bind(self):
         # HTTPServer.server_bind asks the DNS for the address's name: seconds in a network whose DNS does not answer.
@@ -200,9 +280,11 @@ class LanServer(Server):
     """[SP_SESS_02_39] The listener of the local network. `close` ends every connection it took: a browser that kept one
     would go on asking a closed listener, after the access opens again too."""
 
-    def __init__(self, *args):
-        self.taken = set()
-        super().__init__(*args)
+    local = False
+
+    def __init__(self, address, handler, context, authority):
+        self.taken, self.context, self.authority = set(), context, authority
+        super().__init__(address, handler)
 
     def get_request(self):
         # A phone that sleeps or leaves the network closes nothing: unanswered data ends the connection, and so does a
@@ -211,8 +293,15 @@ class LanServer(Server):
         conn.settimeout(LAN_SILENT_S)
         if hasattr(socket, 'TCP_USER_TIMEOUT'):
             conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, LAN_SILENT_S * 1000)
+        if self.context is not None:
+            # The handshake waits for the connection's own thread: a silent device holds nobody else.
+            conn = self.context.wrap_socket(conn, server_side=True, do_handshake_on_connect=False)
         self.taken.add(conn)
         return conn, address
+
+    def handle_error(self, request, client_address):
+        # A device that refused the certificate or left: nothing of the server's own.
+        pass
 
     def shutdown_request(self, request):
         self.taken.discard(request)
@@ -228,7 +317,9 @@ class LanServer(Server):
         self.server_close()
         for conn in list(self.taken):
             try:
-                conn.shutdown(socket.SHUT_RDWR)
+                # The plain socket's: SSLSocket.shutdown drops the encryption first, and a stream's write in that moment
+                # would go out readable.
+                socket.socket.shutdown(conn, socket.SHUT_RDWR)
             except OSError:
                 # Ended by its own side meanwhile.
                 pass
@@ -248,24 +339,37 @@ def lan_address():
     return (host, None) if address.is_private else (None, host + ' is not a private address')
 
 
-def lan_step(lan, port):
+def lan_step(lan, port, anew):
     """[SP_SESS_02_39] The listener for the machine's address of now — the one given while the address is the same —
-    and what the line `LAN` says of it."""
+    and what the line `LAN` says of it. `anew`: the person asked again, so a listener without a certificate tries for one."""
     host, why = lan_address()
     if lan is not None and lan.server_address[0] != host:
         lan.close()
         lan = None
     if host is None:
         return None, {'error': why}
-    if lan is None:
+    if lan is not None and (lan.authority is not None or not anew):
+        return lan, lan.said
+    # [SP_SESS_02_42] With no certificate the page opens all the same, and the person hears that it is not encrypted.
+    context, authority, plain = None, None, None
+    try:
+        context, authority = certificate(SHARED, host)
+    except NoCertificate as e:
+        plain = str(e)
+    if lan is not None:
+        if context is None:
+            lan.said['why'] = plain
+            return lan, dict(lan.said)
+        lan.close()
+    try:
+        lan = LanServer((host, port), Handler, context, authority).open()
+    except OSError:
         try:
-            lan = LanServer((host, port), Handler).open()
-        except OSError:
-            try:
-                lan = LanServer((host, 0), Handler).open()
-            except OSError as e:
-                return None, {'error': e.strerror or str(e)}
-    return lan, {'host': host, 'port': lan.server_address[1]}
+            lan = LanServer((host, 0), Handler, context, authority).open()
+        except OSError as e:
+            return None, {'error': e.strerror or str(e)}
+    lan.said = {'host': host, 'port': lan.server_address[1], 'tls': plain is None, **({} if plain is None else {'why': plain})}
+    return lan, dict(lan.said)
 
 
 def watch(parent, port):
@@ -290,8 +394,8 @@ def watch(parent, port):
                 lan.close()
                 lan = None
         elif looked is None or time.monotonic() - looked >= LAN_CHECK_S:
+            lan, line = lan_step(lan, port, looked is None)
             looked = time.monotonic()
-            lan, line = lan_step(lan, port)
             if line != said:
                 said = line
                 emit('LAN', line)

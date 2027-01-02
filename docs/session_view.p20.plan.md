@@ -9,11 +9,11 @@
 
 **Depends on:** [Phase 4](./session_view.p04.plan.md#PL_SESS_P4) (оповідач), [Phase 19](./session_view.p19.plan.md#PL_SESS_P19) (інструкція й вхід оповідача).
 **Implements:**
-- Ядро: [SP_SESS_01_06](./session_view.core.sp.md#SP_SESS_01_06) і [02_03](./session_view.core.sp.md#SP_SESS_02_03) (`narration.firstPrompt` запиту-команди), [02_04](./session_view.core.sp.md#SP_SESS_02_04) («Запит-команда», рядок інструкції), [DEC_47](./session_view.core.sp.md#SP_SESS_DEC_47).
+- Ядро: [SP_SESS_01_06](./session_view.core.sp.md#SP_SESS_01_06) і [02_03](./session_view.measure.sp.md#SP_SESS_02_03) (`narration.firstPrompt` запиту-команди), [02_04](./session_view.keeper.sp.md#SP_SESS_02_04) («Запит-команда», рядок інструкції), [DEC_47](./session_view.core_decisions.sp.md#SP_SESS_DEC_47).
 - Парасолька: константа `COMMAND_LIST_MS` ([SP_SESS_01_05](./session_view.sp.md#SP_SESS_01_05)), факт хоста про розмітку запиту-команди й опис у списку команд ([01_04](./session_view.sp.md#SP_SESS_01_04)).
 
 **Verify:**
-- [SP_SESS_05_01](./session_view.core.sp.md#SP_SESS_05_01): рядок 02_04 «запит-команда» — unit.
+- [SP_SESS_05_01](./session_view.core_checks.sp.md#SP_SESS_05_01): рядок 02_04 «запит-команда» — unit.
 - Регресія: рядки 05_01 оповідача (план з подій, історія й точки перевірки) і звірки запитів сторінки на `turn.start` — зелені; хід із текстом без розмітки дає `firstPrompt` як до фази.
 - Живий прогін: легка форма L14 ([SP_SESS_05_03](./session_view.sp.md#SP_SESS_05_03)) у VS Code-хості stream-json — перший запит `/survey tally` з відкритою сторінкою, `narration.firstPrompt` у `sess/view.json` — `/survey tally — command: <опис>`; інакше `unobserved` з причиною.
 - Тести, яких торкнулась фаза (тимчасова тека з `hooks/` і цими файлами тестів), `tsc`, `claude plugin validate mods/visual` — зелені на кінцевому дереві.

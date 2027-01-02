@@ -207,8 +207,30 @@ export const CMD_LAN_CLOSED = 'page closed to the local network'
 export const CMD_LAN_NOT_CLOSED = 'page not closed to the local network (see the debug log)'
 
 /** [SP_SESS_02_40] `lan`: the network address on a line of its own, as `page` gives its address. */
-export function cmdLan(address: string): string {
-  return `page open to the local network\n${address}`
+export function cmdLan(address: string, plain?: string): string {
+  // [SP_SESS_02_42] Without a certificate the person hears that the traffic can be read, and why.
+  return `page open to the local network${plain === undefined ? '' : `, not encrypted: ${plain}`}\n${address}`
+}
+
+/** [SP_SESS_02_39] Beside a network address nobody asked for. */
+export function lanPlain(why: string): string {
+  return `the page's network address is not encrypted: ${why}`
+}
+
+/** [SP_SESS_02_43] `lan forget`: no device of the network controls a session page any more. */
+export const CMD_LAN_FORGOTTEN = 'confirmed devices forgotten: each asks for a code again'
+export function cmdLanNotForgotten(reason: string): string {
+  return `devices not forgotten: ${reason}`
+}
+
+/** [SP_SESS_02_43] The person's line with the code a device of the network asked for: the model never sees it. */
+export function deviceAsks(name: string, from: string, code: string): string {
+  return `a device asks to control the session page: ${name}, ${from}. Code ${code}, good for 5 min; not yours — leave it`
+}
+
+/** [SP_SESS_02_43] The code was typed on the device. */
+export function devicePaired(name: string, from: string): string {
+  return `device confirmed for 30 days: ${name}, ${from}; /visual lan forget takes every confirmation back`
 }
 
 /** [SP_SESS_02_40] `lan`: the page did not open to the network. */

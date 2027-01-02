@@ -10,11 +10,11 @@
 **Depends on:** [Phase 2](./session_view.p02.plan.md#PL_SESS_P2) (вимір), [Phase 17](./session_view.p17.plan.md#PL_SESS_P17) (рядок вартості шапки, контекст головного агента).
 **Implements:**
 - Концепт: [C_SESS_DEC_38](./session_view.core.concept.md#C_SESS_DEC_38).
-- Ядро: [SP_SESS_01_08](./session_view.core.sp.md#SP_SESS_01_08) (`limits`, `limitsDueAt`), [02_35](./session_view.core.sp.md#SP_SESS_02_35), [DEC_56](./session_view.core.sp.md#SP_SESS_DEC_56).
-- Сторінка: [SP_SESS_01_13](./session_view.page.sp.md#SP_SESS_01_13) (`limits`), [01_14](./session_view.page.sp.md#SP_SESS_01_14) (пари шапки).
+- Ядро: [SP_SESS_01_08](./session_view.measure.sp.md#SP_SESS_01_08) (`limits`, `limitsDueAt`), [02_35](./session_view.measure.sp.md#SP_SESS_02_35), [DEC_56](./session_view.core_decisions.sp.md#SP_SESS_DEC_56).
+- Сторінка: [SP_SESS_01_13](./session_view.layout.sp.md#SP_SESS_01_13) (`limits`), [01_14](./session_view.layout.sp.md#SP_SESS_01_14) (пари шапки).
 
 **Verify:**
-- [SP_SESS_05_01](./session_view.core.sp.md#SP_SESS_05_01), рядки 02_35 (розбір, події, подання, таймер простою); функціональна таблиця сторінки, «шапка: ліміти плану» — unit.
+- [SP_SESS_05_01](./session_view.core_checks.sp.md#SP_SESS_05_01), рядки 02_35 (розбір, події, подання, таймер простою); функціональна таблиця сторінки, «шапка: ліміти плану» — unit.
 - Регресія: тести `session.measure`, `session.draw`, `session.layout`, `session.snapshot`, `session.state` зелені; шапка без лімітів малюється, як раніше.
 - `tsc`, `claude plugin validate mods/visual` — зелені на кінцевому дереві.
 - L17 ([SP_SESS_05_03](./session_view.sp.md#SP_SESS_05_03)) — жива сесія на підписці; звірка з `/usage`, хід із довгим фоновим субагентом.
@@ -30,7 +30,7 @@ What to do:
 
 ## Design Decisions
 
-Джерело, місце й вигляд — рішення розробника ([C_SESS_DEC_38](./session_view.core.concept.md#C_SESS_DEC_38)); де живуть числа й що є миттю виміру — рішення агента ([DEC_56](./session_view.core.sp.md#SP_SESS_DEC_56)).
+Джерело, місце й вигляд — рішення розробника ([C_SESS_DEC_38](./session_view.core.concept.md#C_SESS_DEC_38)); де живуть числа й що є миттю виміру — рішення агента ([DEC_56](./session_view.core_decisions.sp.md#SP_SESS_DEC_56)).
 
 ## Changelog
 

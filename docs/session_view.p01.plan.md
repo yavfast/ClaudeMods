@@ -8,9 +8,9 @@
 ### Phase 1 — Каркас частини, стан та інструмент ведучого (`hooks/session/`) [DONE]  {#PL_SESS_P1}
 
 **Depends on:** [PL_VIS](./visual.plan.md) — мод `visual`, фази 1–13
-**Implements:** [SP_SESS_01_01](./session_view.sp.md#SP_SESS_01_01), [01_02](./session_view.sp.md#SP_SESS_01_02) (`sess/view.json`; читання трьох файлів стану), [01_03](./session_view.sp.md#SP_SESS_01_03) (default — за [DEC_01](./session_view.plan.md#PL_SESS_DEC_01)), [01_05](./session_view.sp.md#SP_SESS_01_05), [01_06](./session_view.core.sp.md#SP_SESS_01_06), [01_09](./session_view.core.sp.md#SP_SESS_01_09), [02_01](./session_view.core.sp.md#SP_SESS_02_01) (інструмент, таблиця операцій, `TOOL_TEXT_SESS` з рядками операцій цієї фази), [02_02](./session_view.core.sp.md#SP_SESS_02_02) (`plan`, `stage`, `item`, `note`), [02_06](./session_view.core.sp.md#SP_SESS_02_06) (ланцюг змін, черги запису, читання, `.bad`, зміна сесії), [03_01](./session_view.sp.md#SP_SESS_03_01) (хто пише `sess/`), [03_02](./session_view.sp.md#SP_SESS_03_02) (версія файлів стану), [03_03](./session_view.core.sp.md#SP_SESS_03_03), [04_01](./session_view.core.sp.md#SP_SESS_04_01), [DEC_04](./session_view.core.sp.md#SP_SESS_DEC_04), [DEC_14](./session_view.interaction.sp.md#SP_SESS_DEC_14) (рівень `choice` нового стану), [02_03](./session_view.core.sp.md#SP_SESS_02_03) («Прогрес»: розрахунок; поле ViewData — фаза 6)
+**Implements:** [SP_SESS_01_01](./session_view.sp.md#SP_SESS_01_01), [01_02](./session_view.sp.md#SP_SESS_01_02) (`sess/view.json`; читання трьох файлів стану), [01_03](./session_view.sp.md#SP_SESS_01_03) (default — за [DEC_01](./session_view.plan.md#PL_SESS_DEC_01)), [01_05](./session_view.sp.md#SP_SESS_01_05), [01_06](./session_view.core.sp.md#SP_SESS_01_06), [01_09](./session_view.core.sp.md#SP_SESS_01_09), [02_01](./session_view.core.sp.md#SP_SESS_02_01) (інструмент, таблиця операцій, `TOOL_TEXT_SESS` з рядками операцій цієї фази), [02_02](./session_view.core.sp.md#SP_SESS_02_02) (`plan`, `stage`, `item`, `note`), [02_06](./session_view.core.sp.md#SP_SESS_02_06) (ланцюг змін, черги запису, читання, `.bad`, зміна сесії), [03_01](./session_view.sp.md#SP_SESS_03_01) (хто пише `sess/`), [03_02](./session_view.sp.md#SP_SESS_03_02) (версія файлів стану), [03_03](./session_view.core.sp.md#SP_SESS_03_03), [04_01](./session_view.core.sp.md#SP_SESS_04_01), [DEC_04](./session_view.core_decisions.sp.md#SP_SESS_DEC_04), [DEC_14](./session_view.interaction.sp.md#SP_SESS_DEC_14) (рівень `choice` нового стану), [02_03](./session_view.measure.sp.md#SP_SESS_02_03) («Прогрес»: розрахунок; поле ViewData — фаза 6)
 **Verify:**
-- [SP_SESS_05_01](./session_view.core.sp.md#SP_SESS_05_01): рядки «02_02 plan» (новий план, заміна зі збереженням, план без етапу, що виконується, повтор), «04_01» (`start`, коли інший виконується; `done` з `then`; `then` не можна; повернення; повернення без причини), «02_06 пошкоджений файл».
+- [SP_SESS_05_01](./session_view.core_checks.sp.md#SP_SESS_05_01): рядки «02_02 plan» (новий план, заміна зі збереженням, план без етапу, що виконується, повтор), «04_01» (`start`, коли інший виконується; `done` з `then`; `then` не можна; повернення; повернення без причини), «02_06 пошкоджений файл».
 - [SP_SESS_05_02](./session_view.sp.md#SP_SESS_05_02): «Етап, що виконується, щонайбільше один»; «Вимкнена частина нічого не реєструє й не пише» (реєстрація з `sessionView: false`).
 - Поза специфікацією: `claude plugin validate mods/visual` з полем `userConfig`.
 - Поза специфікацією: жива проба — у новому процесі значення `sessionView` доходить до `register(on, options)`, `/config` має рядок «Session view · visual», виклик `op plan` пише `sess/view.json`.
@@ -26,7 +26,7 @@ What to do:
 - `hooks/session/types.ts`:
   - типи [01_01](./session_view.sp.md#SP_SESS_01_01);
   - `ViewState` з `Task`, `Plan`, `Stage`, `Attempt`, `Item`, `Note`;
-  - порожні форми `MeasureState` ([01_07](./session_view.core.sp.md#SP_SESS_01_07)) і `RequestLog` ([01_18](./session_view.interaction.sp.md#SP_SESS_01_18)), щоб ланцюг і читання з першої фази охоплювали всі три файли.
+  - порожні форми `MeasureState` ([01_07](./session_view.measure.sp.md#SP_SESS_01_07)) і `RequestLog` ([01_18](./session_view.interaction.sp.md#SP_SESS_01_18)), щоб ланцюг і читання з першої фази охоплювали всі три файли.
 - `hooks/session/text.ts`: обробка рядків ведучого — обрізати краї, прибрати керівні символи, замінити переведення рядка пробілом. Робити проходом за індексом (PERF-01). Тут же перевірка форм `StageId` і `ObjectId`.
 - `hooks/session/port.ts`: порт `SessionIO`. Ця фаза дає файли теки сесії (через `HostIO` і помічники `hooks/store.ts`), годинник і журнал налагодження; наступні фази додають решту.
 - `hooks/session/state.ts`:
@@ -36,7 +36,7 @@ What to do:
   - зміна сесії (`session.start` або `turn.start` з іншим `session_id`) → нова тека й нове читання (CONC-01).
 - `hooks/session/keeper.ts`:
   - операції `plan`, `stage` (переходи 04_01 з `then`, `return` з `reason`), `item`, `note` з правилами `unchanged`;
-  - прогрес ([02_03](./session_view.core.sp.md#SP_SESS_02_03), «Прогрес»);
+  - прогрес ([02_03](./session_view.measure.sp.md#SP_SESS_02_03), «Прогрес»);
   - тексти результату 01_09;
   - облік `keeper.lastCallAt` і `keeper.calls` на кожному виклику з відповіддю `ok` чи `unchanged` ([02_01](./session_view.core.sp.md#SP_SESS_02_01): «Кожен виклик, крім `help` і `layout`»; відмова стану не змінює), позначка `snapshotDue`.
 - `hooks/session/tool.ts`:

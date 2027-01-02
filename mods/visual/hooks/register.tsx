@@ -286,6 +286,7 @@ function placesIO($: EngineInterface): PlacesIO {
     },
     now: () => Date.now(),
     debug: text => $.ui.log(text, { to: 'debug' }),
+    tell: text => $.ui.log(text),
     page: {
       spawn: argv => $.process.spawn({ argv }),
       root: $.plugin.root,

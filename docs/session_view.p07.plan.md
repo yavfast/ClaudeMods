@@ -12,17 +12,17 @@
 - [SP_SESS_01_02](./session_view.sp.md#SP_SESS_01_02): `page/session.json`, `.session-view/layout.vis`, `scripts/`.
 - [01_10](./session_view.page.sp.md#SP_SESS_01_10).
 - [01_16](./session_view.page.sp.md#SP_SESS_01_16).
-- [02_07](./session_view.page.sp.md#SP_SESS_02_07): два рівні помилок у житті модуля, робоча версія файлів, `sectionWarned`.
-- [02_08](./session_view.page.sp.md#SP_SESS_02_08), [02_09](./session_view.page.sp.md#SP_SESS_02_09), [02_11](./session_view.page.sp.md#SP_SESS_02_11).
+- [02_07](./session_view.layout.sp.md#SP_SESS_02_07): два рівні помилок у житті модуля, робоча версія файлів, `sectionWarned`.
+- [02_08](./session_view.layout.sp.md#SP_SESS_02_08), [02_09](./session_view.layout.sp.md#SP_SESS_02_09), [02_11](./session_view.layout.sp.md#SP_SESS_02_11).
 - [02_12](./session_view.page.sp.md#SP_SESS_02_12): `render()`, знімок, попередження бюджету й `budgetWarned`.
-- [02_13](./session_view.page.sp.md#SP_SESS_02_13): читання скриптів, межі, коди `SCRIPT_*`.
+- [02_13](./session_view.layout.sp.md#SP_SESS_02_13): читання скриптів, межі, коди `SCRIPT_*`.
 - [02_15](./session_view.page.sp.md#SP_SESS_02_15).
 - [03_01](./session_view.sp.md#SP_SESS_03_01): `LAYOUT_OUTSIDE`, імена скриптів.
-- [03_04](./session_view.page.sp.md#SP_SESS_03_04), [04_03](./session_view.page.sp.md#SP_SESS_04_03).
-- [DEC_10](./session_view.page.sp.md#SP_SESS_DEC_10), [DEC_16](./session_view.page.sp.md#SP_SESS_DEC_16), [DEC_17](./session_view.page.sp.md#SP_SESS_DEC_17).
+- [03_04](./session_view.layout.sp.md#SP_SESS_03_04), [04_03](./session_view.layout.sp.md#SP_SESS_04_03).
+- [DEC_10](./session_view.page_decisions.sp.md#SP_SESS_DEC_10), [DEC_16](./session_view.page_decisions.sp.md#SP_SESS_DEC_16), [DEC_17](./session_view.page_decisions.sp.md#SP_SESS_DEC_17).
 
 **Verify:**
-- [SP_SESS_05_05](./session_view.page.sp.md#SP_SESS_05_05):
+- [SP_SESS_05_05](./session_view.page_checks.sp.md#SP_SESS_05_05):
   - «02_08» — макет із помилкою; без файлу;
   - «02_07» — пошкоджений файл після чинного; пошкоджений файл на завантаженні;
   - «02_12 бюджет карти, що росте»;

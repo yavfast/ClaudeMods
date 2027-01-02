@@ -50,6 +50,8 @@ export type PlacesIO = {
    * a log line elsewhere); absent: the part is off. Never rejects.
    */
   announce?(address: string): Promise<{ shown: true } | { shown: false; reason: string }>
+  /** [SP_SESS_02_43] One line in the chat for the person, unseen by the model; absent: no such line here (the tests' hosts). */
+  tell?(text: string): void
   /** [SP_SESS_02_15] `/visual strip`: the strip closed for the session comes back; absent: the part is off. */
   showStrip?(): Promise<boolean>
 }

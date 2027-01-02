@@ -13,7 +13,7 @@
 - [02_22](./session_view.interaction.sp.md#SP_SESS_02_22).
 - [02_19](./session_view.interaction.sp.md#SP_SESS_02_19): гілка `dialog` — `ANSWERED_IN_CHAT`, `STALE` «not answerable».
 - [04_05](./session_view.interaction.sp.md#SP_SESS_04_05) (діалог).
-- [02_03](./session_view.core.sp.md#SP_SESS_02_03): активність `person` за відкритого діалогу; `tool.call` `AskUserQuestion`.
+- [02_03](./session_view.measure.sp.md#SP_SESS_02_03): активність `person` за відкритого діалогу; `tool.call` `AskUserQuestion`.
 - [02_06](./session_view.core.sp.md#SP_SESS_02_06): діалоги `open` → `closed` на завантаженні.
 - Факти хоста [01_04](./session_view.sp.md#SP_SESS_01_04): гонка з діалогом вибору.
 
@@ -22,7 +22,7 @@
   - «02_19 діалог без гонки»;
   - «02_19 відповідь діалогу після чату»;
   - «02_22» — діалог зі сторінки; чат перший; без гонки.
-- [SP_SESS_05_01](./session_view.core.sp.md#SP_SESS_05_01): «02_06 відновлення після перезавантаження модуля» — повний рядок: `gap`, вузол `waiting`, діалог `closed`, `batch = null`.
+- [SP_SESS_05_01](./session_view.core_checks.sp.md#SP_SESS_05_01): «02_06 відновлення після перезавантаження модуля» — повний рядок: `gap`, вузол `waiting`, діалог `closed`, `batch = null`.
 - Поза специфікацією: діалог субагента (з `agentId`) іде повз частину без змін.
 
 Мета фази: на питання діалогу вибору агента людина може відповісти на сторінці, а не лише в чаті. Модель бачить, що відповідь прийшла зі сторінки.

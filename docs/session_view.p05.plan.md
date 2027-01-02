@@ -9,16 +9,16 @@
 
 **Depends on:** [Phase 1](./session_view.p01.plan.md#PL_SESS_P1) — типи стану для каталогу джерел
 **Implements:**
-- [SP_SESS_01_11](./session_view.page.sp.md#SP_SESS_01_11): `Page`, `Section`, `Row` верхнього рівня — сигнатури й перевірка.
-- [01_12](./session_view.page.sp.md#SP_SESS_01_12): лексика й перевірка шляхів і шаблонів.
-- [01_13](./session_view.page.sp.md#SP_SESS_01_13): каталог джерел як схема типів.
-- [01_14](./session_view.page.sp.md#SP_SESS_01_14): сигнатури компонентів класу `session`.
-- [02_07](./session_view.page.sp.md#SP_SESS_02_07): пункти 1–5 і рівні помилок — структурна чи секції.
+- [SP_SESS_01_11](./session_view.layout.sp.md#SP_SESS_01_11): `Page`, `Section`, `Row` верхнього рівня — сигнатури й перевірка.
+- [01_12](./session_view.layout.sp.md#SP_SESS_01_12): лексика й перевірка шляхів і шаблонів.
+- [01_13](./session_view.layout.sp.md#SP_SESS_01_13): каталог джерел як схема типів.
+- [01_14](./session_view.layout.sp.md#SP_SESS_01_14): сигнатури компонентів класу `session`.
+- [02_07](./session_view.layout.sp.md#SP_SESS_02_07): пункти 1–5 і рівні помилок — структурна чи секції.
 - [02_16](./session_view.page.sp.md#SP_SESS_02_16): рядки «Словник», «Розбір і перевірка», «`show`».
-- [03_02](./session_view.sp.md#SP_SESS_03_02) (сумісність словника), [03_04](./session_view.page.sp.md#SP_SESS_03_04) (коди макета й `layout-only`), [DEC_09](./session_view.page.sp.md#SP_SESS_DEC_09).
+- [03_02](./session_view.sp.md#SP_SESS_03_02) (сумісність словника), [03_04](./session_view.layout.sp.md#SP_SESS_03_04) (коди макета й `layout-only`), [DEC_09](./session_view.page_decisions.sp.md#SP_SESS_DEC_09).
 
 **Verify:**
-- [SP_SESS_05_05](./session_view.page.sp.md#SP_SESS_05_05), рядки «02_07»:
+- [SP_SESS_05_05](./session_view.page_checks.sp.md#SP_SESS_05_05), рядки «02_07»:
   - шлях і шаблон — перевірка, без даних;
   - невідомий шлях;
   - несумісний тип;
