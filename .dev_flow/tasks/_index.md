@@ -26,6 +26,8 @@ The parent file [`../active_context.md`](../active_context.md) is a thin dashboa
 
 ## Recently Completed
 
+- [task_20270102_090406_flow-group-bands](task_20270102_090406_flow-group-bands.md) — `4c243c26` — `done` 2027-01-02 — Мод `visual`: група потоку однією смугою, перевірена порада про читабельність (H1, M1 з archify; PL_VIS фаза 22)
+- [task_20270102_082309_adopt-archify](task_20270102_082309_adopt-archify.md) — `4c243c26` — `done` 2027-01-02 — Аналіз запозичень з tt-a1i/archify (навичка агента: інтерактивні діаграми)
 - [task_20261231_133740_agent-mail-autonomy](task_20261231_133740_agent-mail-autonomy.md) — `4770743b` — `done` 2027-01-01 — Пошта агентів: мод `agent-mail` (C_MAIL, SP_MAIL, PL_MAIL): лист проєктові без відкритої сесії розбирає сесія без людини, todo й звіт на старті; установлено; L1–L6, L11 пройдено
 - [task_20261231_142756_adopt-archflow](task_20261231_142756_adopt-archflow.md) — `e25cebc3` — `done` 2026-12-31 — Аналіз запозичень з narender-rk10/ArchFlow (вебплатформа моделювання архітектури): ArchFlow @ `974183c`: high 0; medium 6 (M1–M6, усі defer); low 10; похідна D1; рецензія: раунд 1 FAIL (2 must) → раунд 2 PASS
 - [task_20261231_124233_pair-split-narrow](task_20261231_124233_pair-split-narrow.md) — `da44d033` — `done` 2026-12-31 — context-editor: діапазон, що розриває пару виклику, звужується до цілих пар, а не відхиляється

@@ -76,8 +76,8 @@ export type DrawCtx = {
   view?: SessionDraw
   /** A child drawn at a width; null when the child was removed (its problem reported). */
   child(node: TreeNode, width: number): Block | null
-  /** A problem of a node: `path` inside the component (`/max`), as in VisError. */
-  report(node: TreeNode, code: string, severity: 'error' | 'warning', path: string | null, message: string): void
+  /** A problem of a node: `path` inside the component (`/max`), `hint` as in VisError. */
+  report(node: TreeNode, code: string, severity: 'error' | 'warning', path: string | null, message: string, hint?: string): void
 }
 
 /** Draws one component at a width; null removes it (after reporting why). May throw: see `draw-failed`. */
@@ -130,12 +130,12 @@ export function draw(tree: TreeNode, theme: Theme = THEME, width: number | null 
       return need
     },
     child: (node, w) => drawNode(node, w, ctx),
-    report: (node, code, severity, path, message) => {
+    report: (node, code, severity, path, message, hint) => {
       const problem: VisError = {
-        source: 'draw', code, severity, statement: node.statement, component: node.component, path, message: clip(message), hint: null,
+        source: 'draw', code, severity, statement: node.statement, component: node.component, path, message: clip(message), hint: hint === undefined ? null : clip(hint),
       }
       // A statement referenced twice is drawn twice; its problem is reported once.
-      const key = JSON.stringify([code, severity, problem.statement, problem.component, path, problem.message])
+      const key = JSON.stringify([code, severity, problem.statement, problem.component, path, problem.message, problem.hint])
       if (seen.has(key)) return
       seen.add(key)
       problems.push(problem)

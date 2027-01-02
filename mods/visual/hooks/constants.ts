@@ -46,6 +46,8 @@ export const MAX_FLOW_EDGES = 400
 export const MAX_LAYOUT_ITEMS = 100_000
 /** [SP_VIS_01_11] Work of the label search per drawing: the cells of its grid, the cells of each place it looks at, each test (§02_08 step 9); spent — the labels left go home. */
 export const MAX_LABEL_TESTS = 1_000_000
+/** [SP_VIS_01_11] The longest edge label of a flow that reads well, in characters: the trial of `hard-to-read` cuts to it (§02_08), the skill names it. */
+export const EDGE_LABEL_READABLE = 24
 /** Messages of one sequence. */
 export const MAX_SEQ_MESSAGES = 200
 /** Items of one tree. */

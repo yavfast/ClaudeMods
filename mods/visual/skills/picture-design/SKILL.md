@@ -66,7 +66,7 @@ The best move is usually deletion.
 - One or two focal elements in `active`; the rest keep `normal` or the tone of their state (`done`, `muted`, `error`).
 - Tone is state, not decoration: `done`, `active`, `error`, `muted`.
 - Shape is the kind of node: `cylinder` a store, `cloud` an outside system, `diamond` a decision, `round` a start, an end or a state, `box` the rest.
-- Labels are a few words. Details go into a `Table` or the card's note, not into nodes.
+- Labels are a few words, an edge label at most 24 characters: a longer one crowds the lines. Details go into a `Table` or the card's note, not into nodes.
 - Label an edge only when the relation is not obvious.
 - The title names the subject the reader sees. The card's note carries the source or a caveat; a `Text` with `warn` carries a warning.
 - Compose inside a `Card`: headline numbers first, then the diagram, then the details. Never show the same data twice.
@@ -96,7 +96,7 @@ The tool's description gives each diagram's readable size. Above it, split into 
 
 ## After the call
 
-- The result lists errors and warnings, `over-budget` too: fix them with a new call.
+- The result lists errors and warnings, `over-budget` and `hard-to-read` too: fix them with a new call.
 - The picture is the answer. Do not retell, introduce or summarise it in text, not even with a line like "the picture above shows ...".
 - Write beside it only what it does not carry: a question to the person, a decision they must make, what you did.
 

@@ -6,6 +6,7 @@ import { expect, test } from 'claude-code/testing'
 import { MAX_LAYOUT_ITEMS } from '../hooks/constants'
 import { draw } from '../hooks/draw/draw'
 import { layoutFlow, type Direction, type FlowLayout } from '../hooks/draw/flow'
+import { flowReadability } from '../hooks/draw/readability'
 import { layoutSequence } from '../hooks/draw/sequence'
 import { THEME } from '../hooks/draw/theme'
 import { nodeLook } from '../hooks/draw/shapes'
@@ -15,7 +16,7 @@ import { parse } from '../hooks/notation/parse'
 import { validate, type TreeNode, type Value } from '../hooks/notation/validate'
 import { VOCAB_V1 } from '../hooks/notation/vocab'
 import { PROBE, PROBE_RUNS } from './fixtures/probe'
-import { flowReadability, flowViolations, sequenceViolations, treeViolations } from './geometry'
+import { flowViolations, sequenceViolations, treeViolations } from './geometry'
 
 function treeOf(source: string): TreeNode {
   const { tree, problems } = validate(parse(source), VOCAB_V1)
@@ -59,10 +60,10 @@ function flowProblems(name: string, flow: TreeNode): { violations: string[]; rea
   return { violations, readability }
 }
 
-/** [SP_VIS_05_02] The shares measured at the end of phase 11 (backlog PL_VIS «Залишок читабельності потоку»). */
+/** [SP_VIS_05_02] The shares measured at the end of phase 22 (backlog PL_VIS «Залишок читабельності потоку»). */
 const READABLE = {
-  examples: 17,
-  random: { 'right under': 19, 'down under': 26, 'right bend': 10, 'down bend': 16, 'right shared': 6, 'down shared': 9, 'right group': 2, 'down group': 0 },
+  examples: 21,
+  random: { 'right under': 18, 'down under': 21, 'right bend': 9, 'down bend': 15, 'right shared': 1, 'down shared': 2, 'right group': 0, 'down group': 1 },
 }
 
 /** The kind of a readability problem of `flowReadability`, after its direction. */
@@ -134,7 +135,7 @@ function randomFlows(seed: number, runs: number): string[] {
   return out
 }
 
-test('random flows keep the invariants: cycles, loops, long edges, groups, labels, both directions; readability within the shares measured in phase 11 [SP_VIS_05_02] [SP_VIS_05_05]', { timeoutMs: 20000 }, () => {
+test('random flows keep the invariants: cycles, loops, long edges, groups, labels, both directions; readability within the shares measured in phase 22 [SP_VIS_05_02] [SP_VIS_05_05]', { timeoutMs: 20000 }, () => {
   const problems: string[] = []
   // Layouts (of 300) with each kind of readability problem; before phase 11 most of them had them.
   const kinds: Record<string, number> = {}
@@ -153,6 +154,72 @@ test('random flows keep the invariants: cycles, loops, long edges, groups, label
   })
   expect(problems).toEqual([])
   expect(Object.entries(READABLE.random).filter(([kind, max]) => (kinds[kind] ?? 0) > max).map(([kind]) => `${kind}: ${kinds[kind]}`)).toEqual([])
+})
+
+/** Each flow in both directions: its violations (§05_02: one frame per group, no stranger in it, no two frames over each other). */
+function bandProblems(name: string, source: string, frames: number): string[] {
+  const flow = find(treeOf(source), 'Flow')[0]!
+  return (['right', 'down'] as const).flatMap(d => {
+    const layout = laid(turned(flow, d), 1e6)
+    return [...flowViolations(layout), ...(layout.frames.length === frames ? [] : [`${layout.frames.length} frames`])].map(v => `${name} (${d}): ${v}`)
+  })
+}
+
+test('a group is one band: one frame with no node from outside it, over no other frame, whatever layers its members stand in [SP_VIS_02_08] [SP_VIS_DEC_23] [SP_VIS_05_02]', () => {
+  const chain = '[["a", "b"], ["b", "c"], ["c", "d"]]'
+  expect([
+    ...bandProblems('scattered', `root = Flow(["a", "b", "c", "d"], ${chain}, "right", [Group("G", ["a", "d"])])`, 1),
+    ...bandProblems('by turns', `root = Flow(["a", "b", "c", "d"], ${chain}, "right", [Group("G", ["a", "c"]), Group("H", ["b", "d"])])`, 2),
+    ...bandProblems('out and back', 'root = Flow(["a", "x", "b"], [["a", "x"], ["x", "b"], ["b", "a", "again"]], "right", [Group("G", ["a", "b"])])', 1),
+    ...bandProblems('no member', `root = Flow(["a", "b", "c", "d"], ${chain}, "right", [Group("none", []), Group("G", ["b"])])`, 1),
+  ]).toEqual([])
+  // The layers are the chain's: a band turns no edge back.
+  const layout = laid(find(treeOf(`root = Flow(["a", "b", "c", "d"], ${chain}, "right", [Group("G", ["a", "d"])])`), 'Flow')[0]!, 1e6)
+  expect(layout.nodes.map(n => n.layer)).toEqual([0, 1, 2, 3])
+  expect(layout.edges.map(e => e.kind)).toEqual(['forward', 'forward', 'forward'])
+})
+
+/** Pairs of edges between two layers that cross, by the places of their nodes (`down`: x). */
+function crossings(layout: FlowLayout): number {
+  const at = new Map(layout.nodes.map(n => [n.id, n]))
+  const ends = layout.edges.map(e => [at.get(e.from)!, at.get(e.to)!] as const)
+  return ends.flatMap(([a, b], i) => ends.slice(i + 1).filter(([c, d]) => a.layer === c.layer && (a.rect.x - c.rect.x) * (b.rect.x - d.rect.x) < 0)).length
+}
+
+test('bands stand by the places of their members, not by the description, and the order with the fewest crossings stays, not the last [SP_VIS_02_08] [SP_VIS_DEC_23]', () => {
+  const one = (source: string): FlowLayout => laid(find(treeOf(source), 'Flow')[0]!, 1e6)
+  const ranked = one('root = Flow(["a", "b", "c", "d"], [["a", "c"], ["b", "d"]], "down", [Group("second", ["b", "d"]), Group("first", ["a", "c"])])')
+  expect([...ranked.frames].sort((a, b) => a.rect.x - b.rect.x).map(f => f.label)).toEqual(['first', 'second'])
+  // The order after the last sweep of this flow has two crossings.
+  expect(crossings(one('root = Flow(["a", "b", "c", "d", "e", "f", "g"], [["a", "g"], ["c", "g"], ["d", "e"], ["d", "f"], ["c", "e"], ["d", "g"]], "down", [Group("G", ["b", "c"])])'))).toBe(1)
+})
+
+test('a port moved off a line of another edge stays apart from its neighbours on a node with many entries [SP_VIS_02_08]', () => {
+  const layout = laid(find(treeOf('root = Flow([], [["n5", "n7"], ["n6", "n7"], ["n1", "n7"], ["n3", "n7"], ["n0", "n7"], ["n4", "n7"], ["n0", "n4"]], "right")'), 'Flow')[0]!, 1e6)
+  const entries = layout.edges.filter(e => e.to === 'n7').map(e => e.points[e.points.length - 1]!.y).sort((a, b) => a - b)
+  expect(entries.length).toBe(6)
+  expect(Math.min(...entries.slice(1).map((y, i) => y - entries[i]!))).toBeGreaterThan(1.9)
+  expect(flowReadability(layout).filter(p => p.includes('share a segment')).length).toBeLessThanOrEqual(1)
+})
+
+test('random flows with one to four groups of scattered members keep the invariants [SP_VIS_05_02] [SP_VIS_DEC_23]', { timeoutMs: 20000 }, () => {
+  const next = rng(11)
+  const pick = (n: number): number => Math.floor(next() * n)
+  const problems: string[] = []
+  for (let run = 0; run < 150; run++) {
+    const ids = Array.from({ length: 4 + pick(9) }, (_, i) => `n${i}`)
+    const edges = Array.from({ length: ids.length + pick(5) }, () => {
+      const [a, b] = [pick(ids.length), pick(ids.length)]
+      // Mostly forward, so the layers are many and the groups lie across them.
+      const [from, to] = next() < 0.85 ? [Math.min(a, b), Math.max(a, b)] : [a, b]
+      return `["${ids[from]}", "${ids[to]}"${next() < 0.5 ? ', "an edge label"' : ''}]`
+    })
+    const groups: string[][] = Array.from({ length: 1 + pick(4) }, () => [])
+    for (const id of ids) groups[pick(groups.length + 1)]?.push(`"${id}"`)
+    const source = `root = Flow([${ids.map(id => `"${id}"`).join(', ')}], [${edges.join(', ')}], "right", [${groups.map((members, k) => `Group("group ${k}", [${members.join(', ')}])`).join(', ')}])`
+    problems.push(...bandProblems(`run ${run}: ${source}`, source, groups.filter(members => members.length > 0).length))
+  }
+  expect(problems).toEqual([])
 })
 
 test('a cycle a→b→a draws its back edge on a detour beyond the nodes, with no warning [SP_VIS_05_04]', () => {
@@ -236,8 +303,8 @@ test('flows past the work budget: the first that fit are laid out, the rest are 
   const d = draw(treeOf(source))
   const ms = Date.now() - t0
   const over = d.problems.filter(p => p.code === 'limit-exceeded' && p.message.includes('MAX_LAYOUT_ITEMS'))
-  // Each flow needs 150 nodes + 400 edges + 36 646 points = 37 196 items, twice (turned past CONTENT_MAX): one fits in the budget.
-  expect(Math.floor(MAX_LAYOUT_ITEMS / (2 * 37_196))).toBe(1)
+  // Each flow needs 150 nodes + 400 edges + 36 646 points (+ 1 layer of its band) = 37 197 items, twice (turned past CONTENT_MAX): one fits in the budget.
+  expect(Math.floor(MAX_LAYOUT_ITEMS / (2 * 37_197))).toBe(1)
   expect(over.length).toBe(29)
   expect(d.svg.split('too large to lay out').length - 1).toBe(29)
   // ≈ 1.1 s alone; the bound leaves room for the other test files running beside it.

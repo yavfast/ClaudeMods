@@ -1,17 +1,13 @@
 // [PL_VIS_P5] [PL_VIS_P11] [SP_VIS_05_02] Geometry checks of the diagram layouts: nodes that overlap, a
 // label over a node, an edge or a loop through a node, a group label over a node, a label or a foreign
-// frame; participants and tree items that overlap. And the readability of a flow (§05_05): a segment
-// under a foreign label, a label over its own bend, a segment two edges share.
+// frame, a frame with a node of no member or over another frame; participants and tree items that overlap.
+// The readability of a flow (§05_05) is the mod's own count, `hooks/draw/readability.ts`.
 
 import type { FlowLayout, RoutedEdge } from '../hooks/draw/flow'
+import { inner, nameOf } from '../hooks/draw/readability'
 import type { SequenceLayout } from '../hooks/draw/sequence'
-import { cornersOf, crosses, inside, overlaps, type Point, type Rect } from '../hooks/draw/shapes'
+import { crosses, inside, overlaps, type Point, type Rect } from '../hooks/draw/shapes'
 import type { TreeLayout } from '../hooks/draw/tree'
-
-/** A rectangle shrunk by half a unit: touching edges and rounding are not an overlap. */
-function inner(r: Rect): Rect {
-  return { x: r.x + 0.5, y: r.y + 0.5, w: Math.max(0, r.w - 1), h: Math.max(0, r.h - 1) }
-}
 
 function pairsOverlapping(rects: readonly { name: string; rect: Rect }[], what: string): string[] {
   const out: string[] = []
@@ -35,12 +31,10 @@ function loopSamples(e: RoutedEdge): Point[] {
   })
 }
 
-const nameOf = (e: RoutedEdge): string => `${e.from}→${e.to}`
-
 /**
  * [SP_VIS_05_02] Flow: nodes do not overlap; no label covers a node; no edge or loop goes through a node;
- * a group's label covers no node, edge label or other group's frame and stays inside its frame. And the
- * bar of §05_05, every label seen whole: no two labels overlap.
+ * a group's frame holds no node from outside it and overlaps no other frame; its label covers no node or
+ * edge label and stays inside its frame. And the bar of §05_05, every label seen whole: no two labels overlap.
  */
 export function flowViolations(layout: FlowLayout): string[] {
   const nodes = layout.nodes.map(n => ({ name: n.id, rect: n.rect }))
@@ -63,72 +57,17 @@ export function flowViolations(layout: FlowLayout): string[] {
       }
     }
   }
-  layout.frames.forEach((frame, gi) => {
+  out.push(...pairsOverlapping(layout.frames.map(f => ({ name: `«${f.label}»`, rect: f.rect })), 'frames'))
+  layout.frames.forEach(frame => {
+    for (const n of nodes) if (!frame.members.includes(n.name) && overlaps(inner(frame.rect), inner(n.rect))) out.push(`${n.name} lies in the frame of «${frame.label}»`)
     const r = frame.labelRect
     if (!r) return
     const name = `group label «${frame.label}»`
     for (const n of nodes) if (overlaps(inner(r), inner(n.rect))) out.push(`${name} covers ${n.name}`)
     for (const l of labels) if (overlaps(inner(r), inner(l.rect))) out.push(`${name} covers the label of ${l.name}`)
-    layout.frames.forEach((other, gj) => {
-      if (gj !== gi && other.rects.some(f => overlaps(inner(r), inner(f)))) out.push(`${name} lies in the frame of «${other.label}»`)
-    })
-    const own = frame.rects[0]!
+    const own = frame.rect
     if (r.x < own.x || r.x + r.w > own.x + own.w + 0.01) out.push(`${name} is wider than its frame`)
   })
-  return out
-}
-
-/**
- * [SP_VIS_05_05] Flow readability: a segment under the label of another edge or under a group's label
- * (an edge's last segment into a member of that group passes under it by design); a label over a bend of
- * its own line; a stretch longer than 2 that segments of two edges share.
- */
-export function flowReadability(layout: FlowLayout): string[] {
-  const out: string[] = []
-  const lines = layout.edges.map(e => (e.kind === 'loop' ? [] : cornersOf(e.points)))
-  layout.edges.forEach((edge, i) => {
-    const ps = lines[i]!
-    const name = nameOf(edge)
-    layout.edges.forEach((other, j) => {
-      if (j === i || !other.labelRect) return
-      for (let k = 1; k < ps.length; k++) {
-        if (crosses(ps[k - 1]!, ps[k]!, inner(other.labelRect))) {
-          out.push(`${edge.kind} ${name} goes under the label of ${nameOf(other)}`)
-          break
-        }
-      }
-    })
-    for (const frame of layout.frames) {
-      const r = frame.labelRect
-      if (!r) continue
-      const into = frame.members.includes(edge.to)
-      for (let k = 1; k < ps.length; k++) {
-        if (into && k === ps.length - 1) continue
-        if (crosses(ps[k - 1]!, ps[k]!, inner(r))) {
-          out.push(`${edge.kind} ${name} goes under the group label «${frame.label}»`)
-          break
-        }
-      }
-    }
-    if (edge.labelRect && ps.slice(1, -1).some(p => inside(p, inner(edge.labelRect!)))) out.push(`the label of ${name} covers its own bend`)
-  })
-  type Seg = { edge: number; a: Point; b: Point; vertical: boolean; at: number; lo: number; hi: number }
-  const segs: Seg[] = []
-  lines.forEach((ps, edge) => {
-    for (let k = 1; k < ps.length; k++) {
-      const [a, b] = [ps[k - 1]!, ps[k]!]
-      const vertical = Math.abs(a.x - b.x) < 0.01
-      if (!vertical && Math.abs(a.y - b.y) >= 0.01) continue
-      segs.push({ edge, a, b, vertical, at: vertical ? a.x : a.y, lo: vertical ? Math.min(a.y, b.y) : Math.min(a.x, b.x), hi: vertical ? Math.max(a.y, b.y) : Math.max(a.x, b.x) })
-    }
-  })
-  for (let i = 0; i < segs.length; i++) {
-    for (let j = i + 1; j < segs.length; j++) {
-      const [s, t] = [segs[i]!, segs[j]!]
-      if (s.edge === t.edge || s.vertical !== t.vertical || Math.abs(s.at - t.at) >= 0.5) continue
-      if (Math.min(s.hi, t.hi) - Math.max(s.lo, t.lo) > 2) out.push(`${nameOf(layout.edges[s.edge]!)} and ${nameOf(layout.edges[t.edge]!)} share a segment`)
-    }
-  }
   return out
 }
 

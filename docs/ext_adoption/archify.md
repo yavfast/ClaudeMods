@@ -59,6 +59,7 @@ Archify розв'язує ту саму задачу, що й мод `visual`: �
 
 ### H1. Група потоку — неподільний блок розкладки
 
+- **Стан:** зроблено у [фазі 22 PL_VIS](../visual.p22.plan.md#PL_VIS_P22) (2027-01-02) смугою, а не блоком: рамка одна, а циклу між групами блок коштував би зворотної стрілки ([SP_VIS_DEC_23](../visual.sp.md#SP_VIS_DEC_23)). D1 стала непотрібною.
 
 - **Концепт:** §2.26 «Група — неподільний блок розкладки».
 - **Де в джерелі:** [automatic-placement.mjs](../../ext_repos/archify/archify/renderers/architecture/automatic-placement.mjs), [layered-placement.mjs](../../ext_repos/archify/archify/renderers/architecture/layered-placement.mjs), [architecture-validation.mjs](../../ext_repos/archify/archify/renderers/architecture/architecture-validation.mjs).
@@ -76,6 +77,7 @@ Archify розв'язує ту саму задачу, що й мод `visual`: �
 
 ### M1. Мод сам перевіряє пораду, перш ніж дати її агентові — **take**, після H1
 
+- **Стан:** зроблено у [фазі 22 PL_VIS](../visual.p22.plan.md#PL_VIS_P22) (2027-01-02): мод радить агентові, лише коли проба з підписами до 24 символів має менше вад (рішення розробника, [C_VIS_DEC_25](../visual.core.concept.md#C_VIS_DEC_25)).
 
 - **Концепти:** §2.3 «Діагностика як рецепт ремонту», §2.4 «Рушій перевіряє пораду, перш ніж її дати», §2.5 «Межа ремонту — на проблему», §2.7 «Якість малюнка як вимірювані інваріанти», §2.13 «Бюджети тексту до малювання».
 - **Де в джерелі:** [architecture-repairs.mjs](../../ext_repos/archify/archify/renderers/architecture/architecture-repairs.mjs), [workflow-compiler.mjs](../../ext_repos/archify/archify/renderers/workflow/workflow-compiler.mjs), [text-budgets.mjs](../../ext_repos/archify/archify/bin/cli/text-budgets.mjs).

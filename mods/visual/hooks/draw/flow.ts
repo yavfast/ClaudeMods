@@ -3,12 +3,15 @@
 // both directions: the main axis runs along the layers (x for `right`, y for `down`), the cross axis
 // along the order inside a layer. One direction's layout runs as steps over `Steps`, each a function.
 
-import { CONTENT_MAX, MAX_LAYOUT_ITEMS } from '../constants'
-import type { TreeNode } from '../notation/validate'
+import { CONTENT_MAX, EDGE_LABEL_READABLE, MAX_LAYOUT_ITEMS } from '../constants'
+import { MAX_MESSAGE } from '../errors'
+import { budgetCounts, type TreeNode } from '../notation/validate'
+import { VOCAB_V1 } from '../notation/vocab'
 import { noticeBlock } from './blocks'
 import type { Block, DrawCtx, Drawer, LayoutBudget, NodeBox } from './draw'
 import { exactly, type Needer, NOTICE_NEED, once, roomy } from './need'
 import { listOf, nodesOf, optText, textOf } from './nodes'
+import { flowReadability } from './readability'
 import {
   LABEL_H, arrowSvg, bounds, cornersOf, crosses, dist, inside, labelRect, labelSvg, labelWidth, lineSvg, nodeLook, nodeSvg, overlaps, pointAt,
   roundedPath, shapeOf, toneOf, type NodeLook, type Point, type Rect, type Shape,
@@ -37,10 +40,10 @@ export type RoutedEdge = {
 }
 
 /**
- * A group frame: one rectangle, or one per layer when a node outside the group falls inside; the label
- * sits on the first, cut to its width − 20 (`labelRect`: where its text goes; null for an empty label).
+ * A group frame: one rectangle with no node from outside the group in it; the label sits on it, cut to
+ * its width − 20 (`labelRect`: where its text goes; null for an empty label).
  */
-export type GroupFrame = { label: string; color: string; rects: Rect[]; labelRect: Rect | null; members: string[] }
+export type GroupFrame = { label: string; color: string; rect: Rect; labelRect: Rect | null; members: string[] }
 
 /** [SP_VIS_02_08] The layout of a Flow, from the origin: what `drawFlow` draws and the tests measure. */
 export type FlowLayout = { direction: Direction; w: number; h: number; nodes: PlacedNode[]; edges: RoutedEdge[]; frames: GroupFrame[] }
@@ -180,9 +183,21 @@ function layersOf(n: number, edges: readonly Edge[], back: readonly boolean[]): 
   return layer
 }
 
-/** [SP_VIS_02_08] The work of a layout (§02_07): its nodes, its edges and the points step 4 gives the long edges. */
-function itemCount(g: Graph, back: readonly boolean[], layer: readonly number[]): number {
+/** The layers of a group's band, first and last. */
+type Span = { lo: number; hi: number }
+
+/** [SP_VIS_DEC_23] The band of each group: every layer from its members' first to their last. */
+function spansOf(g: Graph, layer: readonly number[]): Span[] {
+  return g.groups.map(group => {
+    const layers = group.members.map(v => layer[v]!)
+    return { lo: Math.min(...layers), hi: Math.max(...layers) }
+  })
+}
+
+/** [SP_VIS_02_08] The work of a layout (§02_07): its nodes, its edges, the points step 4 gives the long edges, the layers of each band. */
+function itemCount(g: Graph, back: readonly boolean[], layer: readonly number[], spans: readonly Span[]): number {
   let count = g.ids.length + g.edges.length
+  for (const span of spans) count += span.hi - span.lo + 1
   g.edges.forEach((e, k) => {
     if (e.from !== e.to && !back[k]) count += Math.max(0, layer[e.to]! - layer[e.from]! - 1)
   })
@@ -195,6 +210,10 @@ type Items = {
   layerOf: number[]
   /** The edge of a point; −1 for a node. */
   edgeOf: number[]
+  /** [SP_VIS_DEC_23] The group whose band holds the item; −1 for none. */
+  bandOf: number[]
+  /** The band of each group (`spansOf`). */
+  spans: readonly Span[]
   /** Neighbours in the layer before and after. */
   up: number[][]
   down: number[][]
@@ -202,8 +221,11 @@ type Items = {
   chains: (number[] | null)[]
 }
 
-/** [SP_VIS_02_08] Step 4: an edge across k > 1 layers gets k − 1 points, one per layer between. */
-function itemsOf(g: Graph, back: readonly boolean[], layer: readonly number[]): Items {
+/**
+ * [SP_VIS_02_08] Step 4: an edge across k > 1 layers gets k − 1 points, one per layer between. A point
+ * lies in the band of its edge's source while that band lasts, else in the target's once it has begun.
+ */
+function itemsOf(g: Graph, back: readonly boolean[], layer: readonly number[], spans: readonly Span[]): Items {
   const n = g.ids.length
   const layerOf = [...layer]
   const edgeOf = layer.map(() => -1)
@@ -226,85 +248,187 @@ function itemsOf(g: Graph, back: readonly boolean[], layer: readonly number[]): 
     }
     return chain
   })
-  return { n, layerOf, edgeOf, up, down, chains }
+  const bandOf = layerOf.map((l, item) => {
+    if (item < n) return g.groupOf[item]!
+    const e = g.edges[edgeOf[item]!]!
+    const source = g.groupOf[e.from]!
+    if (source >= 0 && l <= spans[source]!.hi) return source
+    const target = g.groupOf[e.to]!
+    return target >= 0 && l >= spans[target]!.lo ? target : -1
+  })
+  return { n, layerOf, edgeOf, bandOf, spans, up, down, chains }
 }
 
 /**
- * [SP_VIS_02_08] Step 5: the first order is the order of first appearance — nodes by description, a
- * point after the source of its edge — with the members of a group together; then PASSES sweeps down
- * and up by the barycentre of the neighbours in the layer before (after). An item without neighbours
- * keeps its place, a tie keeps the current order, a group moves as one block by its members' mean.
- * A layer without group members sorts in place, without blocks.
+ * [SP_VIS_02_08] Step 5: what stands in each layer, in order. A unit is an item outside the bands (its
+ * number) or the band of a group (`bandUnit`), which stands once in every layer of its span, in a layer
+ * with none of its items too. Plain numbers, not an object per item: a large flow has tens of thousands.
  */
-function orderOf(g: Graph, items: Items, depth: number): number[][] {
-  const groupOf = (item: number): number => (item < items.n ? g.groupOf[item]! : -1)
+type Order = {
+  units: number[][]
+  /** The items of each band by layer, from the first layer of its span. */
+  inside: number[][][]
+  /** The bands in the one order they keep in every layer. */
+  bands: number[]
+}
+
+/** The unit of a band; the same again gives the band of a unit below 0. */
+const bandUnit = (band: number): number => -1 - band
+
+/**
+ * [SP_VIS_02_08] [SP_VIS_DEC_23] Step 5: the first order is the order of first appearance — nodes by
+ * description, a point after the source of its edge, a band at its first item — then PASSES sweeps down
+ * and up by the barycentre of the neighbours in the layer before (after). An item without neighbours
+ * keeps its place, a tie keeps the current order, a band moves by the mean of its items there. With
+ * groups, the bands keep one order in every layer (`settle`), and of the first order and the one after
+ * each sweep the one with the fewest crossings stays.
+ */
+function orderOf(g: Graph, items: Items, depth: number): Order {
+  const { layerOf, bandOf, spans } = items
   const key = (item: number): number => (item < items.n ? 2 * item : 2 * g.edges[items.edgeOf[item]!]!.from + 1)
-  const layers: number[][] = Array.from({ length: depth }, () => [])
-  const all = items.layerOf.map((_, item) => item).sort((a, b) => key(a) - key(b) || a - b)
-  for (const item of all) layers[items.layerOf[item]!]!.push(item)
-  const position = new Float64Array(items.layerOf.length)
-  const bc = new Float64Array(items.layerOf.length)
-  const place = (l: number): void => layers[l]!.forEach((item, k) => (position[item] = k))
-  const grouped = layers.map(layer => layer.some(item => groupOf(item) >= 0))
-  for (let l = 0; l < depth; l++) {
-    if (grouped[l]) layers[l] = blocks(layers[l]!, groupOf).flat()
-    place(l)
+  const units: number[][] = Array.from({ length: depth }, () => [])
+  const inside: number[][][] = spans.map(span => Array.from({ length: span.hi - span.lo + 1 }, () => []))
+  const size = new Array<number>(depth).fill(0)
+  for (const item of layerOf.map((_, k) => k).sort((a, b) => key(a) - key(b) || a - b)) {
+    const l = layerOf[item]!
+    size[l]!++
+    const band = bandOf[item]!
+    if (band < 0) {
+      units[l]!.push(item)
+      continue
+    }
+    const own = inside[band]![l - spans[band]!.lo]!
+    if (own.length === 0) units[l]!.push(bandUnit(band))
+    own.push(item)
   }
+  inside.forEach((layers, band) => layers.forEach((own, k) => {
+    if (own.length === 0) units[spans[band]!.lo + k]!.push(bandUnit(band))
+  }))
+  const itemsIn = (l: number, u: number): number[] => inside[bandUnit(u)]![l - spans[bandUnit(u)]!.lo]!
+
+  const position = new Int32Array(layerOf.length)
+  const place = (l: number): void => {
+    let k = 0
+    for (const u of units[l]!) {
+      if (u >= 0) position[u] = k++
+      else for (const item of itemsIn(l, u)) position[item] = k++
+    }
+  }
+  // The place of each band as a share of its layers, and the bands by it.
+  const share = spans.map(() => 0)
+  let bands: number[] = []
+  /** A layer's places of bands taken by the bands in their one order; false: fewer than two, nothing to order. */
+  const settle = (l: number): boolean => {
+    const here = bands.filter(band => spans[band]!.lo <= l && l <= spans[band]!.hi)
+    if (here.length < 2) return false
+    let next = 0
+    units[l] = units[l]!.map(u => (u >= 0 ? u : bandUnit(here[next++]!)))
+    return true
+  }
+  const rank = (): void => {
+    inside.forEach((layers, band) => {
+      let sum = 0
+      let count = 0
+      layers.forEach((own, k) => {
+        for (const item of own) sum += (position[item]! + 0.5) / size[spans[band]!.lo + k]!
+        count += own.length
+      })
+      share[band] = sum / count
+    })
+    bands = share.map((_, band) => band).sort((a, b) => share[a]! - share[b]! || a - b)
+    for (let l = 0; l < depth; l++) if (settle(l)) place(l)
+  }
+
+  const centre = new Float64Array(layerOf.length)
+  const bandCentre = spans.map(() => 0)
   const sweep = (l: number, neighbours: number[][]): void => {
-    const current = layers[l]!
-    for (let k = 0; k < current.length; k++) {
-      const item = current[k]!
+    const centreOf = (item: number): number => {
       const ns = neighbours[item]!
       let sum = 0
       for (const x of ns) sum += position[x]!
-      bc[item] = ns.length === 0 ? k : sum / ns.length
+      return (centre[item] = ns.length === 0 ? position[item]! : sum / ns.length)
     }
-    if (!grouped[l]) {
-      current.sort((a, b) => bc[a]! - bc[b]! || position[a]! - position[b]!)
-      place(l)
-      return
+    for (const u of units[l]!) {
+      if (u >= 0) {
+        centreOf(u)
+        continue
+      }
+      const own = itemsIn(l, u)
+      let sum = 0
+      for (const item of own) sum += centreOf(item)
+      own.sort((a, b) => centre[a]! - centre[b]!)
+      bandCentre[bandUnit(u)] = own.length === 0 ? share[bandUnit(u)]! * size[l]! : sum / own.length
     }
-    const units = blocks(current, groupOf).map(unit => {
-      const members = [...unit].sort((a, b) => bc[a]! - bc[b]! || position[a]! - position[b]!)
-      return { members, key: members.reduce((s, x) => s + bc[x]!, 0) / members.length, first: position[unit[0]!]! }
-    })
-    units.sort((a, b) => a.key - b.key || a.first - b.first)
-    layers[l] = units.flatMap(u => u.members)
+    const at = (u: number): number => (u >= 0 ? centre[u]! : bandCentre[bandUnit(u)]!)
+    units[l]!.sort((a, b) => at(a) - at(b))
+    settle(l)
     place(l)
   }
-  for (let pass = 0; pass < PASSES; pass++) {
-    for (let l = 1; l < depth; l++) sweep(l, items.up)
-    for (let l = depth - 2; l >= 0; l--) sweep(l, items.down)
+
+  let best: Order | null = null
+  let fewest = Infinity
+  const keep = (): void => {
+    if (spans.length === 0) return
+    let count = 0
+    for (let l = 0; l + 1 < depth; l++) {
+      const ends: number[] = []
+      for (const u of units[l]!) {
+        if (u >= 0) pushEnds(items.down[u]!, position, ends)
+        else for (const item of itemsIn(l, u)) pushEnds(items.down[item]!, position, ends)
+      }
+      count += inversions(ends, size[l + 1]!)
+      if (count >= fewest) return
+    }
+    fewest = count
+    best = { units: units.map(layer => [...layer]), inside: inside.map(layers => layers.map(own => [...own])), bands }
   }
-  return layers
+  for (let l = 0; l < depth; l++) place(l)
+  if (spans.length > 0) rank()
+  keep()
+  // No crossing left: a later order is never better.
+  for (let pass = 0; pass < PASSES && fewest > 0; pass++) {
+    if (pass > 0 && spans.length > 0) rank()
+    for (let l = 1; l < depth; l++) sweep(l, items.up)
+    keep()
+    for (let l = depth - 2; l >= 0; l--) sweep(l, items.down)
+    keep()
+  }
+  return best ?? { units, inside, bands }
 }
 
-/** The items of a layer in blocks: the members of one group together (at the first member's place), every other item alone. */
-function blocks(layer: readonly number[], groupOf: (item: number) => number): number[][] {
-  const out: number[][] = []
-  const byGroup = new Map<number, number[]>()
-  for (const item of layer) {
-    const g = groupOf(item)
-    if (g < 0) {
-      out.push([item])
-      continue
-    }
-    const block = byGroup.get(g)
-    if (block) block.push(item)
+/** Adds the places of an item's neighbours in the next layer, least first: links of one item do not cross. */
+function pushEnds(neighbours: readonly number[], position: Int32Array, ends: number[]): void {
+  if (neighbours.length === 1) ends.push(position[neighbours[0]!]!)
+  else if (neighbours.length > 1) for (const end of neighbours.map(x => position[x]!).sort((a, b) => a - b)) ends.push(end)
+}
+
+/**
+ * [SP_VIS_02_08] The crossings of the links between two layers — their lower ends in the order of the upper
+ * ones, numbers below `places`: the pairs out of order, counted in a Fenwick tree when there is any.
+ */
+function inversions(ends: readonly number[], places: number): number {
+  if (ends.every((end, k) => k === 0 || ends[k - 1]! <= end)) return 0
+  const tree = new Int32Array(places + 1)
+  let total = 0
+  let top = -1
+  for (let k = 0; k < ends.length; k++) {
+    const end = ends[k]!
+    if (end >= top) top = end
     else {
-      const fresh = [item]
-      byGroup.set(g, fresh)
-      out.push(fresh)
+      let before = 0
+      for (let i = end + 1; i > 0; i -= i & -i) before += tree[i]!
+      total += k - before
     }
+    for (let i = end + 1; i <= places; i += i & -i) tree[i]!++
   }
-  return out
+  return total
 }
 
 /** What every step of one direction's layout reads: the graph, its items and order, the axes. */
 type Steps = {
   g: Graph
   items: Items
-  order: number[][]
+  order: Order
   back: readonly boolean[]
   right: boolean
   depth: number
@@ -312,7 +436,6 @@ type Steps = {
   look(item: number): NodeLook | null
   mainSize(item: number): number
   crossSize(item: number): number
-  groupOf(item: number): number
   /** A point from its main and cross coordinates. */
   pt(main: number, cross: number): Point
   /** A label's width with its plate, measured once per text. */
@@ -322,7 +445,7 @@ type Steps = {
   labelCross(text: string): number
 }
 
-function stepsOf(g: Graph, items: Items, order: number[][], back: readonly boolean[], direction: Direction): Steps {
+function stepsOf(g: Graph, items: Items, order: Order, back: readonly boolean[], direction: Direction): Steps {
   const right = direction === 'right'
   const look = (item: number): NodeLook | null => (item < items.n ? g.looks[item]! : null)
   const widths = new Map<string, number>()
@@ -332,7 +455,7 @@ function stepsOf(g: Graph, items: Items, order: number[][], back: readonly boole
     return w
   }
   return {
-    g, items, order, back, right, depth: order.length, base: LAYER_GAP[direction], look,
+    g, items, order, back, right, depth: order.units.length, base: LAYER_GAP[direction], look,
     mainSize: item => {
       const l = look(item)
       return l ? (right ? l.w : l.h) : 0
@@ -341,7 +464,6 @@ function stepsOf(g: Graph, items: Items, order: number[][], back: readonly boole
       const l = look(item)
       return l ? (right ? l.h : l.w) : 0
     },
-    groupOf: item => (item < items.n ? g.groupOf[item]! : -1),
     pt: (m, c) => (right ? { x: m, y: c } : { x: c, y: m }),
     labelWidth: width,
     labelMain: text => (right ? width(text) : LABEL_H),
@@ -349,39 +471,102 @@ function stepsOf(g: Graph, items: Items, order: number[][], back: readonly boole
   }
 }
 
+/** Places across: each item's, and where each layer ends (the frame of a band that passes it too). */
+type Across = { at: number[]; ends: number[] }
+
 /**
- * [SP_VIS_02_08] Step 7: items along the cross axis, a group's members apart from strangers by the frame
- * (and, for `right`, its label); every layer centred on the longest.
+ * [SP_VIS_02_08] [SP_VIS_DEC_23] Step 7: places along the cross axis. In a band the items of a layer stand
+ * packed, centred on the band's longest layer; a band is as wide in every layer of its span. Units keep
+ * their gaps — a band, its frame's padding and, for `right`, the group's label — and each stands midway
+ * between the least and the greatest place the gaps leave it: a layer without bands is centred.
  */
-function crossPlaces(s: Steps): number[] {
-  const gapBetween = (a: number, b: number): number => {
-    let gap = a < s.items.n && b < s.items.n ? NODE_GAP : POINT_GAP
-    const ga = s.groupOf(a)
-    const gb = s.groupOf(b)
-    if (ga !== gb) gap += (ga >= 0 ? FRAME_PAD : 0) + (gb >= 0 ? FRAME_PAD + (s.right ? GROUP_LABEL_H : 0) : 0)
-    return gap
-  }
-  const crossAt = new Array<number>(s.items.layerOf.length).fill(0)
-  const length = s.order.map(layer => {
-    let c = 0
-    layer.forEach((item, k) => {
-      if (k > 0) c += gapBetween(layer[k - 1]!, item)
-      crossAt[item] = c
-      c += s.crossSize(item)
+function crossPlaces(s: Steps): Across {
+  const { n, layerOf, spans } = s.items
+  const { units, inside, bands } = s.order
+  const count = layerOf.length
+  const gap = (a: number, b: number): number =>
+    (a < n && b < n ? NODE_GAP : POINT_GAP) + (a < 0 ? FRAME_PAD : 0) + (b < 0 ? FRAME_PAD + (s.right ? GROUP_LABEL_H : 0) : 0)
+  const at = new Array<number>(count).fill(0)
+  const widths = inside.map(layers => {
+    const lengths = layers.map(own => {
+      let c = 0
+      own.forEach((item, k) => {
+        if (k > 0) c += gap(own[k - 1]!, item)
+        at[item] = c
+        c += s.crossSize(item)
+      })
+      return c
     })
-    return c
+    const width = Math.max(...lengths)
+    layers.forEach((own, k) => {
+      for (const item of own) at[item]! += (width - lengths[k]!) / 2
+    })
+    return width
   })
-  const longest = Math.max(0, ...length)
-  s.order.forEach((layer, l) => {
-    const shift = (longest - length[l]!) / 2
-    for (const item of layer) crossAt[item]! += shift
+  /** A unit's index among the places: the items, then the bands. */
+  const slot = (u: number): number => (u >= 0 ? u : count + bandUnit(u))
+  const sizeOf = (u: number): number => (u >= 0 ? s.crossSize(u) : widths[bandUnit(u)]!)
+  // The least place of every unit: layers packed up to each band in turn, the band at the farthest of them.
+  const pack = (layers: readonly number[][], order: readonly number[], apart: (a: number, b: number) => number): { start: Float64Array; end: number[] } => {
+    const start = new Float64Array(count + widths.length)
+    const end = layers.map(() => 0)
+    const done = layers.map(() => 0)
+    /** Packs a layer's units before `stop`; where `stop` may begin. */
+    const upTo = (l: number, stop: number | null): number => {
+      const layer = layers[l]!
+      for (let k = done[l]!; k < layer.length; k++) {
+        const u = layer[k]!
+        const from = k === 0 ? 0 : end[l]! + apart(layer[k - 1]!, u)
+        if (u === stop) return from
+        start[slot(u)] = from
+        end[l] = from + sizeOf(u)
+        done[l] = k + 1
+      }
+      return 0
+    }
+    for (const band of order) {
+      const { lo, hi } = spans[band]!
+      let from = 0
+      for (let l = lo; l <= hi; l++) from = Math.max(from, upTo(l, bandUnit(band)))
+      start[slot(bandUnit(band))] = from
+      for (let l = lo; l <= hi; l++) {
+        end[l] = from + widths[band]!
+        done[l]!++
+      }
+    }
+    layers.forEach((_, l) => upTo(l, null))
+    return { start, end }
+  }
+  const low = pack(units, bands, gap)
+  const length = Math.max(0, ...low.end)
+  if (spans.length === 0) {
+    // Every layer centred: the sum of the general case, in the order of operations that keeps its roundings.
+    units.forEach((layer, l) => {
+      for (const u of layer) at[u] = low.start[u]! + (length - low.end[l]!) / 2
+    })
+    return { at, ends: units.map(layer => at[layer[layer.length - 1]!]! + s.crossSize(layer[layer.length - 1]!)) }
+  }
+  // The same from the far side: what is left after each unit.
+  const rest = pack(units.map(layer => [...layer].reverse()), [...bands].reverse(), (a, b) => gap(b, a))
+  const startOf = (u: number): number => (low.start[slot(u)]! + length - rest.start[slot(u)]! - sizeOf(u)) / 2
+  inside.forEach((layers, band) => {
+    const from = startOf(bandUnit(band))
+    for (const own of layers) for (const item of own) at[item]! += from
   })
-  return crossAt
+  const ends = units.map(layer => {
+    for (const u of layer) if (u >= 0) at[u] = startOf(u)
+    const last = layer[layer.length - 1]!
+    return startOf(last) + sizeOf(last) + (last < 0 ? FRAME_PAD : 0)
+  })
+  return { at, ends }
 }
 
 type Ports = { out: Map<number, number>; in: Map<number, number> }
 
-/** [SP_VIS_02_08] Step 8: ports spread evenly on a side in the order of the other end. */
+/**
+ * [SP_VIS_02_08] Step 8: ports spread evenly on a side in the order of the other end; a port an edge comes
+ * in by steps aside from a line that leaves the layer before at the same place (`portsApart`).
+ */
 function portsOf(s: Steps, crossAt: readonly number[]): Ports {
   type End = { edge: number; other: number }
   const outs: End[][] = s.g.ids.map(() => [])
@@ -400,7 +585,51 @@ function portsOf(s: Steps, crossAt: readonly number[]): Ports {
   }
   outs.forEach((ends, v) => spread(ends, v, ports.out))
   ins.forEach((ends, v) => spread(ends, v, ports.in))
+  portsApart(s, crossAt, ports)
   return ports
+}
+
+/**
+ * [SP_VIS_02_08] Step 8: where an edge comes in at the place across (± 1) at which another leaves into the same gap, the
+ * two would share a stretch: the port moves towards its source by TURN_STEP, or by a third of the step between the
+ * node's ports when that is less, so two neighbours moved to each other stay apart. An edge straight in that
+ * gap stays.
+ */
+function portsApart(s: Steps, crossAt: readonly number[], ports: Ports): void {
+  const begins = (chain: readonly number[], k: number, i: number): number => (i === 0 ? ports.out.get(k)! : crossAt[chain[i]!]!)
+  const leaving = new Map<number, number[]>()
+  s.items.chains.forEach((chain, k) => {
+    for (let i = 0; chain && i + 1 < chain.length; i++) {
+      const gap = s.items.layerOf[chain[i]!]!
+      const list = leaving.get(gap)
+      if (list) list.push(begins(chain, k, i))
+      else leaving.set(gap, [begins(chain, k, i)])
+    }
+  })
+  for (const list of leaving.values()) list.sort((a, b) => a - b)
+  const entering = s.g.ids.map(() => 0)
+  for (const e of s.g.edges) if (e.from !== e.to) entering[e.to]!++
+  s.items.chains.forEach((chain, k) => {
+    if (!chain) return
+    const to = chain[chain.length - 1]!
+    const from = begins(chain, k, chain.length - 2)
+    const port = ports.in.get(k)!
+    if (Math.abs(from - port) <= 1 || !hasWithin(leaving.get(s.items.layerOf[to]! - 1)!, port - 1, port + 1)) return
+    const step = Math.min(TURN_STEP, s.crossSize(to) / (entering[to]! + 1) / 3)
+    ports.in.set(k, from < port ? port - step : port + step)
+  })
+}
+
+/** True when a sorted list holds a number from `lo` to `hi`. */
+function hasWithin(sorted: readonly number[], lo: number, hi: number): boolean {
+  let a = 0
+  let b = sorted.length
+  while (a < b) {
+    const mid = (a + b) >> 1
+    if (sorted[mid]! < lo) a = mid + 1
+    else b = mid
+  }
+  return a < sorted.length && sorted[a]! <= hi
 }
 
 /** A forward edge's crossing of one gap (gap l lies after layer l), with its cross ends. */
@@ -567,14 +796,15 @@ function gapsOf(s: Steps, links: readonly Link[], tracks: ReadonlyMap<number, Tr
     legsB[s.items.layerOf[e.to]!]!++
   })
   const band = new Array<number>(depth).fill(0)
-  if (!s.right) for (const group of s.g.groups) band[Math.min(...group.members.map(v => s.items.layerOf[v]!))] = FRAME_PAD + GROUP_LABEL_H
+  if (!s.right) for (const span of s.items.spans) band[span.lo] = FRAME_PAD + GROUP_LABEL_H
   const turns = new Map<number, number>()
   for (const link of links) if (isFree(link, tracks)) turns.set(link.gap, (turns.get(link.gap) ?? 0) + 1)
   const trackSum = (gap: number): number => (tracks.get(gap)?.sizes ?? []).reduce((a, x) => a + x, 0)
   const legZone = (count: number): number => Math.max(GAP_PAD, LEG_FIRST + LEG_STEP * count)
   const padA = (l: number): number => legZone(legsA[l]!)
   const freeSize = (l: number): number => Math.max(base - 2 * GAP_PAD, TURN_STEP * ((turns.get(l) ?? 0) + 1))
-  const thick = s.order.map(layer => Math.max(0, ...layer.map(s.mainSize)))
+  const thick = new Array<number>(depth).fill(0)
+  for (let v = 0; v < s.items.n; v++) thick[s.items.layerOf[v]!] = Math.max(thick[s.items.layerOf[v]!]!, s.mainSize(v))
   const start: number[] = []
   // Before the first layer: the label tracks of its loops (`down`), the legs into it, the band of a group label.
   let main = depth === 0 ? 0 : trackSum(-1) + (legsB[0]! > 0 ? legZone(legsB[0]!) : 0) + band[0]!
@@ -739,41 +969,23 @@ function backLegs(s: Steps, ports: Ports, gaps: Gaps, far: number): { at: Map<nu
 }
 
 /**
- * [SP_VIS_02_08] Step 10: a frame around the members, padded 12, room for its label on top; a node from
- * outside inside it (a node of another group with its own frame's padding and label) splits the frame by layer. The label sits on the first rectangle, inside by 10,
- * cut to its width − 20.
+ * [SP_VIS_02_08] [SP_VIS_DEC_23] Step 10: a frame around the members, padded 12, room for its label on top; the group's
+ * band keeps every other node and frame out of it. The label sits inside by 10, cut to the frame's width − 20.
  */
 function framesOf(s: Steps, rects: readonly Rect[], gaps: Gaps, theme: Theme): GroupFrame[] {
   return s.g.groups.map((group, gi) => {
-    const color = paletteColor(theme, gi)
-    const frameOf = (members: readonly number[], labelled: boolean): Rect => {
-      const b = bounds(members.map(v => rects[v]!))!
-      const top = FRAME_PAD + (labelled ? GROUP_LABEL_H : 0)
-      return { x: b.x - FRAME_PAD, y: b.y - top, w: b.w + 2 * FRAME_PAD, h: b.h + FRAME_PAD + top }
-    }
-    const members = group.members.map(v => s.g.ids[v]!)
-    const whole = frameOf(group.members, true)
-    const member = new Set(group.members)
-    // A node of another group counts with its frame's padding and label.
-    const stranger = (v: number): Rect => (s.g.groupOf[v]! >= 0 ? frameOf([v], true) : rects[v]!)
-    let parts = [whole]
-    if (rects.some((_, v) => !member.has(v) && overlaps(stranger(v), whole))) {
-      const byLayer = new Map<number, number[]>()
-      for (const v of group.members) {
-        const l = s.items.layerOf[v]!
-        byLayer.set(l, [...(byLayer.get(l) ?? []), v])
-      }
-      parts = [...byLayer.entries()].sort((a, b) => a[0] - b[0]).map(([, vs], k) => frameOf(vs, k === 0))
-    }
+    const b = bounds(group.members.map(v => rects[v]!))!
+    const top = FRAME_PAD + GROUP_LABEL_H
+    const rect = { x: b.x - FRAME_PAD, y: b.y - top, w: b.w + 2 * FRAME_PAD, h: b.h + FRAME_PAD + top }
     // `right`: the label ends with the column of the group's first layer, so it never reaches a gap.
-    const first = Math.min(...group.members.map(v => s.items.layerOf[v]!))
+    const first = s.items.spans[gi]!.lo
     const end = s.right ? gaps.start[first]! + gaps.thick[first]! + FRAME_PAD - GROUP_LABEL_INSET : Infinity
-    return { label: group.label, color, rects: parts, labelRect: groupLabelRect(group.label, parts[0]!, end), members }
+    return { label: group.label, color: paletteColor(theme, gi), rect, labelRect: groupLabelRect(group.label, rect, end), members: group.members.map(v => s.g.ids[v]!) }
   })
 }
 
 /**
- * [SP_VIS_02_08] Step 10: where a group's label text goes on its first frame: inside by 10, its width at
+ * [SP_VIS_02_08] Step 10: where a group's label text goes on its frame: inside by 10, its width at
  * most the frame's − 20 and, for `right`, ending by `end`.
  */
 function groupLabelRect(label: string, r: Rect, end: number): Rect | null {
@@ -934,12 +1146,10 @@ function placeLabels(jobs: readonly LabelJob[], edges: RoutedEdge[], obstacles: 
 
 /**
  * [SP_VIS_02_08] Step 8: back edges — down a leg in the gap after the source, along a lane beyond the
- * nodes and labels of the layers they span (and of any layer their label reaches), up a leg in the gap
- * before the target; the label in the middle of the lane.
+ * nodes, group frames and labels of the layers they span (and of any layer their label reaches), up a leg
+ * in the gap before the target; the label in the middle of the lane.
  */
-function backRoutes(s: Steps, ports: Ports, gaps: Gaps, crossAt: readonly number[], legs: Map<number, [number, number]>, placed: readonly Rect[], edges: RoutedEdge[]): void {
-  const crossEnd = s.order.map(layer =>
-    Math.max(-Infinity, ...layer.map(item => crossAt[item]! + s.crossSize(item) + (s.groupOf(item) >= 0 ? FRAME_PAD : 0))))
+function backRoutes(s: Steps, ports: Ports, gaps: Gaps, crossEnd: readonly number[], legs: Map<number, [number, number]>, placed: readonly Rect[], edges: RoutedEdge[]): void {
   const mainOfRect = (r: Rect): [number, number] => (s.right ? [r.x, r.x + r.w] : [r.y, r.y + r.h])
   const crossOfRect = (r: Rect): number => (s.right ? r.y + r.h : r.x + r.w)
   const lanes: { lo: number; hi: number; at: number; half: number }[] = []
@@ -988,7 +1198,7 @@ function backRoutes(s: Steps, ports: Ports, gaps: Gaps, crossAt: readonly number
 /** The layout moved to start at MARGIN, with its size. */
 function normalized(direction: Direction, nodes: PlacedNode[], edges: RoutedEdge[], frames: GroupFrame[]): FlowLayout {
   const box = bounds(
-    [...nodes.map(n => n.rect), ...edges.flatMap(e => (e.labelRect ? [e.labelRect] : [])), ...frames.flatMap(f => f.rects)],
+    [...nodes.map(n => n.rect), ...edges.flatMap(e => (e.labelRect ? [e.labelRect] : [])), ...frames.map(f => f.rect)],
     edges.flatMap(e => e.points),
   )!
   const dx = MARGIN - box.x
@@ -1001,14 +1211,14 @@ function normalized(direction: Direction, nodes: PlacedNode[], edges: RoutedEdge
     h: box.h + 2 * MARGIN,
     nodes: nodes.map(node => ({ ...node, rect: moveRect(node.rect) })),
     edges: edges.map(e => ({ ...e, points: e.points.map(move), labelRect: e.labelRect ? moveRect(e.labelRect) : null })),
-    frames: frames.map(f => ({ ...f, rects: f.rects.map(moveRect), labelRect: f.labelRect ? moveRect(f.labelRect) : null })),
+    frames: frames.map(f => ({ ...f, rect: moveRect(f.rect), labelRect: f.labelRect ? moveRect(f.labelRect) : null })),
   }
 }
 
 /** [SP_VIS_02_08] Steps 7–10 in one direction: the steps in their order. */
-function place(g: Graph, items: Items, order: number[][], back: readonly boolean[], direction: Direction, theme: Theme, budget: LayoutBudget): FlowLayout {
+function place(g: Graph, items: Items, order: Order, back: readonly boolean[], direction: Direction, theme: Theme, budget: LayoutBudget): FlowLayout {
   const s = stepsOf(g, items, order, back, direction)
-  const crossAt = crossPlaces(s)
+  const { at: crossAt, ends } = crossPlaces(s)
   const ports = portsOf(s, crossAt)
   const links = linksOf(s, crossAt, ports)
   const tracks = labelTracks(s, crossAt, links.of)
@@ -1027,7 +1237,7 @@ function place(g: Graph, items: Items, order: number[][], back: readonly boolean
   const legs = backLegs(s, ports, gaps, far)
   const groupLabels = frames.flatMap(f => (f.labelRect ? [f.labelRect] : []))
   const placed = placeLabels(jobs, edges, { rects: [...rects, ...groupLabels], paths: legs.paths }, s.labelWidth, budget)
-  backRoutes(s, ports, gaps, crossAt, legs.at, placed, edges)
+  backRoutes(s, ports, gaps, ends, legs.at, placed, edges)
   const nodes: PlacedNode[] = g.ids.map((id, v) => ({ id, label: g.labels[v]!, look: g.looks[v]!, rect: rects[v]!, layer: items.layerOf[v]! }))
   return normalized(direction, nodes, edges, frames)
 }
@@ -1096,13 +1306,14 @@ export function layoutFlow(flow: TreeNode, width: number, theme: Theme, budget: 
   const g = readFlow(flow)
   const back = backEdges(g.ids.length, g.edges)
   const layer = layersOf(g.ids.length, g.edges, back)
-  const count = itemCount(g, back, layer)
+  const spans = spansOf(g, layer)
+  const count = itemCount(g, back, layer, spans)
   if (count > budget.items) {
     budget.need = count
     return null
   }
   budget.items -= count
-  const items = itemsOf(g, back, layer)
+  const items = itemsOf(g, back, layer, spans)
   const depth = g.ids.length === 0 ? 0 : Math.max(...layer) + 1
   const order = orderOf(g, items, depth)
   const asked: Direction = flow.args.direction === 'down' ? 'down' : 'right'
@@ -1166,12 +1377,12 @@ export function flowBlock(node: TreeNode, width: number, ctx: DrawCtx, marks: Fl
       `flow too large to lay out: it needs ${need} layout items, ${left} of MAX_LAYOUT_ITEMS ${MAX_LAYOUT_ITEMS} left`)
     return noticeBlock('too large to lay out', width, t)
   }
+  if (ctx.fit && marks === null) adviseLabels(node, layout, ctx)
   const dx = layout.w < width ? (width - layout.w) / 2 : 0
   let svg = ''
   for (const frame of layout.frames) {
-    for (const r of frame.rects) {
-      svg += el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 10, fill: tint(frame.color, GROUP_FILL), stroke: tint(frame.color, GROUP_STROKE) })
-    }
+    const r = frame.rect
+    svg += el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, rx: 10, fill: tint(frame.color, GROUP_FILL), stroke: tint(frame.color, GROUP_STROKE) })
   }
   if (marks) {
     // A marked edge keeps its label in its own group, so the page lights both.
@@ -1196,6 +1407,48 @@ export function flowBlock(node: TreeNode, width: number, ctx: DrawCtx, marks: Fl
     key: `${node.path}#${p.id}`, id: p.id, label: p.label, x: p.rect.x + dx, y: p.rect.y, w: p.rect.w, h: p.rect.h,
   }))
   return { w: Math.max(width, layout.w), h: layout.h, svg: translate(dx, 0, svg), nodes }
+}
+
+/** The first characters of a text, whole ones. */
+function firstOf(text: string, count: number): string {
+  return [...text].slice(0, count).join('')
+}
+
+/**
+ * [SP_VIS_02_08] [C_VIS_DEC_25] The checked advice: a flow within the vocabulary's budget that is hard to read and has
+ * edge labels over EDGE_LABEL_READABLE is laid out once more with those labels cut; fewer defects — one warning
+ * `hard-to-read` that names them; else silence. The trial pays from the drawing's budget; the picture stays as it is.
+ */
+function adviseLabels(flow: TreeNode, layout: FlowLayout, ctx: DrawCtx): void {
+  if (budgetCounts(flow, VOCAB_V1.byName.get('Flow')!)?.over) return
+  const isLong = (label: string | null): label is string => label !== null && [...label].length > EDGE_LABEL_READABLE
+  const long = nodesOf(flow.args.edges).map(e => optText(e.args.label)).filter(isLong)
+  if (long.length === 0) return
+  const defects = flowReadability(layout).length
+  if (defects === 0) return
+  const edges = nodesOf(flow.args.edges).map(e => {
+    const label = optText(e.args.label)
+    return isLong(label) ? { ...e, args: { ...e.args, label: `${firstOf(label, EDGE_LABEL_READABLE - 1)}…` } } : e
+  })
+  const trial = layoutFlow({ ...flow, args: { ...flow.args, edges } }, CONTENT_MAX, ctx.theme, ctx.budget)
+  const left = trial === null ? defects : flowReadability(trial).length
+  if (left >= defects) return
+  ctx.report(flow, 'hard-to-read', 'warning', null,
+    `${defects} ${defects === 1 ? 'place of this Flow is' : 'places of this Flow are'} hard to read (a line under a label, a shared line); with edge labels of at most ${EDGE_LABEL_READABLE} characters: ${left}`,
+    shortenHint(long))
+}
+
+/**
+ * [SP_VIS_02_08] The hint of `hard-to-read`, one line: the long labels in the order of the edges, as many as MAX_MESSAGE
+ * holds; the first always fits.
+ */
+function shortenHint(labels: readonly string[]): string {
+  const named = labels.map(label => `"${firstOf(label, EDGE_LABEL_READABLE).replace(/\s/g, ' ')}…" (${[...label].length})`)
+  const hint = (shown: number): string =>
+    `shorten: ${named.slice(0, shown).join(', ')}${shown < named.length ? ` and ${named.length - shown} more` : ''}`
+  let shown = named.length
+  while (shown > 1 && hint(shown).length > MAX_MESSAGE) shown--
+  return hint(shown)
 }
 
 /** [SP_VIS_02_08] Step 8: a line with rounded bends and a filled arrowhead of 8 at the target; a loop is a curve. */

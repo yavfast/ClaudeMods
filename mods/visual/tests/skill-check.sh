@@ -2,7 +2,7 @@
 # [SP_VIS_02_19] The checks of the picture-choice skill: its name and folder are SKILL_NAME
 # (read from hooks/constants.ts), its description (always visible in the skill listing) at
 # most SKILL_DESC_MAX (250) chars, the whole file at most SKILL_MAX_CHARS (9000) chars
-# (SP_VIS_01_11), and every word in backticks that looks like a component name is a row of
+# (SP_VIS_01_11), the edge label's limit in "Readable" is EDGE_LABEL_READABLE, and every word in backticks that looks like a component name is a row of
 # the show vocabulary V1_ROWS (layout-only components of the session view are refused).
 # `claude plugin test` runs *.test.ts without a file system, so no unit test can read
 # SKILL.md: run this beside it.
@@ -31,6 +31,9 @@ status=0
 [ -n "$desc" ] || { echo "skill-check: no description"; status=1; }
 [ "$d" -le 250 ] || { echo "skill-check: description $d chars > 250"; status=1; }
 [ "$b" -le 9000 ] || { echo "skill-check: SKILL.md $b chars > 9000"; status=1; }
+el=$(sed -n 's/^export const EDGE_LABEL_READABLE = \([0-9]*\)$/\1/p' "$k")
+[ -n "$el" ] || { echo "skill-check: no EDGE_LABEL_READABLE in $k"; exit 1; }
+sed -n '/^## Readable$/,/^## Size$/p' "$f" | grep -q "an edge label at most $el characters" || { echo "skill-check: Readable does not name the edge label's limit $el (EDGE_LABEL_READABLE)"; status=1; }
 rows=$(sed -n '/^export const V1_ROWS/,/^]/p' "$v")
 [ -n "$rows" ] || { echo "skill-check: no V1_ROWS in $v"; exit 1; }
 n=0
